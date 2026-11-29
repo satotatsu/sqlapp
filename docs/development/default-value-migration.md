@@ -393,9 +393,18 @@ Fixed along the way: the MySQL reader doubled the quoting of BIT defaults
 dialect now applies target type rules to a copy detached from the source
 table, so type names are not resolved with the source dialect.
 
+GUI (2026-11-28): sqlapp-swing shows `Plan.defaults()` for direct and file
+reviews and direct results in a read-only **Column defaults** tab
+(`TransferDefaultConversionTabs`). Each row is Open (blocking finding), Review
+(approximate, override or differences) or OK, with source and target text,
+differences, transfer impact and findings, and a status filter. Warnings
+classify the two coded prefixes with next actions, and the summary counts them
+(`TransferDefaultConversionNotice`). File import outcomes carry only the coded
+warnings, so they get the classification and counts but not the table.
+
 Not yet implemented: broader sequence conversion, UUID and user functions,
-function mappings in transfer jobs, difference-specific policies, GUI display
-or editing of the conversion report, and a REQUIRES_DEFAULT impact for paths
-that omit columns (none exist in transfer today).
+function mappings in transfer jobs, difference-specific policies, editing
+overrides from the GUI, and a REQUIRES_DEFAULT impact for paths that omit
+columns (none exist in transfer today).
 PostgreSQL DATE candidates use `CURRENT_DATE` rather than the existing
 `getCurrentDateFunction()` text, whose semantics are the same.

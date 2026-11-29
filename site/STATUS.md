@@ -3,6 +3,31 @@
 Recorded on 2026-11-28. **This work does not yet meet all requested completion
 conditions.** Full translation and public deployment remain outstanding.
 
+## Translation follow-up (2026-11-28)
+
+The Japanese tree now covers **28 of 124 docs pages**, with **96 remaining**.
+This follow-up added 15 complete legacy-path navigation pages, four substantive
+guides (Schema model, viewpoints, offline documentation and migration), and
+retained two source development records that were already Japanese. Code blocks,
+inline identifiers and original heading destinations are preserved.
+Translation checks report zero stale/code-invalid translated pages. The four
+site script tests pass. The Node 22 VitePress build and 47,673 emitted HTML/SVG
+page, anchor and asset references also pass. The strict check still exits 1 for the 96 missing pages;
+the Pages deployment gate has not been weakened.
+
+Local translation-model trials were not accepted as completed translations:
+their terminology/omission quality and batch performance were inadequate.
+Bulk external translation is awaiting explicit user authorization after automatic
+approval review rejected transmission to Google Translate. A candidate inventory
+was checked against the public main commit; unpublished edits in
+`docs/development/default-value-migration.md` and
+`docs/gradle-plugin/direct-transfer.md` are excluded from that external payload.
+No source files, library APIs, Java dependencies or workflow settings were changed
+by this translation follow-up. Existing uncommitted user work was preserved.
+
+The remaining sections retain the original implementation record. The follow-up
+above supersedes its translation counts and related validation totals.
+
 ## Implemented
 
 - VitePress 1.6.4 standard Home/theme, English default and Japanese locale.

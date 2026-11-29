@@ -208,6 +208,10 @@ A column entry takes precedence over conversion and requires exactly one of
 With `strict: true`, every DEFAULT is analyzed first and preparation then stops
 when any finding remains open, listing them all.
 
+In the GUI, reviews add a **Column defaults** tab (Open / Review / OK) and the
+summary counts open and converted defaults. See the
+[GUI guide](../../sqlapp-swing/README.md#review-converted-column-defaults).
+
 ### INSERT tables without a usable primary key
 
 Direct JDBC initial copy now accepts tables without a complete NOT NULL primary
