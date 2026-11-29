@@ -59,6 +59,7 @@ final class FileTransferSummary {
 			text.append("Package and target reviewed. No tables or rows have been created.\n\n");
 			TransferGeneratedKeyNotice.append(text, reviewed.review().schemaPreparation().warnings());
 			TransferNameAdjustmentNotice.append(text, reviewed.review().schemaPreparation().warnings());
+			TransferDefaultConversionNotice.append(text, reviewed.review().schemaPreparation().warnings());
 			text.append("Target: ").append(reviewed.review().targetIdentity().productName()).append(" / ")
 					.append(reviewed.review().targetIdentity().productVersion()).append('\n');
 			packageDetails(text, reviewed.manifest());
@@ -97,6 +98,7 @@ final class FileTransferSummary {
 			TransferExecutionSummary.appendFailure(text, outcome.failureDiagnostic());
 			TransferGeneratedKeyNotice.append(text, outcome.schemaPreparation().warnings());
 			TransferNameAdjustmentNotice.append(text, outcome.schemaPreparation().warnings());
+			TransferDefaultConversionNotice.append(text, outcome.schemaPreparation().warnings());
 			TransferNextSteps.append(text, outcome.phase(), outcome.verificationRequested(),
 					outcome.schemaPreparation().warnings());
 			if (outcome.copyResult() != null)

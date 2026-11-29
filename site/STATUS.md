@@ -1,7 +1,31 @@
 # Implementation and verification record
 
-Recorded on 2026-11-28. **This work does not yet meet all requested completion
-conditions.** Full translation and public deployment remain outstanding.
+Updated on 2026-11-29. All 124 docs pages now have Japanese counterparts.
+Public deployment and module README translation remain separate outstanding work.
+
+## Translation completion (2026-11-29)
+
+The user explicitly authorized Google Translate. Public prose from commit
+`e72fa409c7f9d26e0d4f319f8bdd80e246e338fa` was translated with code,
+URLs and identifiers protected. Unpublished changes in the default-value migration
+and direct-transfer guides were translated locally without external transmission.
+Machine translation was followed by terminology, omission and selected semantic
+review; this is not a claim of a full human editorial review of every paragraph.
+
+All **124/124 docs pages** have Japanese counterparts. Source hashes were checked
+against the translated revisions. The strict translation checker reports **zero
+missing and zero stale/invalid pages**, including exact fenced-code and inline-code
+comparison. Its inline-code scanner now supports soft line breaks and exact
+backtick delimiter lengths, with a regression test. All **five site tests pass**.
+The Node 22 VitePress build and **47,577 local HTML/SVG references pass**.
+The existing strict Pages gate remains enabled; remote Actions and deployment
+were not executed here. Java APIs, dependencies and database contents were not
+changed by this follow-up. No external database tests were run.
+
+The historical reports below retain their original counts and limitations.
+This completion record supersedes their translation counts and Google approval
+status. Module README fallbacks and the archived demo qualification limitations
+still apply.
 
 ## Translation follow-up (2026-11-28)
 

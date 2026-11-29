@@ -60,6 +60,15 @@ public sealed interface DefaultExpression {
 	}
 
 	/**
+	 * A generated UUID, such as SQL Server {@code newid()} or PostgreSQL
+	 * {@code gen_random_uuid()}.
+	 *
+	 * @param semantics generation method and representation of the value
+	 */
+	record GeneratedUuid(UuidSemantics semantics) implements DefaultExpression {
+	}
+
+	/**
 	 * An expression that is not recognized and must not be interpreted.
 	 *
 	 * @param sql original SQL

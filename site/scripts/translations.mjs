@@ -9,7 +9,34 @@ const manifestPath = path.join(site, 'translations/manifest.json');
 const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
 const hash = text => crypto.createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
 export const codeBlocks = text => [...text.matchAll(/^(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^\1\s*$/gm)].map(m => m[2] + '\n' + m[3]);
-export const identifiers = text => [...text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm, '').matchAll(/`([^`\n]+)`/g)].map(m => m[1]).sort();
+export function identifiers(text) {
+  const prose = text.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\s*$/gm, '');
+  const values = [];
+  // Inline code can cross a soft line break and can use multiple backticks.
+  // Match delimiter runs exactly; a closing delimiter is not another opener.
+  for (let offset = 0; offset < prose.length;) {
+    if (prose[offset] !== '`') { offset++; continue; }
+    let start = offset;
+    while (prose[offset] === '`') offset++;
+    const width = offset - start;
+    const contentStart = offset;
+    let cursor = offset;
+    let closed = false;
+    while (cursor < prose.length) {
+      if (prose[cursor] !== '`') { cursor++; continue; }
+      const closeStart = cursor;
+      while (prose[cursor] === '`') cursor++;
+      if (cursor - closeStart === width) {
+        values.push(prose.slice(contentStart, closeStart));
+        offset = cursor;
+        closed = true;
+        break;
+      }
+    }
+    if (!closed) offset = contentStart;
+  }
+  return values.sort();
+}
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 }

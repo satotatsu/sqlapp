@@ -476,4 +476,12 @@ public class H2 extends Dialect {
 		return column.getIdentityGenerationType() == com.sqlapp.data.schemas.IdentityGenerationType.Always ? null
 				: "DEFAULT";
 	}
+
+	/**
+	 * H2は文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
 }

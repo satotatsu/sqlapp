@@ -44,8 +44,8 @@ public class H2GeneratedKeyCounterProvider implements GeneratedKeyCounterProvide
 		return List.of(sql);
 	}
 
-	private static String query(final Connection connection, final Table table, final Column column,
-			final String field) throws SQLException {
+	private static String query(final Connection connection, final Table table, final Column column, final String field)
+			throws SQLException {
 		try (var statement = connection.prepareStatement("SELECT CAST(" + field
 				+ " AS VARCHAR) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = COALESCE(?, CURRENT_SCHEMA)"
 				+ " AND TABLE_NAME = ? AND COLUMN_NAME = ?")) {

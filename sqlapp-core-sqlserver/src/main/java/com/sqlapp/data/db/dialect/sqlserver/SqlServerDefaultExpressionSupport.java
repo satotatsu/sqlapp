@@ -10,6 +10,10 @@ import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpression;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.EvaluationPoint;
@@ -172,5 +176,40 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 			return !lower.contains("sysdatetime") && !lower.contains("sysutcdatetime");
 		}
 		return true;
+	}
+
+	@Override
+	protected Map<String, UuidSemantics> uuidFunctions() {
+		final Map<String, UuidSemantics> functions = new java.util.HashMap<>();
+		functions.put("newid", UuidSemantics.of(Version.RANDOM, Form.NATIVE));
+		if (getDialect() instanceof SqlServer2005) {
+			functions.put("newsequentialid", UuidSemantics.of(Version.PRODUCT_SPECIFIC, Form.NATIVE));
+		}
+		return functions;
+	}
+
+	/** Converting {@code uniqueidentifier} to text yields upper-case digits. */
+	@Override
+	public boolean uuidTextUppercase() {
+		return true;
+	}
+
+	@Override
+	public List<UuidCandidate> uuidCandidates(final Form form) {
+		final String text = "CONVERT(varchar(36),newid())";
+		return switch (form) {
+		case NATIVE -> getDialect() instanceof SqlServer2005
+				? List.of(new UuidCandidate("newid()", UuidSemantics.of(Version.RANDOM, form)),
+						new UuidCandidate("newsequentialid()", UuidSemantics.of(Version.PRODUCT_SPECIFIC, form)))
+				: List.of(new UuidCandidate("newid()", UuidSemantics.of(Version.RANDOM, form)));
+		case TEXT -> List.of(new UuidCandidate("lower(" + text + ")", new UuidSemantics(Version.RANDOM, form, false)),
+				new UuidCandidate(text, new UuidSemantics(Version.RANDOM, form, true)));
+		case HEX -> List.of(
+				new UuidCandidate("lower(replace(" + text + ",'-',''))",
+						new UuidSemantics(Version.RANDOM, form, false)),
+				new UuidCandidate("replace(" + text + ",'-','')", new UuidSemantics(Version.RANDOM, form, true)));
+		case BINARY ->
+			List.of(new UuidCandidate("CONVERT(binary(16),newid())", UuidSemantics.of(Version.RANDOM, form)));
+		};
 	}
 }

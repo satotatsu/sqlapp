@@ -57,8 +57,8 @@ class OracleDefaultMigrationTest {
 		ReusableTestcontainers.stop(POSTGRES);
 	}
 
-	private static Map<String, ColumnMigration.Result> convert(final Table source, final Dialect from,
-			final Dialect to, final Table target) {
+	private static Map<String, ColumnMigration.Result> convert(final Table source, final Dialect from, final Dialect to,
+			final Table target) {
 		final Map<String, ColumnMigration.Result> results = new LinkedHashMap<>();
 		for (final Column column : source.getColumns()) {
 			final var result = ColumnMigration.convert(column, from, to);
@@ -119,7 +119,8 @@ class OracleDefaultMigrationTest {
 			final Table target = source.clone();
 			target.setCatalogName(null);
 			target.setSchemaName("public");
-			// Tablespaces and the primary key's implicit index are Oracle specific and outside DEFAULT conversion.
+			// Tablespaces and the primary key's implicit index are Oracle specific and
+			// outside DEFAULT conversion.
 			target.getIndexes().clear();
 			target.setTableSpace(null);
 			final var results = convert(source, from, to, target);
@@ -144,10 +145,10 @@ class OracleDefaultMigrationTest {
 					final LocalDateTime localNow = rows.getObject("local_now", LocalDateTime.class);
 					assertClose(localNow, rows.getObject("D2", LocalDateTime.class));
 					assertClose(localNow, rows.getObject("T2", LocalDateTime.class));
+					assertClose(rows.getObject("utc_now", LocalDateTime.class), rows
+							.getObject("T4", OffsetDateTime.class).atZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
 					assertClose(rows.getObject("utc_now", LocalDateTime.class),
-							rows.getObject("T4", OffsetDateTime.class).atZoneSameInstant(ZoneOffset.UTC)
-									.toLocalDateTime());
-					assertClose(rows.getObject("utc_now", LocalDateTime.class), rows.getObject("T6", LocalDateTime.class));
+							rows.getObject("T6", LocalDateTime.class));
 					assertNull(rows.getObject("D3"));
 					assertEquals("a'b", rows.getString("S"));
 					assertEquals("x", rows.getString("SN"));
@@ -165,14 +166,16 @@ class OracleDefaultMigrationTest {
 		final Dialect from = DialectResolver.getInstance().getDialect("Microsoft SQL Server", 16, 0, 0);
 		final Table source = new Table("S_DEFAULTS");
 		source.getColumns().add("ID", c -> c.setDataType(DataType.INT).setNotNull(true));
-		source.getColumns().add("LOCAL_TS", c -> c.setDataType(DataType.TIMESTAMP).setLength(3L)
-				.setDefaultValue("sysdatetime()"));
-		source.getColumns().add("UTC_TS", c -> c.setDataType(DataType.TIMESTAMP).setLength(6L)
-				.setDefaultValue("sysutcdatetime()"));
+		source.getColumns().add("LOCAL_TS",
+				c -> c.setDataType(DataType.TIMESTAMP).setLength(3L).setDefaultValue("sysdatetime()"));
+		source.getColumns().add("UTC_TS",
+				c -> c.setDataType(DataType.TIMESTAMP).setLength(6L).setDefaultValue("sysutcdatetime()"));
 		source.getColumns().add("INSTANT_TS", c -> c.setDataType(DataType.TIMESTAMP_WITH_TIMEZONE).setLength(6L)
 				.setDefaultValue("sysdatetimeoffset()"));
-		source.getColumns().add("TODAY", c -> c.setDataType(DataType.DATE).setDefaultValue("CONVERT([date],getdate())"));
-		source.getColumns().add("LABEL", c -> c.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
+		source.getColumns().add("TODAY",
+				c -> c.setDataType(DataType.DATE).setDefaultValue("CONVERT([date],getdate())"));
+		source.getColumns().add("LABEL",
+				c -> c.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
 		source.getColumns().add("FLAG", c -> c.setDataType(DataType.BOOLEAN).setDefaultValue("1"));
 		source.setPrimaryKey("PK_S_DEFAULTS", source.getColumns().get("ID"));
 		try (var connection = ORACLE.createConnection("")) {
@@ -200,6 +203,73 @@ class OracleDefaultMigrationTest {
 					assertEquals(rows.getObject("D", LocalDate.class), rows.getObject("TODAY", LocalDate.class));
 					assertEquals("a'b", rows.getString("LABEL"));
 					assertTrue(rows.getBoolean("FLAG"));
+				}
+			}
+		}
+	}
+
+	@Test
+	void generatedUuidDefaults() throws Exception {
+		final Table source;
+		final Dialect from;
+		try (var connection = ORACLE.createConnection(""); var statement = connection.createStatement()) {
+			statement.execute("""
+					CREATE TABLE U (
+					 ID NUMBER(10) NOT NULL PRIMARY KEY,
+					 G RAW(16) DEFAULT SYS_GUID(),
+					 H VARCHAR2(32) DEFAULT RAWTOHEX(SYS_GUID())
+					)""");
+			from = DialectResolver.getInstance().getDialect(connection);
+			final var reader = from.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(connection.getMetaData().getUserName());
+			reader.setObjectName("U");
+			source = reader.getAllFull(connection).getFirst();
+		}
+		try (var connection = POSTGRES.createConnection("")) {
+			final Dialect to = DialectResolver.getInstance().getDialect(connection);
+			final Table target = source.clone();
+			target.setCatalogName(null);
+			target.setSchemaName("public");
+			target.getIndexes().clear();
+			target.setTableSpace(null);
+			final var results = convert(source, from, to, target);
+			assertEquals("uuid_send(gen_random_uuid())", results.get("G").candidate().getDefaultValue(),
+					results.get("G").issues().toString());
+			assertEquals(java.util.List.of(Difference.UUID_VERSION), results.get("G").defaultValue().differences());
+			assertEquals("upper(replace((gen_random_uuid())::text, '-', ''))",
+					results.get("H").candidate().getDefaultValue(), results.get("H").issues().toString());
+			create(connection, to, target);
+			try (var statement = connection.createStatement()) {
+				statement.executeUpdate("INSERT INTO public.\"U\"(\"ID\") VALUES (1)");
+				try (var rows = statement.executeQuery("SELECT * FROM public.\"U\"")) {
+					assertTrue(rows.next());
+					assertEquals(16, rows.getBytes("G").length);
+					assertTrue(rows.getString("H").matches("[0-9A-F]{32}"), rows.getString("H"));
+				}
+			}
+		}
+		final Dialect sqlServer = DialectResolver.getInstance().getDialect("Microsoft SQL Server", 16, 0, 0);
+		final Table definitions = new Table("S_UUIDS");
+		definitions.getColumns().add("ID", c -> c.setDataType(DataType.INT).setNotNull(true));
+		definitions.getColumns().add("G", c -> c.setDataType(DataType.UUID).setDefaultValue("newid()"));
+		definitions.getColumns().add("T", c -> c.setDataType(DataType.VARCHAR).setLength(36L)
+				.setDefaultValue("lower(CONVERT(varchar(36),newid()))"));
+		try (var connection = ORACLE.createConnection("")) {
+			final Dialect to = DialectResolver.getInstance().getDialect(connection);
+			final Table target = definitions.clone();
+			final var results = convert(definitions, sqlServer, to, target);
+			assertEquals("SYS_GUID()", results.get("G").candidate().getDefaultValue());
+			assertTrue(results.get("T").candidate().getDefaultValue().startsWith("LOWER(REGEXP_REPLACE("),
+					results.get("T").candidate().getDefaultValue());
+			create(connection, to, target);
+			try (var statement = connection.createStatement()) {
+				statement.executeUpdate("INSERT INTO S_UUIDS(ID) VALUES (1)");
+				try (var rows = statement.executeQuery("SELECT * FROM S_UUIDS")) {
+					assertTrue(rows.next());
+					assertEquals(16, rows.getBytes("G").length);
+					assertTrue(
+							rows.getString("T").matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+							rows.getString("T"));
 				}
 			}
 		}

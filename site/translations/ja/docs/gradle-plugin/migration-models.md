@@ -1,0 +1,435 @@
+# 移行モデル Gradle タスク {#migration-model-gradle-task}
+
+[ドキュメント一覧](../README.md) · [Gradleプラグイン](README.md)
+
+移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。現在、エンジンは **DuckDB** であるため、ソースおよびターゲットのデータベース製品に関係なく、同じモデル SQL が使用され、モデルは CSV および Parquet ファイルを適切に読み取ることができます。
+
+これは移行の変換ステップです。生データをロードまたは公開し、そこからモデルを構築して、結果として得られたテーブルを既存の転送タスクまたはバルク移行タスクを使用してターゲットにロードします。
+
+## `executeMigrationModels` {#executemigrationmodels}
+
+```groovy
+dependencies {
+    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
+}
+
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+}
+```
+
+Java プラグインを使用しないビルドでは、[はじめに](getting-started.md) で説明されているように、明示的な構成を通じてこれらを提供します。
+
+タスクは最初に単体テストを実行し、すべてのテストに合格した場合にのみモデルを構築してから、構築されたモデルの [データテスト](#data-tests) を実行します。
+
+ | プロパティ | 種類 | 必須 | 大会 | 説明 | 
+|---|---|---:|---|---|
+ | `configurationFile` | `RegularFileProperty` | はい | — | 型式 YAML | 
+ | `dataSource` | データソースブロック | はい | — | モデルが構築されるエンジン。 DuckDB データベース | 
+ | `stateFile` | `RegularFileProperty` | no | — | ビルド完了後に書き込まれた状態成果物 | 
+ | `modifiedOnly` | `Property<Boolean>` | はい | `false` | `stateFile` 以降に変更されたモデルとそのダウンストリーム モデルのみをビルドします | 
+ | `unitTestsEnabled` | `Property<Boolean>` | はい | `true` | ビルドする前に単体テストを実行する | 
+ | `testOnly` | `Property<Boolean>` | はい | `false` | 単体テストを実行して何もビルドしない | 
+ | `dataTestsEnabled` | `Property<Boolean>` | はい | `true` | ビルドをコミットする前にデータ テストを実行する | 
+ | `fullRefresh` | `Property<Boolean>` | はい | `false` | すべての行から [インクリメンタルモデル](#incremental-models) を再構築します | 
+ | `targetMappingFile` | `RegularFileProperty` | no | — | 完全なビルド後に書き込まれた、[宣言された列の型](#declared-columns) による名前マッピングの転送 | 
+
+## 構成 {#configuration}
+
+```yaml
+sources:
+  - name: raw_customer
+    file: data/customer.csv        # relative to this YAML
+  - name: raw_order
+    table: main.raw_order          # table that already exists in the engine
+
+models:
+  - name: stg_customer             # view is the default
+    query: |
+      SELECT id, upper(name) AS name
+      FROM /*$source('raw_customer')*/raw_customer
+  - name: customer_sales
+    sql: models/customer_sales.sql # relative to this YAML
+    materialized: table
+    parameters:
+      minimumAmount: 100
+```
+
+ | キー | 説明 | 
+|---|---|
+ | `models[].name` | リレーション名とノード ID。文字、数字、`_` および `$`。大文字と小文字を無視する固有の | 
+ | `models[].sql` / `query` | SQL ファイルまたはインライン SQL;正確に 1 つが必要です | 
+ | `models[].materialized` | `view` (デフォルト) または `table` | 
+ | `models[].schema` | オプションのスキーマ。行方不明時に作成される | 
+ | `models[].parameters` | SQL の sqlapp コメント テンプレート パラメーターの値 | 
+ | `sources[].table` | 既存のテーブル、`table` または `schema.table`。名前にドットが含まれる場合は、`schema` を個別に使用してください | 
+ | `sources[].file` | データ ファイルはその場で読み取られます。 `data/*.parquet` などのグロブがエンジンに渡されます | 
+ | `sources[].format` | ファイル拡張子が識別できない場合は、`parquet`、`csv`、`tsv`、または `json` | 
+
+不明なキーは拒否されます。
+
+## モデル SQL と参考資料 {#model-sql-and-references}
+
+モデル SQL は、通常の sqlapp コメント テンプレートです。参照は、置換コメントの後にプレースホルダー識別子が続くものであるため、ファイルはエディターで通常の SQL として実行できます。
+
+```sql
+-- models/customer_sales.sql
+WITH big AS (
+  SELECT customer_id, amount
+  FROM /*$ref('stg_order')*/stg_order
+  WHERE amount >= /*minimumAmount*/0
+)
+SELECT c.id, c.name, sum(big.amount) AS total
+FROM /*$ref('stg_customer')*/stg_customer c
+JOIN big ON big.customer_id = c.id
+GROUP BY c.id, c.name
+```
+
+- `/*$ref('model')*/placeholder` は別のモデルを読み取り、それを依存関係にします。ビルド順序はこれらの参照のみから得られます。
+- `/*$source('source')*/placeholder` は宣言されたソースを読み取ります。
+- プレースホルダーは必須なので破棄されます。修飾 (`main.raw_order`) することも、二重引用符で囲むこともできます。
+- バインド パラメーター `/*minimumAmount*/0` などの他のコメント テンプレート機能は通常どおりに動作し、値を `parameters` から取得します。
+- クエリが `CREATE` ステートメントに埋め込まれているため、末尾の `;` は削除されます。
+
+不明な参照、`ref` (またはその逆) を介したソースへの参照、自己参照、重複した名前、および循環依存関係は、接続が開かれる前に拒否されます。
+
+## マテリアライズとトランザクション {#materialization-and-transactions}
+
+ | `materialized` | 声明 | 行動 | 
+|---|---|---|
+ | `view` | `CREATE OR REPLACE VIEW` | クエリのみを保存します | 
+ | `table` | `CREATE OR REPLACE TABLE ... AS` | 実行ごとにすべての行を置き換えます | 
+ | `incremental` | `INSERT ... ON CONFLICT DO UPDATE` | 主キーによって新しい行をマージします。 [インクリメンタルモデル](#incremental-models)を参照 | 
+
+ビューとテーブルの間で変更されるリレーションは削除され、再作成されます。
+
+実行は 1 つのトランザクションです。モデルは依存関係の順序で構築され、すべての [データテスト](#data-tests) が同じ接続上で実行され、トランザクションはすべてのモデルが構築され、`error` テストが失敗しなかった場合にのみコミットされます。それ以外の場合は、増分テーブルにマージされた行や記録されたフィンガープリントを含め、実行によって変更されたすべてがロールバックされるため、エンジンは最後に成功した実行の状態を保持します。最初に失敗したモデルはビルドを停止します。次のモデルは `SKIPPED` として報告され、すでにビルドされているモデルは `ROLLED_BACK` として報告されます。 `stateFile` と `targetMappingFile` はコミット後にのみ書き込まれます。
+
+## 宣言された列 {#declared-columns}
+
+`table` モデルは、出力列と主キーを宣言できます。宣言はオプションですが、存在する場合はすべての列に対する契約になります。クエリは宣言された列を正確に返す必要があります。内部モデルを宣言しないままにして、別のデータベースにロードされるすべてのモデルを宣言します。
+
+```yaml
+models:
+  - name: CUSTOMER_SALES
+    materialized: table
+    sql: models/customer_sales.sql
+    columns:
+      - name: CUSTOMER_ID
+        type: INT
+      - name: NAME
+        type: VARCHAR(50)
+        notNull: true
+      - name: TOTAL
+        type: DECIMAL(12,2)
+    primaryKey: [CUSTOMER_ID]
+```
+
+`type` は、転送マッピング ファイルと同じ表記法で、オプションの長さとスケールを備えた sqlapp `DataType` です。 CHAR、VARCHAR、NCHAR、NVARCHARには長さが必要です。 YAML フロー スタイルでは、カンマを含むタイプを引用符で囲みます: `{name: TOTAL, type: "DECIMAL(12,2)"}`。
+
+モデル クエリは一時テーブルに対して 1 回実行されます。そこで行がチェックされ、宣言された列、NOT NULL 制約、主キー、文字列の長さチェックを使用して作成されたテーブルに同じ行が挿入されます。適合しない行は、ターゲットに到達する前にモデルに失敗し、前のテーブルが保持されます。
+
+- 宣言された型が変更するか保持できない値: 宣言されたスケールよりも小数桁が多い DECIMAL、整数型としては小数または大きすぎる数値、正確な値がスケールよりも多くの桁を持つ `0.1 + 0.2` などの DOUBLE、DATE の時間を含む TIMESTAMP、宣言された型の正規形式ではないテキスト。
+- 宣言された長さより長い文字列。
+- `notNull` 内の NULL、主キー列、または重複キー。
+- 宣言されていない列、または宣言されていない列を返すクエリ。
+
+値は、宣言された型にキャストして同じ値を返すときに受け入れられるため、整数を拡張したり、末尾のゼロを削除したり、`'2026-11-20'` を DATE として解析したりしても問題ありません。値を変更する変換はモデル SQL に属し、そこで表示および確認できます。
+
+```sql
+SELECT customer_id, ROUND(total, 2) AS total, CAST(ordered_at AS DATE) AS order_date
+FROM /*$ref('stg_order')*/stg_order
+```
+
+エラーでは、モデル、列、行数、タイプの名前が示されます。データ値は含まれていません。主キー列は常に NOT NULL です。
+
+DuckDB はタイプ、NOT NULL および主キーを保持しますが、文字列の長さは保持しません (`VARCHAR(n)` は DuckDB には影響しません)。 `targetMappingFile` を使用すると、タスクは宣言された型を転送名マッピングとして書き込み、ターゲットへの転送でその型を使用して列を作成します。次のセクションを参照してください。
+
+## 単体テスト {#unit-tests}
+
+単体テストでは、実際の入力ではなく、インライン行に対して 1 つのモデル クエリを実行します。データベースには何も作成されません。
+
+```yaml
+unitTests:
+  - name: sums-orders-above-minimum
+    model: customer_sales
+    given:
+      stg_customer:
+        columns: [id, name]
+        rows:
+          - [1, ALICE]
+          - [2, BOB]
+      stg_order:
+        sql: SELECT * FROM (VALUES (1, 150), (1, 50), (2, 99)) AS v(customer_id, amount)
+    expect:
+      rows:
+        - [1, ALICE, 150]
+    # ordered: true
+```
+
+- `given` には、モデルごとに 1 つのフィクスチャが含まれ、テストされたモデル参照のソースが含まれる必要があります。その他のフィクスチャは含まれません。
+- フィクスチャは、`columns` と `rows`、または `sql` のいずれかです。リテラル行には、エンジンが数値、ブール値、テキストから推測した型のみが保持されます。日付や小数など、正確な型が重要な場合は、明示的なキャストで `sql` を使用します。
+- `expect.rows` はクエリ列の順序でテキストとして比較されます。 YAML 形式がデータベース テキストと異なる `'1.50'` などの値を引用符で囲みます。 `ordered: true` でない限り、行の順序は無視されます。
+- フィクスチャは、参照にちなんで名付けられた共通テーブル式として提供されるため、モデル内のテーブル エイリアスと列修飾子は引き続き機能します。
+
+## データテスト {#data-tests}
+
+単体テストでは、SQL をフィクスチャに対してチェックします。データ テストでは、構築されたモデルを実際のデータと照合してチェックします。各ルールは、それを破る行のクエリであり、何もない場合はテストに合格します。
+
+```yaml
+models:
+  - name: ORDER_FACT
+    materialized: table
+    query: ...
+    dataTests:
+      - notNull: [CUSTOMER_ID, AMOUNT]
+      - unique: [ORDER_ID]
+      - acceptedValues: {column: STATUS, values: [NEW, SHIPPED]}
+      - relationships: {column: CUSTOMER_ID, to: customer, field: ID}
+      - expression: AMOUNT >= 0
+      - rowCount: {min: 1}
+      - name: no-cancelled
+        severity: warn
+        sql: SELECT * FROM /*$ref('ORDER_FACT')*/ORDER_FACT WHERE STATUS = 'CANCELLED'
+```
+
+ | ルール | 失敗した行 | 
+|---|---|
+ | `notNull: [columns]` | いずれかの列に NULL がある行 | 
+ | `unique: [columns]` | 複数回出現するキー。 NULL を持つキーは比較されません | 
+ | `acceptedValues: {column, values}` | リスト外の NULL 以外の値。 `notNull` を追加して NULL を拒否します | 
+ | `relationships: {column, to, field}` | モデルまたはソース `to` に一致する行がない非 NULL 値。複合キーの場合は `columns` および `fields` | 
+ | `expression: condition` | 条件が true ではない行 (NULL を含む) | 
+ | `rowCount: {min, max}` | 行数が範囲外です。どちらの境界もオプションです | 
+ | `sql: query` | クエリが返す行。 `$ref` および `$source` はモデルと同様に機能します | 
+
+各テストにはルールが 1 つだけあります。 `name` は、モデル、ルール、およびその列 (`ORDER_FACT.unique(ORDER_ID)` など) のデフォルトであり、一意である必要があります。 `severity: error` (デフォルト) はタスクに失敗します。 `severity: warn` はレポートのみです。実行できないテスト クエリは、重大度に関係なくタスクは失敗します。ルールによって命名された列は、モデル [列を宣言します](#declared-columns) のときに宣言する必要があります。
+
+テストはビルドのトランザクションですべてのモデルが構築された後に実行されるため、テストは実行の任意のモデルを読み取ることができ、テストされたモデルの後に構築されたモデルも読み取ることができます。 `error` テストが失敗すると、実行のすべてのモデルがロールバックされ、タスクは失敗します。テスト クエリが失敗すると、トランザクションが中止される可能性があります。その後のテストは `NOT_RUN` として報告されます。ログとエラーでは、各テストの失敗した行数が報告されますが、値は報告されません。データベース メッセージではキャストできない文字列などの値を引用できるため、失敗したテスト クエリはエラー カテゴリ (例外タイプ、SQLSTATE およびエラー コード) のみで報告されます。エンジンでクエリを実行してメッセージを確認します。すべてのデータ テストは、`modifiedOnly` でも実行されます。変更されたテストは、モデルが再構築されなかった場合でも実行されます。
+
+## インクリメンタルモデル {#incremental-models}
+
+インクリメンタル モデルはテーブルを保持し、テーブルに追加します。 dbt と同様に、モデル SQL は追加する行を選択し、マテリアライゼーションによってそれらがマージされます。
+
+```yaml
+models:
+  - name: ORDER_FACT
+    materialized: incremental
+    columns:
+      - {name: ORDER_ID, type: INT}
+      - {name: AMOUNT, type: "DECIMAL(12,2)"}
+      - {name: UPDATED_AT, type: TIMESTAMP}
+    primaryKey: [ORDER_ID]
+    query: |
+      SELECT ORDER_ID, AMOUNT, UPDATED_AT FROM /*$ref('stg_order')*/stg_order
+      /*if isIncremental*/
+      WHERE UPDATED_AT > (SELECT max(UPDATED_AT) FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+      /*end*/
+```
+
+- インクリメンタル モデルには、宣言された列と主キーが必要です。
+- これは、それ自体への参照を含む独自の既存のテーブルを読み取ります。これは、増分モデルのみが行うことができます。
+- テンプレート パラメーター `isIncremental` は、テーブルがすべての行から作成される場合は `false` となり、行が追加される場合は `true` になります。
+- 最初の実行、または `fullRefresh` を使用した実行では、すべての行からテーブルが構築されます。後の実行では、選択された行が一度ステージングされ、NULL と、宣言された型によって変更される可能性のある重複したキーと値 (カウントのみ、値なし) が拒否され、主キーによって行がマージされます。つまり、既存のキーが更新され、新しいキーが挿入されます。
+- 行は決して削除されません。ソースから削除された行は、`fullRefresh` までテーブルに残ります。
+
+**変更された定義。** テーブル コメントには、リネージ フィンガープリント (`sqlapp-model:1:sha256:…`) が記録されます。これは、直接または上流モデルを通じて読み取られるモデル、すべてのモデルとソースの定義ですが、行は記録されません。上流の計算、宣言された列、ソースのテーブルなど、それらのいずれかに変更を加えると、古い定義によって計算された古い行が残ることになります。その後、実行が停止し、`fullRefresh` を要求します。また、手書きのテーブルなど、読み取り可能な指紋のないテーブルでも停止します。 SQL は正規化されていません。変更されたコメントまたは空白も変更としてカウントされます。無関係なモデルへの変更は変更されません。
+
+**データが遅れました。** 最新のタイムスタンプのフィルターは、古いタイムスタンプで遅れて到着する行をスキップします。重なっているウィンドウを再度読み取ります。キーによるマージにより、これが安全になります。
+
+```sql
+/*if isIncremental*/
+WHERE UPDATED_AT > (SELECT max(UPDATED_AT) - INTERVAL 3 DAY FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+/*end*/
+```
+
+**失敗した後。** モデルまたは `error` データ テストが失敗すると、マージされた行がロールバックされるため、テーブル内の最新のタイムスタンプは移動せず、次回の実行で同じ行が再度選択されます。
+
+単体テストでは、デフォルトで最初のビルドとして増分モデルが実行されます。 `incremental: true` を使用すると、行が追加されたときと同じように実行され、モデルにちなんで名付けられたフィクスチャは既存のテーブルを表します。
+
+```yaml
+unitTests:
+  - name: adds-newer-rows
+    model: ORDER_FACT
+    incremental: true
+    given:
+      stg_order: {sql: "SELECT 1 AS ORDER_ID, 10.00 AS AMOUNT, TIMESTAMP '2026-01-02' AS UPDATED_AT"}
+      ORDER_FACT: {sql: "SELECT TIMESTAMP '2026-01-01' AS UPDATED_AT"}
+    expect:
+      rows:
+        - [1, '10.00', '2026-01-02 00:00:00.0']
+```
+
+## 変更されたものだけを構築する {#building-only-what-changed}
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    stateFile = layout.buildDirectory.file('migration/models-state.json')
+    modifiedOnly = true
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+}
+```
+
+`stateFile` は、すべてのモデルのフィンガープリント (その SQL、実体化、スキーマ、パラメーター、および読み取ったソースの定義) を記録します。 `modifiedOnly` では、追加または変更されたモデルとその下流のすべてのみが構築されます。選択されていない上流関係は、エンジン内にすでに存在している必要があります。 `modifiedOnly` には既存の `stateFile` が必要です。最初にそれなしで一度実行してください。
+
+フィンガープリントが変更されたということは、*定義*が変更されたことを意味します。新しいソース データは検出されないため、定期的なデータ更新のために `modifiedOnly` をオフにしておきます。
+
+## 転送タスクのエンドツーエンド {#end-to-end-with-the-transfer-task}
+
+モデル ステップは 2 つの `transferDatabase` ジョブの間にあります。 DuckDB は最初のジョブのターゲットであり、2 番目のジョブのソースです。
+
+```groovy
+tasks.register('loadWork', TransferDatabaseTask) {      // source -> DuckDB
+    configurationFile = file('migration/load.yaml')
+    sourceDataSource { jdbcUrl = 'jdbc:oracle:thin:@source/app' }
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+}
+executeMigrationModels {                                  // models in DuckDB
+    configurationFile = file('migration/models.yaml')
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+}
+tasks.register('unloadWork', TransferDatabaseTask) {    // DuckDB -> target
+    configurationFile = file('migration/unload.yaml')
+    sourceDataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+    dataSource { jdbcUrl = 'jdbc:postgresql://target/app' }
+}
+```
+
+```yaml
+# load.yaml
+formatVersion: 1
+source: src
+target: work
+tables: [CUSTOMER, ORDERS]
+schemaMode: CREATE_MISSING
+```
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    targetMappingFile = layout.buildDirectory.file('migration/model-types.yaml')
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }
+}
+```
+
+```yaml
+# unload.yaml
+formatVersion: 1
+source: work
+target: dst
+tables: [CUSTOMER_SALES]
+schemaMode: CREATE_MISSING
+mappingFile: ../build/migration/model-types.yaml   # relative to this file
+```
+
+行は、DuckDB アペンダーを使用して DuckDB に書き込まれます ([バルク INSERT](../data/bulk-insert.md#duckdb) を参照)。 [直接転送](direct-transfer.md) で説明されているように、各転送にはレビュー済みの `expectedConfigurationFingerprint` および `allowExecution` が依然として必要です。
+
+どちらの転送でも、コピーされた行が検証されます。 DuckDB は、JDBC を介した SERIALIZABLE 分離を提供しません。その REPEATABLE READ はスナップショット分離であり、DuckDB Dialectが宣言および検証で使用します。
+
+ターゲット テーブルは、宣言された型 NOT NULL と主キーを取得します。宣言された列なしでロードされたモデル テーブルには文字列の長さがなく、ターゲット テーブルの作成は失敗します。列を宣言するか、ターゲット テーブルを自分で作成して `schemaMode: REQUIRE_EXISTING` を使用します。
+
+## 既存のテーブルへのパブリッシュ {#publishing-into-existing-tables}
+
+`targetMappingFile` によって書き込まれたマッピングは、すべてのテーブルをコントラクト (`contract: true`) としてマークします。ターゲットテーブルがすでに存在する場合、転送は、何かが書き込まれる前に、レビュー中にそのテーブルをコントラクトと照合してチェックし、問題が見つかるたびに停止します。
+
+ | 契約書 | 既存のターゲットテーブルには次のものが必要です | 
+|---|---|
+ | `VARCHAR(n)`, `CHAR(n)` | 少なくとも `n` の文字列、または無制限の文字列 | 
+ | `DECIMAL(p,s)` | 少なくとも `s` および少なくとも `p - s` 整数桁のスケール。常に保持できる `s = 0` および `p` のみの整数列 | 
+ | `INT`, `BIGINT`, … | 少なくとも同じ幅の整数列、または十分な整数桁を持つ 10 進数 | 
+ | `DOUBLE`, `REAL` | 少なくとも同じ幅の浮動小数点列 | 
+ | `DATE`, `TIMESTAMP`, `TIME` | `DATE`、`TIMESTAMP`、または `DATETIME`;少なくとも宣言された小数秒 | 
+ | NULL 可能な列 | NULL 可能な列 | 
+ | 主キー | 主キー列を含まない一意のキーがない | 
+ | — | 既定のない NOT NULL 列は他にありません | 
+
+幅の広い列は問題ありません。転送によって作成されるテーブルはコントラクトから作成され、チェックされません。
+
+長さはターゲット自身の単位の数値として比較されます。バイト セマンティクスを備えた Oracle など、バイトをカウントするターゲットは、`VARCHAR2(20)` のチェックを受け入れますが、20 個のマルチバイト文字を含む行を拒否することができます。その行はロードに失敗します。すでにデータを保持しているテーブルにパブリッシュするには、`targetPreparation: STAGED_REPLACE` を使用します。
+
+```yaml
+# unload.yaml
+formatVersion: 1
+source: work
+target: dst
+tables: [CUSTOMER_SALES, CUSTOMER_NAMES]
+schemaMode: CREATE_MISSING
+targetPreparation: STAGED_REPLACE
+mappingFile: ../build/migration/model-types.yaml
+```
+
+行はステージングテーブルにコピーされて検証され、1 つのトランザクションで既存の行を置き換えます。ターゲットが行を拒否すると、トランザクションはロールバックされ、パブリッシュされた行はそのまま残ります。ジョブが新しいモデル用に作成したテーブルは空のままになります。 `STAGED_REPLACE` を使用しない場合、ターゲットは空である必要があり、拒否された行の前にコミットされたチャンクの行が残ります。ターゲットが拒否する代わりに短縮した値は、検証中にソースと一致しないため (`verify: true`、デフォルト)、転送は成功を報告せずに失敗します。
+
+転送ジョブ内のマッピングのすべてのテーブルを選択します。選択したテーブルの外にあるマッピング エントリは拒否されます。
+
+## 1 つのジョブ: `runMigrationPipeline` {#one-job-runmigrationpipeline}
+
+`runMigrationPipeline` は、負荷転送、単体テストとモデルのビルド、パブリッシュ転送の 3 つのステップを 1 つのジョブとして実行します。パイプライン ファイルは 3 つの定義に名前を付けます。パスはそれに対する相対パスです。
+
+```yaml
+# migration/pipeline.yaml
+formatVersion: 1
+load: load.yaml        # optional: source -> DuckDB
+models: models.yaml
+publish: publish.yaml  # DuckDB -> target, without mappingFile
+```
+
+```groovy
+runMigrationPipeline {
+    configurationFile = file('migration/pipeline.yaml')
+    dataSource { jdbcUrl = 'jdbc:duckdb:build/migration/work.duckdb' }  // engine
+    sourceDataSource { jdbcUrl = 'jdbc:oracle:thin:@source/app' }
+    targetDataSource { jdbcUrl = 'jdbc:postgresql://target/app' }
+    // expectedConfigurationFingerprint = 'sha256:...'
+    // allowExecution = true
+}
+```
+
+ | プロパティ | 種類 | 必須 | 大会 | 説明 | 
+|---|---|---:|---|---|
+ | `configurationFile` | `RegularFileProperty` | はい | — | パイプラインファイル | 
+ | `dataSource` | データソースブロック | はい | — | エンジン; DuckDB データベース | 
+ | `sourceDataSource` | データソースブロック | `load`と | — | ロードジョブによって読み取られたデータベース | 
+ | `targetDataSource` | データソースブロック | 実行する | — | パブリッシュジョブによって書き込まれたデータベース | 
+ | `expectedConfigurationFingerprint` | `Property<String>` | 実行する | — | 承認された指紋 | 
+ | `allowExecution` | `Property<Boolean>` | はい | `false` | パイプラインをレビューする代わりに実行する | 
+ | `fullRefresh` | `Property<Boolean>` | はい | `false` | すべての行から増分モデルを再構築する | 
+ | `workspaceDirectory` | `DirectoryProperty` | はい | `build/sqlapp-migration/pipeline` | 実行ごとに 1 つのディレクトリ | 
+
+`allowExecution` がない場合、タスクは接続せずに定義を読み取り、承認するためにフィンガープリントを記録します。フィンガープリントは、パイプライン ファイル、両方の転送ジョブ、モデル YAML、および SQL ファイルを含むすべてのモデル定義をカバーします。変更には新たな承認が必要であり、各ステップでその定義が依然として承認されたものであるかどうかが再度チェックされます。
+
+ステップは順番に実行され、最初の失敗で実行が停止します。
+
+1. **LOAD** は検証付きでロード ジョブを実行します。
+2. **MODELS** は、1 つのトランザクションで単体テストを実行し、すべてのモデルを構築し、データ テストを実行します。ビルド後に、モデル定義がビルド中に変更されていないかどうかがチェックされます。
+3. **DATA_TESTS** は、そのトランザクションの [データテスト](#data-tests) を報告します。モデルに何もない場合は `SKIPPED` です。テストが失敗すると、MODELS は `FAILED` と `Rolled back: data tests failed.` になり、実行はここで停止します。
+4. **PUBLISH** は、この実行のすべてのモデルが構築され、すべての `error` データ テストに合格した後にのみ開始されます。この実行の宣言された列は、パブリッシュされたテーブルの [コントラクトマッピング](#publishing-into-existing-tables) として実行ディレクトリに書き込まれ、パブリッシュ ジョブはそれを使用して検証とともに実行されます。
+
+ロードジョブとパブリッシュジョブは行を直接コピーする必要があり、検証をオフにしてはなりません。パイプラインが実行の 1 つを提供するため、パブリッシュ ジョブでは `mappingFile` という名前を付けることはできません。パブリッシュ ジョブで `targetPreparation: STAGED_REPLACE` を使用して、既存のテーブルの行を置き換えます。すべての行から増分モデルを再構築するには、タスクに `fullRefresh = true` を設定します。
+
+`STAGED_REPLACE` は、実行の行だけでなく、モデル テーブルのすべての行をパブリッシュします。モデルがコミットされた後に公開が失敗した場合、次の実行では、新しいものをマージしない場合でも、失敗した実行によってマージされた行も公開されます。
+
+失敗した置換ではステージングテーブル (`SQLAPP_STG_…`) が保持され、転送ではそれらが再利用されません。パブリッシュする前に、パイプラインはパブリッシュが失敗した最新の以前の実行を検索し、その転送結果を読み取ります。
+
+- 置換が完了すると (`NOT_STARTED`、`STAGING_FAILED`、`STAGE_VERIFIED`、`ROLLED_BACK`、または `COMMITTED_STAGE_CLEANUP_FAILED`)、ターゲット行が認識され、ステージにはターゲットが必要とするものは何も保持されません。パイプラインは、結果で指定されたステージを削除し、`released staging of run 20261127T… (ROLLED_BACK):
+  SQLAPP_STG_…` などの PUBLISH 詳細に記録します。
+- `COMMIT_UNCERTAIN` または `ROLLBACK_FAILED` の後、実行は停止します。 [保持されたステージングを比較する](direct-transfer.md#compare-retained-staging-with-gradle) で説明されているようにステージとターゲットを比較し、自分でドロップします。
+- 結果に記録されたジョブのフィンガープリントに基づく名前のみが削除され、結果が記録されたデータベース上でのみ削除されます。別のデータベースでは何も削除されません。存在しないステージはスキップされます。
+
+パイプラインの外側では、`TransferStagedReplacement.releaseSettledStage(resultFile,
+target)` は保存された `transfer-result.json` に対して同じことを行います。
+
+実行ごとに、開始時間にちなんで名付けられた独自のディレクトリ (`pipeline-report.json`) が取得されます。レポートは各ステップの後に書き換えられ、各ステップのステータス (`SUCCEEDED`、`FAILED`、`NOT_RUN`、`SKIPPED`)、開始時刻、期間、実行した定義のフィンガープリント、転送レビューと結果レポート、カウント、および失敗メッセージが記録されます。失敗後のステップは `NOT_RUN` のままです。失敗した実行は再開されません。原因を修正してパイプラインを再度実行します。メッセージは失敗したステップから送信されます。データベース エラー メッセージには、失敗した行の値が含まれる場合があります。
+
+## 現在の制限事項 {#current-limitations}
+
+- モデルは DuckDB でのみ実行されます。別のターゲット データベース内にモデルを構築することが計画されています。
+- `incremental` マテリアライゼーションはまだ利用できません。 `table` は完全に再構築されます。
+- 失敗したパイプラインの実行は、ロード ステップから再度開始されます。ステップは再開されません。
+- 列を宣言できるのは `table` モデルのみです。ビュー モデルには、クエリから派生した DuckDB 型があります。
+- 宣言された長さは文字としてチェックされます (DuckDB の `length()`)。長さをバイト単位で測定するターゲットは、ロード中にマルチバイト文字列を拒否する可能性があります。 [既存のテーブルへのパブリッシュ](#publishing-into-existing-tables)を参照してください。
+
+計画されているフォローアップ作業については、[デザインノート](../development/migration-models-design.md) を参照してください。

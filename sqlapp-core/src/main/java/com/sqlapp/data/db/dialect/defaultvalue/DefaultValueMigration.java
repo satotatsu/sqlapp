@@ -68,7 +68,13 @@ public final class DefaultValueMigration {
 		/** The target column stores no time zone offset. */
 		COLUMN_TIME_ZONE_REMOVED(Severity.WARNING),
 		/** The target column adds a time zone the source value did not have. */
-		COLUMN_TIME_ZONE_ADDED(Severity.WARNING);
+		COLUMN_TIME_ZONE_ADDED(Severity.WARNING),
+		/** A generated UUID uses another generation method (random, time-based, time-ordered). */
+		UUID_VERSION(Severity.WARNING),
+		/** Text of a generated UUID has other letter case. */
+		UUID_TEXT_CASE(Severity.INFO),
+		/** Text of a generated UUID changes between 36 characters with hyphens and 32 hexadecimal digits. */
+		UUID_TEXT_FORMAT(Severity.WARNING);
 
 		private final Severity severity;
 
@@ -83,7 +89,8 @@ public final class DefaultValueMigration {
 
 		/** Whether the difference comes from translating the expression rather than from the column type. */
 		public boolean isTranslation() {
-			return this == TIME_BASIS || this == EVALUATION_POINT || this == PRECISION || this == UNKNOWN_SEMANTICS;
+			return this == TIME_BASIS || this == EVALUATION_POINT || this == PRECISION || this == UNKNOWN_SEMANTICS
+					|| this == UUID_VERSION || this == UUID_TEXT_CASE || this == UUID_TEXT_FORMAT;
 		}
 	}
 
@@ -215,6 +222,8 @@ public final class DefaultValueMigration {
 		case DefaultExpression.BitStringLiteral bits -> bits(sql, bits.bits(), source, target, targetSupport);
 		case DefaultExpression.CurrentTime time ->
 			temporal(sql, time.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
+		case DefaultExpression.GeneratedUuid uuid ->
+			uuid(sql, uuid.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
 		case DefaultExpression.Unrecognized unrecognized -> requiresAction(sql, "unrecognized", "DEFAULT_UNRECOGNIZED",
 				"Column " + name + ": DEFAULT " + sql + " is not recognized for " + targetDialect.getProductName()
 						+ "; it is omitted until replaced or explicitly removed.");
@@ -314,6 +323,108 @@ public final class DefaultValueMigration {
 		final Outcome outcome = approximate ? Outcome.CONVERTED_APPROXIMATE : Outcome.CONVERTED_EXACT;
 		return new Result(outcome, sql, selected.sql(), "temporal", differences, Verification.STATICALLY_CHECKED,
 				diagnostics);
+	}
+
+	private static Result uuid(final String sql, final UuidSemantics function, final Column source,
+			final DefaultExpressionSupport sourceSupport, final Column target, final DefaultExpressionSupport support,
+			final Dialect targetDialect, final Options options) {
+		final String name = source.getName();
+		final UuidSemantics stored = storedUuid(function, sourceSupport.storedUuidForm(source), sourceSupport);
+		UuidSemantics.Form targetForm = support.storedUuidForm(target);
+		if (targetForm == null) {
+			return requiresAction(sql, "uuid", "DEFAULT_TARGET_TYPE", "Column " + name + ": generated UUID DEFAULT "
+					+ sql + " has no translation for target type " + target.getDataType() + ".");
+		}
+		if (targetForm == UuidSemantics.Form.TEXT && stored.form() == UuidSemantics.Form.HEX) {
+			targetForm = UuidSemantics.Form.HEX;
+		}
+		final UuidSemantics.Form form = targetForm;
+		final List<UuidCandidate> candidates = support.uuidCandidates(form).stream()
+				.filter(candidate -> candidate.semantics().form() == form).toList();
+		if (candidates.isEmpty()) {
+			return requiresAction(sql, "uuid", "DEFAULT_NO_CANDIDATE", "Column " + name + ": "
+					+ targetDialect.getProductName() + " has no generated UUID DEFAULT for " + describe(form) + ".");
+		}
+		UuidCandidate selected = candidates.getFirst();
+		int best = Integer.MAX_VALUE;
+		for (final UuidCandidate candidate : candidates) {
+			final UuidSemantics semantics = candidate.semantics();
+			final int score = (sameVersion(semantics, stored) ? 0 : 2)
+					+ (form.hasCase() && stored.form().hasCase() && semantics.uppercase() != stored.uppercase() ? 1
+							: 0);
+			if (score < best) {
+				best = score;
+				selected = candidate;
+			}
+		}
+		final UuidSemantics chosen = selected.semantics();
+		final List<Difference> differences = new ArrayList<>();
+		final List<MigrationDiagnostic> diagnostics = new ArrayList<>();
+		if (!sameVersion(chosen, stored)) {
+			add(differences, diagnostics, Difference.UUID_VERSION, options, "Column " + name + ": " + sql
+					+ " generates " + describe(stored.version()) + " UUIDs but " + selected.sql() + " generates "
+					+ describe(chosen.version()) + " UUIDs.");
+		}
+		if (stored.form().hasCase() && form.hasCase()) {
+			if (stored.form() != form) {
+				add(differences, diagnostics, Difference.UUID_TEXT_FORMAT, options, "Column " + name + ": " + sql
+						+ " stores " + describe(stored.form()) + " but " + selected.sql() + " " + describe(form) + ".");
+			}
+			if (stored.uppercase() != chosen.uppercase()) {
+				add(differences, diagnostics, Difference.UUID_TEXT_CASE, options, "Column " + name + ": " + sql
+						+ " stores " + (stored.uppercase() ? "upper" : "lower") + "-case digits but " + selected.sql()
+						+ " " + (chosen.uppercase() ? "upper" : "lower") + "-case digits.");
+			}
+		}
+		final Outcome outcome = differences.isEmpty() ? Outcome.CONVERTED_EXACT : Outcome.CONVERTED_APPROXIMATE;
+		return new Result(outcome, sql, selected.sql(), "uuid", differences, Verification.STATICALLY_CHECKED,
+				diagnostics);
+	}
+
+	/**
+	 * Whether two generation methods match. Product-specific layouts of different
+	 * products never match.
+	 */
+	private static boolean sameVersion(final UuidSemantics left, final UuidSemantics right) {
+		return left.version() == right.version() && left.version() != UuidSemantics.Version.PRODUCT_SPECIFIC;
+	}
+
+	/**
+	 * Semantics of the generated UUID the source column stores: a native value
+	 * stored in a character column becomes text in the source dialect's letter
+	 * case, text in a native column becomes native; other values keep the
+	 * representation the expression produces.
+	 */
+	private static UuidSemantics storedUuid(final UuidSemantics function, final UuidSemantics.Form columnForm,
+			final DefaultExpressionSupport sourceSupport) {
+		if (columnForm == null || columnForm == function.form()) {
+			return function;
+		}
+		if (function.form() == UuidSemantics.Form.NATIVE && columnForm.hasCase()) {
+			return function.withForm(UuidSemantics.Form.TEXT, sourceSupport.uuidTextUppercase());
+		}
+		if (function.form() == UuidSemantics.Form.TEXT && columnForm == UuidSemantics.Form.NATIVE) {
+			return function.withForm(UuidSemantics.Form.NATIVE, false);
+		}
+		return function;
+	}
+
+	private static String describe(final UuidSemantics.Version version) {
+		return switch (version) {
+		case RANDOM -> "random (version 4)";
+		case TIME_BASED -> "time-based (version 1)";
+		case TIME_ORDERED -> "time-ordered";
+		case PRODUCT_SPECIFIC -> "product-specific";
+		};
+	}
+
+	private static String describe(final UuidSemantics.Form form) {
+		return switch (form) {
+		case NATIVE -> "a native UUID";
+		case TEXT -> "36-character text";
+		case HEX -> "32 hexadecimal digits";
+		case BINARY -> "16 bytes";
+		};
 	}
 
 	/**

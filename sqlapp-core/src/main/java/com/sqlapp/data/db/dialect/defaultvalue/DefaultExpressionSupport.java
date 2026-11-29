@@ -2,6 +2,7 @@ package com.sqlapp.data.db.dialect.defaultvalue;
 
 import java.util.List;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.TemporalKind;
@@ -78,6 +79,56 @@ public interface DefaultExpressionSupport {
 	 */
 	default TemporalKind storedKind(final Column column) {
 		return TemporalKind.of(column.getDataType());
+	}
+
+	/**
+	 * Representation a generated UUID takes in the column, or {@code null} when
+	 * the column cannot hold one. The default maps the shared UUID type to
+	 * {@link UuidSemantics.Form#NATIVE}, character columns of at least 36
+	 * characters to {@link UuidSemantics.Form#TEXT}, of 32 to 35 characters to
+	 * {@link UuidSemantics.Form#HEX}, and binary columns of at least 16 bytes to
+	 * {@link UuidSemantics.Form#BINARY}. Dialects without a native UUID type
+	 * override it.
+	 */
+	default UuidSemantics.Form storedUuidForm(final Column column) {
+		final DataType type = column.getDataType();
+		if (type == null) {
+			return null;
+		}
+		final Long length = column.getLength();
+		if (type == DataType.UUID) {
+			return UuidSemantics.Form.NATIVE;
+		}
+		if (type == DataType.BINARY || type == DataType.VARBINARY || type == DataType.LONGVARBINARY
+				|| type == DataType.BLOB) {
+			return length == null || length <= 0 || length >= 16 ? UuidSemantics.Form.BINARY : null;
+		}
+		if (DefaultValueMigration.isCharacter(column)) {
+			if (length == null || length <= 0 || length >= 36) {
+				return UuidSemantics.Form.TEXT;
+			}
+			return length >= 32 ? UuidSemantics.Form.HEX : null;
+		}
+		return null;
+	}
+
+	/**
+	 * Generated UUID expressions this dialect provides for a representation, in
+	 * preference order.
+	 *
+	 * @param form representation the target column stores
+	 * @return candidates for this dialect version
+	 */
+	default List<UuidCandidate> uuidCandidates(final UuidSemantics.Form form) {
+		return List.of();
+	}
+
+	/**
+	 * Whether converting a native UUID value to text yields upper-case digits
+	 * (SQL Server) rather than lower case.
+	 */
+	default boolean uuidTextUppercase() {
+		return false;
 	}
 
 	/**

@@ -92,8 +92,8 @@ class MySqlDefaultMigrationTest {
 		return reader.getAllFull(connection).getFirst();
 	}
 
-	private static Map<String, ColumnMigration.Result> convert(final Table source, final Dialect from,
-			final Dialect to, final Table target) {
+	private static Map<String, ColumnMigration.Result> convert(final Table source, final Dialect from, final Dialect to,
+			final Table target) {
 		final Map<String, ColumnMigration.Result> results = new LinkedHashMap<>();
 		for (final Column column : source.getColumns()) {
 			final var result = ColumnMigration.convert(column, from, to);
@@ -182,12 +182,14 @@ class MySqlDefaultMigrationTest {
 		final Dialect from = DialectResolver.getInstance().getDialect("Microsoft SQL Server", 16, 0, 0);
 		final Table source = new Table("s");
 		source.getColumns().add("id", c -> c.setDataType(DataType.INT).setNotNull(true));
-		source.getColumns().add("local_ts", c -> c.setDataType(DataType.TIMESTAMP).setLength(3L)
-				.setDefaultValue("sysdatetime()"));
-		source.getColumns().add("utc_ts", c -> c.setDataType(DataType.TIMESTAMP).setLength(6L)
-				.setDefaultValue("sysutcdatetime()"));
-		source.getColumns().add("today", c -> c.setDataType(DataType.DATE).setDefaultValue("CONVERT([date],getdate())"));
-		source.getColumns().add("label", c -> c.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
+		source.getColumns().add("local_ts",
+				c -> c.setDataType(DataType.TIMESTAMP).setLength(3L).setDefaultValue("sysdatetime()"));
+		source.getColumns().add("utc_ts",
+				c -> c.setDataType(DataType.TIMESTAMP).setLength(6L).setDefaultValue("sysutcdatetime()"));
+		source.getColumns().add("today",
+				c -> c.setDataType(DataType.DATE).setDefaultValue("CONVERT([date],getdate())"));
+		source.getColumns().add("label",
+				c -> c.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
 		source.getColumns().add("flag", c -> c.setDataType(DataType.BOOLEAN).setDefaultValue("1"));
 		source.setPrimaryKey("pk_s", source.getColumns().get("id"));
 		try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(),

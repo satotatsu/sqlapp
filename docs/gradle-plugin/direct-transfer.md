@@ -185,6 +185,17 @@ comes from the captured Schema metadata. For example, SQL Server
 `N'a''b'` becomes `'a''b'`, and a `bit` default `1` becomes `TRUE`. The same
 product keeps the source text.
 
+Generated UUID defaults are converted by generation method and by the
+representation the target column stores (native UUID, 36-character text,
+32 hexadecimal digits or 16 bytes). For example, SQL Server `newid()` on a
+`uniqueidentifier` becomes `gen_random_uuid()` on PostgreSQL 13 or later, and
+`(uuid_to_bin(uuid()))` on MySQL 8.0.13 or later, where the shared UUID type is
+stored as `BINARY(16)`. MySQL `UUID()` generates version 1 rather than random
+UUIDs, so that conversion is reported as a `UUID_VERSION` difference; letter
+case and text format changes are reported as `UUID_TEXT_CASE` and
+`UUID_TEXT_FORMAT`. Products or versions without a built-in generator
+(PostgreSQL before 13, MySQL before 8.0.13) leave the DEFAULT unresolved.
+
 Approximate translations proceed with `[SCHEMA_DEFAULT_CONVERTED]` warnings
 that name the difference (time basis, evaluation point, precision). Expressions
 that are not recognized are omitted from the target SQL and reported as

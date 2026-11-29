@@ -150,14 +150,16 @@ class SqlServerToPostgresDefaultMigrationTest {
 		assertEquals("1.50", results.get("amount").candidate().getDefaultValue());
 		assertEquals("-5", results.get("negative").candidate().getDefaultValue());
 		assertEquals("'NULL'", results.get("null_text").candidate().getDefaultValue());
-		for (final String name : List.of("computed", "guid")) {
+		assertEquals("gen_random_uuid()", results.get("guid").candidate().getDefaultValue());
+		assertEquals(Outcome.CONVERTED_EXACT, results.get("guid").defaultValue().outcome());
+		for (final String name : List.of("computed")) {
 			final var result = results.get(name);
 			assertEquals(Outcome.REQUIRES_ACTION, result.defaultValue().outcome(), name);
 			assertNull(result.candidate().getDefaultValue(), name);
 			assertFalse(result.blockingDiagnostics().isEmpty(), name);
 		}
 		for (final String name : List.of("id", "local_ts", "legacy_ts", "utc_ts", "instant_ts", "today", "flag",
-				"label", "amount", "negative", "null_text")) {
+				"label", "amount", "negative", "null_text", "guid")) {
 			results.get(name).requireComplete();
 		}
 	}
@@ -187,7 +189,8 @@ class SqlServerToPostgresDefaultMigrationTest {
 				assertEquals(-5, rows.getInt("negative"));
 				assertEquals("NULL", rows.getString("null_text"));
 				assertNull(rows.getObject("computed"));
-				assertNull(rows.getObject("guid"));
+				assertTrue(rows.getString("guid")
+						.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}"));
 			}
 		}
 	}

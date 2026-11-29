@@ -48,7 +48,43 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 			return literal;
 		}
 		final DefaultExpression other = parseExpression(tokens, column);
-		return other != null ? other : new DefaultExpression.Unrecognized(DefaultExpressionTokens.text(sql, range));
+		if (other != null) {
+			return other;
+		}
+		final UuidSemantics uuid = parseUuid(tokens);
+		return uuid != null ? new DefaultExpression.GeneratedUuid(uuid)
+				: new DefaultExpression.Unrecognized(DefaultExpressionTokens.text(sql, range));
+	}
+
+	/**
+	 * Recognizes a generated UUID: one of this dialect's own candidates, or a
+	 * function from {@link #uuidFunctions()} with representation wrappers (see
+	 * {@link UuidExpressions}). The result is the value the expression produces;
+	 * storing it in a column of another representation is applied during
+	 * migration.
+	 *
+	 * @param tokens tokens without enclosing parentheses
+	 * @return semantics, or {@code null}
+	 */
+	protected UuidSemantics parseUuid(final List<Token> tokens) {
+		for (final UuidSemantics.Form form : UuidSemantics.Form.values()) {
+			for (final UuidCandidate candidate : uuidCandidates(form)) {
+				final List<Token> candidateTokens = DefaultExpressionTokens.tokenize(candidate.sql());
+				if (candidateTokens != null && UuidExpressions.sameTokens(tokens, candidateTokens)) {
+					return candidate.semantics();
+				}
+			}
+		}
+		return new UuidExpressions(uuidFunctions(), uuidTextUppercase()).parse(tokens);
+	}
+
+	/**
+	 * Generated UUID functions of this dialect by lower-case name; a function
+	 * with one numeric argument is keyed as {@code name(n)}. Each value is the
+	 * semantics of the function result.
+	 */
+	protected java.util.Map<String, UuidSemantics> uuidFunctions() {
+		return java.util.Map.of();
 	}
 
 	/**

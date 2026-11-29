@@ -402,7 +402,41 @@ classify the two coded prefixes with next actions, and the summary counts them
 (`TransferDefaultConversionNotice`). File import outcomes carry only the coded
 warnings, so they get the classification and counts but not the table.
 
-Not yet implemented: broader sequence conversion, UUID and user functions,
+Generated UUIDs (2026-11-29): `DefaultExpression.GeneratedUuid` carries
+`UuidSemantics` (version: RANDOM, TIME_BASED, TIME_ORDERED, PRODUCT_SPECIFIC;
+form: NATIVE, TEXT, HEX, BINARY; letter case for text forms). Dialects name
+their generator functions; `UuidExpressions` understands representation
+wrappers for all dialects (LOWER/UPPER, REPLACE(x,'-',''), HEX/RAWTOHEX,
+UNHEX/HEXTORAW, UUID_TO_BIN with the swap flag, UUID_SEND, CAST, CONVERT and
+`::type`), and expressions built in other ways are recognized by matching the
+dialect's own candidates token for token.
+
+- The stored form comes from `storedUuidForm(Column)`: the shared UUID type is
+  NATIVE, except MySQL/MariaDB (BINARY(16)), Oracle (RAW(16)) and SQLite (BLOB),
+  which store it as BINARY. Character columns of 36 or more characters are TEXT,
+  of 32 to 35 HEX; binary columns of 16 or more bytes are BINARY.
+- A native value stored in a character column becomes text in the source
+  product's case (SQL Server upper, others lower). Hexadecimal text in a wide
+  character column stays hexadecimal on the target.
+- Candidates are ranked by generation method, then letter case, then list
+  order. Product-specific layouts of different products never match.
+  Differences: UUID_VERSION (WARNING), UUID_TEXT_CASE (INFO),
+  UUID_TEXT_FORMAT (WARNING, only when a narrower target forces 32 digits).
+- Candidates: SQL Server `newid()`/`newsequentialid()` and CONVERT forms;
+  PostgreSQL 13+ `gen_random_uuid()`, 18+ `uuidv7()`, with `::text`, `replace`
+  and `uuid_send`; MySQL 8.0.13+ `uuid()` (version 1) and `uuid_to_bin(uuid()[,1])`;
+  MariaDB 10.2+ `uuid()` with `unhex(replace(...))`, 11.8+ `uuid_v4()`/`uuid_v7()`;
+  Oracle `SYS_GUID()`, `RAWTOHEX` and a REGEXP_REPLACE text form; SQLite
+  `randomblob(16)`, `hex` and a version 4 text expression.
+- No candidate (PostgreSQL before 13, MySQL before 8.0.13, a column that cannot
+  hold a UUID) leaves the DEFAULT unresolved with DEFAULT_NO_CANDIDATE or
+  DEFAULT_TARGET_TYPE.
+- Verified on real databases (dockerTest): SQL Server → PostgreSQL, MySQL,
+  MariaDB, SQLite; PostgreSQL → SQL Server; Oracle → PostgreSQL; SQL Server
+  definitions → Oracle. Inserted values are checked for format, case and
+  version digit.
+
+Not yet implemented: broader sequence conversion, user functions,
 function mappings in transfer jobs, difference-specific policies, editing
 overrides from the GUI, and a REQUIRES_DEFAULT impact for paths that omit
 columns (none exist in transfer today).

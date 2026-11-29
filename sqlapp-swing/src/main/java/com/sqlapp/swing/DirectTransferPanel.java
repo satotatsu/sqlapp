@@ -65,6 +65,7 @@ final class DirectTransferPanel extends JPanel {
 	final JTabbedPane results = new JTabbedPane();
 	private final TransferWarningTabs warningTabs = new TransferWarningTabs();
 	private final TransferTablePreparationTabs tableTabs = new TransferTablePreparationTabs();
+	private final TransferDefaultConversionTabs defaultTabs = new TransferDefaultConversionTabs();
 	private final TransferSchemaStatementTabs statementTabs = new TransferSchemaStatementTabs();
 	private final TransferVerificationTabs verificationTabs = new TransferVerificationTabs();
 	private final TransferExecutionProgressTabs progressTabs = new TransferExecutionProgressTabs();
@@ -283,6 +284,7 @@ final class DirectTransferPanel extends JPanel {
 		schemaDraft.clear();
 		warningTabs.clear(results);
 		tableTabs.clear(results);
+		defaultTabs.clear(results);
 		statementTabs.clear(results);
 		verificationTabs.clear(results);
 		progressTabs.clear(results);
@@ -466,6 +468,7 @@ final class DirectTransferPanel extends JPanel {
 			schemaDraft.clear();
 			warningTabs.clear(results);
 			tableTabs.clear(results);
+			defaultTabs.clear(results);
 			statementTabs.clear(results);
 			verificationTabs.clear(results);
 			progressTabs.clear(results);
@@ -550,6 +553,7 @@ final class DirectTransferPanel extends JPanel {
 					schemaDraft.clear();
 					warningTabs.clear(results);
 					tableTabs.clear(results);
+					defaultTabs.clear(results);
 					statementTabs.clear(results);
 					verificationTabs.clear(results);
 					progressTabs.clear(results);
@@ -631,6 +635,7 @@ final class DirectTransferPanel extends JPanel {
 		result.showJson(value);
 		warningTabs.show(results, value);
 		tableTabs.show(results, value);
+		defaultTabs.show(results, value);
 		statementTabs.show(results, value);
 		verificationTabs.show(results, value);
 		progressTabs.show(results, value, null);

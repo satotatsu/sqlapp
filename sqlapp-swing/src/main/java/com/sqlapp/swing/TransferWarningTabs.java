@@ -54,7 +54,7 @@ final class TransferWarningTabs {
 		}
 		categorySelector = choices(rows, 0, "All categories");
 		taskSelector = choices(rows, 1, "All tasks");
-		categorySelector.setPrototypeDisplayValue(new Choice(null, "Target / Name mapping", 9999));
+		categorySelector.setPrototypeDisplayValue(new Choice(null, "Target / Converted defaults", 9999));
 		taskSelector.setPrototypeDisplayValue(new Choice(null, "export-table-123456", 9999));
 		var controls = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
 		var categoryLabel = new javax.swing.JLabel("Category");
@@ -154,6 +154,12 @@ final class TransferWarningTabs {
 			if (warning.startsWith(TransferSchemaChangeChecks.DATA_IMPACT)) {
 				category = "Target / Data impact";
 				action = "Review Schema SQL. If execution is blocked and the changes are intended, enable data-impacting changes in Job settings, save and review again before executing.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_UNRESOLVED)) {
+				category = "Target / Column defaults";
+				action = "The DEFAULT was omitted from the target definition. Copied rows supply the column, so the transfer is unaffected. Before cutover, set replace or remove under defaultConversion.columns in Job settings and review again, or correct the target manually. See Column defaults.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_CONVERTED)) {
+				category = "Target / Converted defaults";
+				action = "The DEFAULT was translated for the target product. Check the reported difference (time zone, evaluation point or precision) against application expectations; use defaultConversion.columns to replace it if needed. See Column defaults.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.UNRESOLVED)) {
 				category = "Target / Manual work";
 				action = "Inspect the affected definition and apply remaining changes manually. Generated SQL does not resolve this warning.";

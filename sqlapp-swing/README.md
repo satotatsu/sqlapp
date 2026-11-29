@@ -2187,6 +2187,22 @@ execution, retry, resume, rollback or target cleanup. Inspect the retained
 uncertainty and target state before correcting settings and reviewing again.
 Existing job YAML, result formats, public APIs and Gradle properties are unchanged.
 
+## Review converted column defaults
+
+When a review converts column DEFAULT expressions for another product, a
+**Column defaults** tab lists each converted column with its source and target
+DEFAULT, outcome, differences (time basis, evaluation point, precision), copy
+impact and findings. **Open** rows were omitted from the target SQL and remain to
+be corrected or accepted before cutover; **Review** rows were translated with
+differences or set by an override; **OK** rows were converted without known
+differences. The tab title shows the open count, and the **Status** filter narrows
+the list without changing the plan. Summary adds the open and converted counts,
+and Warnings classifies `[SCHEMA_DEFAULT_UNRESOLVED]` as **Target / Column
+defaults** and `[SCHEMA_DEFAULT_CONVERTED]` as **Target / Converted defaults**.
+To act on a finding, set `replace` or `remove: true` under
+`defaultConversion.columns` in the job YAML and review again. Import results show
+the coded warnings only, because the structured report belongs to the review.
+
 ## Filter warnings and retain package context after import
 
 Warnings now has **Category** and **Task** filters in addition to the literal

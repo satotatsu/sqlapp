@@ -28,6 +28,9 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 
 	public StandardIntervalJdbcTypeHandler(DataType type, int minimumPrecision, int maximumPrecision, int maximumScale,
 			int maximumArrayDimensions) {
+		if (minimumPrecision > maximumPrecision)
+			throw new IllegalArgumentException(
+					"Minimum interval precision " + minimumPrecision + " exceeds maximum " + maximumPrecision);
 		this.type = type;
 		this.minimumPrecision = minimumPrecision;
 		this.maximumPrecision = maximumPrecision;
@@ -99,9 +102,14 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 				type.name().endsWith("SECOND") ? fractionalPrecision(column) : 0);
 	}
 
-	/** Leading precision, defaulting to 2 when the column omits it. */
+	/**
+	 * Leading precision. An omitted precision uses the SQL default of 2, kept within
+	 * the handler's supported range.
+	 */
 	private int leadingPrecision(Column column) {
-		return column == null || column.getLength() == null ? 2 : Math.toIntExact(column.getLength());
+		if (column == null || column.getLength() == null)
+			return Math.max(minimumPrecision, Math.min(2, maximumPrecision));
+		return Math.toIntExact(column.getLength());
 	}
 
 	/** Fractional precision, defaulting to 6 limited by the handler's maximum scale. */

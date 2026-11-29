@@ -11,6 +11,10 @@ import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Type;
 import com.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.EvaluationPoint;
@@ -338,5 +342,53 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 	public boolean isGeneratorDefault(final String sql, final Column column) {
 		final List<Token> tokens = DefaultExpressionTokens.tokenize(sql);
 		return column.isIdentity() && tokens != null && !tokens.isEmpty() && tokens.getFirst().isKeyword("nextval");
+	}
+
+	@Override
+	protected java.util.Map<String, UuidSemantics> uuidFunctions() {
+		final UuidSemantics random = UuidSemantics.of(Version.RANDOM, Form.NATIVE);
+		final UuidSemantics time = UuidSemantics.of(Version.TIME_BASED, Form.NATIVE);
+		return java.util.Map.of("gen_random_uuid", random, "uuid_generate_v4", random, "uuidv4", random,
+				"uuid_generate_v1", time, "uuid_generate_v1mc", time, "uuidv7",
+				UuidSemantics.of(Version.TIME_ORDERED, Form.NATIVE));
+	}
+
+	/**
+	 * {@code gen_random_uuid()} is built in from PostgreSQL 13; {@code uuidv7()}
+	 * from 18. Earlier versions need an extension, so no candidate is offered.
+	 */
+	@Override
+	public List<UuidCandidate> uuidCandidates(final Form form) {
+		final List<UuidCandidate> candidates = new ArrayList<>();
+		if (!(getDialect() instanceof Postgres130)) {
+			return candidates;
+		}
+		final List<String> functions = new ArrayList<>(List.of("gen_random_uuid()"));
+		final List<Version> versions = new ArrayList<>(List.of(Version.RANDOM));
+		if (getDialect() instanceof Postgres180) {
+			functions.add("uuidv7()");
+			versions.add(Version.TIME_ORDERED);
+		}
+		for (int i = 0; i < functions.size(); i++) {
+			final String function = functions.get(i);
+			final Version version = versions.get(i);
+			final String text = "(" + function + ")::text";
+			switch (form) {
+			case NATIVE -> candidates.add(new UuidCandidate(function, UuidSemantics.of(version, form)));
+			case TEXT -> {
+				candidates.add(new UuidCandidate(text, new UuidSemantics(version, form, false)));
+				candidates.add(new UuidCandidate("upper(" + text + ")", new UuidSemantics(version, form, true)));
+			}
+			case HEX -> {
+				candidates.add(
+						new UuidCandidate("replace(" + text + ", '-', '')", new UuidSemantics(version, form, false)));
+				candidates.add(new UuidCandidate("upper(replace(" + text + ", '-', ''))",
+						new UuidSemantics(version, form, true)));
+			}
+			case BINARY ->
+				candidates.add(new UuidCandidate("uuid_send(" + function + ")", UuidSemantics.of(version, form)));
+			}
+		}
+		return candidates;
 	}
 }

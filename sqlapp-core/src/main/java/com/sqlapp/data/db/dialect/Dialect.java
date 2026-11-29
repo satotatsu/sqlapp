@@ -1012,11 +1012,27 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		if (value == null) {
 			return null;
 		}
-		checkStringLiteral(value);
 		if (value.indexOf('\\') >= 0) {
 			throw new IllegalArgumentException(
 					"Backslash in a string literal is not supported for " + getProductName() + ".");
 		}
+		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * 標準SQLの文字列リテラルを作成します。{@code '} を {@code ''} にエスケープし、バックスラッシュは
+	 * 通常の文字として扱います。バックスラッシュを特別扱いしないデータベースの
+	 * {@link #toStringLiteral(String)} から使用します。
+	 * 
+	 * @param value 値
+	 * @return 文字列リテラル。{@code null} の場合は {@code null}
+	 * @throws IllegalArgumentException 値がNUL文字を含む場合
+	 */
+	protected String toStandardStringLiteral(final String value) {
+		if (value == null) {
+			return null;
+		}
+		checkStringLiteral(value);
 		return "'" + value.replace("'", "''") + "'";
 	}
 

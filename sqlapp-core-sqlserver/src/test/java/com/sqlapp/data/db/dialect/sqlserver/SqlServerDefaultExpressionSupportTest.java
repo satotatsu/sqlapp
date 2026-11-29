@@ -69,7 +69,7 @@ class SqlServerDefaultExpressionSupportTest {
 		assertEquals(new DefaultExpression.NullValue(), parse("NULL", DataType.INT));
 		assertEquals(new DefaultExpression.StringLiteral("あ'b"), parse("N'あ''b'", DataType.NVARCHAR));
 		assertInstanceOf(DefaultExpression.Unrecognized.class, parse("(1)+(2)", DataType.INT));
-		assertInstanceOf(DefaultExpression.Unrecognized.class, parse("newid()", DataType.UUID));
+		assertInstanceOf(DefaultExpression.GeneratedUuid.class, parse("newid()", DataType.UUID));
 		assertInstanceOf(DefaultExpression.Unrecognized.class,
 				parse("CONVERT([varchar](8),getdate(),(112))", DataType.VARCHAR));
 	}
