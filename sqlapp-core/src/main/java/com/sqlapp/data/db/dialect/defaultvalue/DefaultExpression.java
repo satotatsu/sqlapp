@@ -69,6 +69,19 @@ public sealed interface DefaultExpression {
 	}
 
 	/**
+	 * The next value of a sequence, such as SQL Server {@code NEXT VALUE FOR dbo.s},
+	 * PostgreSQL {@code nextval('s'::regclass)} or Oracle {@code s.NEXTVAL}.
+	 *
+	 * @param schema schema of the sequence, or {@code null} when unqualified
+	 * @param name   sequence name as stored by the source product
+	 */
+	record SequenceNextValue(String schema, String name) implements DefaultExpression {
+		public SequenceNextValue {
+			java.util.Objects.requireNonNull(name, "name");
+		}
+	}
+
+	/**
 	 * An expression that is not recognized and must not be interpreted.
 	 *
 	 * @param sql original SQL

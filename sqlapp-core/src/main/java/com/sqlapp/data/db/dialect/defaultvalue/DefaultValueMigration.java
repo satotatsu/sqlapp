@@ -45,6 +45,8 @@ public final class DefaultValueMigration {
 		REPLACED,
 		/** Removed by an explicit column override. */
 		REMOVED,
+		/** Rewritten by a job-level expression or function mapping. */
+		MAPPED,
 		/** The default is the column's identity generator, which the target column keeps as an identity. */
 		GENERATOR,
 		/** Not converted; the target default is omitted until corrected. */
@@ -102,12 +104,195 @@ public final class DefaultValueMigration {
 		STATICALLY_CHECKED
 	}
 
-	/** Conversion options. */
-	public record Options(boolean strict) {
+	/**
+	 * Conversion options.
+	 *
+	 * @param strict     whether differences are reported as unresolved unless
+	 *                   {@code severities} says otherwise
+	 * @param mappings   expression and function mappings applied before automatic
+	 *                   conversion when the products differ; the first match wins
+	 * @param severities severity per difference, taking precedence over
+	 *                   {@code strict} and the default severity. A difference
+	 *                   reported as {@link Severity#UNRESOLVED} leaves the DEFAULT
+	 *                   unconverted.
+	 * @param sequenceSchema target schema of sequences referenced by defaults, or
+	 *                   {@code null} to keep the source schema
+	 */
+	public record Options(boolean strict, List<Mapping> mappings, java.util.Map<Difference, Severity> severities,
+			String sequenceSchema) {
 		/** Ordinary migration: approximate translations proceed with warnings. */
 		public static final Options DEFAULT = new Options(false);
 		/** Approximate translations are reported as unresolved. */
 		public static final Options STRICT = new Options(true);
+
+		public Options {
+			mappings = mappings == null ? List.of() : List.copyOf(mappings);
+			severities = severities == null ? java.util.Map.of() : java.util.Map.copyOf(severities);
+		}
+
+		/** Options without mappings or severities. */
+		public Options(final boolean strict) {
+			this(strict, List.of(), null, null);
+		}
+
+		/** Options without severities. */
+		public Options(final boolean strict, final List<Mapping> mappings) {
+			this(strict, mappings, null, null);
+		}
+
+		/** Returns a copy with the given mappings. */
+		public Options withMappings(final List<Mapping> mappings) {
+			return new Options(strict, mappings, severities, sequenceSchema);
+		}
+
+		/** Options without a sequence schema. */
+		public Options(final boolean strict, final List<Mapping> mappings,
+				final java.util.Map<Difference, Severity> severities) {
+			this(strict, mappings, severities, null);
+		}
+
+		/** Returns a copy with the given severities. */
+		public Options withSeverities(final java.util.Map<Difference, Severity> severities) {
+			return new Options(strict, mappings, severities, sequenceSchema);
+		}
+
+		/** Returns a copy whose sequence references use the given target schema. */
+		public Options withSequenceSchema(final String sequenceSchema) {
+			return new Options(strict, mappings, severities, sequenceSchema);
+		}
+
+		/** Effective severity of a difference. */
+		public Severity severity(final Difference difference) {
+			final Severity severity = severities.get(difference);
+			if (severity != null) {
+				return severity;
+			}
+			return strict ? Severity.UNRESOLVED : difference.getSeverity();
+		}
+	}
+
+	/**
+	 * A user-declared rewrite for defaults the automatic conversion cannot or
+	 * should not handle, such as user-defined functions. It applies to every
+	 * column whose DEFAULT matches and takes precedence over automatic
+	 * conversion, but not over a column {@link Override} or same-product
+	 * preservation. The result is not verified against the target.
+	 */
+	public sealed interface Mapping {
+		/** Returns the target DEFAULT when this mapping applies to the source DEFAULT, or {@code null}. */
+		String apply(String sql, List<DefaultExpressionTokens.Token> tokens);
+
+		/** Description for the report. */
+		String describe();
+
+		/**
+		 * Replaces a whole DEFAULT that consists of the same tokens as {@code source},
+		 * ignoring whitespace, comments, enclosing parentheses and the case of
+		 * regular identifiers.
+		 *
+		 * @param source source DEFAULT as the source product writes it
+		 * @param target target DEFAULT SQL
+		 */
+		record Expression(String source, String target) implements Mapping {
+			public Expression {
+				if (CommonUtils.isEmpty(source) || source.isBlank() || CommonUtils.isEmpty(target)
+						|| target.isBlank()) {
+					throw new IllegalArgumentException("Expression mappings require source and target SQL.");
+				}
+				final List<DefaultExpressionTokens.Token> tokens = DefaultExpressionTokens.tokenize(source);
+				if (tokens == null || DefaultExpressionTokens.unwrap(tokens).isEmpty()) {
+					throw new IllegalArgumentException("Expression mapping source cannot be read: " + source);
+				}
+			}
+
+			@java.lang.Override
+			public String apply(final String sql, final List<DefaultExpressionTokens.Token> tokens) {
+				return DefaultExpressionTokens.sameTokens(tokens, DefaultExpressionTokens.tokenize(source)) ? target
+						: null;
+			}
+
+			@java.lang.Override
+			public String describe() {
+				return "expression mapping " + source + " -> " + target;
+			}
+		}
+
+		/**
+		 * Renames a function when the whole DEFAULT is one call of it; the
+		 * arguments are copied unchanged. An unqualified {@code source} matches
+		 * the function in any schema; a qualified one requires the same
+		 * trailing qualifiers. Names compare without case.
+		 *
+		 * @param source source function name, optionally qualified, such as
+		 *               {@code dbo.next_code}
+		 * @param target target function name, optionally qualified
+		 */
+		record Function(String source, String target) implements Mapping {
+			public Function {
+				if (names(source) == null || names(target) == null) {
+					throw new IllegalArgumentException(
+							"Function mappings require source and target function names such as dbo.next_code: "
+									+ source + " -> " + target);
+				}
+			}
+
+			@java.lang.Override
+			public String apply(final String sql, final List<DefaultExpressionTokens.Token> raw) {
+				final List<DefaultExpressionTokens.Token> tokens = DefaultExpressionTokens.unwrap(raw);
+				int open = -1;
+				for (int i = 0; i < tokens.size(); i++) {
+					if (tokens.get(i).isSymbol("(")) {
+						open = i;
+						break;
+					}
+				}
+				if (open < 1 || DefaultExpressionTokens.closingIndex(tokens, open) != tokens.size() - 1) {
+					return null;
+				}
+				final List<String> call = names(tokens.subList(0, open));
+				final List<String> wanted = names(source);
+				if (call == null || call.size() < wanted.size()
+						|| !call.subList(call.size() - wanted.size(), call.size()).equals(wanted)) {
+					return null;
+				}
+				return target + sql.substring(tokens.get(open).start(), tokens.getLast().end());
+			}
+
+			@java.lang.Override
+			public String describe() {
+				return "function mapping " + source + " -> " + target;
+			}
+
+			private static List<String> names(final String name) {
+				if (CommonUtils.isEmpty(name) || name.isBlank()) {
+					return null;
+				}
+				final List<DefaultExpressionTokens.Token> tokens = DefaultExpressionTokens.tokenize(name);
+				return tokens == null ? null : names(tokens);
+			}
+
+			/** Lower-case name parts of {@code a.b.c}, or {@code null}. */
+			private static List<String> names(final List<DefaultExpressionTokens.Token> tokens) {
+				if (tokens.isEmpty() || tokens.size() % 2 == 0) {
+					return null;
+				}
+				final List<String> names = new ArrayList<>();
+				for (int i = 0; i < tokens.size(); i++) {
+					final DefaultExpressionTokens.Token token = tokens.get(i);
+					if (i % 2 == 1) {
+						if (!token.isSymbol(".")) {
+							return null;
+						}
+					} else if (token.type() == DefaultExpressionTokens.Type.IDENTIFIER
+							|| token.type() == DefaultExpressionTokens.Type.QUOTED_IDENTIFIER) {
+						names.add(token.text().toLowerCase(java.util.Locale.ROOT));
+					} else {
+						return null;
+					}
+				}
+				return names;
+			}
+		}
 	}
 
 	/** An explicit per-column decision that takes precedence over conversion. */
@@ -136,9 +321,20 @@ public final class DefaultValueMigration {
 	 * @param differences      semantic differences between source and target
 	 * @param verification     how far the result has been checked
 	 * @param diagnostics      findings for the report
+	 * @param candidateExpression translation that was found but not applied
+	 *                         because a difference is unresolved, or
+	 *                         {@code null}
 	 */
 	public record Result(Outcome outcome, String sourceExpression, String targetExpression, String rule,
-			List<Difference> differences, Verification verification, List<MigrationDiagnostic> diagnostics) {
+			List<Difference> differences, Verification verification, List<MigrationDiagnostic> diagnostics,
+			String candidateExpression) {
+		/** A result without a withheld candidate. */
+		public Result(final Outcome outcome, final String sourceExpression, final String targetExpression,
+				final String rule, final List<Difference> differences, final Verification verification,
+				final List<MigrationDiagnostic> diagnostics) {
+			this(outcome, sourceExpression, targetExpression, rule, differences, verification, diagnostics, null);
+		}
+
 		public Result {
 			Objects.requireNonNull(outcome, "outcome");
 			Objects.requireNonNull(rule, "rule");
@@ -166,6 +362,29 @@ public final class DefaultValueMigration {
 	 */
 	public static Result convert(final Column source, final Dialect sourceDialect, final Column target,
 			final Dialect targetDialect, final Options options, final Override override) {
+		return withheld(convertUnchecked(source, sourceDialect, target, targetDialect, options, override),
+				source.getName());
+	}
+
+	/**
+	 * A conversion with an unresolved difference keeps no target DEFAULT; the
+	 * rejected candidate stays in the report.
+	 */
+	private static Result withheld(final Result result, final String name) {
+		if ((result.outcome() != Outcome.CONVERTED_EXACT && result.outcome() != Outcome.CONVERTED_APPROXIMATE)
+				|| !result.isBlocking()) {
+			return result;
+		}
+		final List<MigrationDiagnostic> diagnostics = new ArrayList<>(result.diagnostics());
+		diagnostics.add(new MigrationDiagnostic(Severity.UNRESOLVED, "DEFAULT_CANDIDATE_WITHHELD", "Column " + name
+				+ ": candidate DEFAULT " + result.targetExpression()
+				+ " is not applied because a difference is unresolved under the conversion options."));
+		return new Result(Outcome.REQUIRES_ACTION, result.sourceExpression(), null, result.rule(),
+				result.differences(), result.verification(), diagnostics, result.targetExpression());
+	}
+
+	private static Result convertUnchecked(final Column source, final Dialect sourceDialect, final Column target,
+			final Dialect targetDialect, final Options options, final Override override) {
 		Objects.requireNonNull(source, "source");
 		Objects.requireNonNull(target, "target");
 		Objects.requireNonNull(targetDialect, "targetDialect");
@@ -187,14 +406,25 @@ public final class DefaultValueMigration {
 			return new Result(Outcome.NO_DEFAULT, sql, null, "none", List.of(), Verification.STATICALLY_CHECKED,
 					List.of());
 		}
+		final DefaultExpressionSupport targetSupport = targetDialect.getDefaultExpressionSupport();
+		final DefaultExpressionSupport sourceSupport = sourceDialect == null ? null
+				: sourceDialect.getDefaultExpressionSupport();
+		final DefaultExpression parsed = sourceSupport == null ? null : sourceSupport.parse(sql, source);
+		final boolean preserve = sourceSupport != null && targetSupport.canPreserve(sourceDialect, sql, parsed)
+				&& !(parsed instanceof DefaultExpression.SequenceNextValue sequence
+						&& effective.sequenceSchema() != null && sequence.schema() != null
+						&& !effective.sequenceSchema().equals(sequence.schema()));
+		if (!preserve) {
+			final Result mapped = mapped(sql, name, effective.mappings());
+			if (mapped != null) {
+				return mapped;
+			}
+		}
 		if (sourceDialect == null) {
 			return requiresAction(sql, "source-dialect", "SOURCE_DIALECT_UNKNOWN", "Column " + name
 					+ ": source dialect is unknown; DEFAULT " + sql + " is not converted. Specify the source dialect.");
 		}
-		final DefaultExpressionSupport sourceSupport = sourceDialect.getDefaultExpressionSupport();
-		final DefaultExpressionSupport targetSupport = targetDialect.getDefaultExpressionSupport();
-		final DefaultExpression parsed = sourceSupport.parse(sql, source);
-		if (targetSupport.canPreserve(sourceDialect, sql, parsed)) {
+		if (preserve) {
 			if (parsed instanceof DefaultExpression.Unrecognized) {
 				return new Result(Outcome.PRESERVED, sql, sql, "same-product", List.of(), Verification.UNCHECKED,
 						List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_PRESERVED_UNCHECKED", "Column " + name
@@ -222,12 +452,35 @@ public final class DefaultValueMigration {
 		case DefaultExpression.BitStringLiteral bits -> bits(sql, bits.bits(), source, target, targetSupport);
 		case DefaultExpression.CurrentTime time ->
 			temporal(sql, time.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
+		case DefaultExpression.SequenceNextValue sequence -> sequence(sql, sequence, name, targetSupport, targetDialect,
+				effective);
 		case DefaultExpression.GeneratedUuid uuid ->
 			uuid(sql, uuid.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
 		case DefaultExpression.Unrecognized unrecognized -> requiresAction(sql, "unrecognized", "DEFAULT_UNRECOGNIZED",
 				"Column " + name + ": DEFAULT " + sql + " is not recognized for " + targetDialect.getProductName()
 						+ "; it is omitted until replaced or explicitly removed.");
 		};
+	}
+
+	private static Result mapped(final String sql, final String name, final List<Mapping> mappings) {
+		if (mappings.isEmpty()) {
+			return null;
+		}
+		final List<DefaultExpressionTokens.Token> tokens = DefaultExpressionTokens.tokenize(sql);
+		if (tokens == null) {
+			return null;
+		}
+		for (final Mapping mapping : mappings) {
+			final String target = mapping.apply(sql, tokens);
+			if (target != null) {
+				return new Result(Outcome.MAPPED, sql, target, "job-mapping", List.of(), Verification.UNCHECKED,
+						List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_MAPPED", "Column " + name + ": DEFAULT "
+								+ sql + " rewritten to " + target + " by " + mapping.describe()
+								+ (mapping instanceof Mapping.Function ? "; arguments are copied unchanged." : ".")
+								+ " The target SQL is not verified.")));
+			}
+		}
+		return null;
 	}
 
 	private static Result string(final String sql, final DefaultExpression.StringLiteral string, final Column source,
@@ -323,6 +576,22 @@ public final class DefaultValueMigration {
 		final Outcome outcome = approximate ? Outcome.CONVERTED_APPROXIMATE : Outcome.CONVERTED_EXACT;
 		return new Result(outcome, sql, selected.sql(), "temporal", differences, Verification.STATICALLY_CHECKED,
 				diagnostics);
+	}
+
+	private static Result sequence(final String sql, final DefaultExpression.SequenceNextValue sequence,
+			final String name, final DefaultExpressionSupport support, final Dialect targetDialect,
+			final Options options) {
+		final String schema = options.sequenceSchema() != null ? options.sequenceSchema() : sequence.schema();
+		final String target = support.sequenceNextValue(schema, sequence.name());
+		if (target == null) {
+			return requiresAction(sql, "sequence", "DEFAULT_SEQUENCE_UNSUPPORTED", "Column " + name + ": "
+					+ targetDialect.getProductName() + " cannot use sequence " + sequence.name()
+					+ " in a column DEFAULT. Use an identity column or set a column decision.");
+		}
+		return new Result(Outcome.CONVERTED_EXACT, sql, target, "sequence", List.of(), Verification.UNCHECKED,
+				List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_SEQUENCE", "Column " + name + ": DEFAULT "
+						+ target + " requires sequence " + (schema == null ? "" : schema + ".") + sequence.name()
+						+ " in the target.")));
 	}
 
 	private static Result uuid(final String sql, final UuidSemantics function, final Column source,
@@ -482,7 +751,7 @@ public final class DefaultValueMigration {
 	private static void add(final List<Difference> differences, final List<MigrationDiagnostic> diagnostics,
 			final Difference difference, final Options options, final String message) {
 		differences.add(difference);
-		final Severity severity = options.strict() ? Severity.UNRESOLVED : difference.getSeverity();
+		final Severity severity = options.severity(difference);
 		diagnostics.add(new MigrationDiagnostic(severity, "DEFAULT_" + difference.name(), message));
 	}
 

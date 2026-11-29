@@ -113,6 +113,19 @@ public interface DefaultExpressionSupport {
 	}
 
 	/**
+	 * Renders the next value of a sequence as a column DEFAULT, or returns
+	 * {@code null} when this dialect (version) cannot use a sequence in a
+	 * DEFAULT.
+	 *
+	 * @param schema schema of the sequence, or {@code null} for an unqualified
+	 *               reference
+	 * @param name   sequence name
+	 */
+	default String sequenceNextValue(final String schema, final String name) {
+		return null;
+	}
+
+	/**
 	 * Generated UUID expressions this dialect provides for a representation, in
 	 * preference order.
 	 *

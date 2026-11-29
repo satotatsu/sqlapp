@@ -51,9 +51,76 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 		if (other != null) {
 			return other;
 		}
+		final DefaultExpression.SequenceNextValue sequence = parseSequence(tokens);
+		if (sequence != null) {
+			return sequence;
+		}
 		final UuidSemantics uuid = parseUuid(tokens);
 		return uuid != null ? new DefaultExpression.GeneratedUuid(uuid)
 				: new DefaultExpression.Unrecognized(DefaultExpressionTokens.text(sql, range));
+	}
+
+	/**
+	 * Recognizes the next value of a sequence; none by default.
+	 *
+	 * @param tokens tokens without enclosing parentheses
+	 * @return the sequence reference, or {@code null}
+	 */
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<Token> tokens) {
+		return null;
+	}
+
+	/**
+	 * Recognizes {@code NEXT VALUE FOR [schema.]name} (SQL standard, SQL Server,
+	 * MariaDB, Db2, H2).
+	 */
+	protected DefaultExpression.SequenceNextValue nextValueFor(final List<Token> tokens) {
+		if (tokens.size() < 4 || !tokens.get(0).isKeyword("NEXT") || !tokens.get(1).isKeyword("VALUE")
+				|| !tokens.get(2).isKeyword("FOR")) {
+			return null;
+		}
+		return sequenceName(tokens.subList(3, tokens.size()));
+	}
+
+	/**
+	 * Reads {@code name}, {@code schema.name} or {@code catalog.schema.name};
+	 * the catalog is ignored.
+	 */
+	protected DefaultExpression.SequenceNextValue sequenceName(final List<Token> tokens) {
+		final List<String> parts = new java.util.ArrayList<>();
+		for (int i = 0; i < tokens.size(); i++) {
+			final Token token = tokens.get(i);
+			if (i % 2 == 1) {
+				if (!token.isSymbol(".")) {
+					return null;
+				}
+			} else if (token.type() == DefaultExpressionTokens.Type.IDENTIFIER) {
+				parts.add(fold(token.text()));
+			} else if (token.type() == DefaultExpressionTokens.Type.QUOTED_IDENTIFIER) {
+				parts.add(token.text());
+			} else {
+				return null;
+			}
+		}
+		if (parts.isEmpty() || parts.size() > 3 || tokens.size() % 2 == 0) {
+			return null;
+		}
+		return new DefaultExpression.SequenceNextValue(parts.size() >= 2 ? parts.get(parts.size() - 2) : null,
+				parts.getLast());
+	}
+
+	/** Case of an unquoted identifier as this dialect stores it. */
+	protected String fold(final String identifier) {
+		return switch (getDialect().getDefaultCase()) {
+		case UpperCase -> identifier.toUpperCase(java.util.Locale.ROOT);
+		case LowerCase -> identifier.toLowerCase(java.util.Locale.ROOT);
+		default -> identifier;
+		};
+	}
+
+	/** Renders {@code schema.name} with this dialect's identifier quoting. */
+	protected String qualifiedName(final String schema, final String name) {
+		return (schema == null ? "" : getDialect().quote(schema) + ".") + getDialect().quote(name);
 	}
 
 	/**

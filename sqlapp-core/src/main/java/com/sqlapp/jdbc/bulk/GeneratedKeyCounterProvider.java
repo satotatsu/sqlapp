@@ -58,6 +58,35 @@ public interface GeneratedKeyCounterProvider {
 	List<String> restart(Connection connection, Dialect dialect, Table table, Column column, BigInteger next)
 			throws SQLException;
 
+	/**
+	 * @return whether {@link #sequenceNext} and {@link #restartSequence} work for
+	 *         standalone sequences on this dialect
+	 */
+	default boolean supportsSequences(final Dialect dialect) {
+		return false;
+	}
+
+	/**
+	 * @param schema schema of the sequence, or {@code null} for the current one
+	 * @return the next value the sequence will hand out, an allocation boundary at
+	 *         or above it, or null when the sequence does not exist
+	 */
+	default BigInteger sequenceNext(final Connection connection, final Dialect dialect, final String schema,
+			final String name) throws SQLException {
+		return null;
+	}
+
+	/**
+	 * Restarts a standalone sequence so its next value is {@code next}. Called
+	 * only when {@code next} is beyond {@link #sequenceNext}.
+	 *
+	 * @return the executed statements, for reporting
+	 */
+	default List<String> restartSequence(final Connection connection, final Dialect dialect, final String schema,
+			final String name, final BigInteger next) throws SQLException {
+		throw new java.sql.SQLFeatureNotSupportedException("Sequences are not supported for " + dialect.getProductName());
+	}
+
 	static Optional<GeneratedKeyCounterProvider> find(final Dialect dialect) {
 		java.util.Objects.requireNonNull(dialect, "dialect");
 		final List<GeneratedKeyCounterProvider> providers = ServiceLoader.load(GeneratedKeyCounterProvider.class)

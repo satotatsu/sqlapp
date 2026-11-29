@@ -16,6 +16,15 @@ public interface AtomicTableReplacementProvider {
 	void validateTables(Connection connection, List<Table> tables) throws SQLException;
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
+	/**
+	 * Whether a transaction can delete rows that a foreign key references after
+	 * deleting the referencing rows. When not, tables referenced by a foreign key
+	 * cannot be replaced, and a job must create them without foreign keys.
+	 */
+	default boolean deletesReferencedRows() {
+		return true;
+	}
+
 	static AtomicTableReplacementProvider resolve(Dialect dialect) {
 		var providers = ServiceLoader.load(AtomicTableReplacementProvider.class).stream()
 				.map(ServiceLoader.Provider::get).filter(provider -> provider.supports(dialect)).toList();

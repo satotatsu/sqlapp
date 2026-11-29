@@ -2,7 +2,6 @@ package com.sqlapp.data.db.dialect.defaultvalue;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -301,28 +300,11 @@ public final class UuidExpressions {
 	}
 
 	/**
-	 * Whether two expressions consist of the same tokens, ignoring whitespace,
-	 * enclosing parentheses and the case of regular identifiers.
+	 * Whether two expressions consist of the same tokens.
+	 *
+	 * @see DefaultExpressionTokens#sameTokens(List, List)
 	 */
 	public static boolean sameTokens(final List<Token> left, final List<Token> right) {
-		final List<Token> a = DefaultExpressionTokens.unwrap(left);
-		final List<Token> b = DefaultExpressionTokens.unwrap(right);
-		if (a.size() != b.size()) {
-			return false;
-		}
-		for (int i = 0; i < a.size(); i++) {
-			final Token x = a.get(i);
-			final Token y = b.get(i);
-			if (x.type() != y.type()) {
-				return false;
-			}
-			final boolean same = x.type() == Type.IDENTIFIER
-					? x.text().toLowerCase(Locale.ROOT).equals(y.text().toLowerCase(Locale.ROOT))
-					: x.text().equals(y.text());
-			if (!same) {
-				return false;
-			}
-		}
-		return true;
+		return DefaultExpressionTokens.sameTokens(left, right);
 	}
 }

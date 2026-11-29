@@ -96,7 +96,7 @@ public final class DefaultExpressionTokens {
 				}
 				tokens.add(new Token(Type.NATIONAL_STRING, unescape(sql, i + 2, end, '\''), i, end + 1));
 				i = end + 1;
-			} else if (c == '\'' || c == '"' || c == '[') {
+			} else if (c == '\'' || c == '"' || c == '[' || c == '`') {
 				final char close = c == '[' ? ']' : c;
 				final int end = closing(sql, i, close);
 				if (end < 0) {
@@ -298,5 +298,31 @@ public final class DefaultExpressionTokens {
 		final String text = value.substring(start, end);
 		final String doubled = String.valueOf(close) + close;
 		return text.replace(doubled, String.valueOf(close));
+	}
+
+	/**
+	 * Whether two expressions consist of the same tokens, ignoring whitespace,
+	 * enclosing parentheses and the case of regular identifiers.
+	 */
+	public static boolean sameTokens(final List<Token> left, final List<Token> right) {
+		final List<Token> a = unwrap(left);
+		final List<Token> b = unwrap(right);
+		if (a.size() != b.size()) {
+			return false;
+		}
+		for (int i = 0; i < a.size(); i++) {
+			final Token x = a.get(i);
+			final Token y = b.get(i);
+			if (x.type() != y.type()) {
+				return false;
+			}
+			final boolean same = x.type() == Type.IDENTIFIER
+					? x.text().equalsIgnoreCase(y.text())
+					: x.text().equals(y.text());
+			if (!same) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

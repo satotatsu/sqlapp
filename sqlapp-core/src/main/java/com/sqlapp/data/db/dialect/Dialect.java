@@ -271,6 +271,17 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return setDbType(null, productDataType, lengthOrPrecision, scale, column);
 	}
 
+	/**
+	 * Normalizes a Schema column's native type expression. Override when type
+	 * expressions contain case-sensitive identifiers or function names. Existing
+	 * dialects retain the historical Schema normalization.
+	 * @param typeName native type expression
+	 * @return normalized expression
+	 */
+	public String normalizeDataTypeName(final String typeName) {
+		return typeName == null ? null : com.sqlapp.data.schemas.SchemaUtils.normalizeDataType(typeName);
+	}
+
 	public boolean setDbType(final DataType dataType, final String productDataType, final Long lengthOrPrecision,
 			final Integer scale, final DataTypeLengthProperties<?> column) {
 		Optional<TypeInformation> op = matchDbType(dataType, productDataType, lengthOrPrecision, scale);

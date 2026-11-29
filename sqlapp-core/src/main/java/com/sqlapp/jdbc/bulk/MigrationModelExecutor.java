@@ -46,6 +46,16 @@ public interface MigrationModelExecutor {
 	record IncrementalState(boolean exists, String fingerprint) {
 	}
 
+	/**
+	 * Describes a failed statement without the parts of the driver message that can
+	 * quote row values, such as a string that cannot be cast or a duplicated key.
+	 * The default keeps only the exception type, SQLSTATE and error code; an engine
+	 * may keep messages that only describe the SQL, such as syntax errors.
+	 */
+	default String describeFailure(final java.sql.SQLException failure) {
+		return MigrationModelFailures.category(failure, null);
+	}
+
 	/** Reads the state of the table of an incremental model. */
 	default IncrementalState incrementalState(final Connection connection, final MigrationModel model)
 			throws SQLException {
