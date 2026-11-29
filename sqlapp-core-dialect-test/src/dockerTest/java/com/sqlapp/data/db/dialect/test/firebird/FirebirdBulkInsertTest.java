@@ -220,6 +220,64 @@ class FirebirdBulkInsertTest {
 		}
 	}
 
+	/**
+	 * MERGE updates only updateColumns; parameters in ON, SET and VALUES take their
+	 * types from the target columns.
+	 */
+	static void assertUpsertKeepsColumnsOutsideUpdateColumns(final java.sql.Connection connection,
+			final String tableName) throws Exception {
+		try (var statement = connection.createStatement()) {
+			try {
+				statement.execute("DROP TABLE " + tableName);
+			} catch (java.sql.SQLException ignored) {
+			}
+			statement.execute("CREATE TABLE " + tableName
+					+ " (CODE VARCHAR(20) PRIMARY KEY, TXT VARCHAR(200), NOTE VARCHAR(200), AMOUNT NUMERIC(18,2))");
+			statement.execute("INSERT INTO " + tableName + " VALUES('A', 'old', 'keep', 1.50)");
+			final Table table = new Table(tableName);
+			final Column code = new Column("CODE").setDataType(DataType.VARCHAR).setLength(20);
+			table.getColumns().add(code);
+			table.getColumns().add(new Column("TXT").setDataType(DataType.VARCHAR).setLength(200));
+			table.getColumns().add(new Column("NOTE").setDataType(DataType.VARCHAR).setLength(200));
+			table.getColumns().add(new Column("AMOUNT").setDataType(DataType.NUMERIC).setLength(18).setScale(2));
+			table.setPrimaryKey("PK_" + tableName, code);
+			table.getRows().add(r -> {
+				r.put("CODE", "A");
+				r.put("TXT", "new");
+				r.put("NOTE", "must-not-overwrite");
+				r.put("AMOUNT", new java.math.BigDecimal("9.99"));
+			});
+			table.getRows().add(r -> {
+				r.put("CODE", "B");
+				r.put("TXT", "inserted");
+				r.put("NOTE", "inserted-note");
+				r.put("AMOUNT", new java.math.BigDecimal("2.25"));
+			});
+			assertEquals(2, BulkUpsertResolver.execute(connection, table,
+					BulkUpsertOption.builder().updateColumn("TXT").build()));
+			try (var rs = statement
+					.executeQuery("SELECT CODE, TXT, NOTE, AMOUNT FROM " + tableName + " ORDER BY CODE")) {
+				rs.next();
+				assertEquals("new", rs.getString("TXT"));
+				assertEquals("keep", rs.getString("NOTE"));
+				assertEquals(new java.math.BigDecimal("1.50"), rs.getBigDecimal("AMOUNT"));
+				rs.next();
+				assertEquals("B", rs.getString("CODE"));
+				assertEquals("inserted-note", rs.getString("NOTE"));
+				assertEquals(new java.math.BigDecimal("2.25"), rs.getBigDecimal("AMOUNT"));
+			}
+		}
+	}
+
+	@Test
+	void upsertKeepsColumnsOutsideUpdateColumns() throws Exception {
+		final String url = "jdbc:firebirdsql://localhost:" + FIREBIRD.getMappedPort(3050)
+				+ "//firebird/data/test.fdb?encoding=UTF8";
+		try (var connection = DriverManager.getConnection(url, "SYSDBA", PASSWORD)) {
+			assertUpsertKeepsColumnsOutsideUpdateColumns(connection, "SQLAPP_UPSERT_COLUMNS_FB");
+		}
+	}
+
 	@Test
 	void repairsJdbcKeysetMismatchIntoADifferentTargetAndReverifies() throws Exception {
 		final String url = "jdbc:firebirdsql://localhost:" + FIREBIRD.getMappedPort(3050)

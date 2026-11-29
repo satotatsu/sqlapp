@@ -37,6 +37,7 @@ public class DuckDbSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		super.initializeAllSqls();
 		registerSqlFactory(Table.class, SqlType.CREATE, DuckDbCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, DuckDbAlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.DROP, DuckDbDropTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.MERGE, DuckDbMergeFactory.class);
 		registerSqlFactory(Table.class, SqlType.SELECT_FOR_APP, DuckDbSelectForAppFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, DuckDbCreateTemporaryTableFactory.class);

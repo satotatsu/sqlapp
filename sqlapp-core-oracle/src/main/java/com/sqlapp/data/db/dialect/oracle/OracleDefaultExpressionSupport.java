@@ -210,4 +210,19 @@ public class OracleDefaultExpressionSupport extends StandardDefaultExpressionSup
 				new UuidCandidate(text, new UuidSemantics(version, form, true)));
 		};
 	}
+
+	/** {@code [schema.]name.NEXTVAL}, as Oracle 12c and later store it. */
+	@Override
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<Token> tokens) {
+		if (tokens.size() < 3 || !tokens.getLast().isName("NEXTVAL") || !tokens.get(tokens.size() - 2).isSymbol(".")) {
+			return null;
+		}
+		return sequenceName(tokens.subList(0, tokens.size() - 2));
+	}
+
+	/** A sequence in a column DEFAULT needs Oracle 12c. */
+	@Override
+	public String sequenceNextValue(final String schema, final String name) {
+		return getDialect() instanceof Oracle12c ? qualifiedName(schema, name) + ".NEXTVAL" : null;
+	}
 }

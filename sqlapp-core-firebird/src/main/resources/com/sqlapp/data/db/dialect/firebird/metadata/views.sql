@@ -6,6 +6,6 @@ WHERE R.RDB$VIEW_BLR IS NOT NULL
   AND R.RDB$RELATION_NAME IN /*tableName*/('%')
   /*end*/
   /*if readerOptions.excludeSystemObjects */
-  AND R.RDB$SYSTEM_FLAG=0
+  AND COALESCE(R.RDB$SYSTEM_FLAG,0)=0
   /*end*/
 ORDER BY R.RDB$RELATION_NAME

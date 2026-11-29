@@ -305,7 +305,10 @@ final class TransferJobSettingsPanel extends JPanel {
 							? TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
 							: original.targetPreparation() == TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
 									&& !schemaOnly.isSelected() ? original.targetPreparation() : null,
-					original.generatedKeyCounters(), original.defaultConversion());
+					original.generatedKeyCounters(), original.defaultConversion(),
+					// Kept while the job still creates missing tables by direct copy.
+					mode != TransferJobConfiguration.DataMode.FILE && !schemaOnly.isSelected()
+							&& createMissing.isSelected() ? original.createForeignKeys() : null);
 		} catch (Exception failure) {
 			status.setText(mode == TransferJobConfiguration.DataMode.FILE
 					? "Check chunk size (1..1000000), target schema, generated PK column name, character encoding, header and NULL/empty-field settings before saving."

@@ -22,7 +22,7 @@ final class TransferDefaultConversionNotice {
 				.append(" converted with notes.\n");
 		if (open > 0)
 			text.append("Open DEFAULTs were omitted from the target definition. Copied rows supply these columns; ")
-					.append("before cutover, set a replacement or removal in defaultConversion.columns or correct the target. ")
+					.append("before cutover, map them in defaultConversion.expressions or functions, set a replacement or removal in defaultConversion.columns, or correct the target. ")
 					.append("See Column defaults and Warnings (Target / Column defaults).\n");
 		else
 			text.append(

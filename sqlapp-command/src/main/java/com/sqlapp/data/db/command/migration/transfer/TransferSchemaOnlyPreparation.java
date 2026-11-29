@@ -62,10 +62,10 @@ final class TransferSchemaOnlyPreparation {
 				job.configuration().effectiveGeneratedKeyColumn(), job.configuration().defaultConversion());
 		warnings.addAll(base.warnings());
 		final var plan = projection == null ? base
-				: TransferSchemaPreparation.withDefaults(
+				: TransferSchemaPreparation.withResults(
 						TransferSchemaPreparation.withTables(TransferSchemaPreparation.result(base.fingerprint(),
 								base.statements(), warnings, job.configuration().schemaMode()), base.tables()),
-						base.defaults());
+						base);
 		final var io = new TransferJobConfigurationIO();
 		if (!io.read(job.file()).fingerprint().equals(job.fingerprint()))
 			throw new IllegalArgumentException("Transfer definition changed during schema-only preparation.");

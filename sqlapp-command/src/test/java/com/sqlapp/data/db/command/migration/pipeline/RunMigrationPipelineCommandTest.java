@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Step;
+import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.StepReport;
 import com.sqlapp.data.db.command.migration.transfer.TransferNameMappingIO;
 import com.sqlapp.util.JsonConverter;
 import com.zaxxer.hikari.HikariDataSource;
@@ -241,6 +242,144 @@ class RunMigrationPipelineCommandTest {
 				""");
 		e = assertThrows(IllegalArgumentException.class, command(null)::validateInputs);
 		assertTrue(e.getMessage().contains("verify"), e.getMessage());
+	}
+
+	@Test
+	void reloadsAPersistentEngineWithStagedReplacement() throws Exception {
+		stagedReplacement("createForeignKeys: false\n");
+		command(fingerprint()).run();
+		assertEquals(List.of("0"),
+				rows(engine, "SELECT count(*) FROM duckdb_constraints() WHERE constraint_type = 'FOREIGN KEY'"));
+		execute(source, "DELETE FROM ORDERS WHERE ID = 11", "UPDATE ORDERS SET AMOUNT = 80 WHERE ID = 12",
+				"INSERT INTO CUSTOMER VALUES (3, 'carol')", "INSERT INTO ORDERS VALUES (13, 3, 5.00)");
+		final RunMigrationPipelineCommand second = command(fingerprint());
+		second.run();
+		assertEquals(Status.SUCCEEDED, report(second).status());
+		// The deleted order left the engine with the rest of the old rows.
+		assertEquals(List.of("10 | 1 | 150.25", "12 | 2 | 80.00", "13 | 3 | 5.00"),
+				rows(engine, "SELECT * FROM ORDERS ORDER BY ID"));
+		assertEquals(List.of("1 | alice | 150.25", "2 | bob | 80.00", "3 | carol | 5.00"),
+				rows(target, "SELECT * FROM CUSTOMER_SALES ORDER BY CUSTOMER_ID"));
+	}
+
+	@Test
+	void stagedReplacementRefusesForeignKeysInTheEngine() throws Exception {
+		stagedReplacement("");
+		// CREATE_MISSING would copy the foreign key of ORDERS into the engine.
+		final RunMigrationPipelineCommand created = command(fingerprint());
+		assertThrows(RuntimeException.class, created::run);
+		StepReport load = report(created).step(Step.LOAD);
+		assertEquals(Status.FAILED, load.status());
+		assertTrue(load.message().contains("createForeignKeys: false"), load.message());
+
+		execute(engine, "CREATE TABLE CUSTOMER(ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(50) NOT NULL)",
+				"CREATE TABLE ORDERS(ID INTEGER NOT NULL PRIMARY KEY,"
+						+ " CUSTOMER_ID INTEGER NOT NULL REFERENCES CUSTOMER(ID), AMOUNT DECIMAL(10,2))");
+		final RunMigrationPipelineCommand existing = command(fingerprint());
+		assertThrows(RuntimeException.class, existing::run);
+		load = report(existing).step(Step.LOAD);
+		assertTrue(load.message().contains("foreign key of main.ORDERS references it"), load.message());
+	}
+
+	private void stagedReplacement(final String loadSettings) throws Exception {
+		write("load.yaml", Files.readString(directory.resolve("load.yaml")) + "targetPreparation: STAGED_REPLACE\n"
+				+ loadSettings);
+		write("publish.yaml",
+				Files.readString(directory.resolve("publish.yaml")) + "targetPreparation: STAGED_REPLACE\n");
+	}
+
+	@Test
+	void resumesAFailedPublishWithoutLoadingOrBuildingAgain() throws Exception {
+		execute(target,
+				"CREATE TABLE CUSTOMER_SALES(CUSTOMER_ID INTEGER NOT NULL PRIMARY KEY,"
+						+ " NAME VARCHAR(50) NOT NULL, TOTAL DECIMAL(12,2))",
+				"INSERT INTO CUSTOMER_SALES VALUES (9, 'x', 1)");
+		final RunMigrationPipelineCommand failed = command(fingerprint());
+		assertThrows(RuntimeException.class, failed::run);
+		final String failedRun = report(failed).runId();
+		execute(target, "DELETE FROM CUSTOMER_SALES");
+		// Neither change may reach the target: the load and the build are carried over.
+		execute(source, "UPDATE ORDERS SET AMOUNT = 1");
+		execute(engine, "UPDATE CUSTOMER_SALES SET TOTAL = 7 WHERE CUSTOMER_ID = 2");
+
+		final RunMigrationPipelineCommand resumed = command(fingerprint());
+		resumed.setResumeRun(failedRun);
+		resumed.run();
+		final MigrationPipelineReport report = report(resumed);
+		assertEquals(Status.SUCCEEDED, report.status());
+		assertEquals(failedRun, report.resumedFrom());
+		for (final Step step : List.of(Step.LOAD, Step.MODELS, Step.DATA_TESTS)) {
+			assertEquals(Status.SUCCEEDED, report.step(step).status(), step.name());
+			assertEquals(failedRun, report.step(step).carriedFrom(), step.name());
+		}
+		assertEquals(Status.SUCCEEDED, report.step(Step.PUBLISH).status());
+		assertNull(report.step(Step.PUBLISH).carriedFrom());
+		assertEquals(List.of("1 | alice | 200.00", "2 | bob | 7.00"),
+				rows(target, "SELECT * FROM CUSTOMER_SALES ORDER BY CUSTOMER_ID"));
+
+		final RunMigrationPipelineCommand again = command(fingerprint());
+		again.setResumeRun(report.runId());
+		assertTrue(assertThrows(IllegalArgumentException.class, again::run).getMessage().contains("only a failed run"));
+	}
+
+	@Test
+	void resumeRunsTheChangedStepAndEverythingAfterIt() throws Exception {
+		models("CAST(sum(o.AMOUNT) / 7 AS DECIMAL(18,4))", "0.2143");
+		final RunMigrationPipelineCommand failed = command(fingerprint());
+		assertThrows(RuntimeException.class, failed::run);
+		final String failedRun = report(failed).runId();
+		execute(source, "UPDATE ORDERS SET AMOUNT = 1");
+		models("CAST(sum(o.AMOUNT) AS DECIMAL(12,2))");
+
+		final RunMigrationPipelineCommand resumed = command(fingerprint());
+		resumed.setResumeRun(failedRun);
+		resumed.run();
+		final MigrationPipelineReport report = report(resumed);
+		assertEquals(failedRun, report.step(Step.LOAD).carriedFrom());
+		assertNull(report.step(Step.MODELS).carriedFrom());
+		assertEquals("unit tests passed: 1, models built: 1", report.step(Step.MODELS).detail());
+		assertNull(report.step(Step.DATA_TESTS).carriedFrom());
+		// The models were built from the rows of the carried load.
+		assertEquals(List.of("1 | alice | 200.00", "2 | bob | 120.00"),
+				rows(target, "SELECT * FROM CUSTOMER_SALES ORDER BY CUSTOMER_ID"));
+	}
+
+	@Test
+	void resumesOnlyTheLatestFailedRunOnTheSameEngine() throws Exception {
+		final String approved = fingerprint();
+		execute(target,
+				"CREATE TABLE CUSTOMER_SALES(CUSTOMER_ID INTEGER NOT NULL PRIMARY KEY,"
+						+ " NAME VARCHAR(50) NOT NULL, TOTAL DECIMAL(12,2))",
+				"INSERT INTO CUSTOMER_SALES VALUES (9, 'x', 1)");
+		final RunMigrationPipelineCommand first = command(approved);
+		assertThrows(RuntimeException.class, first::run);
+		final String firstRun = report(first).runId();
+
+		RunMigrationPipelineCommand resume = command(approved);
+		resume.setResumeRun("../" + firstRun);
+		assertTrue(assertThrows(IllegalArgumentException.class, resume::run).getMessage().contains("run ID"));
+
+		resume = command(approved);
+		resume.setResumeRun(firstRun);
+		resume.setFullRefresh(true);
+		assertTrue(assertThrows(IllegalArgumentException.class, resume::run).getMessage().contains("fullRefresh"));
+
+		try (HikariDataSource other = new HikariDataSource()) {
+			other.setJdbcUrl("jdbc:duckdb:" + directory.resolve("other.duckdb").toString().replace('\\', '/'));
+			resume = command(approved);
+			resume.setDataSource(other);
+			resume.setResumeRun(firstRun);
+			assertTrue(
+					assertThrows(IllegalArgumentException.class, resume::run).getMessage().contains("another engine"));
+		}
+		assertEquals(1, Files.list(directory.resolve("runs")).count(), "a rejected resume creates no run");
+
+		// A later run, here one that fails to load into the loaded engine, can have
+		// changed the engine.
+		assertThrows(RuntimeException.class, command(approved)::run);
+		resume = command(approved);
+		resume.setResumeRun(firstRun);
+		assertTrue(assertThrows(IllegalArgumentException.class, resume::run).getMessage().contains("latest"));
 	}
 
 	private String fingerprint() throws Exception {

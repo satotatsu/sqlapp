@@ -290,7 +290,7 @@ public final class TransferJobExecutionService {
 			// Raise generators only after a verified copy; a failure here reports
 			// FINALIZATION.
 			final var counters = TransferGeneratedKeySynchronization.synchronize(current.job().configuration(),
-					executedPlan[0], bindings.target());
+					executedPlan[0], current.schemaPreparation().sequences(), bindings.target());
 			return new Outcome(current, Phase.COMPLETE, command.getResult(), command.getVerificationResult(), completed,
 					progress, null, schemaProgress[0], null, null, counters);
 		} catch (Exception failure) {

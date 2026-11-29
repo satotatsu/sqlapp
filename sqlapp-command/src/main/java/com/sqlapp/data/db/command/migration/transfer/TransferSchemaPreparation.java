@@ -47,7 +47,12 @@ public final class TransferSchemaPreparation {
 	 *                 planned SQL; warnings carry the same findings as text
 	 */
 	public record Plan(String fingerprint, List<Statement> statements, List<String> warnings,
-			List<TablePreparation> tables, List<TransferDefaultConversion> defaults) {
+			List<TablePreparation> tables, List<TransferDefaultConversion> defaults, List<TransferSequence> sequences) {
+		public Plan(String fingerprint, List<Statement> statements, List<String> warnings,
+				List<TablePreparation> tables, List<TransferDefaultConversion> defaults) {
+			this(fingerprint, statements, warnings, tables, defaults, List.of());
+		}
+
 		public Plan(String fingerprint, List<Statement> statements, List<String> warnings,
 				List<TablePreparation> tables) {
 			this(fingerprint, statements, warnings, tables, List.of());
@@ -66,6 +71,7 @@ public final class TransferSchemaPreparation {
 			warnings = List.copyOf(warnings);
 			tables = tables == null ? List.of() : List.copyOf(tables);
 			defaults = defaults == null ? List.of() : List.copyOf(defaults);
+			sequences = sequences == null ? List.of() : List.copyOf(sequences);
 		}
 	}
 
@@ -147,6 +153,20 @@ public final class TransferSchemaPreparation {
 			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
 			TransferNameMappingProjection.Projection projection, String generatedKeyColumn, boolean structuralOnly,
 			boolean stagingBuffer, TransferJobConfiguration.DefaultConversion defaultConversion) throws Exception {
+		return plan(connection, sourceSchema, data, mode, policy, projection, generatedKeyColumn, structuralOnly,
+				stagingBuffer, defaultConversion, true);
+	}
+
+	/**
+	 * @param createForeignKeys whether created tables get the foreign keys of their
+	 *                          source tables; see
+	 *                          {@link TransferJobConfiguration#effectiveCreateForeignKeys()}
+	 */
+	static Plan plan(Connection connection, Schema sourceSchema, BulkMigrationJobPlan data,
+			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
+			TransferNameMappingProjection.Projection projection, String generatedKeyColumn, boolean structuralOnly,
+			boolean stagingBuffer, TransferJobConfiguration.DefaultConversion defaultConversion,
+			boolean createForeignKeys) throws Exception {
 		if (projection != null) {
 			final var warnings = new ArrayList<String>();
 			if (projection.renamedIdentifiers() && !stagingBuffer
@@ -158,19 +178,19 @@ public final class TransferSchemaPreparation {
 							task.getEffectiveTargetTable()))
 					.toList();
 			final var base = plan(connection, projection.schema(), selections, data.getFingerprint(), mode, policy,
-					data, generatedKeyColumn, structuralOnly, defaultConversion);
+					data, generatedKeyColumn, structuralOnly, defaultConversion, createForeignKeys);
 			checkContracts(connection, projection, data, base.tables());
 			warnings.addAll(base.warnings());
-			return withDefaults(
-					withTables(result(base.fingerprint(), base.statements(), warnings, mode), base.tables()),
-					base.defaults());
+			return withResults(withTables(result(base.fingerprint(), base.statements(), warnings, mode), base.tables()),
+					base);
 		}
 		return plan(connection, sourceSchema,
 				data.getTasks().stream()
 						.map(task -> new Selection(task.getTaskId(), task.getEffectiveSourceTable(),
 								task.getEffectiveTargetTable()))
 						.toList(),
-				data.getFingerprint(), mode, policy, data, generatedKeyColumn, structuralOnly, defaultConversion);
+				data.getFingerprint(), mode, policy, data, generatedKeyColumn, structuralOnly, defaultConversion,
+				createForeignKeys);
 	}
 
 	/**
@@ -272,6 +292,14 @@ public final class TransferSchemaPreparation {
 			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
 			BulkMigrationJobPlan data, String generatedKeyColumn, boolean structuralOnly,
 			TransferJobConfiguration.DefaultConversion defaultConversion) throws Exception {
+		return plan(connection, sourceSchema, tasks, fingerprint, mode, policy, data, generatedKeyColumn,
+				structuralOnly, defaultConversion, true);
+	}
+
+	private static Plan plan(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
+			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
+			BulkMigrationJobPlan data, String generatedKeyColumn, boolean structuralOnly,
+			TransferJobConfiguration.DefaultConversion defaultConversion, boolean createForeignKeys) throws Exception {
 		final var warnings = new ArrayList<String>();
 		if (!Objects.equals(sourceSchema.getProductName(), connection.getMetaData().getDatabaseProductName()))
 			compatibility(policy, warnings,
@@ -343,7 +371,7 @@ public final class TransferSchemaPreparation {
 		}
 		if (data == null) {
 			compatibility(policy, warnings,
-					"Schema-only scope: selected tables, constraints and indexes only. Views, independent sequences, routines, triggers and other schema objects are not copied. Review vendor-specific properties in generated DDL.");
+					"Schema-only scope: selected tables, constraints and indexes only. Views, independent sequences (other than those column DEFAULTs use), routines, triggers and other schema objects are not copied. Review vendor-specific properties in generated DDL.");
 			for (var task : tasks)
 				if (existing.contains(task.getTaskId())
 						&& mode != TransferJobConfiguration.SchemaMode.APPLY_DIFFERENCES)
@@ -398,6 +426,9 @@ public final class TransferSchemaPreparation {
 						+ diagnosticName(generatedKeyColumn)
 						+ ". Values are generated only in the target, excluded from source copy/verification and are not business keys or inferred FK mappings. Review dialect CREATE SQL.");
 			}
+			if (!createForeignKeys)
+				for (var fk : List.copyOf(target.getConstraints().getForeignKeyConstraints()))
+					target.getConstraints().remove(fk);
 			for (var fk : target.getConstraints().getForeignKeyConstraints()) {
 				if (fk.getRelatedTableSchemaName() != null
 						&& !Objects.equals(fk.getRelatedTableSchemaName(), sourceSchema.getName())
@@ -415,14 +446,25 @@ public final class TransferSchemaPreparation {
 				fk.getRelatedColumns().addAll(columns);
 			}
 		}
+		final var sequences = TransferSequences.plan(connection, dialect, sourceSchema, first.getSchemaName());
 		final var defaults = TransferDefaultConversions.apply(
 				TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion), dialect, tasks,
-				preparedTasks, remapped, data != null, policy, defaultConversion, warnings);
+				preparedTasks, remapped, data != null, policy, defaultConversion, sequences, warnings);
+		final var plannedSequences = sequences.planned();
+		for (final var sequence : plannedSequences)
+			if (sequence.action() == TransferSequence.Action.USE_EXISTING)
+				compatibility(policy, warnings,
+						TransferSchemaChangeChecks.SEQUENCE_EXISTING + " Target sequence "
+								+ diagnosticName(sequence.name())
+								+ " already exists and is used by column DEFAULTs as is; its definition is not compared"
+								+ (data != null ? ", and it is raised past the copied keys after the copy." : "."));
+		final var sequenceStatements = sequences.statements(registry);
 		if (mode == TransferJobConfiguration.SchemaMode.APPLY_DIFFERENCES)
-			return withDefaults(
-					withTables(TransferSchemaDifferencePreparation.plan(connection, tasks, remapped, registry,
-							fingerprint, warnings, policy), tablePreparations(tasks, existing, mode, data != null)),
-					defaults);
+			return withSequences(withDefaults(withTables(
+					prepend(TransferSchemaDifferencePreparation.plan(connection, tasks, remapped, registry, fingerprint,
+							warnings, policy), sequenceStatements),
+					tablePreparations(tasks, existing, mode, data != null)), defaults), plannedSequences);
+		statements.addAll(sequenceStatements);
 		// Access and other table-local namespaces may repeat a constraint name.
 		// Give repeated names stable target identities; retain source metadata.
 		final var constraintNames = new HashMap<String, Integer>();
@@ -474,8 +516,8 @@ public final class TransferSchemaPreparation {
 				statements.add(new Statement(task.getTaskId(), operation.getSqlText()));
 			}
 		}
-		return withDefaults(withTables(result(fingerprint, statements, warnings, mode),
-				tablePreparations(tasks, existing, mode, data != null)), defaults);
+		return withSequences(withDefaults(withTables(result(fingerprint, statements, warnings, mode),
+				tablePreparations(tasks, existing, mode, data != null)), defaults), plannedSequences);
 	}
 
 	private static List<TablePreparation> tablePreparations(List<Selection> tasks, Set<String> existing,
@@ -497,7 +539,7 @@ public final class TransferSchemaPreparation {
 		return new Plan(
 				"sha256:" + com.sqlapp.util.MessageDigests.SHA256
 						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-				plan.statements(), plan.warnings(), tables, plan.defaults());
+				plan.statements(), plan.warnings(), tables, plan.defaults(), plan.sequences());
 	}
 
 	/**
@@ -507,7 +549,37 @@ public final class TransferSchemaPreparation {
 	static Plan withDefaults(Plan plan, List<TransferDefaultConversion> defaults) {
 		if (defaults.isEmpty() && plan.defaults().isEmpty())
 			return plan;
-		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), defaults);
+		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), defaults,
+				plan.sequences());
+	}
+
+	/**
+	 * Attaches the sequences the planned defaults use. The fingerprint is
+	 * unchanged: created sequences are already in the planned SQL.
+	 */
+	static Plan withSequences(Plan plan, List<TransferSequence> sequences) {
+		if (sequences.isEmpty() && plan.sequences().isEmpty())
+			return plan;
+		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), plan.defaults(),
+				sequences);
+	}
+
+	/** Runs {@code first} before the planned statements. */
+	static Plan prepend(Plan plan, List<Statement> first) {
+		if (first.isEmpty())
+			return plan;
+		final var statements = new ArrayList<Statement>(first);
+		statements.addAll(plan.statements());
+		final String canonical = new com.sqlapp.util.JsonConverter().toJsonString(List.of(plan.fingerprint(), first));
+		return new Plan(
+				"sha256:" + com.sqlapp.util.MessageDigests.SHA256
+						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+				statements, plan.warnings(), plan.tables(), plan.defaults(), plan.sequences());
+	}
+
+	/** Attaches the default conversions and sequences of {@code from}. */
+	static Plan withResults(Plan plan, Plan from) {
+		return withSequences(withDefaults(plan, from.defaults()), from.sequences());
 	}
 
 	private static String targetObjectName(Table table, String originalName, String prefix, Set<String> reserved)

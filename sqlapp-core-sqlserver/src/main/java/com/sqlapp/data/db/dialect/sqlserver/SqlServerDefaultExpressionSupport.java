@@ -212,4 +212,15 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 			List.of(new UuidCandidate("CONVERT(binary(16),newid())", UuidSemantics.of(Version.RANDOM, form)));
 		};
 	}
+
+	@Override
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<Token> tokens) {
+		return nextValueFor(tokens);
+	}
+
+	/** Sequences exist from SQL Server 2012. */
+	@Override
+	public String sequenceNextValue(final String schema, final String name) {
+		return getDialect() instanceof SqlServer2012 ? "NEXT VALUE FOR " + qualifiedName(schema, name) : null;
+	}
 }

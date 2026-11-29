@@ -173,7 +173,9 @@ public class FirebirdColumnReader extends ColumnReader {
 			return;
 		}
 		String val = FirebirdUtils.convertCheckConstraint(condition);
-		String replace = val.replaceAll("VALUE", column.getName());
+		String name = getDialect().needQuote(column.getName()) ? getDialect().quote(column.getName())
+				: column.getName();
+		String replace = FirebirdUtils.replaceValueKeyword(val, name);
 		CheckConstraint constraint = new CheckConstraint("CHECK_" + tableName + column.getName(), replace);
 		column.setCheckConstraint(constraint);
 	}

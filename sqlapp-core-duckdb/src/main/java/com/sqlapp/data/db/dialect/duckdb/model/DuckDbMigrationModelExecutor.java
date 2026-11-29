@@ -90,6 +90,30 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 				model.parameters());
 	}
 
+	/** DuckDB error kinds whose messages describe the SQL or catalog, not rows. */
+	private static final java.util.Set<String> SQL_ONLY_ERRORS = java.util.Set.of("Parser Error", "Syntax Error",
+			"Catalog Error", "Binder Error", "Not implemented Error", "Permission Error");
+	private static final java.util.regex.Pattern ERROR_KIND = java.util.regex.Pattern
+			.compile("^(?:[A-Za-z]+ )*?([A-Z][A-Za-z]*(?: [A-Za-z]+)* Error):");
+
+	/**
+	 * Keeps parser, catalog and binder messages, which quote the SQL only; other
+	 * kinds, such as conversion and constraint errors, are reduced to their kind.
+	 */
+	@Override
+	public String describeFailure(final SQLException failure) {
+		final String message = failure.getMessage();
+		final var matcher = message == null ? null : ERROR_KIND.matcher(message);
+		if (matcher == null || !matcher.find()) {
+			return com.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, null);
+		}
+		final String kind = matcher.group(1);
+		if (SQL_ONLY_ERRORS.contains(kind)) {
+			return message.length() > 2000 ? message.substring(0, 2000) + "..." : message;
+		}
+		return com.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, kind);
+	}
+
 	@Override
 	public IncrementalState incrementalState(final Connection connection, final MigrationModel model)
 			throws SQLException {

@@ -44,13 +44,17 @@ public final class TransferFileExportService {
 		String schemaFingerprint;
 		try (var connection = source.getConnection()) {
 			TransferConnections.requestReadOnly(connection);
-			if (!connection.getMetaData().supportsTransactionIsolationLevel(Connection.TRANSACTION_SERIALIZABLE))
-				throw new IllegalArgumentException("File export requires SERIALIZABLE read isolation.");
-			connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+			// One snapshot for the schema and every file: SERIALIZABLE, or REPEATABLE READ
+			// where the database provides snapshot isolation, such as DuckDB.
+			final Integer isolation = TransferConnections.stableReadIsolation(connection);
+			if (isolation == null)
+				throw new IllegalArgumentException("File export requires a snapshot read: SERIALIZABLE, or"
+						+ " REPEATABLE READ on a database that provides snapshot isolation.");
+			connection.setTransactionIsolation(isolation);
 			connection.setAutoCommit(false);
 			try {
-				if (connection.getTransactionIsolation() != Connection.TRANSACTION_SERIALIZABLE)
-					throw new IllegalArgumentException("The source did not retain SERIALIZABLE isolation.");
+				if (connection.getTransactionIsolation() != isolation)
+					throw new IllegalArgumentException("The source did not retain the requested isolation.");
 				final var schema = TransferJobPreparationService.readSchema(connection,
 						TransferJobPreparationService.dialect(connection), configuration.sourceSchema());
 				final Path xml = directory.resolve("source-schema.xml");
@@ -180,7 +184,7 @@ public final class TransferFileExportService {
 		} catch (Exception failure) {
 			throw new IllegalArgumentException(
 					"File export failed. No completed manifest was published. Check source keys, "
-							+ "supported scalar values, null-token collisions, encoding and SERIALIZABLE transaction support.");
+							+ "supported scalar values, null-token collisions, encoding and snapshot transaction support.");
 		}
 		if (!io.read(jobFile).fingerprint().equals(job.fingerprint()))
 			throw new IllegalArgumentException(
@@ -194,7 +198,8 @@ public final class TransferFileExportService {
 					configuration.chunkSize(), configuration.verify(), configuration.dataMode(), configuration.files(),
 					configuration.compatibilityPolicy(), configuration.allowDestructiveSchemaChanges(),
 					configuration.generatedKeyColumn(), configuration.insertMethod(), configuration.targetPreparation(),
-					configuration.generatedKeyCounters(), configuration.defaultConversion());
+					configuration.generatedKeyCounters(), configuration.defaultConversion(),
+					configuration.createForeignKeys());
 			capturedText = TransferNameMappingIO.pinDataJob(io.format(captured), mapping);
 		}
 		var captured = io.write(directory.resolve("transfer.yaml"), capturedText, null);

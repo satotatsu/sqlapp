@@ -25,7 +25,7 @@ public final class TransferStagedReplacement {
 	}
 
 	public record Plan(Review copyReview, List<Target> targets, List<String> applyOrder, String graphFingerprint,
-			Map<String, String> existingStructures, List<String> replacementSql) {
+			Map<String, String> existingStructures, List<String> replacementSql, boolean createsForeignKeys) {
 		public Plan {
 			targets = List.copyOf(targets);
 			applyOrder = List.copyOf(applyOrder);
@@ -34,13 +34,14 @@ public final class TransferStagedReplacement {
 		}
 
 		TargetPlan targetPlan() {
-			return new TargetPlan(targets, applyOrder, graphFingerprint, existingStructures, replacementSql);
+			return new TargetPlan(targets, applyOrder, graphFingerprint, existingStructures, replacementSql,
+					createsForeignKeys);
 		}
 	}
 
 	/** Final-table review without assumptions about the staging input. */
 	public record TargetPlan(List<Target> targets, List<String> applyOrder, String graphFingerprint,
-			Map<String, String> existingStructures, List<String> replacementSql) {
+			Map<String, String> existingStructures, List<String> replacementSql, boolean createsForeignKeys) {
 		public TargetPlan {
 			targets = List.copyOf(targets);
 			applyOrder = List.copyOf(applyOrder);
@@ -214,7 +215,7 @@ public final class TransferStagedReplacement {
 		var recorded = evidence.verification();
 		try (var connection = new BoundDataSource(target, evidence.targetIdentity()).getConnection()) {
 			TransferConnections.requestReadOnly(connection);
-			connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+			TransferConnections.useStableReadIsolation(connection);
 			connection.setAutoCommit(false);
 			// Resolve only the captured table model. The original source is never read.
 			var original = evidence.plan().resolve(connection);
@@ -305,7 +306,8 @@ public final class TransferStagedReplacement {
 					TransferJobConfiguration.SchemaMode.CREATE_MISSING, cfg.sourceSchema(),
 					plan.targets().getFirst().schema(), "names.yaml", cfg.chunkSize(), true,
 					TransferJobConfiguration.DataMode.JDBC_DIRECT, null, cfg.compatibilityPolicy(), false, null,
-					cfg.insertMethod(), null, cfg.generatedKeyCounters(), cfg.defaultConversion());
+					cfg.insertMethod(), null, cfg.generatedKeyCounters(), cfg.defaultConversion(),
+					cfg.createForeignKeys());
 			var io = new TransferJobConfigurationIO();
 			Path job = directory.resolve("transfer.yaml");
 			io.write(job, io.format(staged), null);
@@ -314,7 +316,7 @@ public final class TransferStagedReplacement {
 					.anyMatch(t -> t.action() != TransferSchemaPreparation.TableAction.CREATE))
 				throw stageNameCollision();
 			return new Plan(copy, plan.targets(), plan.applyOrder(), plan.graphFingerprint(), plan.existingStructures(),
-					plan.replacementSql());
+					plan.replacementSql(), plan.createsForeignKeys());
 		} catch (java.io.IOException | TransferJobPreparationService.PreparationException
 				| TransferSchemaPreparation.ValidationException failure) {
 			throw failure;
@@ -363,15 +365,29 @@ public final class TransferStagedReplacement {
 		}
 		validateStageNamesAvailable(target, targets);
 		var structures = structures(target, targets, false);
-		var graph = graph(target, original, targets, structures.keySet());
+		var graph = graph(target, original, targets, structures.keySet(), configuration.effectiveCreateForeignKeys());
 		var tables = original.getTasks().stream().filter(task -> structures.containsKey(task.getTaskId()))
 				.map(BulkMigrationJobTask::getEffectiveTargetTable).toList();
 		provider.validateTables(target, tables);
+		if (!provider.deletesReferencedRows() && configuration.effectiveCreateForeignKeys())
+			for (var task : original.getTasks()) {
+				if (structures.containsKey(task.getTaskId()))
+					continue;
+				// A missing table would be created with the foreign keys of its source.
+				for (var fk : task.getEffectiveSourceTable().getConstraints().getForeignKeyConstraints())
+					if (original.getTasks().stream().anyMatch(
+							parent -> parent.getEffectiveSourceTable().getName().equals(fk.getRelatedTableName())))
+						throw new IllegalArgumentException(dialect.getProductName()
+								+ " staged replacement cannot replace rows that a foreign key references, and table "
+								+ task.getEffectiveTargetTable().getName() + " would be created with the foreign key "
+								+ fk.getName() + ". Set createForeignKeys: false.");
+			}
 		var sql = new ArrayList<>(provider.lockSql(dialect,
 				original.getTasks().stream().map(BulkMigrationJobTask::getEffectiveTargetTable).toList()));
 		for (String id : graph.order().reversed())
 			sql.addAll(sql(dialect, task(original, id).getEffectiveTargetTable(), SqlType.DELETE_ALL));
-		return new TargetPlan(targets, graph.order(), graph.fingerprint(), structures, sql);
+		return new TargetPlan(targets, graph.order(), graph.fingerprint(), structures, sql,
+				configuration.effectiveCreateForeignKeys());
 	}
 
 	private static void validateStageNamesAvailable(Connection connection, List<Target> targets) throws SQLException {
@@ -446,7 +462,7 @@ public final class TransferStagedReplacement {
 				TransferConnections.useStableReadIsolation(source);
 				source.setAutoCommit(false);
 				TransferConnections.requestReadOnly(stable);
-				stable.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+				TransferConnections.useStableReadIsolation(stable);
 				stable.setAutoCommit(false);
 				// Verify the same stable stage snapshot that will be streamed to final tables.
 				var stagePlan = resolve(staging.copyReview(), source);
@@ -471,7 +487,7 @@ public final class TransferStagedReplacement {
 			// staging-cleanup problem.
 			try {
 				return withCounters(done, TransferGeneratedKeySynchronization.synchronize(current.job().configuration(),
-						original, bindings.target()));
+						original, current.schemaPreparation().sequences(), bindings.target()));
 			} catch (Exception failure) {
 				throw new CounterFailure(outcome(current, Phase.FINALIZATION, execution.verified, execution.schema,
 						TransferFailureDiagnostic.capture(failure, false), plan, execution.state, copied,
@@ -520,10 +536,10 @@ public final class TransferStagedReplacement {
 	static void applyVerifiedStage(DataSource targetSource, Connection stable, BulkMigrationJobPlan original,
 			TargetPlan plan, TransferJobConfiguration configuration, TransferSchemaPreparation.Plan schemaPlan,
 			ArtifactCheck checkArtifacts, Finalization execution) throws Exception {
-		if (execution.state != State.STAGE_VERIFIED || stable.getAutoCommit()
-				|| stable.getTransactionIsolation() != Connection.TRANSACTION_SERIALIZABLE)
-			throw new IllegalStateException(
-					"Replacement requires a verified staging snapshot in a SERIALIZABLE transaction.");
+		if (execution.state != State.STAGE_VERIFIED || stable.getAutoCommit() || !Integer
+				.valueOf(stable.getTransactionIsolation()).equals(TransferConnections.stableReadIsolation(stable)))
+			throw new IllegalStateException("Replacement requires a verified staging snapshot in a SERIALIZABLE"
+					+ " transaction, or REPEATABLE READ where it is snapshot isolation.");
 		try (var target = targetSource.getConnection()) {
 			target.setReadOnly(false);
 			var dialect = TransferJobPreparationService.dialect(target);
@@ -533,10 +549,10 @@ public final class TransferStagedReplacement {
 			execution.phase = Phase.SCHEMA_PREPARATION;
 			target.setAutoCommit(true);
 			TransferSchemaPreparation.execute(target, schemaPlan, value -> execution.schema = value);
-			target.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+			// SERIALIZABLE, or the snapshot isolation of DuckDB, whose optimistic
+			// concurrency aborts the transaction on a conflicting change.
+			TransferConnections.useStableReadIsolation(target);
 			target.setAutoCommit(false);
-			if (target.getTransactionIsolation() != Connection.TRANSACTION_SERIALIZABLE)
-				throw new IllegalStateException("Target did not retain SERIALIZABLE isolation.");
 			boolean commitAttempted = false;
 			try {
 				for (String lock : provider.lockSql(dialect,
@@ -628,8 +644,8 @@ public final class TransferStagedReplacement {
 			var expected = plan.existingStructures();
 			if ((!locked && !structures.equals(expected))
 					|| (locked && !structures.entrySet().containsAll(expected.entrySet()))
-					|| !graph(connection, original, plan.targets(), structures.keySet()).fingerprint()
-							.equals(plan.graphFingerprint()))
+					|| !graph(connection, original, plan.targets(), structures.keySet(), plan.createsForeignKeys())
+							.fingerprint().equals(plan.graphFingerprint()))
 				throw new TargetChanged();
 		} catch (IllegalArgumentException changed) {
 			// A new external reference or cycle also invalidates the reviewed target.
@@ -770,7 +786,7 @@ public final class TransferStagedReplacement {
 	 * parent is required here.
 	 */
 	private static Graph graph(Connection connection, BulkMigrationJobPlan original, List<Target> targets,
-			Set<String> existing) throws SQLException {
+			Set<String> existing, boolean createsForeignKeys) throws SQLException {
 		var schema = new Schema(targets.getFirst().schema());
 		var tables = new LinkedHashMap<String, Table>();
 		for (var task : original.getTasks()) {
@@ -802,7 +818,7 @@ public final class TransferStagedReplacement {
 		// Missing tables will receive the reviewed Schema model's relationships during
 		// CREATE.
 		for (var childTask : original.getTasks()) {
-			if (existing.contains(childTask.getTaskId()))
+			if (existing.contains(childTask.getTaskId()) || !createsForeignKeys)
 				continue;
 			for (var fk : childTask.getEffectiveSourceTable().getConstraints().getForeignKeyConstraints()) {
 				var parentTask = original.getTasks().stream()

@@ -50,6 +50,14 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	@Input
 	public abstract Property<Boolean> getFullRefresh();
 
+	/**
+	 * ID of the latest, failed run to resume: its leading steps that succeeded with
+	 * unchanged definitions are carried over, the others run again.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getResumeRun();
+
 	/** One directory per run, holding the run report and the transfer reports. */
 	@OutputDirectory
 	public abstract DirectoryProperty getWorkspaceDirectory();
@@ -79,6 +87,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		command.setWorkspaceDirectory(getWorkspaceDirectory().get().getAsFile());
 		command.setAllowExecution(getAllowExecution().get());
 		command.setFullRefresh(getFullRefresh().get());
+		command.setResumeRun(getResumeRun().getOrNull());
 		command.setExpectedConfigurationFingerprint(getExpectedConfigurationFingerprint().getOrNull());
 	}
 

@@ -46,6 +46,25 @@ class TransferJobConfigurationIOTest {
 	}
 
 	@Test
+	void createForeignKeysDefaultsToTrueAndFalseRequiresADirectJobThatCreatesTables() {
+		final var created = io.validate(yaml);
+		assertNull(created.createForeignKeys());
+		assertTrue(created.effectiveCreateForeignKeys());
+		assertFalse(io.format(created).contains("createForeignKeys"));
+		final var without = io.validate(yaml + "createForeignKeys: false\n");
+		assertFalse(without.effectiveCreateForeignKeys());
+		assertEquals(without, io.validate(io.format(without)));
+		assertEquals(Boolean.FALSE, without.withDefaultConversion(null).createForeignKeys());
+		for (String invalid : new String[] { "schemaMode: REQUIRE_EXISTING",
+				"dataMode: FILE\nfiles: {directory: packages, nullValue: __NULL__}",
+				"dataMode: SCHEMA_ONLY\nverify: false" })
+			assertThrows(IllegalArgumentException.class,
+					() -> io.validate(yaml.replace("schemaMode: CREATE_MISSING\n", "")
+							+ (invalid.startsWith("schemaMode") ? "" : "schemaMode: CREATE_MISSING\n") + invalid
+							+ "\ncreateForeignKeys: false\n"));
+	}
+
+	@Test
 	void compatibilityPolicyDefaultsToWarningsAndStrictModeIsExplicit() {
 		assertEquals(TransferJobConfiguration.CompatibilityPolicy.WARN, io.validate(yaml).compatibilityPolicy());
 		final var strict = io.validate(yaml + "compatibilityPolicy: ERROR\n");

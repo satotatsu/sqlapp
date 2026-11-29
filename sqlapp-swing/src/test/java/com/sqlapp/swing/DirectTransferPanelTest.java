@@ -759,4 +759,40 @@ class DirectTransferPanelTest {
 				done.countDown();
 		});
 	}
+
+	@Test
+	void columnDefaultDecisionsAreSavedToTheSelectedJob() throws Exception {
+		final var io = new TransferJobConfigurationIO();
+		final var file = directory.resolve("transfer.yaml");
+		java.nio.file.Files.writeString(file, """
+				formatVersion: 1
+				source: source
+				target: target
+				tables: [PUBLIC.ORDERS]
+				schemaMode: CREATE_MISSING
+				defaultConversion:
+				  strict: true
+				  columns:
+				    - {table: ORDERS, column: CODE, remove: true}
+				""");
+		SwingUtilities.invokeAndWait(() -> {
+			var panel = new DirectTransferPanel((action, request, from, to) -> reviewed(), ignored -> null);
+			configure(panel);
+			panel.job.setText(file.toString());
+			panel.saveDefaultDecision("ORDERS", "CREATED", "LOCALTIMESTAMP");
+			assertTrue(panel.status.getText().contains("Saved replace: LOCALTIMESTAMP for ORDERS.CREATED"),
+					panel.status.getText());
+			panel.saveDefaultDecision("ORDERS", "CODE", "'X'");
+			panel.saveDefaultDecision("ORDERS", "NOTE", null);
+			assertTrue(panel.status.getText().contains("remove: true"), panel.status.getText());
+			panel.job.setText(directory.resolve("missing.yaml").toString());
+			panel.saveDefaultDecision("ORDERS", "CREATED", "1");
+			assertTrue(panel.status.getText().contains("was not saved"), panel.status.getText());
+		});
+		final var settings = io.read(file).configuration().defaultConversion();
+		assertTrue(settings.strictConversion());
+		assertEquals(List.of(new TransferJobConfiguration.ColumnDefault("ORDERS", "CODE", "'X'", null),
+				new TransferJobConfiguration.ColumnDefault("ORDERS", "CREATED", "LOCALTIMESTAMP", null),
+				new TransferJobConfiguration.ColumnDefault("ORDERS", "NOTE", null, true)), settings.columns());
+	}
 }

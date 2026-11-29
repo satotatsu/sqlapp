@@ -236,7 +236,7 @@ public final class TransferJobPreparationService {
 					configuration.effectiveGeneratedKeyColumn(),
 					configuration
 							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE,
-					stagingBuffer, configuration.defaultConversion());
+					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
 			// Counter state is independent of table creation and row-copy verification.
 			if (intervalPlan != null)
@@ -253,10 +253,10 @@ public final class TransferJobPreparationService {
 			final var copyPlan = copyWarnings
 					.equals(compatibility.warnings())
 							? compatibility
-							: TransferSchemaPreparation.withDefaults(TransferSchemaPreparation.withTables(
+							: TransferSchemaPreparation.withResults(TransferSchemaPreparation.withTables(
 									TransferSchemaPreparation.result(compatibility.fingerprint(),
 											compatibility.statements(), copyWarnings, configuration.schemaMode()),
-									compatibility.tables()), compatibility.defaults());
+									compatibility.tables()), compatibility);
 			phase = "checking that the transfer definition has not changed";
 			if (!io.read(jobFile).fingerprint().equals(snapshot.fingerprint()))
 				throw new PreparationException("Transfer definition changed during preparation. Prepare it again.");
@@ -328,6 +328,7 @@ public final class TransferJobPreparationService {
 		tables.setCatalogName(schema.getCatalogName());
 		tables.setSchemaName(schema.getName());
 		tables.loadFull(connection, schema);
+		TransferSequences.loadReferenced(connection, dialect, schema);
 		SchemaUtils.validate(schema);
 		return schema;
 	}

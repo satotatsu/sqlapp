@@ -156,7 +156,7 @@ final class TransferWarningTabs {
 				action = "Review Schema SQL. If execution is blocked and the changes are intended, enable data-impacting changes in Job settings, save and review again before executing.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_UNRESOLVED)) {
 				category = "Target / Column defaults";
-				action = "The DEFAULT was omitted from the target definition. Copied rows supply the column, so the transfer is unaffected. Before cutover, set replace or remove under defaultConversion.columns in Job settings and review again, or correct the target manually. See Column defaults.";
+				action = "The DEFAULT was omitted from the target definition. Copied rows supply the column, so the transfer is unaffected. Before cutover, map the expression or function under defaultConversion.expressions or functions, or set replace or remove under defaultConversion.columns, in Job settings and review again, or correct the target manually. See Column defaults.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_CONVERTED)) {
 				category = "Target / Converted defaults";
 				action = "The DEFAULT was translated for the target product. Check the reported difference (time zone, evaluation point or precision) against application expectations; use defaultConversion.columns to replace it if needed. See Column defaults.";

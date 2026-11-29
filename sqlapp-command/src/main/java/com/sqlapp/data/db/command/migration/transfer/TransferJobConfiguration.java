@@ -15,7 +15,34 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) Boolean allowDestructiveSchemaChanges,
 		String generatedKeyColumn, com.sqlapp.jdbc.bulk.BulkInsertMethod insertMethod,
 		TargetPreparation targetPreparation, GeneratedKeyCounterMode generatedKeyCounters,
-		DefaultConversion defaultConversion) {
+		DefaultConversion defaultConversion,
+		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Boolean createForeignKeys) {
+
+	/**
+	 * Retains the constructor without {@code createForeignKeys}: created tables get
+	 * the foreign keys of their source tables.
+	 */
+	public TransferJobConfiguration(int formatVersion, String source, String target, List<String> tables,
+			SchemaMode schemaMode, String sourceSchema, String targetSchema, String mappingFile, Integer chunkSize,
+			Boolean verify, DataMode dataMode, FileTransfer files, CompatibilityPolicy compatibilityPolicy,
+			Boolean allowDestructiveSchemaChanges, String generatedKeyColumn,
+			com.sqlapp.jdbc.bulk.BulkInsertMethod insertMethod, TargetPreparation targetPreparation,
+			GeneratedKeyCounterMode generatedKeyCounters, DefaultConversion defaultConversion) {
+		this(formatVersion, source, target, tables, schemaMode, sourceSchema, targetSchema, mappingFile, chunkSize,
+				verify, dataMode, files, compatibilityPolicy, allowDestructiveSchemaChanges, generatedKeyColumn,
+				insertMethod, targetPreparation, generatedKeyCounters, defaultConversion, null);
+	}
+
+	/**
+	 * Whether tables that the job creates get the foreign keys of their source
+	 * tables. {@code createForeignKeys: false} creates them without, for a target
+	 * such as an analytical engine where foreign keys get in the way: DuckDB, for
+	 * example, cannot replace rows that a foreign key references. Existing tables
+	 * are not changed.
+	 */
+	public boolean effectiveCreateForeignKeys() {
+		return !Boolean.FALSE.equals(createForeignKeys);
+	}
 
 	/**
 	 * Optional control of column DEFAULT conversion in target Schema SQL.
@@ -29,11 +56,55 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 	 *                                  after all defaults are analyzed
 	 * @param columns                   per-column decisions, by target table and
 	 *                                  column name after name mapping
+	 * @param expressions               whole-DEFAULT rewrites applied to every
+	 *                                  column when the products differ
+	 * @param functions                 function renames applied to every column
+	 *                                  whose DEFAULT is one call of the function
+	 * @param differences               severity per difference kind (INFO, WARNING
+	 *                                  or UNRESOLVED); takes precedence over
+	 *                                  {@code strict}. UNRESOLVED leaves such
+	 *                                  defaults out of the target
 	 */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
 	public record DefaultConversion(String sourceProductName, Integer sourceProductMajorVersion, Boolean strict,
-			List<ColumnDefault> columns) {
+			List<ColumnDefault> columns, List<DefaultMapping> expressions, List<DefaultMapping> functions,
+			java.util.Map<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Difference, com.sqlapp.data.db.dialect.MigrationDiagnostic.Severity> differences) {
+		/** Retains the constructor without mappings. */
+		public DefaultConversion(final String sourceProductName, final Integer sourceProductMajorVersion,
+				final Boolean strict, final List<ColumnDefault> columns) {
+			this(sourceProductName, sourceProductMajorVersion, strict, columns, null, null, null);
+		}
+
+		/** Retains the constructor without difference severities. */
+		public DefaultConversion(final String sourceProductName, final Integer sourceProductMajorVersion,
+				final Boolean strict, final List<ColumnDefault> columns, final List<DefaultMapping> expressions,
+				final List<DefaultMapping> functions) {
+			this(sourceProductName, sourceProductMajorVersion, strict, columns, expressions, functions, null);
+		}
+
 		public DefaultConversion {
+			if (differences != null && differences.entrySet().stream()
+					.anyMatch(entry -> entry.getKey() == null || entry.getValue() == null))
+				throw new IllegalArgumentException(
+						"defaultConversion.differences maps a difference to INFO, WARNING or UNRESOLVED.");
+			differences = differences == null || differences.isEmpty() ? java.util.Map.of()
+					: java.util.Collections.unmodifiableMap(new java.util.EnumMap<>(differences));
+			expressions = expressions == null ? List.of() : List.copyOf(expressions);
+			functions = functions == null ? List.of() : List.copyOf(functions);
+			unique("expressions", expressions);
+			unique("functions", functions);
+			for (final var mapping : expressions)
+				try {
+					mapping.toExpression();
+				} catch (final IllegalArgumentException e) {
+					throw new IllegalArgumentException("defaultConversion.expressions: " + e.getMessage(), e);
+				}
+			for (final var mapping : functions)
+				try {
+					mapping.toFunction();
+				} catch (final IllegalArgumentException e) {
+					throw new IllegalArgumentException("defaultConversion.functions: " + e.getMessage(), e);
+				}
 			if (sourceProductName != null
 					&& (sourceProductName.isBlank() || !sourceProductName.equals(sourceProductName.strip())))
 				throw new IllegalArgumentException(
@@ -52,6 +123,64 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		/** Whether strict conversion was requested. */
 		public boolean strictConversion() {
 			return Boolean.TRUE.equals(strict);
+		}
+
+		/**
+		 * Conversion mappings: expressions first, then functions, each in listed order.
+		 */
+		public List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings() {
+			final var mappings = new java.util.ArrayList<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping>();
+			expressions.forEach(mapping -> mappings.add(mapping.toExpression()));
+			functions.forEach(mapping -> mappings.add(mapping.toFunction()));
+			return mappings;
+		}
+
+		/**
+		 * Returns a copy whose column decision for {@code decision.table()} and
+		 * {@code decision.column()} is replaced by {@code decision}, or added.
+		 */
+		public DefaultConversion withColumn(final ColumnDefault decision) {
+			final var updated = new java.util.ArrayList<ColumnDefault>();
+			boolean replaced = false;
+			for (final var column : columns)
+				if (column.table().equals(decision.table()) && column.column().equals(decision.column())) {
+					if (!replaced)
+						updated.add(decision);
+					replaced = true;
+				} else
+					updated.add(column);
+			if (!replaced)
+				updated.add(decision);
+			return new DefaultConversion(sourceProductName, sourceProductMajorVersion, strict, updated, expressions,
+					functions, differences);
+		}
+
+		private static void unique(final String name, final List<DefaultMapping> mappings) {
+			final var seen = new java.util.HashSet<String>();
+			for (final var mapping : mappings)
+				if (!seen.add(mapping.source().strip().toLowerCase(java.util.Locale.ROOT)))
+					throw new IllegalArgumentException(
+							"defaultConversion." + name + " names source " + mapping.source() + " more than once.");
+		}
+	}
+
+	/**
+	 * A source to target rewrite: target SQL for an expression mapping, a target
+	 * function name for a function mapping.
+	 */
+	public record DefaultMapping(String source, String target) {
+		public DefaultMapping {
+			if (source == null || source.isBlank() || target == null || target.isBlank())
+				throw new IllegalArgumentException("defaultConversion mappings require source and target.");
+		}
+
+		com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping.Expression toExpression() {
+			return new com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping.Expression(source, target);
+		}
+
+		com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping.Function toFunction() {
+			return new com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping.Function(source.strip(),
+					target.strip());
 		}
 	}
 
@@ -81,6 +210,24 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 					? new com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Override.Replace(replace)
 					: new com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Override.Remove();
 		}
+	}
+
+	/** Returns a copy with other DEFAULT conversion settings. */
+	public TransferJobConfiguration withDefaultConversion(final DefaultConversion defaultConversion) {
+		return new TransferJobConfiguration(formatVersion, source, target, tables, schemaMode, sourceSchema,
+				targetSchema, mappingFile, chunkSize, verify, dataMode, files, compatibilityPolicy,
+				allowDestructiveSchemaChanges, generatedKeyColumn, insertMethod, targetPreparation,
+				generatedKeyCounters, defaultConversion, createForeignKeys);
+	}
+
+	/**
+	 * Adds or replaces one column DEFAULT decision, keeping other conversion
+	 * settings.
+	 */
+	public TransferJobConfiguration withColumnDefault(final ColumnDefault decision) {
+		final DefaultConversion current = defaultConversion == null ? new DefaultConversion(null, null, null, null)
+				: defaultConversion;
+		return withDefaultConversion(current.withColumn(decision));
 	}
 
 	/** Retains the constructor without DEFAULT conversion settings. */
@@ -350,6 +497,10 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		if (dataMode == DataMode.JDBC_DIRECT && files != null)
 			throw new IllegalArgumentException(
 					"files settings require FILE dataMode; they cannot be ignored in JDBC_DIRECT mode.");
+		if (Boolean.FALSE.equals(createForeignKeys) && (dataMode != DataMode.JDBC_DIRECT
+				|| schemaMode == SchemaMode.REQUIRE_EXISTING || schemaMode == SchemaMode.APPLY_DIFFERENCES))
+			throw new IllegalArgumentException(
+					"createForeignKeys: false requires a JDBC_DIRECT job that creates missing tables.");
 	}
 
 	private static String connectionName(String value, String field) {

@@ -142,7 +142,7 @@ class MigrationModelDataTestsTest {
 		final var test = command.getDataTestResults().tests().stream()
 				.filter(value -> value.id().equals("no-cancelled")).findFirst().orElseThrow();
 		assertEquals(Status.ERROR, test.status());
-		assertTrue(test.message().startsWith("test query failed (SQLException"), test.message());
+		assertTrue(test.message().startsWith("test query failed: Conversion Error (SQLException"), test.message());
 		assertFalse(test.message().contains("SECRET-VALUE-42"), test.message());
 		assertFalse(e.getMessage().contains("SECRET-VALUE-42"), e.getMessage());
 	}
@@ -161,6 +161,26 @@ class MigrationModelDataTestsTest {
 		assertEquals(0, second.getResult().models().size());
 		assertTrue(e.getMessage().contains("ORDER_FACT.row_count: row count 2 is outside [3, ]"), e.getMessage());
 		assertEquals(7, second.getDataTestResults().tests().size());
+	}
+
+	@Test
+	void modelFailuresQuoteNoRowValuesButKeepSqlErrors() throws Exception {
+		execute("INSERT INTO ORDERS VALUES (10, 1, 'SECRET-VALUE-42', 1)");
+		// A conversion error quotes the value: only its kind is reported.
+		ExecuteMigrationModelsCommand command = command(
+				MODELS.replace("query: SELECT ORDER_ID, CUSTOMER_ID, STATUS, AMOUNT FROM /*$source('orders')*/orders",
+						"query: SELECT ORDER_ID, CUSTOMER_ID, CAST(STATUS AS INTEGER) AS STATUS, AMOUNT"
+								+ " FROM /*$source('orders')*/orders"));
+		CommandException e = assertThrows(CommandException.class, command::run);
+		final String conversion = command.getResult().failures().getFirst().message();
+		assertTrue(conversion.startsWith("Conversion Error (SQLException"), conversion);
+		assertFalse(conversion.contains("SECRET-VALUE-42"), conversion);
+		assertFalse(e.getMessage().contains("SECRET-VALUE-42"), e.getMessage());
+		// A catalog error describes the SQL only and is kept.
+		command = command(MODELS.replace("FROM /*$source('orders')*/orders", "FROM missing_orders"));
+		e = assertThrows(CommandException.class, command::run);
+		assertTrue(e.getMessage().contains("Catalog Error") && e.getMessage().contains("missing_orders"),
+				e.getMessage());
 	}
 
 	@Test

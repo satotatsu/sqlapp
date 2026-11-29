@@ -24,6 +24,11 @@ public final class TransferSchemaChangeChecks {
 	 * corrected or accepted.
 	 */
 	public static final String DEFAULT_UNRESOLVED = "[SCHEMA_DEFAULT_UNRESOLVED]";
+	/**
+	 * A sequence that column DEFAULTs reference already exists in the target and is
+	 * used without comparing its definition.
+	 */
+	public static final String SEQUENCE_EXISTING = "[SCHEMA_SEQUENCE_EXISTING]";
 
 	private TransferSchemaChangeChecks() {
 	}

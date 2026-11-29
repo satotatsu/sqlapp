@@ -274,4 +274,44 @@ class OracleDefaultMigrationTest {
 			}
 		}
 	}
+
+	/**
+	 * CREATE SEQUENCE from the model, the converted DEFAULT, and the counter
+	 * restart.
+	 */
+	@Test
+	void sequenceDefaultIsCreatedUsedAndRaised() throws Exception {
+		try (var connection = ORACLE.createConnection("")) {
+			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			final String schema = connection.getMetaData().getUserName();
+			final var sequence = new com.sqlapp.data.schemas.Sequence("ORDER_SEQ").setSchemaName(schema)
+					.setStartValue(java.math.BigInteger.valueOf(105)).setIncrementBy(java.math.BigInteger.ONE);
+			final String expression = dialect.getDefaultExpressionSupport().sequenceNextValue(schema, "ORDER_SEQ");
+			assertEquals(schema + ".ORDER_SEQ.NEXTVAL", expression);
+			try (var statement = connection.createStatement()) {
+				statement.execute(dialect.createSqlFactoryRegistry()
+						.createSql(sequence, com.sqlapp.data.db.sql.SqlType.CREATE).getFirst().getSqlText());
+				statement.execute("CREATE TABLE ORDERS_SEQ (ID NUMBER(19) DEFAULT " + expression
+						+ " NOT NULL, LABEL VARCHAR2(20))");
+				statement.execute("INSERT INTO ORDERS_SEQ(ID, LABEL) VALUES (500, 'x')");
+			}
+			final var columns = java.util.List.of(java.util.Map.entry(new Table("ORDERS_SEQ").setSchemaName(schema),
+					new com.sqlapp.data.schemas.Column("ID")));
+			final var result = com.sqlapp.jdbc.bulk.GeneratedKeyCounters.synchronizeSequence(connection, schema,
+					"ORDER_SEQ", java.math.BigInteger.ONE, java.math.BigInteger.valueOf(105), columns);
+			assertEquals(com.sqlapp.jdbc.bulk.GeneratedKeyCounters.Action.RESTARTED, result.action(),
+					result.toString());
+			assertEquals(java.math.BigInteger.valueOf(501), result.next());
+			assertEquals(com.sqlapp.jdbc.bulk.GeneratedKeyCounters.Action.ALREADY_SAFE,
+					com.sqlapp.jdbc.bulk.GeneratedKeyCounters.synchronizeSequence(connection, schema, "ORDER_SEQ",
+							java.math.BigInteger.ONE, java.math.BigInteger.valueOf(105), columns).action());
+			try (var statement = connection.createStatement()) {
+				statement.execute("INSERT INTO ORDERS_SEQ(LABEL) VALUES ('new')");
+				try (var rows = statement.executeQuery("SELECT ID FROM ORDERS_SEQ WHERE LABEL = 'new'")) {
+					assertTrue(rows.next());
+					assertEquals(501, rows.getLong(1));
+				}
+			}
+		}
+	}
 }

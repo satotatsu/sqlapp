@@ -188,6 +188,7 @@ final class DirectTransferPanel extends JPanel {
 			run(Action.DISCOVER);
 		});
 		review.addActionListener(event -> run(Action.REVIEW));
+		defaultTabs.setDecisions(this::saveDefaultDecision);
 		jobSettings.addActionListener(event -> editSettings(path -> TransferJobSettingsDialog.show(this, path,
 				com.sqlapp.data.db.command.migration.transfer.TransferJobConfiguration.DataMode.JDBC_DIRECT)));
 		execute.addActionListener(event -> executeReviewed(() -> JOptionPane.showConfirmDialog(this, (reviewed.review()
@@ -368,6 +369,37 @@ final class DirectTransferPanel extends JPanel {
 		} finally {
 			setBusy(false);
 		}
+	}
+
+	/**
+	 * Saves one column DEFAULT decision to the selected job's
+	 * {@code defaultConversion.columns}; the next review applies it.
+	 *
+	 * @param replace target DEFAULT SQL, or {@code null} to remove the DEFAULT
+	 */
+	void saveDefaultDecision(String table, String column, String replace) {
+		final var failure = new java.util.concurrent.atomic.AtomicReference<String>();
+		final var saved = new java.util.concurrent.atomic.AtomicBoolean();
+		editSettings(path -> {
+			try {
+				final var io = new TransferJobConfigurationIO();
+				final var opened = io.read(path);
+				final var decision = new TransferJobConfiguration.ColumnDefault(table, column, replace,
+						replace == null ? Boolean.TRUE : null);
+				final var updated = opened.configuration().withColumnDefault(decision);
+				final var written = io.write(path, io.format(updated), opened.fingerprint());
+				saved.set(true);
+				return written;
+			} catch (java.io.IOException | RuntimeException e) {
+				failure.set(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+				return null;
+			}
+		});
+		if (failure.get() != null)
+			status.setText("DEFAULT decision for " + table + "." + column + " was not saved: " + failure.get());
+		else if (saved.get())
+			status.setText("Saved " + (replace == null ? "remove: true" : "replace: " + replace) + " for " + table + "."
+					+ column + " in defaultConversion.columns. Review again to apply it.");
 	}
 
 	private boolean valid(ConnectionFields fields) {

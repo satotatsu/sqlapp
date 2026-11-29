@@ -19,7 +19,7 @@ WHERE RDB$FOREIGN_KEY IS NULL
   AND i.RDB$INDEX_NAME IN /*indexName*/('%')
   /*end*/
   /*if readerOptions.excludeSystemObjects */
-  AND i.RDB$SYSTEM_FLAG=0
+  AND COALESCE(i.RDB$SYSTEM_FLAG,0)=0
   /*end*/
   AND NOT EXISTS
   (

@@ -105,6 +105,33 @@ class TransferNameMappingPanelTest {
 	}
 
 	@Test
+	void keepsTheContractOfModelMappingsWhenNamesAreEdited() throws Exception {
+		var io = new TransferNameMappingIO();
+		var original = io.validate("""
+				formatVersion: 1
+				tables:
+				  CUSTOMER_SALES:
+				    contract: true
+				    columns:
+				      CUSTOMER_ID: {type: INT}
+				      NAME: {type: "VARCHAR(50)"}
+				""");
+		SwingUtilities.invokeAndWait(() -> {
+			var panel = new TransferNameMappingPanel();
+			panel.load(original);
+			assertEquals(original, panel.configuration());
+			panel.tables.setValueAt("SALES", 0, 1);
+			var changed = panel.configuration().tables().get("CUSTOMER_SALES");
+			assertEquals("SALES", changed.targetTable());
+			assertTrue(changed.declaresContract());
+			assertEquals(new TransferNameMappingIO.ColumnMapping(null, "VARCHAR(50)", null),
+					changed.columns().get("NAME"));
+			var reopened = io.validate(io.format(panel.configuration()));
+			assertTrue(reopened.tables().get("CUSTOMER_SALES").declaresContract());
+		});
+	}
+
+	@Test
 	void rejectsDuplicatesInvalidNamesAndUnfinishedRows() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			var panel = new TransferNameMappingPanel();

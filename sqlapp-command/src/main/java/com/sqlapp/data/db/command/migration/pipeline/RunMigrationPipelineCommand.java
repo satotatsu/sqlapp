@@ -22,6 +22,7 @@ import com.sqlapp.data.db.command.migration.model.MigrationModelConfigurationRes
 import com.sqlapp.data.db.command.migration.model.MigrationModelDataTests;
 import com.sqlapp.data.db.command.migration.model.MigrationModelTargetMapping;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status;
+import com.sqlapp.data.db.command.migration.schema.MigrationPlanCommand;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Step;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.StepReport;
 import com.sqlapp.data.db.command.migration.transfer.TransferDatabaseCommand;
@@ -54,11 +55,13 @@ import lombok.Setter;
  * ERROR data test passed. The declared columns of this run are written into the
  * run directory as the contract mapping of the publish transfer; the publish
  * job must not name a mapping file itself. Every run gets its own directory
- * with a report that is rewritten after each step. A failed run is not resumed:
- * run the pipeline again. Staging tables that a failed publish retained are
- * dropped by the next run when that replacement settled (it did not start,
- * rolled back, or committed); after an unconfirmed commit or rollback the run
- * stops for inspection.
+ * with a report that is rewritten after each step. A failed run can be resumed
+ * with {@link #setResumeRun(String)}: the new run carries over the leading
+ * steps that succeeded with the definitions that are still current, and runs
+ * the rest. Staging tables that a failed publish retained are dropped by the
+ * next run when that replacement settled (it did not start, rolled back, or
+ * committed); after an unconfirmed commit or rollback the run stops for
+ * inspection.
  * </p>
  * The engine is {@link #getDataSource()}.
  */
@@ -77,6 +80,14 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * the definitions they read changed.
 	 */
 	private boolean fullRefresh;
+	/**
+	 * ID of the failed run to resume. Only the latest run of the workspace can be
+	 * resumed, on the same engine. The new run carries over the leading steps that
+	 * succeeded there and whose definitions did not change, and runs every other
+	 * step with the current, approved definitions. LOAD is carried over, and MODELS
+	 * with DATA_TESTS, since they committed into the engine; PUBLISH always runs.
+	 */
+	private String resumeRun;
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -193,31 +204,113 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalArgumentException("workspaceDirectory, the engine dataSource, targetDataSource and,"
 					+ " with a load job, sourceDataSource are required.");
 		}
+		final String engineIdentity;
+		try (var connection = getDataSource().getConnection()) {
+			engineIdentity = MigrationPlanCommand.databaseIdentity(connection).connectionFingerprint();
+		} catch (java.sql.SQLException e) {
+			throw new CommandException(
+					"The engine cannot be reached (" + e.getClass().getName() + ", SQLSTATE " + e.getSQLState() + ").",
+					e);
+		}
+		final var carried = resumeRun == null ? java.util.Map.<Step, StepReport>of()
+				: carriedSteps(inputs, engineIdentity);
+		if (fullRefresh && carried.containsKey(Step.MODELS)) {
+			throw new IllegalArgumentException("fullRefresh rebuilds the models, but run " + resumeRun
+					+ " already built them with the current definitions. Run the pipeline without resumeRun.");
+		}
 		final String runId = RUN_ID.format(Instant.now()) + "-" + UUID.randomUUID().toString().substring(0, 8);
 		try {
 			runDirectory = Files.createDirectories(workspaceDirectory.toPath().resolve(runId));
 			reportFile = runDirectory.resolve("pipeline-report.json");
-			report = new MigrationPipelineReport(1, runId, configurationFingerprint, Status.RUNNING,
+			final List<StepReport> steps = new ArrayList<>(
 					List.of(StepReport.of(Step.LOAD, inputs.load() == null ? Status.SKIPPED : Status.NOT_RUN),
 							StepReport.of(Step.MODELS, Status.NOT_RUN),
 							StepReport.of(Step.DATA_TESTS,
 									inputs.models().dataTests().isEmpty() ? Status.SKIPPED : Status.NOT_RUN),
 							StepReport.of(Step.PUBLISH, Status.NOT_RUN)));
+			steps.replaceAll(step -> carried.getOrDefault(step.step(), step));
+			report = new MigrationPipelineReport(1, runId, configurationFingerprint, Status.RUNNING, steps,
+					engineIdentity, resumeRun);
 			report.write(reportFile);
 		} catch (IOException e) {
 			throw new CommandException("Migration pipeline run directory cannot be written: " + e.getMessage(), e);
 		}
 		info("Migration pipeline run: ", runDirectory);
-		if (inputs.load() != null) {
+		if (resumeRun != null) {
+			info("Migration pipeline resumes run ", resumeRun,
+					carried.isEmpty() ? "; no step is carried over" : "; carried over: " + carried.keySet());
+		}
+		if (inputs.load() != null && !carried.containsKey(Step.LOAD)) {
 			step(Step.LOAD, inputs.load().fingerprint(), () -> transfer(inputs.load().file(),
 					inputs.load().fingerprint(), sourceDataSource, getDataSource(), runDirectory.resolve("load")));
 		}
 		// Models and data tests share one transaction: the models are committed only
 		// when every ERROR test passed.
-		step(Step.MODELS, inputs.modelsFingerprint(), () -> models(inputs));
+		if (!carried.containsKey(Step.MODELS)) {
+			step(Step.MODELS, inputs.modelsFingerprint(), () -> models(inputs));
+		}
 		step(Step.PUBLISH, inputs.publish().fingerprint(), () -> publish(inputs));
 		finish(Status.SUCCEEDED);
 		info("Migration pipeline completed: ", reportFile);
+	}
+
+	/**
+	 * Steps of {@link #resumeRun} to carry over: the leading steps that succeeded
+	 * with the current definitions, LOAD and then MODELS with DATA_TESTS.
+	 */
+	private java.util.Map<Step, StepReport> carriedSteps(final Inputs inputs, final String engineIdentity) {
+		if (!resumeRun.matches("\\d{8}T\\d{9}Z-[0-9a-f]{8}")) {
+			throw new IllegalArgumentException("resumeRun must be a run ID, such as 20261129T073000123Z-1a2b3c4d.");
+		}
+		final List<String> runs;
+		try (var stream = Files.list(workspaceDirectory.toPath())) {
+			runs = stream.filter(run -> Files.isRegularFile(run.resolve("pipeline-report.json")))
+					.map(run -> run.getFileName().toString()).sorted().toList();
+		} catch (IOException e) {
+			throw new CommandException("The pipeline workspace cannot be read: " + e.getMessage(), e);
+		}
+		if (!runs.contains(resumeRun)) {
+			throw new IllegalArgumentException("Run " + resumeRun + " is not in the workspace.");
+		}
+		if (!runs.getLast().equals(resumeRun)) {
+			// A later run can have changed the engine since.
+			throw new IllegalArgumentException(
+					"Only the latest run can be resumed; run " + runs.getLast() + " came after " + resumeRun + ".");
+		}
+		final MigrationPipelineReport earlier;
+		try {
+			earlier = new JsonConverter().fromJsonString(
+					Files.readString(workspaceDirectory.toPath().resolve(resumeRun).resolve("pipeline-report.json")),
+					MigrationPipelineReport.class);
+		} catch (IOException | RuntimeException e) {
+			throw new IllegalArgumentException("The report of run " + resumeRun + " cannot be read.", e);
+		}
+		if (earlier.status() != Status.FAILED) {
+			throw new IllegalArgumentException(
+					"Run " + resumeRun + " is " + earlier.status() + "; only a failed run can be resumed.");
+		}
+		if (!engineIdentity.equals(earlier.engineIdentity())) {
+			throw new IllegalArgumentException("Run " + resumeRun + " used another engine.");
+		}
+		final var carried = new java.util.EnumMap<Step, StepReport>(Step.class);
+		if (inputs.load() != null) {
+			final StepReport load = earlier.step(Step.LOAD);
+			if (load.status() != Status.SUCCEEDED || !inputs.load().fingerprint().equals(load.inputFingerprint())) {
+				return carried;
+			}
+			carried.put(Step.LOAD, load.carriedFrom(earlier.runId()));
+		} else if (earlier.step(Step.LOAD).status() != Status.SKIPPED) {
+			return carried;
+		}
+		final StepReport models = earlier.step(Step.MODELS);
+		if (models.status() == Status.SUCCEEDED && inputs.modelsFingerprint().equals(models.inputFingerprint())) {
+			carried.put(Step.MODELS, models.carriedFrom(earlier.runId()));
+			final StepReport tests = earlier.step(Step.DATA_TESTS);
+			if (tests.status() == Status.SUCCEEDED) {
+				carried.put(Step.DATA_TESTS, tests.carriedFrom(earlier.runId()));
+			}
+		}
+		return carried;
 	}
 
 	/** Result of a step for the report. */
@@ -282,7 +375,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 
 	private void finish(final Status status) {
 		report = new MigrationPipelineReport(report.formatVersion(), report.runId(), report.pipelineFingerprint(),
-				status, report.steps());
+				status, report.steps(), report.engineIdentity(), report.resumedFrom());
 		try {
 			report.write(reportFile);
 		} catch (IOException e) {
@@ -360,7 +453,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 				job.schemaMode(), job.sourceSchema(), job.targetSchema(), mappingFile, job.chunkSize(), job.verify(),
 				job.dataMode(), job.files(), job.compatibilityPolicy(), job.allowDestructiveSchemaChanges(),
 				job.generatedKeyColumn(), job.insertMethod(), job.targetPreparation(), job.generatedKeyCounters(),
-				job.defaultConversion());
+				job.defaultConversion(), job.createForeignKeys());
 		final var written = io.write(directory.resolve("publish.yaml"), io.format(derived), null);
 		stepNote = releaseRetainedStage();
 		final Outcome outcome = transfer(written.file(), written.fingerprint(), getDataSource(), targetDataSource,

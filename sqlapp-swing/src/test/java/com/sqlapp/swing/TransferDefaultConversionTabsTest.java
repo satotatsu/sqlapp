@@ -39,10 +39,10 @@ class TransferDefaultConversionTabsTest {
 		var rows = TransferDefaultConversionTabs.rows(plan());
 		assertEquals(List.of("OK", "Review", "Open"), rows.stream().map(List::getFirst).toList());
 		assertEquals(
-				List.of("Open", "orders", "ORDERS", "CODE", "Requires action", "dbo.next_code()", "(omitted)", "",
+				List.of("Open", "orders", "ORDERS", "CODE", "Requires action", "dbo.next_code()", "(omitted)", "", "",
 						"Not used by copy", "UNRESOLVED DEFAULT_UNRECOGNIZED: Unrecognized function dbo.next_code"),
 				rows.get(2));
-		assertEquals("PRECISION", rows.get(1).get(7));
+		assertEquals("PRECISION", rows.get(1).get(8));
 		assertEquals("Converted (approximate)", rows.get(1).get(4));
 	}
 
@@ -106,5 +106,64 @@ class TransferDefaultConversionTabsTest {
 				List.of(TransferSchemaChangeChecks.DEFAULT_CONVERTED + " INFO PRECISION fixture"));
 		assertTrue(converted.toString().contains("0 open, 1 converted"));
 		assertFalse(converted.toString().contains("omitted"));
+	}
+
+	@Test
+	void reviewedDirectTransferOffersColumnDecisions(@org.junit.jupiter.api.io.TempDir Path directory)
+			throws Exception {
+		final String hash = "sha256:" + "a".repeat(64);
+		final var withheld = new TransferDefaultConversion("orders", "ORDERS", "CREATED",
+				DefaultValueMigration.Outcome.REQUIRES_ACTION, "getdate()", null,
+				List.of(DefaultValueMigration.Difference.TIME_BASIS),
+				DefaultValueMigration.Verification.STATICALLY_CHECKED,
+				TransferDefaultConversion.TransferImpact.INDEPENDENT,
+				List.of(new MigrationDiagnostic(MigrationDiagnostic.Severity.UNRESOLVED, "DEFAULT_CANDIDATE_WITHHELD",
+						"candidate LOCALTIMESTAMP")),
+				"LOCALTIMESTAMP");
+		final var unknown = plan().defaults().get(2);
+		final var schema = new TransferSchemaPreparation.Plan(hash, List.of(), List.of(), List.of(),
+				List.of(withheld, unknown));
+		final var cfg = new TransferJobConfiguration("source", "target", List.of("PUBLIC.ORDERS"),
+				TransferJobConfiguration.SchemaMode.CREATE_MISSING);
+		final var job = new TransferJobConfigurationIO.Snapshot(directory.resolve("transfer.yaml"), "formatVersion: 1",
+				hash, cfg);
+		final var prepared = new TransferJobPreparationService.Prepared(directory, job,
+				directory.resolve("source-schema.xml"), null, hash, List.of("orders"), List.of(), schema);
+		final var reviewed = new DirectTransferDesktopService.Reviewed(new TransferJobExecutionService.Review(
+				job.file(), prepared, new DatabaseIdentity("Microsoft SQL Server", "16", hash),
+				new DatabaseIdentity("PostgreSQL", "17", hash)), directory.resolve("transfer-review.json"));
+		final var decisions = new java.util.ArrayList<List<String>>();
+		SwingUtilities.invokeAndWait(() -> {
+			final var tabs = new JTabbedPane();
+			final var view = new TransferDefaultConversionTabs();
+			view.show(tabs, reviewed);
+			assertNull(view.useCandidate, "read-only without a decision sink");
+			view.setDecisions(
+					(table, column, replace) -> decisions.add(java.util.Arrays.asList(table, column, replace)));
+			view.prompt = (owner, initial) -> initial + " -- edited";
+			view.show(tabs, reviewed);
+			final var panel = (ReportDetailTablePanel) tabs.getComponentAt(0);
+			assertEquals("LOCALTIMESTAMP", panel.table.getValueAt(0, 7));
+			assertFalse(view.useCandidate.isEnabled());
+			assertFalse(view.remove.isEnabled());
+			panel.table.setRowSelectionInterval(0, 0);
+			assertTrue(view.useCandidate.isEnabled());
+			view.useCandidate.doClick(0);
+			view.replace.doClick(0);
+			panel.table.setRowSelectionInterval(1, 1);
+			assertFalse(view.useCandidate.isEnabled());
+			view.replace.doClick(0);
+			view.remove.doClick(0);
+			view.prompt = (owner, initial) -> null;
+			view.replace.doClick(0);
+			view.show(tabs, new FileTransferDesktopService.Reviewed(
+					new TransferFileImportService.Review(Path.of("manifest.yaml"), "hash", null, "hash", plan()),
+					null));
+			assertNull(view.useCandidate, "file imports keep the report read-only");
+		});
+		assertEquals(List.of(List.of("ORDERS", "CREATED", "LOCALTIMESTAMP"),
+				List.of("ORDERS", "CREATED", "LOCALTIMESTAMP -- edited"),
+				List.of("ORDERS", "CODE", "dbo.next_code() -- edited"),
+				java.util.Arrays.asList("ORDERS", "CODE", null)), decisions);
 	}
 }

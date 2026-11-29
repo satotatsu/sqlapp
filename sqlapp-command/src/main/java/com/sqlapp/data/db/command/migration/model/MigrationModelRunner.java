@@ -121,7 +121,8 @@ public final class MigrationModelRunner {
 				} catch (SQLException | RuntimeException failure) {
 					failed = model.name();
 					results.add(new ModelResult(model.name(), model.materialization(), Status.FAILED,
-							elapsedMillis(started), message(failure)));
+							elapsedMillis(started),
+							com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(failure, executor)));
 				}
 			}
 			if (failed == null && !options.dataTests().isEmpty()) {
@@ -291,8 +292,4 @@ public final class MigrationModelRunner {
 		return (System.nanoTime() - startedNanos) / 1_000_000L;
 	}
 
-	private static String message(final Exception failure) {
-		final String message = failure.getMessage();
-		return message == null || message.isBlank() ? failure.getClass().getName() : message;
-	}
 }

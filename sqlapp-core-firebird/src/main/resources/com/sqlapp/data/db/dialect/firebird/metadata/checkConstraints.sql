@@ -19,7 +19,7 @@ WHERE T.RDB$TRIGGER_TYPE=1
   AND T.RDB$RELATION_NAME IN /*tableName*/('%')
   /*end*/
   /*if readerOptions.excludeSystemObjects */
-  AND R.RDB$SYSTEM_FLAG=0
+  AND COALESCE(R.RDB$SYSTEM_FLAG,0)=0
   /*end*/
   /*if isNotEmpty(constraintName) */
   AND CC.RDB$CONSTRAINT_NAME IN /*constraintName*/('%')

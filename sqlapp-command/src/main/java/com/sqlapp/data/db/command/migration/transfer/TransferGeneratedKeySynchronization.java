@@ -29,6 +29,38 @@ final class TransferGeneratedKeySynchronization {
 
 	static List<GeneratedKeyCounters.Result> synchronize(final TransferJobConfiguration configuration,
 			final BulkMigrationJobPlan plan, final DataSource target) throws SQLException {
+		return synchronize(configuration, plan, List.of(), target);
+	}
+
+	/**
+	 * Also raises the sequences that planned column defaults use, past the copied
+	 * keys and the source's next value.
+	 */
+	static List<GeneratedKeyCounters.Result> synchronize(final TransferJobConfiguration configuration,
+			final BulkMigrationJobPlan plan, final List<TransferSequence> sequences, final DataSource target)
+			throws SQLException {
+		final var results = new ArrayList<GeneratedKeyCounters.Result>(identity(configuration, plan, target));
+		if (plan == null || sequences.isEmpty() || !synchronizes(configuration) || configuration
+				.effectiveGeneratedKeyCounters() != TransferJobConfiguration.GeneratedKeyCounterMode.SYNCHRONIZE)
+			return List.copyOf(results);
+		try (var connection = target.getConnection()) {
+			connection.setReadOnly(false);
+			connection.setAutoCommit(true);
+			for (final TransferSequence sequence : sequences) {
+				final var columns = new ArrayList<java.util.Map.Entry<com.sqlapp.data.schemas.Table, com.sqlapp.data.schemas.Column>>();
+				for (final var column : sequence.columns())
+					columns.add(java.util.Map.entry(
+							new com.sqlapp.data.schemas.Table(column.table()).setSchemaName(sequence.schema()),
+							new com.sqlapp.data.schemas.Column(column.column())));
+				results.add(GeneratedKeyCounters.synchronizeSequence(connection, sequence.schema(), sequence.name(),
+						sequence.incrementBy(), sequence.sourceNext(), columns));
+			}
+		}
+		return List.copyOf(results);
+	}
+
+	private static List<GeneratedKeyCounters.Result> identity(final TransferJobConfiguration configuration,
+			final BulkMigrationJobPlan plan, final DataSource target) throws SQLException {
 		if (plan == null || !synchronizes(configuration) || configuration
 				.effectiveGeneratedKeyCounters() != TransferJobConfiguration.GeneratedKeyCounterMode.SYNCHRONIZE)
 			return List.of();

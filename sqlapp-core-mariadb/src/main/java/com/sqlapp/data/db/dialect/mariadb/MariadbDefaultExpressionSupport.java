@@ -1,6 +1,8 @@
 package com.sqlapp.data.db.dialect.mariadb;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpression;
+import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens;
 import com.sqlapp.data.db.dialect.mysql.MySqlDefaultExpressionSupport;
 import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
@@ -65,5 +67,25 @@ public class MariadbDefaultExpressionSupport extends MySqlDefaultExpressionSuppo
 	protected List<UuidCandidate> binaryUuidCandidates() {
 		return List.of(new UuidCandidate("(unhex(replace(uuid(),'-','')))",
 				UuidSemantics.of(Version.TIME_BASED, Form.BINARY)));
+	}
+
+	/** {@code NEXT VALUE FOR s}, {@code nextval(s)} or {@code NEXTVAL(s)}. */
+	@Override
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<DefaultExpressionTokens.Token> tokens) {
+		final var next = nextValueFor(tokens);
+		if (next != null) {
+			return next;
+		}
+		if (tokens.size() < 4 || !tokens.get(0).isName("nextval") || !tokens.get(1).isSymbol("(")
+				|| !tokens.getLast().isSymbol(")")) {
+			return null;
+		}
+		return sequenceName(tokens.subList(2, tokens.size() - 1));
+	}
+
+	/** Sequences exist from MariaDB 10.3; the schema is the database. */
+	@Override
+	public String sequenceNextValue(final String schema, final String name) {
+		return getDialect() instanceof Mariadb10_30 ? "(NEXT VALUE FOR " + qualifiedName(schema, name) + ")" : null;
 	}
 }

@@ -2199,9 +2199,27 @@ differences. The tab title shows the open count, and the **Status** filter narro
 the list without changing the plan. Summary adds the open and converted counts,
 and Warnings classifies `[SCHEMA_DEFAULT_UNRESOLVED]` as **Target / Column
 defaults** and `[SCHEMA_DEFAULT_CONVERTED]` as **Target / Converted defaults**.
-To act on a finding, set `replace` or `remove: true` under
-`defaultConversion.columns` in the job YAML and review again. Import results show
+To act on a finding, map the expression or function under
+`defaultConversion.expressions` or `defaultConversion.functions` (applies to every
+matching column), or set `replace` or `remove: true` under
+`defaultConversion.columns`, in the job YAML and review again. Mapped defaults
+appear as **Review** with the outcome `Mapped by job setting`. Import results show
 the coded warnings only, because the structured report belongs to the review.
+
+After a direct transfer review, the tab can also save a decision for the selected
+column to the job's `defaultConversion.columns`:
+
+- **Use candidate** saves the **Withheld candidate**, the translation that was
+  found but not applied because a difference is unresolved under `strict` or
+  `defaultConversion.differences`, as `replace`.
+- **Replace…** asks for target DEFAULT SQL, starting from the candidate, the
+  target DEFAULT or the source DEFAULT, and saves it as `replace`.
+- **Remove DEFAULT** saves `remove: true`.
+
+A decision replaces an earlier one for the same column; other settings in the job
+are kept. The SQL is used as written and not verified. Saving clears the review,
+so review again to apply the decision. File imports keep the tab read-only;
+change the original job and export a new package instead.
 
 ## Filter warnings and retain package context after import
 

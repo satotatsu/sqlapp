@@ -125,25 +125,17 @@ public final class MigrationModelDataTests {
 		} catch (SQLException | RuntimeException e) {
 			// The caller owns the transaction and rolls it back.
 			return new Result(test.id(), model.name(), test.kind(), test.severity(), Status.ERROR, 0,
-					(System.nanoTime() - started) / 1_000_000L, errorMessage(e));
+					(System.nanoTime() - started) / 1_000_000L, errorMessage(e, executor));
 		}
 	}
 
 	/**
-	 * Category of a failed test query. The driver message is left out: it can quote
-	 * the value that failed, such as a string that cannot be cast.
+	 * Message of a failed test query. Driver messages that can quote the value that
+	 * failed, such as a string that cannot be cast, are reduced to their kind; see
+	 * {@link MigrationModelExecutor#describeFailure}.
 	 */
-	static String errorMessage(final Exception e) {
-		final StringBuilder message = new StringBuilder("test query failed (").append(e.getClass().getSimpleName());
-		if (e instanceof SQLException sql) {
-			if (sql.getSQLState() != null) {
-				message.append(", SQLSTATE ").append(sql.getSQLState());
-			}
-			if (sql.getErrorCode() != 0) {
-				message.append(", error code ").append(sql.getErrorCode());
-			}
-		}
-		return message.append("); run the test query in the engine to see the database message").toString();
+	static String errorMessage(final Exception e, final MigrationModelExecutor executor) {
+		return "test query failed: " + com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(e, executor);
 	}
 
 	private static Status failed(final MigrationModelDataTest test) {
