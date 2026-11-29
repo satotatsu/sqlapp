@@ -391,4 +391,26 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 		}
 		return candidates;
 	}
+
+	/**
+	 * {@code nextval('name'::regclass)}, with an optional schema in the literal.
+	 */
+	@Override
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<Token> tokens) {
+		if (tokens.size() < 4 || !tokens.get(0).isName("nextval") || !tokens.get(1).isSymbol("(")
+				|| !tokens.getLast().isSymbol(")") || tokens.get(2).type() != DefaultExpressionTokens.Type.STRING) {
+			return null;
+		}
+		final List<Token> rest = tokens.subList(3, tokens.size() - 1);
+		if (!rest.isEmpty() && !(rest.size() == 2 && rest.get(0).isSymbol("::") && rest.get(1).isName("regclass"))) {
+			return null;
+		}
+		final List<Token> name = DefaultExpressionTokens.tokenize(tokens.get(2).text());
+		return name == null ? null : sequenceName(name);
+	}
+
+	@Override
+	public String sequenceNextValue(final String schema, final String name) {
+		return "nextval('" + qualifiedName(schema, name).replace("'", "''") + "'::regclass)";
+	}
 }
