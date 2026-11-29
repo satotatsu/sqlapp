@@ -293,8 +293,9 @@ other tables use full-scan INSERT and unordered verification. Strings,
 booleans, integer/decimal values and finite float/double values are supported.
 Other temporal types are exportable with warnings but require conversion for
 automatic import. Binary/LOB values, full target Schema
-recreation and complete vendor-specific cross-product conversion are not implemented. Export requires
-SERIALIZABLE source reads; JDBC driver buffering still depends on runtime settings.
+recreation and complete vendor-specific cross-product conversion are not implemented. Export reads the
+source in one SERIALIZABLE transaction, or REPEATABLE READ on a database that
+provides snapshot isolation such as DuckDB; JDBC driver buffering still depends on runtime settings.
 The Swing **File transfer** screen uses these same services. **New job…** reads
 source metadata and saves this format from a table picker without handwritten
 YAML. Export, target review and confirmed import are separate actions. See the

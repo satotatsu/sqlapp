@@ -436,9 +436,71 @@ dialect's own candidates token for token.
   definitions → Oracle. Inserted values are checked for format, case and
   version digit.
 
-Not yet implemented: broader sequence conversion, user functions,
-function mappings in transfer jobs, difference-specific policies, editing
-overrides from the GUI, and a REQUIRES_DEFAULT impact for paths that omit
+Mappings (2026-11-29): `DefaultValueMigration.Options` carries `Mapping`
+entries. `Mapping.Expression(source, target)` replaces a whole DEFAULT that
+matches token for token (`DefaultExpressionTokens.sameTokens`);
+`Mapping.Function(source, target)` renames a single call, matching qualified
+names by trailing parts and copying the arguments. Order of precedence: column
+`Override`, same-product preservation, mappings (first match), automatic
+conversion. A mapping also applies when the source dialect is unknown. The
+outcome is `MAPPED` with `UNCHECKED` verification and an INFO
+`DEFAULT_MAPPED` finding, so strict mode accepts it. Transfer jobs read them from
+`defaultConversion.expressions` and `defaultConversion.functions`
+(`TransferJobConfiguration.DefaultMapping`); invalid or duplicate sources are
+rejected when the job is read, and unmatched mappings are ignored. The GUI shows
+mapped defaults with status Review.
+
+Difference policies (2026-11-29): `Options.severities` maps a `Difference` to a
+severity and takes precedence over `strict` and the default severity
+(`Options.severity(Difference)`). Whenever a converted result carries an
+unresolved finding, whether from `strict` or from a policy,
+`DefaultValueMigration.convert` withholds the target expression: the outcome
+becomes REQUIRES_ACTION, the differences stay, and an UNRESOLVED
+`DEFAULT_CANDIDATE_WITHHELD` finding names the candidate. This changes strict
+mode, which previously kept the candidate text while reporting it as
+unresolved, so "open" consistently means "not in the target SQL". Transfer jobs
+read `defaultConversion.differences`; an empty map is the same as none.
+
+GUI decisions (2026-11-29): `Result.candidateExpression` and
+`TransferDefaultConversion.candidateExpression` keep the withheld translation.
+The Column defaults tab shows it and, for direct transfer reviews, saves
+**Use candidate**, **Replace…** or **Remove DEFAULT** for the selected column
+through `TransferJobConfiguration.withColumnDefault`, which replaces an existing
+decision for the same column and keeps the other settings. The write uses the
+job's fingerprint, so a concurrent change is rejected rather than overwritten.
+File import reviews stay read-only because packages cannot be edited.
+
+Sequences (2026-11-29): `DefaultExpression.SequenceNextValue(schema, name)`
+is recognized by SQL Server/MariaDB (`NEXT VALUE FOR`), PostgreSQL
+(`nextval('...'::regclass)`), Oracle (`[schema.]name.NEXTVAL`) and MariaDB
+(`nextval(...)`); unquoted names fold to the product's case. Targets render it
+with `DefaultExpressionSupport.sequenceNextValue` (SQL Server 2012+, Oracle 12c+,
+MariaDB 10.3+, PostgreSQL); others return null and the DEFAULT is
+DEFAULT_SEQUENCE_UNSUPPORTED. `Options.sequenceSchema` makes the reference use the
+target schema; same-product preservation is skipped when that changes the schema.
+Conversion is CONVERTED_EXACT with UNCHECKED verification and an INFO
+DEFAULT_SEQUENCE finding.
+
+In transfer, `TransferSequences` reads only the sequences that selected tables'
+DEFAULTs reference in the source schema into the captured Schema, checks which
+exist in the target schema, and plans `CREATE SEQUENCE` (start = the source's
+next value, taken from the reader's `lastValue`) before the table statements.
+References elsewhere are DEFAULT_SEQUENCE_UNAVAILABLE. `Plan.sequences()`
+(`TransferSequence`) records action, increment, source next value and the using
+columns; existing target sequences are `[SCHEMA_SEQUENCE_EXISTING]` warnings.
+After the copy, `TransferGeneratedKeySynchronization` calls
+`GeneratedKeyCounters.synchronizeSequence`, which raises the sequence to the
+later of the source's next value and the largest copied key plus the increment,
+never back, through `GeneratedKeyCounterProvider.sequenceNext`/`restartSequence`
+(PostgreSQL setval, SQL Server/MariaDB `ALTER SEQUENCE ... RESTART WITH`,
+Oracle 18c+ `RESTART START WITH`). Verified on real databases: SQL Server →
+PostgreSQL and PostgreSQL → SQL Server end to end, and MariaDB and Oracle for
+creation, DEFAULT and restart. MariaDB as a CREATE_MISSING transfer target is
+blocked by the existing target-schema check, because its JDBC metadata reports
+no schemas.
+
+Not yet implemented: function mappings inside larger expressions or other
+objects such as triggers, and a REQUIRES_DEFAULT impact for paths that omit
 columns (none exist in transfer today).
 PostgreSQL DATE candidates use `CURRENT_DATE` rather than the existing
 `getCurrentDateFunction()` text, whose semantics are the same.

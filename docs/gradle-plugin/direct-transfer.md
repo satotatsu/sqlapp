@@ -156,7 +156,8 @@ target schema. It supports tables without a primary key and does not read row
 data, INSERT, verify rows or synchronize generated-key counters. Existing target
 tables are skipped with warnings, including nonempty or structurally different
 tables; they are not compared, altered or cleared. Include referenced parent
-tables from the same source schema. Views, independent sequences, routines,
+tables from the same source schema. Views, independent sequences (other than
+those column DEFAULTs use; see below), routines,
 triggers and other schema-level objects are outside this mode's scope, which is
 reported as a compatibility warning. Consequently `compatibilityPolicy: ERROR`
 also rejects that scope warning. `WARN` permits trying generated DDL and fixing
@@ -212,15 +213,84 @@ defaultConversion:              # optional
   columns:                      # target table and column names after name mapping
     - {table: ORDERS, column: TOTAL, replace: '0'}
     - {table: ORDERS, column: CHECKSUM, remove: true}
+  expressions:                  # whole DEFAULT, written as the source product reads it
+    - {source: 'dbo.fn_today()', target: 'CURRENT_DATE'}
+  functions:                    # rename a function; arguments are copied unchanged
+    - {source: dbo.next_code, target: app.next_code}
+  differences:                  # severity per difference kind; overrides strict
+    PRECISION: INFO
+    TIME_BASIS: UNRESOLVED
 ```
 
 A column entry takes precedence over conversion and requires exactly one of
 `replace` or `remove: true`. Entries that match no selected column are rejected.
+
+`expressions` and `functions` apply to every column when the source and target
+products differ, before automatic conversion, so they can also replace a
+translation the converter would choose. An expression mapping matches a DEFAULT
+with the same tokens, ignoring whitespace, comments, enclosing parentheses and
+the case of regular identifiers. A function mapping matches a DEFAULT that is a
+single call of the function: an unqualified `source` matches the function in
+any schema, a qualified one requires the same trailing qualifiers, and names
+compare without case. Because arguments are copied unchanged, use an expression
+mapping when an argument needs another product's syntax. Expression mappings
+are tried before function mappings, each in listed order. Mapped defaults are
+reported as `Mapped by job setting` and are not verified against the target;
+a source may be listed only once per list. Mappings that match nothing are
+ignored.
+
 With `strict: true`, every DEFAULT is analyzed first and preparation then stops
 when any finding remains open, listing them all.
 
+`differences` sets the severity of each kind of difference a translation can
+have: `INFO`, `WARNING` or `UNRESOLVED`. It takes precedence over `strict`, so
+`strict: true` with `PRECISION: INFO` accepts fewer fractional-second digits but
+still stops on anything else. Without `strict`, `TIME_BASIS: UNRESOLVED` keeps
+time-zone-sensitive translations out of the target: whenever a difference is
+unresolved, the candidate DEFAULT is not applied, and the finding
+`DEFAULT_CANDIDATE_WITHHELD` names the candidate so it can be adopted with a
+column `replace`. Kinds: `TIME_BASIS`, `EVALUATION_POINT`, `PRECISION`,
+`UNKNOWN_SEMANTICS`, `COLUMN_TIME_REMOVED`, `COLUMN_DATE_REMOVED`,
+`COLUMN_TIME_ZONE_REMOVED`, `COLUMN_TIME_ZONE_ADDED`, `UUID_VERSION`,
+`UUID_TEXT_CASE` and `UUID_TEXT_FORMAT`. Unknown kinds or severities are
+rejected when the job is read.
+
+### Sequences used by column defaults
+
+A DEFAULT that takes the next value of a sequence, such as SQL Server
+`NEXT VALUE FOR dbo.order_seq`, PostgreSQL `nextval('order_seq'::regclass)`,
+Oracle `ORDER_SEQ.NEXTVAL` or MariaDB `NEXT VALUE FOR order_seq`, is converted
+for the target product, and the sequence itself is migrated:
+
+- Only sequences that selected tables' DEFAULTs reference, in the transferred
+  source schema, are read with the source Schema (`source-schema.xml`).
+  References to sequences in other schemas, or to sequences that cannot be read,
+  leave the DEFAULT unresolved (`DEFAULT_SEQUENCE_UNAVAILABLE`).
+- The DEFAULT references the sequence in the target schema. A sequence missing
+  in the target is created by `CREATE SEQUENCE` before the tables, starting at
+  the source's next value with the source increment, limits and cache. An
+  existing target sequence of the same name is used as is and reported as
+  `[SCHEMA_SEQUENCE_EXISTING]`; its definition is not compared.
+- After a verified copy (direct, file import or staged replacement), each
+  sequence is raised past the largest copied key of the columns that use it and
+  past the source's next value. It is never moved back. This follows
+  `generatedKeyCounters`: `WARN` leaves sequences unchanged. Results appear with
+  the identity counters in the transfer result.
+- Targets: PostgreSQL, SQL Server 2012+, Oracle 12c+ (raising needs 18c+) and
+  MariaDB 10.3+. MySQL and SQLite have no sequences, so such DEFAULTs stay
+  unresolved (`DEFAULT_SEQUENCE_UNSUPPORTED`); use an identity column or a column
+  decision.
+- The captured next value is part of the reviewed source Schema. If the source
+  sequence advances between review and execution, execution asks for a new
+  review, as for identity columns.
+
+`Plan.sequences()` lists each sequence with its action (CREATE or
+USE_EXISTING), increment, captured next value and the columns that use it.
+
 In the GUI, reviews add a **Column defaults** tab (Open / Review / OK) and the
-summary counts open and converted defaults. See the
+summary counts open and converted defaults. After a direct transfer review, the
+tab can save **Use candidate**, **Replace…** or **Remove DEFAULT** for the
+selected column to `defaultConversion.columns`; review again to apply it. See the
 [GUI guide](../../sqlapp-swing/README.md#review-converted-column-defaults).
 
 ### INSERT tables without a usable primary key
@@ -723,7 +793,8 @@ Under WARN, unsupported table SQL-generation failures produce
 selected-table SQL remains available. Differences with no generated SQL are also
 reported. ERROR rejects compatibility warnings. Completing generated SQL is not
 proof of full Schema equivalence; inspect unresolved warnings and fix vendor
-differences manually. Views, independent sequences, routines, triggers and other
+differences manually. Views, independent sequences (other than those column
+DEFAULTs use), routines, triggers and other
 Schema objects remain outside this feature. Use SQL migration planning for a
 hand-reviewed script/history or data restoration strategy.
 
@@ -767,6 +838,20 @@ so parent keys are not silently regenerated while children retain their original
 foreign keys. Low-level Bulk API defaults are unchanged. Existing shared jobs
 need no new option; review them again after upgrading.
 
+Tables that the job creates get the foreign keys of their source tables. Set
+`createForeignKeys: false` to create them without, for a target where foreign
+keys get in the way, such as a DuckDB engine that is reloaded with
+`STAGED_REPLACE` (see below). The source is not changed, existing target
+tables keep their constraints, and every referenced table no longer has to be
+selected. The option requires a `JDBC_DIRECT` job with a creating
+`schemaMode`. Relationships can still be checked afterwards, for example with
+a `relationships` data test of a migration model.
+
+```yaml
+schemaMode: CREATE_MISSING
+createForeignKeys: false   # optional; default true
+```
+
 After a verified copy (direct, file import or `STAGED_REPLACE`, where the final
 tables are synchronized after the committed replacement), the generators of
 selected identity/serial columns are raised past the imported keys so later automatic inserts cannot
@@ -793,7 +878,8 @@ warning in review and outcomes stating that counter alignment has not been
 checked or changed; `WARN` permits transfer and `ERROR` rejects it before
 copying. `TransferGeneratedKeyChecks.messages` exposes this warning category,
 and the GUI calls out the pending follow-up. Detection uses canonical
-identity/auto-increment metadata; independent sequences and vendor default
+identity/auto-increment metadata and on sequences that column DEFAULTs use
+(see "Sequences used by column defaults"); other independent sequences and vendor default
 expressions not represented that way are not synchronized. Existing generic DDL/default/identity compatibility warnings remain.
 
 The bulk job target uses the command's nontransactional connection wrapper:
@@ -1017,13 +1103,22 @@ Existing staging tables are never reused. Stages are dropped after
 a successful commit and are retained for inspection after a failed run.
 Newly created empty target tables can remain after rollback.
 
-Supported targets are PostgreSQL and HSQLDB 2.x in LOCKS or MVLOCKS mode.
-This mode requires privileges to create and drop staging tables, lock the
+Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode, and
+DuckDB. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
 tables without row-level security, rewrite rules or user triggers. HSQLDB
-requires tables without user triggers. Sequence allocations can advance
+requires tables without user triggers.
+
+DuckDB has no table locks: its optimistic concurrency aborts the replacement
+when another connection changes the same rows, but rows that another
+connection inserts meanwhile stay next to the replaced rows, so the database
+must be written by this job only. DuckDB also cannot delete a referenced row
+in the transaction that deleted the referencing rows. The job therefore
+refuses, at review, a DuckDB table that a foreign key references, and tables
+that it would create with such a foreign key: set `createForeignKeys: false`,
+or recreate the tables without foreign keys. Sequence allocations can advance
 even if row changes roll back. Prepare a stable source before the transfer.
 Use the normal `insertMethod` setting to select the PostgreSQL COPY provider
 or JDBC batch. The staged SQL shown in the GUI is a review outline.

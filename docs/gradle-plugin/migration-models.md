@@ -131,6 +131,17 @@ following models are reported as `SKIPPED`, models already built as
 `ROLLED_BACK`. `stateFile` and `targetMappingFile` are written only after a
 commit.
 
+### Failure messages
+
+A database message can quote a row value, such as a string that cannot be
+cast, so a failed model or test query is reported without it: the log, the
+error and the reports name the error kind, the exception type, SQLSTATE and
+error code, such as `Conversion Error (SQLException, SQLSTATE 22018, error
+code 0)`. Run the statement in the engine to see the full message. Errors about
+the SQL itself keep their message, because it names the statement and not the
+data: on DuckDB these are `Parser`, `Syntax`, `Catalog`, `Binder`,
+`Not implemented` and `Permission` errors, such as a missing table.
+
 ## Declared columns
 
 A `table` model can declare its output columns and primary key. The
@@ -273,10 +284,8 @@ a test can read any model of the run, also one built after the tested model. A
 failed `error` test rolls back every model of the run and fails the task. A
 test query that fails can abort the transaction; the tests after it are
 reported as `NOT_RUN`. The log and the error report the number of failing rows for each
-test, never the values. A test query that fails is reported with the error
-category (exception type, SQLSTATE and error code) only, because the database
-message can quote a value, such as a string that cannot be cast; run the
-query in the engine to see the message. Every data test runs, also with
+test, never the values. A test query that fails is reported as described in [Failure
+messages](#failure-messages). Every data test runs, also with
 `modifiedOnly`: a test that changed runs even when its model was not
 rebuilt.
 
@@ -521,6 +530,7 @@ runMigrationPipeline {
 | `expectedConfigurationFingerprint` | `Property<String>` | to execute | — | Approved fingerprint |
 | `allowExecution` | `Property<Boolean>` | yes | `false` | Run the pipeline instead of reviewing it |
 | `fullRefresh` | `Property<Boolean>` | yes | `false` | Rebuild incremental models from all rows |
+| `resumeRun` | `Property<String>` | no | — | ID of the failed run to resume; see [Resuming a failed run](#resuming-a-failed-run) |
 | `workspaceDirectory` | `DirectoryProperty` | yes | `build/sqlapp-migration/pipeline` | One directory per run |
 
 Without `allowExecution` the task reads the definitions without connecting and
@@ -581,16 +591,65 @@ Every run gets its own directory, named after its start time, with
 for each step, its status (`SUCCEEDED`, `FAILED`, `NOT_RUN`, `SKIPPED`), start
 time, duration, the fingerprint of the definition it ran, the transfer review
 and result reports, counts and the failure message. Steps after a failure stay
-`NOT_RUN`. A failed run is not resumed: fix the cause and run the pipeline
-again. Messages come from the failed step; a database error message can
+`NOT_RUN`. The report also records the engine connection fingerprint
+(`engineIdentity`). Messages come from the failed step; a database error message can
 contain values from the failing row.
+
+### Resuming a failed run
+
+Set `resumeRun` to the ID of a failed run, the name of its directory, to
+continue it instead of starting over:
+
+```groovy
+runMigrationPipeline {
+    // ...
+    resumeRun = '20261129T073000123Z-1a2b3c4d'
+}
+```
+
+The resume is a new run with its own directory and report; `resumedFrom`
+names the failed run. It carries over the leading steps that succeeded there
+with the definitions that are still current, and runs the others:
+
+- **LOAD** is carried over when it succeeded and the load job is unchanged.
+- **MODELS** and **DATA_TESTS** are carried over when LOAD was (or the
+  pipeline has no load job), MODELS succeeded and the model definitions are
+  unchanged. They committed together, so they are carried over together.
+- **PUBLISH** always runs. Staging tables that the failed publish retained are
+  released as described above.
+
+A step that changed runs again with its new definition, and so does every
+step after it, because it reads what that step produced. After fixing a model
+of a run that failed at MODELS, the resume keeps the loaded rows and builds
+the models again. Carried steps keep their report from the run they ran in, with
+`carriedFrom` naming that run; a resumed run can be resumed again.
+
+The definitions are reviewed and approved as for every run. The resume is
+refused, and no run directory is created, when
+
+- the run is not the latest run of the workspace: a later run can have
+  changed the engine;
+- the run did not fail: a `SUCCEEDED` run has nothing to resume, and a
+  `RUNNING` one may still be running or was stopped without a report;
+- the engine is another database than the one the run used;
+- `fullRefresh` is set while MODELS would be carried over.
+
+The engine is not checked for changes made outside the pipeline after the
+failed run. Unlike `dbt retry`, which reruns the failed nodes of the last
+run, the resume decides by the definitions: a step whose definition changed is
+not treated as done.
 
 ## Current limitations
 
 - Models run on DuckDB only. Building models inside another target database is
   planned.
-- `incremental` materialization is not available yet; `table` rebuilds fully.
-- A failed pipeline run starts again from the load step; no step is resumed.
+- The load step copies every source row on each run; incremental loads of
+  only the changed source rows are not available yet. To run the pipeline
+  again on the same engine, give the load job `targetPreparation:
+  STAGED_REPLACE` with `createForeignKeys: false`; see
+  [Replace existing rows after staging](direct-transfer.md#replace-existing-rows-after-staging).
+  Without it, the load stops at engine tables that already hold rows. Incremental models merge
+  into the engine, see [Incremental models](#incremental-models).
 - Only `table` models can declare columns. View models have the types DuckDB
   derives from the query.
 - Declared lengths are checked as characters (`length()` in DuckDB). Targets

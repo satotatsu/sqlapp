@@ -94,9 +94,9 @@ file in `sqlapp-command`. No external database is involved.
      of the successful model run are written into the run directory as the
      contract mapping, and a derived publish job points at it, so a previous
      mapping can never be published. Each run has its own directory and a
-     report rewritten after each step. There is no resume: restarting a step
-     would need proof that the engine still holds exactly this run's loaded
-     data and models, which the engine does not record yet.
+     report rewritten after each step. Resuming came later (see Pipeline
+     resume below); it relies on the latest-run and engine-identity rules
+     instead of proof of the engine contents.
    - Data tests (implemented 2026-11-22): `dataTests` on a model, with the
      rules notNull, unique, acceptedValues, relationships, expression,
      rowCount and sql. Each rule is compiled into a failing-rows query and
@@ -108,6 +108,29 @@ file in `sqlapp-command`. No external database is involved.
      category only, since driver messages can quote values. Every test runs
      with `modifiedOnly` too, so a changed test is never skipped. The
      pipeline runs them as the DATA_TESTS step between MODELS and PUBLISH.
+   - Pipeline resume (decided 2026-11-29): `resumeRun` starts a new run that
+     carries over the leading steps of the latest failed run that succeeded
+     with unchanged definitions (LOAD, then MODELS with DATA_TESTS) and runs
+     the rest with the current, approved definitions. Unlike `dbt retry`,
+     which looks only at the previous results, a changed definition is never
+     treated as done. Only the latest run, only a FAILED run, and only on the
+     engine recorded in its report (`engineIdentity`); `fullRefresh` cannot be
+     combined with carried models. PUBLISH always runs.
+   - Reloading the engine (decided 2026-11-29): full reloads use the existing
+     STAGED_REPLACE with a DuckDB provider, not a new snapshot-diff load.
+     Row hashes are computed in Java after reading, so a Teleport-style diff
+     would read and transfer every row anyway and save only engine writes.
+     DuckDB cannot delete a referenced row in the transaction that deleted
+     the referencing rows, so engine tables are created without foreign keys
+     (`createForeignKeys: false`); relationships are checked by data tests.
+     Incremental loads by a cursor column come next.
+   - Failure messages (decided 2026-11-29): a failed model statement follows
+     the same rule as a failed test query. `MigrationModelFailures` reports
+     the error kind, exception type, SQLSTATE and error code; the executor
+     decides through `describeFailure` which messages name only the SQL and
+     can be kept whole (DuckDB: Parser, Syntax, Catalog, Binder, Not
+     implemented, Permission). Data errors such as Conversion or Constraint
+     errors never show the driver message.
    - Commit rule (decided 2026-11-23): a run builds the selected models in
      dependency order and runs every data test on the same connection in the
      same transaction; it commits only when every model was built and no
