@@ -50,6 +50,7 @@ include(
 , 'sqlapp-core-sqlite'
 , 'sqlapp-core-duckdb'
 , 'sqlapp-core-clickhouse'
+, 'sqlapp-core-databricks'
 , 'sqlapp-core-sqlserver'
 , 'sqlapp-core-sybase'
 , 'sqlapp-core-vertica'

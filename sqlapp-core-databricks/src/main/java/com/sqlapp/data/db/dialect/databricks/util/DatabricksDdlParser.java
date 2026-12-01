@@ -1,0 +1,153 @@
+/* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package com.sqlapp.data.db.dialect.databricks.util;
+
+import java.util.*;
+import java.util.regex.*;
+import com.sqlapp.data.schemas.*;
+
+/**
+ * Parses attributes missing from information_schema using already fetched
+ * canonical DDL.
+ */
+public final class DatabricksDdlParser {
+	private DatabricksDdlParser() {
+	}
+
+	public static int quotedEnd(String s, int start) {
+		char q = s.charAt(start);
+		for (int i = start + 1; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (q != '`' && c == '\\') {
+				i++;
+				continue;
+			}
+			if (c == q) {
+				if (i + 1 < s.length() && s.charAt(i + 1) == q) {
+					i++;
+					continue;
+				}
+				return i + 1;
+			}
+		}
+		throw new IllegalArgumentException("Unclosed Databricks quoted text");
+	}
+
+	public static int matching(String s, int open) {
+		int depth = 0;
+		for (int i = open; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '\'' || c == '`' || c == '"') {
+				i = quotedEnd(s, i) - 1;
+				continue;
+			}
+			if (c == '(')
+				depth++;
+			if (c == ')' && --depth == 0)
+				return i;
+		}
+		throw new IllegalArgumentException("Unbalanced Databricks DDL");
+	}
+
+	public static List<String> split(String s) {
+		List<String> r = new ArrayList<>();
+		int start = 0, paren = 0, angle = 0;
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '\'' || c == '`' || c == '"') {
+				i = quotedEnd(s, i) - 1;
+				continue;
+			}
+			if (c == '(')
+				paren++;
+			if (c == ')')
+				paren--;
+			if (c == '<' && paren == 0)
+				angle++;
+			if (c == '>' && paren == 0)
+				angle--;
+			if (c == ',' && paren == 0 && angle == 0) {
+				r.add(s.substring(start, i).strip());
+				start = i + 1;
+			}
+		}
+		r.add(s.substring(start).strip());
+		return r;
+	}
+
+	private static final Pattern IDENTITY = Pattern.compile(
+			"(?is)\\bGENERATED\\s+(ALWAYS|BY\\s+DEFAULT)\\s+AS\\s+IDENTITY(?:\\s*\\(\\s*START\\s+WITH\\s+(-?\\d+)\\s+INCREMENT\\s+BY\\s+(-?\\d+)\\s*\\))?");
+
+	public static void enrich(Table table) {
+		if (table.getDefinition() == null || table.getDefinition().isEmpty())
+			return;
+		String ddl = String.join("\n", table.getDefinition());
+		int open = ddl.indexOf('(');
+		if (open < 0)
+			return;
+		for (String field : split(ddl.substring(open + 1, matching(ddl, open)))) {
+			if (field.isBlank())
+				continue;
+			int end = field.charAt(0) == '`' ? quotedEnd(field, 0) : 0;
+			if (end == 0) {
+				while (end < field.length() && !Character.isWhitespace(field.charAt(end)))
+					end++;
+			}
+			String name = field.substring(0, end);
+			if (name.startsWith("`"))
+				name = name.substring(1, name.length() - 1).replace("``", "`");
+			Column c = table.getColumns().get(name);
+			if (c == null)
+				continue;
+			String rest = field.substring(end);
+			int generatedAt = keyword(rest, "GENERATED");
+			String generation = generatedAt < 0 ? "" : rest.substring(generatedAt);
+			var identity = IDENTITY.matcher(generation);
+			if (identity.lookingAt()) {
+				c.setIdentity(true).setIdentityGenerationType(
+						identity.group(1).equalsIgnoreCase("ALWAYS") ? IdentityGenerationType.Always
+								: IdentityGenerationType.ByDefault);
+				if (identity.group(2) != null)
+					c.setIdentityStartValue(Long.parseLong(identity.group(2)));
+				if (identity.group(3) != null)
+					c.setIdentityStep(Long.parseLong(identity.group(3)));
+			}
+			var generated = Pattern.compile("(?is)\\bGENERATED\\s+ALWAYS\\s+AS\\s*\\(").matcher(generation);
+			if (generated.lookingAt()) {
+				int a = generated.end() - 1;
+				c.setFormula(generation.substring(a + 1, matching(generation, a)));
+			}
+			int def = keyword(rest, "DEFAULT");
+			if (def >= 0 && !c.isIdentity()) {
+				String expression = rest.substring(def + 7).strip();
+				int comment = keyword(expression, "COMMENT");
+				if (comment >= 0)
+					expression = expression.substring(0, comment).strip();
+				c.setDefaultValue(expression);
+			}
+		}
+	}
+
+	public static int keyword(String s, String word) {
+		int paren = 0, angle = 0;
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c == '\'' || c == '`' || c == '"') {
+				i = quotedEnd(s, i) - 1;
+				continue;
+			}
+			if (c == '(')
+				paren++;
+			if (c == ')')
+				paren--;
+			if (c == '<' && paren == 0)
+				angle++;
+			if (c == '>' && paren == 0)
+				angle--;
+			if (paren == 0 && angle == 0 && s.regionMatches(true, i, word, 0, word.length())
+					&& (i == 0 || !Character.isJavaIdentifierPart(s.charAt(i - 1))) && (i + word.length() == s.length()
+							|| !Character.isJavaIdentifierPart(s.charAt(i + word.length()))))
+				return i;
+		}
+		return -1;
+	}
+}
