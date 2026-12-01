@@ -20,18 +20,19 @@ class TemporalTranslatorTest {
 	}
 
 	private static final List<TemporalCandidate> CANDIDATES = List.of(
-			new TemporalCandidate("TX", sem(EvaluationPoint.TRANSACTION_START, TimeBasis.INSTANT,
-					TemporalKind.DATETIME_WITH_TIME_ZONE, 6)),
-			new TemporalCandidate("ST", sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT,
-					TemporalKind.DATETIME_WITH_TIME_ZONE, 6)),
-			new TemporalCandidate("LOCAL", sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE,
-					TemporalKind.DATETIME, 6)),
-			new TemporalCandidate("TODAY", sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE,
-					TemporalKind.DATE, 0)));
+			new TemporalCandidate("TX",
+					sem(EvaluationPoint.TRANSACTION_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE, 6)),
+			new TemporalCandidate("ST",
+					sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE, 6)),
+			new TemporalCandidate("LOCAL",
+					sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE, TemporalKind.DATETIME, 6)),
+			new TemporalCandidate("TODAY",
+					sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE, TemporalKind.DATE, 0)));
 
 	@Test
 	void keepsTheSourceKindWhenNoKindIsExpected() {
-		final var source = sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE, 7);
+		final var source = sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE,
+				7);
 		final var selection = TemporalTranslator.select(source, null, null, CANDIDATES).orElseThrow();
 		assertEquals("ST", selection.candidate().sql());
 		assertEquals(List.of(Difference.PRECISION), selection.differences());
@@ -39,7 +40,8 @@ class TemporalTranslatorTest {
 
 	@Test
 	void usesTheExpectedKind() {
-		final var source = sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE, 6);
+		final var source = sem(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, TemporalKind.DATETIME_WITH_TIME_ZONE,
+				6);
 		final var selection = TemporalTranslator.select(source, TemporalKind.DATE, null, CANDIDATES).orElseThrow();
 		assertEquals("TODAY", selection.candidate().sql());
 		assertEquals(List.of(Difference.TIME_BASIS, Difference.EVALUATION_POINT), selection.differences());

@@ -13,15 +13,21 @@ import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
 import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
-/** Set-based skipping-index metadata. These indexes never enforce uniqueness. */
+/**
+ * Set-based skipping-index metadata. These indexes never enforce uniqueness.
+ */
 public class ClickHouseIndexReader extends IndexReader {
 
-	public ClickHouseIndexReader(Dialect dialect) { super(dialect); }
+	public ClickHouseIndexReader(Dialect dialect) {
+		super(dialect);
+	}
 
-	@Override protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
+	@Override
+	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Index> indexes = new ArrayList<>();
 		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new ResultSetNextHandler() {
-			@Override public void handleResultSetNext(ExResultSet rs) throws SQLException {
+			@Override
+			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				Index index = new Index(getString(rs, "index_name"));
 				index.setSchemaName(getString(rs, "table_schema"));
 				index.setTableName(getString(rs, "table_name"));

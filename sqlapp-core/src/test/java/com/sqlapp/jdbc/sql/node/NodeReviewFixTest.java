@@ -48,8 +48,8 @@ class NodeReviewFixTest {
 	}
 
 	private List<Object> values(SqlParameterCollection parameters) {
-		return parameters.getBindParameters().stream().flatMap(holder -> holder.stream())
-				.map(BindParameter::getValue).toList();
+		return parameters.getBindParameters().stream().flatMap(holder -> holder.stream()).map(BindParameter::getValue)
+				.toList();
 	}
 
 	// equals / hashCode

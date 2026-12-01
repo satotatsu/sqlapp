@@ -413,4 +413,27 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 	public String sequenceNextValue(final String schema, final String name) {
 		return "nextval('" + qualifiedName(schema, name).replace("'", "''") + "'::regclass)";
 	}
+
+	@Override
+	public Concatenation concatenate(final List<String> operands, final boolean ignoreNull) {
+		return ignoreNull ? new Concatenation("concat(" + String.join(", ", operands) + ")", true)
+				: new Concatenation("(" + String.join(" || ", operands) + ")", false);
+	}
+
+	/** DATE plus an INTERVAL is a timestamp, so whole days are added as a number. */
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		final String sign = amount < 0 ? " - " : " + ";
+		if (kind == TemporalKind.DATE && unit == DateUnit.DAY) {
+			return sql + sign + Math.abs(amount);
+		}
+		final String added = sql + sign + "INTERVAL '" + Math.abs(amount) + " "
+				+ unit.name().toLowerCase(java.util.Locale.ROOT) + "'";
+		return kind == TemporalKind.DATE ? "CAST(" + added + " AS date)" : added;
+	}
+
+	@Override
+	public boolean numberAddsDays() {
+		return true;
+	}
 }

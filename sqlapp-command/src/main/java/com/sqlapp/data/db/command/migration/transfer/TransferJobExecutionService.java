@@ -161,8 +161,11 @@ public final class TransferJobExecutionService {
 			throw new IllegalArgumentException("Transfer definition changed during review. Review it again.");
 		var review = new Review(jobFile, prepared, bindings.source().identity, bindings.target().identity, null,
 				stagingBuffer);
+		// INCREMENTAL replaces the window of each table the same way.
 		if (definition.configuration()
-				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE) {
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+				|| definition.configuration()
+						.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL) {
 			var staging = TransferStagedReplacement.prepare(review, bindings.connections());
 			if (draft != null)
 				draft.accept(TransferStagedReplacement.sqlDraft(review, staging));
@@ -182,7 +185,9 @@ public final class TransferJobExecutionService {
 		if (review.staging() != null)
 			return TransferStagedReplacement.execute(review, connections);
 		if (review.prepared().job().configuration()
-				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE)
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+				|| review.prepared().job().configuration()
+						.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL)
 			throw failed(new Outcome(review.prepared(), Phase.REVALIDATION, null, null, List.of(), Map.of(), null));
 		final com.sqlapp.jdbc.bulk.BulkMigrationJobPlan[] executedPlan = { null };
 		final var command = new ExecuteBulkMigrationJobCommand() {
@@ -190,11 +195,11 @@ public final class TransferJobExecutionService {
 			protected com.sqlapp.jdbc.bulk.BulkMigrationJobPlan prepareExecutionPlan(Connection source,
 					Connection target, com.sqlapp.jdbc.bulk.BulkMigrationJobPlan plan) throws SQLException {
 				try {
-					if (TransferIntervalProjection.captured(plan))
-						return executedPlan[0] = TransferIntervalProjection.restoreChecked(plan, target);
-					return executedPlan[0] = TransferIntervalProjection.prepare(target, plan,
-							TransferJobPreparationService.dialect(source),
-							review.prepared().job().configuration().schemaMode(), false);
+					return executedPlan[0] = TransferIntervalProjection.captured(plan)
+							? TransferIntervalProjection.restoreChecked(plan, target)
+							: TransferIntervalProjection.prepare(target, plan,
+									TransferJobPreparationService.dialect(source),
+									review.prepared().job().configuration().schemaMode(), false);
 				} catch (SQLException failure) {
 					throw failure;
 				} catch (Exception failure) {

@@ -21,6 +21,7 @@ import com.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
 import com.sqlapp.data.db.command.migration.model.MigrationModelConfigurationResolver;
 import com.sqlapp.data.db.command.migration.model.MigrationModelDataTests;
 import com.sqlapp.data.db.command.migration.model.MigrationModelTargetMapping;
+import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.JobReport;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status;
 import com.sqlapp.data.db.command.migration.schema.MigrationPlanCommand;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Step;
@@ -88,6 +89,13 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * with DATA_TESTS, since they committed into the engine; PUBLISH always runs.
 	 */
 	private String resumeRun;
+	/**
+	 * In review only, also review each load job against the source and the engine,
+	 * without copying rows: logs the windows of INCREMENTAL jobs, the other review
+	 * warnings and the foreign keys across load jobs. Requires the source and the
+	 * engine dataSource; nothing is written to them.
+	 */
+	private boolean previewLoad;
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -104,9 +112,35 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	private MigrationPipelineReport report;
 
 	/** Definitions read for one validation, with their fingerprints. */
-	public record Inputs(MigrationPipelineConfiguration.Snapshot pipeline, TransferJobConfigurationIO.Snapshot load,
-			String modelsFingerprint, MigrationModelConfigurationResolver.Resolution models,
-			TransferJobConfigurationIO.Snapshot publish, String fingerprint) {
+	public record Inputs(MigrationPipelineConfiguration.Snapshot pipeline,
+			List<TransferJobConfigurationIO.Snapshot> loads, String modelsFingerprint,
+			MigrationModelConfigurationResolver.Resolution models, TransferJobConfigurationIO.Snapshot publish,
+			String fingerprint) {
+		public Inputs {
+			loads = List.copyOf(loads);
+		}
+
+		/**
+		 * Fingerprint of the load jobs: that of the only one, or of all in order; null
+		 * without.
+		 */
+		public String loadFingerprint() {
+			if (loads.isEmpty()) {
+				return null;
+			}
+			if (loads.size() == 1) {
+				return loads.get(0).fingerprint();
+			}
+			return "sha256:" + MessageDigests.SHA256.checksumAsString(String
+					.join("\n",
+							loads.stream().map(load -> load.file().getFileName() + " " + load.fingerprint()).toList())
+					.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		}
+
+		/** File name by which a report names a load job. */
+		String loadName(final int index) {
+			return pipeline.configuration().load().get(index);
+		}
 	}
 
 	/**
@@ -124,9 +158,21 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		final var pipeline = MigrationPipelineConfiguration.read(configurationFile.toPath());
 		final var io = new TransferJobConfigurationIO();
-		final var load = pipeline.load() == null ? null : io.read(pipeline.load());
-		if (load != null) {
+		final var loads = new ArrayList<TransferJobConfigurationIO.Snapshot>();
+		final var loaded = new java.util.HashMap<String, String>();
+		for (final Path file : pipeline.load()) {
+			final var load = io.read(file);
 			checkTransfer("load", load);
+			for (final String table : load.configuration().tables()) {
+				final String key = (load.configuration().targetSchema() == null ? ""
+						: load.configuration().targetSchema() + ".") + table;
+				final String other = loaded.putIfAbsent(key.toUpperCase(Locale.ROOT), file.getFileName().toString());
+				if (other != null) {
+					throw new IllegalArgumentException("Table " + table + " is loaded by more than one load job: "
+							+ other + " and " + file.getFileName() + ".");
+				}
+			}
+			loads.add(load);
 		}
 		final var publish = io.read(pipeline.publish());
 		checkTransfer("publish", publish);
@@ -137,9 +183,11 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		final var models = new MigrationModelConfigurationResolver().resolve(pipeline.models().toFile());
 		final String modelsFingerprint = modelsFingerprint(pipeline.models(), models);
 		final String text = String.join("\n", "pipeline " + pipeline.fingerprint(),
-				"load " + (load == null ? "-" : load.fingerprint()), "models " + modelsFingerprint,
-				"publish " + publish.fingerprint());
-		return new Inputs(pipeline, load, modelsFingerprint, models, publish, "sha256:"
+				"load " + (loads.isEmpty() ? "-"
+						: String.join(" ",
+								loads.stream().map(TransferJobConfigurationIO.Snapshot::fingerprint).toList())),
+				"models " + modelsFingerprint, "publish " + publish.fingerprint());
+		return new Inputs(pipeline, loads, modelsFingerprint, models, publish, "sha256:"
 				+ MessageDigests.SHA256.checksumAsString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 	}
 
@@ -165,6 +213,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	@Override
 	protected void doRun() {
 		configurationFingerprint = null;
+		carriedLoadJobs = List.of();
+		loadPreview = List.of();
 		runDirectory = null;
 		reportFile = null;
 		report = null;
@@ -193,6 +243,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		configurationFingerprint = inputs.fingerprint();
 		info("Migration pipeline fingerprint: ", configurationFingerprint);
 		if (!allowExecution) {
+			if (previewLoad) {
+				previewLoad(inputs);
+			}
 			info("Migration pipeline review only; set allowExecution and expectedConfigurationFingerprint to run it.");
 			return;
 		}
@@ -200,12 +253,16 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalArgumentException("Migration pipeline definitions changed. Review them again.");
 		}
 		if (workspaceDirectory == null || getDataSource() == null || targetDataSource == null
-				|| inputs.load() != null && sourceDataSource == null) {
+				|| !inputs.loads().isEmpty() && sourceDataSource == null) {
 			throw new IllegalArgumentException("workspaceDirectory, the engine dataSource, targetDataSource and,"
 					+ " with a load job, sourceDataSource are required.");
 		}
 		final String engineIdentity;
 		try (var connection = getDataSource().getConnection()) {
+			if (!com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection).supportsTransactions()) {
+				throw new IllegalArgumentException("This migration pipeline requires transactional model execution. "
+						+ "Use executeMigrationModels directly for per-model publication without rollback.");
+			}
 			engineIdentity = MigrationPlanCommand.databaseIdentity(connection).connectionFingerprint();
 		} catch (java.sql.SQLException e) {
 			throw new CommandException(
@@ -223,8 +280,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			runDirectory = Files.createDirectories(workspaceDirectory.toPath().resolve(runId));
 			reportFile = runDirectory.resolve("pipeline-report.json");
 			final List<StepReport> steps = new ArrayList<>(
-					List.of(StepReport.of(Step.LOAD, inputs.load() == null ? Status.SKIPPED : Status.NOT_RUN),
-							StepReport.of(Step.MODELS, Status.NOT_RUN),
+					List.of(loadReport(inputs), StepReport.of(Step.MODELS, Status.NOT_RUN),
 							StepReport.of(Step.DATA_TESTS,
 									inputs.models().dataTests().isEmpty() ? Status.SKIPPED : Status.NOT_RUN),
 							StepReport.of(Step.PUBLISH, Status.NOT_RUN)));
@@ -238,11 +294,21 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		info("Migration pipeline run: ", runDirectory);
 		if (resumeRun != null) {
 			info("Migration pipeline resumes run ", resumeRun,
-					carried.isEmpty() ? "; no step is carried over" : "; carried over: " + carried.keySet());
+					carried.isEmpty() ? "; no step is carried over" : "; carried over: " + carried.keySet(),
+					carriedLoadJobs.isEmpty() || carried.containsKey(Step.LOAD) ? ""
+							: "; load jobs carried over: " + carriedLoadJobs.stream().map(JobReport::file).toList());
 		}
-		if (inputs.load() != null && !carried.containsKey(Step.LOAD)) {
-			step(Step.LOAD, inputs.load().fingerprint(), () -> transfer(inputs.load().file(),
-					inputs.load().fingerprint(), sourceDataSource, getDataSource(), runDirectory.resolve("load")));
+		if (inputs.loads().size() == 1 && !carried.containsKey(Step.LOAD)) {
+			step(Step.LOAD, inputs.loadFingerprint(), () -> {
+				// A staged load (STAGED_REPLACE, INCREMENTAL) retains its stages on failure.
+				final String note = releaseRetainedStage(Step.LOAD, null, getDataSource());
+				final Outcome outcome = transfer(inputs.loads().get(0).file(), inputs.loads().get(0).fingerprint(),
+						sourceDataSource, getDataSource(), runDirectory.resolve("load"));
+				return note == null ? outcome
+						: new Outcome(outcome.reviewFile(), outcome.resultFile(), outcome.detail() + ", " + note);
+			});
+		} else if (inputs.loads().size() > 1 && !carried.containsKey(Step.LOAD)) {
+			step(Step.LOAD, inputs.loadFingerprint(), () -> loadJobs(inputs));
 		}
 		// Models and data tests share one transaction: the models are committed only
 		// when every ERROR test passed.
@@ -293,13 +359,31 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalArgumentException("Run " + resumeRun + " used another engine.");
 		}
 		final var carried = new java.util.EnumMap<Step, StepReport>(Step.class);
-		if (inputs.load() != null) {
-			final StepReport load = earlier.step(Step.LOAD);
-			if (load.status() != Status.SUCCEEDED || !inputs.load().fingerprint().equals(load.inputFingerprint())) {
+		carriedLoadJobs = List.of();
+		final StepReport load = earlier.step(Step.LOAD);
+		if (inputs.loads().size() > 1) {
+			// The leading load jobs that succeeded unchanged; the rest run again.
+			final var jobs = new ArrayList<JobReport>();
+			for (int i = 0; load.jobs() != null && i < inputs.loads().size() && i < load.jobs().size(); i++) {
+				final JobReport job = load.jobs().get(i);
+				if (!inputs.loadName(i).equals(job.file()) || job.status() != Status.SUCCEEDED
+						|| !inputs.loads().get(i).fingerprint().equals(job.inputFingerprint())) {
+					break;
+				}
+				jobs.add(job.carriedFrom(earlier.runId()));
+			}
+			carriedLoadJobs = List.copyOf(jobs);
+			if (jobs.size() < inputs.loads().size()) {
 				return carried;
 			}
 			carried.put(Step.LOAD, load.carriedFrom(earlier.runId()));
-		} else if (earlier.step(Step.LOAD).status() != Status.SKIPPED) {
+		} else if (!inputs.loads().isEmpty()) {
+			if (load.status() != Status.SUCCEEDED || load.jobs() != null
+					|| !inputs.loadFingerprint().equals(load.inputFingerprint())) {
+				return carried;
+			}
+			carried.put(Step.LOAD, load.carriedFrom(earlier.runId()));
+		} else if (load.status() != Status.SKIPPED) {
 			return carried;
 		}
 		final StepReport models = earlier.step(Step.MODELS);
@@ -311,6 +395,193 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			}
 		}
 		return carried;
+	}
+
+	/** Load review lines of {@link #previewLoad}, for tests and callers. */
+	@Setter(AccessLevel.NONE)
+	private List<String> loadPreview = List.of();
+
+	private void previewLoad(final Inputs inputs) {
+		if (inputs.loads().isEmpty()) {
+			loadPreview = List.of();
+			return;
+		}
+		if (workspaceDirectory == null || getDataSource() == null || sourceDataSource == null) {
+			throw new IllegalArgumentException(
+					"previewLoad requires workspaceDirectory, sourceDataSource and the engine dataSource.");
+		}
+		final var lines = new ArrayList<String>();
+		final Path previews = workspaceDirectory.toPath().resolve("previews")
+				.resolve(RUN_ID.format(Instant.now()) + "-" + UUID.randomUUID().toString().substring(0, 8));
+		try {
+			for (int i = 0; i < inputs.loads().size(); i++) {
+				final TransferDatabaseCommand command = new TransferDatabaseCommand();
+				command.setConfigurationFile(inputs.loads().get(i).file().toFile());
+				command.setWorkspaceDirectory(previews.resolve("load-" + (i + 1)).toFile());
+				command.setExpectedConfigurationFingerprint(inputs.loads().get(i).fingerprint());
+				command.setAllowExecution(false);
+				command.setSourceDataSource(sourceDataSource);
+				command.setDataSource(getDataSource());
+				command.setCloseDataSource(false);
+				command.run();
+				for (final String warning : command.getReview().prepared().warnings()) {
+					lines.add(inputs.loadName(i) + ": " + warning);
+				}
+			}
+			if (inputs.loads().size() > 1) {
+				for (final String warning : crossJobReferences(inputs)) {
+					lines.add("WARNING: " + warning);
+				}
+			}
+		} catch (java.sql.SQLException e) {
+			throw new CommandException("Load preview failed: " + e.getMessage(), e);
+		}
+		loadPreview = List.copyOf(lines);
+		info("Migration pipeline load preview (no rows copied): ", previews);
+		for (final String line : lines) {
+			info(line);
+		}
+	}
+
+	/** Load jobs that a resumed run carries over; set by {@link #carriedSteps}. */
+	private List<JobReport> carriedLoadJobs = List.of();
+
+	/**
+	 * The LOAD step before the run, with a report per job when there are several.
+	 */
+	private StepReport loadReport(final Inputs inputs) {
+		if (inputs.loads().isEmpty()) {
+			return StepReport.of(Step.LOAD, Status.SKIPPED);
+		}
+		if (inputs.loads().size() == 1) {
+			return StepReport.of(Step.LOAD, Status.NOT_RUN);
+		}
+		final var jobs = new ArrayList<JobReport>(carriedLoadJobs);
+		for (int i = jobs.size(); i < inputs.loads().size(); i++) {
+			jobs.add(new JobReport(inputs.loadName(i), Status.NOT_RUN, null, null, null, null, null, null, null, null));
+		}
+		return StepReport.of(Step.LOAD, Status.NOT_RUN).withJobs(jobs);
+	}
+
+	/**
+	 * Runs the load jobs in order, each a transfer of its own; the jobs that a
+	 * resumed run carried over are skipped. The first failure stops the step.
+	 */
+	private Outcome loadJobs(final Inputs inputs) throws Exception {
+		final var notes = new ArrayList<String>();
+		// Each job reads the source in its own snapshot.
+		final List<String> warnings = crossJobReferences(inputs);
+		for (final String warning : warnings) {
+			info("WARNING: ", warning);
+		}
+		final String warned = warnings.isEmpty() ? "" : ", warnings: " + String.join("; ", warnings);
+		stepNote = warnings.isEmpty() ? null : "warnings: " + String.join("; ", warnings);
+		int ran = 0;
+		for (int i = 0; i < inputs.loads().size(); i++) {
+			if (job(i).status() == Status.SUCCEEDED && job(i).carriedFrom() != null) {
+				continue;
+			}
+			final var load = inputs.loads().get(i);
+			final Instant started = Instant.now();
+			final long start = System.nanoTime();
+			updateJob(i, new JobReport(inputs.loadName(i), Status.RUNNING, started.toString(), null, load.fingerprint(),
+					null, null, null, null, null));
+			info("Migration pipeline load job ", inputs.loadName(i), " started");
+			try {
+				final String note = releaseRetainedStage(Step.LOAD, inputs.loadName(i), getDataSource());
+				final Outcome outcome = transfer(load.file(), load.fingerprint(), sourceDataSource, getDataSource(),
+						runDirectory.resolve("load-" + (i + 1)));
+				updateJob(i,
+						new JobReport(inputs.loadName(i), Status.SUCCEEDED, started.toString(), elapsed(start),
+								load.fingerprint(), outcome.reviewFile(), outcome.resultFile(),
+								note == null ? outcome.detail() : outcome.detail() + ", " + note, null, null));
+				if (note != null) {
+					notes.add(note);
+				}
+				ran++;
+			} catch (final Exception e) {
+				final String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+				updateJob(i, new JobReport(inputs.loadName(i), Status.FAILED, started.toString(), elapsed(start),
+						load.fingerprint(), failedFile(e, true), failedFile(e, false), null, message, null));
+				throw new IllegalStateException("Load job " + inputs.loadName(i) + " failed: " + message, e);
+			}
+		}
+		return new Outcome(null, null, "load jobs run: " + ran + " of " + inputs.loads().size()
+				+ (notes.isEmpty() ? "" : ", " + String.join(", ", notes)) + warned);
+	}
+
+	/**
+	 * Foreign keys of the source that reference a table of another load job. Jobs
+	 * read the source at different times, so such rows can reference rows that the
+	 * engine does not hold: keep related tables in one job.
+	 */
+	private List<String> crossJobReferences(final Inputs inputs) throws java.sql.SQLException {
+		final var jobByTable = new java.util.HashMap<String, Integer>();
+		final var tables = new ArrayList<String[]>();
+		try (var connection = sourceDataSource.getConnection()) {
+			final var metadata = connection.getMetaData();
+			for (int i = 0; i < inputs.loads().size(); i++) {
+				final var job = inputs.loads().get(i).configuration();
+				for (final String table : job.tables()) {
+					final int dot = table.lastIndexOf('.');
+					final String[] found = sourceTable(metadata, connection.getCatalog(),
+							dot < 0 ? job.sourceSchema() : table.substring(0, dot),
+							dot < 0 ? table : table.substring(dot + 1));
+					if (found == null) {
+						continue;
+					}
+					jobByTable.put(key(found[0], found[1]), i);
+					tables.add(new String[] { found[0], found[1], String.valueOf(i) });
+				}
+			}
+			final var warnings = new java.util.LinkedHashSet<String>();
+			for (final String[] table : tables) {
+				final int job = Integer.parseInt(table[2]);
+				try (var keys = metadata.getImportedKeys(connection.getCatalog(), table[0], table[1])) {
+					while (keys.next()) {
+						final Integer other = jobByTable
+								.get(key(keys.getString("PKTABLE_SCHEM"), keys.getString("PKTABLE_NAME")));
+						if (other != null && other != job) {
+							warnings.add(table[1] + " (" + inputs.loadName(job) + ") references "
+									+ keys.getString("PKTABLE_NAME") + " (" + inputs.loadName(other)
+									+ "); the jobs read the source at different times, so the engine can hold rows"
+									+ " whose referenced row it lacks. Load related tables in one job.");
+						}
+					}
+				}
+			}
+			return List.copyOf(warnings);
+		}
+	}
+
+	private static String[] sourceTable(final java.sql.DatabaseMetaData metadata, final String catalog,
+			final String schema, final String table) throws java.sql.SQLException {
+		for (final String name : new java.util.LinkedHashSet<>(
+				List.of(table, table.toUpperCase(Locale.ROOT), table.toLowerCase(Locale.ROOT)))) {
+			try (var found = metadata.getTables(catalog, schema, name, null)) {
+				while (found.next()) {
+					if (name.equals(found.getString("TABLE_NAME"))) {
+						return new String[] { found.getString("TABLE_SCHEM"), name };
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	private static String key(final String schema, final String table) {
+		return (schema == null ? "" : schema.toUpperCase(Locale.ROOT)) + "." + table.toUpperCase(Locale.ROOT);
+	}
+
+	private JobReport job(final int index) {
+		return report.step(Step.LOAD).jobs().get(index);
+	}
+
+	private void updateJob(final int index, final JobReport job) {
+		final StepReport load = report.step(Step.LOAD);
+		final var jobs = new ArrayList<>(load.jobs());
+		jobs.set(index, job);
+		update(load.withJobs(jobs), report.status());
 	}
 
 	/** Result of a step for the report. */
@@ -365,7 +636,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	private void update(final StepReport step, final Status overall) {
-		report = report.with(step, overall);
+		final StepReport current = report.step(step.step());
+		// A step update keeps the job reports that the step wrote.
+		report = report.with(step.jobs() == null && current.jobs() != null ? step.withJobs(current.jobs()) : step,
+				overall);
 		try {
 			report.write(reportFile);
 		} catch (IOException e) {
@@ -453,9 +727,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 				job.schemaMode(), job.sourceSchema(), job.targetSchema(), mappingFile, job.chunkSize(), job.verify(),
 				job.dataMode(), job.files(), job.compatibilityPolicy(), job.allowDestructiveSchemaChanges(),
 				job.generatedKeyColumn(), job.insertMethod(), job.targetPreparation(), job.generatedKeyCounters(),
-				job.defaultConversion(), job.createForeignKeys());
+				job.defaultConversion(), job.createForeignKeys(), job.incremental());
 		final var written = io.write(directory.resolve("publish.yaml"), io.format(derived), null);
-		stepNote = releaseRetainedStage();
+		stepNote = releaseRetainedStage(Step.PUBLISH, null, targetDataSource);
 		final Outcome outcome = transfer(written.file(), written.fingerprint(), getDataSource(), targetDataSource,
 				runDirectory.resolve("publish"));
 		return new Outcome(outcome.reviewFile(), outcome.resultFile(),
@@ -463,14 +737,18 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	/**
-	 * Drops the staging tables that the latest earlier failed publish retained,
-	 * when its staged replacement settled. Runs are read newest first; a run that
-	 * published successfully ends the search, since a successful replacement drops
-	 * its stages. An unconfirmed commit or rollback stops the run.
+	 * Drops the staging tables that the latest earlier failed transfer of a step
+	 * (LOAD or PUBLISH) retained, when its staged replacement settled. Runs are
+	 * read newest first; a run whose step succeeded ends the search, since a
+	 * successful replacement drops its stages. An unconfirmed commit or rollback
+	 * stops the run.
 	 *
+	 * @param stepName  the transfer step
+	 * @param stageData the database of its stages
 	 * @return a note for the report, or null when nothing was dropped
 	 */
-	private String releaseRetainedStage() throws IOException {
+	private String releaseRetainedStage(final Step stepName, final String jobName, final DataSource stageData)
+			throws IOException {
 		final List<Path> runs;
 		try (var stream = Files.list(workspaceDirectory.toPath())) {
 			runs = stream.filter(Files::isDirectory).filter(run -> !run.equals(runDirectory))
@@ -487,20 +765,26 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			} catch (RuntimeException e) {
 				continue;
 			}
-			final StepReport publish = earlier.step(Step.PUBLISH);
-			if (publish.status() == Status.SUCCEEDED) {
+			final StepReport recorded = earlier.step(stepName);
+			// The same load job of an earlier run with several, or the whole step.
+			final JobReport job = jobName == null || recorded.jobs() == null ? null
+					: recorded.jobs().stream().filter(value -> jobName.equals(value.file())).findFirst().orElse(null);
+			if (jobName != null && recorded.jobs() != null && job == null) {
+				continue;
+			}
+			final Status status = job == null ? recorded.status() : job.status();
+			final String resultFile = job == null ? recorded.resultFile() : job.resultFile();
+			if (status == Status.SUCCEEDED) {
 				return null;
 			}
-			if (publish.status() != Status.FAILED || publish.resultFile() == null
-					|| !Files.isRegularFile(Path.of(publish.resultFile()))) {
+			if (status != Status.FAILED || resultFile == null || !Files.isRegularFile(Path.of(resultFile))) {
 				continue;
 			}
 			final TransferStagedReplacement.Release release;
 			try {
-				release = TransferStagedReplacement.releaseSettledStage(Path.of(publish.resultFile()),
-						targetDataSource);
+				release = TransferStagedReplacement.releaseSettledStage(Path.of(resultFile), stageData);
 			} catch (RuntimeException e) {
-				throw new IllegalStateException("The failed publish of run " + earlier.runId()
+				throw new IllegalStateException("The failed " + stepName + " of run " + earlier.runId()
 						+ " retained staging tables that cannot be released: " + e.getMessage()
 						+ " Compare them with its transfer result, then drop them before running again.", e);
 			}

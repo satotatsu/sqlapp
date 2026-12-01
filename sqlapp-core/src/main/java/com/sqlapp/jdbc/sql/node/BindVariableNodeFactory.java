@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 public class BindVariableNodeFactory extends AbstractColumnNodeFactory<BindVariableNode> {
 
 	protected final Pattern[] MATCH_PATTERNS = new Pattern[] {
-			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(N'.+?'|'.+?'))",
+			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(N'.*?'|'.*?'))",
 					Pattern.CASE_INSENSITIVE),
 			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*?/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/(TRUE|False))",
 					Pattern.CASE_INSENSITIVE),

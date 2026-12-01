@@ -14,6 +14,47 @@ import com.sqlapp.data.schemas.*;
  */
 class DatabricksIntegrationTest {
 	@Test
+	void recreatesInformationalUniqueWithNullableColumns() throws Exception {
+		withSchema((c, d, s) -> {
+			assertTrue(d.supportsUniqueConstraints());
+			Table table = new Table("unique_target");
+			s.getTables().add(table);
+			table.getColumns().add(new Column("a").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			table.getColumns().add(new Column("b").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			table.getConstraints().addUniqueConstraint("target_uq", table.getColumns()).setEnforced(false);
+			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+			try (var st = c.createStatement()) {
+				for (var op : d.createSqlFactoryRegistry().createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				// Informational uniqueness must neither imply NOT NULL nor reject duplicates.
+				st.execute("INSERT INTO " + name + " VALUES (1,2),(1,2),(NULL,NULL),(NULL,NULL)");
+				var reader = d.getCatalogReader().getSchemaReader();
+				reader.setCatalogName(s.getCatalogName());
+				reader.setSchemaName(s.getName());
+				Schema restored = SchemaUtils
+						.readXml(new java.io.StringReader(reader.getAllFull(c).getFirst().asXml()));
+				var restoredTable = restored.getTables().get(table.getName());
+				var unique = (UniqueConstraint) restoredTable.getConstraints().get("target_uq");
+				assertNotNull(unique);
+				assertFalse(unique.isPrimaryKey());
+				assertEquals(Boolean.FALSE, unique.getEnforced());
+				assertEquals(2, unique.getColumns().size());
+				assertFalse(restoredTable.getColumns().get("a").isNotNull());
+				// Force canonical-model generation rather than replaying SHOW CREATE TABLE.
+				restoredTable.setDefinition((String) null);
+				st.execute("DROP TABLE " + name);
+				for (var op : restored.getDialect().createSqlFactoryRegistry().createSql(restoredTable, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				st.execute("INSERT INTO " + name + " VALUES (NULL,NULL),(NULL,NULL)");
+				try (var rs = st.executeQuery("SELECT count(*) FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(2, rs.getInt(1));
+				}
+			}
+		});
+	}
+
+	@Test
 	void recreatesSchemaAndPreservesMetadata() throws Exception {
 		withSchema((c, d, s) -> {
 			try (var st = c.createStatement()) {
@@ -478,6 +519,8 @@ class DatabricksIntegrationTest {
 						+ ".table_function(x INT DEFAULT 3 COMMENT 'input') RETURNS TABLE (`MiXeD` INT COMMENT 'result', txt STRING) LANGUAGE SQL RETURN SELECT x, 'text'");
 				st.execute("CREATE FUNCTION " + q
 						+ ".quoted_function(`a b` STRING DEFAULT 'O\\'Brien' COMMENT 'parameter') RETURNS STRING LANGUAGE SQL RETURN `a b`");
+				st.execute("CREATE FUNCTION " + q
+						+ ".nested_function(x STRUCT<InputField:INT>) RETURNS STRUCT<OutputField:INT> LANGUAGE SQL RETURN named_struct('OutputField', x.InputField)");
 				var reader = d.getCatalogReader().getSchemaReader();
 				reader.setCatalogName(s.getCatalogName());
 				reader.setSchemaName(s.getName());
@@ -491,6 +534,18 @@ class DatabricksIntegrationTest {
 				Function copy = restored.getFunctions().get("table_function");
 				assertTrue(copy.getDefinition() == null || copy.getDefinition().isEmpty());
 				Function quoted = restored.getFunctions().get("quoted_function");
+				Function nested = restored.getFunctions().get("nested_function");
+				assertEquals(model.getFunctions().get("nested_function").getReturning().getDataTypeName(),
+						nested.getReturning().getDataTypeName());
+				for (var op : d.createSqlFactoryRegistry().createSql(nested, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : d.createSqlFactoryRegistry().createSql(nested, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				try (var rs = st
+						.executeQuery("SELECT to_json(" + q + ".nested_function(named_struct('InputField',7)))")) {
+					assertTrue(rs.next());
+					assertEquals("{\"OutputField\":7}", rs.getString(1));
+				}
 				for (var op : d.createSqlFactoryRegistry().createSql(quoted, SqlType.DROP))
 					st.execute(op.getSqlText());
 				for (var op : d.createSqlFactoryRegistry().createSql(quoted, SqlType.CREATE))
@@ -563,6 +618,94 @@ class DatabricksIntegrationTest {
 					assertFalse(rs.next());
 				}
 				System.out.println("LIVE_VIEW_ALTER_AND_MERGE_TABLE=PASS");
+			}
+		});
+	}
+
+	@Test
+	void preservesAllIntervalQualifiersAcrossTypedBatchAndMerge() throws Exception {
+		withSchema((c, d, s) -> {
+			String[] qualifiers = { "YEAR", "MONTH", "YEAR TO MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "DAY TO HOUR",
+					"DAY TO MINUTE", "DAY TO SECOND", "HOUR TO MINUTE", "HOUR TO SECOND", "MINUTE TO SECOND" };
+			Object[] values = { java.time.Period.ofYears(-2), java.time.Period.ofMonths(-14),
+					java.time.Period.ofMonths(-1), java.time.Duration.ofDays(-2), java.time.Duration.ofHours(25),
+					java.time.Duration.ofMinutes(-61), java.time.Duration.ofNanos(-1000),
+					java.time.Duration.ofHours(-26), java.time.Duration.ofMinutes(-1561),
+					java.time.Duration.ofDays(-1).minusNanos(1000), java.time.Duration.ofMinutes(1561),
+					java.time.Duration.ofHours(26).plusNanos(1000),
+					java.time.Duration.ofMinutes(-61).minusNanos(1000) };
+			Table table = new Table("interval_values").setCatalogName(s.getCatalogName()).setSchemaName(s.getName());
+			table.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			for (int i = 0; i < qualifiers.length; i++) {
+				Column column = new Column("v" + i);
+				assertTrue(d.setDbType("INTERVAL " + qualifiers[i], null, null, column));
+				table.getColumns().add(column);
+			}
+			Row row = table.newRow();
+			row.put("id", 1);
+			for (int i = 0; i < values.length; i++)
+				row.put("v" + i, values[i]);
+			table.getRows().add(row);
+			var registry = d.createSqlFactoryRegistry();
+			try (var st = c.createStatement()) {
+				for (var operation : registry.createSql(table, SqlType.CREATE))
+					st.execute(operation.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.resolve(d).execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				try (var rs = st.executeQuery("SELECT CAST(v6 AS STRING),extract(SECOND FROM v6) FROM "
+						+ d.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName()))) {
+					assertTrue(rs.next());
+					assertEquals(new java.math.BigDecimal("-0.000001"), rs.getBigDecimal(2));
+				}
+				table.setPrimaryKey("matching_key", table.getColumns().get("id"));
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				try (var rs = st.executeQuery("SELECT CAST(v6 AS STRING),extract(SECOND FROM v6) FROM "
+						+ d.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName()))) {
+					assertTrue(rs.next());
+					assertEquals(new java.math.BigDecimal("-0.000001"), rs.getBigDecimal(2));
+				}
+				Row literal = table.newRow();
+				literal.put("id", 2);
+				for (int i = 0; i < values.length; i++)
+					literal.put("v" + i, values[i]);
+				table.getRows().add(literal);
+				for (var operation : registry.createSql(literal, State.Added))
+					st.execute(operation.getSqlText());
+				Row nulls = table.newRow();
+				nulls.put("id", 3);
+				table.getRows().add(nulls);
+				Object[] largest = values.clone();
+				largest[2] = new com.sqlapp.data.interval.IntervalValue(Integer.MAX_VALUE, 0, java.time.Duration.ZERO);
+				largest[9] = java.time.Duration.ofSeconds(Long.MAX_VALUE / 1_000_000,
+						Long.MAX_VALUE % 1_000_000 * 1000);
+				Row edge = table.newRow();
+				edge.put("id", 4);
+				for (int i = 0; i < largest.length; i++)
+					edge.put("v" + i, largest[i]);
+				table.getRows().add(edge);
+				var option = com.sqlapp.jdbc.bulk.BulkUpsertOption.builder().useTransaction(false).keyColumn("id")
+						.build();
+				assertEquals(4, com.sqlapp.jdbc.bulk.BulkUpsertResolver.resolve(d).execute(c, table, option));
+				Table read = readTable(c, d, s, table.getName());
+				read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+				int count = 0;
+				for (Row actual : read.getRows()) {
+					for (int i = 0; i < qualifiers.length; i++) {
+						Column column = table.getColumns().get("v" + i);
+						var handler = (com.sqlapp.data.db.datatype.IntervalTypeHandler) d.getDbDataType(column)
+								.getJdbcTypeHandler();
+						if (((Number) actual.get("id")).intValue() == 3)
+							assertNull(actual.get("v" + i));
+						else
+							assertEquals(handler.prepareInterval(
+									((Number) actual.get("id")).intValue() == 4 ? largest[i] : values[i], column)
+									.value(), (Object) actual.get("v" + i), qualifiers[i]);
+					}
+					count++;
+				}
+				assertEquals(4, count);
+				System.out.println("LIVE_ALL_INTERVAL_QUALIFIERS=PASS");
 			}
 		});
 	}

@@ -69,8 +69,8 @@ public final class BulkMigrationJobLeaseManager {
 	}
 
 	public final class LeaseHandle implements AutoCloseable {
-		private BulkMigrationJobLease lease;
-		private boolean closed;
+		private volatile BulkMigrationJobLease lease;
+		private volatile boolean closed;
 
 		private LeaseHandle(final BulkMigrationJobLease lease) {
 			this.lease = lease;
@@ -92,6 +92,36 @@ public final class BulkMigrationJobLeaseManager {
 						lease.jobId());
 			}
 			lease = renewed;
+		}
+
+		/**
+		 * Fences a commit of {@code transaction} without writing the lease, when
+		 * the store's database admits a single writer and the transaction already
+		 * holds its write lock. Deliberately not synchronized: a background renewal
+		 * may be blocked on that very lock while holding this handle.
+		 *
+		 * @return false when the store cannot fence this way (renew instead)
+		 * @throws BulkMigrationJobLeaseUnavailableException when another
+		 *         acquisition owns the job
+		 */
+		public boolean fenceWithin(final java.sql.Connection transaction)
+				throws SQLException {
+			if (closed) {
+				throw new IllegalStateException("Migration job lease is already closed");
+			}
+			if (!store.fencesWithinWriteTransaction(transaction)) {
+				return false;
+			}
+			final BulkMigrationJobLease current = lease;
+			if (!store.ownedWithin(transaction, current)) {
+				throw new BulkMigrationJobLeaseUnavailableException(current.jobId());
+			}
+			return true;
+		}
+
+		/** Whether a renewal failure only waited on a single-writer database lock. */
+		public boolean isWriterLockConflict(final SQLException failure) {
+			return store.isWriterLockConflict(failure);
 		}
 
 		public synchronized LeaseHandle validateAgainst(

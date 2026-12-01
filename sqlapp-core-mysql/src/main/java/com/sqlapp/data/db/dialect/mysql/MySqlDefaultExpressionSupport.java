@@ -238,4 +238,53 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 		return List.of(new UuidCandidate("(uuid_to_bin(uuid()))", UuidSemantics.of(Version.TIME_BASED, Form.BINARY)),
 				new UuidCandidate("(uuid_to_bin(uuid(),1))", UuidSemantics.of(Version.TIME_ORDERED, Form.BINARY)));
 	}
+
+	/** The authenticated account, {@code user@host}. */
+	@Override
+	public String currentUser() {
+		return "CURRENT_USER()";
+	}
+
+	/** CONCAT returns NULL for a NULL operand; CONCAT_WS skips it. */
+	@Override
+	public Concatenation concatenate(final List<String> operands, final boolean ignoreNull) {
+		return ignoreNull ? new Concatenation("CONCAT_WS('', " + String.join(", ", operands) + ")", true)
+				: new Concatenation("CONCAT(" + String.join(", ", operands) + ")", false);
+	}
+
+	/** || is logical OR unless PIPES_AS_CONCAT is set. */
+	@Override
+	public boolean pipesConcatenate() {
+		return false;
+	}
+
+	@Override
+	public boolean concatFunctionIgnoresNull() {
+		return false;
+	}
+
+	@Override
+	public String characterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
+	@Override
+	public boolean lengthCountsBytes() {
+		return true;
+	}
+
+	@Override
+	public boolean integerDivisionTruncates() {
+		return false;
+	}
+
+	@Override
+	public String expressionDefault(final String sql) {
+		return "(" + sql + ")";
+	}
+
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL " + Math.abs(amount) + " " + unit.name();
+	}
 }

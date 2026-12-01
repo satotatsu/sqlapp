@@ -59,17 +59,24 @@ class JdbcBatchReEvaluationSafetyTest {
 		Connection wrap(Connection connection) {
 			return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
 					(proxy, method, args) -> {
-						if (method.getName().equals("commit")) commits++;
+						if (method.getName().equals("commit"))
+							commits++;
 						Object result = call(connection, method, args);
-						if (!method.getName().equals("prepareStatement")) return result;
+						if (!method.getName().equals("prepareStatement"))
+							return result;
 						prepares++;
-						return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { PreparedStatement.class },
-								(p, m, a) -> {
-									if (m.getName().equals("setInt")) binds++;
-									if (m.getName().equals("addBatch")) pending++;
-									if (m.getName().equals("executeBatch")) batches.add(pending);
-									if (m.getName().equals("clearBatch")) pending = 0;
-									if (m.getName().equals("executeUpdate")) updates++;
+						return Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { PreparedStatement.class }, (p, m, a) -> {
+									if (m.getName().equals("setInt"))
+										binds++;
+									if (m.getName().equals("addBatch"))
+										pending++;
+									if (m.getName().equals("executeBatch"))
+										batches.add(pending);
+									if (m.getName().equals("clearBatch"))
+										pending = 0;
+									if (m.getName().equals("executeUpdate"))
+										updates++;
 									return call(result, m, a);
 								});
 					});
@@ -91,7 +98,8 @@ class JdbcBatchReEvaluationSafetyTest {
 			assertEquals(2, counts.prepares); // Existing cache distinguishes full and partial batch sizes.
 			assertEquals(0, counts.updates);
 			assertEquals(2, counts.commits);
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT v FROM t WHERE id=1")) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT v FROM t WHERE id=1")) {
 				assertTrue(rows.next());
 				assertEquals(8, rows.getInt(1));
 			}
@@ -103,14 +111,16 @@ class JdbcBatchReEvaluationSafetyTest {
 		try (Connection connection = database()) {
 			Counts counts = new Counts();
 			try (var handler = new JdbcBatchIterateHander(parse(UPDATE), 2)) {
-				assertEquals(4, handler.execute(counts.wrap(connection), List.of(
-						Map.of("v", 10, "ids", List.of(1, 2)), Map.of("v", 20, "ids", List.of(3, 4)),
-						Map.of("v", 30, "ids", List.of(1, 2)), Map.of("v", 40, "ids", List.of(3, 4)))));
+				assertEquals(4,
+						handler.execute(counts.wrap(connection),
+								List.of(Map.of("v", 10, "ids", List.of(1, 2)), Map.of("v", 20, "ids", List.of(3, 4)),
+										Map.of("v", 30, "ids", List.of(1, 2)), Map.of("v", 40, "ids", List.of(3, 4)))));
 			}
 			assertEquals(1, counts.prepares);
 			assertEquals(List.of(2, 2), counts.batches);
 			assertEquals(0, counts.updates);
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT v FROM t ORDER BY id")) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT v FROM t ORDER BY id")) {
 				for (int value : List.of(30, 30, 40, 40)) {
 					assertTrue(rows.next());
 					assertEquals(value, rows.getInt(1));
@@ -126,8 +136,12 @@ class JdbcBatchReEvaluationSafetyTest {
 				Counts counts = new Counts();
 				int[] rollbacks = { 0 };
 				try (var handler = new JdbcBatchIterateHander(parse(UPDATE), batchSize)) {
-					handler.setRollbackHandler(conn -> { rollbacks[0]++; conn.rollback(); });
-					SQLException failure = assertThrows(SQLException.class, () -> handler.execute(counts.wrap(connection),
+					handler.setRollbackHandler(conn -> {
+						rollbacks[0]++;
+						conn.rollback();
+					});
+					SQLException failure = assertThrows(SQLException.class, () -> handler.execute(
+							counts.wrap(connection),
 							List.of(Map.of("v", 10, "ids", List.of(1, 2)), Map.of("v", 20, "ids", List.of(2, 3, 4)))));
 					assertTrue(failure.getMessage().contains("setEvaluateSqlPerRow(true)"));
 				}
@@ -136,7 +150,8 @@ class JdbcBatchReEvaluationSafetyTest {
 				assertEquals(batchSize == 1 ? 1 : 0, counts.updates);
 				assertEquals(0, counts.commits);
 				assertEquals(1, rollbacks[0]);
-				try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT SUM(v) FROM t")) {
+				try (var statement = connection.createStatement();
+						var rows = statement.executeQuery("SELECT SUM(v) FROM t")) {
 					assertTrue(rows.next());
 					assertEquals(0, rows.getInt(1));
 				}

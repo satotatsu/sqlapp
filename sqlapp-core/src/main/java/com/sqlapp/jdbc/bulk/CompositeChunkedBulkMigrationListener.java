@@ -37,6 +37,12 @@ public final class CompositeChunkedBulkMigrationListener
 	}
 
 	@Override
+	public void beforeCheckpointCommit(final String migrationId,
+			final java.sql.Connection transaction) throws SQLException {
+		for (final var listener : listeners) listener.beforeCheckpointCommit(migrationId, transaction);
+	}
+
+	@Override
 	public void onChunkCompleted(final ChunkedBulkMigrationProgress progress) {
 		listeners.forEach(listener -> listener.onChunkCompleted(progress));
 	}

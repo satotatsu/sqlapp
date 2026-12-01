@@ -76,7 +76,12 @@ public final class DefaultValueMigration {
 		/** Text of a generated UUID has other letter case. */
 		UUID_TEXT_CASE(Severity.INFO),
 		/** Text of a generated UUID changes between 36 characters with hyphens and 32 hexadecimal digits. */
-		UUID_TEXT_FORMAT(Severity.WARNING);
+		UUID_TEXT_FORMAT(Severity.WARNING),
+		/**
+		 * A function or operator inside an expression behaves differently in some
+		 * cases, such as NULL operands of concatenation or trailing spaces.
+		 */
+		FUNCTION_SEMANTICS(Severity.WARNING);
 
 		private final Severity severity;
 
@@ -92,7 +97,8 @@ public final class DefaultValueMigration {
 		/** Whether the difference comes from translating the expression rather than from the column type. */
 		public boolean isTranslation() {
 			return this == TIME_BASIS || this == EVALUATION_POINT || this == PRECISION || this == UNKNOWN_SEMANTICS
-					|| this == UUID_VERSION || this == UUID_TEXT_CASE || this == UUID_TEXT_FORMAT;
+					|| this == UUID_VERSION || this == UUID_TEXT_CASE || this == UUID_TEXT_FORMAT
+					|| this == FUNCTION_SEMANTICS;
 		}
 	}
 
@@ -261,6 +267,17 @@ public final class DefaultValueMigration {
 			@java.lang.Override
 			public String describe() {
 				return "function mapping " + source + " -> " + target;
+			}
+
+			/**
+			 * Whether a call of the name parts is this function.
+			 *
+			 * @param call lower-case name parts of the call, such as {@code [dbo, f]}
+			 */
+			boolean matches(final List<String> call) {
+				final List<String> wanted = names(source);
+				return call.size() >= wanted.size()
+						&& call.subList(call.size() - wanted.size(), call.size()).equals(wanted);
 			}
 
 			private static List<String> names(final String name) {
@@ -456,10 +473,56 @@ public final class DefaultValueMigration {
 				effective);
 		case DefaultExpression.GeneratedUuid uuid ->
 			uuid(sql, uuid.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
-		case DefaultExpression.Unrecognized unrecognized -> requiresAction(sql, "unrecognized", "DEFAULT_UNRECOGNIZED",
-				"Column " + name + ": DEFAULT " + sql + " is not recognized for " + targetDialect.getProductName()
-						+ "; it is omitted until replaced or explicitly removed.");
+		case DefaultExpression.Unrecognized unrecognized ->
+			compound(sql, source, sourceSupport, target, targetSupport, targetDialect, effective);
 		};
+	}
+
+	/**
+	 * Converts a DEFAULT that no single rule recognizes part by part: literals,
+	 * operators, the current user, common functions and job function mappings.
+	 */
+	private static Result compound(final String sql, final Column source, final DefaultExpressionSupport sourceSupport,
+			final Column target, final DefaultExpressionSupport targetSupport, final Dialect targetDialect,
+			final Options options) {
+		final String name = source.getName();
+		// The current date/time inside the expression converts as if it were the
+		// whole DEFAULT of the column.
+		final java.util.function.Function<String, Result> temporal = term -> sourceSupport.parse(term,
+				source) instanceof DefaultExpression.CurrentTime current
+						? temporal(term, current.semantics(), source, sourceSupport, target, targetSupport,
+								targetDialect, options)
+						: null;
+		final var rewrite = DefaultExpressionRewriter.rewrite(sql, sourceSupport, targetSupport, target,
+				options.mappings(), temporal);
+		if (rewrite.sql() == null) {
+			return requiresAction(sql, "unrecognized", "DEFAULT_UNRECOGNIZED",
+					"Column " + name + ": DEFAULT " + sql + " is not recognized for " + targetDialect.getProductName()
+							+ (rewrite.unsupported() == null ? ""
+									: " (no translation for " + rewrite.unsupported() + ")")
+							+ "; it is omitted until replaced or explicitly removed.");
+		}
+		final List<Difference> differences = new ArrayList<>();
+		final List<MigrationDiagnostic> diagnostics = new ArrayList<>();
+		for (final Result term : rewrite.terms()) {
+			differences.addAll(term.differences());
+			diagnostics.addAll(term.diagnostics());
+		}
+		for (final String note : rewrite.notes()) {
+			add(differences, diagnostics, Difference.FUNCTION_SEMANTICS, options, "Column " + name + ": " + note + ".");
+		}
+		final boolean mapped = !rewrite.mappings().isEmpty();
+		if (mapped) {
+			diagnostics.add(new MigrationDiagnostic(Severity.INFO, "DEFAULT_MAPPED",
+					"Column " + name + ": DEFAULT " + sql + " rewritten to " + rewrite.sql() + " by "
+							+ String.join(", ", rewrite.mappings())
+							+ "; arguments are converted, the mapped functions are not verified."));
+		}
+		final Outcome outcome = mapped ? Outcome.MAPPED
+				: differences.stream().anyMatch(Difference::isTranslation) ? Outcome.CONVERTED_APPROXIMATE
+						: Outcome.CONVERTED_EXACT;
+		return new Result(outcome, sql, rewrite.sql(), "expression", differences.stream().distinct().toList(),
+				mapped ? Verification.UNCHECKED : Verification.STATICALLY_CHECKED, diagnostics);
 	}
 
 	private static Result mapped(final String sql, final String name, final List<Mapping> mappings) {

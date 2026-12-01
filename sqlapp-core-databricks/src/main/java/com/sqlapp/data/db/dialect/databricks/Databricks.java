@@ -31,7 +31,10 @@ public class Databricks extends Dialect {
 		int major = Integer.parseInt(m.group(1)), minor = Integer.parseInt(m.group(2));
 		Databricks d;
 		if (warehouse)
-			d = major >= 2025 ? new Databricks14_1() : new Databricks();
+			d = major > 2026 || major == 2026 && minor >= 46 ? new Databricks18_2()
+					: major >= 2025 ? new Databricks14_1() : new Databricks();
+		else if (major > 18 || major == 18 && minor >= 2)
+			d = new Databricks18_2();
 		else if (major > 14 || major == 14 && minor >= 1)
 			d = new Databricks14_1();
 		else if (major > 13 || major == 13 && minor >= 3)
@@ -70,6 +73,19 @@ public class Databricks extends Dialect {
 		types.addBigInt(t -> {
 		});
 		types.addBoolean();
+		types.addIntervalYear(this::configureInterval);
+		types.addIntervalMonth(this::configureInterval);
+		types.addIntervalYearToMonth(this::configureInterval);
+		types.addIntervalDay(this::configureInterval);
+		types.addIntervalHour(this::configureInterval);
+		types.addIntervalMinute(this::configureInterval);
+		types.addIntervalSecond(this::configureInterval);
+		types.addIntervalDayToHour(this::configureInterval);
+		types.addIntervalDayToMinute(this::configureInterval);
+		types.addIntervalDayToSecond(this::configureInterval);
+		types.addIntervalHourToMinute(this::configureInterval);
+		types.addIntervalHourToSecond(this::configureInterval);
+		types.addIntervalMinuteToSecond(this::configureInterval);
 		types.addReal("FLOAT", t -> {
 		});
 		types.addDouble("DOUBLE", t -> {
@@ -89,6 +105,17 @@ public class Databricks extends Dialect {
 						.setConverter(new com.sqlapp.data.converter.DefaultConverter())
 						.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.databricks.util.DatabricksTemporalHandler(
 								com.sqlapp.data.db.dialect.databricks.util.DatabricksTemporalHandler.Kind.INSTANT)));
+	}
+
+	private void configureInterval(com.sqlapp.data.db.datatype.DbDataType<?> type) {
+		type.setCreateFormat(type.getDataType().name().replace('_', ' '));
+		if (type instanceof com.sqlapp.data.db.datatype.PrecisionProperties<?> precision)
+			precision.setDefaultPrecision(18);
+		type.setColumnTypeMatcher(new com.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher(
+				type.getDataType().name().replace("_", "\\s+")));
+		type.setConverter(new com.sqlapp.data.converter.IntervalValueConverter());
+		type.setJdbcTypeHandler(
+				new com.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler(type.getDataType()));
 	}
 
 	@Override
@@ -141,7 +168,23 @@ public class Databricks extends Dialect {
 	}
 
 	/** PK/FK catalog views predate support for generating their DDL. */
+	public boolean supportsClustering() {
+		return false;
+	}
+
+	public boolean supportsAutomaticClustering() {
+		return !sqlWarehouse && serverMajor != null && (serverMajor > 15 || serverMajor == 15 && serverMinor >= 4);
+	}
+
 	public boolean supportsKeyConstraints() {
+		return false;
+	}
+
+	/**
+	 * Informational UNIQUE constraints require Runtime 18.2+ or a verified SQL
+	 * Warehouse.
+	 */
+	public boolean supportsUniqueConstraints() {
 		return false;
 	}
 
@@ -232,6 +275,20 @@ public class Databricks extends Dialect {
 	@Override
 	public boolean setDbType(String type, Long length, Integer scale,
 			com.sqlapp.data.schemas.properties.DataTypeLengthProperties<?> column) {
+		if (type != null && type.stripLeading().toUpperCase(java.util.Locale.ROOT).startsWith("INTERVAL")) {
+			var intervalType = com.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler.type(type);
+			if (intervalType == null || length != null
+					|| scale != null && scale != (intervalType.name().endsWith("SECOND") ? 6 : 0))
+				return false;
+			column.setDataType(intervalType);
+			column.setDataTypeName(type.strip());
+			column.setLength(null);
+			column.setScale(null);
+			if (column instanceof com.sqlapp.data.schemas.Column c)
+				c.setDialect(this).setConverter(new com.sqlapp.data.converter.IntervalValueConverter())
+						.setFormatter(new com.sqlapp.data.converter.IntervalValueConverter());
+			return true;
+		}
 		if (com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.json(type)) {
 			com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(type);
 			if (column instanceof com.sqlapp.data.schemas.Column c)
@@ -262,6 +319,9 @@ public class Databricks extends Dialect {
 			throw new IllegalArgumentException("Supply a native ARRAY type expression");
 		if (getDbDataType(column) == null)
 			throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());
+		if (getDbDataType(column)
+				.getJdbcTypeHandler() instanceof com.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler interval)
+			return interval.literal(value, column);
 		if (getDbDataType(column)
 				.getJdbcTypeHandler() instanceof com.sqlapp.data.db.dialect.databricks.util.DatabricksTemporalHandler h) {
 			return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value)), column);

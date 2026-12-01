@@ -29,6 +29,10 @@ public final class TransferSchemaChangeChecks {
 	 * used without comparing its definition.
 	 */
 	public static final String SEQUENCE_EXISTING = "[SCHEMA_SEQUENCE_EXISTING]";
+	/**
+	 * Index types of the source product that the target does not use were dropped.
+	 */
+	public static final String INDEX_TYPE = "[SCHEMA_INDEX_TYPE]";
 
 	private TransferSchemaChangeChecks() {
 	}

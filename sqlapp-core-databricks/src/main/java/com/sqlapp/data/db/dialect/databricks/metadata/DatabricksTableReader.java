@@ -54,6 +54,15 @@ public class DatabricksTableReader extends TableReader {
 					throw new SQLException("Specialized Databricks relation requires dedicated metadata support: "
 							+ type + " " + table.getName());
 				table.getSpecifics().put("databricks.table_type", type);
+				if ("MANAGED".equals(type) || "EXTERNAL".equals(type))
+					table.setStorageManagement(type);
+				String format = getString(rs, "data_source_format");
+				if (format != null) {
+					if ("DELTA".equalsIgnoreCase(format) || "ICEBERG".equalsIgnoreCase(format))
+						table.setTableFormat(format);
+					else
+						table.setFileFormat(format);
+				}
 				table.getSpecifics().put("databricks.data_source_format", getString(rs, "data_source_format"));
 				result.add(table);
 			}

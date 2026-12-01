@@ -105,6 +105,8 @@ public class Db2CreateTableFactory extends AbstractCreateTableFactory<Db2SqlBuil
 	@Override
 	protected void addIndexDefinitions(final Table table, final List<SqlOperation> result) {
 		for (Index index : table.getIndexes()) {
+			if (isConstraintIndex(table, index))
+				continue;
 			// Db2 creates SYSIBM backing indexes when their constraints are created.
 			// They cannot be explicitly recreated in the reserved system schema.
 			if (getDialect() instanceof com.sqlapp.data.db.dialect.db2.Db2_1110

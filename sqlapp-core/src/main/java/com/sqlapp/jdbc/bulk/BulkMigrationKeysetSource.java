@@ -18,6 +18,11 @@ public interface BulkMigrationKeysetSource {
 	/** Modeled ordered keys for JDBC target verification; empty when unavailable. */
 	default java.util.List<String> getKeyColumnNames() { return java.util.List.of(); }
 
+	/** Filter that limits the rows read, or null for every row. */
+	default BulkMigrationRowFilter getRowFilter() {
+		return null;
+	}
+
 	/** Schema and target identity used to build migration chunks. */
 	Table getTable();
 

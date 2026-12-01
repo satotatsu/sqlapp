@@ -5,7 +5,6 @@
  */
 package com.sqlapp.data.db.dialect.clickhouse.metadata;
 
-
 import java.sql.Connection;
 import java.util.List;
 

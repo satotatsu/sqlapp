@@ -114,7 +114,7 @@ public class ExecuteBulkMigrationJobCommand extends AbstractDataSourceCommand {
 			executePlan(plan);
 			return;
 		}
-		execute(sourceDataSource, sourceConnection -> {
+		executeSourceRead(sourceDataSource, sourceConnection -> {
 			final var resolved = new BulkMigrationJobConfigurationResolver().resolveJob(configurationFile,
 					sourceConnection, expectedConfigurationFingerprint, maxConfigurationFileSizeBytes,
 					maxSchemaFileSizeBytes);
@@ -409,6 +409,10 @@ public class ExecuteBulkMigrationJobCommand extends AbstractDataSourceCommand {
 			final List<String> targetKeys = source.getKeyColumnNames().stream().map(task::getTargetColumnName).toList();
 			final var target = new JdbcBulkMigrationKeysetSource(targetConnection, task.getEffectiveTargetTable(),
 					targetKeys);
+			// The same rows on both sides: verification compares what the filter copied.
+			if (source.getRowFilter() != null)
+				target.rowFilter(
+						source.getRowFilter().onColumn(task.getTargetColumnName(source.getRowFilter().columnName())));
 			final List<String> columns = columnsByTask.getOrDefault(task.getTaskId(), defaultVerificationColumns(task));
 			final List<String> targetColumns = columns.stream().map(task::getTargetColumnName).toList();
 			final var verification = BulkMigrationVerifier.verify(source, target, columns, targetColumns, chunkSize);

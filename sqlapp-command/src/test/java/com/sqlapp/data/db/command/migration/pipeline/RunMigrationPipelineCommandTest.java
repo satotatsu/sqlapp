@@ -281,6 +281,221 @@ class RunMigrationPipelineCommandTest {
 		assertTrue(load.message().contains("foreign key of main.ORDERS references it"), load.message());
 	}
 
+	@Test
+	void loadsOnlyTheWindowAboveTheCursorOfTheEngine() throws Exception {
+		execute(source,
+				"ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP DEFAULT TIMESTAMP '2026-01-01 00:00:00'"
+						+ " NOT NULL",
+				"UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-02 00:00:00' WHERE ID = 11",
+				"UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-03 00:00:00' WHERE ID = 12");
+		incremental("lookback: PT1H");
+		command(fingerprint()).run();
+		assertEquals(List.of("10", "11", "12"), rows(engine, "SELECT ID FROM ORDERS ORDER BY ID"));
+
+		execute(source,
+				// In the window: copied again.
+				"UPDATE ORDERS SET AMOUNT = 80, UPDATED_AT = TIMESTAMP '2026-01-04 00:00:00' WHERE ID = 12",
+				"INSERT INTO ORDERS VALUES (13, 2, 5.00, TIMESTAMP '2026-01-05 00:00:00')",
+				// Below the window: an update without a newer cursor, and a delete, stay
+				// unseen.
+				"UPDATE ORDERS SET AMOUNT = 1 WHERE ID = 10", "DELETE FROM ORDERS WHERE ID = 11",
+				// CUSTOMER has no cursor: the whole table is the window.
+				"INSERT INTO CUSTOMER VALUES (3, 'carol')");
+		final RunMigrationPipelineCommand second = command(fingerprint());
+		second.run();
+		assertEquals(Status.SUCCEEDED, report(second).status());
+		assertEquals(List.of("10 | 150.25", "11 | 49.75", "12 | 80.00", "13 | 5.00"),
+				rows(engine, "SELECT ID, AMOUNT FROM ORDERS ORDER BY ID"));
+		assertEquals(List.of("1", "2", "3"), rows(engine, "SELECT ID FROM CUSTOMER ORDER BY ID"));
+
+		// A row deleted from the source inside the window leaves the engine too.
+		execute(source, "DELETE FROM ORDERS WHERE ID = 13");
+		command(fingerprint()).run();
+		assertEquals(List.of("10", "11", "12"), rows(engine, "SELECT ID FROM ORDERS ORDER BY ID"));
+	}
+
+	@Test
+	void incrementalLoadReadsTheBoundUnderMappedNames() throws Exception {
+		execute(source, "ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP DEFAULT TIMESTAMP '2026-01-01 00:00:00'"
+				+ " NOT NULL", "UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-03 00:00:00' WHERE ID = 12");
+		write("names.yaml", """
+				formatVersion: 1
+				tables:
+				  CUSTOMER: {columns: {}}
+				  ORDERS: {columns: {UPDATED_AT: CHANGED_AT}}
+				""");
+		incremental("lookback: PT1H");
+		write("load.yaml", Files.readString(directory.resolve("load.yaml")) + "mappingFile: names.yaml\n");
+		command(fingerprint()).run();
+		assertEquals(List.of("12 | 2026-01-03 00:00:00"),
+				rows(engine, "SELECT ID, CAST(CHANGED_AT AS VARCHAR) FROM ORDERS"
+						+ " WHERE CHANGED_AT >= TIMESTAMP '2026-01-02 00:00:00'"));
+		execute(source, "UPDATE ORDERS SET AMOUNT = 80, UPDATED_AT = TIMESTAMP '2026-01-04 00:00:00' WHERE ID = 12",
+				"UPDATE ORDERS SET AMOUNT = 1 WHERE ID = 10");
+		final RunMigrationPipelineCommand second = command(fingerprint());
+		second.run();
+		// The window starts below the largest CHANGED_AT: the update of 10 stays
+		// unseen.
+		assertEquals(List.of("10 | 150.25", "11 | 49.75", "12 | 80.00"),
+				rows(engine, "SELECT ID, AMOUNT FROM ORDERS ORDER BY ID"));
+		final String review = Files.readString(Path.of(report(second).step(Step.LOAD).reviewFile()));
+		assertTrue(review.contains("rows with UPDATED_AT >= 2026-01-02T23:00:00"), review);
+	}
+
+	@Test
+	void previewsTheLoadWindowsWithoutCopying() throws Exception {
+		execute(source, "ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP DEFAULT TIMESTAMP '2026-01-01 00:00:00'"
+				+ " NOT NULL", "UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-03 00:00:00' WHERE ID = 12");
+		severalLoads();
+		command(fingerprint()).run();
+		execute(source, "UPDATE ORDERS SET AMOUNT = 1, UPDATED_AT = TIMESTAMP '2026-01-04 00:00:00' WHERE ID = 12");
+		final long runs = Files.list(directory.resolve("runs")).count();
+
+		final RunMigrationPipelineCommand preview = command(null);
+		preview.setPreviewLoad(true);
+		preview.run();
+		final String lines = String.join("\n", preview.getLoadPreview());
+		assertTrue(
+				lines.contains(
+						"load-incremental.yaml: INCREMENTAL ORDERS: rows with UPDATED_AT >= 2026-01-02T23:00:00"),
+				lines);
+		assertTrue(lines.contains("WARNING: ORDERS (load-incremental.yaml) references CUSTOMER"), lines);
+		// Nothing was copied, and no run was recorded.
+		assertEquals(List.of("12 | 120.00"), rows(engine, "SELECT ID, AMOUNT FROM ORDERS WHERE ID = 12"));
+		assertEquals(runs + 1, Files.list(directory.resolve("runs")).count(), "only the previews directory");
+	}
+
+	@Test
+	void aFailedIncrementalLoadLeavesTheEngineAsItWas() throws Exception {
+		execute(source, "ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP DEFAULT TIMESTAMP '2026-01-01 00:00:00'"
+				+ " NOT NULL", "UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-03 00:00:00' WHERE ID = 12");
+		// The engine refuses amounts of 300 or more, which the stage does not know.
+		execute(engine, "CREATE TABLE CUSTOMER(ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(50) NOT NULL)",
+				"CREATE TABLE ORDERS(ID INTEGER NOT NULL PRIMARY KEY, CUSTOMER_ID INTEGER NOT NULL,"
+						+ " AMOUNT DECIMAL(10,2) CHECK (AMOUNT < 300), UPDATED_AT TIMESTAMP NOT NULL)");
+		incremental("lookback: PT1H");
+		command(fingerprint()).run();
+		execute(source, "UPDATE ORDERS SET AMOUNT = 400, UPDATED_AT = TIMESTAMP '2026-01-04 00:00:00' WHERE ID = 12",
+				"INSERT INTO ORDERS VALUES (13, 2, 5.00, TIMESTAMP '2026-01-05 00:00:00')");
+		final RunMigrationPipelineCommand failed = command(fingerprint());
+		assertThrows(RuntimeException.class, failed::run);
+		assertEquals(Status.FAILED, report(failed).step(Step.LOAD).status());
+		// Nothing of the window was replaced: the next bound is the same.
+		assertEquals(List.of("10 | 150.25", "11 | 49.75", "12 | 120.00"),
+				rows(engine, "SELECT ID, AMOUNT FROM ORDERS ORDER BY ID"));
+
+		execute(source, "UPDATE ORDERS SET AMOUNT = 80 WHERE ID = 12");
+		final RunMigrationPipelineCommand retried = command(fingerprint());
+		retried.run();
+		assertTrue(report(retried).step(Step.LOAD).detail().contains("released staging of run"),
+				report(retried).step(Step.LOAD).detail());
+		assertEquals(List.of("10 | 150.25", "11 | 49.75", "12 | 80.00", "13 | 5.00"),
+				rows(engine, "SELECT ID, AMOUNT FROM ORDERS ORDER BY ID"));
+		assertEquals(List.of("0"),
+				rows(engine, "SELECT count(*) FROM duckdb_tables() WHERE table_name LIKE 'SQLAPP_STG_%'"));
+	}
+
+	@Test
+	void incrementalLoadRejectsAnUnusableCursor() throws Exception {
+		execute(source, "ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP");
+		incremental("");
+		final RunMigrationPipelineCommand nullable = command(fingerprint());
+		assertThrows(RuntimeException.class, nullable::run);
+		assertTrue(report(nullable).step(Step.LOAD).message().contains("must be a NOT NULL source column"),
+				report(nullable).step(Step.LOAD).message());
+		// First run: the engine is empty, so the whole table is copied without a
+		// filter.
+		execute(source, "UPDATE ORDERS SET UPDATED_AT = TIMESTAMP '2026-01-01 00:00:00'");
+		execute(engine, "DROP TABLE IF EXISTS ORDERS", "DROP TABLE IF EXISTS CUSTOMER");
+		execute(source, "ALTER TABLE ORDERS ALTER COLUMN UPDATED_AT SET NOT NULL");
+		incremental("lookback: 10");
+		command(fingerprint()).run();
+		final RunMigrationPipelineCommand mismatch = command(fingerprint());
+		assertThrows(RuntimeException.class, mismatch::run);
+		final StepReport load = report(mismatch).step(Step.LOAD);
+		assertTrue(load.message().contains("ISO-8601 duration"), load.message());
+	}
+
+	@Test
+	void runsSeveralLoadJobsAndResumesAfterTheOneThatFailed() throws Exception {
+		execute(source, "ALTER TABLE ORDERS ADD COLUMN UPDATED_AT TIMESTAMP DEFAULT TIMESTAMP '2026-01-01 00:00:00'"
+				+ " NOT NULL");
+		// CUSTOMER refuses the name 'carol', which its stage does not know.
+		execute(engine, "CREATE TABLE CUSTOMER(ID INTEGER NOT NULL PRIMARY KEY,"
+				+ " NAME VARCHAR(50) NOT NULL CHECK (NAME <> 'carol'))");
+		severalLoads();
+		command(fingerprint()).run();
+		execute(source, "INSERT INTO CUSTOMER VALUES (3, 'carol')",
+				"INSERT INTO ORDERS VALUES (13, 2, 5.00, TIMESTAMP '2026-01-05 00:00:00')");
+		final RunMigrationPipelineCommand failed = command(fingerprint());
+		assertThrows(RuntimeException.class, failed::run);
+		final StepReport load = report(failed).step(Step.LOAD);
+		assertEquals(Status.FAILED, load.status());
+		assertEquals(List.of(Status.SUCCEEDED, Status.FAILED),
+				load.jobs().stream().map(MigrationPipelineReport.JobReport::status).toList());
+		assertEquals("load-replace.yaml", load.jobs().get(1).file());
+		assertTrue(load.message().contains("Load job load-replace.yaml failed"), load.message());
+		// ORDERS references CUSTOMER across the jobs: warned, also when the step
+		// failed.
+		assertTrue(load.detail().contains("ORDERS (load-incremental.yaml) references CUSTOMER (load-replace.yaml)"),
+				load.detail());
+		assertEquals(List.of("10", "11", "12", "13"), rows(engine, "SELECT ID FROM ORDERS ORDER BY ID"));
+
+		execute(source, "UPDATE CUSTOMER SET NAME = 'dave' WHERE ID = 3");
+		final String failedRun = report(failed).runId();
+		final RunMigrationPipelineCommand resumed = command(fingerprint());
+		resumed.setResumeRun(failedRun);
+		resumed.run();
+		final StepReport again = report(resumed).step(Step.LOAD);
+		assertEquals(Status.SUCCEEDED, again.status());
+		assertNull(again.carriedFrom());
+		assertEquals(failedRun, again.jobs().get(0).carriedFrom());
+		assertNull(again.jobs().get(1).carriedFrom());
+		assertTrue(again.jobs().get(1).detail().contains("released staging of run " + failedRun),
+				again.jobs().get(1).detail());
+		assertTrue(again.detail().startsWith("load jobs run: 1 of 2, released staging of run " + failedRun),
+				again.detail());
+		assertTrue(again.detail().contains("warnings: ORDERS (load-incremental.yaml) references CUSTOMER"),
+				again.detail());
+		assertEquals(List.of("1 | alice", "2 | bob", "3 | dave"), rows(engine, "SELECT * FROM CUSTOMER ORDER BY ID"));
+	}
+
+	@Test
+	void aTableIsLoadedByOneLoadJobOnly() throws Exception {
+		severalLoads();
+		write("load-replace.yaml", Files.readString(directory.resolve("load-replace.yaml"))
+				.replace("tables: [CUSTOMER]", "tables: [CUSTOMER, ORDERS]"));
+		final RunMigrationPipelineCommand command = command(null);
+		assertTrue(assertThrows(IllegalArgumentException.class, command::validateInputs).getMessage()
+				.contains("Table ORDERS is loaded by more than one load job"));
+		write("pipeline.yaml", Files.readString(directory.resolve("pipeline.yaml")).replaceAll("load: .*",
+				"load: [load-replace.yaml, load-replace.yaml]"));
+		assertThrows(IllegalArgumentException.class, command::validateInputs);
+	}
+
+	private void severalLoads() throws Exception {
+		final String load = Files.readString(directory.resolve("load.yaml"));
+		write("load-incremental.yaml",
+				load.replace("tables: [CUSTOMER, ORDERS]", "tables: [ORDERS]")
+						+ "targetPreparation: INCREMENTAL\ncreateForeignKeys: false\n"
+						+ "incremental:\n  ORDERS: {cursor: UPDATED_AT, lookback: PT1H}\n");
+		write("load-replace.yaml", load.replace("tables: [CUSTOMER, ORDERS]", "tables: [CUSTOMER]")
+				+ "targetPreparation: STAGED_REPLACE\ncreateForeignKeys: false\n");
+		write("pipeline.yaml", Files.readString(directory.resolve("pipeline.yaml")).replaceAll("load: .*",
+				"load: [load-incremental.yaml, load-replace.yaml]"));
+		write("publish.yaml",
+				Files.readString(directory.resolve("publish.yaml")) + "targetPreparation: STAGED_REPLACE\n");
+	}
+
+	private void incremental(final String lookback) throws Exception {
+		write("load.yaml", Files.readString(directory.resolve("load.yaml")).replaceAll("(?s)targetPreparation.*", "")
+				+ "targetPreparation: INCREMENTAL\ncreateForeignKeys: false\nincremental:\n  ORDERS: {cursor: UPDATED_AT"
+				+ (lookback.isEmpty() ? "" : ", " + lookback) + "}\n");
+		write("publish.yaml",
+				Files.readString(directory.resolve("publish.yaml")).replaceAll("(?s)targetPreparation.*", "")
+						+ "targetPreparation: STAGED_REPLACE\n");
+	}
+
 	private void stagedReplacement(final String loadSettings) throws Exception {
 		write("load.yaml", Files.readString(directory.resolve("load.yaml")) + "targetPreparation: STAGED_REPLACE\n"
 				+ loadSettings);

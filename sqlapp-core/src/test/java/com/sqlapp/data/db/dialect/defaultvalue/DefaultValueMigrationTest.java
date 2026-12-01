@@ -27,7 +27,9 @@ import com.sqlapp.data.schemas.Column;
 
 class DefaultValueMigrationTest {
 
-	/** Source product: now_stmt() is statement start on the server clock, 7 digits. */
+	/**
+	 * Source product: now_stmt() is statement start on the server clock, 7 digits.
+	 */
 	private static final Dialect SOURCE = new TestDialect("Source", Map.of("now_stmt",
 			new TemporalSemantics(EvaluationPoint.STATEMENT_START, TimeBasis.SERVER_CLOCK, TemporalKind.DATETIME, 7),
 			"now_utc", new TemporalSemantics(EvaluationPoint.STATEMENT_START, TimeBasis.UTC, TemporalKind.DATETIME, 3),
@@ -35,13 +37,14 @@ class DefaultValueMigrationTest {
 			List.of());
 
 	private static final Dialect TARGET = new TestDialect("Target", Map.of(), List.of(
-			new TemporalCandidate("TX_LOCAL", sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE,
-					TemporalKind.DATETIME, 6)),
-			new TemporalCandidate("ST_LOCAL", sem(EvaluationPoint.STATEMENT_START, TimeBasis.SESSION_TIME_ZONE,
-					TemporalKind.DATETIME, 6)),
-			new TemporalCandidate("ST_UTC", sem(EvaluationPoint.STATEMENT_START, TimeBasis.UTC, TemporalKind.DATETIME, 6)),
-			new TemporalCandidate("TODAY", sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE,
-					TemporalKind.DATE, 0))));
+			new TemporalCandidate("TX_LOCAL",
+					sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE, TemporalKind.DATETIME, 6)),
+			new TemporalCandidate("ST_LOCAL",
+					sem(EvaluationPoint.STATEMENT_START, TimeBasis.SESSION_TIME_ZONE, TemporalKind.DATETIME, 6)),
+			new TemporalCandidate("ST_UTC",
+					sem(EvaluationPoint.STATEMENT_START, TimeBasis.UTC, TemporalKind.DATETIME, 6)),
+			new TemporalCandidate("TODAY",
+					sem(EvaluationPoint.TRANSACTION_START, TimeBasis.SESSION_TIME_ZONE, TemporalKind.DATE, 0))));
 
 	private static TemporalSemantics sem(final EvaluationPoint point, final TimeBasis basis, final TemporalKind kind,
 			final Integer precision) {
@@ -53,7 +56,8 @@ class DefaultValueMigrationTest {
 	}
 
 	private static DefaultValueMigration.Result convert(final Column source, final Column target) {
-		return DefaultValueMigration.convert(source, SOURCE, target, TARGET, DefaultValueMigration.Options.DEFAULT, null);
+		return DefaultValueMigration.convert(source, SOURCE, target, TARGET, DefaultValueMigration.Options.DEFAULT,
+				null);
 	}
 
 	private static DefaultValueMigration.Result mapped(final Dialect sourceDialect, final Column source,
@@ -72,7 +76,7 @@ class DefaultValueMigrationTest {
 		assertEquals("DEFAULT_MAPPED", result.diagnostics().getFirst().code());
 		assertEquals(Severity.INFO, result.diagnostics().getFirst().severity());
 		assertEquals(Outcome.REQUIRES_ACTION,
-				mapped(SOURCE, column(DataType.INT, "(1)+(3)"), null, expression).outcome());
+				mapped(SOURCE, column(DataType.INT, "dbo.f(1)+(3)"), null, expression).outcome());
 
 		final var function = new DefaultValueMigration.Mapping.Function("next_code", "app.next_code");
 		assertEquals("app.next_code(N'X', 3)",
@@ -107,7 +111,8 @@ class DefaultValueMigrationTest {
 		assertEquals("FIRST", mapped(SOURCE, source, null, first, now).targetExpression());
 		final var strict = DefaultValueMigration.convert(column(DataType.INT, "dbo.f()"), SOURCE,
 				column(DataType.INT, null), TARGET, DefaultValueMigration.Options.STRICT
-						.withMappings(List.of(new DefaultValueMigration.Mapping.Function("f", "g"))), null);
+						.withMappings(List.of(new DefaultValueMigration.Mapping.Function("f", "g"))),
+				null);
 		assertEquals("g()", strict.targetExpression());
 		assertTrue(!strict.isBlocking());
 		assertEquals(DefaultValueMigration.Options.DEFAULT, new DefaultValueMigration.Options(false, null));
@@ -146,7 +151,8 @@ class DefaultValueMigrationTest {
 	void selectsDeterministicallyAndReportsDifferences() {
 		final var result = convert(column(DataType.TIMESTAMP, "now_stmt()").setLength(7L),
 				column(DataType.TIMESTAMP, null).setLength(6L));
-		// No candidate uses the server clock: the statement-start candidate in the session zone wins.
+		// No candidate uses the server clock: the statement-start candidate in the
+		// session zone wins.
 		assertEquals("ST_LOCAL", result.targetExpression());
 		assertEquals(Outcome.CONVERTED_APPROXIMATE, result.outcome());
 		assertEquals(List.of(Difference.TIME_BASIS, Difference.PRECISION), result.differences());
@@ -167,7 +173,8 @@ class DefaultValueMigrationTest {
 		assertEquals("TODAY", result.targetExpression());
 		assertTrue(result.differences().contains(Difference.COLUMN_TIME_REMOVED));
 		assertTrue(result.differences().contains(Difference.TIME_BASIS));
-		// A date-only source column already stored only the date: no coercion difference.
+		// A date-only source column already stored only the date: no coercion
+		// difference.
 		final var date = convert(column(DataType.DATE, "now_utc()"), column(DataType.DATE, null));
 		assertTrue(!date.differences().contains(Difference.COLUMN_TIME_REMOVED));
 	}
@@ -197,18 +204,18 @@ class DefaultValueMigrationTest {
 		// TIME_BASIS and PRECISION.
 		final Column source = column(DataType.TIMESTAMP, "now_stmt()").setLength(7L);
 		final Column target = column(DataType.TIMESTAMP, null).setLength(6L);
-		final var accepted = DefaultValueMigration.convert(source, SOURCE, target, TARGET,
-				DefaultValueMigration.Options.STRICT.withSeverities(
-						Map.of(Difference.TIME_BASIS, Severity.WARNING, Difference.PRECISION, Severity.INFO)),
-				null);
+		final var accepted = DefaultValueMigration
+				.convert(source, SOURCE, target, TARGET,
+						DefaultValueMigration.Options.STRICT.withSeverities(
+								Map.of(Difference.TIME_BASIS, Severity.WARNING, Difference.PRECISION, Severity.INFO)),
+						null);
 		assertEquals("ST_LOCAL", accepted.targetExpression());
 		assertEquals(Outcome.CONVERTED_APPROXIMATE, accepted.outcome());
 		assertTrue(!accepted.isBlocking());
 		assertEquals(List.of(Severity.WARNING, Severity.INFO),
 				accepted.diagnostics().stream().map(MigrationDiagnostic::severity).toList());
 		final var partly = DefaultValueMigration.convert(source, SOURCE, target, TARGET,
-				DefaultValueMigration.Options.STRICT.withSeverities(Map.of(Difference.PRECISION, Severity.INFO)),
-				null);
+				DefaultValueMigration.Options.STRICT.withSeverities(Map.of(Difference.PRECISION, Severity.INFO)), null);
 		assertNull(partly.targetExpression());
 		assertTrue(partly.isBlocking());
 		final var tightened = DefaultValueMigration.convert(source, SOURCE, target, TARGET,
@@ -230,10 +237,16 @@ class DefaultValueMigrationTest {
 
 	@Test
 	void unrecognizedAndUnresolvableDefaultsRequireAction() {
-		final var unknown = convert(column(DataType.INT, "(1)+(2)"), column(DataType.INT, null));
+		final var unknown = convert(column(DataType.INT, "dbo.f(1)+(2)"), column(DataType.INT, null));
 		assertEquals(Outcome.REQUIRES_ACTION, unknown.outcome());
 		assertNull(unknown.targetExpression());
 		assertEquals("DEFAULT_UNRECOGNIZED", unknown.diagnostics().getFirst().code());
+		assertTrue(unknown.diagnostics().getFirst().message().contains("no translation for dbo.f()"),
+				unknown.diagnostics().toString());
+		// Arithmetic of literals is converted part by part.
+		final var arithmetic = convert(column(DataType.INT, "(1)+(2)"), column(DataType.INT, null));
+		assertEquals(Outcome.CONVERTED_EXACT, arithmetic.outcome());
+		assertEquals("(1) + (2)", arithmetic.targetExpression());
 		final var noDialect = DefaultValueMigration.convert(column(DataType.INT, "0"), null, column(DataType.INT, null),
 				TARGET, null, null);
 		assertEquals("SOURCE_DIALECT_UNKNOWN", noDialect.diagnostics().getFirst().code());
@@ -284,7 +297,7 @@ class DefaultValueMigrationTest {
 		assertEquals("ST_LOCAL", warnings.requireComplete().getDefaultValue());
 		assertTrue(warnings.issues().size() >= 1);
 
-		final var unresolved = ColumnMigration.convert(column(DataType.INT, "(1)+(2)"), SOURCE, TARGET);
+		final var unresolved = ColumnMigration.convert(column(DataType.INT, "dbo.f(1)+(2)"), SOURCE, TARGET);
 		assertNull(unresolved.candidate().getDefaultValue());
 		assertThrows(IllegalStateException.class, unresolved::requireComplete);
 
@@ -316,7 +329,8 @@ class DefaultValueMigrationTest {
 		public DefaultExpressionSupport getDefaultExpressionSupport() {
 			return new StandardDefaultExpressionSupport(this) {
 				@Override
-				protected DefaultExpression parseExpression(final List<Token> tokens, final com.sqlapp.data.schemas.Column column) {
+				protected DefaultExpression parseExpression(final List<Token> tokens,
+						final com.sqlapp.data.schemas.Column column) {
 					if (tokens.size() == 3 && tokens.get(1).isSymbol("(") && tokens.get(2).isSymbol(")")) {
 						final TemporalSemantics semantics = functions.get(tokens.getFirst().lower());
 						return semantics == null ? null : new DefaultExpression.CurrentTime(semantics);

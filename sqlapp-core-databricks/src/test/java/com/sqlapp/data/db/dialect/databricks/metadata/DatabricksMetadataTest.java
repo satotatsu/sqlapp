@@ -36,6 +36,9 @@ class DatabricksMetadataTest {
 		assertTrue(result.getFirst().isNotNull());
 		assertFalse(result.getLast().isNotNull());
 		assertEquals(DataType.OTHER, result.getLast().getDataType());
+		assertEquals("MiXeD", result.getLast().getTypeStructure().fields().getFirst().name());
+		assertEquals(com.sqlapp.data.schemas.TypeStructure.Kind.LIST,
+				result.getLast().getTypeStructure().fields().getFirst().type().kind());
 		assertEquals("STRUCT<MiXeD: ARRAY<DECIMAL(38,12)>>", result.getLast().getDataTypeName());
 		assertTrue(fixture.queries.getFirst()
 				.contains("ORDER BY table_catalog, table_schema, table_name, ordinal_position"));
@@ -60,6 +63,8 @@ class DatabricksMetadataTest {
 		var result = reader.doGetAll(connection, new ParametersContext(), null);
 		assertEquals(1, fixture.queries.size());
 		assertEquals(2, ddlQueries.size());
+		assertEquals("MANAGED", result.getFirst().getStorageManagement());
+		assertEquals("DELTA", result.getFirst().getTableFormat());
 		assertEquals("SHOW CREATE TABLE `main`.`app`.`a``b`", ddlQueries.getFirst());
 		assertEquals(4, closed[0], "Both statements and result sets must close");
 		assertTrue(DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(result.getFirst(), SqlType.CREATE)
@@ -235,7 +240,7 @@ class DatabricksMetadataTest {
 		assertEquals("a", keys.get(0).getCatalogName());
 		assertEquals("b", keys.get(1).getCatalogName());
 		assertEquals(List.of("first", "second"), keys.getFirst().getColumns().stream().map(x -> x.getName()).toList());
-		assertEquals("false", keys.getFirst().getSpecifics().get("databricks.enforced"));
+		assertEquals(Boolean.FALSE, keys.getFirst().getEnforced());
 	}
 
 	@Test
@@ -297,6 +302,33 @@ class DatabricksMetadataTest {
 		assertEquals("4", f.getArguments().getFirst().getDefaultValue());
 		assertEquals(2, f.getReturning().getTable().getColumns().size());
 		assertTrue(f.getDefinition() == null || f.getDefinition().isEmpty());
+	}
+
+	@Test
+	void scalarFunctionNestedFieldCaseSurvivesMetadataMapping() {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("routine_catalog", "main", "routine_schema", "app", "routine_name", "f",
+				"routine_definition", "named_struct('OutputField', x.InputField)", "routine_body", "SQL", "data_type",
+				"STRUCT", "full_data_type", "STRUCT<OutputField:INT>", "parameter_name", "x", "parameter_type",
+				"STRUCT<InputField:INT>"));
+		var reader = new DatabricksFunctionReader(DialectHolder.databricks14_1) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var functions = reader.doGetAll(
+				ddlConnection(new ArrayList<>(), new int[] { 0 },
+						"Input: x STRUCT<InputField:INT>\nReturns: STRUCT<OutputField:INT>", false),
+				new ParametersContext(), null);
+		Function f = functions.getFirst();
+		assertEquals("STRUCT<InputField:INT>", f.getArguments().getFirst().getDataTypeName());
+		assertEquals("STRUCT<OutputField:INT>", f.getReturning().getDataTypeName());
+		String ddl = DialectHolder.databricks14_1.createSqlFactoryRegistry().createSql(f, SqlType.CREATE).getFirst()
+				.getSqlText();
+		assertTrue(ddl.contains("STRUCT<InputField:INT>"), ddl);
+		assertTrue(ddl.contains("STRUCT<OutputField:INT>"), ddl);
+		assertEquals(1, fixture.queries.size());
 	}
 
 	private static final class Fixture {

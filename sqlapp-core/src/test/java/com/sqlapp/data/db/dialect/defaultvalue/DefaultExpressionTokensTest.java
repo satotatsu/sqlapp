@@ -20,8 +20,9 @@ class DefaultExpressionTokensTest {
 
 	@Test
 	void tokenizesLiteralsIdentifiersAndSymbols() {
-		assertEquals(List.of("IDENTIFIER:CONVERT", "SYMBOL:(", "QUOTED_IDENTIFIER:date", "SYMBOL:,",
-				"IDENTIFIER:getdate", "SYMBOL:(", "SYMBOL:)", "SYMBOL:)"),
+		assertEquals(
+				List.of("IDENTIFIER:CONVERT", "SYMBOL:(", "QUOTED_IDENTIFIER:date", "SYMBOL:,", "IDENTIFIER:getdate",
+						"SYMBOL:(", "SYMBOL:)", "SYMBOL:)"),
 				describe(DefaultExpressionTokens.tokenize("CONVERT([date],getdate())")));
 		assertEquals(List.of("STRING:a'b", "SYMBOL:::", "IDENTIFIER:character", "IDENTIFIER:varying"),
 				describe(DefaultExpressionTokens.tokenize("'a''b'::character varying")));
@@ -55,11 +56,13 @@ class DefaultExpressionTokensTest {
 		final List<Token> tokens = DefaultExpressionTokens.tokenize(sql);
 		final var replacements = new java.util.ArrayList<Replacement>();
 		for (int i = 0; i + 2 < tokens.size(); i++) {
-			if (tokens.get(i).isKeyword("getdate") && tokens.get(i + 1).isSymbol("(") && tokens.get(i + 2).isSymbol(")")) {
+			if (tokens.get(i).isKeyword("getdate") && tokens.get(i + 1).isSymbol("(")
+					&& tokens.get(i + 2).isSymbol(")")) {
 				replacements.add(Replacement.of(tokens.subList(i, i + 3), "now()"));
 			}
 		}
-		assertEquals("SET @a = now(); -- getdate()\nSET @b = now()", DefaultExpressionTokens.replace(sql, replacements));
+		assertEquals("SET @a = now(); -- getdate()\nSET @b = now()",
+				DefaultExpressionTokens.replace(sql, replacements));
 		assertThrows(IllegalArgumentException.class, () -> DefaultExpressionTokens.replace("abc",
 				List.of(new Replacement(0, 2, "x"), new Replacement(1, 3, "y"))));
 		assertThrows(IllegalArgumentException.class,

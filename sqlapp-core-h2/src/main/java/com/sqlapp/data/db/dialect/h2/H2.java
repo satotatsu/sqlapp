@@ -484,4 +484,9 @@ public class H2 extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	@Override
+	public boolean supportsIndexNullsOrder() {
+		return true;
+	}
 }

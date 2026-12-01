@@ -58,7 +58,7 @@ public class DatabricksUniqueConstraintReader extends UniqueConstraintReader {
 					constraint.setCatalogName(catalogName);
 					constraint.setSchemaName(schemaName);
 					constraint.setTableName(tableName);
-					constraint.getSpecifics().put("databricks.enforced", "false");
+					constraint.setEnforced(false);
 					map.put(key, constraint);
 					result.add(constraint);
 				}

@@ -43,7 +43,9 @@ release checklist must record which integration suites were actually run.
 
 | Database family | Artifact | Version-aware implementation in source | Current real-engine evidence | Current confidence boundary |
 |---|---|---|---|---|
+| ClickHouse | `sqlapp-core-clickhouse` | 24.8 LTS baseline; later versions resolve to it; older versions rejected | Opt-in `:sqlapp-core-clickhouse:integrationTest` on disposable 24.8.14.39 and 25.8.33.6 servers with JDBC 0.9.8: metadata/DDL, exact native transfer in both directions, VIEW/TABLE/INCREMENTAL model publication | Model publication requires Atomic databases and is independent per model; no run-wide rollback. See [scope](../sqlapp-core-clickhouse/README.md). |
 | IBM Db2 | `sqlapp-core-db2` | 9.5, 9.7, 9.8, 10.1, 10.5, 11.1, 11.5, 12.1.0, 12.1.2, 12.1.5 | Db2 Community 11.5.8.0 and 12.1.5.0 test images | Older resolver branches are retained but are not all represented by current container runs. |
+| Databricks | `sqlapp-core-databricks` | Runtime 10.4, 11.3, 13.3 and 14.1 capability profiles; SQL Warehouse versions resolved separately | Opt-in `:sqlapp-core-databricks:integrationTest` against Free Edition SQL Warehouse 2026.46 with JDBC 3.3.3: metadata/XML/DDL recreation, SQL scalar/table functions, View/Function ALTER, typed transfer, CRUD, paging, constraints and bulk/table MERGE | Unity Catalog only; older Runtime boundaries use fixtures. No multi-statement transaction guarantee, automatic cross-catalog FK recreation or non-SQL routine support. See [scope](../sqlapp-core-databricks/README.md). |
 | DuckDB | `sqlapp-core-duckdb` | 1.0 (resolution only), 1.1, 1.2, 1.4 (also 1.5 / 2.x) | `duckdbCompatibilityTest` (in-process, no container): metadata round trip with DuckDB JDBC 1.1.3, 1.2.2.0, 1.4.4.0, 1.5.6.0 and 2.0.0.1; 1.0.0 fails clearly as designed | Constraint metadata requires 1.1+; DuckDB does not keep constraint names, index order or named ENUM types. See [scope and limits](../sqlapp-core-duckdb/README.md). |
 | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 and 5.0 test images | Firebird 2.x compatibility is code-level/module coverage in the current suite. |
 | H2 | `sqlapp-core-h2` | Pre-2.x and 2.x split | Module-level H2 tests | The 1.x reader is preserved; current real-engine version evidence is not recorded here. |
@@ -101,6 +103,8 @@ are not a declaration that applications must use exactly these versions.
 
 | Database | JDBC dependency used by current build/test configuration |
 |---|---|
+| ClickHouse | `com.clickhouse:clickhouse-jdbc:0.9.8:all` for opt-in integration tests only; applications supply their driver |
+| Databricks | `com.databricks:databricks-jdbc:3.3.3` for opt-in integration tests only; applications supply their driver |
 | DuckDB | `org.duckdb:duckdb_jdbc:2.0.0.1` |
 | Firebird | Jaybird `6.0.5` in dialect integration tests; dialect artifact currently uses `5.0.6.java11` |
 | HSQLDB | `org.hsqldb:hsqldb:2.7.4` |

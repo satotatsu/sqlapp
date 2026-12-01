@@ -84,6 +84,51 @@ public final class DatabricksDdlParser {
 		int open = ddl.indexOf('(');
 		if (open < 0)
 			return;
+		String options = ddl.substring(matching(ddl, open) + 1);
+		int cluster = keyword(options, "CLUSTER");
+		if (cluster >= 0) {
+			String rest = options.substring(cluster + "CLUSTER".length()).stripLeading();
+			if (!rest.matches("(?is)^BY\\b.*"))
+				throw new IllegalArgumentException("Expected CLUSTER BY");
+			rest = rest.substring(2).stripLeading();
+			Clustering clustering;
+			if (rest.matches("(?is)^AUTO\\b.*"))
+				clustering = Clustering.automatic();
+			else if (rest.matches("(?is)^NONE\\b.*"))
+				clustering = Clustering.none();
+			else {
+				if (!rest.startsWith("("))
+					throw new IllegalArgumentException("Expected clustering column list");
+				var names = split(rest.substring(1, matching(rest, 0)));
+				var decoded = new ArrayList<String>();
+				for (String name : names) {
+					name = name.strip();
+					if (name.startsWith("`")) {
+						if (quotedEnd(name, 0) != name.length()) {
+							decoded.clear();
+							break;
+						}
+						name = name.substring(1, name.length() - 1).replace("``", "`");
+					} else if (!name.matches("[A-Za-z_][A-Za-z_0-9]*")) {
+						decoded.clear();
+						break;
+					}
+					decoded.add(name);
+				}
+				clustering = decoded.isEmpty() ? new Clustering().setExpression(rest.substring(1, matching(rest, 0)))
+						: Clustering.byColumns(decoded.toArray(String[]::new));
+			}
+			table.setClustering(clustering.setClusteringMethod(ClusteringMethod.LIQUID));
+		}
+		int location = keyword(options, "LOCATION");
+		if (location >= 0) {
+			String rest = options.substring(location + "LOCATION".length()).stripLeading();
+			if (!rest.startsWith("'"))
+				throw new IllegalArgumentException("Expected quoted Databricks LOCATION");
+			int end = quotedEnd(rest, 0);
+			table.setStorageLocation(
+					rest.substring(1, end - 1).replace("''", "'").replace("\\'", "'").replace("\\\\", "\\"));
+		}
 		for (String field : split(ddl.substring(open + 1, matching(ddl, open)))) {
 			if (field.isBlank())
 				continue;

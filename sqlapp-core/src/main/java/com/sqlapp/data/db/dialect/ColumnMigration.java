@@ -97,8 +97,14 @@ public final class ColumnMigration {
 	 * Copies the column into a holder table without a dialect, so that type names
 	 * set by a target rule are not resolved with the source table's dialect.
 	 */
+	/**
+	 * A copy outside the source table and without the source dialect, so the
+	 * target type rule does not resolve type names through the source product.
+	 */
 	private static Column detached(final Column source) {
 		final Column copy = source.clone();
+		// A clone keeps the effective dialect of its original when its new owner has none.
+		copy.setDialect(null);
 		new com.sqlapp.data.schemas.Table("column_migration").getColumns().add(copy);
 		return copy;
 	}

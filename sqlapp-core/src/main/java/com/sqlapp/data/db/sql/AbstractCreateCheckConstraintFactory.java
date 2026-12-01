@@ -62,6 +62,7 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 	 */
 	@Override
 	public void addObjectDetail(final CheckConstraint obj, Table table, S builder) {
+		validateConstraintEnforcement(obj);
 		builder.constraint().space();
 		if (table!=null){
 			builder.name(obj, false);

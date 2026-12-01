@@ -871,4 +871,8 @@ public class Postgres extends Dialect {
 		return true;
 	}
 
+	@Override
+	public boolean supportsIndexNullsOrder() {
+		return true;
+	}
 }

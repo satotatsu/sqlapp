@@ -63,6 +63,7 @@ public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractS
 	 */
 	@Override
 	public void addObjectDetail(final ExcludeConstraint obj, Table table, S builder) {
+		validateConstraintEnforcement(obj);
 		builder.constraint().space();
 		if (table!=null){
 			builder.name(obj, this.getOptions().isDecorateSchemaName());

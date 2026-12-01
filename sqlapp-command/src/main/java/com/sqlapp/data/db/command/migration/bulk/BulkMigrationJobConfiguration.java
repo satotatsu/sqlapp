@@ -63,6 +63,12 @@ public class BulkMigrationJobConfiguration {
 		 */
 		private boolean fullScan;
 		private List<String> keysetColumns = new ArrayList<>();
+		/**
+		 * Optional {@code column >= lowerBound} limit of the rows that are copied and
+		 * verified, on the source and on the target; see
+		 * {@link com.sqlapp.jdbc.bulk.BulkMigrationRowFilter}.
+		 */
+		private RowFilter rowFilter;
 		private String migrationId;
 		private int chunkSize = 10_000;
 		private BulkMigrationMode mode = BulkMigrationMode.UPSERT;
@@ -83,6 +89,14 @@ public class BulkMigrationJobConfiguration {
 		private String stagingTableName;
 		private Bulk bulk = new Bulk();
 		private Retry retry = new Retry();
+	}
+
+	/** Rows at or above a lower bound of a NOT NULL source column. */
+	@Getter
+	@Setter
+	public static class RowFilter {
+		private String column;
+		private String lowerBound;
 	}
 
 	/** Vendor-neutral bulk copy controls. */

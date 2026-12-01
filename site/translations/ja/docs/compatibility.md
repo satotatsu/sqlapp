@@ -35,7 +35,9 @@
 
  | データベースファミリー | 成果物 | ソースでのバージョンを意識した実装 | 現在の実エンジンの証拠 | 現在の信頼境界 | 
 |---|---|---|---|---|
+| ClickHouse | `sqlapp-core-clickhouse` | 24.8 LTSを基準とし、後続バージョンは同じ実装へ解決。古いバージョンは拒否 | 明示実行の`:sqlapp-core-clickhouse:integrationTest`を使い捨て24.8.14.39／25.8.33.6サーバーとJDBC 0.9.8で実施。メタデータ・DDL・ネイティブ値の双方向転送・VIEW／TABLE／INCREMENTALモデル公開を検証 | モデル公開にはAtomicデータベースが必要で、モデルごとに独立する。実行全体のロールバックは未対応。[対応範囲](../sqlapp-core-clickhouse/README.md)を参照。 |
  | IBM Db2 | `sqlapp-core-db2` | 9.5, 9.7, 9.8, 10.1, 10.5, 11.1, 11.5, 12.1.0, 12.1.2, 12.1.5 | Db2 コミュニティ 11.5.8.0 および 12.1.5.0 テスト イメージ | 古いリゾルバー ブランチは保持されますが、現在のコンテナーの実行ですべてが表現されるわけではありません。 | 
+| Databricks | `sqlapp-core-databricks` | Runtime 10.4、11.3、13.3、14.1の機能プロファイル。SQL Warehouseのバージョンは別に解決 | 明示実行の`:sqlapp-core-databricks:integrationTest`をFree Edition SQL Warehouse 2026.46とJDBC 3.3.3で実施。メタデータ・XML・DDLの再作成、SQLスカラー／テーブル関数、View／FunctionのALTER、型付き転送、CRUD、ページング、制約、一括／テーブル間MERGEを検証 | Unity Catalogのみ。旧Runtimeの境界はテスト用データで確認。複数SQLのトランザクション保証、カタログをまたぐFKの自動再作成、SQL以外のルーチンは未対応。[対応範囲](../sqlapp-core-databricks/README.md)を参照。 |
  | DuckDB | `sqlapp-core-duckdb` | 1.0 (解像度のみ)、1.1、1.2、1.4 (1.5 / 2.x も) | `duckdbCompatibilityTest` (インプロセス、コンテナなし): DuckDB JDBC 1.1.3、1.2.2.0、1.4.4.0、1.5.6.0、および 2.0.0.1 とのメタデータ ラウンド トリップ。 1.0.0 は明らかに設計どおりに失敗します | 制約メタデータには 1.1+ が必要です。 DuckDB は、制約名、インデックス順序、または名前付き ENUM タイプを保持しません。 [範囲と制限](../sqlapp-core-duckdb/README.md)を参照してください。 | 
  | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 および 5.0 テスト イメージ | Firebird 2.x の互換性は、現在のスイートのコードレベル/モジュールの範囲です。 | 
  | H2 | `sqlapp-core-h2` | 2.x と 2.x の分割以前 | モジュールレベルのH2テスト | 1.x リーダーは保存されます。現在の実エンジン バージョンの証拠はここには記録されません。 | 
@@ -74,6 +76,8 @@
 
  | データベース | 現在のビルド/テスト構成で使用される JDBC 依存関係 | 
 |---|---|
+| ClickHouse | `com.clickhouse:clickhouse-jdbc:0.9.8:all`を明示実行の統合テストだけで使用。アプリケーションはドライバーを用意する |
+| Databricks | `com.databricks:databricks-jdbc:3.3.3`を明示実行の統合テストだけで使用。アプリケーションはドライバーを用意する |
  | DuckDB | `org.duckdb:duckdb_jdbc:2.0.0.1` | 
  | Firebird | Dialect統合テストにおける Jaybird `6.0.5`。Dialect成果物は現在 `5.0.6.java11` を使用しています | 
  | HSQLDB | `org.hsqldb:hsqldb:2.7.4` | 

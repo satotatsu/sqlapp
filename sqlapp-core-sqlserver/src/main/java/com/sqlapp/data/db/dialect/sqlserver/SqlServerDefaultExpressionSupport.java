@@ -223,4 +223,64 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 	public String sequenceNextValue(final String schema, final String name) {
 		return getDialect() instanceof SqlServer2012 ? "NEXT VALUE FOR " + qualifiedName(schema, name) : null;
 	}
+
+	/**
+	 * The login name, which is what CURRENT_USER or USER returns in most other
+	 * products.
+	 */
+	@Override
+	public String currentUser() {
+		return "SUSER_SNAME()";
+	}
+
+	@Override
+	public Concatenation concatenate(final java.util.List<String> operands, final boolean ignoreNull) {
+		return ignoreNull ? new Concatenation("CONCAT(" + String.join(", ", operands) + ")", true)
+				: new Concatenation("(" + String.join(" + ", operands) + ")", false);
+	}
+
+	@Override
+	public boolean pipesConcatenate() {
+		return false;
+	}
+
+	@Override
+	public boolean plusConcatenatesText() {
+		return true;
+	}
+
+	@Override
+	public String characterLengthFunction() {
+		return "LEN";
+	}
+
+	@Override
+	public String substringFunction() {
+		return "SUBSTRING";
+	}
+
+	@Override
+	public String ceilingFunction() {
+		return "CEILING";
+	}
+
+	@Override
+	public boolean roundNeedsDigits() {
+		return true;
+	}
+
+	@Override
+	public String modulo(final String left, final String right) {
+		return left + " % " + right;
+	}
+
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return "DATEADD(" + unit.name() + ", " + amount + ", " + sql + ")";
+	}
+
+	@Override
+	public boolean numberAddsDays() {
+		return true;
+	}
 }

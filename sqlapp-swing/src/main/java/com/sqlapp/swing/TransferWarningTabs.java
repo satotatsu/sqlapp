@@ -160,6 +160,12 @@ final class TransferWarningTabs {
 			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_CONVERTED)) {
 				category = "Target / Converted defaults";
 				action = "The DEFAULT was translated for the target product. Check the reported difference (time zone, evaluation point or precision) against application expectations; use defaultConversion.columns to replace it if needed. See Column defaults.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.SEQUENCE_EXISTING)) {
+				category = "Target / Sequences";
+				action = "Column DEFAULTs use an existing target sequence as is. When its increment, limit or CYCLE differs from the source (see Differences in Sequences), alter or drop it before cutover; after the copy it is raised past the copied keys.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.INDEX_TYPE)) {
+				category = "Target / Index types";
+				action = "The listed source index types are not used by the target, which creates these indexes with its default type. Columns, ordering and uniqueness are kept; recreate a specific index type after the transfer if the application needs it.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.UNRESOLVED)) {
 				category = "Target / Manual work";
 				action = "Inspect the affected definition and apply remaining changes manually. Generated SQL does not resolve this warning.";

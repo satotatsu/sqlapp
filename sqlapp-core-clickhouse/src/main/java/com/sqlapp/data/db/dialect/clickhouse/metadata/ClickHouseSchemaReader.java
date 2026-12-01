@@ -47,9 +47,11 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
 
 /** ClickHouse 24.8+ metadata reader. Complete object DDL is authoritative. */
 public class ClickHouseSchemaReader extends SchemaReader {
-	@Override protected com.sqlapp.data.db.metadata.ProjectionReader newProjectionReader() {
+	@Override
+	protected com.sqlapp.data.db.metadata.ProjectionReader newProjectionReader() {
 		return new ClickHouseProjectionReader(getDialect());
 	}
+
 	protected ClickHouseSchemaReader(final Dialect dialect) {
 		super(dialect);
 	}
@@ -66,7 +68,7 @@ public class ClickHouseSchemaReader extends SchemaReader {
 				schema.getSpecifics().put("clickhouse.database.engine", getString(rs, "engine"));
 				schema.getSpecifics().put("clickhouse.database.engine_full", getString(rs, "engine_full"));
 				schema.setRemarks(getString(rs, REMARKS));
-				
+
 				result.add(schema);
 			}
 		});

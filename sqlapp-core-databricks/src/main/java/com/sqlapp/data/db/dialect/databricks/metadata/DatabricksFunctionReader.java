@@ -32,6 +32,7 @@ public class DatabricksFunctionReader extends FunctionReader {
 				Function f = grouped.get(key);
 				if (f == null) {
 					f = new Function(key.get(2));
+					f.setDialect(getDialect());
 					f.setCatalogName(key.get(0));
 					f.setSchemaName(key.get(1));
 					f.setRemarks(getString(rs, "remarks"));
@@ -51,6 +52,7 @@ public class DatabricksFunctionReader extends FunctionReader {
 				String name = getString(rs, "parameter_name");
 				if (name != null) {
 					NamedArgument argument = new NamedArgument(name);
+					argument.setDialect(getDialect());
 					if (!getDialect().setDbType(getString(rs, "parameter_type"), null, null, argument))
 						throw new SQLException("Unsupported Databricks parameter type: " + name);
 					argument.setRemarks(getString(rs, "parameter_comment"));

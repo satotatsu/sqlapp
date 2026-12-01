@@ -13,7 +13,8 @@ import com.sqlapp.data.schemas.*;
 class ClickHouseSqlTest {
 	private final SqlFactoryRegistry registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 
-	@Test void defaultsToMergeTreeAndUsesNullableTypes() {
+	@Test
+	void defaultsToMergeTreeAndUsesNullableTypes() {
 		Table table = table();
 		table.getColumns().add(new Column("text").setDataType(DataType.VARCHAR));
 		String sql = sql(table, SqlType.CREATE);
@@ -24,7 +25,8 @@ class ClickHouseSqlTest {
 		assertTrue(sql.contains("ORDER BY tuple()"), sql);
 	}
 
-	@Test void optionalPhysicalDesignUsesSpecifics() {
+	@Test
+	void optionalPhysicalDesignUsesSpecifics() {
 		Table table = table();
 		table.getSpecifics().put("clickhouse.engine", "ReplacingMergeTree(id)");
 		table.getSpecifics().put("clickhouse.order_by", "id");
@@ -39,7 +41,8 @@ class ClickHouseSqlTest {
 		assertTrue(sql.contains("COMMENT 'it\\'s\\\\a table'"), sql);
 	}
 
-	@Test void storedDefinitionSurvivesXmlAndIsAuthoritative() throws Exception {
+	@Test
+	void storedDefinitionSurvivesXmlAndIsAuthoritative() throws Exception {
 		String ddl = "CREATE TABLE db.events (id UInt64, INDEX i id TYPE minmax GRANULARITY 1) ENGINE = MergeTree ORDER BY id TTL toDateTime(id) + INTERVAL 1 DAY";
 		Table table = table().setDefinition(ddl);
 		Column supplemental = new Column("supplemental");
@@ -54,7 +57,8 @@ class ClickHouseSqlTest {
 		assertEquals("Tuple(a UInt64, b String)", restored.getColumns().get("supplemental").getDataTypeName());
 	}
 
-	@Test void viewsAndMaterializedViewsRetainCompleteDdl() {
+	@Test
+	void viewsAndMaterializedViewsRetainCompleteDdl() {
 		View view = new View("v");
 		view.setDefinition("CREATE VIEW db.v AS SELECT 1 AS n");
 		assertEquals("CREATE VIEW db.v AS SELECT 1 AS n", sql(view, SqlType.CREATE));
@@ -64,7 +68,8 @@ class ClickHouseSqlTest {
 		assertThrows(IllegalArgumentException.class, () -> sql(new Mview("no_definition"), SqlType.CREATE));
 	}
 
-	@Test void databaseAndGlobalFunctions() {
+	@Test
+	void databaseAndGlobalFunctions() {
 		Schema schema = new Schema("db");
 		schema.getSpecifics().put("clickhouse.database.engine_full", "Atomic");
 		assertTrue(sql(schema, SqlType.CREATE).contains("DATABASE IF NOT EXISTS `db` ENGINE = Atomic"));
@@ -77,16 +82,19 @@ class ClickHouseSqlTest {
 		assertEquals("DROP FUNCTION `f`", sql(function, SqlType.DROP));
 	}
 
-	@Test void temporaryTablesUseMemoryAndNoDatabaseQualifier() {
+	@Test
+	void temporaryTablesUseMemoryAndNoDatabaseQualifier() {
 		String sql = sql(table(), SqlType.CREATE_TEMPORARY);
 		assertTrue(sql.contains("TEMPORARY TABLE"), sql);
 		assertTrue(sql.contains("ENGINE = Memory"), sql);
 		assertFalse(sql.contains("`db`."), sql);
 	}
 
-	@Test void generatedColumnsAndComments() {
+	@Test
+	void generatedColumnsAndComments() {
 		Table table = table();
-		Column computed = new Column("twice").setDataType(DataType.INT).setNullable(false).setFormula("id * 2").setRemarks("generated");
+		Column computed = new Column("twice").setDataType(DataType.INT).setNullable(false).setFormula("id * 2")
+				.setRemarks("generated");
 		computed.getSpecifics().put("clickhouse.default_kind", "ALIAS");
 		table.getColumns().add(computed);
 		assertTrue(sql(table, SqlType.CREATE).contains("ALIAS id * 2"));
@@ -94,7 +102,8 @@ class ClickHouseSqlTest {
 		assertEquals("OPTIMIZE TABLE `db`.`events`", sql(table, SqlType.OPTIMIZE));
 	}
 
-	@Test void refusesUnsupportedOperationsAndRelationalConstraints() {
+	@Test
+	void refusesUnsupportedOperationsAndRelationalConstraints() {
 		for (SqlType type : List.of(SqlType.MERGE, SqlType.ANALYZE))
 			assertThrows(UnsupportedOperationException.class, () -> sql(table(), type), type.toString());
 		assertThrows(IllegalArgumentException.class, () -> sql(table(), SqlType.ALTER));
@@ -105,7 +114,8 @@ class ClickHouseSqlTest {
 		assertThrows(IllegalArgumentException.class, () -> sql(new Table("empty"), SqlType.CREATE));
 	}
 
-	@Test void altersColumnsAndRemovesDefaultsExplicitly() {
+	@Test
+	void altersColumnsAndRemovesDefaultsExplicitly() {
 		Table before = table();
 		before.getColumns().getFirst().setDefaultValue("1");
 		Table after = before.clone();
@@ -118,19 +128,24 @@ class ClickHouseSqlTest {
 		assertTrue(sql.contains("MODIFY COLUMN `id` Int32 FIRST"), sql);
 	}
 
-	@Test void refusesUnknownAlterChangesAndCreatesChecks() {
+	@Test
+	void refusesUnknownAlterChangesAndCreatesChecks() {
 		Table before = table();
 		Table after = before.clone();
 		after.getSpecifics().put("clickhouse.order_by", "id");
-		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler()), SqlType.ALTER));
+		assertThrows(UnsupportedOperationException.class,
+				() -> registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler()), SqlType.ALTER));
 		CheckConstraint check = new CheckConstraint("positive", "id > 0");
 		before.getConstraints().add(check);
 		assertTrue(sql(before, SqlType.CREATE).contains("CHECK"));
 	}
 
-	@Test void splitsEscapedStringsAndBacktickNames() {
-		var statements = DialectHolder.defaultDialect.createSqlSplitter().parse("SELECT 'it\\'s;a'; SELECT `a\\`;b` FROM t; SELECT 3").stream()
-				.filter(s -> !s.getTextType().isComment()).map(s -> s.getText().strip()).filter(s -> !s.isEmpty()).toList();
+	@Test
+	void splitsEscapedStringsAndBacktickNames() {
+		var statements = DialectHolder.defaultDialect.createSqlSplitter()
+				.parse("SELECT 'it\\'s;a'; SELECT `a\\`;b` FROM t; SELECT 3").stream()
+				.filter(s -> !s.getTextType().isComment()).map(s -> s.getText().strip()).filter(s -> !s.isEmpty())
+				.toList();
 		assertEquals(3, statements.size(), statements.toString());
 	}
 
@@ -140,5 +155,8 @@ class ClickHouseSqlTest {
 		table.getColumns().add(new Column("id").setDataType(DataType.INT).setNullable(false));
 		return table;
 	}
-	private String sql(Object object, SqlType type) { return registry.createSql(object, type).getFirst().getSqlText(); }
+
+	private String sql(Object object, SqlType type) {
+		return registry.createSql(object, type).getFirst().getSqlText();
+	}
 }

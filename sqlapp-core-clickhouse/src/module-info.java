@@ -8,9 +8,12 @@ module com.sqlapp.core.clickhouse {
 	exports com.sqlapp.data.db.dialect.clickhouse.resolver;
 	exports com.sqlapp.data.db.dialect.clickhouse.util;
 	exports com.sqlapp.data.db.dialect.clickhouse.bulk;
+	exports com.sqlapp.data.db.dialect.clickhouse.model;
 	exports com.sqlapp.data.db.dialect.clickhouse.sql to com.sqlapp.core;
 	provides com.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver with
 		com.sqlapp.data.db.dialect.clickhouse.resolver.ClickHouseDialectResolver;
 	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
 		com.sqlapp.data.db.dialect.clickhouse.bulk.ClickHouseBulkInsertProvider;
+	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseMigrationModelExecutorProvider;
 }

@@ -7,10 +7,12 @@ import com.sqlapp.data.schemas.Table;
 
 /** Temporary tables are session-scoped Memory tables. */
 public class ClickHouseCreateTemporaryTableFactory extends ClickHouseCreateTableFactory {
-	@Override public List<SqlOperation> createSql(Table table) {
+	@Override
+	public List<SqlOperation> createSql(Table table) {
 		Table copy = table.clone();
 		if (copy.getDefinition() != null && !copy.getDefinition().isEmpty())
-			throw new IllegalArgumentException("Supply modeled columns, not a permanent CREATE definition, for a temporary table");
+			throw new IllegalArgumentException(
+					"Supply modeled columns, not a permanent CREATE definition, for a temporary table");
 		copy.setTableType(Table.TableType.Temporary);
 		return super.createSql(copy);
 	}

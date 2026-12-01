@@ -319,21 +319,39 @@ public final class TransferSchemaPreparation {
 		final Table first = tasks.getFirst().getEffectiveTargetTable();
 		boolean schemaExists = false;
 		final var availableSchemas = new java.util.TreeSet<String>();
-		try (var schemas = connection.getMetaData().getSchemas()) {
-			while (schemas.next()) {
-				if (schemas.getString("TABLE_CATALOG") != null && first.getCatalogName() != null
-						&& !Objects.equals(first.getCatalogName(), schemas.getString("TABLE_CATALOG")))
-					continue;
-				final String name = schemas.getString("TABLE_SCHEM");
-				if (name != null) {
-					availableSchemas.add(name);
-					if (availableSchemas.size() > 10)
-						availableSchemas.pollLast();
+		final var metadata = connection.getMetaData();
+		// MySQL and MariaDB drivers report databases as catalogs, which sqlapp models
+		// as schemas.
+		final boolean catalogSchemas = com.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
+		if (catalogSchemas)
+			try (var catalogs = metadata.getCatalogs()) {
+				while (catalogs.next()) {
+					final String name = catalogs.getString("TABLE_CAT");
+					if (name != null) {
+						availableSchemas.add(name);
+						if (availableSchemas.size() > 10)
+							availableSchemas.pollLast();
+					}
+					if (Objects.equals(first.getSchemaName(), name))
+						schemaExists = true;
 				}
-				if (Objects.equals(first.getSchemaName(), name))
-					schemaExists = true;
 			}
-		}
+		else
+			try (var schemas = metadata.getSchemas()) {
+				while (schemas.next()) {
+					if (schemas.getString("TABLE_CATALOG") != null && first.getCatalogName() != null
+							&& !Objects.equals(first.getCatalogName(), schemas.getString("TABLE_CATALOG")))
+						continue;
+					final String name = schemas.getString("TABLE_SCHEM");
+					if (name != null) {
+						availableSchemas.add(name);
+						if (availableSchemas.size() > 10)
+							availableSchemas.pollLast();
+					}
+					if (Objects.equals(first.getSchemaName(), name))
+						schemaExists = true;
+				}
+			}
 		if (!schemaExists)
 			throw new ValidationException("Target schema " + diagnosticName(first.getSchemaName())
 					+ " was not found in the selected catalog. "
@@ -345,9 +363,11 @@ public final class TransferSchemaPreparation {
 									.collect(java.util.stream.Collectors.joining(", ")))
 					+ ".");
 		final var names = new ArrayList<String>();
-		try (var objects = connection.getMetaData().getTables(first.getCatalogName(), null, "%", null)) {
+		try (var objects = catalogSchemas ? metadata.getTables(first.getSchemaName(), null, "%", null)
+				: metadata.getTables(first.getCatalogName(), null, "%", null)) {
 			while (objects.next())
-				if (Objects.equals(first.getSchemaName(), objects.getString("TABLE_SCHEM")))
+				if (Objects.equals(first.getSchemaName(),
+						objects.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM")))
 					names.add(objects.getString("TABLE_NAME"));
 		}
 		final var existing = new LinkedHashSet<String>();
@@ -453,17 +473,24 @@ public final class TransferSchemaPreparation {
 		final var plannedSequences = sequences.planned();
 		for (final var sequence : plannedSequences)
 			if (sequence.action() == TransferSequence.Action.USE_EXISTING)
-				compatibility(policy, warnings,
-						TransferSchemaChangeChecks.SEQUENCE_EXISTING + " Target sequence "
-								+ diagnosticName(sequence.name())
-								+ " already exists and is used by column DEFAULTs as is; its definition is not compared"
-								+ (data != null ? ", and it is raised past the copied keys after the copy." : "."));
+				compatibility(policy, warnings, TransferSchemaChangeChecks.SEQUENCE_EXISTING + " Target sequence "
+						+ diagnosticName(sequence.name()) + " already exists and is used by column DEFAULTs as is"
+						+ (sequence.differences().isEmpty() ? "; its increment, limit and CYCLE match the source"
+								: ", but differs from the source: " + String.join(", ", sequence.differences())
+										+ ". Generated keys will not continue the source's series; alter or drop the target sequence before cutover")
+						+ (data != null ? ", and it is raised past the copied keys after the copy." : "."));
 		final var sequenceStatements = sequences.statements(registry);
 		if (mode == TransferJobConfiguration.SchemaMode.APPLY_DIFFERENCES)
-			return withSequences(withDefaults(withTables(
-					prepend(TransferSchemaDifferencePreparation.plan(connection, tasks, remapped, registry, fingerprint,
-							warnings, policy), sequenceStatements),
-					tablePreparations(tasks, existing, mode, data != null)), defaults), plannedSequences);
+			return withSequences(
+					withDefaults(
+							withTables(prepend(
+									TransferSchemaDifferencePreparation.plan(connection, tasks, remapped, registry,
+											fingerprint, warnings, policy,
+											!Objects.equals(sourceSchema.getProductName(),
+													connection.getMetaData().getDatabaseProductName())),
+									sequenceStatements), tablePreparations(tasks, existing, mode, data != null)),
+							defaults),
+					plannedSequences);
 		statements.addAll(sequenceStatements);
 		// Access and other table-local namespaces may repeat a constraint name.
 		// Give repeated names stable target identities; retain source metadata.
@@ -504,6 +531,8 @@ public final class TransferSchemaPreparation {
 									+ " in CREATE SQL. Index columns, ordering and uniqueness are retained.");
 					index.setName(name);
 				}
+			if (!Objects.equals(sourceSchema.getProductName(), connection.getMetaData().getDatabaseProductName()))
+				dropForeignIndexTypes(target, dialect, policy, warnings);
 			final var operations = registry.createSql(target, SqlType.CREATE);
 			if (operations.isEmpty())
 				throw new ValidationException(
@@ -562,6 +591,54 @@ public final class TransferSchemaPreparation {
 			return plan;
 		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), plan.defaults(),
 				sequences);
+	}
+
+	/**
+	 * Clears index types of another product that the target dialect does not keep,
+	 * such as SQL Server CLUSTERED for MySQL, so CREATE uses the target's default
+	 * type. B-tree, the usual default, is cleared without a warning.
+	 */
+	static void dropForeignIndexTypes(Table target, com.sqlapp.data.db.dialect.Dialect dialect,
+			TransferJobConfiguration.CompatibilityPolicy policy, List<String> warnings) {
+		final var dropped = new ArrayList<String>();
+		final var indexes = new java.util.LinkedHashMap<com.sqlapp.data.schemas.Index, String>();
+		for (final var index : target.getIndexes())
+			indexes.put(index, index.getName());
+		for (final var constraint : target.getConstraints().getUniqueConstraints())
+			if (constraint.getIndex() != null)
+				indexes.put(constraint.getIndex(), constraint.getName());
+		for (final var entry : indexes.entrySet()) {
+			final var index = entry.getKey();
+			final var type = index.getIndexType();
+			if (type == null || dialect.keepsIndexType(target, index, type))
+				continue;
+			index.setIndexType((com.sqlapp.data.schemas.IndexType) null);
+			if (type != com.sqlapp.data.schemas.IndexType.BTree)
+				dropped.add(diagnosticName(entry.getValue()) + " (" + type.name() + ")");
+		}
+		if (!dialect.supportsIndexNullsOrder())
+			for (final var entry : indexes.entrySet())
+				for (final var column : entry.getKey().getColumns()) {
+					final var order = column.getNullsOrder();
+					if (order == null)
+						continue;
+					column.setNullsOrder((com.sqlapp.data.schemas.NullsOrder) null);
+					// Keys without NULLs, and the common ASC NULLS LAST / DESC NULLS FIRST
+					// default, lose nothing worth reporting.
+					final var tableColumn = column.getName() == null ? null : target.getColumns().get(column.getName());
+					final boolean descending = column.getOrder() == com.sqlapp.data.schemas.Order.Desc;
+					if ((tableColumn == null || !tableColumn.isNotNull())
+							&& order != (descending ? com.sqlapp.data.schemas.NullsOrder.NullsFirst
+									: com.sqlapp.data.schemas.NullsOrder.NullsLast))
+						dropped.add(diagnosticName(entry.getValue()) + " (" + column.getName() + " "
+								+ (descending ? "DESC " : "") + order.getDisplayName() + ")");
+				}
+		if (!dropped.isEmpty())
+			compatibility(policy, warnings,
+					TransferSchemaChangeChecks.INDEX_TYPE + " Table " + diagnosticName(target.getName())
+							+ ": index types not used by " + dialect.getProductName()
+							+ " (or NULLS FIRST/LAST it cannot state) are dropped and the target default is used: "
+							+ String.join(", ", dropped) + ". Index columns, ordering and uniqueness are retained.");
 	}
 
 	/** Runs {@code first} before the planned statements. */

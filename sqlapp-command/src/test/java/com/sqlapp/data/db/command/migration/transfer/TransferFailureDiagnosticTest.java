@@ -34,6 +34,18 @@ class TransferFailureDiagnosticTest {
 		assertFalse(displayed.contains("secret"));
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "42000, 3948", "HY000, 4166", "42000, 1148" })
+	void disabledLocalFilesAreNamed(String state, int code) {
+		var diagnostic = TransferFailureDiagnostic
+				.capture(new IllegalStateException(new SQLException("private", state, code)));
+		assertEquals(state.startsWith("42") ? TransferFailureDiagnostic.Kind.LOCAL_FILE_LOAD_DISABLED
+				: TransferFailureDiagnostic.Kind.UNKNOWN, diagnostic.kind());
+		assertEquals(code, diagnostic.vendorCode());
+		if (state.startsWith("42"))
+			assertTrue(diagnostic.nextStep().contains("JDBC_BATCH"));
+	}
+
 	@Test
 	void batchWrapperUsesRecognizedChainedStateAndTerminatesOnCycles() {
 		var batch = new BatchUpdateException("private SQL", "HY000", 1, new int[0]);

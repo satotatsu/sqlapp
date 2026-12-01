@@ -10,16 +10,27 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 
 class NativeTypeNameNormalizationTest {
-	@Test void clonedCollectionsRetainDialectUntilANewOwnerSuppliesOne() {
+	@Test
+	void clonedCollectionsRetainDialectUntilANewOwnerSuppliesOne() {
 		String nativeType = "Tuple(MixedCase UInt64, `with  spaces` String)";
 		Dialect nativeDialect = new Dialect(() -> null) {
-			@Override public String normalizeDataTypeName(String name) { return name; }
-			@Override public Optional<TypeInformation> matchDbType(DataType hint, String name, Long size, Integer scale) {
-				TypeInformation info = new TypeInformation(); info.setDataType(DataType.OTHER); info.setDataTypeName(name); return Optional.of(info);
+			@Override
+			public String normalizeDataTypeName(String name) {
+				return name;
+			}
+
+			@Override
+			public Optional<TypeInformation> matchDbType(DataType hint, String name, Long size, Integer scale) {
+				TypeInformation info = new TypeInformation();
+				info.setDataType(DataType.OTHER);
+				info.setDataTypeName(name);
+				return Optional.of(info);
 			}
 		};
-		Table source = new Table("source"); source.setDialect(nativeDialect);
-		source.getColumns().add(new Column("value")); source.getColumns().getFirst().setDataTypeName(nativeType);
+		Table source = new Table("source");
+		source.setDialect(nativeDialect);
+		source.getColumns().add(new Column("value"));
+		source.getColumns().getFirst().setDataTypeName(nativeType);
 		var columns = source.getColumns().clone();
 		assertNull(columns.getParent());
 		assertSame(nativeDialect, columns.getFirst().getDialect());
@@ -31,33 +42,41 @@ class NativeTypeNameNormalizationTest {
 		assertSame(targetDialect, clonedTable.getColumns().getFirst().getDialect());
 		assertSame(source, source.getColumns().getFirst().getParent().getParent());
 	}
-    @Test void defaultNormalizationRemainsCompatible() {
-        Dialect dialect = new Dialect(() -> null);
-        assertEquals("DECIMAL(12,3)", dialect.normalizeDataTypeName("decimal (12, 3)"));
-        Column column = new Column("c");
-        column.setDialect(dialect);
-        column.setDataTypeName("varchar(12)");
-        assertEquals(DataType.VARCHAR, column.getDataType());
-        assertEquals(12L, column.getLength());
-    }
 
-    @Test void nativeNamesReachTheDialectWithoutDestructiveNormalization() {
-        String nativeType = "Tuple(MixedCase UInt64, `with  spaces` String)";
-        Dialect dialect = new Dialect(() -> null) {
-            @Override public String normalizeDataTypeName(String name) { return name.strip(); }
-            @Override public Optional<TypeInformation> matchDbType(DataType hint, String name, Long size, Integer scale) {
-                assertEquals(nativeType, name);
-                TypeInformation info = new TypeInformation();
-                info.setDataType(DataType.OTHER);
-                info.setDataTypeName(name);
-                return Optional.of(info);
-            }
-        };
-        Column column = new Column("c");
-        column.setDialect(dialect);
-        column.setDataTypeName(nativeType);
-        assertEquals(nativeType, column.getDataTypeName());
-        column.setDataTypeName(column.getDataTypeName());
-        assertEquals(nativeType, column.getDataTypeName());
-    }
+	@Test
+	void defaultNormalizationRemainsCompatible() {
+		Dialect dialect = new Dialect(() -> null);
+		assertEquals("DECIMAL(12,3)", dialect.normalizeDataTypeName("decimal (12, 3)"));
+		Column column = new Column("c");
+		column.setDialect(dialect);
+		column.setDataTypeName("varchar(12)");
+		assertEquals(DataType.VARCHAR, column.getDataType());
+		assertEquals(12L, column.getLength());
+	}
+
+	@Test
+	void nativeNamesReachTheDialectWithoutDestructiveNormalization() {
+		String nativeType = "Tuple(MixedCase UInt64, `with  spaces` String)";
+		Dialect dialect = new Dialect(() -> null) {
+			@Override
+			public String normalizeDataTypeName(String name) {
+				return name.strip();
+			}
+
+			@Override
+			public Optional<TypeInformation> matchDbType(DataType hint, String name, Long size, Integer scale) {
+				assertEquals(nativeType, name);
+				TypeInformation info = new TypeInformation();
+				info.setDataType(DataType.OTHER);
+				info.setDataTypeName(name);
+				return Optional.of(info);
+			}
+		};
+		Column column = new Column("c");
+		column.setDialect(dialect);
+		column.setDataTypeName(nativeType);
+		assertEquals(nativeType, column.getDataTypeName());
+		column.setDataTypeName(column.getDataTypeName());
+		assertEquals(nativeType, column.getDataTypeName());
+	}
 }

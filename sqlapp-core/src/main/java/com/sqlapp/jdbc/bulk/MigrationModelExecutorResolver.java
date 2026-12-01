@@ -22,8 +22,7 @@ public final class MigrationModelExecutorResolver {
 	public static MigrationModelExecutor resolve(final Dialect dialect) {
 		return find(dialect).orElseThrow(() -> new IllegalArgumentException(
 				"No migration model executor supports: " + dialect.getProductName()
-						+ ". Models currently run on DuckDB; add sqlapp-core-duckdb and the DuckDB JDBC driver"
-						+ " to the runtime classpath and connect to a DuckDB database."));
+						+ ". Add the matching sqlapp dialect module and its JDBC driver to the runtime classpath."));
 	}
 
 	public static Optional<MigrationModelExecutor> find(final Dialect dialect) {

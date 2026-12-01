@@ -177,9 +177,39 @@ GUI（2026-11-28）：sqlapp-swingは、直接転送・ファイル転送のレ�
 
 - 保存形式は`storedUuidForm(Column)`で決まります。共通のUUID型はNATIVEですが、MySQL/MariaDB（BINARY(16)）、Oracle（RAW(16)）、SQLite（BLOB）はBINARYとして保存します。文字列の列は36文字以上ならTEXT、32～35文字ならHEX、バイナリの列は16バイト以上ならBINARYです。
 - ネイティブ値を文字列の列に保存するときは、移行元製品の大文字・小文字の形式を使用します（SQL Serverは大文字、それ以外は小文字）。幅の広い文字列の列に保存された16進数のテキストは、移行先でも16進数のまま保持します。
-- 候補は生成方式、大文字・小文字、リストの順の優先順位で評価します。異なる製品の製品固有レイアウト同士が一致することはありません。差分はUUID_VERSION（WARNING）、UUID_TEXT_CASE（INFO）、UUID_TEXT_FORMAT（WARNING。移行先の幅の制約により32桁が必要な場合のみ）です。
+- 候補は生成方式、大文字・小文字、リストの順の優先順位で評価します。異なる製品の製品固有レイアウト同士が一致することはありません。差分はUUID_VERSION（WARNING）、UUID_TEXT_CASE（INFO）、UUID_TEXT_FORMAT（WARNING。移行先の幅の制約により32桁が必要な場合のみ）です。複合式ではFUNCTION_SEMANTICS（WARNING）が加わります。実装状況を参照してください。
 - 候補：SQL Serverの`newid()`/`newsequentialid()`とCONVERT形式。PostgreSQL 13以降の`gen_random_uuid()`、18以降の`uuidv7()`と、`::text`、`replace`、`uuid_send`。MySQL 8.0.13以降の`uuid()`（バージョン1）と`uuid_to_bin(uuid()[,1])`。MariaDB 10.2以降の`uuid()`と`unhex(replace(...))`、11.8以降の`uuid_v4()`/`uuid_v7()`。Oracleの`SYS_GUID()`、`RAWTOHEX`、REGEXP_REPLACEを使うテキスト形式。SQLiteの`randomblob(16)`、`hex`、バージョン4のテキスト式。
 - 候補がない場合（PostgreSQL 13より前、MySQL 8.0.13より前、UUIDを格納できない列）は、DEFAULT_NO_CANDIDATEまたはDEFAULT_TARGET_TYPEでDEFAULTを未解決のままにします。
 - 実DBでの検証（dockerTest）：SQL ServerからPostgreSQL、MySQL、MariaDB、SQLite、PostgreSQLからSQL Server、OracleからPostgreSQL、およびSQL Serverの定義からOracleへの変換を確認しています。挿入した値の形式、大文字・小文字、バージョンを示す桁を検査します。
 
-未実装の範囲は、より広範なシーケンス変換、ユーザー関数、転送ジョブの関数マッピング、差分別のポリシー、GUIでの上書き値の編集、および列を省略する経路のREQUIRES_DEFAULT影響判定です。現在の転送には、列を省略する経路はありません。PostgreSQLのDATE候補には、意味が同じである既存の`getCurrentDateFunction()`のテキストではなく、`CURRENT_DATE`を使用します。
+マッピング（2026-11-29）：`DefaultValueMigration.Options` は `Mapping` エントリを保持します。`Mapping.Expression(source, target)` はトークン単位で一致する DEFAULT 全体を置換します（`DefaultExpressionTokens.sameTokens`）。`Mapping.Function(source, target)` は単一の呼び出しの名前を変更し、修飾名の末尾部分で照合して引数をコピーします。優先順位は、列の `Override`、同一製品での保持、マッピング（最初の一致）、自動変換の順です。移行元のDialectが不明でもマッピングを適用します。結果は `MAPPED`、検証は `UNCHECKED`、検出事項は INFO の `DEFAULT_MAPPED` となるため、厳密モードでも受け入れます。転送ジョブでは `defaultConversion.expressions` と `defaultConversion.functions`（`TransferJobConfiguration.DefaultMapping`）から読み取ります。無効な移行元や重複する移行元はジョブの読み取り時に拒否し、一致しないマッピングは無視します。GUIでは、マッピングしたデフォルトをReview状態で表示します。
+
+差分ポリシー（2026-11-29）：`Options.severities` は `Difference` を重大度に対応付け、`strict` と既定の重大度より優先されます（`Options.severity(Difference)`）。変換結果に厳密モードまたはポリシーによる未解決の検出事項があると、`DefaultValueMigration.convert` は移行先の式を採用しません。結果はREQUIRES_ACTIONとなり、差分を保持したまま、UNRESOLVEDの `DEFAULT_CANDIDATE_WITHHELD` に候補を記録します。以前の厳密モードは未解決と報告しながら候補のテキストを保持していましたが、この変更により「未解決」は一貫して「移行先SQLに含まれない」ことを意味します。転送ジョブでは `defaultConversion.differences` を読み取り、空のマップは未指定と同じです。
+
+GUIでの判断（2026-11-29）：`Result.candidateExpression` と `TransferDefaultConversion.candidateExpression` は採用を保留した変換候補を保持します。Column defaultsタブで候補を表示し、直接転送のレビューでは、選択した列に対する **Use candidate**、**Replace…**、**Remove DEFAULT** を `TransferJobConfiguration.withColumnDefault` 経由で保存します。同じ列の既存の判断を置き換え、ほかの設定は保持します。保存ではジョブのフィンガープリントを使用し、同時変更を上書きせず拒否します。ファイルインポートではパッケージを編集できないため、レビューは読み取り専用のままです。
+
+シーケンス（2026-11-29）：`DefaultExpression.SequenceNextValue(schema, name)` はSQL Server/MariaDB（`NEXT VALUE FOR`）、PostgreSQL（`nextval('...'::regclass)`）、Oracle（`[schema.]name.NEXTVAL`）、MariaDB（`nextval(...)`）で認識されます。引用符のない名前は製品の規則に従って大文字・小文字を正規化します。移行先では `DefaultExpressionSupport.sequenceNextValue` で出力します（SQL Server 2012以降、Oracle 12c以降、MariaDB 10.3以降、PostgreSQL）。それ以外ではnullを返し、DEFAULTはDEFAULT_SEQUENCE_UNSUPPORTEDとなります。`Options.sequenceSchema` は参照先を移行先スキーマに変更します。スキーマが変わる場合は同一製品での保持を行いません。変換結果はCONVERTED_EXACT、検証はUNCHECKED、検出事項はINFOのDEFAULT_SEQUENCEです。
+
+転送では、`TransferSequences` が選択したテーブルのDEFAULTから参照される移行元スキーマ内のシーケンスだけを読み取り、取得したSchemaに格納します。移行先スキーマに存在するかを確認し、テーブルのステートメントより前に `CREATE SEQUENCE` を計画します（開始値はリーダーの `lastValue` から得た移行元の次の値）。別の場所への参照はDEFAULT_SEQUENCE_UNAVAILABLEとなります。`Plan.sequences()`（`TransferSequence`）はアクション、増分、移行元の次の値、使用する列を記録します。既存の移行先シーケンスは `[SCHEMA_SEQUENCE_EXISTING]` の警告とし、`TransferSequences.differences` は増分、進行方向の上限または下限（BIGINTの範囲に制限）、CYCLEを移行元と比較します（2026-11-30）。コピー後に `TransferGeneratedKeySynchronization` が `GeneratedKeyCounters.synchronizeSequence` を呼び出し、`GeneratedKeyCounterProvider.sequenceNext`/`restartSequence` を通じて、移行元の次の値とコピー済みキーの最大値に増分を加えた値のうち、先に進んだ方までシーケンスを進めます。後退させることはありません（PostgreSQLのsetval、SQL Server/MariaDBの `ALTER SEQUENCE ... RESTART WITH`、Oracle 18c以降の `RESTART START WITH`）。実DBでの検証済み範囲は、SQL Server → PostgreSQL、PostgreSQL → SQL Server、SQL Server → MariaDBの一連の転送（DEFAULTがあってもコピーしたNULLがNULLのままであることを含む）、シーケンスDEFAULTを未解決とするSQL Server → MySQL、Oracleでの作成・DEFAULT・再開始です。
+
+GUIと関連する修正（2026-11-29）：読み取り専用の **Sequences** タブ（`TransferSequenceTabs`）が `Plan.sequences()` と同期結果を結合し、Summaryに作成予定のシーケンスを表示します。異なる製品間の `APPLY_DIFFERENCES` は制約インデックスを再作成せず（`AbstractAlterTableFactory.isConstraintIndexOnly`）、移行先に固有の詳細（ベンダーオプション、ID、表領域、インデックス型、NOT DEFERRABLE、自然なNULLS順序）を保持するため、変更のないキーを削除・再追加しません。`Dialect.supportsIndexNullsOrder()` を持たない移行先ではNULLS FIRST/LASTを除外します（以前はPostgreSQL → MySQLのCREATE TABLEが失敗していました）。MySQL/MariaDBの `insertMethod: AUTO` は `LOAD DATA LOCAL INFILE` が拒否されるとJDBCバッチに切り替えます。NATIVEでは `LOCAL_FILE_LOAD_DISABLED` を報告します。
+
+複合式、第1段階（2026-11-30）：単一の規則で認識できないDEFAULTは、`DefaultExpressionTokens` に対する再帰下降パーサーである `DefaultExpressionRewriter` に渡します（`+ - ||`、次に `* / %`、単項符号、`::` キャスト、基本式）。各部分を移行先SQLに変換し、変換できない場合はDEFAULT_UNRECOGNIZEDに該当部分を記録して停止します（例：「no translation for dateadd()」）。
+
+- オペランドは種類（TEXT、NUMBER、UNKNOWN）、NULLになり得るか、整数かを保持します。`+ - * / %` は両辺にNUMBERを必要とし、`||` とSQL Serverの文字列 `+` はTEXTを必要とします。括弧なしで混在させると変換を停止します。
+- 製品の特性は `DefaultExpressionSupport` のメソッドです。`currentUser`、`concatenate(operands, ignoreNull)`（移行先が実際にNULLを無視するかを返す）、`pipesConcatenate`、`pipesIgnoreNull`、`plusConcatenatesText`、`concatFunctionIgnoresNull`、`emptyStringIsNull`、`characterLengthFunction`、`lengthCountsBytes`、`substringFunction`、`ceilingFunction`、`roundNeedsDigits`、`modulo`、`integerDivisionTruncates`、`expressionDefault`（MySQLとSQLiteでは式を括弧で囲む）。
+- 関数カタログ：現在のユーザー（`suser_sname`、`current_user`、`user`など）、UPPER、LOWER、TRIM、LTRIM、RTRIM、REPLACE、SUBSTRING/SUBSTR、LEN/LENGTH/CHAR_LENGTH、COALESCE（ISNULL、IFNULL、NVL）、ABS、FLOOR、CEILING/CEIL、ROUND、MOD、CONCAT。ジョブの関数マッピングは式のどの位置でも呼び出しの名前を変更し、結果をMAPPED（UNCHECKED）にします。
+- 動作の差分は新しい種類FUNCTION_SEMANTICS（WARNING、変換）で報告します。対象はユーザー名、連結のNULLオペランド、LENの末尾空白、MySQL LENGTHのバイト数、整数除算、ISNULLの結果型、Oracleの `''` です。差分がなければCONVERTED_EXACT、あればCONVERTED_APPROXIMATEとなり、`strict` と `differences` はほかと同様に適用します。
+- MySQL 8のCOLUMN_DEFAULTは式のデフォルト内の引用符とバックスラッシュをエスケープします。`MySqlColumn800Reader` はそれを解除するようになり、同一製品のDDLも有効になります。`_utf8mb4'…'` の導入子は文字列リテラルとして読み取ります。
+
+第2段階、日付演算（2026-12-01）：
+
+- カタログ関数やキーワードではない項は `sourceSupport.parse` に渡します。CurrentTimeは列全体のDEFAULTと同じ `temporal()` で対象列向けに変換し、その差分と診断を複合式の結果に加えます。候補がなければ、時間変換の検出メッセージで変換を停止します。
+- 新しいオペランドの種類はTEMPORAL（対象列のTemporalKind）とINTERVAL（単位と量の組のリスト）です。読み取り対象は `DATEADD(unit, n, t)`（DATEADDの `m` は月、intervalテキストでは分）、`INTERVAL '30 days'`、`INTERVAL '30' DAY(3)`、`INTERVAL 30 DAY`、PostgreSQLの `'1 day 02:30:00'::interval`、`DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`、`ADD_MONTHS`、および `numberAddsDays()` が真の場合の `t ± n`（SQL Server、PostgreSQL、Oracle。MySQLの `now() + 1` は数値演算なので停止）です。四半期は3か月、週は7日とします。ミリ秒とMySQLの複合単位は停止します。
+- 出力には各部分で `DefaultExpressionSupport.dateAdd(sql, kind, unit, amount)` を使います。既定は `t ± INTERVAL 'n' UNIT`、SQL Serverは `DATEADD`、PostgreSQLのDATEに対する整数日は数値、それ以外の単位はdateにキャストし直します。MySQLは `INTERVAL n UNIT`、Oracleは桁数以上のpを持つ `INTERVAL 'n' UNIT(p)` と月・年に対する `ADD_MONTHS` を使います。SQLiteには候補がありません。
+- Oracleの `addMonthsKeepsMonthEnd()` と移行元のADD_MONTHSの違いはFUNCTION_SEMANTICSとして記録します。
+- 実DBで検証済み：SQL Server → PostgreSQL、MySQL → PostgreSQL、Oracle → PostgreSQL、SQL Serverの定義 → MySQL 8.4およびOracle 23。
+
+未対応：DATEDIFF、日付・時刻同士の差、ほかの型へのCAST/CONVERT、CASE、および現在の日付を日時列に保存する日付演算（項にDEFAULT_DATE_IN_DATETIMEが適用されます）。
+
+未実装：トリガーなど、ほかのオブジェクト内の式と、列を省略する経路のREQUIRES_DEFAULT影響判定です（現在の転送にはその経路はありません）。PostgreSQLのDATE候補には、意味が同じである既存の `getCurrentDateFunction()` のテキストではなく、`CURRENT_DATE` を使用します。

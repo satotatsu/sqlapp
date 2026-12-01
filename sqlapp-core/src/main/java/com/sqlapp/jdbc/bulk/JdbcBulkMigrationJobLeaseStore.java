@@ -138,6 +138,52 @@ public final class JdbcBulkMigrationJobLeaseStore
 		});
 	}
 
+	@Override
+	public boolean fencesWithinWriteTransaction(final Connection transaction)
+			throws SQLException {
+		return isSingleWriter() && transaction != null && transaction != connection
+				&& !transaction.getAutoCommit()
+				&& Objects.equals(transaction.getMetaData().getURL(),
+						connection.getMetaData().getURL());
+	}
+
+	@Override
+	public boolean ownedWithin(final Connection transaction,
+			final BulkMigrationJobLease lease) throws SQLException {
+		Objects.requireNonNull(lease, "lease");
+		if (!fencesWithinWriteTransaction(transaction)) {
+			throw new IllegalStateException(
+					"Lease ownership can be fenced only inside a write transaction of the same single-writer database");
+		}
+		final BulkMigrationJobLease current = readOnly(transaction, rawTableName)
+				.load(lease.jobId()).orElse(null);
+		return current != null && current.ownerId().equals(lease.ownerId())
+				&& current.acquisitionId().equals(lease.acquisitionId())
+				&& current.planFingerprint().equals(lease.planFingerprint());
+	}
+
+	@Override
+	public boolean isWriterLockConflict(final SQLException failure) {
+		if (!isSingleWriter()) {
+			return false;
+		}
+		for (Throwable current = failure; current != null; current = current.getCause()) {
+			if (current instanceof SQLException sqlException) {
+				for (SQLException next = sqlException; next != null; next = next.getNextException()) {
+					// SQLITE_BUSY / SQLITE_LOCKED
+					if (next.getErrorCode() == 5 || next.getErrorCode() == 6) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	private boolean isSingleWriter() {
+		return "SQLite".equalsIgnoreCase(dialect.getProductName());
+	}
+
 	private Optional<BulkMigrationJobLease> loadInternal(final String jobId)
 			throws SQLException {
 		final BulkMigrationJobLease[] result = new BulkMigrationJobLease[1];
@@ -237,8 +283,7 @@ public final class JdbcBulkMigrationJobLeaseStore
 	}
 
 	private boolean isSqliteBusy(final SQLException failure) {
-		return "SQLite".equalsIgnoreCase(dialect.getProductName())
-				&& failure.getErrorCode() == 5;
+		return isSingleWriter() && failure.getErrorCode() == 5;
 	}
 
 	private boolean isInformixLockConflict(final SQLException failure) {

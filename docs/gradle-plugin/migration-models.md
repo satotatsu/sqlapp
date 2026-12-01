@@ -4,9 +4,10 @@
 
 A migration model is one `SELECT` statement that defines a table or view.
 Models reference each other by name, sqlapp works out the build order, and the
-whole set is built inside one database engine. The engine is currently
-**DuckDB**, so the same model SQL is used regardless of the source and target
-database products, and models can read CSV and Parquet files in place.
+whole set is built inside one database engine. **DuckDB** supports transactional
+builds and reading CSV/Parquet files in place. **ClickHouse 24.8+** supports
+VIEW/TABLE/INCREMENTAL models with independent publication of each model; see
+[ClickHouse models](#clickhouse-models). Model SQL uses the selected engine's syntax.
 
 This is the transformation step of a migration: load or expose the raw data,
 build models from it, then load the resulting tables into the target with the
@@ -35,12 +36,12 @@ passes, and then runs the [data tests](#data-tests) of the built models.
 | Property | Type | Required | Convention | Description |
 |---|---|---:|---|---|
 | `configurationFile` | `RegularFileProperty` | yes | — | Model YAML |
-| `dataSource` | data source block | yes | — | Engine in which models are built; a DuckDB database |
+| `dataSource` | data source block | yes | — | Engine in which models are built; DuckDB or ClickHouse |
 | `stateFile` | `RegularFileProperty` | no | — | State artifact written after a complete build |
 | `modifiedOnly` | `Property<Boolean>` | yes | `false` | Build only models changed since `stateFile` and their downstream models |
 | `unitTestsEnabled` | `Property<Boolean>` | yes | `true` | Run unit tests before building |
 | `testOnly` | `Property<Boolean>` | yes | `false` | Run unit tests and build nothing |
-| `dataTestsEnabled` | `Property<Boolean>` | yes | `true` | Run data tests before committing the build |
+| `dataTestsEnabled` | `Property<Boolean>` | yes | `true` | Check built models; rollback depends on engine transaction support |
 | `fullRefresh` | `Property<Boolean>` | yes | `false` | Rebuild [incremental models](#incremental-models) from all rows |
 | `targetMappingFile` | `RegularFileProperty` | no | — | Transfer name mapping with the [declared column types](#declared-columns), written after a complete build |
 
@@ -113,6 +114,8 @@ a connection is opened.
 
 ## Materialization and transactions
 
+On DuckDB:
+
 | `materialized` | Statement | Behavior |
 |---|---|---|
 | `view` | `CREATE OR REPLACE VIEW` | Stores the query only |
@@ -121,7 +124,7 @@ a connection is opened.
 
 A relation that changes between view and table is dropped and recreated.
 
-A run is one transaction. The models are built in dependency order, then every
+A DuckDB run is one transaction. The models are built in dependency order, then every
 [data test](#data-tests) runs on the same connection, and the transaction is
 committed only when every model was built and no `error` test failed.
 Otherwise everything the run changed is rolled back, including rows merged into
@@ -130,6 +133,73 @@ state of the last successful run. The first failed model stops the build: the
 following models are reported as `SKIPPED`, models already built as
 `ROLLED_BACK`. `stateFile` and `targetMappingFile` are written only after a
 commit.
+
+### ClickHouse models {#clickhouse-models}
+
+Use the same task and YAML with a ClickHouse connection:
+
+```groovy
+dependencies {
+    runtimeOnly 'com.sqlapp:sqlapp-core-clickhouse:<sqlapp-version>'
+    runtimeOnly 'com.clickhouse:clickhouse-jdbc:<clickhouse-jdbc-version>:all'
+}
+
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    dataSource { jdbcUrl = 'jdbc:clickhouse:http://localhost:8123/analytics' }
+    stateFile = file('build/migration/clickhouse-model-state.json')
+}
+```
+
+Models require an Atomic database and an auto-commit connection. Missing named
+databases are created as Atomic. TABLE models build a separate MergeTree stage;
+declared columns are checked for NULL, valid UTF-8 text, character/binary length, lossless conversion
+and duplicate logical keys before publication. The SELECT is evaluated once into
+the stage. A logical primary key is checked for this build; it is not a relational
+constraint preventing later writes. VIEW models also use separate stages.
+One relation is published by atomic EXCHANGE, or RENAME when it does not exist.
+Ordinary failures clean up stages; ambiguous DDL/network failures require inspection.
+
+ClickHouse incremental models use the same declared columns, primary keys,
+conditional SQL and fullRefresh behavior described below. The new rows are
+validated, merged by key with the existing rows into a complete replacement stage,
+and published with their lineage fingerprint in one EXCHANGE. Composite keys,
+updates and additions are supported; retrying the same delta does not add duplicate
+keys. Existing rows and schema are also checked. Non-finite floating keys are
+rejected. A missing or changed lineage requires fullRefresh before any selected
+model is published. Empty deltas retain existing rows; a full refresh replaces all
+rows, including with an empty result. Incremental runs preserve native indexes,
+projections and physical design by copying the existing table structure.
+
+This performs a full output-table rewrite per incremental run, with corresponding
+storage and I/O costs; it is not an in-place mutation or eventual deduplication.
+Model outputs must be plain MergeTree tables: specialized MergeTree engines are
+rejected. TABLE rebuilds and full refreshes own the complete output schema and
+recreate physical design from the model, rather than retaining manual additions.
+Wide numeric and binary parameters use typed JDBC expressions in both builds and
+unit tests, avoiding untyped numeric literal rounding and UTF-8 conversion.
+
+The complete run has no transaction or shared source snapshot. A later build or
+data-test failure retains earlier publications: SUCCESS means published,
+FAILED identifies the failed model, and following models are SKIPPED. Nothing is
+reported as ROLLED_BACK. Java results expose `transactional()` and
+`hasPublishedModels()` so failure does not hide durable changes. Post-build data
+tests can reject a run but cannot unpublish its models.
+
+`stateFile` and `targetMappingFile` advance only after complete success. Keep
+state artifacts scoped to the same engine/database. Retrying rebuilds selected
+models; it does not resume inside a SELECT. Coordinate concurrent runs and other
+writes to model outputs externally. The task does not take a database-wide lock.
+
+The generated target mapping retains declared character and decimal contracts
+when copying outputs to another engine. Declared text is decoded strictly as
+UTF-8. A nontransactional ClickHouse source is read without an outer transaction;
+the transfer does not promise a snapshot shared by its queries.
+
+Direct file sources, switching an existing relation between
+TABLE and VIEW, and non-Atomic databases are not supported. Unsupported plans
+fail before publication. The transactional `runMigrationPipeline` command rejects
+this executor before its load step; use `executeMigrationModels` directly.
 
 ### Failure messages
 
@@ -279,9 +349,10 @@ A test query that cannot run fails the task whatever its severity. Columns
 named by a rule must be declared when the model [declares
 columns](#declared-columns).
 
-The tests run after every model was built, in the transaction of the build, so
+The tests run after every model was built, on the connection of the build, so
 a test can read any model of the run, also one built after the tested model. A
-failed `error` test rolls back every model of the run and fails the task. A
+failed `error` test fails the task. On DuckDB it rolls back every model; ClickHouse
+keeps the published models as described above. A
 test query that fails can abort the transaction; the tests after it are
 reported as `NOT_RUN`. The log and the error report the number of failing rows for each
 test, never the values. A test query that fails is reported as described in [Failure
@@ -290,6 +361,9 @@ messages](#failure-messages). Every data test runs, also with
 rebuilt.
 
 ## Incremental models
+
+DuckDB merges rows in place; ClickHouse uses the staged rewrite described in
+[ClickHouse models](#clickhouse-models). Both use the same incremental model configuration.
 
 An incremental model keeps its table and adds to it. Like in dbt, the model SQL
 selects the rows to add, and the materialization merges them:
@@ -510,6 +584,29 @@ models: models.yaml
 publish: publish.yaml  # DuckDB -> target, without mappingFile
 ```
 
+`load` names one job or a list of jobs, run in order. Several jobs let tables
+load differently, since `targetPreparation` is set per job:
+
+```yaml
+load: [load-incremental.yaml, load-replace.yaml]
+```
+
+Each table is loaded by one job only; a table named by two jobs is refused.
+With several jobs the LOAD step of the report lists each one under `jobs`,
+with its own status, transfer reports and fingerprint.
+
+Keep related tables in one job. A job reads all its tables in one snapshot of
+the source, but each job reads its own, at another time: a row loaded by a
+later job can reference a row that an earlier job did not see, such as an
+order of a customer created in between. Engine tables have no foreign keys to
+stop this. One `INCREMENTAL` job already handles tables with and without a
+cursor (a table without one is replaced whole), so splitting by kind is not
+needed. Before running several jobs, the pipeline reads the foreign keys of the
+source and reports each one that references a table of another job as a
+warning in the log and in the `detail` of LOAD. A `relationships`
+[data test](#data-tests) stops the run before publishing when such rows reach
+a model.
+
 ```groovy
 runMigrationPipeline {
     configurationFile = file('migration/pipeline.yaml')
@@ -531,17 +628,25 @@ runMigrationPipeline {
 | `allowExecution` | `Property<Boolean>` | yes | `false` | Run the pipeline instead of reviewing it |
 | `fullRefresh` | `Property<Boolean>` | yes | `false` | Rebuild incremental models from all rows |
 | `resumeRun` | `Property<String>` | no | — | ID of the failed run to resume; see [Resuming a failed run](#resuming-a-failed-run) |
+| `previewLoad` | `Property<Boolean>` | yes | `false` | In review only, also review the load jobs against the source and the engine; see below |
 | `workspaceDirectory` | `DirectoryProperty` | yes | `build/sqlapp-migration/pipeline` | One directory per run |
 
 Without `allowExecution` the task reads the definitions without connecting and
-logs the fingerprint to approve. The fingerprint covers the pipeline file, both
+logs the fingerprint to approve. With `previewLoad = true` it also reviews each
+load job against the source and the engine, as a run would, without copying
+rows or recording a run: it logs the review warnings, such as the window of
+each `INCREMENTAL` table (`rows with UPDATED_AT >= …`), and the foreign keys
+across load jobs. The reviews are kept under `previews` in the workspace.
+`sourceDataSource` and the engine `dataSource` are then required;
+`targetDataSource` is not used. The fingerprint covers the pipeline file, both
 transfer jobs, the model YAML and every model definition, including the SQL
 files. Any change needs a new approval, and each step checks again that its
 definition is still the approved one.
 
 The steps run in order and the first failure stops the run:
 
-1. **LOAD** runs the load job with verification.
+1. **LOAD** runs the load jobs with verification, in order; the first failed
+   job stops the run.
 2. **MODELS** runs the unit tests, builds every model and runs the data tests
    in one transaction. It checks after the build that the model definitions did
    not change during it.
@@ -612,11 +717,16 @@ names the failed run. It carries over the leading steps that succeeded there
 with the definitions that are still current, and runs the others:
 
 - **LOAD** is carried over when it succeeded and the load job is unchanged.
+  With several load jobs, the leading jobs that succeeded unchanged are carried
+  over, each with `carriedFrom`, and the others run again; LOAD is carried
+  over as a whole when every job is. A job is matched by its file name and
+  position in `load`.
 - **MODELS** and **DATA_TESTS** are carried over when LOAD was (or the
   pipeline has no load job), MODELS succeeded and the model definitions are
   unchanged. They committed together, so they are carried over together.
 - **PUBLISH** always runs. Staging tables that the failed publish retained are
-  released as described above.
+  released as described above, and so are those of a failed staged load job
+  (`STAGED_REPLACE` or `INCREMENTAL`) before that job runs again.
 
 A step that changed runs again with its new definition, and so does every
 step after it, because it reads what that step produced. After fixing a model
@@ -641,16 +751,17 @@ not treated as done.
 
 ## Current limitations
 
-- Models run on DuckDB only. Building models inside another target database is
-  planned.
-- The load step copies every source row on each run; incremental loads of
-  only the changed source rows are not available yet. To run the pipeline
-  again on the same engine, give the load job `targetPreparation:
-  STAGED_REPLACE` with `createForeignKeys: false`; see
-  [Replace existing rows after staging](direct-transfer.md#replace-existing-rows-after-staging).
-  Without it, the load stops at engine tables that already hold rows. Incremental models merge
+- The full migration pipeline requires DuckDB. ClickHouse VIEW/TABLE/INCREMENTAL
+  models run separately through `executeMigrationModels`.
+- To run the pipeline again on the same engine, give the load jobs
+  `targetPreparation: STAGED_REPLACE` (every row, replaced in one transaction)
+  or `INCREMENTAL` (only a window of newer rows by a cursor column), each with
+  `createForeignKeys: false`, and split the tables into one job per kind; see
+  [Replace existing rows after staging](direct-transfer.md#replace-existing-rows-after-staging)
+  and [Copy only the newer rows](direct-transfer.md#copy-only-the-newer-rows-incremental).
+  Without either, the load stops at engine tables that already hold rows. Incremental models merge
   into the engine, see [Incremental models](#incremental-models).
-- Only `table` models can declare columns. View models have the types DuckDB
+- Only `table` and `incremental` models can declare columns. View models have the types the engine
   derives from the query.
 - Declared lengths are checked as characters (`length()` in DuckDB). Targets
   that measure lengths in bytes can still reject multi-byte strings during the

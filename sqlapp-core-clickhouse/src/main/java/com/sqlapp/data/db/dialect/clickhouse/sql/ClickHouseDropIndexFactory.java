@@ -10,9 +10,14 @@ import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.Table;
 
 public class ClickHouseDropIndexFactory extends SimpleSqlFactory<Index, ClickHouseSqlBuilder> {
-	@Override public List<SqlOperation> createSql(Index index) {
-		if (index.getTableName() == null) throw new IllegalArgumentException("Skipping index requires a table: " + index.getName());
-		var builder = createSqlBuilder()._add("ALTER TABLE ").name(new Table(index.getTableName()).setSchemaName(index.getSchemaName()), getOptions().isDecorateSchemaName())._add(" DROP INDEX ").name(index.getName());
+	@Override
+	public List<SqlOperation> createSql(Index index) {
+		if (index.getTableName() == null)
+			throw new IllegalArgumentException("Skipping index requires a table: " + index.getName());
+		var builder = createSqlBuilder()._add("ALTER TABLE ")
+				.name(new Table(index.getTableName()).setSchemaName(index.getSchemaName()),
+						getOptions().isDecorateSchemaName())
+				._add(" DROP INDEX ").name(index.getName());
 		return List.of(createOperation(builder.toString(), SqlType.DROP, index));
 	}
 }

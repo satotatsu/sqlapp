@@ -60,6 +60,7 @@ final class FileTransferSummary {
 			TransferGeneratedKeyNotice.append(text, reviewed.review().schemaPreparation().warnings());
 			TransferNameAdjustmentNotice.append(text, reviewed.review().schemaPreparation().warnings());
 			TransferDefaultConversionNotice.append(text, reviewed.review().schemaPreparation().warnings());
+			TransferSequenceNotice.append(text, reviewed.review().schemaPreparation().sequences());
 			text.append("Target: ").append(reviewed.review().targetIdentity().productName()).append(" / ")
 					.append(reviewed.review().targetIdentity().productVersion()).append('\n');
 			packageDetails(text, reviewed.manifest());

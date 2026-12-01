@@ -9,6 +9,11 @@ public class Databricks13_3 extends Databricks11_3 {
 	private static final long serialVersionUID = 1L;
 
 	@Override
+	public boolean supportsClustering() {
+		return true;
+	}
+
+	@Override
 	public boolean supportsKeyConstraints() {
 		return true;
 	}

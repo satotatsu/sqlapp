@@ -81,4 +81,26 @@ public class CreateTableFactoryTest extends AbstractStandardFactoryTest {
 		return table;
 	}
 
+	/**
+	 * PostgreSQL and SQL Server report the index behind a primary key or unique
+	 * constraint under the constraint's name; CREATE TABLE already makes it.
+	 */
+	@Test
+	public void constraintIndexesAreNotCreatedAgain() {
+		final Table table = new Table("orders");
+		table.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
+		table.getColumns().add(new Column("code").setDataType(DataType.VARCHAR).setLength(10));
+		table.getColumns().add(new Column("label").setDataType(DataType.VARCHAR).setLength(10));
+		table.setPrimaryKey("orders_pkey", table.getColumns().get("id"));
+		table.getConstraints().addUniqueConstraint("orders_code_key", table.getColumns().get("code"));
+		table.getIndexes().add("ORDERS_PKEY", table.getColumns().get("id")).setUnique(true);
+		table.getIndexes().add("orders_code_key", table.getColumns().get("code")).setUnique(true);
+		table.getIndexes().add("orders_label_idx", table.getColumns().get("label"));
+		table.getIndexes().add("orders_label_key", table.getColumns().get("label")).setUnique(true);
+		final List<String> sql = operationfactory.createSql(table).stream().map(SqlOperation::getSqlText).toList();
+		assertEquals(3, sql.size(), sql.toString());
+		org.junit.jupiter.api.Assertions.assertTrue(sql.getFirst().contains("orders_pkey"), sql.getFirst());
+		org.junit.jupiter.api.Assertions.assertTrue(sql.get(1).contains("orders_label_idx"), sql.get(1));
+		org.junit.jupiter.api.Assertions.assertTrue(sql.get(2).contains("orders_label_key"), sql.get(2));
+	}
 }

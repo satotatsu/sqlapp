@@ -4,7 +4,7 @@ package com.sqlapp.data.db.command.migration.transfer;
 import java.math.BigInteger;
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,13 +29,13 @@ import com.sqlapp.data.schemas.Table;
 final class TransferSequences {
 	private final Schema source;
 	private final String targetSchema;
-	private final Set<String> existing;
+	private final Map<String, Sequence> existing;
 	private final Map<String, Use> used = new LinkedHashMap<>();
 
 	private record Use(Sequence sequence, String taskId, List<TransferSequence.SequenceColumn> columns) {
 	}
 
-	private TransferSequences(final Schema source, final String targetSchema, final Set<String> existing) {
+	private TransferSequences(final Schema source, final String targetSchema, final Map<String, Sequence> existing) {
 		this.source = source;
 		this.targetSchema = targetSchema;
 		this.existing = existing;
@@ -103,14 +103,14 @@ final class TransferSequences {
 	 */
 	static TransferSequences plan(final Connection target, final Dialect targetDialect, final Schema source,
 			final String targetSchema) {
-		final Set<String> existing = new HashSet<>();
+		final Map<String, Sequence> existing = new HashMap<>();
 		try {
 			final var reader = targetDialect.getCatalogReader().getSchemaReader().getSequenceReader();
 			if (reader != null) {
 				reader.setCatalogName(target.getCatalog());
 				reader.setSchemaName(targetSchema);
 				for (final Sequence sequence : reader.getAll(target)) {
-					existing.add(sequence.getName());
+					existing.put(sequence.getName(), sequence);
 				}
 			}
 		} catch (final Exception unreadable) {
@@ -151,10 +151,11 @@ final class TransferSequences {
 		final var planned = new ArrayList<TransferSequence>();
 		for (final var entry : used.entrySet()) {
 			final Sequence sequence = entry.getValue().sequence();
+			final Sequence target = existing.get(entry.getKey());
 			planned.add(new TransferSequence(entry.getValue().taskId(), targetSchema, entry.getKey(),
-					existing.contains(entry.getKey()) ? TransferSequence.Action.USE_EXISTING
-							: TransferSequence.Action.CREATE,
-					sequence.getIncrementBy(), next(sequence), entry.getValue().columns()));
+					target != null ? TransferSequence.Action.USE_EXISTING : TransferSequence.Action.CREATE,
+					sequence.getIncrementBy(), next(sequence), entry.getValue().columns(),
+					target == null ? List.of() : differences(sequence, target)));
 		}
 		return List.copyOf(planned);
 	}
@@ -190,6 +191,49 @@ final class TransferSequences {
 			}
 		}
 		return statements;
+	}
+
+	private static final BigInteger LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE);
+	private static final BigInteger LONG_MIN = BigInteger.valueOf(Long.MIN_VALUE);
+
+	/**
+	 * How an existing target sequence would issue values differently from the
+	 * source: another increment, a narrower limit in the direction it moves, or
+	 * another CYCLE. Limits are compared within the BIGINT range, so the products'
+	 * different default limits are not differences; a limit the reader does not
+	 * report is not compared.
+	 */
+	static List<String> differences(final Sequence source, final Sequence target) {
+		final var differences = new ArrayList<String>();
+		final BigInteger increment = increment(source);
+		final BigInteger targetIncrement = increment(target);
+		if (increment.compareTo(targetIncrement) != 0)
+			differences.add("INCREMENT BY " + targetIncrement + " (source " + increment + ")");
+		final boolean ascending = increment.signum() > 0;
+		final BigInteger limit = clamp(ascending ? source.getMaxValue() : source.getMinValue());
+		final BigInteger targetLimit = clamp(ascending ? target.getMaxValue() : target.getMinValue());
+		final BigInteger next = next(source);
+		final String keyword = ascending ? "MAXVALUE " : "MINVALUE ";
+		if (targetLimit != null && next != null
+				&& (ascending ? targetLimit.compareTo(next) < 0 : targetLimit.compareTo(next) > 0))
+			differences.add(keyword + targetLimit + (ascending ? " is below" : " is above")
+					+ " the source's next value " + next);
+		else if (targetLimit != null && limit != null
+				&& (ascending ? targetLimit.compareTo(limit) < 0 : targetLimit.compareTo(limit) > 0))
+			differences.add(keyword + targetLimit + " (source " + limit + ")");
+		if (source.isCycle() != target.isCycle())
+			differences.add((target.isCycle() ? "CYCLE" : "NO CYCLE") + " (source "
+					+ (source.isCycle() ? "CYCLE" : "NO CYCLE") + ")");
+		return List.copyOf(differences);
+	}
+
+	private static BigInteger increment(final Sequence sequence) {
+		final BigInteger increment = sequence.getIncrementBy();
+		return increment == null || increment.signum() == 0 ? BigInteger.ONE : increment;
+	}
+
+	private static BigInteger clamp(final BigInteger value) {
+		return value == null ? null : value.min(LONG_MAX).max(LONG_MIN);
 	}
 
 	/**

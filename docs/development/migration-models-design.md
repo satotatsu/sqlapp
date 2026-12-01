@@ -123,7 +123,33 @@ file in `sqlapp-command`. No external database is involved.
      DuckDB cannot delete a referenced row in the transaction that deleted
      the referencing rows, so engine tables are created without foreign keys
      (`createForeignKeys: false`); relationships are checked by data tests.
-     Incremental loads by a cursor column come next.
+   - Incremental loads (decided 2026-11-29): `targetPreparation: INCREMENTAL`
+     with a cursor per table, like a Fivetran or Airbyte cursor sync but with
+     a window: the window of the source (a `rowFilter` on the keyset source)
+     is staged and verified, then one transaction replaces the target rows at
+     or above max(cursor) − lookback, and the rows whose key the stage holds,
+     and verifies the window against the stage. Plain upsert was rejected
+     because a source row deleted inside the window would fail verification
+     on every run. A first version deleted the window and then copied in
+     chunks; a failed copy could lose rows, because the copy runs in key order
+     and an early row with a recent cursor raised the next bound. The staged
+     window keeps the target unchanged on failure, so the bound from the
+     target needs no state file. A table without a cursor has the whole table
+     as window, which is a full staged replacement. Drafts propose cursors from names and types
+     (`TransferIncrementalDefaults`); nothing is inferred at run time.
+   - Several load jobs (decided 2026-11-30): `load` takes a list, so tables
+     can load differently while `targetPreparation` stays per job. A
+     per-table override inside a job was rejected: STAGED_REPLACE and
+     INCREMENTAL would share one job's review, execution and retained
+     stages. Jobs run in order inside LOAD, each reported under `jobs`; a
+     resume carries the leading jobs that succeeded unchanged. A table may
+     be loaded by one job only. One job keeps the earlier report and
+     fingerprint.
+     Jobs read the source in separate snapshots, so related tables belong
+     in one job; the pipeline warns about source foreign keys across jobs.
+     Splitting tables without a cursor into a STAGED_REPLACE job was
+     dropped: an INCREMENTAL job already replaces them whole, in the same
+     snapshot and transaction as the windows.
    - Failure messages (decided 2026-11-29): a failed model statement follows
      the same rule as a failed test query. `MigrationModelFailures` reports
      the error kind, exception type, SQLSTATE and error code; the executor

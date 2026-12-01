@@ -46,9 +46,11 @@ Runtime versions) falls back to the conservative baseline; other failures propag
 | `Databricks11_3` | Set-based PK/FK/UNIQUE metadata and SQL scalar functions | Boundary fixtures |
 | `Databricks13_3` | `TIMESTAMP_NTZ` and PK/FK DDL | Boundary fixtures and modern Warehouse |
 | `Databricks14_1` | Materialized view and streaming-table full-DDL metadata | MV live-tested; streaming fixtures only |
+| `Databricks18_2` | Informational UNIQUE constraint DDL | Runtime boundary fixtures; SQL Warehouse validation below |
 
-SQL Warehouse versions from 2025 onward conservatively use the 14.1 capability
-profile. Earlier SQL Warehouse versions use the baseline. This does not claim
+SQL Warehouse versions from 2026.46 onward use the 18.2 capability profile.
+Versions from 2025 through 2026.45 conservatively use the 14.1 profile; earlier
+SQL Warehouse versions use the baseline. This does not claim
 that a SQL Warehouse runs a particular Runtime release. Exported Schema/Catalog
 XML stores canonical Databricks identity and the actual `current_version()`
 major/minor values, allowing offline resolution without a JDBC connection.
@@ -124,6 +126,7 @@ set-based. Offline tests cover query counts and JDBC resource closure.
 | DATE | LocalDate, including pre-Gregorian dates |
 | TIMESTAMP | Instant through UTC epoch microseconds; shared type TIMESTAMP_WITH_TIMEZONE |
 | TIMESTAMP_NTZ | LocalDateTime, preserving wall-clock time |
+| INTERVAL (13 standard year-month/day-time qualifiers) | Shared IntervalValue; exact text JDBC binding and projection |
 | ARRAY / MAP / STRUCT | Canonical JSON text with the original native type expression |
 
 Temporal handlers reject fractional precision beyond six digits rather than round.
@@ -187,8 +190,10 @@ BulkUpsertPlan, including its buffering for custom duplicate selection.
   optimization, atomic table replacement or snapshot provider. These are explicit
   implementation boundaries, not claims that every Databricks engine lacks them.
   Bulk Upsert is supported as described above; multi-statement atomicity is not.
-- UNIQUE is read on supporting servers and preserved in full DDL, but automatic
-  UNIQUE creation is rejected because it exceeds the selected baseline.
+- UNIQUE generation requires Runtime 18.2+ or SQL Warehouse 2026.46+; earlier
+  profiles reject it. These are informational, non-enforced constraints and do
+  not imply NOT NULL. SQL Warehouse selection uses a conservative verified
+  boundary, rather than asserting when the service first introduced UNIQUE.
 - Cross-catalog FK metadata cannot be represented reliably by the shared relation
   model: full-detail reads reject it explicitly rather than bind the wrong table.
   Standalone table listings still retain its complete native CREATE definition.
@@ -231,8 +236,8 @@ own synthetic objects/data, and drops that schema in `finally`. Results are neve
 reused from an earlier server run. The Databricks JDBC 3.3.3 dependency is limited
 to this opt-in integration source set and is not published as a driver dependency.
 
-On 2026-11-30, Java 25 / JDBC 3.3.3 / Free Edition SQL Warehouse **2026.46** was
-used for live verification. The driver reported `SparkSQL` and product version
+Live verification used Java 25 / JDBC 3.3.3 / Free Edition SQL Warehouse
+**2026.46**. The driver reported `SparkSQL` and product version
 `3.3.3`; Spark `version()` was `4.2.0`. Only `current_version()` was used to select
 Databricks capabilities. Verified scenarios cover Schema XML recreation with
 PK/FK/views, SQL functions with parameter defaults/comments, identity/generated
@@ -252,34 +257,48 @@ Unsafe/native-access warnings from the driver; they did not prevent these checks
 - [SHOW CREATE TABLE](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-show-create-table)
 - [Data types](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-datatypes)
 
-### Initial verification (2026-12-01)
+### Verification result (2026-12-01)
 
-The initial Java 25 run passed **38 offline tests and all 7 live scenarios**, with
-zero failures/errors/skips and seven successful disposable-schema cleanups.
-JAR and Javadoc generation also completed. Javadoc emits missing-comment warnings;
-the driver emits an Unsafe deprecation warning. The final suite included exact
-hex-based BINARY transfer, NUL-containing text, and typed high-level JDBC handlers
-for MERGE/UPDATE/DELETE. Existing schemas/data were not modified.
+All **73 offline tests** passed with zero failures/errors/skips against current
+core sources. The initial full run exposed a clustering parser regression;
+after the parser update, the three physical-layout tests and then the entire
+offline suite were rerun successfully. These tests cover explicit and automatic
+clustering boundaries and preservation of nested clustering expressions.
+
+The full live suite passed **13 scenarios** on SQL Warehouse **2026.46**, with
+zero failures/errors/skips and thirteen successful dedicated-schema cleanups.
+This includes the UNIQUE extension: nullable composite keys, duplicate/null row
+insertion, metadata reading through Schema XML, and recreation through canonical
+model SQL generation after clearing the native definition. Runtime 18.2 itself
+was not available for live testing.
+
+Core and Databricks were rebuilt from current sources in
+`build/databricks-verify-integration-1201`, without excluding core compilation or
+using a previous core JAR. The earlier missing-`compareTo` compilation blocker is
+resolved. Databricks JAR and Javadoc generation passed; Javadoc reports missing
+comments (100 warnings), and the JDBC driver reports an Unsafe deprecation warning.
+The final offline/JAR/Javadoc rerun also rebuilt the updated clustering parser.
+Clustering DDL has offline coverage only; no live clustering claim is made here.
+
+The live suite covers Schema XML recreation, PK/FK/views, SQL scalar/table
+functions and replacement, nested routine field case, identity/generated/default
+columns, materialized views, ALTER, application paging, comments, statistics,
+CHECK enforcement, CRUD/MERGE_TABLE, bulk upsert, exact scalar/nested transfer,
+13 interval qualifiers and their maximum supported values, and temporal values
+across UTC, Los Angeles and Tokyo sessions. Negative subsecond intervals and
+null interval values are included. Existing schemas/data were not modified.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-databricks:test :sqlapp-core-databricks:integrationTest :sqlapp-core-databricks:jar :sqlapp-core-databricks:javadoc -PdatabricksAllowDdl=true
 ```
 
-### Extended verification (2026-12-01)
-
-Additional offline tests cover paging/count behavior, comments, constraint version
-boundaries, literal row states, CHECK statement placement, empty-schema deletion,
-Bulk Upsert SPI discovery and failure/cleanup ownership. Additional opt-in live
-scenarios exercise paging, comments, constraints, ANALYZE, row migration, CHECK
-enforcement, bulk MERGE actions, exact binary transfer, duplicate rejection and
-existing-staging-name collisions. The extended run passed **48 offline tests and all 9 live scenarios**, with zero
-failures/errors/skips and nine successful schema cleanups. JAR and Javadoc tasks
-also passed. Javadoc reported 82 missing-comment warnings; the driver emitted its
-Unsafe deprecation warning. Old Runtime binaries and the full documentation-site
-build were not executed. The site unit tests passed (5 tests); the repository-wide
-translation check still reports unrelated identifier drift in
-`docs/migration/job-leases.md`. The two updated inventory translations passed
-code/identifier checks and their reviewed hashes were updated.
+Validation used a temporary Gradle init script with separate build/cache output
+to avoid concurrent writers of the shared core JAR. The script was removed after
+execution; no application configuration or dependency versions were changed.
+Old Runtime binaries and the full documentation-site build were not executed.
+The last site unit run passed 5 tests. The final repository-wide translation
+consistency check passed with zero missing and zero stale/invalid translations.
+The updated inventory translations preserve their code/identifiers.
 
 References for the added operations:
 
@@ -295,6 +314,8 @@ A manually constructed SQL Function needs a statement (the RETURN expression/que
 typed arguments, and a scalar return type or table return columns. Native ARRAY /
 MAP / STRUCT types use their full type expressions. A complete native definition
 is still required for non-SQL routines and semantics without a modeled contract.
+Routine readers and SQL type builders retain the Databricks dialect during type
+mapping, so nested field names keep their original case through XML and DDL.
 Function ALTER and State.Modified generate CREATE OR REPLACE FUNCTION. Difference
 updates reject renames/relocations instead of leaving the previous routine behind.
 
@@ -314,3 +335,32 @@ require a reviewed deployment context. All external dependencies must exist.
 - [SQL functions](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-sql-function)
 - [Table-function columns](https://docs.databricks.com/aws/en/sql/language-manual/information-schema/routine_columns)
 - [ALTER VIEW](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-alter-view)
+
+### Interval values
+
+The baseline SQL profile maps the 13 supported standard qualifiers from INTERVAL
+YEAR through INTERVAL MINUTE TO SECOND. SQL generation uses native declarations
+without unsupported leading/fractional precision syntax. Typed readers project
+CAST(column AS STRING) and decode the native qualified interval literal. Writers
+bind canonical family text through CAST, then resize the typed interval to its
+requested qualifier. Year-month transport uses whole MONTH values; day-time
+transport uses DAY TO SECOND. This avoids a verified Warehouse 2026.46 defect:
+casting the string -0.000001 directly to INTERVAL SECOND changes its sign, while
+parsing the wide day-time representation preserves it. The shared
+StandardIntervalCodec is used for literals and JDBC values.
+
+Year-month values must fit signed 32-bit months; day-time values must fit signed
+64-bit microseconds. No month-to-day conversion, qualifier field truncation or
+sub-microsecond rounding is permitted. Databricks defines a day as 24 hours for
+day-time intervals; prepareInterval retains the shared CALENDAR_DAYS_AS_24_HOURS
+warning when projecting calendar-day input. Use that result in migration planning
+when this distinction matters. Arrays/nested JSON containing intervals are not
+automatically inferred. Direct array dimensions and interval declarations with
+precision syntax are rejected. Cross-dialect column adaptation clears unsupported
+precision declarations while preserving per-value checks.
+
+The SQL syntax/functions are documented for the Runtime 10.4 LTS baseline. Delta
+interval persistence was verified on SQL Warehouse 2026.46; old Runtime Delta
+writers have not been run. This is not a cross-version Delta protocol guarantee.
+
+- [INTERVAL type](https://docs.databricks.com/aws/en/sql/language-manual/data-types/interval-type)

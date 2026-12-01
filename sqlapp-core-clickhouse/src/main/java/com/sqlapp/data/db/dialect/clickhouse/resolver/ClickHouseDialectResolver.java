@@ -15,7 +15,8 @@ public class ClickHouseDialectResolver extends ProductNameDialectResolver {
 	public ClickHouseDialectResolver() {
 		super("(?i:ClickHouse)", (major, minor, revision) -> {
 			if (major < 24 || major == 24 && minor < 8)
-				throw new UnsupportedOperationException("ClickHouse 24.8 or later is required; found " + major + "." + minor);
+				throw new UnsupportedOperationException(
+						"ClickHouse 24.8 or later is required; found " + major + "." + minor);
 			return DialectHolder.clickhouse248;
 		});
 	}
@@ -23,10 +24,12 @@ public class ClickHouseDialectResolver extends ProductNameDialectResolver {
 	@Override
 	public Dialect resolveDatabaseMetaData(final DatabaseMetaData metadata) {
 		try {
-			if (!"ClickHouse".equalsIgnoreCase(metadata.getDatabaseProductName())) return null;
+			if (!"ClickHouse".equalsIgnoreCase(metadata.getDatabaseProductName()))
+				return null;
 			String version = metadata.getDatabaseProductVersion();
 			var matcher = VERSION.matcher(version == null ? "" : version.trim());
-			if (!matcher.matches()) throw new IllegalArgumentException("Unrecognized ClickHouse server version: " + version);
+			if (!matcher.matches())
+				throw new IllegalArgumentException("Unrecognized ClickHouse server version: " + version);
 			return getDialect(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), null);
 		} catch (SQLException e) {
 			throw new IllegalStateException("Failed to read ClickHouse product metadata", e);

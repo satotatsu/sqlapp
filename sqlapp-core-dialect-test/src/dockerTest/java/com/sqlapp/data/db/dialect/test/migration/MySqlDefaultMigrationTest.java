@@ -63,7 +63,11 @@ class MySqlDefaultMigrationTest {
 			 neg int DEFAULT -5,
 			 b bit(1) DEFAULT b'1',
 			 bo boolean DEFAULT true,
-			 ex int DEFAULT (1+2)
+			 ex int DEFAULT (1+2),
+			 wd int DEFAULT (dayofweek(curdate())),
+			 who varchar(300) DEFAULT (concat('by ', current_user())),
+			 due datetime DEFAULT (now() + interval 30 day),
+			 due_date date DEFAULT (curdate() + interval 1 month)
 			)""";
 
 	@BeforeAll
@@ -149,7 +153,15 @@ class MySqlDefaultMigrationTest {
 			assertEquals("CAST(statement_timestamp() AS time)", results.get("tm").candidate().getDefaultValue());
 			assertEquals("B'1'", results.get("b").candidate().getDefaultValue());
 			assertEquals("TRUE", results.get("bo").candidate().getDefaultValue());
-			assertEquals(Outcome.REQUIRES_ACTION, results.get("ex").defaultValue().outcome());
+			// Compound expressions: arithmetic and the current user convert, other
+			// functions stay open.
+			assertEquals(Outcome.CONVERTED_EXACT, results.get("ex").defaultValue().outcome(),
+					results.get("ex").issues().toString());
+			assertEquals(Outcome.CONVERTED_APPROXIMATE, results.get("who").defaultValue().outcome(),
+					results.get("who").issues().toString());
+			assertEquals(Outcome.REQUIRES_ACTION, results.get("wd").defaultValue().outcome());
+			assertTrue(results.get("wd").defaultValue().diagnostics().getFirst().message().contains("dayofweek()"),
+					results.get("wd").defaultValue().diagnostics().toString());
 			create(connection, to, target);
 			try (var statement = connection.createStatement()) {
 				statement.executeUpdate("INSERT INTO public.d(id) VALUES (1)");
@@ -171,7 +183,12 @@ class MySqlDefaultMigrationTest {
 					assertEquals(-5, rows.getInt("neg"));
 					assertTrue(rows.getBoolean("b"));
 					assertTrue(rows.getBoolean("bo"));
-					assertNull(rows.getObject("ex"));
+					assertEquals(3, rows.getInt("ex"));
+					assertTrue(rows.getString("who").startsWith("by "), rows.getString("who"));
+					assertClose(localNow.plusDays(30), rows.getObject("due", LocalDateTime.class));
+					assertEquals(rows.getObject("today", LocalDate.class).plusMonths(1),
+							rows.getObject("due_date", LocalDate.class));
+					assertNull(rows.getObject("wd"));
 				}
 			}
 		}
@@ -191,6 +208,10 @@ class MySqlDefaultMigrationTest {
 		source.getColumns().add("label",
 				c -> c.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
 		source.getColumns().add("flag", c -> c.setDataType(DataType.BOOLEAN).setDefaultValue("1"));
+		source.getColumns().add("due", c -> c.setDataType(DataType.TIMESTAMP).setLength(3L)
+				.setDefaultValue("(dateadd(day,(30),sysdatetime()))"));
+		source.getColumns().add("due_date",
+				c -> c.setDataType(DataType.DATE).setDefaultValue("(dateadd(month,(1),CONVERT([date],getdate())))"));
 		source.setPrimaryKey("pk_s", source.getColumns().get("id"));
 		try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(),
 				MYSQL.getPassword())) {
@@ -201,6 +222,8 @@ class MySqlDefaultMigrationTest {
 			assertEquals("CURRENT_TIMESTAMP(3)", results.get("local_ts").candidate().getDefaultValue());
 			assertEquals("(UTC_TIMESTAMP(6))", results.get("utc_ts").candidate().getDefaultValue());
 			assertEquals("(CURRENT_DATE)", results.get("today").candidate().getDefaultValue());
+			assertEquals("(CURRENT_TIMESTAMP(3) + INTERVAL 30 DAY)", results.get("due").candidate().getDefaultValue());
+			assertEquals("((CURRENT_DATE) + INTERVAL 1 MONTH)", results.get("due_date").candidate().getDefaultValue());
 			try (var statement = connection.createStatement()) {
 				statement.execute("DROP TABLE IF EXISTS s");
 			}
@@ -217,6 +240,10 @@ class MySqlDefaultMigrationTest {
 					assertEquals(rows.getObject("d", LocalDate.class), rows.getObject("today", LocalDate.class));
 					assertEquals("a'b", rows.getString("label"));
 					assertTrue(rows.getBoolean("flag"));
+					assertClose(rows.getObject("local_now", LocalDateTime.class).plusDays(30),
+							rows.getObject("due", LocalDateTime.class));
+					assertEquals(rows.getObject("d", LocalDate.class).plusMonths(1),
+							rows.getObject("due_date", LocalDate.class));
 				}
 			}
 		}
@@ -247,6 +274,9 @@ class MySqlDefaultMigrationTest {
 			assertEquals("(strftime('%Y-%m-%d %H:%M:%f','now','localtime'))",
 					results.get("dt3").candidate().getDefaultValue());
 			assertEquals("CURRENT_TIMESTAMP", results.get("du").candidate().getDefaultValue());
+			// SQLite has no users and no date arithmetic on its date/time text.
+			assertEquals(Outcome.REQUIRES_ACTION, results.get("who").defaultValue().outcome());
+			assertEquals(Outcome.REQUIRES_ACTION, results.get("due").defaultValue().outcome());
 			create(connection, to, target);
 			try (var statement = connection.createStatement()) {
 				statement.executeUpdate("INSERT INTO d(id) VALUES (1)");
@@ -259,6 +289,7 @@ class MySqlDefaultMigrationTest {
 					assertTrue(rows.getString("dd").matches("\\d{4}-\\d\\d-\\d\\d"), rows.getString("dd"));
 					assertEquals("a'b", rows.getString("s"));
 					assertEquals(-5, rows.getInt("neg"));
+					assertEquals(3, rows.getInt("ex"));
 				}
 			}
 		}

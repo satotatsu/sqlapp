@@ -1334,6 +1334,30 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether CREATE statements of this dialect keep the index type. Index types
+	 * this returns {@code false} for are dropped when tables from another product
+	 * are created, so the target's default type is used. The default follows
+	 * {@link #supportsIndexType}; dialects whose generators reject unknown types
+	 * instead of ignoring them override it.
+	 *
+	 * @param table     table of the index
+	 * @param index     the index or constraint index
+	 * @param indexType its type
+	 */
+	public boolean keepsIndexType(final Table table, final Index index, final IndexType indexType) {
+		return supportsIndexType(table, index, indexType);
+	}
+
+	/**
+	 * Whether CREATE INDEX of this dialect can state NULLS FIRST or NULLS LAST
+	 * for a key column. When it cannot, the NULLS order of indexes from another
+	 * product is dropped and the target's own order is used.
+	 */
+	public boolean supportsIndexNullsOrder() {
+		return false;
+	}
+
+	/**
 	 * カタログメタデータ読み込みクラスの取得
 	 * 
 	 */

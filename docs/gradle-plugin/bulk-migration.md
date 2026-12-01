@@ -29,6 +29,13 @@ to the YAML file. Database lease mode obtains a separate target connection so
 lease transactions never share the connection used for migrated rows. The task
 is not build-cacheable because it mutates an external database.
 
+SQLite's commit-time lease fence reads the current owner, acquisition token,
+plan fingerprint and stored expiry without UPDATE: the migrated-row transaction
+already holds SQLite's writer lock. This check does not extend the lease.
+Regular heartbeat renewal and renewal at chunk boundaries remain enabled.
+Size SQLite chunks to finish before the next heartbeat renewal; a blocked renewal
+or expired/replaced lease fails the chunk rather than bypassing ownership checks.
+
 ```groovy
 executeBulkMigrationJob {
     dataSource {
@@ -249,6 +256,18 @@ result is stored through the column's copy type. Conversions are applied where
 source rows are read, so the copy, checkpoint chunk hashes, verification and repair
 planning all use the converted values. Expressions must be deterministic;
 non-deterministic results appear as verification mismatches.
+
+A task can limit the rows that it copies and verifies with `rowFilter`: the rows
+whose NOT NULL `column` is at or above `lowerBound`, on the source and, with
+the mapped target column, on the target. The bound is text that the column's
+type reads, such as `2026-01-01T00:00:00` or `100`. The filter is part of the
+plan fingerprint; it cannot be combined with `fullScan` or with a converted or
+retyped column. [Incremental transfers](direct-transfer.md#copy-only-the-newer-rows-incremental)
+generate it.
+
+```yaml
+    rowFilter: {column: updated_at, lowerBound: "2026-01-01T00:00:00"}
+```
 
 Primary-key, `keysetColumns` and `keyColumns` columns can be neither retyped nor
 converted. Unknown columns, invalid types and blank or uncompilable expressions

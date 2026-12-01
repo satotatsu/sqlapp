@@ -19,6 +19,19 @@ final class DatabricksConstraintSql {
 						|| f.getRelatedTableName() == null || f.getRelatedTableName().isBlank()))
 			throw new IllegalArgumentException(
 					"Databricks foreign key requires matching local/referenced columns and a referenced table");
+		Boolean enforced = c.getEnforced();
+		String legacy = c.getSpecifics().get("databricks.enforced");
+		if (legacy != null) {
+			if (!"true".equalsIgnoreCase(legacy) && !"false".equalsIgnoreCase(legacy))
+				throw new IllegalArgumentException("databricks.enforced must be true or false");
+			Boolean legacyValue = Boolean.valueOf(legacy);
+			if (enforced != null && !enforced.equals(legacyValue))
+				throw new IllegalArgumentException("enforced conflicts with databricks.enforced");
+			enforced = legacyValue;
+		}
+		if (c instanceof CheckConstraint ? Boolean.FALSE.equals(enforced) : Boolean.TRUE.equals(enforced))
+			throw new UnsupportedOperationException(
+					"Databricks enforces CHECK constraints but does not enforce PK/FK/UNIQUE constraints");
 		if (!c.isEnable() || c.getDeferrability() != null)
 			throw new UnsupportedOperationException("Disabled/deferrable constraints require explicit Databricks DDL");
 		if (!(c instanceof CheckConstraint)
@@ -27,10 +40,11 @@ final class DatabricksConstraintSql {
 					"Databricks PK/FK require Runtime 13.3 LTS+ or a compatible SQL Warehouse");
 		b._add("CONSTRAINT ").name(c.getName()).space();
 		if (c instanceof UniqueConstraint u) {
-			if (!u.isPrimaryKey())
+			if (!u.isPrimaryKey()
+					&& !((com.sqlapp.data.db.dialect.databricks.Databricks) b.getDialect()).supportsUniqueConstraints())
 				throw new UnsupportedOperationException(
-						"Databricks UNIQUE requires a newer engine; supply explicit reviewed DDL");
-			b._add("PRIMARY KEY (");
+						"Databricks UNIQUE requires Runtime 18.2+ or SQL Warehouse 2026.46+");
+			b._add(u.isPrimaryKey() ? "PRIMARY KEY (" : "UNIQUE (");
 			int i = 0;
 			for (var col : u.getColumns()) {
 				if (i++ > 0)

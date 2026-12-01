@@ -42,7 +42,7 @@ public class ClickHouseTableReader extends TableReader {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
 				final Table table = createTable(getString(rs, TABLE_NAME));
-				
+
 				table.setSchemaName(getString(rs, TABLE_SCHEMA));
 				table.setRemarks(getString(rs, REMARKS));
 				final String ddl = getString(rs, "create_table_query");
@@ -50,7 +50,8 @@ public class ClickHouseTableReader extends TableReader {
 					throw new SQLException("ClickHouse CREATE definition unavailable: " + table.getName());
 				}
 				table.setDefinition(ClickHouseViewReader.stripTerminator(ddl));
-				for (final String field : List.of("engine", "engine_full", "partition_key", "sorting_key", "primary_key", "sampling_key")) {
+				for (final String field : List.of("engine", "engine_full", "partition_key", "sorting_key",
+						"primary_key", "sampling_key")) {
 					table.getSpecifics().put("clickhouse." + field, getString(rs, field));
 				}
 				result.add(table);

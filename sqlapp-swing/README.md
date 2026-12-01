@@ -2221,6 +2221,20 @@ are kept. The SQL is used as written and not verified. Saving clears the review,
 so review again to apply the decision. File imports keep the tab read-only;
 change the original job and export a new package instead.
 
+When column DEFAULTs use sequences, a read-only **Sequences** tab lists each of
+them: **Plan** (Create, Use existing, or Use existing (differs)), increment, the
+source's next value and the columns that use it. **Differences** lists where an
+existing target sequence's increment, limit or CYCLE differs from the source; alter
+or drop such a sequence before cutover. The title counts the differing sequences
+and the sequences to create. After a direct
+transfer or file import, **After copy** shows how each was synchronized (raised
+past the copied keys, already past them, not found, or not synchronized because
+the target cannot raise it) with the resulting **Next value**. Summary notes how
+many sequences are created and used. Warnings classifies
+`[SCHEMA_SEQUENCE_EXISTING]` as **Target / Sequences** and `[SCHEMA_INDEX_TYPE]`
+(index types or NULLS FIRST/LAST the target cannot state) as
+**Target / Index types**.
+
 ## Filter warnings and retain package context after import
 
 Warnings now has **Category** and **Task** filters in addition to the literal

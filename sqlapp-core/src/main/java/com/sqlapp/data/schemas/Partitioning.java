@@ -19,6 +19,8 @@
 
 package com.sqlapp.data.schemas;
 
+import com.sqlapp.data.schemas.properties.ExpressionProperty;
+
 import static com.sqlapp.util.CommonUtils.isEmpty;
 
 import java.util.Collection;
@@ -56,7 +58,17 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	,PartitioningColumnsProperty<Partitioning>
 	,SubPartitioningColumnsProperty<Partitioning>
 	,PartitionsProperty<Partitioning>
-	{
+	, ExpressionProperty<Partitioning> {
+	private String expression;
+	@Override public String getExpression() { return expression; }
+	@Override public Partitioning setExpression(String value) { expression = PhysicalLayoutSupport.expression(value); return this; }
+
+	/** Expression keys are an alternative to the legacy typed/column key representation. */
+	public void validateExpression() {
+		if (expression != null && (!getPartitioningColumns().isEmpty() || getPartitioningType() != null))
+			throw new IllegalArgumentException("Partition expression cannot be combined with partitioning columns/type");
+	}
+
 	/**
 	 * serialVersionUID
 	 */
@@ -153,11 +165,13 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 		if (!equals(SchemaProperties.PARTITION_SCHEME_NAME, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.EXPRESSION, val, equalsHandler)) return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
 
 	@Override
 	protected void toString(final ToStringBuilder builder) {
+		builder.add(SchemaProperties.EXPRESSION, expression);
 		builder.add(SchemaProperties.PARTITIONING_TYPE, this.getPartitioningType());
 		builder.add(SchemaProperties.PARTITION_SCHEME_NAME, this.getPartitionSchemeName());
 		builder.add(SchemaProperties.SUB_PARTITIONING_TYPE, this.getSubPartitioningType());
@@ -175,6 +189,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	@Override
 	public String toStringSimple() {
 		final ToStringBuilder builder = new ToStringBuilder(this.getSimpleName());
+		builder.add(SchemaProperties.EXPRESSION, expression);
 		builder.add(SchemaProperties.PARTITIONING_TYPE, this.getPartitioningType());
 		builder.add(SchemaProperties.PARTITION_SCHEME_NAME, this.getPartitionSchemeName());
 		builder.add(SchemaProperties.SUB_PARTITIONING_TYPE, this.getSubPartitioningType());
@@ -191,6 +206,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	protected void writeXmlOptionalAttributes(final StaxWriter stax)
 			throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
+		stax.writeAttribute(SchemaProperties.EXPRESSION, this);
 		stax.writeAttribute(SchemaProperties.PARTITION_SCHEME_NAME.getLabel(), this.getPartitionSchemeName());
 		stax.writeAttribute(SchemaProperties.PARTITIONING_TYPE.getLabel(), this.getPartitioningType());
 		stax.writeAttribute(SchemaProperties.SUB_PARTITIONING_TYPE.getLabel(), this.getSubPartitioningType());
@@ -462,6 +478,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	 */
 	@Override
 	protected void validate() {
+		validateExpression();
 		if (this.partitionScheme!=null){
 			final Catalog catalog=this.getAncestor(Catalog.class);
 			if (catalog!=null){

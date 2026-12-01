@@ -142,25 +142,58 @@ public final class TransferJobPreparationService {
 					BoundedMigrationFile.sha256(xml, 16_777_216L, "maxSchemaBytes", "Schema"));
 			final var tasks = new ArrayList<Map<String, Object>>();
 			final var tasksById = new LinkedHashMap<String, Map<String, Object>>();
+			final boolean incremental = configuration
+					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL;
+			phase = "reading the incremental windows of the target";
+			final Map<String, String> bounds;
+			// The staging copy of an incremental replacement copies the reviewed windows.
+			final Map<String, Map<String, String>> stagedWindows = stagingBuffer ? stagedWindows(jobFile) : Map.of();
+			try {
+				bounds = incremental ? TransferIncrementalWindow.bounds(to, targetDialect, targetSchema, configuration,
+						mapping == null ? null : mapping.configuration()) : Map.of();
+			} catch (IllegalArgumentException failure) {
+				throw new PreparationException(failure.getMessage());
+			}
 			for (int index = 0; index < configuration.tables().size(); index++) {
 				final var task = new LinkedHashMap<String, Object>();
 				task.put("id", "transfer-table-" + (index + 1));
 				task.put("table", configuration.tables().get(index));
-				task.put("mode", "INSERT");
+				task.put("mode", incremental ? "UPSERT" : "INSERT");
 				task.put("resume", false);
-				task.put("requireEmptyTarget", true);
+				// INCREMENTAL deletes the window of the target and refills it by key.
+				task.put("requireEmptyTarget", !incremental);
 				task.put("chunkSize", configuration.chunkSize());
+				final String bound = bounds.get(configuration.tables().get(index));
+				if (bound != null)
+					task.put("rowFilter",
+							Map.of("column", configuration.incrementalFor(configuration.tables().get(index)).cursor(),
+									"lowerBound", bound));
+				else if (stagedWindows.containsKey(task.get("id")))
+					task.put("rowFilter", stagedWindows.get(task.get("id")));
 				// Initial-copy jobs preserve source values, including identity keys used by
 				// FKs.
 				task.put("bulk",
-						configuration.effectiveInsertMethod() == com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO
-								? Map.of("keepIdentity", true, "keepNulls", true)
-								: Map.of("keepIdentity", true, "keepNulls", true, "insertMethod",
-										configuration.effectiveInsertMethod().name()));
+						incremental
+								|| configuration.effectiveInsertMethod() == com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO
+										? Map.of("keepIdentity", true, "keepNulls", true)
+										: Map.of("keepIdentity", true, "keepNulls", true, "insertMethod",
+												configuration.effectiveInsertMethod().name()));
 				final var selectedTable = TransferSchemaOnlyPreparation
 						.select(schema, List.of(configuration.tables().get(index))).getFirst();
-				if (TransferKeylessChecks.requiresFullScan(selectedTable))
+				final var cursor = configuration.incrementalFor(configuration.tables().get(index));
+				if (cursor != null) {
+					final var column = selectedTable.getColumns().get(cursor.cursor());
+					if (column == null || !column.isNotNull())
+						throw new PreparationException("The cursor " + cursor.cursor() + " of table "
+								+ selectedTable.getName() + " must be a NOT NULL source column; rows with NULL"
+								+ " would never be copied again.");
+				}
+				if (TransferKeylessChecks.requiresFullScan(selectedTable)) {
+					if (incremental)
+						throw new PreparationException("targetPreparation: INCREMENTAL copies by key; table "
+								+ selectedTable.getName() + " has no usable NOT NULL primary key.");
 					task.put("fullScan", true);
+				}
 				tasks.add(task);
 				tasksById.put((String) task.get("id"), task);
 			}
@@ -238,6 +271,8 @@ public final class TransferJobPreparationService {
 							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE,
 					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
+			if (incremental)
+				copyWarnings.addAll(TransferIncrementalWindow.describe(configuration, bounds));
 			// Counter state is independent of table creation and row-copy verification.
 			if (intervalPlan != null)
 				for (String check : TransferGeneratedKeyChecks.required(intervalPlan, targetDialect, configuration,
@@ -286,6 +321,16 @@ public final class TransferJobPreparationService {
 		} catch (java.sql.SQLException | RuntimeException failure) {
 			throw new PreparationException(phase, failure);
 		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Map<String, String>> stagedWindows(Path jobFile) throws java.io.IOException {
+		final Path file = jobFile.resolveSibling(TransferStagedReplacement.WINDOWS_FILE);
+		if (!Files.isRegularFile(file))
+			return Map.of();
+		return new com.sqlapp.util.JsonConverter()
+				.fromJsonString(new String(BoundedMigrationFile.read(file, 1_048_576L, "maxWindowBytes", "Window"),
+						StandardCharsets.UTF_8), Map.class);
 	}
 
 	static Dialect dialect(Connection connection) {

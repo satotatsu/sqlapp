@@ -36,6 +36,7 @@ class VerticaTableReaderTest {
 							return switch (name.toUpperCase(java.util.Locale.ROOT)) {
 							case "TABLE_NAME" -> "table" + id;
 							case "TABLE_SCHEMA" -> "app";
+							case "PARTITION_EXPRESSION" -> "date_trunc('day', created_at)";
 							default -> null;
 							};
 						}
@@ -52,7 +53,7 @@ class VerticaTableReaderTest {
 
 						@Override
 						public Object getObject(String name) {
-							return null;
+							return name.equals("PARTITION_EXPRESSION") ? "date_trunc('day', created_at)" : null;
 						}
 					});
 				}
@@ -72,6 +73,7 @@ class VerticaTableReaderTest {
 		for (int i = 0; i < 4; i++) {
 			com.sqlapp.data.schemas.Table restored = com.sqlapp.data.schemas.SchemaUtils
 					.readXml(new java.io.StringReader(tables.get(i).asXml()));
+			assertEquals("date_trunc('day', created_at)", restored.getPartitioning().getExpression());
 			assertEquals(i % 2 == 1, restored.getSpecifics().get("IS_TEMP_TABLE", Boolean.class));
 			assertEquals(i >= 2, restored.getSpecifics().get("IS_FLEXTABLE", Boolean.class));
 			if (i >= 2)

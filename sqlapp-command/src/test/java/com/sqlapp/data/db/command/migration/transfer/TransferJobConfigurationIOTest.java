@@ -46,6 +46,57 @@ class TransferJobConfigurationIOTest {
 	}
 
 	@Test
+	void incrementalSettingsRoundTripAndAreValidated() {
+		final String job = yaml
+				+ "targetPreparation: INCREMENTAL\nincremental:\n  PUBLIC.ITEMS: {cursor: UPDATED_AT, lookback: PT10M}\n";
+		final var parsed = io.validate(job);
+		assertEquals(new TransferJobConfiguration.Incremental("UPDATED_AT", "PT10M"),
+				parsed.incrementalFor("PUBLIC.ITEMS"));
+		assertEquals(parsed, io.validate(io.format(parsed)));
+		assertEquals(parsed.incremental(), parsed.withDefaultConversion(null).incremental());
+		// Without entries every table is a whole-table window.
+		assertNull(io.validate(yaml + "targetPreparation: INCREMENTAL\n").incrementalFor("PUBLIC.ITEMS"));
+		for (String invalid : new String[] { yaml + "incremental:\n  PUBLIC.ITEMS: {cursor: UPDATED_AT}\n",
+				yaml + "targetPreparation: INCREMENTAL\nincremental:\n  PUBLIC.OTHER: {cursor: UPDATED_AT}\n",
+				yaml + "targetPreparation: INCREMENTAL\nincremental:\n  PUBLIC.ITEMS: {cursor: UPDATED_AT, lookback: -PT1M}\n",
+				yaml + "targetPreparation: INCREMENTAL\nincremental:\n  PUBLIC.ITEMS: {cursor: UPDATED_AT, lookback: ten}\n",
+				yaml + "targetPreparation: INCREMENTAL\nincremental:\n  PUBLIC.ITEMS: {lookback: PT1M}\n",
+				yaml + "targetPreparation: INCREMENTAL\nverify: false\n",
+				yaml + "targetPreparation: INCREMENTAL\ninsertMethod: JDBC_BATCH\n" })
+			assertThrows(IllegalArgumentException.class, () -> io.validate(invalid), invalid);
+	}
+
+	@Test
+	void incrementalBoundsSubtractTheLookbackInTheCursorType() {
+		assertEquals("2026-03-01T09:50:00",
+				TransferIncrementalWindow.lowerBound(java.sql.Timestamp.valueOf("2026-03-01 10:00:00"), "PT10M", "T"));
+		assertEquals("2026-03-01T10:00:00.123456", TransferIncrementalWindow
+				.lowerBound(java.time.LocalDateTime.of(2026, 3, 1, 10, 0, 0, 123_456_000), null, "T"));
+		assertEquals("2026-02-27",
+				TransferIncrementalWindow.lowerBound(java.time.LocalDate.of(2026, 3, 1), "PT25H", "T"));
+		assertEquals("2026-03-01T09:00:00+09:00", TransferIncrementalWindow
+				.lowerBound(java.time.OffsetDateTime.parse("2026-03-01T10:00:00+09:00"), "PT1H", "T"));
+		assertEquals("90", TransferIncrementalWindow.lowerBound(100L, "10", "T"));
+		assertEquals("99.5", TransferIncrementalWindow.lowerBound(new java.math.BigDecimal("100.0"), "0.5", "T"));
+		assertThrows(IllegalArgumentException.class, () -> TransferIncrementalWindow.lowerBound(100, "PT1M", "T"));
+		assertThrows(IllegalArgumentException.class,
+				() -> TransferIncrementalWindow.lowerBound(java.time.LocalDate.now(), "1", "T"));
+		assertThrows(IllegalArgumentException.class, () -> TransferIncrementalWindow.lowerBound("text", null, "T"));
+	}
+
+	@Test
+	void incrementalDefaultsRecognizeCommonColumnNames() {
+		for (String name : new String[] { "UPDATED_AT", "UPD_DT", "LAST_MODIFIED", "LASTUPDATE_DT", "update_date",
+				"MODIFIED_ON", "KOSHIN_NICHIJI", "UPDATE_DATETIME" })
+			assertTrue(TransferIncrementalDefaults.matches(name,
+					java.util.Set.of("upd", "update", "updated", "modified", "lastupdate", "lastmodified", "koshin")),
+					name);
+		for (String name : new String[] { "PRODUCT_CODE", "MODEL_NO", "SHIPPED_AT" })
+			assertFalse(TransferIncrementalDefaults.matches(name, java.util.Set.of("upd", "update", "mod", "modified")),
+					name);
+	}
+
+	@Test
 	void createForeignKeysDefaultsToTrueAndFalseRequiresADirectJobThatCreatesTables() {
 		final var created = io.validate(yaml);
 		assertNull(created.createForeignKeys());

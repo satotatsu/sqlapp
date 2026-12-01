@@ -9,7 +9,9 @@ import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Function;
 
 public class ClickHouseDropFunctionFactory extends SimpleSqlFactory<Function, ClickHouseSqlBuilder> {
-	@Override public List<SqlOperation> createSql(Function function) {
-		return List.of(createOperation(createSqlBuilder()._add("DROP FUNCTION ").name(function.getName()).toString(), SqlType.DROP, function));
+	@Override
+	public List<SqlOperation> createSql(Function function) {
+		return List.of(createOperation(createSqlBuilder()._add("DROP FUNCTION ").name(function.getName()).toString(),
+				SqlType.DROP, function));
 	}
 }

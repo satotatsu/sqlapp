@@ -19,6 +19,15 @@ Optional `insertMethod` selects how each INSERT chunk is written:
 | `NATIVE` | Require a registered database provider; fail if none is available. |
 | `JDBC_BATCH` | Use `PreparedStatement.addBatch()` / `executeBatch()` with shared SQL factories and the parameter binder. |
 
+MySQL and MariaDB providers use `LOAD DATA LOCAL INFILE`, which needs
+`local_infile` on the server (OFF by default since MySQL 8.0) and local files
+allowed by the driver (`allowLoadLocalInfile=true` for MySQL Connector/J,
+`allowLocalInfile=true` for MariaDB Connector/J). With `AUTO`, a refused
+`LOAD DATA` (MySQL 3948, MariaDB 4166/1148) is retried with JDBC batches before
+any row is sent, and later chunks on that connection use JDBC batches directly.
+With `NATIVE` the copy fails with the diagnostic `LOCAL_FILE_LOAD_DISABLED`,
+which names both settings.
+
 Add `insertMethod: JDBC_BATCH` to the same job used by the GUI and
 `transferDatabase`. PostgreSQL's database provider streams COPY FROM STDIN;
 `JDBC_BATCH` explicitly selects the portable alternative. The selection is part
@@ -197,6 +206,44 @@ case and text format changes are reported as `UUID_TEXT_CASE` and
 `UUID_TEXT_FORMAT`. Products or versions without a built-in generator
 (PostgreSQL before 13, MySQL before 8.0.13) leave the DEFAULT unresolved.
 
+A DEFAULT that combines functions and operators is converted part by part:
+
+- literals, `NULL`, parentheses, and PostgreSQL `::` casts of text and numbers;
+- arithmetic of numbers (`+ - * /`, `%` and `MOD`);
+- text concatenation: `||`, SQL Server `+` between text, and `CONCAT()`;
+- the current user (`suser_sname()`, `CURRENT_USER`, `USER`, `user()` and the
+  like), which becomes `SUSER_SNAME()` on SQL Server, `USER` on Oracle,
+  `CURRENT_USER()` on MySQL and MariaDB and `CURRENT_USER` elsewhere;
+- functions every product has, renamed where needed: `UPPER`, `LOWER`, `TRIM`,
+  `LTRIM`, `RTRIM`, `REPLACE`, `SUBSTRING`/`SUBSTR`, `LEN`/`LENGTH`/
+  `CHAR_LENGTH`, `COALESCE` (also from `ISNULL`, `IFNULL` and `NVL` with two
+  arguments), `ABS`, `FLOOR`, `CEILING`/`CEIL` and `ROUND`;
+- calls renamed by `functions` mappings, anywhere in the expression;
+- the current date/time, converted as it would be for the whole column, and
+  date arithmetic on it: `DATEADD(unit, n, ...)`, `+`/`-` an `INTERVAL`
+  (PostgreSQL `'30 days'::interval`, MySQL `INTERVAL 30 DAY`, Oracle
+  `INTERVAL '30' DAY`), MySQL `DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`, Oracle
+  `ADD_MONTHS`, and `+`/`-` a whole number of days where the source means days
+  (SQL Server, PostgreSQL dates, Oracle). Units are years, quarters, months,
+  weeks, days, hours, minutes and seconds with literal amounts. The target
+  writes `DATEADD` on SQL Server, `INTERVAL` arithmetic elsewhere (whole days on
+  PostgreSQL dates as a number, with a cast back to `date` for other units),
+  and `ADD_MONTHS` for months on Oracle. SQLite has no translation.
+
+For example, SQL Server `upper(suser_sname())` becomes `UPPER(CURRENT_USER)` on
+PostgreSQL, `'A-' + suser_sname()` becomes `(CONCAT('A-', CURRENT_USER()))` on
+MySQL, and `dateadd(day, 30, sysdatetime())` becomes
+`(CURRENT_TIMESTAMP + INTERVAL 30 DAY)` on MySQL and
+`SYSTIMESTAMP + INTERVAL '30' DAY(2)` on Oracle. The current date/time keeps
+the differences it has on its own (time basis, evaluation point, precision). Behavior that differs between the products is reported as
+`FUNCTION_SEMANTICS`: user names (login or database user, domain or host
+parts), NULL operands of concatenation, `LEN` ignoring trailing spaces, MySQL
+`LENGTH` counting bytes, integer division, `ISNULL` result types, Oracle's
+empty string, and Oracle `ADD_MONTHS` moving the last day of a month to the
+last day (and returning a DATE). Anything else in the expression, such as
+`DATEDIFF`, `CAST`/`CONVERT` to other types, `CASE`, or the difference of two
+dates/times, leaves the DEFAULT unresolved, and the finding names the part.
+
 Approximate translations proceed with `[SCHEMA_DEFAULT_CONVERTED]` warnings
 that name the difference (time basis, evaluation point, precision). Expressions
 that are not recognized are omitted from the target SQL and reported as
@@ -215,7 +262,7 @@ defaultConversion:              # optional
     - {table: ORDERS, column: CHECKSUM, remove: true}
   expressions:                  # whole DEFAULT, written as the source product reads it
     - {source: 'dbo.fn_today()', target: 'CURRENT_DATE'}
-  functions:                    # rename a function; arguments are copied unchanged
+  functions:                    # rename a function wherever it is called
     - {source: dbo.next_code, target: app.next_code}
   differences:                  # severity per difference kind; overrides strict
     PRECISION: INFO
@@ -229,11 +276,12 @@ A column entry takes precedence over conversion and requires exactly one of
 products differ, before automatic conversion, so they can also replace a
 translation the converter would choose. An expression mapping matches a DEFAULT
 with the same tokens, ignoring whitespace, comments, enclosing parentheses and
-the case of regular identifiers. A function mapping matches a DEFAULT that is a
-single call of the function: an unqualified `source` matches the function in
-any schema, a qualified one requires the same trailing qualifiers, and names
-compare without case. Because arguments are copied unchanged, use an expression
-mapping when an argument needs another product's syntax. Expression mappings
+the case of regular identifiers. A function mapping renames calls of the
+function: an unqualified `source` matches the function in any schema, a
+qualified one requires the same trailing qualifiers, and names compare without
+case. When the whole DEFAULT is one call, its arguments are copied unchanged;
+inside a larger expression, the arguments are converted like the rest of it.
+Use an expression mapping when an argument needs another product's syntax. Expression mappings
 are tried before function mappings, each in listed order. Mapped defaults are
 reported as `Mapped by job setting` and are not verified against the target;
 a source may be listed only once per list. Mappings that match nothing are
@@ -252,7 +300,7 @@ unresolved, the candidate DEFAULT is not applied, and the finding
 column `replace`. Kinds: `TIME_BASIS`, `EVALUATION_POINT`, `PRECISION`,
 `UNKNOWN_SEMANTICS`, `COLUMN_TIME_REMOVED`, `COLUMN_DATE_REMOVED`,
 `COLUMN_TIME_ZONE_REMOVED`, `COLUMN_TIME_ZONE_ADDED`, `UUID_VERSION`,
-`UUID_TEXT_CASE` and `UUID_TEXT_FORMAT`. Unknown kinds or severities are
+`UUID_TEXT_CASE`, `UUID_TEXT_FORMAT` and `FUNCTION_SEMANTICS`. Unknown kinds or severities are
 rejected when the job is read.
 
 ### Sequences used by column defaults
@@ -270,7 +318,13 @@ for the target product, and the sequence itself is migrated:
   in the target is created by `CREATE SEQUENCE` before the tables, starting at
   the source's next value with the source increment, limits and cache. An
   existing target sequence of the same name is used as is and reported as
-  `[SCHEMA_SEQUENCE_EXISTING]`; its definition is not compared.
+  `[SCHEMA_SEQUENCE_EXISTING]`. The warning compares it with the source: another
+  increment, another CYCLE, or a limit narrower in the direction the sequence
+  moves (or already short of the source's next value) is listed, because keys
+  generated after cutover would not continue the source's series. Limits are
+  compared within the BIGINT range, so the products' default limits (Oracle's
+  28-digit MAXVALUE, SQL Server's BIGINT MINVALUE) are not differences. The
+  sequence is not altered; alter or drop it before cutover.
 - After a verified copy (direct, file import or staged replacement), each
   sequence is raised past the largest copied key of the columns that use it and
   past the source's next value. It is never moved back. This follows
@@ -285,7 +339,38 @@ for the target product, and the sequence itself is migrated:
   review, as for identity columns.
 
 `Plan.sequences()` lists each sequence with its action (CREATE or
-USE_EXISTING), increment, captured next value and the columns that use it.
+USE_EXISTING), increment, captured next value, the columns that use it and,
+for an existing sequence, its `differences()` from the source.
+In the GUI, a **Sequences** tab shows the same list and, after execution, how
+each sequence was synchronized; see the
+[GUI guide](../../sqlapp-swing/README.md#review-converted-column-defaults).
+
+### Keys, indexes and index types between products
+
+Primary keys and unique constraints are created inside CREATE TABLE. Indexes that
+a product reports for those constraints under the constraint's name, such as
+PostgreSQL's `orders_pkey`, are not created again.
+
+Between different products, index types the target dialect does not keep are
+dropped so the target's default type is used, for example SQL Server
+`CLUSTERED` on a MySQL or PostgreSQL target. Each table with dropped types gets a
+`[SCHEMA_INDEX_TYPE]` warning listing them; dropped B-tree types are not
+reported. NULLS FIRST/LAST on index keys is dropped the same way for targets
+that cannot state it (all except PostgreSQL and H2), so PostgreSQL's
+`NULLS LAST` keys can be created on MySQL. It is reported only for nullable
+columns whose order differs from the common ASC NULLS LAST / DESC NULLS FIRST.
+Index columns, ordering and uniqueness are retained.
+
+With `APPLY_DIFFERENCES` between products, the same rules apply, and details of
+existing target objects that the source cannot express are kept: vendor options
+(for example SQL Server `ALLOW_PAGE_LOCKS` or `is_sparse`), object ids, table
+spaces, a dropped index type, NOT DEFERRABLE and the natural NULLS order. Keys
+that only differ in these details are not dropped and added again, and
+constraint indexes are not created separately.
+
+MySQL and MariaDB drivers report databases as catalogs. sqlapp models them as
+schemas, so for these targets `targetSchema` (or the connection's database) is
+checked against the catalogs, and existing tables are found in that database.
 
 In the GUI, reviews add a **Column defaults** tab (Open / Review / OK) and the
 summary counts open and converted defaults. After a direct transfer review, the
@@ -1005,6 +1090,9 @@ without retaining raw driver messages, values, URLs or exception causes.
 Known SQLStates distinguish unique/FK/NOT NULL/CHECK constraints, conversion,
 permissions, authentication, connection, database/schema selection, SQL/object
 resolution, unsupported operations, transaction failures and timeout/cancellation.
+MySQL/MariaDB vendor codes 3948, 4166 and 1148 are reported as
+`LOCAL_FILE_LOAD_DISABLED` (disabled `LOAD DATA LOCAL INFILE`) instead of a SQL
+error.
 Batch wrappers and chained SQL exceptions are searched with a bounded,
 cycle-safe traversal; a specific constraint code takes precedence over a generic
 constraint wrapper. Vendor codes remain available even when no SQLState is usable.
@@ -1128,6 +1216,70 @@ This mode uses transactional DELETE and INSERT. Existing
 transfer YAML and constructors remain valid. Java record patterns for
 `TransferJobConfiguration`, `Review` and `Outcome` must account for the added
 components.
+
+### Copy only the newer rows (INCREMENTAL)
+
+`targetPreparation: INCREMENTAL` copies again only a window of each table, for
+a target that is loaded repeatedly, such as the engine of a
+[migration pipeline](migration-models.md#one-job-runmigrationpipeline):
+
+```yaml
+targetPreparation: INCREMENTAL
+createForeignKeys: false
+incremental:
+  PUBLIC.ORDERS:   {cursor: UPDATED_AT, lookback: PT10M}
+  PUBLIC.CUSTOMER: {cursor: ID}
+  # PUBLIC.CODES has no entry: the whole table is its window
+```
+
+The cursor is a NOT NULL source column whose value grows whenever a row is
+inserted or updated, such as an update time, or an ascending key for rows
+that are only inserted. Review reads the largest cursor value of the target
+and subtracts the lookback; the window is every row at or above that bound.
+`lookback` is an ISO-8601 duration for a date or date-time cursor (`PT10M`,
+`P1D`; a date cursor rounds up to whole days) and a number for a numeric
+cursor; omitted means 0. The review lists each window.
+
+Execution works like [staged replacement](#replace-existing-rows-after-staging),
+limited to the windows: the window of the source is copied into a staging table
+and verified against the source; then one transaction deletes the window of
+the target, and the target rows whose key the stage holds (rows whose cursor
+rose into the window), inserts the stage, verifies the window of the target
+against the stage and commits. A failure leaves the target as it was, and the
+staging tables are retained as for `STAGED_REPLACE`; a
+[pipeline](migration-models.md#one-job-runmigrationpipeline) releases them
+before its next load. A table without an entry, or whose target is missing or
+empty, has the whole table as its window, which is then a full staged
+replacement. So:
+
+- Inserted and updated rows whose cursor reaches the window are copied.
+- Rows deleted from the source inside the window leave the target. Rows deleted
+  below the window, and updates that do not raise the cursor, stay in the
+  target. Use `STAGED_REPLACE` from time to time to replace everything.
+- Rows that commit later than the lookback behind the newest copied row are
+  missed. Choose a lookback longer than the longest source transaction.
+- The source is read for the window only, but without an index on the cursor
+  column the source database scans the whole table to find it, once for the
+  copy and once for its verification. Index the cursor column.
+
+The job requires `verify: true`, `JDBC_DIRECT`, a NOT NULL primary key on each
+table, a target that supports staged replacement, and no explicit
+`insertMethod`. With a `mappingFile`, `incremental` names the source table and
+cursor column; the bound is read from the mapped target table and column.
+The GUI job settings edit the cursor and lookback of each table under **Copy
+only newer rows**, and **Create foreign keys on created tables** sets
+`createForeignKeys`. On DuckDB the tables need to be without foreign keys,
+as for `STAGED_REPLACE`, so tables that the job creates should get none
+(`createForeignKeys: false`).
+
+To write such a job with proposed cursors, select **Incremental load** in the
+GUI's direct-job draft, or call `TransferJobDraftBuilder.saveIncremental`. It
+proposes, in this order, a NOT NULL date-time column named like an update time
+(`UPDATED_AT`, `UPD_DT`, `LAST_MODIFIED`, …) with lookback `PT10M`, one named
+like a creation time (`CREATED_AT`; updates are not seen), or a single-column
+integer primary key (inserts only). A table without a candidate gets no entry.
+The reasons are written as comments at the top of the job; review them
+before the first run.
 
 #### Compare retained staging with Gradle
 

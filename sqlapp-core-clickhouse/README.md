@@ -1,61 +1,61 @@
 # ClickHouse dialect
 
-`sqlapp-core-clickhouse` provides the ClickHouse **24.8 LTS baseline** for Java 25.
-Later server versions resolve to this baseline; their newer syntax is retained
-in native type expressions and complete CREATE definitions, rather than being
-advertised as tested capabilities. Older servers fail explicitly.
-
-The runtime dependency is `sqlapp-core` only. Applications supply the ClickHouse
+`sqlapp-core-clickhouse` targets ClickHouse **24.8 LTS and later**, Java 25.
+Older servers fail explicitly. Later versions resolve to the 24.8 implementation.
+The runtime dependency is `sqlapp-core` only; applications supply the ClickHouse
 JDBC driver (`com.clickhouse.jdbc.ClickHouseDriver`). The Gradle plugin and Swing
-application include this dialect, but do not bundle its JDBC driver.
+application include this dialect, without bundling that driver.
 
-## Read a database
+## Read and recreate a database
 
 ```java
 ClickHouse dialect = (ClickHouse) DialectResolver.getInstance().getDialect(connection);
 Schema schema = dialect.readSchema(connection, "analytics");
-// A null database resolves SELECT currentDatabase(). No database is switched.
+List<SqlOperation> ddl = dialect.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE);
 ```
 
-A ClickHouse database maps to a sqlapp `Schema`. `CatalogReader` exposes one
-synthetic `ClickHouse` catalog for the shared reader tree; this is not a SQL
-namespace and is never included in qualified names. System databases and
-session temporary tables are excluded.
+A database maps to a sqlapp `Schema`. A null database resolves `currentDatabase()`
+without switching the connection. The synthetic `ClickHouse` Catalog is only a
+shared-model container, never part of SQL names. Schema/Catalog CREATE includes
+child objects. System databases, session temporary tables, EPHEMERAL inputs and
+materialized-view internal storage tables are omitted from supplemental metadata.
+SQL UDFs are global and appear once in the `default` Schema.
 
-Database, table, view, materialized view, column and SQL UDF metadata use
-set-based `system.*` queries. Reading more tables does not add a query per table
-or column. SQL UDFs have a global namespace and are exposed once under the
-`default` Schema. Executable UDF server configuration, privileges, dictionaries
-and detached objects are outside this reader's scope.
+Readers use set-based catalog queries. Additional tables do not cause additional
+queries per table, column, index or projection. Table, view, materialized-view and
+SQL UDF `definition` fields retain complete executable CREATE SQL. Embedded TTL,
+engine arguments, codecs, projections and newer clauses remain authoritative.
+CREATE replays that definition. Renaming or retargeting an object therefore also
+requires updating its definition. Server-redacted secrets must be supplied
+separately. Executable UDF configuration, privileges, dictionaries and detached
+objects are outside the reader's scope.
 
-Tables, views, materialized views and SQL UDFs retain complete executable
-`definition` SQL. Engine arguments, sorting and partition expressions, TTLs,
-skipping indexes, projections, codecs and refresh clauses embedded in that DDL
-remain authoritative. Columns and table physical properties are supplemental.
-EPHEMERAL inputs and materialized-view internal storage tables are omitted from
-the supplemental table/column lists; the owning object's full definition keeps
-them. EPHEMERAL values are not selectable and are not copied as stored data.
-MergeTree primary keys are saved as `clickhouse.primary_key` specifics, never
-as relational uniqueness constraints.
+Projections are extracted from complete table DDL, including on 24.8 without
+`system.projections`. Schema IDs use escaped `table/name` components (`~0` for
+`~`, `~1` for `/`); `clickhouse.name` holds the physical name. Identical projection
+names on different tables remain distinct. MergeTree primary keys are physical
+`clickhouse.primary_key` specifics, never relational uniqueness constraints.
 
-CREATE replays a saved definition exactly. Renaming an object or targeting a
-different database requires updating its native definition too. To build a new
-table from modeled columns, clear the saved definition deliberately. Stored DDL
-is executable SQL; review it before executing it. Server-redacted engine secrets
-cannot be reconstructed from metadata and must be supplied separately.
-
-## Create a table
+## Create modeled objects
 
 ```java
 Table table = new Table("events").setSchemaName("analytics");
 table.setDialect(dialect);
 table.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNullable(false));
-table.getColumns().add(new Column("message").setDataType(DataType.VARCHAR));
+Column attributes = new Column("attributes");
+dialect.setDbType("Map(String, Array(Nullable(UInt64)))", null, null, attributes);
+table.getColumns().add(attributes);
 List<SqlOperation> ddl = dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE);
 ```
 
-The common path emits `ENGINE = MergeTree ORDER BY tuple()`. It does not infer
-uniqueness or deduplication. Optional `Table.specifics` configure physical design:
+The default is `ENGINE = MergeTree ORDER BY tuple()`. It infers no uniqueness or
+deduplication. Set the dialect before assigning native types. Native type case,
+Tuple field names, Enum labels, wrappers, precision and time zones survive XML
+and cloning when product/version metadata identifies the enclosing Schema.
+To regenerate a previously read table from columns, deliberately clear its
+`definition` and retain all required native clauses in modeled properties.
+
+Optional table specifics contain native SQL fragments:
 
 | Key | Meaning |
 |---|---|
@@ -67,102 +67,156 @@ uniqueness or deduplication. Optional `Table.specifics` configure physical desig
 | `clickhouse.ttl` | TTL expression |
 | `clickhouse.settings` | Engine settings SQL |
 
-These values are native SQL fragments, not quoted identifiers. For complex
-vendor DDL, supply the entire `definition`. Native column types should be set
-with the dialect before attachment, so shared scalar-name normalization cannot
-change case-sensitive field names:
+Skipping indexes support inline CREATE and independent CREATE/DROP. Use
+`Index.statement` for the expression, `clickhouse.type` for the index type and
+optional positive `clickhouse.granularity` (default 1). Projection CREATE/DROP uses
+the associated table and SELECT `statement`, or a complete `definition`.
+Existing data parts are not automatically MATERIALIZEd after index changes.
 
-```java
-Column value = new Column("attributes");
-dialect.setDbType("Map(String, Array(Nullable(UInt64)))", null, null, value);
-table.getColumns().add(value);
-```
+## SQL operations and value transfer
 
-Native type expressions, Nullable and LowCardinality wrappers, Enum values,
-Tuple field names, Decimal precision/scale and time zones survive Schema XML
-round trips when the enclosing Schema contains its product/version metadata.
-`String` and `FixedString` read as `VARBINARY`/`byte[]`, preserving arbitrary
-bytes and fixed-width padding. Authored `VARCHAR` columns still generate
-ClickHouse `String`. Wide integers, temporal values and collections retain
-their native JDBC representation instead of passing through narrowing row
-converters. Actual driver support remains necessary for newer or specialized
-types; retaining a type's DDL does not promise its values can be transferred.
+Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
+temporary tables, SELECT including LIMIT/OFFSET, INSERT, scalar INSERT_ROWS,
+view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.
+ALTER differences handle column ADD/DROP/RENAME/MODIFY/order, default/formula
+removal, CHECK constraints, skipping-index DROP/ADD, comments and table renaming.
+Unknown physical changes, codec/generation-kind changes and changes to complete
+DDL fail explicitly. DDL and multi-operation ALTER are not transactional.
 
-## SQL operations and data transfer
+UPDATE/DELETE emit MergeTree mutations with `mutations_sync = 2`. The caller must
+supply logical key predicates; physical sorting keys do not imply uniqueness.
+Updating known sorting/partition columns fails. These operations do not provide
+transactional rollback or relational affected-row guarantees.
 
-Supported factories include database CREATE/DROP, table CREATE/DROP/TRUNCATE,
-Memory temporary tables, SELECT (including LIMIT/OFFSET application paging),
-INSERT/INSERT_ROWS, SQL function CREATE/DROP, view CREATE/DROP, complete
-materialized-view CREATE, table/column comments and ordinary OPTIMIZE.
+`BulkInsertResolver` discovers the JDBC batch provider. It excludes
+ALIAS/MATERIALIZED columns, honors batch size/timeouts and propagates failures.
+It requires auto-commit and rejects unsupported bulk options; earlier batches
+may remain committed after failure. The generic JDBC_BATCH path is also supported.
 
-Table differences support column ADD/DROP/RENAME/MODIFY and ordering, explicit
-default/formula removal, CHECK constraints, comments and table renaming. Unknown
-physical changes, generation-kind/codec changes and changes to complete DDL
-fail instead of being silently omitted. ALTER operations are not transactional;
-the caller must inspect the complete plan and handle partial execution.
+Use the dialect's JDBC read projection (`Options.jdbcRead`; automatically enabled
+by `JdbcDynamicRowIteratorHandler`) and configure manually created `JdbcHandler`
+instances with `setDialect(dialect)`. String/FixedString columns use hexadecimal
+transport and map to VARBINARY/byte[] to preserve invalid UTF-8 and padding.
+Exact integer/Decimal parameters are text cast to their declared types;
+timestamps use UTC instants and retain DateTime64 nanoseconds across JVM zones.
+Authored VARCHAR still generates native String.
 
-`BulkInsertResolver` discovers a ClickHouse JDBC batch provider. It excludes
-ALIAS/MATERIALIZED columns, binds native values, honors batch size/timeouts and
-propagates batch failures. It requires auto-commit and rejects transactional or
-unsupported vendor bulk options. Earlier batches may remain committed after a
-later failure. This provider does not use a separate native streaming client.
+Complex OTHER values, including Array/Tuple/Map, Variant/Dynamic tags and aggregate
+states, use a native-type-tagged single-value RowBinary envelope. The portable
+text form starts with `sqlapp-clickhouse-rowbinary-v1:`. Binding validates the
+native type before using a server-side RowBinary reader. Arbitrary byte[] without
+that header are rejected. Raw Java collection values require the runtime JDBC
+0.9.8 public RowBinary writer API. The dialect has no compile dependency on it.
+Type changes require an explicit conversion. Aggregate-state compatibility across
+arbitrary server versions is not guaranteed by a matching type name.
 
-SQL literals support exact integers, decimals, binary strings, UUID, dates,
-timestamps, Array, Tuple and Map values. AggregateFunction states and ambiguous
-Dynamic/Variant values require a separately typed transport and fail literal
-generation explicitly. Compound binary-string values are subject to the JDBC
-driver's native representation.
+INSERT uses SELECT for native complex values to preserve type tags. Multi-row
+VALUES inference can change Variant tags, so INSERT_ROWS with writable OTHER
+columns fails with guidance to use INSERT or BulkInsertResolver. SQL literals
+support exact numbers, binary strings, UUID, temporal values, Array/Tuple/Map and
+typed native envelopes; untyped ambiguous Variant/Dynamic/aggregate literals fail.
 
-Differences from the DuckDB module are explicit:
+Differences from DuckDB are deliberate:
 
 - No relational PRIMARY KEY/UNIQUE/FOREIGN KEY, identity or sequence emulation.
-  Use native physical-design specifics for MergeTree keys.
-- No automatic UPDATE/DELETE/MERGE, bulk UPSERT, atomic SCD2 snapshot or migration
-  model executor. ReplacingMergeTree and asynchronous mutations do not provide
-  equivalent immediate transactional semantics. These operations require an
-  explicit ClickHouse-specific design.
-- No DDL rollback or repeatable-read snapshot guarantee. No automatic FINAL,
-  DEDUPLICATE, cluster DDL or server setting changes.
-- Skipping indexes and projections are retained in full DDL; independent modeled
-  index/projection generation is not implemented.
+- No general bulk MERGE/UPSERT or atomic SCD2 snapshot. Incremental models support
+  logical-key upserts by staged table replacement. Model execution publishes
+  independently; ReplacingMergeTree does not supply immediate transactional semantics.
+- No DDL rollback, repeatable-read snapshot, automatic FINAL/DEDUPLICATE, cluster
+  DDL or application server-setting changes.
 
-The shared public API adds only the backward-compatible
-`Dialect.normalizeDataTypeName(String)` hook. Its default preserves historical
-normalization; ClickHouse overrides it to keep native names intact. Existing
-configuration and XML formats are unchanged.
+Shared API additions are backward-compatible `Dialect.normalizeDataTypeName`
+and default-false `JdbcTypeHandler.supportsOtherJdbcBinding` hooks. The parent
+Dialect takes precedence when an object is attached; detached clones retain their
+own Dialect. Existing configuration and Schema XML formats remain unchanged.
+
+## Migration models
+
+The common `executeMigrationModels` task/command discovers the ClickHouse model
+executor through SPI. The runtime module still depends only on core. Its opt-in
+integration tests additionally depend on command to exercise the actual YAML path,
+and on HSQLDB to verify publication into a different engine.
+
+VIEW, TABLE and INCREMENTAL models support shared dependency planning, parameters, inline
+fixture unit tests, data tests, declared output types/logical keys and modified
+model selection. Atomic databases and auto-commit are required. Each model is
+built under a random stage name, validated and published independently using
+EXCHANGE (existing target) or RENAME (new target). Complete SELECT results are
+staged once. Declared types reject lossy casts, overflow, excess length, NULL and
+duplicate logical keys before replacing an existing output. Model keys are not
+native uniqueness constraints. Missing named databases are created as Atomic.
+Declared character columns require valid UTF-8; binary columns retain arbitrary bytes.
+The generated target mapping decodes declared character columns as UTF-8 when
+copying to another engine. Nontransactional ClickHouse sources are read without
+an outer transaction; cross-query snapshot consistency is not promised.
+
+Incremental models stage a validated delta, retain old rows whose keys are absent
+from it, add the delta and publish the complete replacement atomically with its
+lineage comment. Composite keys and retrying the same delta are supported. The
+old rows and schema are checked too; a missing/changed lineage requires fullRefresh
+before any selected publication. Empty deltas retain old rows; fullRefresh can
+publish an empty table. Native structure copying preserves indexes, projections
+and physical design during incremental runs. This rewrites the complete table,
+requiring full-table storage/I/O rather than providing an in-place mutation.
+Specialized MergeTree engines are rejected. TABLE/fullRefresh recreate complete
+output schemas from the model and do not retain manually added physical design.
+Typed parameter encoding is shared by materialization and model unit tests,
+preserving Decimal/256-bit integer precision, floating types and binary bytes.
+
+There is no run-wide transaction, rollback or shared source snapshot. Earlier
+publications survive a later failure. Command errors and results state this;
+SUCCESS models remain published, failed/skipped models are reported separately.
+Data tests run after building, so failure leaves published outputs in place.
+Successful state and target-mapping artifacts are not advanced on failure. Retry
+rebuilds selected outputs rather than resuming within a query. Keep state scoped
+to the same engine/database and coordinate concurrent writers/runs externally.
+DDL/network uncertainty can require inspection; cleanup failures are propagated.
+
+Direct file sources, TABLE/VIEW kind changes and the full
+transactional migration pipeline remain unsupported and fail before publication.
+The executor API adds default transaction/preflight/parameter hooks; existing executors keep
+their transactional behavior. Runner results add a transaction-mode component,
+preserving the existing three-argument constructor. YAML and state formats are
+unchanged. See [the common guide](../docs/gradle-plugin/migration-models.md).
 
 ## Verification
 
-Regular tests require no server and no ClickHouse driver:
+Regular tests require neither server nor ClickHouse JDBC driver:
 
 ```text
 gradlew :sqlapp-core-clickhouse:test
 ```
 
-They cover resolution/version rejection, native type preservation, quoting,
-DDL/XML round trips, ALTER safety, literals, catalog fixtures/query counts,
-batch binding and failure propagation. These tests do not establish real-server
-or multi-version JDBC compatibility.
-
-External tests are separate from `test` and `check`. After explicitly authorizing
-a disposable test server, set `SQLAPP_CLICKHOUSE_TEST_URL`, optionally
-`SQLAPP_CLICKHOUSE_TEST_USER` and `SQLAPP_CLICKHOUSE_TEST_PASSWORD`, then run:
+External tests are separate from `test`/`check`. After explicitly authorizing a
+disposable server and test-database creation/deletion, set
+`SQLAPP_CLICKHOUSE_TEST_URL`, optionally `SQLAPP_CLICKHOUSE_TEST_USER` and
+`SQLAPP_CLICKHOUSE_TEST_PASSWORD`, and run:
 
 ```text
 gradlew :sqlapp-core-clickhouse:integrationTest -PclickhouseAllowDdl=true
 ```
 
-The task supplies ClickHouse JDBC 0.9.8 only on its test runtime classpath. It
-creates a randomly named `sqlapp_test_*` database, tests metadata/XML/recreation
-and native batch values, then drops that database. It must not target production.
-`integrationTestClasses` compiles this test without connecting to a server.
+The task supplies JDBC 0.9.8 only on its test runtime classpath. It creates and
+drops random `sqlapp_test_*` databases. Never target production. Optional
+`SQLAPP_CLICKHOUSE_TARGET_TEST_URL` enables cross-server native-value transfer.
+`integrationTestClasses` only compiles tests. Experimental Variant/Dynamic settings
+are confined to test connections; the dialect does not enable them for applications.
 
-The initial implementation has been verified with DB-free tests only. The
-external test and a server/driver compatibility matrix remain unexecuted.
+Verified servers: **24.8.14.39** and **25.8.33.6**, using JDBC **0.9.8**. Tests cover
+metadata/XML/DDL recreation, bounded metadata query counts, physical design and
+ALTER, synchronous mutations, streaming and portable-text transfers, generic and
+native batch paths, invalid UTF-8, large numeric boundaries, nanoseconds, native
+tags and sum aggregate states. Cross-version transfer was tested in both directions.
+Model tests also cover TABLE/VIEW replacement, incremental composite-key updates,
+lineage/full refresh, retained physical design, fixtures, exact typed parameters,
+partial failures and declared text/decimal publication into embedded HSQLDB.
+Retaining other newer type expressions does not claim those values were tested.
 
 ## References
 
+- [Atomic EXCHANGE of tables and views](https://clickhouse.com/docs/sql-reference/statements/exchange)
+
 - [ClickHouse system.tables](https://clickhouse.com/docs/operations/system-tables/tables)
 - [ClickHouse system.columns](https://clickhouse.com/docs/operations/system-tables/columns)
-- [ClickHouse JDBC driver and transaction limitations](https://clickhouse.com/docs/integrations/language-clients/java/jdbc)
-- [24.8 system catalog implementation](https://github.com/ClickHouse/ClickHouse/tree/v24.8.14.39-lts/src/Storages/System)
+- [ClickHouse JDBC driver](https://clickhouse.com/docs/integrations/language-clients/java/jdbc)
+- [24.8 catalog implementation](https://github.com/ClickHouse/ClickHouse/tree/v24.8.14.39-lts/src/Storages/System)

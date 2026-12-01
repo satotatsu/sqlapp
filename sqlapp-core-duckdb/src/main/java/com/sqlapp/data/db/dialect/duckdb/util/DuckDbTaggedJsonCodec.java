@@ -28,13 +28,39 @@ final class DuckDbTaggedJsonCodec {
 				+ " AS JSON))) AS _sqlapp_tagged(v))";
 	}
 
-	private static Node parse(String sql) {
+	static com.sqlapp.data.schemas.TypeStructure structure(String sql) {
+		return structure(parse(sql), 0);
+	}
+
+	private static com.sqlapp.data.schemas.TypeStructure structure(Node node, int depth) {
+		if (depth > 128) throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
+		var fields = node.fields();
+		return switch (node.kind()) {
+			case "LIST" -> {
+				String size = node.sql().substring(node.sql().lastIndexOf('[') + 1, node.sql().length() - 1).strip();
+				var element = structure(fields.getFirst().type(), depth + 1);
+				yield size.isEmpty() ? com.sqlapp.data.schemas.TypeStructure.list(element)
+						: com.sqlapp.data.schemas.TypeStructure.array(element, Integer.parseInt(size));
+			}
+			case "MAP" -> com.sqlapp.data.schemas.TypeStructure.map(structure(fields.get(0).type(), depth + 1), structure(fields.get(1).type(), depth + 1));
+			case "STRUCT", "UNION" -> {
+				var members = fields.stream().map(f -> new com.sqlapp.data.schemas.TypeStructure.Field(f.name(), structure(f.type(), depth + 1))).toList();
+				yield node.kind().equals("STRUCT") ? com.sqlapp.data.schemas.TypeStructure.struct(members) : com.sqlapp.data.schemas.TypeStructure.union(members);
+			}
+			default -> com.sqlapp.data.schemas.TypeStructure.scalar(node.sql());
+		};
+	}
+
+	private static Node parse(String sql) { return parse(sql, 0); }
+
+	private static Node parse(String sql, int depth) {
+		if (depth > 128) throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
 		final String type = sql.strip();
 		if (type.endsWith("]")) {
 			final int open = type.lastIndexOf('[');
 			if (open < 0)
 				throw new IllegalArgumentException("Invalid DuckDB array type: " + type);
-			return new Node(type, "LIST", List.of(new Field("", parse(type.substring(0, open)))));
+			return new Node(type, "LIST", List.of(new Field("", parse(type.substring(0, open), depth + 1))));
 		}
 		final int open = type.indexOf('(');
 		final String kind = (open < 0 ? type : type.substring(0, open)).strip().toUpperCase(Locale.ROOT);
@@ -42,11 +68,12 @@ final class DuckDbTaggedJsonCodec {
 			return new Node(type, kind, List.of());
 		if (!type.endsWith(")"))
 			throw new IllegalArgumentException("Invalid DuckDB nested type: " + type);
-		final var parts = DuckDbDdlParser.splitTopLevel(type.substring(open + 1, type.length() - 1));
+		final String members = type.substring(open + 1, type.length() - 1);
+		final var parts = members.isBlank() ? List.<String>of() : DuckDbDdlParser.splitTopLevel(members);
 		final List<Field> fields = new ArrayList<>();
 		for (String part : parts) {
 			if (kind.equals("MAP")) {
-				fields.add(new Field("", parse(part)));
+				fields.add(new Field("", parse(part, depth + 1)));
 				continue;
 			}
 			int end = 0;
@@ -72,7 +99,7 @@ final class DuckDbTaggedJsonCodec {
 			}
 			if (end >= part.length())
 				throw new IllegalArgumentException("Missing nested member type: " + part);
-			fields.add(new Field(name, parse(part.substring(end))));
+			fields.add(new Field(name, parse(part.substring(end), depth + 1)));
 		}
 		if (kind.equals("MAP") && fields.size() != 2)
 			throw new IllegalArgumentException("Invalid DuckDB MAP type: " + type);

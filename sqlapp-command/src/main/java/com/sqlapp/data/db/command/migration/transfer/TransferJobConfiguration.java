@@ -16,7 +16,60 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		String generatedKeyColumn, com.sqlapp.jdbc.bulk.BulkInsertMethod insertMethod,
 		TargetPreparation targetPreparation, GeneratedKeyCounterMode generatedKeyCounters,
 		DefaultConversion defaultConversion,
-		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Boolean createForeignKeys) {
+		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Boolean createForeignKeys,
+		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY) java.util.Map<String, Incremental> incremental) {
+
+	/**
+	 * How an {@link TargetPreparation#INCREMENTAL} job finds the rows to copy again
+	 * for one table.
+	 *
+	 * @param cursor   NOT NULL source column that only grows when a row is inserted
+	 *                 or updated, such as an update time or an ascending key
+	 * @param lookback how far below the largest cursor value of the target the
+	 *                 window starts: an ISO-8601 duration such as {@code PT10M} for
+	 *                 a date-time cursor, a non-negative number for a numeric
+	 *                 cursor; omitted means 0
+	 */
+	public record Incremental(String cursor, String lookback) {
+		public Incremental {
+			if (cursor == null || cursor.isBlank())
+				throw new IllegalArgumentException("An incremental table needs a cursor column.");
+			if (lookback != null && lookback.isBlank())
+				lookback = null;
+			if (lookback != null)
+				try {
+					if (lookback.startsWith("P") || lookback.startsWith("p")) {
+						if (java.time.Duration.parse(lookback).isNegative())
+							throw new IllegalArgumentException();
+					} else if (new java.math.BigDecimal(lookback).signum() < 0)
+						throw new IllegalArgumentException();
+				} catch (RuntimeException e) {
+					throw new IllegalArgumentException("lookback must be a non-negative ISO-8601 duration, such as"
+							+ " PT10M, or a non-negative number: " + lookback);
+				}
+		}
+	}
+
+	/** Retains the constructor without {@code incremental}. */
+	public TransferJobConfiguration(int formatVersion, String source, String target, List<String> tables,
+			SchemaMode schemaMode, String sourceSchema, String targetSchema, String mappingFile, Integer chunkSize,
+			Boolean verify, DataMode dataMode, FileTransfer files, CompatibilityPolicy compatibilityPolicy,
+			Boolean allowDestructiveSchemaChanges, String generatedKeyColumn,
+			com.sqlapp.jdbc.bulk.BulkInsertMethod insertMethod, TargetPreparation targetPreparation,
+			GeneratedKeyCounterMode generatedKeyCounters, DefaultConversion defaultConversion,
+			Boolean createForeignKeys) {
+		this(formatVersion, source, target, tables, schemaMode, sourceSchema, targetSchema, mappingFile, chunkSize,
+				verify, dataMode, files, compatibilityPolicy, allowDestructiveSchemaChanges, generatedKeyColumn,
+				insertMethod, targetPreparation, generatedKeyCounters, defaultConversion, createForeignKeys, null);
+	}
+
+	/**
+	 * The cursor settings of a selected table, or null when the whole table is the
+	 * window.
+	 */
+	public Incremental incrementalFor(final String table) {
+		return incremental == null ? null : incremental.get(table);
+	}
 
 	/**
 	 * Retains the constructor without {@code createForeignKeys}: created tables get
@@ -217,7 +270,7 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		return new TransferJobConfiguration(formatVersion, source, target, tables, schemaMode, sourceSchema,
 				targetSchema, mappingFile, chunkSize, verify, dataMode, files, compatibilityPolicy,
 				allowDestructiveSchemaChanges, generatedKeyColumn, insertMethod, targetPreparation,
-				generatedKeyCounters, defaultConversion, createForeignKeys);
+				generatedKeyCounters, defaultConversion, createForeignKeys, incremental);
 	}
 
 	/**
@@ -243,7 +296,16 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 	}
 
 	public enum TargetPreparation {
-		REQUIRE_EMPTY, STAGED_REPLACE
+		REQUIRE_EMPTY, STAGED_REPLACE,
+		/**
+		 * Copies again only a window of each table: the rows whose cursor is at or
+		 * above the largest cursor value of the target minus the lookback, or the whole
+		 * table when it has no cursor or the target is empty. The window of the target
+		 * is deleted and refilled from the source by key, then verified against the
+		 * same window of the source. Rows deleted from the source below the window stay
+		 * in the target.
+		 */
+		INCREMENTAL
 	}
 
 	/**
@@ -497,6 +559,23 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		if (dataMode == DataMode.JDBC_DIRECT && files != null)
 			throw new IllegalArgumentException(
 					"files settings require FILE dataMode; they cannot be ignored in JDBC_DIRECT mode.");
+		if (incremental != null && !incremental.isEmpty()) {
+			if (targetPreparation != TargetPreparation.INCREMENTAL)
+				throw new IllegalArgumentException("incremental settings require targetPreparation: INCREMENTAL.");
+			for (var entry : incremental.entrySet()) {
+				if (!tables.contains(entry.getKey()))
+					throw new IllegalArgumentException(
+							"incremental names a table that is not selected: " + entry.getKey());
+				if (entry.getValue() == null)
+					throw new IllegalArgumentException("incremental table needs a cursor: " + entry.getKey());
+			}
+			incremental = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(incremental));
+		}
+		if (targetPreparation == TargetPreparation.INCREMENTAL
+				&& (dataMode != DataMode.JDBC_DIRECT || !Boolean.TRUE.equals(verify)
+						|| insertMethod != null && insertMethod != com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO))
+			throw new IllegalArgumentException("targetPreparation: INCREMENTAL requires a verified JDBC_DIRECT job"
+					+ " without an explicit insertMethod.");
 		if (Boolean.FALSE.equals(createForeignKeys) && (dataMode != DataMode.JDBC_DIRECT
 				|| schemaMode == SchemaMode.REQUIRE_EXISTING || schemaMode == SchemaMode.APPLY_DIFFERENCES))
 			throw new IllegalArgumentException(

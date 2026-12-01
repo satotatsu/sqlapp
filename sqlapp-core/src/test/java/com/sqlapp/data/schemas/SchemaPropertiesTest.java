@@ -111,6 +111,21 @@ public class SchemaPropertiesTest {
 			if (bool) {
 				assertTrue(prop.getLabel().equalsIgnoreCase((String) prop.getValue(obj)), getMessage(obj, prop));
 			}
+		} else if (prop == SchemaProperties.STORAGE_MANAGEMENT) {
+			prop.setValue(obj, null);
+			assertEquals(null, prop.getValue(obj), getMessage(obj, prop));
+			for (String management : new String[] { "MANAGED", "EXTERNAL" }) {
+				assertTrue(prop.setValue(obj, management));
+				assertEquals(management, prop.getValue(obj), getMessage(obj, prop));
+			}
+		} else if (prop == SchemaProperties.TYPE_STRUCTURE) {
+			TypeStructure type = TypeStructure.list(TypeStructure.scalar("INTEGER"));
+			assertTrue(prop.setValue(obj, type));
+			assertEquals(type, prop.getValue(obj), getMessage(obj, prop));
+			prop.setValue(obj, type.toString());
+			assertEquals(type, prop.getValue(obj), getMessage(obj, prop));
+			prop.setValue(obj, null);
+			assertEquals(null, prop.getValue(obj), getMessage(obj, prop));
 		} else if (String.class.equals(prop.getValueClass())) {
 			final boolean bool = prop.setValue(obj, prop.getLabel());
 			if (bool) {

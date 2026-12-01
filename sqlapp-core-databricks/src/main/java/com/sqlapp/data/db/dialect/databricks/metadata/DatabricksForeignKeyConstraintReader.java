@@ -58,7 +58,7 @@ public class DatabricksForeignKeyConstraintReader extends ForeignKeyConstraintRe
 					constraint.setCatalogName(catalogName);
 					constraint.setSchemaName(schemaName);
 					constraint.setTableName(tableName);
-					constraint.getSpecifics().put("databricks.enforced", "false");
+					constraint.setEnforced(false);
 					pairs = new FlexList<ColumnPair>();
 					constraints.put(catalogName, schemaName, name, constraint);
 					columns.put(catalogName, schemaName, name, pairs);

@@ -14,6 +14,8 @@
  | `NATIVE` | 登録されたデータベースプロバイダーが必要です。利用可能なものがない場合は失敗します。 | 
  | `JDBC_BATCH` | `PreparedStatement.addBatch()` / `executeBatch()` を共有 SQL ファクトリーおよびパラメーター バインダーとともに使用します。 | 
 
+MySQLとMariaDBのプロバイダーは `LOAD DATA LOCAL INFILE` を使用します。サーバーの `local_infile`（MySQL 8.0以降は既定でOFF）と、ドライバーでのローカルファイルの許可（MySQL Connector/Jでは `allowLoadLocalInfile=true`、MariaDB Connector/Jでは `allowLocalInfile=true`）が必要です。`AUTO` では `LOAD DATA` が拒否されると（MySQL 3948、MariaDB 4166/1148）、行を送信する前にJDBCバッチで再試行し、その接続の以後のチャンクも直接JDBCバッチを使います。`NATIVE` では、両方の設定を示す診断 `LOCAL_FILE_LOAD_DISABLED` でコピーが失敗します。
+
 `insertMethod: JDBC_BATCH` を GUI および `transferDatabase` で使用される同じジョブに追加します。 PostgreSQL のデータベース プロバイダーは COPY FROM STDIN をストリームします。 `JDBC_BATCH` はポータブルな代替を明示的に選択します。選択内容は、レビュー済みの計画のフィンガープリントの一部です。それを変更するには、新たなレビューが必要です。チャンクのコミット、検証、NULL 値、および ID の保存は、既存のセマンティクスを保持します。このオプションでは、ターゲット行の削除やマージはできません。 Schema のみのジョブは、データがコピーされないため、このオプションを拒否します。
 
 GUI **ジョブ設定→挿入方法（詳細）** はこのフィールドを編集します。ファイル パッケージ ジョブはそれを **オプションのインポート設定** の下に保持します。エクスポートはターゲット接続を開かずにそれをキャプチャし、インポートはキャプチャされた選択を適用します。
@@ -63,7 +65,7 @@ schemaMode: CREATE_MISSING
 
 以下に示す同じ `transferDatabase` タスク、ランタイム接続、レビュー専用のデフォルト、明示的な実行フラグ、および構成ピンを使用します。 GUI は、**JDBC 直接転送 → 新しいジョブ… → Schema のみ** を使用してこのジョブを作成するか、**ジョブ設定… → Schemaのみ** を使用して既存のジョブを変更します。 GUI と Gradle は、同じサービス、Schema モデル、ターゲットDialect CREATE ファクトリー、警告ポリシー、および DDL の進行/監査処理を共有します。実行を確認する前に、**Schema SQL** タブと **警告** タブを確認してください。データ ジョブ YAML またはコピー プランナーは生成されません。
 
-このモードは、存在しない選択されたテーブル、制約、およびインデックスを既存のターゲット スキーマに作成します。主キーのないテーブルをサポートし、行データ INSERT の読み取り、行の検証、生成されたキー カウンターの同期は行いません。空でないテーブルや構造的に異なるテーブルなど、既存のターゲット テーブルは警告とともにスキップされます。それらは比較、変更、クリアされません。同じソース スキーマから参照される親テーブルを含めます。ビュー、独立したシーケンス、ルーチン、トリガー、およびその他のスキーマ レベルのオブジェクトはこのモードの範囲外であり、互換性の警告として報告されます。したがって、`compatibilityPolicy: ERROR` もそのスコープ警告を拒否します。 `WARN` を使用すると、生成された DDL を試してベンダーの違いを修正できます。実際の SQL に障害が発生すると、実行が停止し、完了した不確実な DDL の進行状況が保持されます。自動クリーンアップや再試行はありません。
+このモードは、既存の移行先スキーマに、選択した未作成のテーブル、制約、インデックスを作成します。主キーのないテーブルにも対応し、行データの読み取り、INSERT、行の検証、生成キーカウンターの同期は行いません。既存の移行先テーブルは、行が存在する場合や構造が異なる場合も警告付きでスキップし、比較・変更・消去はしません。同じ移行元スキーマ内の参照先親テーブルも含めてください。ビュー、独立したシーケンス（列のDEFAULTが使うものを除く。後述）、ルーチン、トリガーなどのスキーマレベルのオブジェクトは対象外で、互換性の警告を出します。そのため `compatibilityPolicy: ERROR` はこの対象範囲の警告も拒否します。`WARN` は生成DDLを試し、ベンダー差分を修正することを許可します。実際のSQLエラーは実行を停止し、完了済みと状態不明のDDLの進捗を保持します。自動クリーンアップや再試行はありません。
 
 Schema のみで、Schema バイト、ジョブ バイト、および DDL プランをキャプチャしたフィンガープリントを確認します。キャプチャされた成果物を編集したり、計画された欠落テーブル セットを変更するには、別のレビューが必要です。データベースを同時に変更すると、依然として SQL エラーが発生する可能性があります。レビューはロックではありません。このモードでは、`Prepared.dataJob` およびコピー/検証結果は null で、完了したデータ タスク/コミットされた行の進行状況は空です。 Java コンシューマーは、行コピーの完了を推測するのではなく、保存された `dataMode` および DDL の進行状況を検査する必要があります。既存のコンストラクター、既定の JDBC 動作、フォーマット バージョン 1 は引き続き使用できます。 `SCHEMA_ONLY` は追加の列挙値です。古いバージョンでは、それを使用してジョブを消費できません。モジュールの依存関係は追加されませんでした。
 
@@ -75,6 +77,17 @@ Schema のみで、Schema バイト、ジョブ バイト、および DDL プラ
 
 生成されるUUIDの既定値は、生成方式と、移行先の列に保存する表現形式（ネイティブUUID、36文字のテキスト、32桁の16進数、16バイト）に基づいて変換します。例えば、SQL Serverの`uniqueidentifier`に設定された`newid()`は、PostgreSQL 13以降では`gen_random_uuid()`に変換されます。MySQL 8.0.13以降では`(uuid_to_bin(uuid()))`になり、共通のUUID型は`BINARY(16)`で保存されます。MySQLの`UUID()`が生成するのはランダムUUIDではなくバージョン1のUUIDなので、この変換は`UUID_VERSION`の差分として報告されます。大文字・小文字とテキスト形式の変更は、それぞれ`UUID_TEXT_CASE`と`UUID_TEXT_FORMAT`で報告されます。生成関数を内蔵していない製品やバージョン（PostgreSQL 13より前、MySQL 8.0.13より前）では、DEFAULTを未解決のままにします。
 
+関数と演算子を組み合わせたDEFAULTは、各部分を変換します。
+
+- リテラル、`NULL`、括弧、PostgreSQLの文字列・数値の `::` キャスト。
+- 数値の算術演算（`+ - * /`、`%`、`MOD`）。
+- 文字列連結：`||`、SQL Serverの文字列同士の `+`、`CONCAT()`。
+- 現在のユーザー（`suser_sname()`、`CURRENT_USER`、`USER`、`user()` など）。SQL Serverでは `SUSER_SNAME()`、Oracleでは `USER`、MySQLとMariaDBでは `CURRENT_USER()`、その他では `CURRENT_USER` に変換します。
+- 各製品にある関数は必要に応じて名前を変更します。`UPPER`、`LOWER`、`TRIM`、`LTRIM`、`RTRIM`、`REPLACE`、`SUBSTRING`/`SUBSTR`、`LEN`/`LENGTH`/`CHAR_LENGTH`、`COALESCE`（引数2つの `ISNULL`、`IFNULL`、`NVL` からも変換）、`ABS`、`FLOOR`、`CEILING`/`CEIL`、`ROUND`。
+- `functions` マッピングによる呼び出しの名前変更は、式のどの位置でも適用します。
+- 現在の日付・時刻は列全体のDEFAULTと同じ方法で変換し、それに対する日付演算も変換します。対象は `DATEADD(unit, n, ...)`、`INTERVAL` の `+`/`-`（PostgreSQLの `'30 days'::interval`、MySQLの `INTERVAL 30 DAY`、Oracleの `INTERVAL '30' DAY`）、MySQLの `DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`、Oracleの `ADD_MONTHS`、および移行元で日数を意味する場合の整数日数の `+`/`-`（SQL Server、PostgreSQLの日付、Oracle）です。単位は年、四半期、月、週、日、時、分、秒で、量はリテラルに限ります。移行先ではSQL Serverに `DATEADD`、それ以外に `INTERVAL` 演算（PostgreSQLの日付に対する整数日は数値、それ以外の単位は `date` にキャストし直す）、Oracleの月に `ADD_MONTHS` を使います。SQLiteには変換がありません。
+
+たとえば、SQL Serverの `upper(suser_sname())` はPostgreSQLでは `UPPER(CURRENT_USER)` に、`'A-' + suser_sname()` はMySQLでは `(CONCAT('A-', CURRENT_USER()))` になります。`dateadd(day, 30, sysdatetime())` はMySQLでは `(CURRENT_TIMESTAMP + INTERVAL 30 DAY)`、Oracleでは `SYSTIMESTAMP + INTERVAL '30' DAY(2)` になります。現在の日付・時刻には、単独の場合と同じ差分（時間基準、評価時点、精度）が残ります。製品間の動作の違いは `FUNCTION_SEMANTICS` として報告します。対象はユーザー名（ログインかデータベースユーザーか、ドメイン・ホスト部分）、連結のNULLオペランド、末尾空白を無視する `LEN`、バイト数を数えるMySQLの `LENGTH`、整数除算、`ISNULL` の結果型、Oracleの空文字列、Oracleの `ADD_MONTHS` が月末を移動先の月末にする動作（およびDATEを返すこと）です。`DATEDIFF`、ほかの型への `CAST`/`CONVERT`、`CASE`、日付・時刻同士の差など、それ以外の要素がある場合はDEFAULTを未解決にし、検出事項に該当部分を記録します。
 近似翻訳は、差異 (時間基準、評価点、精度) を示す `[SCHEMA_DEFAULT_CONVERTED]` 警告とともに続行されます。認識されない式はターゲット SQL から省略され、`[SCHEMA_DEFAULT_UNRESOLVED]` としてレポートされます。コピーされた行はすべての列をバインドするため、DEFAULT を省略しても転送されたデータは変更されません。これは後の挿入に影響し、カットオーバー前に修正または承認される必要があります。 Java 呼び出し元は、`Plan.defaults()` から同じ結果を読み取ります。
 
 ```yaml
@@ -85,11 +98,46 @@ defaultConversion:              # optional
   columns:                      # target table and column names after name mapping
     - {table: ORDERS, column: TOTAL, replace: '0'}
     - {table: ORDERS, column: CHECKSUM, remove: true}
+  expressions:                  # whole DEFAULT, written as the source product reads it
+    - {source: 'dbo.fn_today()', target: 'CURRENT_DATE'}
+  functions:                    # rename a function wherever it is called
+    - {source: dbo.next_code, target: app.next_code}
+  differences:                  # severity per difference kind; overrides strict
+    PRECISION: INFO
+    TIME_BASIS: UNRESOLVED
 ```
 
-列エントリは変換よりも優先され、`replace` または `remove: true` のいずれか 1 つだけが必要です。選択された列に一致しないエントリは拒否されます。 `strict: true` では、すべての DEFAULT が最初に分析され、未解決の結果が残った時点で準備が停止され、すべてがリストされます。
+列のエントリは変換より優先され、`replace` または `remove: true` のどちらか一方が必須です。選択された列に一致しないエントリは拒否します。
 
-GUIのレビューには**Column defaults**タブ（Open / Review / OK）が追加され、要約に未解決の既定値と変換済みの既定値の件数が表示されます。[GUIガイド](../../sqlapp-swing/README.md#review-converted-column-defaults)を参照してください。
+`expressions` と `functions` は、移行元と移行先の製品が異なる場合、すべての列に自動変換より前に適用するため、自動変換で選ぶ式も置き換えられます。式のマッピングは、空白、コメント、外側の括弧、通常の識別子の大文字・小文字を無視し、同じトークンのDEFAULTに一致します。関数のマッピングは呼び出しの名前を変更します。修飾なしの `source` は任意のスキーマの関数に一致し、修飾ありでは末尾の修飾部分が同じである必要があります。名前は大文字・小文字を区別しません。DEFAULT全体が1つの呼び出しなら引数をそのままコピーし、大きな式の一部なら引数も式のほかの部分と同様に変換します。引数に別製品の構文が必要な場合は式のマッピングを使ってください。式のマッピングを関数のマッピングより先に試し、それぞれ記載順に適用します。マッピングしたデフォルトは `Mapped by job setting` と報告し、移行先での検証は行いません。各リストで同じ移行元を複数回指定することはできません。一致しないマッピングは無視します。
+
+`strict: true` では、まずすべてのDEFAULTを分析し、未解決の検出事項が1つでもあれば、そのすべてを列挙して準備を停止します。
+
+`differences` は変換で生じる差分の種類ごとに `INFO`、`WARNING`、`UNRESOLVED` の重大度を指定します。`strict` より優先されるため、`strict: true` と `PRECISION: INFO` の組み合わせは小数秒の桁数の減少を受け入れ、それ以外では停止します。`strict` を使わない場合でも、`TIME_BASIS: UNRESOLVED` はタイムゾーンに依存する変換を移行先に適用させません。未解決の差分があれば候補DEFAULTは適用せず、検出事項 `DEFAULT_CANDIDATE_WITHHELD` に候補を示すため、列の `replace` で採用できます。種類は `TIME_BASIS`、`EVALUATION_POINT`、`PRECISION`、`UNKNOWN_SEMANTICS`、`COLUMN_TIME_REMOVED`、`COLUMN_DATE_REMOVED`、`COLUMN_TIME_ZONE_REMOVED`、`COLUMN_TIME_ZONE_ADDED`、`UUID_VERSION`、`UUID_TEXT_CASE`、`UUID_TEXT_FORMAT`、`FUNCTION_SEMANTICS` です。不明な種類や重大度はジョブの読み取り時に拒否します。
+
+### 列のデフォルトが使用するシーケンス {#sequences-used-by-column-defaults}
+
+SQL Serverの `NEXT VALUE FOR dbo.order_seq`、PostgreSQLの `nextval('order_seq'::regclass)`、Oracleの `ORDER_SEQ.NEXTVAL`、MariaDBの `NEXT VALUE FOR order_seq` のようにシーケンスの次の値を取得するDEFAULTは、移行先製品向けに変換し、シーケンス自体も移行します。
+
+- 選択したテーブルのDEFAULTが参照する、転送対象の移行元スキーマ内のシーケンスだけを、移行元Schema（`source-schema.xml`）とともに読み取ります。別スキーマのシーケンスや読み取れないシーケンスへの参照は、DEFAULTを未解決にします（`DEFAULT_SEQUENCE_UNAVAILABLE`）。
+- DEFAULTは移行先スキーマのシーケンスを参照します。移行先に存在しない場合はテーブルより前に `CREATE SEQUENCE` で作成し、移行元の次の値から開始し、増分、上限・下限、キャッシュも引き継ぎます。同名のシーケンスが移行先にあればそのまま使用し、`[SCHEMA_SEQUENCE_EXISTING]` と報告します。警告では移行元と比較し、増分やCYCLEの違い、進行方向に狭い上限・下限（または既に移行元の次の値に届かない制限）を列挙します。切り替え後のキー生成が移行元の系列を継続できなくなるためです。制限はBIGINTの範囲内で比較するため、製品の既定の制限（Oracleの28桁のMAXVALUE、SQL ServerのBIGINT MINVALUE）は差分としません。シーケンス自体は変更しないため、切り替え前に変更または削除してください。
+- 検証済みコピー（直接転送、ファイルインポート、ステージング後の置換）の後、各シーケンスを、それを使用する列のコピー済みキーの最大値と移行元の次の値を超えるまで進めます。後退させることはありません。`generatedKeyCounters` に従い、`WARN` では変更しません。結果は転送結果にIdentityカウンターとともに表示します。
+- 移行先はPostgreSQL、SQL Server 2012以降、Oracle 12c以降（値を進めるには18c以降）、MariaDB 10.3以降です。MySQLとSQLiteにはシーケンスがないため、このDEFAULTは未解決のままです（`DEFAULT_SEQUENCE_UNSUPPORTED`）。Identity列または列ごとの判断を使用してください。
+- 取得した次の値は、レビューした移行元Schemaの一部です。レビューから実行までの間に移行元シーケンスが進んだ場合は、Identity列と同様に再レビューを要求します。
+
+`Plan.sequences()` は、各シーケンスのアクション（CREATEまたはUSE_EXISTING）、増分、取得した次の値、使用する列、既存シーケンスであれば移行元との `differences()` を列挙します。GUIの **Sequences** タブに同じ一覧を表示し、実行後には各シーケンスの同期方法も表示します。[GUIガイド](../../sqlapp-swing/README.md#review-converted-column-defaults)を参照してください。
+
+### 製品間のキー、インデックス、インデックス型 {#keys-indexes-and-index-types-between-products}
+
+主キーと一意制約はCREATE TABLE内で作成します。PostgreSQLの `orders_pkey` のように、製品が制約と同名で報告する制約用インデックスは、重複して作成しません。
+
+異なる製品間では、移行先Dialectが保持しないインデックス型を除外し、移行先の既定の型を使います。たとえば、SQL Serverの `CLUSTERED` をMySQLやPostgreSQLに転送する場合です。型を除外したテーブルごとに `[SCHEMA_INDEX_TYPE]` 警告で型を列挙しますが、除外したB-tree型は報告しません。同様に、インデックスキーのNULLS FIRST/LASTを指定できない移行先（PostgreSQLとH2以外のすべて）ではそれを除外するため、PostgreSQLの `NULLS LAST` キーをMySQLでも作成できます。NULLを許可する列で、一般的なASC NULLS LAST / DESC NULLS FIRSTと異なる順序の場合だけ報告します。インデックスの列、順序、一意性は保持します。
+
+異なる製品間の `APPLY_DIFFERENCES` にも同じ規則を適用し、移行元で表せない既存の移行先オブジェクトの詳細は保持します。対象はベンダーオプション（SQL Serverの `ALLOW_PAGE_LOCKS` や `is_sparse` など）、オブジェクトID、表領域、除外したインデックス型、NOT DEFERRABLE、自然なNULLS順序です。これらの詳細だけが異なるキーは削除・再追加せず、制約インデックスも別途作成しません。
+
+MySQLとMariaDBのドライバーはデータベースをカタログとして報告します。sqlappはスキーマとしてモデル化するため、これらの移行先では `targetSchema`（または接続先データベース）をカタログと照合し、そのデータベース内で既存のテーブルを検索します。
+
+GUIのレビューでは **Column defaults** タブ（Open / Review / OK）を追加し、要約に未解決と変換済みのデフォルトの件数を表示します。直接転送のレビュー後は、選択した列の **Use candidate**、**Replace…**、**Remove DEFAULT** を `defaultConversion.columns` に保存できます。適用するには再レビューしてください。[GUIガイド](../../sqlapp-swing/README.md#review-converted-column-defaults)を参照してください。
 
 ### 使用可能な主キーのない INSERT テーブル {#insert-tables-without-a-usable-primary-key}
 
@@ -245,7 +293,7 @@ schemaMode: APPLY_DIFFERENCES
 
 この計画では、キャプチャされたターゲット定義のフィンガープリントも作成されます。実行により、新しいソースとターゲットのメタデータがキャプチャされ、正確な SQL、警告、フィンガープリントが比較されます。定義または権限の変更には別のレビューが必要です。これにより、メタデータがロックされたり、同時書き込みが制限されたりしません。ステートメントは個別にコミットできます。その後失敗しても、成功したステートメントと不確実な試行ステートメントが保持され、自動ロールバック、リセット、復元、または再試行は行われません。再実行する前にターゲットの状態を検査してください。監査では SQL と警告が保持されます。このモードでは、チャンク/行のコピー結果やソース/ターゲット行の検証は生成されません。
 
-WARN では、サポートされていないテーブル SQL の生成エラーにより `[SCHEMA_DIFF_UNRESOLVED]` 警告が生成され、そのテーブルには SQL がありませんが、他の選択されたテーブル SQL は使用可能なままです。 SQLが生成されていない場合との差分も報告されます。 ERROR は互換性の警告を拒否します。生成された SQL を完成させることは、Schema が完全に同等であることを証明するものではありません。未解決の警告を検査し、ベンダーの違いを手動で修正します。ビュー、独立したシーケンス、ルーチン、トリガー、およびその他の Schema オブジェクトは、この機能の範囲外のままです。手作業でレビュー済みのスクリプト/履歴またはデータ復元戦略には、SQL 移行計画を使用します。
+WARNでは、非対応のテーブルSQL生成が失敗すると `[SCHEMA_DIFF_UNRESOLVED]` 警告を出し、そのテーブルのSQLを省略しますが、ほかの選択したテーブルのSQLは利用できます。SQLを生成しなかった差分も報告します。ERRORは互換性の警告を拒否します。生成SQLの完了はSchema全体の同等性を証明しません。未解決の警告を確認し、ベンダー差分を手作業で修正してください。ビュー、独立したシーケンス（列のDEFAULTが使うものを除く）、ルーチン、トリガーなどのSchemaオブジェクトは引き続き対象外です。手作業で確認するスクリプト・履歴やデータ復旧戦略にはSQL移行計画を使用してください。
 
 [オプションの差分の例](../examples/direct-transfer/schema-differences.yaml)を参照してください。
 
@@ -266,13 +314,20 @@ schemaMode: REQUIRE_EXISTING
 
 コピーする前に、選択されていないテーブルを準備するには、`schemaMode: CREATE_MISSING` を選択します。 `REQUIRE_EXISTING` は、既存のターゲット パスを保持します。ターゲット スキーマの名前空間はすでに存在している必要があります。既存のテーブルは空であり、共有キー/列チェックに合格する必要があります。どれも変更、ドロップ、またはクリアされません。どちらのモードも、GUI と Gradle で保存された同じジョブを使用します。一般的な初期コピー ジョブでは、ソース ID 値と NULL が明示的に保存されます。生成されたテーブルごとの一括オプションは `keepIdentity: true` および `keepNulls: true` を使用するため、子が元の外部キーを保持している間、親キーはサイレントに再生成されません。低レベルのバルク API のデフォルトは変更されません。既存の共有ジョブには新しいオプションは必要ありません。アップグレード後にもう一度確認してください。
 
+ジョブが作成するテーブルには移行元の外部キーを付けます。`STAGED_REPLACE` で再ロードするDuckDBエンジン（後述）のように外部キーが処理を妨げる移行先では、`createForeignKeys: false` を指定して外部キーなしで作成します。移行元は変更せず、既存の移行先テーブルは制約を保持します。また、参照先のすべてのテーブルを選択する必要がなくなります。このオプションには、テーブルを作成する `schemaMode` の `JDBC_DIRECT` ジョブが必要です。関連性は移行モデルの `relationships` データテストなどで後から確認できます。
+
+```yaml
+schemaMode: CREATE_MISSING
+createForeignKeys: false   # optional; default true
+```
+
 検証済みコピー (直接、ファイル インポート、または `STAGED_REPLACE`、コミットされた置換後に最終テーブルが同期される) 後、選択した ID/シリアル列のジェネレーターはインポートされたキーを超えて引き上げられるため、後の自動挿入がそれらと衝突することはありません。必要な次の値は、ソースの次の値と、インポートされた最大値に増分を加えた値 (負の増分の場合は小さい方) の大きい方であり、ジェネレーターは決して戻されません。結果には、`generatedKeyCounters` の各列とそのアクション (`RESTARTED`、`ALREADY_SAFE`、`FOLLOWS_INSERTED_KEYS`、`NO_GENERATOR`) および実行されたステートメントがリストされます。このステップでの失敗は `FINALIZATION` として報告されます。コピーされた行はコミットされたままになります。
 
 ```yaml
 generatedKeyCounters: WARN   # optional; default SYNCHRONIZE
 ```
 
-PostgreSQL 10+、H2 2.x および Oracle 12c+ が再起動され、SQL Server 2005+ が `DBCC CHECKIDENT` で再シードされます (テーブルに対する ALTER 権限が必要です)。 MySQL、MariaDB、HSQLDB、および SQLite は、挿入されたキーを超えてカウンターを自動的に上げます。 LUW の Db2 は、ジョブが `generatedKeyCounters: SYNCHRONIZE` を明示的に設定しない限り、ジェネレーターを再起動しません。そのカタログでは、次に生成された値の後にのみ再起動が報告されるため、より小さいソース値で繰り返し実行すると、未使用の再起動ポイントがインポートされたキーよりも下に移動することはありません。他のデータベースや `WARN` では、そのような各列は依然としてレビュー中に `[GENERATED_KEY_COUNTER]` 警告を生成し、カウンタの配置がチェックまたは変更されていないことを示す結果が生成されます。 `WARN` は転送を許可し、`ERROR` はコピー前に転送を拒否します。 `TransferGeneratedKeyChecks.messages` はこの警告カテゴリを公開し、GUI は保留中のフォローアップを呼びかけます。検出には正規の ID/自動インクリメント メタデータが使用されます。そのように表現されていない独立したシーケンスとベンダーの既定の式は同期されません。既存の汎用 DDL/デフォルト/アイデンティティ互換性警告は残ります。
+PostgreSQL 10以降、H2 2.x、Oracle 12c以降では再開始し、SQL Server 2005以降では `DBCC CHECKIDENT` で再シードします（テーブルのALTER権限が必要）。MySQL、MariaDB、HSQLDB、SQLiteは挿入したキーを超えるまでカウンターを自動的に進めます。Db2 for LUWでは、ジョブで `generatedKeyCounters: SYNCHRONIZE` を明示しない限り再開始しません。カタログが再開始を報告するのは次の値を生成した後であるため、小さい移行元の値で再実行すると未使用の再開始位置が後退する場合がありますが、インポート済みキーより下にはなりません。ほかのデータベースや `WARN` では、各列についてカウンターの整合を確認・変更していないことを `[GENERATED_KEY_COUNTER]` 警告でレビューと結果に示します。`WARN` は転送を許可し、`ERROR` はコピー前に拒否します。`TransferGeneratedKeyChecks.messages` がこの警告カテゴリを公開し、GUIも必要な後続作業を示します。検出には正規のIdentity／自動増分メタデータと列のDEFAULTが使うシーケンス（「列のデフォルトが使用するシーケンス」を参照）を使用します。それ以外の独立したシーケンスや、その形で表現されないベンダーのデフォルト式は同期しません。既存の一般的なDDL／デフォルト／Identityの互換性警告も残ります。
 
 バルク ジョブ ターゲットは、コマンドの非トランザクション接続ラッパーを使用します。チャンク エグゼキューターのみがデータとチェックポイント トランザクションをコミット/ロールバックします。 autoCommit が復元された後は、追加のターゲットのコミット/ロールバックはありません。接続の解放と所有されている DataSource のクリーンアップは、借用が失敗した場合も含めて引き続き実行されます。ターゲットの名前空間が見つからない場合、準備では、選択されたカタログ内の JDBC メタデータから、要求された名前と最大 10 個の既存のスキーマが報告されます。 `targetSchema` で正確な名前/大文字と小文字を使用するか、再度確認する前に、意図した所有者と権限で名前空間を作成してください。提案は診断のみを目的としています。別のスキーマを選択したり、名前空間の作成を許可したりすることはありません。準備が失敗すると、`phase` を含む `TransferJobPreparationService.PreparationException` (`IllegalArgumentException`)、例外タイプ、使用可能な SQLState とベンダー コード、および選択されたライブラリ検証テキストが公開されます。ソース/ターゲット接続の開始は個別に識別されます。未処理のドライバー メッセージ、原因、および抑制されたクリーンアップ例外は省略されています。既存のメソッド署名と構成形式は変更されません。これにより、Java 呼び出し元に対する構造化された読み取り専用診断が追加されます。
 
@@ -318,7 +373,7 @@ tasks.named('transferDatabase') {
 
 直接転送の結果には、オプションの `failureDiagnostic` 証拠が含まれるようになりました。コマンドが監査を書き込むことができる場合、同じ診断が GUI 概要、実行例外、および `transfer-result.json` に表示されます。生のドライバー メッセージ、値、URL、または例外原因を保持することなく、自己作成の原因カテゴリ、検証済みの SQLState、および数値ベンダー コードを記録します。
 
-既知の SQLStates は、一意の/FK/NOT NULL/CHECK 制約、変換、権限、認証、接続、データベース/スキーマの選択、SQL/オブジェクトの解決、サポートされていない操作、トランザクションの失敗、タイムアウト/キャンセルを区別します。バッチ ラッパーとチェーンされた SQL 例外は、有界でサイクルセーフなトラバーサルで検索されます。特定の制約コードは、汎用制約ラッパーよりも優先されます。 SQLState が使用できない場合でも、ベンダー コードは引き続き使用できます。不明な原因は、ドライバー テキストから推測されるのではなく、不明として報告されます。記録された検証の不一致には独自の診断があり、不一致のテーブル/チャンクと目標精度をユーザーに示します。
+既知のSQLStateにより、一意／FK／NOT NULL／CHECK制約、変換、権限、認証、接続、データベース／スキーマ選択、SQL／オブジェクト解決、非対応操作、トランザクション失敗、タイムアウト／キャンセルを区別します。MySQL/MariaDBのベンダーコード3948、4166、1148はSQLエラーではなく、`LOCAL_FILE_LOAD_DISABLED`（`LOAD DATA LOCAL INFILE` の無効化）として報告します。バッチのラッパーと連鎖したSQL例外を、上限付きで循環を避けて探索し、具体的な制約コードを一般的な制約ラッパーより優先します。使用できるSQLStateがなくてもベンダーコードを保持します。不明な原因はドライバーの文面から推測せず、不明と報告します。記録された検証不一致は独自の診断を持ち、不一致のテーブル／チャンクや移行先の精度を案内します。
 
 概要ガイダンスでは、失敗したソース行を特定したり、ロールバックを証明したりすることはありません。ターゲットを修正する際に、完了済み/不確実な DDL、コミット済みの進捗状況、および検証の証拠を保持します。この情報は再試行または再開を許可するものではありません。成功した結果と従来の Java コンストラクターには障害診断がありません。既存のコンストラクター/アクセサー、YAML キー、および Gradle タスク プロパティは引き続き使用できます。オプションのコンポーネントは、Java 結果レコードと JSON 形状への追加的な変更です。完全な結果と一致する Java レコード パターンには、それが含まれている必要があります。
 
@@ -353,9 +408,37 @@ GUI を再起動した後、元のターゲット接続を入力して **保存�
 
 既存のステージングテーブルは再利用されません。ステージはコミットが成功すると削除され、実行が失敗した後は検査のために保持されます。新しく作成された空のターゲット テーブルはロールバック後も残る可能性があります。
 
-サポートされているターゲットは、LOCKS または MVLOCKS モードの PostgreSQL および HSQLDB 2.x です。このモードでは、ステージングテーブルの作成と削除、選択したターゲットのロック、行の読み取り、削除、挿入を行う権限が必要です。選択されていないテーブルが選択されたターゲットを参照している場合、または選択されたリレーションシップを順序付けできない場合、ジョブは停止します。 PostgreSQL には、行レベルのセキュリティ、書き換えルール、ユーザー トリガーのない通常のスタンドアロン テーブルが必要です。 HSQLDB にはユーザー トリガーのないテーブルが必要です。行の変更がロールバックした場合でも、シーケンスの割り当てを進めることができます。転送前に安定したソースを準備してください。通常の `insertMethod` 設定を使用して、PostgreSQL COPY プロバイダーまたは JDBC バッチを選択します。 GUI に示されている段階的な SQL はレビューの概要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+
+DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
 `STAGED_REPLACE` は、検証済みの JDBC および [ファイル転送](file-transfer.md#replace-existing-rows-after-staging) に適用されます。このモードはトランザクション DELETE および INSERT を使用します。既存の転送 YAML とコンストラクターは引き続き有効です。 `TransferJobConfiguration`、`Review`、および `Outcome` の Java レコード パターンは、追加されたコンポーネントを考慮する必要があります。
+
+### 新しい行だけをコピーする（INCREMENTAL） {#copy-only-the-newer-rows-incremental}
+
+`targetPreparation: INCREMENTAL` は、[移行パイプライン](migration-models.md#one-job-runmigrationpipeline)のエンジンなど、繰り返しロードする移行先に対して、各テーブルのウィンドウ内だけを再コピーします。
+
+```yaml
+targetPreparation: INCREMENTAL
+createForeignKeys: false
+incremental:
+  PUBLIC.ORDERS:   {cursor: UPDATED_AT, lookback: PT10M}
+  PUBLIC.CUSTOMER: {cursor: ID}
+  # PUBLIC.CODES has no entry: the whole table is its window
+```
+
+カーソルは、行の挿入や更新時に値が増加する、移行元のNOT NULL列です。更新日時や、挿入だけを行う行の昇順キーなどが該当します。レビューでは移行先のカーソルの最大値からlookbackを引き、その境界値以上のすべての行をウィンドウとします。`lookback` は日付・日時カーソルではISO-8601期間（`PT10M`、`P1D`。日付では日単位に切り上げ）、数値カーソルでは数値で指定し、省略時は0です。レビューに各ウィンドウを列挙します。
+
+実行はウィンドウに限定した[ステージング後の置換](#replace-existing-rows-after-staging)と同様です。移行元のウィンドウをステージングテーブルにコピーして移行元と検証します。その後、1つのトランザクションで移行先のウィンドウと、ステージにキーが存在する移行先の行（カーソルが増加してウィンドウ内に入った行）を削除し、ステージを挿入し、移行先のウィンドウをステージと検証してコミットします。失敗時は移行先を元のままにし、`STAGED_REPLACE` と同様にステージングテーブルを保持します。[パイプライン](migration-models.md#one-job-runmigrationpipeline)は次のロード前にそれを解放します。設定エントリがないテーブル、移行先が存在しないテーブル、移行先が空のテーブルでは、テーブル全体をウィンドウとし、全体をステージング後に置換します。したがって、次の性質があります。
+
+- 挿入・更新された行のうち、カーソルがウィンドウに達した行をコピーします。
+- ウィンドウ内で移行元から削除された行は移行先からも削除します。ウィンドウより前で削除された行や、カーソルを増加させない更新は移行先に残ります。ときどき `STAGED_REPLACE` で全体を置換してください。
+- コピーした最新行よりlookbackを超えて遅れてコミットする行は取り逃がします。移行元の最長トランザクションより長いlookbackを選んでください。
+- 移行元はウィンドウ内だけを読み取りますが、カーソル列にインデックスがない場合、コピー時と検証時にそれぞれテーブル全体をスキャンして対象を検索します。カーソル列にインデックスを作成してください。
+
+ジョブには `verify: true`、`JDBC_DIRECT`、各テーブルのNOT NULL主キー、ステージング後の置換に対応した移行先が必要で、明示的な `insertMethod` は指定できません。`mappingFile` を使用する場合、`incremental` には移行元のテーブルとカーソル列を指定し、境界値はマッピング後の移行先テーブル・列から読み取ります。GUIのジョブ設定の **Copy only newer rows** でテーブルごとのカーソルとlookbackを編集でき、**Create foreign keys on created tables** は `createForeignKeys` を設定します。DuckDBでは `STAGED_REPLACE` と同様に外部キーのないテーブルが必要なため、ジョブで作成するテーブルにも外部キーを付けない設定にします（`createForeignKeys: false`）。
+
+カーソル候補付きのジョブを作成するには、GUIの直接転送ジョブの下書きで **Incremental load** を選択するか、`TransferJobDraftBuilder.saveIncremental` を呼び出します。NOT NULLの日時列から、更新日時らしい名前（`UPDATED_AT`、`UPD_DT`、`LAST_MODIFIED` など。lookbackは `PT10M`）、作成日時らしい名前（`CREATED_AT`。更新は検出しない）、単一列の整数主キー（挿入のみ）の順に提案します。候補がないテーブルにはエントリを作成しません。理由をジョブ先頭のコメントに記録するため、初回実行前に確認してください。
 
 #### 保持されたステージングを Gradle と比較する {#compare-retained-staging-with-gradle}
 

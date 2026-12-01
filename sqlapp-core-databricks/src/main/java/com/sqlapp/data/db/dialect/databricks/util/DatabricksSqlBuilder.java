@@ -31,6 +31,18 @@ public class DatabricksSqlBuilder extends AbstractSqlBuilder<DatabricksSqlBuilde
 
 	@Override
 	protected DatabricksSqlBuilder typeDefinition(Column column) {
+		if (column.getTypeStructure() != null) {
+			if (column.getDomain() != null)
+				throw new IllegalArgumentException("Anonymous type cannot reference a domain");
+			if (column.getDataType() != com.sqlapp.data.db.datatype.DataType.OTHER)
+				throw new IllegalArgumentException(
+						"typeStructure requires OTHER dataType for Databricks: " + column.getName());
+			String rendered = DatabricksTypes.render(column.getTypeStructure());
+			if (column.getDataTypeName() != null
+					&& !DatabricksTypes.structure(column.getDataTypeName()).equals(column.getTypeStructure()))
+				throw new IllegalArgumentException("dataTypeName conflicts with typeStructure: " + column.getName());
+			return _add(column.getDataTypeName() == null ? rendered : column.getDataTypeName());
+		}
 		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER) {
 			DatabricksTypes.validate(column.getDataTypeName());
 			return _add(column.getDataTypeName());
@@ -39,6 +51,8 @@ public class DatabricksSqlBuilder extends AbstractSqlBuilder<DatabricksSqlBuilde
 			throw new IllegalArgumentException("Supply a native ARRAY type expression");
 		if (getDialect().getDbDataType(column) == null)
 			throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());
+		if (getDialect().getDbDataType(column).getJdbcTypeHandler() instanceof DatabricksIntervalHandler interval)
+			interval.validateIntervalColumn(column);
 		if ((column.getDataType() == com.sqlapp.data.db.datatype.DataType.DECIMAL
 				|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.NUMERIC)
 				&& (column.getLength() != null && (column.getLength() < 1 || column.getLength() > 38)
@@ -47,6 +61,14 @@ public class DatabricksSqlBuilder extends AbstractSqlBuilder<DatabricksSqlBuilde
 			throw new IllegalArgumentException(
 					"Databricks DECIMAL requires 1 <= precision <= 38 and 0 <= scale <= precision");
 		return super.typeDefinition(column);
+	}
+
+	@Override
+	public DatabricksSqlBuilder typeDefinition(com.sqlapp.data.db.datatype.DataType type, String name, Number length,
+			Integer scale) {
+		Column column = new Column().setDialect(getDialect()).setDataType(type).setDataTypeName(name).setLength(length)
+				.setScale(scale);
+		return typeDefinition(column);
 	}
 
 	@Override

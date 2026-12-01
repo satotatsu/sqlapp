@@ -67,7 +67,8 @@ class TransferDefaultConversionSettingsTest {
 				column -> column.setDataType(DataType.NVARCHAR).setLength(10L).setDefaultValue("N'a''b'"));
 		table.getColumns().add("CREATED",
 				column -> column.setDataType(DataType.TIMESTAMP).setLength(6L).setDefaultValue("getdate()"));
-		table.getColumns().add("COMPUTED", column -> column.setDataType(DataType.INT).setDefaultValue("(1)+(2)"));
+		table.getColumns().add("COMPUTED",
+				column -> column.setDataType(DataType.INT).setDefaultValue("datediff(day,'2000-01-01',getdate())"));
 		table.getColumns().add("PLAIN", column -> column.setDataType(DataType.INT));
 		return table;
 	}
@@ -115,7 +116,7 @@ class TransferDefaultConversionSettingsTest {
 				.toUpperCase(Locale.ROOT);
 		assertTrue(ddl.contains("DEFAULT 3"), ddl);
 		assertTrue(ddl.contains("DEFAULT 7"), ddl);
-		assertEquals("(1)+(2)", table.getColumns().get("COMPUTED").getDefaultValue());
+		assertEquals("datediff(day,'2000-01-01',getdate())", table.getColumns().get("COMPUTED").getDefaultValue());
 	}
 
 	@Test
@@ -146,12 +147,13 @@ class TransferDefaultConversionSettingsTest {
 		final var configuration = io.validate(JOB + """
 				defaultConversion:
 				  expressions:
-				    - {source: '(1)+(2)', target: '3'}
+				    - {source: "datediff(day,'2000-01-01',getdate())", target: '3'}
 				  functions:
 				    - {source: dbo.next_code, target: app.next_code}
 				""");
 		final var settings = configuration.defaultConversion();
-		assertEquals(List.of(new TransferJobConfiguration.DefaultMapping("(1)+(2)", "3")), settings.expressions());
+		assertEquals(List.of(new TransferJobConfiguration.DefaultMapping("datediff(day,'2000-01-01',getdate())", "3")),
+				settings.expressions());
 		assertEquals(2, settings.mappings().size());
 		assertEquals(configuration, io.validate(io.format(configuration)));
 		assertFalse(io.format(io.validate(JOB + "defaultConversion: {strict: true}\n")).contains("functions"));
@@ -167,7 +169,7 @@ class TransferDefaultConversionSettingsTest {
 	void mappingsApplyAcrossColumnsAndYieldToColumnDecisions() throws Exception {
 		final var settings = new TransferJobConfiguration.DefaultConversion("Microsoft SQL Server", 16, true,
 				List.of(new TransferJobConfiguration.ColumnDefault("DEFAULTS", "LABEL", "'z'", null)),
-				List.of(new TransferJobConfiguration.DefaultMapping("(1)+(2)", "3"),
+				List.of(new TransferJobConfiguration.DefaultMapping("datediff(day,'2000-01-01',getdate())", "3"),
 						new TransferJobConfiguration.DefaultMapping("getdate()", "CURRENT_TIMESTAMP"),
 						new TransferJobConfiguration.DefaultMapping("N'a''b'", "'unused'")),
 				List.of(new TransferJobConfiguration.DefaultMapping("dbo.unused", "unused")));
@@ -201,7 +203,7 @@ class TransferDefaultConversionSettingsTest {
 			assertThrows(IllegalArgumentException.class,
 					() -> io.validate(JOB + "defaultConversion:\n  " + invalid + "\n"), invalid);
 		final var mapped = new TransferJobConfiguration.DefaultConversion("Microsoft SQL Server", 16, null, null,
-				List.of(new TransferJobConfiguration.DefaultMapping("(1)+(2)", "3")), null,
+				List.of(new TransferJobConfiguration.DefaultMapping("datediff(day,'2000-01-01',getdate())", "3")), null,
 				java.util.Map.of(com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Difference.TIME_BASIS,
 						com.sqlapp.data.db.dialect.MigrationDiagnostic.Severity.UNRESOLVED,
 						com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Difference.EVALUATION_POINT,
@@ -231,7 +233,7 @@ class TransferDefaultConversionSettingsTest {
 				.anyMatch(diagnostic -> diagnostic.code().equals("DEFAULT_CANDIDATE_WITHHELD")
 						&& diagnostic.message().contains(ordinary.targetExpression())));
 		final var strictAccepting = new TransferJobConfiguration.DefaultConversion(null, null, true, null,
-				List.of(new TransferJobConfiguration.DefaultMapping("(1)+(2)", "3")), null,
+				List.of(new TransferJobConfiguration.DefaultMapping("datediff(day,'2000-01-01',getdate())", "3")), null,
 				java.util.Map.of(com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Difference.TIME_BASIS,
 						com.sqlapp.data.db.dialect.MigrationDiagnostic.Severity.WARNING,
 						com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Difference.EVALUATION_POINT,

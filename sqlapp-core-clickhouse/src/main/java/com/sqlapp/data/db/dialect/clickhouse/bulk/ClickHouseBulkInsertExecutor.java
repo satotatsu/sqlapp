@@ -15,13 +15,22 @@ import com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor;
  * is no rollback guarantee. Uses the driver's native bindings for all columns.
  */
 public class ClickHouseBulkInsertExecutor extends JdbcBatchBulkInsertExecutor {
-	public ClickHouseBulkInsertExecutor(Dialect dialect) { super(dialect); }
-	@Override public long execute(Connection connection, Table table, BulkOption options) throws SQLException {
+	public ClickHouseBulkInsertExecutor(Dialect dialect) {
+		super(dialect);
+	}
+
+	@Override
+	public long execute(Connection connection, Table table, BulkOption options) throws SQLException {
 		validateOptions(options);
-		if (!connection.getAutoCommit()) throw new SQLException("ClickHouse bulk INSERT requires auto-commit; transaction guarantees are unavailable");
+		if (!connection.getAutoCommit())
+			throw new SQLException(
+					"ClickHouse bulk INSERT requires auto-commit; transaction guarantees are unavailable");
 		return super.execute(connection, table, options);
 	}
-	@Override protected void bindValue(PreparedStatement statement, int index, Column column, Object value) throws SQLException {
-		new com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseJdbcTypeHandler().setObject(statement, index, value, column);
+
+	@Override
+	protected void bindValue(PreparedStatement statement, int index, Column column, Object value) throws SQLException {
+		new com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseJdbcTypeHandler().setObject(statement, index, value,
+				column);
 	}
 }

@@ -39,7 +39,7 @@ public class ClickHouseMviewReader extends MviewReader {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
 				final Table view = createTable(getString(rs, TABLE_NAME));
-				
+
 				view.setSchemaName(getString(rs, TABLE_SCHEMA));
 				view.setRemarks(getString(rs, REMARKS));
 				final String sql = getString(rs, "view_sql");

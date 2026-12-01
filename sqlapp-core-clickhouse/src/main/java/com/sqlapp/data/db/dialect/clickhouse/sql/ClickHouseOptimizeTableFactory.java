@@ -10,7 +10,10 @@ import com.sqlapp.data.schemas.Table;
 
 /** Ordinary OPTIMIZE; never silently force FINAL or DEDUPLICATE. */
 public class ClickHouseOptimizeTableFactory extends SimpleSqlFactory<Table, ClickHouseSqlBuilder> {
-	@Override public List<SqlOperation> createSql(Table table) {
-		return List.of(createOperation(createSqlBuilder()._add("OPTIMIZE TABLE ").name(table, getOptions().isDecorateSchemaName()).toString(), SqlType.OPTIMIZE, table));
+	@Override
+	public List<SqlOperation> createSql(Table table) {
+		return List.of(createOperation(
+				createSqlBuilder()._add("OPTIMIZE TABLE ").name(table, getOptions().isDecorateSchemaName()).toString(),
+				SqlType.OPTIMIZE, table));
 	}
 }

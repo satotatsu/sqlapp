@@ -72,6 +72,7 @@ final class FileTransferPanel extends JPanel {
 	private final TransferWarningTabs warningTabs = new TransferWarningTabs();
 	private final TransferTablePreparationTabs tableTabs = new TransferTablePreparationTabs();
 	private final TransferDefaultConversionTabs defaultTabs = new TransferDefaultConversionTabs();
+	private final TransferSequenceTabs sequenceTabs = new TransferSequenceTabs();
 	private final TransferSchemaStatementTabs statementTabs = new TransferSchemaStatementTabs();
 	private final TransferVerificationTabs verificationTabs = new TransferVerificationTabs();
 	private final TransferExecutionProgressTabs progressTabs = new TransferExecutionProgressTabs();
@@ -686,6 +687,7 @@ final class FileTransferPanel extends JPanel {
 					warningTabs.clear(resultTabs);
 					tableTabs.clear(resultTabs);
 					defaultTabs.clear(resultTabs);
+					sequenceTabs.clear(resultTabs);
 					statementTabs.clear(resultTabs);
 					verificationTabs.clear(resultTabs);
 					progressTabs.clear(resultTabs);
@@ -736,6 +738,7 @@ final class FileTransferPanel extends JPanel {
 		warningTabs.show(resultTabs, value, prior);
 		tableTabs.show(resultTabs, value);
 		defaultTabs.show(resultTabs, value);
+		sequenceTabs.show(resultTabs, value);
 		statementTabs.show(resultTabs, value);
 		verificationTabs.show(resultTabs, value, prior);
 		progressTabs.show(resultTabs, value, prior);
@@ -767,6 +770,7 @@ final class FileTransferPanel extends JPanel {
 		warningTabs.clear(resultTabs);
 		tableTabs.clear(resultTabs);
 		defaultTabs.clear(resultTabs);
+		sequenceTabs.clear(resultTabs);
 		statementTabs.clear(resultTabs);
 		verificationTabs.clear(resultTabs);
 		progressTabs.clear(resultTabs);

@@ -31,6 +31,24 @@ final class TransferJobSettingsPanel extends JPanel {
 	final JComboBox<com.sqlapp.jdbc.bulk.BulkInsertMethod> insertMethod = new JComboBox<>(
 			com.sqlapp.jdbc.bulk.BulkInsertMethod.values());
 	final JCheckBox stagedReplace = new JCheckBox("Stage and verify data before replacing existing target rows");
+	final JCheckBox incremental = new JCheckBox(
+			"Copy only newer rows (INCREMENTAL): replace a window per table by a cursor column");
+	/**
+	 * Table, cursor column and lookback of an INCREMENTAL job; an empty cursor
+	 * copies the whole table.
+	 */
+	final javax.swing.table.DefaultTableModel cursors = new javax.swing.table.DefaultTableModel(
+			new Object[] { "Table", "Cursor column", "Lookback (PT10M or a number)" }, 0) {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public boolean isCellEditable(int row, int column) {
+			return column > 0;
+		}
+	};
+	private final JScrollPane cursorTable = new JScrollPane(new JTable(cursors));
+	final JCheckBox createForeignKeys = new JCheckBox(
+			"Create foreign keys on created tables (clear for an engine that is reloaded)");
 	final JCheckBox schemaOnly = new JCheckBox("Schema only (no row copy)");
 	final JCheckBox applyDifferences = new JCheckBox(
 			"Apply differences to existing selected tables (review ALTER SQL)");
@@ -146,8 +164,23 @@ final class TransferJobSettingsPanel extends JPanel {
 		});
 		stagedReplace.setToolTipText(
 				"When cleared, a nonempty target stops the transfer. Replacement requires verification.");
-		stagedReplace.addActionListener(event -> refresh());
+		stagedReplace.addActionListener(event -> {
+			if (stagedReplace.isSelected())
+				incremental.setSelected(false);
+			refresh();
+		});
 		fields.add(stagedReplace);
+		incremental
+				.setToolTipText("Tables without a cursor are replaced whole. Requires verification and a primary key.");
+		incremental.addActionListener(event -> {
+			if (incremental.isSelected())
+				stagedReplace.setSelected(false);
+			refresh();
+		});
+		fields.add(incremental);
+		cursorTable.setPreferredSize(new Dimension(520, 110));
+		fields.add(cursorTable);
+		fields.add(createForeignKeys);
 		fields.add(verify);
 		fields.add(strict);
 		final var chunkRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -249,6 +282,10 @@ final class TransferJobSettingsPanel extends JPanel {
 					verify.setSelected(configuration.verify());
 					stagedReplace.setSelected(configuration
 							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE);
+					incremental.setSelected(configuration
+							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL);
+					createForeignKeys.setSelected(configuration.effectiveCreateForeignKeys());
+					loadCursors(configuration.incremental());
 					insertMethod.setSelectedItem(configuration.effectiveInsertMethod());
 					strict.setSelected(
 							configuration.compatibilityPolicy() == TransferJobConfiguration.CompatibilityPolicy.ERROR);
@@ -303,16 +340,19 @@ final class TransferJobSettingsPanel extends JPanel {
 									: (com.sqlapp.jdbc.bulk.BulkInsertMethod) insertMethod.getSelectedItem(),
 					!schemaOnly.isSelected() && stagedReplace.isSelected()
 							? TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
-							: original.targetPreparation() == TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
-									&& !schemaOnly.isSelected() ? original.targetPreparation() : null,
+							: incrementalSelected() ? TransferJobConfiguration.TargetPreparation.INCREMENTAL
+									: original
+											.targetPreparation() == TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
+											&& !schemaOnly.isSelected() ? original.targetPreparation() : null,
 					original.generatedKeyCounters(), original.defaultConversion(),
-					// Kept while the job still creates missing tables by direct copy.
-					mode != TransferJobConfiguration.DataMode.FILE && !schemaOnly.isSelected()
-							&& createMissing.isSelected() ? original.createForeignKeys() : null);
+					// Only a direct copy that creates tables; true is the default.
+					createForeignKeys.isVisible() && !createForeignKeys.isSelected() ? Boolean.FALSE : null,
+					incrementalSelected() ? cursorSettings() : null);
 		} catch (Exception failure) {
 			status.setText(mode == TransferJobConfiguration.DataMode.FILE
 					? "Check chunk size (1..1000000), target schema, generated PK column name, character encoding, header and NULL/empty-field settings before saving."
-					: "Check chunk size (1..1000000), target schema and generated PK column name before saving.");
+					: "Check chunk size (1..1000000), target schema, generated PK column name and the lookbacks"
+							+ " (an ISO-8601 duration such as PT10M, or a number) before saving.");
 			return;
 		}
 		final var opened = snapshot;
@@ -357,6 +397,7 @@ final class TransferJobSettingsPanel extends JPanel {
 				|| tables.stream().distinct().count() != tables.size())
 			throw new IllegalArgumentException("Choose a nonempty unique table selection.");
 		selectedTables = java.util.List.copyOf(tables);
+		loadCursors(null);
 		boolean changed = !selectedTables.equals(snapshot.configuration().tables());
 		tableCount.setText(selectedTables.size() + " selected tables" + (changed ? " — not saved yet" : ""));
 		status.setText(mappingFile.getText().isBlank()
@@ -396,10 +437,22 @@ final class TransferJobSettingsPanel extends JPanel {
 		generatedKeyColumn.setEnabled(!busy && snapshot != null && generatedKeyRow.isVisible());
 		insertMethod.setEnabled(!busy && snapshot != null && !schemaOnly.isSelected());
 		stagedReplace.setEnabled(!busy && snapshot != null && !schemaOnly.isSelected());
-		if (!schemaOnly.isSelected() && stagedReplace.isSelected()) {
+		incremental.setVisible(mode == TransferJobConfiguration.DataMode.JDBC_DIRECT);
+		incremental.setEnabled(!busy && snapshot != null && !schemaOnly.isSelected());
+		cursorTable.setVisible(incremental.isVisible() && incremental.isSelected() && !schemaOnly.isSelected());
+		cursorTable.getViewport().getView().setEnabled(!busy && snapshot != null);
+		createForeignKeys.setVisible(mode == TransferJobConfiguration.DataMode.JDBC_DIRECT && !schemaOnly.isSelected()
+				&& createMissing.isSelected());
+		createForeignKeys.setEnabled(!busy && snapshot != null);
+		if (!schemaOnly.isSelected() && (stagedReplace.isSelected() || incrementalSelected())) {
 			verify.setSelected(true);
 			verify.setEnabled(false);
 		}
+		if (incrementalSelected()) {
+			insertMethod.setSelectedItem(com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO);
+			insertMethod.setEnabled(false);
+		}
+		fields.revalidate();
 		if (schemaOnly.isSelected()) {
 			createMissing.setEnabled(false);
 			verify.setEnabled(false);
@@ -408,4 +461,44 @@ final class TransferJobSettingsPanel extends JPanel {
 		save.setEnabled(!busy && snapshot != null);
 		cancel.setEnabled(!busy);
 	}
+
+	private boolean incrementalSelected() {
+		return incremental.isVisible() && incremental.isSelected() && !schemaOnly.isSelected();
+	}
+
+	/** One row per selected table, keeping the cursors already entered. */
+	private void loadCursors(final java.util.Map<String, TransferJobConfiguration.Incremental> settings) {
+		final var current = new java.util.HashMap<String, Object[]>();
+		for (int i = 0; i < cursors.getRowCount(); i++)
+			current.put((String) cursors.getValueAt(i, 0),
+					new Object[] { cursors.getValueAt(i, 1), cursors.getValueAt(i, 2) });
+		cursors.setRowCount(0);
+		for (final String table : selectedTables) {
+			final var setting = settings == null ? null : settings.get(table);
+			final Object[] kept = current.get(table);
+			cursors.addRow(setting != null
+					? new Object[] { table, setting.cursor(), setting.lookback() == null ? "" : setting.lookback() }
+					: kept != null ? new Object[] { table, kept[0], kept[1] } : new Object[] { table, "", "" });
+		}
+	}
+
+	/** The cursor settings entered; a table without a cursor is replaced whole. */
+	private java.util.Map<String, TransferJobConfiguration.Incremental> cursorSettings() {
+		final var table = (JTable) cursorTable.getViewport().getView();
+		if (table.isEditing())
+			table.getCellEditor().stopCellEditing();
+		final var settings = new java.util.LinkedHashMap<String, TransferJobConfiguration.Incremental>();
+		for (int i = 0; i < cursors.getRowCount(); i++) {
+			final String cursor = text(cursors.getValueAt(i, 1));
+			if (!cursor.isEmpty())
+				settings.put((String) cursors.getValueAt(i, 0),
+						new TransferJobConfiguration.Incremental(cursor, text(cursors.getValueAt(i, 2))));
+		}
+		return settings;
+	}
+
+	private static String text(final Object value) {
+		return value == null ? "" : value.toString().trim();
+	}
+
 }

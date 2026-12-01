@@ -46,6 +46,9 @@ public class DatabricksColumnReader extends ColumnReader {
 				if (column.getDataType() == DataType.OTHER)
 					column.setConverter(new com.sqlapp.data.converter.DefaultConverter())
 							.setFormatter(new com.sqlapp.data.converter.DefaultConverter());
+				if (com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.json(nativeType))
+					column.setTypeStructure(
+							com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.structure(nativeType));
 				column.setRemarks(getString(rs, REMARKS));
 				result.add(column);
 			}

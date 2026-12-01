@@ -48,6 +48,9 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
+		validateTableStorage(table);
+		validatePhysicalLayout(table);
+		for (Constraint constraint : table.getConstraints()) validateConstraintEnforcement(constraint);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -70,6 +73,20 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 		addIndexDefinitions(table, sqlList);
 		addOtherDefinitions(table, sqlList);
 		return sqlList;
+	}
+
+	/** Dialects must explicitly consume physical layout metadata. */
+	protected void validatePhysicalLayout(final Table table) {
+		if (table.getClustering() != null || table.getDistribution() != null
+				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null)
+			throw new UnsupportedOperationException("Physical layout requires dialect-specific SQL support");
+	}
+
+	/** Reject storage metadata unless the dialect explicitly implements its SQL. */
+	protected void validateTableStorage(final Table table) {
+		if (table.getStorageManagement() != null || table.getTableFormat() != null
+				|| table.getFileFormat() != null || table.getStorageLocation() != null)
+			throw new UnsupportedOperationException("Table storage metadata requires dialect-specific SQL support");
 	}
 
 	/**
@@ -136,8 +153,34 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	 */
 	protected void addIndexDefinitions(final Table table, final List<SqlOperation> result) {
 		for (final Index index : table.getIndexes()) {
+			if (isConstraintIndex(table, index)) {
+				continue;
+			}
 			addCreateIndexDefinition(table, index, result);
 		}
+	}
+
+	/**
+	 * Whether the index is the one a primary key or unique constraint of the
+	 * table creates, such as the {@code orders_pkey} index PostgreSQL reports
+	 * with its primary key. The constraint is part of CREATE TABLE, so creating
+	 * the index again would repeat it or clash with its name.
+	 *
+	 * @param table the table being created
+	 * @param index one of its indexes
+	 * @return {@code true} for a unique index named like a unique constraint of
+	 *         the table
+	 */
+	public static boolean isConstraintIndex(final Table table, final Index index) {
+		if (!index.isUnique() || index.getName() == null || index.getWhere() != null) {
+			return false;
+		}
+		for (final UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
+			if (constraint.getName() != null && constraint.getName().equalsIgnoreCase(index.getName())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	protected void addCreateIndexDefinition(final Table table, final Index index, final List<SqlOperation> result) {

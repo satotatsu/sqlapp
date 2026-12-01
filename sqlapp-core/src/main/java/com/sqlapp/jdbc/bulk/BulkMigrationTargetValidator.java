@@ -46,13 +46,17 @@ public final class BulkMigrationTargetValidator {
 	private static void validate(final Connection connection, final BulkMigrationJobTask task, boolean checkEmpty) throws SQLException {
 		final Table target = task.getEffectiveTargetTable();
 		final List<Identity> matches = new ArrayList<>();
-		try (ResultSet tables = connection.getMetaData().getTables(target.getCatalogName(), null, "%",
-				new String[] { "TABLE" })) {
+		// MySQL and MariaDB report databases, which sqlapp models as schemas, as catalogs.
+		final boolean catalogSchemas = com.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(connection.getMetaData());
+		final String catalog = catalogSchemas && target.getSchemaName() != null ? target.getSchemaName()
+				: target.getCatalogName();
+		try (ResultSet tables = connection.getMetaData().getTables(catalog, null, "%", new String[] { "TABLE" })) {
 			while (tables.next()) {
 				final Identity identity = new Identity(tables.getString("TABLE_CAT"), tables.getString("TABLE_SCHEM"),
 						tables.getString("TABLE_NAME"));
-				if (same(target.getName(), identity.name()) && optionalSame(target.getSchemaName(), identity.schema())
-						&& optionalSame(target.getCatalogName(), identity.catalog())) {
+				final String schema = catalogSchemas ? identity.catalog() : identity.schema();
+				if (same(target.getName(), identity.name()) && optionalSame(target.getSchemaName(), schema)
+						&& (catalogSchemas || optionalSame(target.getCatalogName(), identity.catalog()))) {
 					matches.add(identity);
 				}
 			}

@@ -24,7 +24,12 @@ configurations {
 }
 dependencies {
     // Driver is supplied by consumers. This dependency is only for opt-in tests.
+    // Exercise the common YAML command end to end; no production dependency.
+    integrationTestImplementation project(':sqlapp-command')
     integrationTestRuntimeOnly 'com.clickhouse:clickhouse-jdbc:0.9.8:all'
+    // Publish declared model outputs to a disposable embedded target.
+    integrationTestRuntimeOnly project(':sqlapp-core-hsql')
+    integrationTestRuntimeOnly 'org.hsqldb:hsqldb:2.7.4'
 }
 tasks.register('integrationTest', Test) {
     group = 'verification'

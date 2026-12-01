@@ -422,6 +422,8 @@ dialect's own candidates token for token.
   order. Product-specific layouts of different products never match.
   Differences: UUID_VERSION (WARNING), UUID_TEXT_CASE (INFO),
   UUID_TEXT_FORMAT (WARNING, only when a narrower target forces 32 digits).
+  Compound expressions add FUNCTION_SEMANTICS (WARNING); see the implementation
+  status.
 - Candidates: SQL Server `newid()`/`newsequentialid()` and CONVERT forms;
   PostgreSQL 13+ `gen_random_uuid()`, 18+ `uuidv7()`, with `::text`, `replace`
   and `uuid_send`; MySQL 8.0.13+ `uuid()` (version 1) and `uuid_to_bin(uuid()[,1])`;
@@ -487,20 +489,93 @@ exist in the target schema, and plans `CREATE SEQUENCE` (start = the source's
 next value, taken from the reader's `lastValue`) before the table statements.
 References elsewhere are DEFAULT_SEQUENCE_UNAVAILABLE. `Plan.sequences()`
 (`TransferSequence`) records action, increment, source next value and the using
-columns; existing target sequences are `[SCHEMA_SEQUENCE_EXISTING]` warnings.
+columns; existing target sequences are `[SCHEMA_SEQUENCE_EXISTING]` warnings, and
+`TransferSequences.differences` compares their increment, limit in the direction of
+travel (clamped to the BIGINT range) and CYCLE with the source (2026-11-30).
 After the copy, `TransferGeneratedKeySynchronization` calls
 `GeneratedKeyCounters.synchronizeSequence`, which raises the sequence to the
 later of the source's next value and the largest copied key plus the increment,
 never back, through `GeneratedKeyCounterProvider.sequenceNext`/`restartSequence`
 (PostgreSQL setval, SQL Server/MariaDB `ALTER SEQUENCE ... RESTART WITH`,
 Oracle 18c+ `RESTART START WITH`). Verified on real databases: SQL Server →
-PostgreSQL and PostgreSQL → SQL Server end to end, and MariaDB and Oracle for
-creation, DEFAULT and restart. MariaDB as a CREATE_MISSING transfer target is
-blocked by the existing target-schema check, because its JDBC metadata reports
-no schemas.
+PostgreSQL, PostgreSQL → SQL Server and SQL Server → MariaDB end to end
+(including copied NULLs staying NULL under a DEFAULT), SQL Server → MySQL with
+the sequence DEFAULT left unresolved, and Oracle for creation, DEFAULT and
+restart.
 
-Not yet implemented: function mappings inside larger expressions or other
-objects such as triggers, and a REQUIRES_DEFAULT impact for paths that omit
-columns (none exist in transfer today).
+GUI and related fixes (2026-11-29): a read-only **Sequences** tab
+(`TransferSequenceTabs`) joins `Plan.sequences()` with the synchronization
+results, and the Summary notes the sequences to create. Between products,
+`APPLY_DIFFERENCES` no longer re-creates constraint indexes
+(`AbstractAlterTableFactory.isConstraintIndexOnly`) and keeps target-only details
+(vendor options, ids, table spaces, index types, NOT DEFERRABLE, natural NULLS
+order) so unchanged keys are not dropped and added again. NULLS FIRST/LAST is
+dropped for targets without `Dialect.supportsIndexNullsOrder()` (PostgreSQL → MySQL
+CREATE TABLE previously failed). MySQL/MariaDB `insertMethod: AUTO` falls back to
+JDBC batches when `LOAD DATA LOCAL INFILE` is refused; NATIVE reports
+`LOCAL_FILE_LOAD_DISABLED`.
+
+Compound expressions, phase 1 (2026-11-30): a DEFAULT that no single rule
+recognizes goes to `DefaultExpressionRewriter`, a recursive-descent parser over
+`DefaultExpressionTokens` (`+ - ||`, then `* / %`, unary signs, `::` casts,
+primaries). Each part becomes target SQL or stops the conversion with the part
+named in DEFAULT_UNRECOGNIZED ("no translation for dateadd()").
+
+- Operands carry a kind (TEXT, NUMBER, UNKNOWN), whether they can be NULL and
+  whether they are integers. `+ - * / %` need NUMBER on both sides; `||` and
+  SQL Server text `+` need TEXT; mixing them without parentheses stops.
+- Product traits are `DefaultExpressionSupport` methods: `currentUser`,
+  `concatenate(operands, ignoreNull)` (returns whether the target really ignores
+  NULL), `pipesConcatenate`, `pipesIgnoreNull`, `plusConcatenatesText`,
+  `concatFunctionIgnoresNull`, `emptyStringIsNull`, `characterLengthFunction`,
+  `lengthCountsBytes`, `substringFunction`, `ceilingFunction`,
+  `roundNeedsDigits`, `modulo`, `integerDivisionTruncates`, `expressionDefault`
+  (MySQL and SQLite wrap the expression in parentheses).
+- Function catalog: the current user (`suser_sname`, `current_user`, `user`, …),
+  UPPER, LOWER, TRIM, LTRIM, RTRIM, REPLACE, SUBSTRING/SUBSTR, LEN/LENGTH/
+  CHAR_LENGTH, COALESCE (ISNULL, IFNULL, NVL), ABS, FLOOR, CEILING/CEIL, ROUND,
+  MOD and CONCAT. Job function mappings rename calls anywhere and make the
+  outcome MAPPED (UNCHECKED).
+- Differences in behavior are the new kind FUNCTION_SEMANTICS (WARNING,
+  translation): user names, NULL operands of concatenation, LEN trailing
+  spaces, MySQL LENGTH bytes, integer division, ISNULL result type, Oracle `''`.
+  Without one the outcome is CONVERTED_EXACT, otherwise
+  CONVERTED_APPROXIMATE; strict and `differences` apply as elsewhere.
+- MySQL 8 COLUMN_DEFAULT escapes quotes and backslashes in expression defaults;
+  `MySqlColumn800Reader` now unescapes them, so same-product DDL is also valid.
+  The `_utf8mb4'…'` introducer is read as a string literal.
+
+Phase 2, date arithmetic (2026-12-01):
+
+- A term that is not a catalog function or keyword is offered to
+  `sourceSupport.parse`; a CurrentTime is converted by the same `temporal()` as
+  a whole DEFAULT, for the target column, and its differences and diagnostics
+  join the compound result. A term without a candidate stops the conversion
+  with the temporal finding's message.
+- New operand kinds TEMPORAL (with the target column's TemporalKind) and
+  INTERVAL (a list of unit/amount parts). Readers: `DATEADD(unit, n, t)` (in
+  DATEADD `m` is months; in interval text it is minutes), `INTERVAL '30 days'`,
+  `INTERVAL '30' DAY(3)`, `INTERVAL 30 DAY`, PostgreSQL `'1 day 02:30:00'::interval`,
+  `DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`, `ADD_MONTHS`, and `t ± n` when
+  `numberAddsDays()` (SQL Server, PostgreSQL, Oracle; MySQL `now() + 1` is
+  numeric and stops). Quarters are 3 months, weeks 7 days; milliseconds and
+  compound MySQL units stop.
+- Writer: `DefaultExpressionSupport.dateAdd(sql, kind, unit, amount)` per part.
+  Default `t ± INTERVAL 'n' UNIT`; SQL Server `DATEADD`; PostgreSQL whole days on
+  DATE as a number, other units on DATE cast back to date; MySQL
+  `INTERVAL n UNIT`; Oracle `INTERVAL 'n' UNIT(p)` with p ≥ digits and
+  `ADD_MONTHS` for months/years; SQLite none.
+- `addMonthsKeepsMonthEnd()` (Oracle) against the source's ADD_MONTHS gives a
+  FUNCTION_SEMANTICS note.
+- Verified on real databases: SQL Server → PostgreSQL, MySQL → PostgreSQL,
+  Oracle → PostgreSQL, SQL Server definitions → MySQL 8.4 and Oracle 23.
+
+Still open: DATEDIFF, the difference of two dates/times, CAST/CONVERT to other
+types, CASE, and date arithmetic whose current date is stored in a date/time
+column (DEFAULT_DATE_IN_DATETIME applies to the term).
+
+Not yet implemented: expressions in other objects such as triggers, and a
+REQUIRES_DEFAULT impact for paths that omit columns (none exist in transfer
+today).
 PostgreSQL DATE candidates use `CURRENT_DATE` rather than the existing
 `getCurrentDateFunction()` text, whose semantics are the same.

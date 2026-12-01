@@ -29,6 +29,16 @@ public final class MigrationTransformationTestRunner {
 
 	public static List<MigrationTransformationTestResult> run(final Connection connection,
 			final List<MigrationTransformationTest> tests) throws SQLException {
+		return run(connection, tests, parameters -> {
+		});
+	}
+
+	/** Runs model fixtures with the executor's native parameter encoding. */
+	public static List<MigrationTransformationTestResult> run(final Connection connection,
+			final List<MigrationTransformationTest> tests,
+			final java.util.function.Consumer<com.sqlapp.jdbc.sql.SqlParameterCollection> prepareParameters)
+			throws SQLException {
+		java.util.Objects.requireNonNull(prepareParameters, "prepareParameters");
 		final var dialect = DialectResolver.getInstance().getDialect(connection);
 		final List<MigrationTransformationTestResult> results = new ArrayList<>();
 		for (final MigrationTransformationTest test : tests) {
@@ -45,7 +55,14 @@ public final class MigrationTransformationTestRunner {
 					}
 					actual.add(Collections.unmodifiableList(row));
 				}
-			}).execute(connection, context);
+			}) {
+				@Override
+				protected java.sql.PreparedStatement createStatement(Connection target,
+						com.sqlapp.jdbc.sql.SqlParameterCollection parameters, Integer limit) throws SQLException {
+					prepareParameters.accept(parameters);
+					return super.createStatement(target, parameters, limit);
+				}
+			}.execute(connection, context);
 			final List<List<String>> expected = new ArrayList<>(test.expectedRows());
 			if (!test.ordered()) {
 				final Comparator<List<String>> comparator = Comparator

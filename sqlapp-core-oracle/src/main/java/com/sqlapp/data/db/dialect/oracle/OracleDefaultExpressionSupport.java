@@ -225,4 +225,54 @@ public class OracleDefaultExpressionSupport extends StandardDefaultExpressionSup
 	public String sequenceNextValue(final String schema, final String name) {
 		return getDialect() instanceof Oracle12c ? qualifiedName(schema, name) + ".NEXTVAL" : null;
 	}
+
+	@Override
+	public String currentUser() {
+		return "USER";
+	}
+
+	/** Oracle treats a NULL operand of || as empty text. */
+	@Override
+	public Concatenation concatenate(final java.util.List<String> operands, final boolean ignoreNull) {
+		return new Concatenation("(" + String.join(" || ", operands) + ")", true);
+	}
+
+	@Override
+	public boolean pipesIgnoreNull() {
+		return true;
+	}
+
+	@Override
+	public boolean emptyStringIsNull() {
+		return true;
+	}
+
+	@Override
+	public boolean integerDivisionTruncates() {
+		return false;
+	}
+
+	/**
+	 * Months and years use ADD_MONTHS, because an INTERVAL of months fails for days
+	 * the target month does not have.
+	 */
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		if (unit == DateUnit.YEAR || unit == DateUnit.MONTH) {
+			return "ADD_MONTHS(" + sql + ", " + (unit == DateUnit.YEAR ? amount * 12 : amount) + ")";
+		}
+		final String digits = Long.toString(Math.abs(amount));
+		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL '" + digits + "' " + unit.name() + "("
+				+ Math.max(2, digits.length()) + ")";
+	}
+
+	@Override
+	public boolean numberAddsDays() {
+		return true;
+	}
+
+	@Override
+	public boolean addMonthsKeepsMonthEnd() {
+		return true;
+	}
 }

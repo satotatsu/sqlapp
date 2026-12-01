@@ -14,16 +14,25 @@ import com.sqlapp.data.schemas.Projection;
 import com.sqlapp.jdbc.ExResultSet;
 import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
-/** Reads even unpopulated projections from CREATE DDL on 24.8, without per-object queries. */
+/**
+ * Reads even unpopulated projections from CREATE DDL on 24.8, without
+ * per-object queries.
+ */
 public class ClickHouseProjectionReader extends ProjectionReader {
-	public ClickHouseProjectionReader(Dialect dialect) { super(dialect); }
-	@Override protected List<Projection> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
+	public ClickHouseProjectionReader(Dialect dialect) {
+		super(dialect);
+	}
+
+	@Override
+	protected List<Projection> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Projection> result = new ArrayList<>();
 		execute(connection, getSqlNodeCache().getString("tables.sql"), context, new ResultSetNextHandler() {
-			@Override public void handleResultSetNext(ExResultSet rs) throws SQLException {
+			@Override
+			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "table_schema"), table = getString(rs, "table_name");
 				String ddl = getString(rs, "create_table_query");
-				if (ddl == null || ddl.isBlank()) throw new SQLException("ClickHouse table definition unavailable: " + table);
+				if (ddl == null || ddl.isBlank())
+					throw new SQLException("ClickHouse table definition unavailable: " + table);
 				for (var declaration : ClickHouseDdlParser.projections(ddl)) {
 					// Projection names are table-scoped; the shared collection is
 					// schema-scoped. Escape the scoped ID to avoid name collisions.
@@ -37,5 +46,8 @@ public class ClickHouseProjectionReader extends ProjectionReader {
 		});
 		return result;
 	}
-	private static String scope(String value) { return value.replace("~", "~0").replace("/", "~1"); }
+
+	private static String scope(String value) {
+		return value.replace("~", "~0").replace("/", "~1");
+	}
 }

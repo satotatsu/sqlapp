@@ -201,4 +201,32 @@ public class SqliteDefaultExpressionSupport extends StandardDefaultExpressionSup
 		case BINARY -> List.of(new UuidCandidate("(randomblob(16))", UuidSemantics.of(random, form)));
 		};
 	}
+
+	/** SQLite has no users. */
+	@Override
+	public String currentUser() {
+		return null;
+	}
+
+	/** Math functions are optional in SQLite builds. */
+	@Override
+	public String ceilingFunction() {
+		return null;
+	}
+
+	@Override
+	public String modulo(final String left, final String right) {
+		return left + " % " + right;
+	}
+
+	@Override
+	public String expressionDefault(final String sql) {
+		return "(" + sql + ")";
+	}
+
+	/** SQLite stores date/time as text; date arithmetic is not translated. */
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return null;
+	}
 }

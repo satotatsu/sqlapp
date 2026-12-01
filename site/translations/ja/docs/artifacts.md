@@ -139,6 +139,7 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
  | データベースファミリー | 成果物 | 現在バンドルされている JDBC 実装の依存関係 | 
 |---|---|---|
  | IBM Db2 | `sqlapp-core-db2` | なし | 
+| Databricks | `sqlapp-core-databricks` | なし。アプリケーション側でDatabricks JDBCを用意。[対応範囲と制限](../sqlapp-core-databricks/README.md)を参照 |
  | DuckDB | `sqlapp-core-duckdb` | DuckDB JDBC (`org.duckdb:duckdb_jdbc`); [範囲と制限](../sqlapp-core-duckdb/README.md)を参照 | 
  | Firebird | `sqlapp-core-firebird` | Jaybird | 
  | H2 | `sqlapp-core-h2` | なし | 

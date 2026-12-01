@@ -75,8 +75,7 @@ class NodeReviewFix2Test {
 		Node root = parse("SELECT 1\nFROM t\nWHERE /*if a.unknownMethod()*/ x = 1 /*end*/");
 		Map<String, Object> context = CommonUtils.map();
 		context.put("a", 1);
-		ExpressionExecutionException e = assertThrows(ExpressionExecutionException.class,
-				() -> root.eval(context));
+		ExpressionExecutionException e = assertThrows(ExpressionExecutionException.class, () -> root.eval(context));
 		assertTrue(e.getMessage().contains("lineNumber=[3]"), e.getMessage());
 	}
 
@@ -133,7 +132,8 @@ class NodeReviewFix2Test {
 	void rowComparisonWithoutRelationOrTableIsRejected() {
 		Node root = parse("/*ROW>(columns=(colA))*/");
 		Table table = table(1);
-		assertThrows(IllegalArgumentException.class, () -> root.eval((Object) null, p -> p.setRow(table.getRows().get(0))));
+		assertThrows(IllegalArgumentException.class,
+				() -> root.eval((Object) null, p -> p.setRow(table.getRows().get(0))));
 	}
 
 	@Test
@@ -143,8 +143,8 @@ class NodeReviewFix2Test {
 		Row row = table.getRows().get(1);
 		SqlParameterCollection parameters = root.eval(table, p -> p.setRow(row));
 		assertTrue(parameters.getSql().contains("colA"), parameters.getSql());
-		assertEquals(List.of(1), parameters.getBindParameters().stream().flatMap(h -> h.stream())
-				.map(BindParameter::getValue).toList());
+		assertEquals(List.of(1),
+				parameters.getBindParameters().stream().flatMap(h -> h.stream()).map(BindParameter::getValue).toList());
 	}
 
 	// 11: include cycles

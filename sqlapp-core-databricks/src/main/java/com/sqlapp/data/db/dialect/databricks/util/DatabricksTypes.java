@@ -2,6 +2,9 @@
 package com.sqlapp.data.db.dialect.databricks.util;
 
 import java.util.Locale;
+import com.sqlapp.data.schemas.TypeStructure;
+import java.util.List;
+import java.util.ArrayList;
 
 /**
  * Validates native type expressions as types, never arbitrary SQL fragments.
@@ -14,21 +17,42 @@ public final class DatabricksTypes {
 		if (type == null)
 			return false;
 		String t = type.stripLeading().toUpperCase(Locale.ROOT);
-		return t.startsWith("ARRAY<") || t.startsWith("ARRAY <") || t.startsWith("MAP<") || t.startsWith("MAP <")
-				|| t.startsWith("STRUCT<") || t.startsWith("STRUCT <");
+		return t.matches("(?s)(?:ARRAY|MAP|STRUCT)\\s*<.*");
 	}
 
 	public static void validate(String type) {
+		structure(type);
+	}
+
+	public static TypeStructure structure(String type) {
 		var p = new Parser(type);
-		p.type();
+		TypeStructure result = p.type();
 		p.ws();
 		if (p.i != p.s.length())
 			throw p.bad();
+		return result;
+	}
+
+	/** Generates a validated native expression from anonymous type metadata. */
+	public static String render(TypeStructure type) {
+		String result = switch (type.kind()) {
+		case SCALAR -> type.scalarName();
+		case LIST -> "ARRAY<" + render(type.elementType()) + ">";
+		case MAP -> "MAP<" + render(type.keyType()) + "," + render(type.valueType()) + ">";
+		case STRUCT -> "STRUCT<" + type.fields().stream()
+				.map(f -> "`" + f.name().replace("`", "``") + "`:" + render(f.type())
+						+ (Boolean.FALSE.equals(f.nullable()) ? " NOT NULL" : ""))
+				.collect(java.util.stream.Collectors.joining(",")) + ">";
+		case ARRAY, UNION -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
+		};
+		validate(result);
+		return result;
 	}
 
 	private static final class Parser {
 		final String s;
 		int i;
+		int depth;
 
 		Parser(String s) {
 			if (s == null || s.isBlank())
@@ -78,8 +102,9 @@ public final class DatabricksTypes {
 				throw bad();
 		}
 
-		void field() {
+		String field() {
 			ws();
+			int start = i;
 			if (i < s.length() && s.charAt(i) == '`') {
 				i++;
 				boolean closed = false;
@@ -95,42 +120,55 @@ public final class DatabricksTypes {
 				}
 				if (!closed)
 					throw bad();
-			} else
+				return s.substring(start + 1, i - 1).replace("``", "`");
+			} else {
 				word();
+				return s.substring(start, i);
+			}
 		}
 
-		void type() {
+		TypeStructure type() {
+			if (++depth > 128)
+				throw bad();
+			ws();
+			int start = i;
 			String t = word();
+			TypeStructure result = null;
 			switch (t) {
 			case "ARRAY" -> {
 				need('<');
-				type();
+				result = TypeStructure.list(type());
 				need('>');
 			}
 			case "MAP" -> {
 				need('<');
-				type();
+				TypeStructure key = type();
 				need(',');
-				type();
+				result = TypeStructure.map(key, type());
 				need('>');
 			}
 			case "STRUCT" -> {
+				List<TypeStructure.Field> fields = new ArrayList<>();
 				need('<');
 				if (!take('>')) {
 					do {
-						field();
+						String name = field();
 						need(':');
-						type();
+						TypeStructure child = type();
+						Boolean nullable = null;
 						ws();
 						int before = i;
 						if (i < s.length() && Character.isLetter(s.charAt(i))) {
 							if (!word().equals("NOT") || !word().equals("NULL"))
 								throw bad();
+							nullable = false;
 						} else
 							i = before;
+						fields.add(new TypeStructure.Field(name, child, nullable));
 					} while (take(','));
 					need('>');
 				}
+				result = TypeStructure.struct(fields);
 			}
 			case "DECIMAL", "NUMERIC" -> {
 				if (take('(')) {
@@ -151,6 +189,8 @@ public final class DatabricksTypes {
 				}
 			default -> throw bad();
 			}
+			depth--;
+			return result == null ? TypeStructure.scalar(s.substring(start, i).strip()) : result;
 		}
 	}
 }

@@ -174,6 +174,13 @@ public class BulkMigrationJobConfigurationResolver {
 			final var builder = BulkMigrationJobTask.builder().taskId(task.getId()).fullScan(task.isFullScan())
 					.targetTable(targetTable).columnMappings(task.getColumnMappings())
 					.requireEmptyTarget(task.isRequireEmptyTarget()).options(options);
+			final com.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter = rowFilter(task);
+			if (rowFilter != null && (task.isFullScan()
+					|| task.getColumnConversions() != null
+							&& task.getColumnConversions().containsKey(rowFilter.columnName())
+					|| task.getColumnTypes() != null && task.getColumnTypes().containsKey(rowFilter.columnName())))
+				throw new CommandException(
+						"rowFilter requires a keyset task and a column without conversion: " + task.getId());
 			if (task.isFullScan()) {
 				if (options.getMode() != com.sqlapp.jdbc.bulk.BulkMigrationMode.INSERT || options.isResume()
 						|| !task.isRequireEmptyTarget() || task.getIncrementalStrategy() != null
@@ -186,16 +193,21 @@ public class BulkMigrationJobConfigurationResolver {
 						new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(sourceConnection)));
 				builder.sourceTable(conversions.getTable());
 			} else if (conversions.isEmpty()) {
-				builder.keysetSource(task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
-						? new JdbcBulkMigrationKeysetSource(sourceConnection, table)
-						: new JdbcBulkMigrationKeysetSource(sourceConnection, table, task.getKeysetColumns()));
+				try {
+					builder.keysetSource((task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
+							? new JdbcBulkMigrationKeysetSource(sourceConnection, table)
+							: new JdbcBulkMigrationKeysetSource(sourceConnection, table, task.getKeysetColumns()))
+							.rowFilter(rowFilter));
+				} catch (IllegalArgumentException e) {
+					throw new CommandException(e.getMessage() + " Task: " + task.getId(), e);
+				}
 			} else {
 				try {
 					builder.keysetSource(new ConvertingJdbcBulkMigrationKeysetSource(sourceConnection,
 							task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
 									? new JdbcBulkMigrationKeysetSource(sourceConnection, table).getKeyColumnNames()
 									: task.getKeysetColumns(),
-							conversions));
+							conversions).rowFilter(rowFilter));
 				} catch (IllegalArgumentException e) {
 					throw new CommandException(e.getMessage() + " Task: " + task.getId(), e);
 				}
@@ -627,4 +639,17 @@ public class BulkMigrationJobConfigurationResolver {
 	private static boolean equalsName(final String actual, final String expected) {
 		return actual != null && actual.equalsIgnoreCase(expected);
 	}
+
+	private static com.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter(
+			final BulkMigrationJobConfiguration.Task task) {
+		final var filter = task.getRowFilter();
+		if (filter == null)
+			return null;
+		try {
+			return new com.sqlapp.jdbc.bulk.BulkMigrationRowFilter(filter.getColumn(), filter.getLowerBound());
+		} catch (IllegalArgumentException | NullPointerException e) {
+			throw new CommandException("rowFilter needs column and lowerBound: " + task.getId(), e);
+		}
+	}
+
 }

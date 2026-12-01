@@ -19,9 +19,11 @@ import java.util.Objects;
  * @param sourceNext  next value of the source sequence when captured, or
  *                    {@code null}
  * @param columns     target columns whose DEFAULT uses the sequence
+ * @param differences for an existing target sequence, how its increment, limit
+ *                    or CYCLE differs from the source; empty otherwise
  */
 public record TransferSequence(String taskId, String schema, String name, Action action, BigInteger incrementBy,
-		BigInteger sourceNext, List<SequenceColumn> columns) {
+		BigInteger sourceNext, List<SequenceColumn> columns, List<String> differences) {
 
 	/** What the plan does with the sequence. */
 	public enum Action {
@@ -46,5 +48,12 @@ public record TransferSequence(String taskId, String schema, String name, Action
 		Objects.requireNonNull(action, "action");
 		incrementBy = incrementBy == null || incrementBy.signum() == 0 ? BigInteger.ONE : incrementBy;
 		columns = List.copyOf(columns);
+		differences = differences == null ? List.of() : List.copyOf(differences);
+	}
+
+	/** A sequence without definition differences. */
+	public TransferSequence(String taskId, String schema, String name, Action action, BigInteger incrementBy,
+			BigInteger sourceNext, List<SequenceColumn> columns) {
+		this(taskId, schema, name, action, incrementBy, sourceNext, columns, List.of());
 	}
 }

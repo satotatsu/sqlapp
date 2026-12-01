@@ -181,4 +181,134 @@ public interface DefaultExpressionSupport {
 	default boolean isGeneratorDefault(final String sql, final Column column) {
 		return false;
 	}
+
+	// Compound expressions: functions and operators inside a DEFAULT.
+
+	/**
+	 * Target SQL for the name of the user the session runs as, or {@code null}
+	 * when the product has no users.
+	 */
+	default String currentUser() {
+		return "CURRENT_USER";
+	}
+
+	/**
+	 * Text concatenation in the target.
+	 *
+	 * @param sql         target SQL
+	 * @param ignoresNull whether a NULL operand counts as empty text
+	 */
+	record Concatenation(String sql, boolean ignoresNull) {
+	}
+
+	/**
+	 * Concatenates text operands.
+	 *
+	 * @param operands   target SQL of the operands, at least two
+	 * @param ignoreNull whether a NULL operand should count as empty text, as in
+	 *                   the source
+	 * @return the SQL, and whether it actually ignores NULL operands
+	 */
+	default Concatenation concatenate(final List<String> operands, final boolean ignoreNull) {
+		return new Concatenation("(" + String.join(" || ", operands) + ")", false);
+	}
+
+	/** Whether {@code ||} concatenates text (MySQL: logical OR by default). */
+	default boolean pipesConcatenate() {
+		return true;
+	}
+
+	/** Whether a NULL operand of {@code ||} counts as empty text (Oracle). */
+	default boolean pipesIgnoreNull() {
+		return false;
+	}
+
+	/** Whether {@code +} concatenates two text operands (SQL Server). */
+	default boolean plusConcatenatesText() {
+		return false;
+	}
+
+	/** Whether {@code CONCAT()} counts a NULL operand as empty text; MySQL returns NULL. */
+	default boolean concatFunctionIgnoresNull() {
+		return true;
+	}
+
+	/** Whether the empty string literal is NULL (Oracle). */
+	default boolean emptyStringIsNull() {
+		return false;
+	}
+
+	/** Function that counts the characters of text. */
+	default String characterLengthFunction() {
+		return "LENGTH";
+	}
+
+	/** Whether {@code LENGTH} counts bytes rather than characters (MySQL). */
+	default boolean lengthCountsBytes() {
+		return false;
+	}
+
+	/** Function that takes part of text: {@code name(text, start, length)}. */
+	default String substringFunction() {
+		return "SUBSTR";
+	}
+
+	/** Function that rounds up to an integer, or {@code null} when there is none. */
+	default String ceilingFunction() {
+		return "CEIL";
+	}
+
+	/** Whether {@code ROUND} needs the number of digits (SQL Server). */
+	default boolean roundNeedsDigits() {
+		return false;
+	}
+
+	/** Remainder of a division. */
+	default String modulo(final String left, final String right) {
+		return "MOD(" + left + ", " + right + ")";
+	}
+
+	/** Whether dividing two integers truncates (MySQL and Oracle return a decimal). */
+	default boolean integerDivisionTruncates() {
+		return true;
+	}
+
+	/** Units of date arithmetic; quarters and weeks are months and days. */
+	enum DateUnit {
+		YEAR, MONTH, DAY, HOUR, MINUTE, SECOND
+	}
+
+	/**
+	 * Adds an amount to a date/time value.
+	 *
+	 * @param sql    target SQL of the date/time value
+	 * @param kind   what the value stores, or {@code null} when unknown
+	 * @param unit   unit of the amount
+	 * @param amount amount, negative to subtract
+	 * @return target SQL, or {@code null} when the target has no such arithmetic
+	 */
+	default String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL '" + Math.abs(amount) + "' " + unit.name();
+	}
+
+	/** Whether {@code date + 1} adds one day (SQL Server, PostgreSQL DATE, Oracle). */
+	default boolean numberAddsDays() {
+		return false;
+	}
+
+	/**
+	 * Whether adding months keeps the last day of a month the last day (Oracle
+	 * ADD_MONTHS); elsewhere the day is kept and clamped.
+	 */
+	default boolean addMonthsKeepsMonthEnd() {
+		return false;
+	}
+
+	/**
+	 * A compound expression as a column DEFAULT; MySQL and SQLite require it
+	 * in parentheses.
+	 */
+	default String expressionDefault(final String sql) {
+		return sql;
+	}
 }

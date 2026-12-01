@@ -46,6 +46,7 @@ final class DirectTransferSummary {
 			TransferGeneratedKeyNotice.append(text, review.prepared().warnings());
 			TransferNameAdjustmentNotice.append(text, review.prepared().warnings());
 			TransferDefaultConversionNotice.append(text, review.prepared().warnings());
+			TransferSequenceNotice.append(text, review.prepared().schemaPreparation().sequences());
 			text.append("Source: ").append(review.sourceIdentity().productName()).append(" / ")
 					.append(review.sourceIdentity().productVersion()).append('\n').append("Target: ")
 					.append(review.targetIdentity().productName()).append(" / ")
@@ -100,6 +101,7 @@ final class DirectTransferSummary {
 			TransferGeneratedKeyNotice.append(text, outcome.prepared().warnings());
 			TransferNameAdjustmentNotice.append(text, outcome.prepared().warnings());
 			TransferDefaultConversionNotice.append(text, outcome.prepared().warnings());
+			TransferSequenceNotice.append(text, outcome.prepared().schemaPreparation().sequences());
 			if (schemaOnly)
 				text.append("Next: inspect DDL results and warnings; test target definitions before loading data.\n");
 			else if (outcome.staging() == null)

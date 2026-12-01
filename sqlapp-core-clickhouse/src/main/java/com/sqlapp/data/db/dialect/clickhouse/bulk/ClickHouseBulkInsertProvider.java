@@ -7,6 +7,13 @@ import com.sqlapp.jdbc.bulk.BulkInsertExecutor;
 import com.sqlapp.jdbc.bulk.BulkInsertProvider;
 
 public class ClickHouseBulkInsertProvider implements BulkInsertProvider {
-	@Override public boolean supports(Dialect dialect) { return dialect instanceof ClickHouse; }
-	@Override public BulkInsertExecutor create(Dialect dialect) { return new ClickHouseBulkInsertExecutor(dialect); }
+	@Override
+	public boolean supports(Dialect dialect) {
+		return dialect instanceof ClickHouse;
+	}
+
+	@Override
+	public BulkInsertExecutor create(Dialect dialect) {
+		return new ClickHouseBulkInsertExecutor(dialect);
+	}
 }

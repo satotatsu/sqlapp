@@ -79,9 +79,30 @@ public class MySqlColumn800Reader extends MySqlColumn570Reader {
 			String expression = getString(rs, "COLUMN_DEFAULT");
 			if (expression != null && !(column.getDataType().isDateTime()
 					&& expression.matches("(?i)current_timestamp(?:\\(\\d*\\))?"))) {
-				column.setDefaultValue("(" + expression + ")");
+				column.setDefaultValue("(" + unescape(expression) + ")");
 			}
 		}
 		return column;
+	}
+
+	/**
+	 * COLUMN_DEFAULT shows an expression DEFAULT with its quotes and backslashes
+	 * escaped, such as {@code concat(_utf8mb4\'a\',current_user())}.
+	 */
+	static String unescape(final String expression) {
+		if (expression.indexOf('\\') < 0) {
+			return expression;
+		}
+		final StringBuilder builder = new StringBuilder(expression.length());
+		for (int i = 0; i < expression.length(); i++) {
+			final char c = expression.charAt(i);
+			if (c == '\\' && i + 1 < expression.length()
+					&& (expression.charAt(i + 1) == '\'' || expression.charAt(i + 1) == '\\')) {
+				builder.append(expression.charAt(++i));
+			} else {
+				builder.append(c);
+			}
+		}
+		return builder.toString();
 	}
 }
