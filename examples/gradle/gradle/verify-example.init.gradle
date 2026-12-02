@@ -1,0 +1,20 @@
+// Optional smoke checks; no database connection or data generation.
+gradle.projectsEvaluated {
+    def sample = gradle.rootProject
+    def generator = sample.tasks.named('generateData')
+    sample.tasks.register('verifyExample') {
+        dependsOn sample.tasks.named('deploy')
+        dependsOn sample.tasks.named('classes')
+        doLast {
+            def expected = sample.configurations.runtimeClasspath.files.collect { it.name }.toSet()
+            def actual = sample.file('libs').listFiles().collect { it.name }.toSet()
+            assert actual == expected : "Deployed libraries differ: ${actual} != ${expected}"
+
+            def task = generator.get()
+            def loader = task.classLoaderCache.get().getClassLoader(task.runtimeClasspath.files)
+            def utility = loader.loadClass('functions.DataGeneratorUtility')
+            assert utility.getMethod('hello').invoke(null) == 'Hello'
+            assert sample.tasks.findByName('toToml') == null
+        }
+    }
+}

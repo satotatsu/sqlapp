@@ -158,7 +158,36 @@ and duplicate logical keys before publication. The SELECT is evaluated once into
 the stage. A logical primary key is checked for this build; it is not a relational
 constraint preventing later writes. VIEW models also use separate stages.
 One relation is published by atomic EXCHANGE, or RENAME when it does not exist.
-Ordinary failures clean up stages; ambiguous DDL/network failures require inspection.
+Existing output targets with dependent materialized views or row policies are
+rejected before any selected model changes. Preflight checks the whole selection
+with set-based catalog queries and matches exact database/table pairs. Unselected
+same-name tables in another schema are ignored. Each target is rechecked before
+publication, so protections added during a build are also rejected. The executor
+does not remove policies or rebind dependent views; resolve them explicitly before
+rebuilding. These checks do not lock concurrent writers or DDL.
+Before publication the target UUID and DDL fingerprint are rechecked. Ordinary
+pre-publication failures clean up only stages with verified UUID ownership.
+An EXCHANGE/RENAME exception retains all stages, including when the server applied
+the change but its response was lost. ClickHouseModelPublicationException.details()
+provides structured evidence to Java callers; runner/pipeline messages retain
+safe names and UUIDs without row values, SELECT text or raw driver messages.
+
+| State | Recovery meaning |
+| --- | --- |
+| UNCERTAIN | Publication was attempted but not confirmed. Inspect target and publishing-stage UUIDs before retry or cleanup. |
+| PUBLISHED_CLEANUP_FAILED | New output was confirmed; cleanup failed or encountered another UUID. |
+| NOT_PUBLISHED_RETAINED | No publication was attempted; some staging could not safely be removed. |
+
+Compare the live objects with originalTargetUuid and replacementUuid.
+replacementUuid/publishingStage are null when publication was not attempted.
+A stage's createdUuid describes its original object: after EXCHANGE that name may hold the
+old target. observedUuid records a cleanup-time observation only. A stage name
+may already be absent after an unacknowledged RENAME/DROP. A failed model can thus
+already be published, and a new run does not delete earlier retained stages.
+Checks are optimistic, without writer locks or a shared data snapshot. Coordinate
+concurrent writers/runs. Process termination can precede result persistence;
+inspect native metadata and _sqlapp_model_ stages manually in that case. No
+automatic rollback or recovery is provided.
 
 ClickHouse incremental models use the same declared columns, primary keys,
 conditional SQL and fullRefresh behavior described below. The new rows are
@@ -198,8 +227,7 @@ the transfer does not promise a snapshot shared by its queries.
 
 Direct file sources, switching an existing relation between
 TABLE and VIEW, and non-Atomic databases are not supported. Unsupported plans
-fail before publication. The transactional `runMigrationPipeline` command rejects
-this executor before its load step; use `executeMigrationModels` directly.
+fail before publication. Use `executeMigrationModels` alone or `runMigrationPipeline` for the complete workflow; see [ClickHouse pipeline](#clickhouse-pipeline).
 
 ### Failure messages
 
@@ -621,7 +649,7 @@ runMigrationPipeline {
 | Property | Type | Required | Convention | Description |
 |---|---|---:|---|---|
 | `configurationFile` | `RegularFileProperty` | yes | — | Pipeline file |
-| `dataSource` | data source block | yes | — | Engine; a DuckDB database |
+| `dataSource` | data source block | yes | — | Engine; a DuckDB or ClickHouse database |
 | `sourceDataSource` | data source block | with `load` | — | Database read by the load job |
 | `targetDataSource` | data source block | to execute | — | Database written by the publish job |
 | `expectedConfigurationFingerprint` | `Property<String>` | to execute | — | Approved fingerprint |
@@ -648,10 +676,10 @@ The steps run in order and the first failure stops the run:
 1. **LOAD** runs the load jobs with verification, in order; the first failed
    job stops the run.
 2. **MODELS** runs the unit tests, builds every model and runs the data tests
-   in one transaction. It checks after the build that the model definitions did
+   in one transaction on transactional engines. It checks after the build that the model definitions did
    not change during it.
-3. **DATA_TESTS** reports the [data tests](#data-tests) of that transaction; it
-   is `SKIPPED` when the models have none. When a test fails, MODELS is
+3. **DATA_TESTS** reports the [data tests](#data-tests) of the build; it
+   is `SKIPPED` when the models have none. On DuckDB, when a test fails, MODELS is
    `FAILED` with `Rolled back: data tests failed.` and the run stops here.
 4. **PUBLISH** starts only after every model of this run was built and every
    `error` data test passed. The
@@ -700,6 +728,63 @@ and result reports, counts and the failure message. Steps after a failure stay
 (`engineIdentity`). Messages come from the failed step; a database error message can
 contain values from the failing row.
 
+### ClickHouse pipeline {#clickhouse-pipeline}
+
+Use the same pipeline YAML and task with a ClickHouse engine connection. Model
+outputs require an Atomic database. Prepare the input database and empty input
+tables with the intended native types, especially when the source has relational
+keys or constraints that ClickHouse cannot reproduce. A typical load job is:
+
+```yaml
+formatVersion: 1
+source: src
+target: work
+sourceSchema: PUBLIC
+targetSchema: analytics
+tables: [RAW]
+schemaMode: REQUIRE_EXISTING
+```
+
+LOAD defaults to initial copies into empty tables. CREATE_MISSING can create
+tables that the native SQL generator can represent, inside an existing database;
+it does not discard unsupported source constraints. Complete native CREATE
+definitions require separately prepared targets to preserve object identities.
+Transactional STAGED_REPLACE and incremental LOAD are rejected before the pipeline starts. This restriction is
+about LOAD, not incremental models, which remain supported.
+
+For repeatable input refreshes, add targetPreparation: TABLE_REPLACE to the load
+job above. All stages are copied and verified before per-table publication;
+existing targets must be plain MergeTree in one Atomic database, without dependent
+materialized views or row policies. There is no cross-table rollback. Inspect
+publication-state.json and retained UUIDs after failure or uncertainty before a
+fresh review; pipeline resume does not automatically drop these stages. See
+[per-table replacement](direct-transfer.md#clickhouse-initial-copies).
+
+Copies use the existing streaming bulk executor and duplicate-preserving unordered
+verification. Their file checkpoints are progress evidence, not a promise of
+exactly-once restart: automatic chunk resume/retry is disabled. There is no target
+transaction or shared target snapshot. Coordinate concurrent writers externally.
+If a REQUIRE_EMPTY LOAD fails, completed batches and part of the failed batch may remain. A
+retry rejects occupied targets rather than appending duplicates. Inspect the
+transfer outcome and explicitly restore all affected input tables to the intended
+empty state before retrying; the pipeline never truncates them automatically.
+A successful LOAD can be carried over when resuming with unchanged definitions.
+
+MODELS publishes each model independently. A later model failure or failed data
+test retains earlier outputs, and PUBLISH does not run. The MODELS report links
+to models-result.json when execution produced model results, including partial
+builds and failed data tests. It records each model's status and transaction mode;
+preflight or unit-test failures may have no model result artifact. Reports never
+claim those publications were rolled back.
+When resuming a failed MODELS/DATA_TESTS step, models are rebuilt and tests rerun;
+use idempotent incremental SQL and inspect uncertain DDL/network outcomes first.
+When only PUBLISH failed, successful unchanged models and data tests can be carried
+over together. External changes to loaded or built tables are not detected.
+
+PUBLISH starts only after every model and required test succeeded. Its transfer
+retains the destination's existing guarantees; a transactional target can still
+use staged replacement. There is no transaction covering the complete pipeline.
+
 ### Resuming a failed run
 
 Set `resumeRun` to the ID of a failed run, the name of its directory, to
@@ -723,7 +808,8 @@ with the definitions that are still current, and runs the others:
   position in `load`.
 - **MODELS** and **DATA_TESTS** are carried over when LOAD was (or the
   pipeline has no load job), MODELS succeeded and the model definitions are
-  unchanged. They committed together, so they are carried over together.
+  unchanged, and all required data tests succeeded (or none were configured).
+  Their verified outputs and tests are carried over together.
 - **PUBLISH** always runs. Staging tables that the failed publish retained are
   released as described above, and so are those of a failed staged load job
   (`STAGED_REPLACE` or `INCREMENTAL`) before that job runs again.
@@ -751,9 +837,8 @@ not treated as done.
 
 ## Current limitations
 
-- The full migration pipeline requires DuckDB. ClickHouse VIEW/TABLE/INCREMENTAL
-  models run separately through `executeMigrationModels`.
-- To run the pipeline again on the same engine, give the load jobs
+- The migration pipeline supports DuckDB and ClickHouse, with different transaction and LOAD guarantees; see [ClickHouse pipeline](#clickhouse-pipeline). Standalone `executeMigrationModels` is also available.
+- On DuckDB, to run the pipeline again on the same engine, give the load jobs
   `targetPreparation: STAGED_REPLACE` (every row, replaced in one transaction)
   or `INCREMENTAL` (only a window of newer rows by a cursor column), each with
   `createForeignKeys: false`, and split the tables into one job per kind; see

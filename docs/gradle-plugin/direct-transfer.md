@@ -44,6 +44,51 @@ Existing YAML may omit the field, and the prior Java constructors remain
 available. `TransferJobConfiguration` adds an `insertMethod` record component;
 Java record deconstruction patterns must include the additional component.
 
+## ClickHouse initial copies {#clickhouse-initial-copies}
+
+Direct JDBC copies into ClickHouse support REQUIRE_EMPTY initial loads and
+TABLE_REPLACE verified per-table replacement.
+Prepare an existing database and empty native input tables, or use CREATE_MISSING
+when the source definitions can be represented without dropping constraints.
+Complete native CREATE definitions also require prepared targets, because their
+embedded object identities cannot be safely rebound by the generic transfer.
+Relational primary/unique/foreign keys are not translated into unenforced keys;
+use REQUIRE_EXISTING with separately prepared tables when necessary.
+
+The review includes NON_TRANSACTIONAL_TARGET. Copying uses full-scan INSERT and
+file progress checkpoints without automatic chunk resume/retry. Verification
+compares duplicate-preserving row multisets, without a target snapshot or rollback.
+After failure, successful batches and part of the failed batch may remain. The
+next copy refuses occupied tables; inspect the outcome and explicitly restore all
+affected inputs to the intended empty state before retrying. No automatic
+truncation or incremental LOAD is provided by REQUIRE_EMPTY.
+
+For repeated loads, set targetPreparation: TABLE_REPLACE, schemaMode:
+REQUIRE_EXISTING and verify: true (the default). This JDBC_DIRECT mode requires
+existing plain MergeTree tables in one Atomic database per job, without dependent
+materialized views or row policies. It clones native definitions, including indexes
+and projections, copies and verifies every stage, then exchanges each table.
+Existing target rows remain untouched when copying or verification fails.
+
+Publication is atomic per table, with no transaction or rollback across tables.
+Coordinate concurrent writers and schema changes externally. UUID and DDL checks
+detect identity/structure drift but do not lock writers. The review names all
+stages; publication-state.json records their original/stage UUIDs and transitions
+before each publication and after completion. A crash at PUBLISHING or a returned
+UNCERTAIN state requires inspection of both names and UUIDs. Retained stages and
+old rows are never automatically removed after failure. Compare them before a
+fresh review/retry; never treat a partially published job as rolled back. Successful
+publication of all tables is followed by UUID-guarded removal of old stages.
+If journalCurrent is false, the state file could not be updated or belongs to an
+earlier execution; use the retained Outcome and inspect the database directly.
+STAGED_REPLACE retains its existing transactional, whole-job meaning.
+
+A ClickHouse source reports NON_TRANSACTIONAL_SOURCE: coordinate writers because
+its reads do not share one snapshot. Publishing into a transactional target can
+still use that target's existing staged replacement; its target transaction does
+not create a source snapshot. This is a direct-JDBC capability; file-package
+import/export retain their existing transaction requirements.
+
 ## Review target preparation per table
 
 After a direct, schema-only or file-package import review, the GUI's **Table
@@ -1056,10 +1101,9 @@ and `TransferJobReportIO` reports; its integration test runs the GUI-authored jo
 unchanged through the headless command against a second target. See the
 [desktop guide](../../sqlapp-swing/README.md#direct-jdbc-transfer-without-preparing-yaml).
 
-See the [runnable example](../examples/direct-transfer/README.md). The companion
-`sqlapp-gradle-example` checkout is outside this task's authorized writable
-workspace. The proposed companion change is to add the same `transferDatabase`
-configuration, environment bindings and review/execute commands; it was not edited.
+See the [runnable example](../examples/direct-transfer/README.md) for
+`transferDatabase` configuration, environment bindings and review/execute commands.
+The general Gradle task catalog lives in [the main example](../../examples/gradle/README.md).
 
 ## Troubleshooting Access to PostgreSQL floating-point DDL
 

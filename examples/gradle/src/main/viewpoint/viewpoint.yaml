@@ -1,0 +1,13 @@
+format: sqlapp-schema-viewpoints
+version: 1
+
+viewpoints:
+  - id: order
+    name: 受注
+    description: 受注モデル
+    color: "#dbeafe"
+    tables:
+      - PRODUCTS
+      - PUBLIC.CUSTOMERS
+      - PUBLIC.ORDERS
+      - PUBLIC.ORDER_DETAILS

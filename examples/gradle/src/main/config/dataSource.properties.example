@@ -1,0 +1,5 @@
+# Copy to local/dataSource.properties. Uses only a new local sample database.
+driverClassName=org.hsqldb.jdbc.JDBCDriver
+jdbcUrl=jdbc:hsqldb:file:./hsqltestdb/sample
+username=SA
+password=

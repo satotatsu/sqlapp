@@ -59,6 +59,50 @@ name as well. Databricks rejects fixed ARRAY and UNION; DuckDB rejects explicit
 nested field nullability because its nested type syntax cannot represent it.
 Unsupported scalar generation fails rather than emitting arbitrary SQL.
 Other shared SQL builders require a dialect implementation for type structures.
+DuckDB also rejects a structured DDL type that conflicts with a concrete scalar
+`dataType` or its `arrayDimension`. The existing exact INTERVAL array representation
+remains supported.
+
+
+ClickHouse 24.8+ maps Array, Map and named Tuple to LIST, MAP and STRUCT. Its SQL
+builder generates these shapes from the shared structure and rejects conflicting
+native names, concrete scalar data types and legacy array dimensions. Use OTHER
+and nullable=false for complex columns. Scalar leaves retain native wrappers,
+Enum labels, precision and time zones. Positional tuples and specialized types
+remain native expressions; their field names or union tags are not invented.
+Fixed ARRAY, named UNION and explicit field nullability are rejected in structural
+generation; use a native Nullable leaf for nullable tuple fields. Keep the native
+type name for the existing JDBC/RowBinary value codec, and clear a table's complete
+definition when regenerating from edited column structures. Reading adds no SQL
+queries. The 24.8 and 25.8 Docker suites verify native/XML/model recreation.
+ClickHouse column ALTER also handles structure changes through the same type
+renderer and contradiction checks. Update or clear the native type name with the
+edited structure. For a deliberate modeled diff of read tables, clear the complete
+definition on both snapshots. ALTER applies the database's conversion rules;
+the generator does not check that conversions are lossless, and separate column
+operations do not form one transaction. Tests widen Array/Map/Tuple element types
+and verify the original values on both supported baselines.
+
+ClickHouse INSERT_ROWS also accepts typed native values, using one INSERT with a
+SELECT/UNION ALL branch per row. Each branch keeps the column-aware native reader
+expression, preserving Variant/Dynamic tags and aggregate states. The input table
+must retain native type names and a bounded collection of typed rows, such as the
+ones obtained through the JDBC read projection. Generated/excluded columns are
+omitted; empty row groups, missing native type names and mismatched binary type
+headers fail explicitly. Evaluate the shared template through the existing API:
+
+```java
+var node = dialect.createSqlFactoryRegistry()
+    .createSqlNodes(table, SqlType.INSERT_ROWS).getFirst();
+var handler = new JdbcHandler(node);
+handler.setDialect(dialect);
+handler.execute(connection, table.getRows());
+```
+
+This is one statement, without automatic chunking, retry or added transaction
+guarantees. Use BulkInsertResolver for large or streaming copies. Both ClickHouse
+baselines compare complete RowBinary rows, including NULL, empty containers,
+invalid UTF-8, FixedString padding, nanosecond timestamps and generated columns.
 
 ## Table storage
 
@@ -112,7 +156,16 @@ optional metadata. They do not create indexes or reinterpret Phoenix salting.
 Unset layout properties preserve the previous output and existing XML defaults.
 
 ```java
+Table events = new Table("events");
+events.getColumns().add(new Column("customer_id").setDataType(DataType.BIGINT));
+events.getColumns().add(new Column("event_time").setDataType(DataType.TIMESTAMP));
 events.setClustering(Clustering.byColumns("customer_id"));
+```
+
+For Vertica, the same table can additionally use distribution and a partition
+expression:
+
+```java
 events.setDistribution(Distribution.hash("customer_id"));
 events.setPartitioning(new Partitioning()
     .setExpression("date_trunc('day', event_time)"));
@@ -160,7 +213,10 @@ expressions and unsupported formats continue to require complete DDL. See the
 
 Vertica model-based creation supports explicit sorted clustering as ORDER BY,
 hash/native-expression distribution as SEGMENTED BY ... ALL NODES, replication
-as UNSEGMENTED ALL NODES, and a native PARTITION BY expression. Table readers move
+as UNSEGMENTED ALL NODES, and a native PARTITION BY expression. CREATE TABLE
+sorting accepts ascending column keys only; sort expressions, descending order
+and null-order modifiers fail. See the [Vertica CREATE TABLE syntax](https://docs.vertica.com/26.1.x/en/sql-reference/statements/create-statements/create-table/).
+Table readers move
 the existing partition-expression metadata into the common model while retaining
 legacy specifics. Projection readers retain known segmentation expressions in
 `Projection.getDistribution()`; an unsegmented flag alone is not interpreted as
@@ -169,12 +225,15 @@ complete native definition. Existing catalog queries and supported version
 boundaries remain unchanged. See
 [Vertica partitioning and segmentation](https://docs.vertica.com/24.2.x/en/admin/partitioning-tables/partitioning-and-segmentation/).
 
-Shared CREATE factories reject layout settings that a dialect has not implemented.
+Shared CREATE and CREATE_TEMPORARY factories reject layout settings that a dialect has not implemented.
 Automatic ALTER rejects changes to clustering, distribution or partition
 expressions rather than silently omitting them. Complete native `definition`
 retains its existing priority over supplemental layout metadata: edit/review the
 native DDL or clear it before requesting supported model-based table generation.
 These changes introduce no module dependency or database connection requirement.
+Partition maintenance policy and the compatibility of legacy partition ALTER
+paths are tracked separately in [TODO](TODO.md#partition-policy-and-existing-alter-behavior).
+
 
 ## Verification
 
