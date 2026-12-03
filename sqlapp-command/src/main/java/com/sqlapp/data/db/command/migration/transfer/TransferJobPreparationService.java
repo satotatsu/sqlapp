@@ -101,6 +101,14 @@ public final class TransferJobPreparationService {
 			phase = "checking supported database products";
 			final Dialect sourceDialect = dialect(from);
 			final Dialect targetDialect = dialect(to);
+			final boolean nonTransactional = TransferConnections.nonTransactionalCopy(to);
+			if (nonTransactional && configuration.dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY
+					&& configuration
+							.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
+					&& configuration
+							.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
+				throw new PreparationException(
+						"Nontransactional targets support only REQUIRE_EMPTY initial copies or TABLE_REPLACE; STAGED_REPLACE and incremental LOAD require transactions.");
 			if (configuration.dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY)
 				validateInsertMethod(targetDialect, configuration);
 			phase = "resolving source Schema metadata";
@@ -119,6 +127,11 @@ public final class TransferJobPreparationService {
 			if (targetSchema == null || targetSchema.isBlank())
 				throw new PreparationException(
 						"Set targetSchema explicitly; the target current schema is unavailable.");
+			if (nonTransactional && configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
+					&& TransferSchemaOnlyPreparation.select(schema, configuration.tables()).stream()
+							.anyMatch(table -> table.getDefinition() != null && !table.getDefinition().isEmpty()))
+				throw new PreparationException(
+						"Creating nontransactional targets from complete native DDL cannot safely rebind object identities. Prepare the target tables separately and use schemaMode: REQUIRE_EXISTING.");
 			final String targetCatalog = to.getCatalog();
 			phase = "capturing source Schema and resolving selected tables";
 			final Path directory = Files.createTempDirectory(workspace.toAbsolutePath().normalize(), "transfer-");
@@ -160,6 +173,11 @@ public final class TransferJobPreparationService {
 				task.put("table", configuration.tables().get(index));
 				task.put("mode", incremental ? "UPSERT" : "INSERT");
 				task.put("resume", false);
+				if (nonTransactional) {
+					task.put("fullScan", true);
+					task.put("checkpointMode", "FILE");
+					task.put("checkpointDirectory", "checkpoints");
+				}
 				// INCREMENTAL deletes the window of the target and refills it by key.
 				task.put("requireEmptyTarget", !incremental);
 				task.put("chunkSize", configuration.chunkSize());
@@ -268,9 +286,21 @@ public final class TransferJobPreparationService {
 					configuration.schemaMode(), configuration.compatibilityPolicy(), projection,
 					configuration.effectiveGeneratedKeyColumn(),
 					configuration
-							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE,
+							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+							|| configuration
+									.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE,
 					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
+			if (nonTransactional && configuration
+					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_TARGET All stages are copied and verified before per-table publication. No cross-table rollback or shared snapshot; coordinate external writers. On failure inspect publication-state.json and retained table UUIDs before a fresh review.");
+			else if (nonTransactional)
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_TARGET Copy and verification have no shared target snapshot or rollback. Failed batches may remain; inspect and empty affected targets before a fresh copy. Automatic chunk resume/retry is disabled; coordinate external writers.");
+			if (TransferConnections.nonTransactionalCopy(from))
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_SOURCE Source reads have no shared snapshot; coordinate external writers. Target transaction guarantees do not provide a source snapshot.");
 			if (incremental)
 				copyWarnings.addAll(TransferIncrementalWindow.describe(configuration, bounds));
 			// Counter state is independent of table creation and row-copy verification.

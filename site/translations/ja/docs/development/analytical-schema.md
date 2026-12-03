@@ -52,6 +52,46 @@ Databricksは固定長ARRAYとUNIONを拒否します。DuckDBは型構文で表
 ネストしたフィールドの明示的なnull許可状態を拒否します。
 未対応のスカラー型生成は、任意のSQLを出力せずエラーにします。
 他の共通SQL Builderで型構造を使うにはDialectの実装が必要です。
+DuckDBは、具体的なスカラーの`dataType`や`arrayDimension`と矛盾する構造DDL型も拒否します。
+既存の正確なINTERVAL配列表現は引き続き利用できます。
+
+
+ClickHouse 24.8以降はArray、Map、名前付きTupleをLIST、MAP、STRUCTへ対応付けます。
+SQL Builderは共通構造からこれらの形を生成し、ネイティブ型名、具体的なスカラー型、
+従来の配列次元数との矛盾を拒否します。複合列にはOTHERとnullable=falseを使います。
+スカラーの末端にはラッパー、Enumラベル、精度、タイムゾーンのネイティブ表記を保持します。
+位置指定のTupleや特殊型はネイティブ式のままとし、フィールド名やunionタグを推測しません。
+構造からの生成では固定長ARRAY、名前付きUNION、フィールドの明示的なnull許可状態を
+拒否します。Tupleフィールドのnull許可にはネイティブのNullable末端型を使います。
+既存のJDBC/RowBinary値codecにはネイティブ型名を保持し、編集した列構造から再生成するときは
+テーブルの完全なdefinitionをクリアしてください。読み取りのSQLクエリは増えません。
+24.8と25.8のDockerテストでネイティブ定義・XML・モデルからの再作成を検証します。
+ClickHouseの列ALTERも、同じ型レンダラーと矛盾検査を使って構造の変更を扱います。
+構造を編集するときはネイティブ型名も更新するかクリアしてください。読み取ったテーブルを
+意図的にモデルの差分として比較する場合は、両スナップショットの完全なdefinitionを
+クリアします。ALTERにはDBの変換規則が適用されます。生成処理は無損失変換を検証せず、
+複数列の操作を1つのトランザクションにもまとめません。両対応バージョンで
+Array・Map・Tupleの要素型を拡張し、元の値が保たれることをテストします。
+
+ClickHouseのINSERT_ROWSも型付きネイティブ値に対応し、1つのINSERT内で行ごとの
+SELECT/UNION ALLを使います。各分岐は列情報を持つネイティブ読み取り式を保持し、
+Variant/Dynamicのタグと集約状態を維持します。入力テーブルにはネイティブ型名と、
+JDBC読み取りプロジェクションなどから得た、件数を制限した型付き行集合を保持してください。
+生成列と除外指定列は含めません。空の行集合、ネイティブ型名の欠落、バイナリの型ヘッダーの
+不一致は明示的なエラーです。既存APIで共通テンプレートを評価します。
+
+```java
+var node = dialect.createSqlFactoryRegistry()
+    .createSqlNodes(table, SqlType.INSERT_ROWS).getFirst();
+var handler = new JdbcHandler(node);
+handler.setDialect(dialect);
+handler.execute(connection, table.getRows());
+```
+
+これは1つの文であり、自動チャンク分割・再試行・追加のトランザクション保証はありません。
+大量データやストリーミングコピーにはBulkInsertResolverを使います。両ClickHouseバージョンで、
+NULL、空コンテナ、不正UTF-8、FixedStringのパディング、ナノ秒日時、生成列を含む
+行全体のRowBinaryを比較します。
 
 ## テーブル保存情報 {#table-storage}
 
@@ -102,7 +142,15 @@ DuckDBの型構造読み取りは既存の型メタデータを使い、新し�
 配置情報が未指定なら、従来の出力と既存XMLのデフォルトを維持します。
 
 ```java
+Table events = new Table("events");
+events.getColumns().add(new Column("customer_id").setDataType(DataType.BIGINT));
+events.getColumns().add(new Column("event_time").setDataType(DataType.TIMESTAMP));
 events.setClustering(Clustering.byColumns("customer_id"));
+```
+
+Verticaでは、同じテーブルに分散配置とパーティション式も設定できます。
+
+```java
 events.setDistribution(Distribution.hash("customer_id"));
 events.setPartitioning(new Partitioning()
     .setExpression("date_trunc('day', event_time)"));
@@ -143,18 +191,24 @@ DB固有の式や未対応形式には引き続き完全DDLが必要です。
 
 Verticaのモデルからの作成では、明示的なソートクラスタリングをORDER BY、HASHまたは
 DB固有式の分散をSEGMENTED BY ... ALL NODES、複製をUNSEGMENTED ALL NODES、
-パーティション式をPARTITION BYとして生成できます。テーブルReaderは既存の
+パーティション式をPARTITION BYとして生成できます。CREATE TABLEのソートは昇順の列キーのみを
+受け付け、式、降順、null順序修飾は拒否します。
+[VerticaのCREATE TABLE構文](https://docs.vertica.com/26.1.x/en/sql-reference/statements/create-statements/create-table/)を参照してください。
+テーブルReaderは既存の
 パーティション式メタデータを共通モデルにも保持し、旧来のDB固有情報も残します。
 Projection Readerは既知のsegmentation式を`Projection.getDistribution()`に保持します。
 unsegmentedフラグだけで複製や全ノード配置を推測しません。Projectionの完全な再作成は
 引き続きDB固有の完全定義を使います。既存のカタログクエリと対応バージョン境界は変えません。
 [Verticaのパーティショニングとsegmentation](https://docs.vertica.com/24.2.x/en/admin/partitioning-tables/partitioning-and-segmentation/)を参照してください。
 
-共通CREATE FactoryはDialectが未実装の配置指定を拒否します。
+共通CREATE・CREATE_TEMPORARY FactoryはDialectが未実装の配置指定を拒否します。
 自動ALTERはクラスタリング、分散配置、パーティション式の変更を黙って省略せず拒否します。
 完全なDB固有`definition`は、従来どおり補足的な配置情報より優先します。
 DB固有DDLを編集・確認するか、対応するモデルからのテーブル生成を求める前にクリアしてください。
 今回の変更によるモジュール依存やDB接続要件の追加はありません。
+パーティションの維持管理Policyと従来のパーティションALTERの互換性は、
+[TODO](TODO.md#partition-policy-and-existing-alter-behavior)で別途管理します。
+
 
 ## 検証 {#verification}
 

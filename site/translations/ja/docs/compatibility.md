@@ -17,7 +17,7 @@
  | 公開された Java 成果物 | Java 25 | ソースは Java 25 ツールチェーンを使用してコンパイルされます。コンシューマは、公開されたバイトコードと互換性のある Java 25 以降のランタイムを使用する必要があります。 | 
  | リポジトリのビルド | Gradle ラッパー 9.8.1 | これは、リリース検証用にチェックインされ、サポートされているビルド パスです。 | 
  | Gradleプラグイン | Java 25; Gradle 9.8.1 を使用してこのリポジトリでテスト済み | Gradle の互換性範囲の下位または上位はまだ確立されていません。 Gradle API コンパイルだけから推測しないでください。 | 
- | コンパニオンの例 | Java 25; Gradle ラッパー 9.8.1 | `sqlapp-gradle-example` の `develop` ブランチは、同じ現在のベースラインを使用します。 | 
+ | コンパニオンの例 | Java 25; Gradle ラッパー 9.8.1 | `examples/gradle/` は同じ現在のベースラインを使う独立したビルドです。 |
 
 公開する前に、チェックインされたラッパーを使用してリリース ビルドを実行する必要があります。古い Gradle リリースとの互換性が保証されている場合は、TestKit マトリックスを追加し、最も古い検証済みバージョンと最新の検証済みバージョンをここに記録します。
 
@@ -35,7 +35,7 @@
 
  | データベースファミリー | 成果物 | ソースでのバージョンを意識した実装 | 現在の実エンジンの証拠 | 現在の信頼境界 | 
 |---|---|---|---|---|
-| ClickHouse | `sqlapp-core-clickhouse` | 24.8 LTSを基準とし、後続バージョンは同じ実装へ解決。古いバージョンは拒否 | 明示実行の`:sqlapp-core-clickhouse:integrationTest`を使い捨て24.8.14.39／25.8.33.6サーバーとJDBC 0.9.8で実施。メタデータ・DDL・ネイティブ値の双方向転送・VIEW／TABLE／INCREMENTALモデル公開を検証 | モデル公開にはAtomicデータベースが必要で、モデルごとに独立する。実行全体のロールバックは未対応。[対応範囲](../sqlapp-core-clickhouse/README.md)を参照。 |
+| ClickHouse | `sqlapp-core-clickhouse` | 24.8 LTSを基準とし、後続バージョンは同じ実装へ解決。古いバージョンは拒否 | 明示実行の`:sqlapp-core-dialect-test:clickhouseCompatibilityTest`を使い捨て24.8.14.39／25.8.33.6サーバーとJDBC 0.9.8で実施。メタデータ・DDL・ネイティブ値の双方向転送・VIEW／TABLE／INCREMENTALモデル公開、初回LOAD→モデル→照合付きPUBLISHと再開を検証 | モデル公開にはAtomicデータベースが必要で、モデルごとに独立する。実行全体のロールバックは未対応。LOADは空ターゲットへの初回コピーと照合後のテーブル単位TABLE_REPLACEに対応。[対応範囲](../sqlapp-core-clickhouse/README.md)を参照。 |
  | IBM Db2 | `sqlapp-core-db2` | 9.5, 9.7, 9.8, 10.1, 10.5, 11.1, 11.5, 12.1.0, 12.1.2, 12.1.5 | Db2 コミュニティ 11.5.8.0 および 12.1.5.0 テスト イメージ | 古いリゾルバー ブランチは保持されますが、現在のコンテナーの実行ですべてが表現されるわけではありません。 | 
 | Databricks | `sqlapp-core-databricks` | Runtime 10.4、11.3、13.3、14.1の機能プロファイル。SQL Warehouseのバージョンは別に解決 | 明示実行の`:sqlapp-core-databricks:integrationTest`をFree Edition SQL Warehouse 2026.46とJDBC 3.3.3で実施。メタデータ・XML・DDLの再作成、SQLスカラー／テーブル関数、View／FunctionのALTER、型付き転送、CRUD、ページング、制約、一括／テーブル間MERGEを検証 | Unity Catalogのみ。旧Runtimeの境界はテスト用データで確認。複数SQLのトランザクション保証、カタログをまたぐFKの自動再作成、SQL以外のルーチンは未対応。[対応範囲](../sqlapp-core-databricks/README.md)を参照。 |
  | DuckDB | `sqlapp-core-duckdb` | 1.0 (解像度のみ)、1.1、1.2、1.4 (1.5 / 2.x も) | `duckdbCompatibilityTest` (インプロセス、コンテナなし): DuckDB JDBC 1.1.3、1.2.2.0、1.4.4.0、1.5.6.0、および 2.0.0.1 とのメタデータ ラウンド トリップ。 1.0.0 は明らかに設計どおりに失敗します | 制約メタデータには 1.1+ が必要です。 DuckDB は、制約名、インデックス順序、または名前付き ENUM タイプを保持しません。 [範囲と制限](../sqlapp-core-duckdb/README.md)を参照してください。 | 

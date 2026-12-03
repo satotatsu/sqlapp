@@ -33,28 +33,36 @@ final class DuckDbTaggedJsonCodec {
 	}
 
 	private static com.sqlapp.data.schemas.TypeStructure structure(Node node, int depth) {
-		if (depth > 128) throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
+		if (depth > 128)
+			throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
 		var fields = node.fields();
 		return switch (node.kind()) {
-			case "LIST" -> {
-				String size = node.sql().substring(node.sql().lastIndexOf('[') + 1, node.sql().length() - 1).strip();
-				var element = structure(fields.getFirst().type(), depth + 1);
-				yield size.isEmpty() ? com.sqlapp.data.schemas.TypeStructure.list(element)
-						: com.sqlapp.data.schemas.TypeStructure.array(element, Integer.parseInt(size));
-			}
-			case "MAP" -> com.sqlapp.data.schemas.TypeStructure.map(structure(fields.get(0).type(), depth + 1), structure(fields.get(1).type(), depth + 1));
-			case "STRUCT", "UNION" -> {
-				var members = fields.stream().map(f -> new com.sqlapp.data.schemas.TypeStructure.Field(f.name(), structure(f.type(), depth + 1))).toList();
-				yield node.kind().equals("STRUCT") ? com.sqlapp.data.schemas.TypeStructure.struct(members) : com.sqlapp.data.schemas.TypeStructure.union(members);
-			}
-			default -> com.sqlapp.data.schemas.TypeStructure.scalar(node.sql());
+		case "LIST" -> {
+			String size = node.sql().substring(node.sql().lastIndexOf('[') + 1, node.sql().length() - 1).strip();
+			var element = structure(fields.getFirst().type(), depth + 1);
+			yield size.isEmpty() ? com.sqlapp.data.schemas.TypeStructure.list(element)
+					: com.sqlapp.data.schemas.TypeStructure.array(element, Integer.parseInt(size));
+		}
+		case "MAP" -> com.sqlapp.data.schemas.TypeStructure.map(structure(fields.get(0).type(), depth + 1),
+				structure(fields.get(1).type(), depth + 1));
+		case "STRUCT", "UNION" -> {
+			var members = fields.stream()
+					.map(f -> new com.sqlapp.data.schemas.TypeStructure.Field(f.name(), structure(f.type(), depth + 1)))
+					.toList();
+			yield node.kind().equals("STRUCT") ? com.sqlapp.data.schemas.TypeStructure.struct(members)
+					: com.sqlapp.data.schemas.TypeStructure.union(members);
+		}
+		default -> com.sqlapp.data.schemas.TypeStructure.scalar(node.sql());
 		};
 	}
 
-	private static Node parse(String sql) { return parse(sql, 0); }
+	private static Node parse(String sql) {
+		return parse(sql, 0);
+	}
 
 	private static Node parse(String sql, int depth) {
-		if (depth > 128) throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
+		if (depth > 128)
+			throw new IllegalArgumentException("DuckDB type nesting exceeds 128");
 		final String type = sql.strip();
 		if (type.endsWith("]")) {
 			final int open = type.lastIndexOf('[');

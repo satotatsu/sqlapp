@@ -86,7 +86,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * resumed, on the same engine. The new run carries over the leading steps that
 	 * succeeded there and whose definitions did not change, and runs every other
 	 * step with the current, approved definitions. LOAD is carried over, and MODELS
-	 * with DATA_TESTS, since they committed into the engine; PUBLISH always runs.
+	 * with DATA_TESTS, after successful durable publication and verification;
+	 * PUBLISH always runs. Nontransactional model failures retain earlier outputs
+	 * and rebuild the failed model step when resumed.
 	 */
 	private String resumeRun;
 	/**
@@ -213,6 +215,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	@Override
 	protected void doRun() {
 		configurationFingerprint = null;
+		stepNote = null;
 		carriedLoadJobs = List.of();
 		loadPreview = List.of();
 		runDirectory = null;
@@ -259,9 +262,17 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		final String engineIdentity;
 		try (var connection = getDataSource().getConnection()) {
-			if (!com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection).supportsTransactions()) {
-				throw new IllegalArgumentException("This migration pipeline requires transactional model execution. "
-						+ "Use executeMigrationModels directly for per-model publication without rollback.");
+			final var executor = com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			if (!executor.supportsTransactions()) {
+				executor.validateModels(connection, inputs.models().plan().models());
+				for (var load : inputs.loads())
+					if (load.configuration()
+							.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
+							&& load.configuration()
+									.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
+						throw new IllegalArgumentException(
+								"A nontransactional engine supports only REQUIRE_EMPTY or TABLE_REPLACE LOAD jobs; STAGED_REPLACE and incremental LOAD require transactions.");
+				info("Migration pipeline engine uses per-model publication; no run-wide rollback or shared snapshot.");
 			}
 			engineIdentity = MigrationPlanCommand.databaseIdentity(connection).connectionFingerprint();
 		} catch (java.sql.SQLException e) {
@@ -310,8 +321,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		} else if (inputs.loads().size() > 1 && !carried.containsKey(Step.LOAD)) {
 			step(Step.LOAD, inputs.loadFingerprint(), () -> loadJobs(inputs));
 		}
-		// Models and data tests share one transaction: the models are committed only
-		// when every ERROR test passed.
+		// Transactional engines commit models with data tests. Other engines retain
+		// publications on failure; target publication still waits for every test.
 		if (!carried.containsKey(Step.MODELS)) {
 			step(Step.MODELS, inputs.modelsFingerprint(), () -> models(inputs));
 		}
@@ -387,9 +398,11 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			return carried;
 		}
 		final StepReport models = earlier.step(Step.MODELS);
-		if (models.status() == Status.SUCCEEDED && inputs.modelsFingerprint().equals(models.inputFingerprint())) {
+		final StepReport tests = earlier.step(Step.DATA_TESTS);
+		if (models.status() == Status.SUCCEEDED && inputs.modelsFingerprint().equals(models.inputFingerprint())
+				&& (tests.status() == Status.SUCCEEDED
+						|| inputs.models().dataTests().isEmpty() && tests.status() == Status.SKIPPED)) {
 			carried.put(Step.MODELS, models.carriedFrom(earlier.runId()));
-			final StepReport tests = earlier.step(Step.DATA_TESTS);
 			if (tests.status() == Status.SUCCEEDED) {
 				carried.put(Step.DATA_TESTS, tests.carriedFrom(earlier.runId()));
 			}
@@ -469,7 +482,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 */
 	private Outcome loadJobs(final Inputs inputs) throws Exception {
 		final var notes = new ArrayList<String>();
-		// Each job reads the source in its own snapshot.
+		// Jobs read independently; a nontransactional source has no shared snapshot.
 		final List<String> warnings = crossJobReferences(inputs);
 		for (final String warning : warnings) {
 			info("WARNING: ", warning);
@@ -607,8 +620,13 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			info("Migration pipeline step ", step, " succeeded",
 					outcome.detail() == null ? "" : ": " + outcome.detail());
 		} catch (final DataTestsFailed e) {
-			update(new StepReport(step, Status.FAILED, started.toString(), elapsed(start), fingerprint, null, null,
-					null, "Rolled back: data tests failed."), Status.RUNNING);
+			stepNote = null;
+			update(new StepReport(step, Status.FAILED, started.toString(), elapsed(start), fingerprint, null,
+					modelResultFile(),
+					e.transactional ? null : "Published models remain available; no run-wide rollback.",
+					e.transactional ? "Rolled back: data tests failed."
+							: "Data tests failed; published models remain."),
+					Status.RUNNING);
 			update(new StepReport(Step.DATA_TESTS, Status.FAILED, started.toString(), elapsed(start), fingerprint, null,
 					null, e.summary, e.getMessage()), Status.FAILED);
 			throw new CommandException("Migration pipeline stopped at " + Step.DATA_TESTS + ": " + e.getMessage()
@@ -616,7 +634,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		} catch (final Exception e) {
 			final String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
 			final StepReport failed = new StepReport(step, Status.FAILED, started.toString(), elapsed(start),
-					fingerprint, failedFile(e, true), failedFile(e, false), stepNote, message);
+					fingerprint, failedFile(e, true), step == Step.MODELS ? modelResultFile() : failedFile(e, false),
+					stepNote, message);
 			stepNote = null;
 			update(failed, Status.FAILED);
 			throw new CommandException(
@@ -669,13 +688,19 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		try {
 			command.run();
 		} catch (final RuntimeException e) {
+			try {
+				writeModelResult(command);
+			} catch (IOException auditFailure) {
+				e.addSuppressed(auditFailure);
+			}
 			final var results = command.getDataTestResults();
 			if (command.getResult() != null && command.getResult().failures().isEmpty() && results != null
 					&& !results.isSuccess()) {
-				throw new DataTestsFailed(results);
+				throw new DataTestsFailed(results, command.getResult().transactional());
 			}
 			throw e;
 		}
+		writeModelResult(command);
 		// The publish step uses the declarations of the built models only.
 		requireUnchanged(inputs);
 		final var results = command.getDataTestResults();
@@ -683,21 +708,47 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			update(new StepReport(Step.DATA_TESTS, Status.SUCCEEDED, Instant.now().toString(), null,
 					inputs.modelsFingerprint(), null, null, results.summary(), null), Status.RUNNING);
 		}
-		return new Outcome(null, null, "unit tests passed: " + command.getUnitTestResults().size() + ", models built: "
-				+ command.getResult().models().size() + (fullRefresh ? ", fullRefresh" : ""));
+		return new Outcome(null, modelResultFile(),
+				"unit tests passed: " + command.getUnitTestResults().size() + ", models built: "
+						+ command.getResult().models().size() + (fullRefresh ? ", fullRefresh" : "")
+						+ (command.getResult().transactional() ? "" : ", per-model publication; no run-wide rollback"));
 	}
 
-	/** Data tests failed and the models of the run were rolled back. */
+	private void writeModelResult(ExecuteMigrationModelsCommand command) throws IOException {
+		if (command.getResult() == null)
+			return;
+		if (!command.getResult().transactional())
+			stepNote = "per-model publication; published: " + command.getResult().models().stream()
+					.filter(model -> model
+							.status() == com.sqlapp.data.db.command.migration.model.MigrationModelRunner.Status.SUCCESS)
+					.count() + "; published outputs remain on failure; inspect uncertain DDL before retry";
+		final String json = new JsonConverter()
+				.toJsonString(java.util.Map.of("formatVersion", 1, "result", command.getResult()));
+		com.sqlapp.data.db.command.migration.internal.AtomicMigrationFile.write(
+				runDirectory.resolve("models-result.json"),
+				file -> Files.writeString(file, json, java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	private String modelResultFile() {
+		final Path file = runDirectory.resolve("models-result.json");
+		return Files.isRegularFile(file) ? file.toString() : null;
+	}
+
+	/**
+	 * Data tests failed; transaction mode determines whether publications remain.
+	 */
 	private static final class DataTestsFailed extends RuntimeException {
 		private static final long serialVersionUID = 1L;
 		private final String summary;
+		private final boolean transactional;
 
-		DataTestsFailed(final MigrationModelDataTests.Results results) {
+		DataTestsFailed(final MigrationModelDataTests.Results results, boolean transactional) {
 			super("Data tests failed (" + results.summary() + "): " + results.tests().stream()
 					.filter(test -> test.status() != MigrationModelDataTests.Status.PASS
 							&& test.status() != MigrationModelDataTests.Status.WARN)
 					.map(test -> test.id() + ": " + test.message()).collect(java.util.stream.Collectors.joining("; ")));
 			this.summary = results.summary();
+			this.transactional = transactional;
 		}
 	}
 
@@ -715,7 +766,12 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalStateException("The publish job changed during the run. Review the pipeline again.");
 		}
 		final var job = current.configuration();
-		final var mapping = contract(inputs, job.tables());
+		final String engineSchema;
+		try (var connection = getDataSource().getConnection()) {
+			engineSchema = com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection)
+					.getCatalogReader().getSchemaReader().getCurrentSchemaName(connection);
+		}
+		final var mapping = contract(inputs, job, engineSchema);
 		final Path directory = Files.createDirectories(runDirectory.resolve("publish-job"));
 		String mappingFile = null;
 		if (!mapping.tables().isEmpty()) {
@@ -780,6 +836,14 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			if (status != Status.FAILED || resultFile == null || !Files.isRegularFile(Path.of(resultFile))) {
 				continue;
 			}
+			final var saved = new JsonConverter().fromJsonString(Files.readString(Path.of(resultFile)),
+					java.util.Map.class);
+			if (!(saved.get("outcome") instanceof java.util.Map<?, ?> outcome))
+				throw new IllegalStateException("The failed transfer result is invalid: " + resultFile);
+			// An ordinary initial copy has no retained replacement stage to release.
+			// Its partial input rows are never deleted automatically.
+			if (outcome.get("staging") == null)
+				continue;
 			final TransferStagedReplacement.Release release;
 			try {
 				release = TransferStagedReplacement.releaseSettledStage(Path.of(resultFile), stageData);
@@ -800,16 +864,26 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	/** Contract mapping of the published model tables with declared columns. */
-	private static TransferNameMappingIO.Configuration contract(final Inputs inputs, final List<String> tables) {
+	private static TransferNameMappingIO.Configuration contract(final Inputs inputs, final TransferJobConfiguration job,
+			String engineSchema) {
 		final var all = MigrationModelTargetMapping.of(inputs.models().plan());
 		final var selected = new LinkedHashMap<String, TransferNameMappingIO.TableMapping>();
-		all.tables().forEach((name, table) -> {
-			final String key = name.toUpperCase(Locale.ROOT);
-			if (tables.stream().map(value -> value.toUpperCase(Locale.ROOT))
-					.anyMatch(value -> value.equals(key) || !key.contains(".") && value.endsWith("." + key))) {
-				selected.put(name, table);
-			}
-		});
+		String sourceSchema = job.sourceSchema() == null ? engineSchema : job.sourceSchema();
+		for (var model : inputs.models().plan().models()) {
+			if (!model.hasDeclaredColumns())
+				continue;
+			String schema = model.schemaName() == null ? engineSchema : model.schemaName();
+			if (schema == null)
+				throw new IllegalArgumentException(
+						"Cannot resolve the engine schema for model contracts; specify model schema and publish sourceSchema.");
+			String name = model.schemaName() == null ? model.name() : model.schemaName() + "." + model.name();
+			String qualified = (schema + "." + model.name()).toUpperCase(Locale.ROOT);
+			if (job.tables().stream().map(value -> value.toUpperCase(Locale.ROOT))
+					.anyMatch(value -> value.equals(qualified) || value.endsWith("." + qualified)
+							|| value.equals(model.name().toUpperCase(Locale.ROOT))
+									&& schema.equalsIgnoreCase(sourceSchema)))
+				selected.put(name, all.tables().get(name));
+		}
 		return new TransferNameMappingIO.Configuration(1, selected);
 	}
 

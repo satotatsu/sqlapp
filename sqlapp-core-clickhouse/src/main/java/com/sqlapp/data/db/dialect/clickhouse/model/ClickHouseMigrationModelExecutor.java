@@ -33,6 +33,12 @@ import com.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
 public final class ClickHouseMigrationModelExecutor extends AbstractMigrationModelExecutor {
 	private static final String FINGERPRINT_PREFIX = "sqlapp-clickhouse-model:1:";
 
+	private record ObjectState(String uuid, String engine, String ddlFingerprint) {
+	}
+
+	private record Stage(String name, String qualified, String createdUuid) {
+	}
+
 	public ClickHouseMigrationModelExecutor(Dialect dialect) {
 		super(dialect);
 	}
@@ -40,6 +46,12 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 	@Override
 	public boolean supportsTransactions() {
 		return false;
+	}
+
+	@Override
+	public String describeFailure(SQLException failure) {
+		return failure instanceof ClickHouseModelPublicationException ? failure.getMessage()
+				: com.sqlapp.jdbc.bulk.MigrationModelFailures.category(failure, null);
 	}
 
 	@Override
@@ -112,7 +124,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 			schemas.add(model.schemaName() == null ? current : model.schemaName());
 			names.add(model.name());
 		}
-		String sql = "SELECT database, name, engine FROM system.tables WHERE database IN ("
+		String sql = "SELECT database, name, engine, length(dependencies_table) FROM system.tables WHERE database IN ("
 				+ placeholders(schemas.size()) + ") AND name IN (" + placeholders(names.size()) + ")";
 		try (var statement = connection.prepareStatement(sql)) {
 			int parameter = 1;
@@ -127,7 +139,30 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 						if (model.name().equals(name)
 								&& schema.equals(model.schemaName() == null ? current : model.schemaName())) {
 							validateExisting(model, engine);
+							if (rs.getLong(4) != 0)
+								throw new IllegalArgumentException(
+										"Model publication requires no dependent materialized views: " + schema + "."
+												+ name + "; resolve dependencies explicitly before rebuilding");
 						}
+				}
+			}
+		}
+		try (var statement = connection
+				.prepareStatement("SELECT database,`table` FROM system.row_policies WHERE database IN ("
+						+ placeholders(schemas.size()) + ") AND `table` IN (" + placeholders(names.size()) + ")")) {
+			int parameter = 1;
+			for (String schema : schemas)
+				statement.setString(parameter++, schema);
+			for (String name : names)
+				statement.setString(parameter++, name);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next()) {
+					String schema = rows.getString(1), name = rows.getString(2);
+					for (var model : models)
+						if (model.name().equals(name)
+								&& schema.equals(model.schemaName() == null ? current : model.schemaName()))
+							throw new IllegalArgumentException("Model publication does not support row policies: "
+									+ schema + "." + name + "; review the policies explicitly before rebuilding");
 				}
 			}
 		}
@@ -199,10 +234,12 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 		for (var operation : dialect.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE))
 			execute(connection, operation.getSqlText(), Map.of());
 		String target = qualified(database, model.name());
-		String stage = qualified(database, "_sqlapp_model_" + UUID.randomUUID().toString().replace("-", ""));
-		var stages = new LinkedHashSet<String>();
-		stages.add(stage);
+		ObjectState original = inspect(connection, database, List.of(model.name())).get(model.name());
+		var stages = new LinkedHashMap<String, Stage>();
+		String stage = registerStage(database, "_sqlapp_model_" + UUID.randomUUID().toString().replace("-", ""),
+				stages);
 		Throwable failure = null;
+		boolean publicationAttempted = false, published = false;
 		try {
 			boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
 			Map<String, Object> parameters = new LinkedHashMap<>(model.parameters());
@@ -210,11 +247,11 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 				parameters.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
 			execute(connection, "CREATE " + (view ? "VIEW " : "TABLE ") + stage
 					+ (view ? " AS\n" : " ENGINE = MergeTree ORDER BY tuple() AS\n") + selectSql, parameters);
+			rememberStage(connection, database, stages, stage);
 			if (model.hasDeclaredColumns()) {
 				Map<String, String> sourceTypes = validateRows(connection, model, stage);
 				String typedName = "_sqlapp_model_" + UUID.randomUUID().toString().replace("-", "");
-				String typed = qualified(database, typedName);
-				stages.add(typed);
+				String typed = registerStage(database, typedName, stages);
 				Table table = new Table(typedName).setSchemaName(database);
 				table.setDialect(dialect);
 				if (fingerprint != null)
@@ -230,6 +267,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 				registry.getOptions().setCreateIfNotExists(false);
 				for (var operation : registry.createSql(table, SqlType.CREATE))
 					execute(connection, operation.getSqlText(), Map.of());
+				rememberStage(connection, database, stages, typed);
 				List<String> values = model
 						.columns().stream().map(column -> "accurateCast("
 								+ castInput(column, sourceTypes.get(column.name())) + ", " + text(type(column)) + ")")
@@ -244,11 +282,11 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 							throw new IllegalArgumentException(
 									"Existing model schema changed; use fullRefresh: " + model.name());
 					String mergedName = "_sqlapp_model_" + UUID.randomUUID().toString().replace("-", "");
-					String merged = qualified(database, mergedName);
-					stages.add(merged);
+					String merged = registerStage(database, mergedName, stages);
 					// Native structure copying preserves indexes, projections and physical
 					// clauses that the portable model column contract does not describe.
 					execute(connection, "CREATE TABLE " + merged + " AS " + target, Map.of());
+					rememberStage(connection, database, stages, merged);
 					execute(connection,
 							"ALTER TABLE " + merged + " MODIFY COMMENT " + text(FINGERPRINT_PREFIX + fingerprint),
 							Map.of());
@@ -264,41 +302,153 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 					stage = merged;
 				}
 			}
-			boolean exists;
-			try (var statement = connection
-					.prepareStatement("SELECT engine FROM system.tables WHERE database = ? AND name = ?")) {
-				statement.setString(1, database);
-				statement.setString(2, model.name());
-				try (var rs = statement.executeQuery()) {
-					exists = rs.next();
-					if (exists)
-						validateExisting(model, rs.getString(1));
-				}
-			}
+			Stage prepared = stages.get(stage);
+			// Dependencies and policies can appear while the SELECT is being built.
+			validateModels(connection, List.of(model));
+			var before = inspect(connection, database, List.of(model.name(), prepared.name()));
+			if (!java.util.Objects.equals(original, before.get(model.name())))
+				throw new IllegalStateException(
+						"Model target identity or structure changed during build; review and rebuild " + model.name());
+			if (before.get(prepared.name()) == null
+					|| !java.util.Objects.equals(prepared.createdUuid(), before.get(prepared.name()).uuid()))
+				throw new IllegalStateException("Model staging identity changed before publication: " + stage);
+			boolean exists = original != null;
+			if (exists)
+				validateExisting(model, original.engine());
+			publicationAttempted = true;
 			execute(connection,
 					exists ? "EXCHANGE TABLES " + stage + " AND " + target : "RENAME TABLE " + stage + " TO " + target,
 					Map.of());
+			var after = inspect(connection, database, List.of(model.name(), prepared.name()));
+			if (after.get(model.name()) == null || !prepared.createdUuid().equals(after.get(model.name()).uuid())
+					|| (exists
+							? after.get(prepared.name()) == null
+									|| !original.uuid().equals(after.get(prepared.name()).uuid())
+							: after.containsKey(prepared.name())))
+				throw new SQLException("Model publication ownership could not be verified");
+			published = true;
 		} catch (SQLException | RuntimeException | Error e) {
 			failure = e;
+			if (publicationAttempted && !published && !(e instanceof Error))
+				throw new ClickHouseModelPublicationException(
+						details(ClickHouseModelPublicationException.State.UNCERTAIN, target, original, stage, stages,
+								retained(stages)),
+						e);
 			throw e;
 		} finally {
-			SQLException cleanup = null;
-			for (String name : stages)
-				try {
-					execute(connection, "DROP TABLE IF EXISTS " + name + " SYNC", Map.of());
-				} catch (SQLException e) {
-					if (cleanup == null)
-						cleanup = e;
+			// An unacknowledged EXCHANGE can leave the old live model under the stage
+			// name. Never clean any stage after an uncertain publication.
+			if (!publicationAttempted || published) {
+				var remaining = new ArrayList<ClickHouseModelPublicationException.RetainedStage>();
+				SQLException cleanup = cleanupStages(connection, database, stages, stage, published ? original : null,
+						remaining);
+				if (cleanup != null) {
+					var recovery = new ClickHouseModelPublicationException(
+							details(published ? ClickHouseModelPublicationException.State.PUBLISHED_CLEANUP_FAILED
+									: ClickHouseModelPublicationException.State.NOT_PUBLISHED_RETAINED, target,
+									original, stage, stages, remaining),
+							failure == null || failure instanceof Error ? cleanup : failure);
+					if (failure != null)
+						recovery.addSuppressed(cleanup);
+					if (failure instanceof Error)
+						failure.addSuppressed(recovery);
 					else
-						cleanup.addSuppressed(e);
+						throw recovery;
 				}
-			if (cleanup != null) {
-				if (failure != null)
-					failure.addSuppressed(cleanup);
-				else
-					throw cleanup;
 			}
 		}
+	}
+
+	private String registerStage(String database, String name, Map<String, Stage> stages) {
+		String sqlName = qualified(database, name);
+		stages.put(sqlName, new Stage(name, sqlName, null));
+		return sqlName;
+	}
+
+	private void rememberStage(Connection connection, String database, Map<String, Stage> stages, String name)
+			throws SQLException {
+		Stage stage = stages.get(name);
+		ObjectState current = inspect(connection, database, List.of(stage.name())).get(stage.name());
+		if (current == null)
+			throw new SQLException("Created model stage could not be inspected");
+		stages.put(name, new Stage(stage.name(), name, current.uuid()));
+	}
+
+	/**
+	 * Inspects a set in one query. Per-DDL calls guard object ownership, not
+	 * catalog-reader traversal.
+	 */
+	private Map<String, ObjectState> inspect(Connection connection, String database, List<String> names)
+			throws SQLException {
+		var result = new LinkedHashMap<String, ObjectState>();
+		try (var statement = connection.prepareStatement(
+				"SELECT name,toString(uuid),engine,create_table_query FROM system.tables WHERE database=? AND name IN ("
+						+ placeholders(names.size()) + ")")) {
+			statement.setString(1, database);
+			for (int i = 0; i < names.size(); i++)
+				statement.setString(i + 2, names.get(i));
+			try (var rows = statement.executeQuery()) {
+				while (rows.next()) {
+					String uuid = rows.getString(2);
+					if (uuid == null || uuid.equals("00000000-0000-0000-0000-000000000000"))
+						throw new SQLException("Model publication requires persistent Atomic table UUIDs");
+					result.put(rows.getString(1),
+							new ObjectState(uuid, rows.getString(3),
+									com.sqlapp.util.MessageDigests.SHA256.checksumAsString(
+											rows.getString(4).getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+				}
+			}
+		}
+		return result;
+	}
+
+	private SQLException cleanupStages(Connection connection, String database, Map<String, Stage> stages,
+			String publishingStage, ObjectState exchanged,
+			List<ClickHouseModelPublicationException.RetainedStage> remaining) {
+		Map<String, ObjectState> actual;
+		try {
+			actual = inspect(connection, database, stages.values().stream().map(Stage::name).toList());
+		} catch (SQLException | RuntimeException failure) {
+			remaining.addAll(retained(stages));
+			return new SQLException("Cannot inspect model staging ownership before cleanup", failure);
+		}
+		SQLException problem = null;
+		for (Stage stage : stages.values()) {
+			ObjectState object = actual.get(stage.name());
+			if (object == null)
+				continue;
+			String expected = exchanged != null && stage.qualified().equals(publishingStage) ? exchanged.uuid()
+					: stage.createdUuid();
+			try {
+				if (expected == null || !expected.equals(object.uuid()))
+					throw new SQLException("Model stage UUID changed; cleanup refused");
+				execute(connection, "DROP TABLE " + stage.qualified() + " SYNC", Map.of());
+			} catch (SQLException | RuntimeException failure) {
+				remaining.add(new ClickHouseModelPublicationException.RetainedStage(stage.qualified(),
+						stage.createdUuid(), object.uuid()));
+				if (problem == null)
+					problem = new SQLException("Some model stages were retained after cleanup failure", failure);
+				else
+					problem.addSuppressed(failure);
+			}
+		}
+		return problem;
+	}
+
+	private List<ClickHouseModelPublicationException.RetainedStage> retained(Map<String, Stage> stages) {
+		return stages.values().stream()
+				.map(stage -> new ClickHouseModelPublicationException.RetainedStage(stage.qualified(),
+						stage.createdUuid(), null))
+				.toList();
+	}
+
+	private ClickHouseModelPublicationException.Details details(ClickHouseModelPublicationException.State state,
+			String target, ObjectState original, String publishingStage, Map<String, Stage> stages,
+			List<ClickHouseModelPublicationException.RetainedStage> retained) {
+		boolean attempted = state != ClickHouseModelPublicationException.State.NOT_PUBLISHED_RETAINED;
+		return new ClickHouseModelPublicationException.Details(state, target, original == null ? null : original.uuid(),
+				attempted ? stages.get(publishingStage).createdUuid() : null, attempted ? publishingStage : null,
+				retained);
 	}
 
 	private record Rule(String description, String condition) {

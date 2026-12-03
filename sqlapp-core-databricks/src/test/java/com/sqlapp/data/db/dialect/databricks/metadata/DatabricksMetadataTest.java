@@ -266,6 +266,51 @@ class DatabricksMetadataTest {
 	}
 
 	@Test
+	void crossCatalogForeignKeyUsesOneQueryAndKeepsTargetThroughXmlAndDdl() throws Exception {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("table_catalog", "child_catalog", "table_schema", "app", "table_name", "parent",
+				"constraint_name", "cross_fk", "column_name", "child_id", "ref_catalog_name", "parent_catalog",
+				"ref_schema_name", "app", "ref_table_name", "parent", "ref_column_name", "parent_id"));
+		var dialect = com.sqlapp.data.db.dialect.databricks.Databricks.fromServerVersion("2026.46", true);
+		var reader = new DatabricksForeignKeyConstraintReader(dialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var key = reader.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertEquals(1, fixture.queries.size());
+		Schema schema = new Schema("app").setCatalogName("child_catalog").setDialect(dialect);
+		dialect.applyProductInfo(schema);
+		Table local = new Table("parent");
+		schema.getTables().add(local);
+		local.getColumns().add(new Column("child_id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+		local.getColumns().add(new Column("parent_id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+		local.getConstraints().add(key);
+		Schema restored = SchemaUtils.readXml(new java.io.StringReader(schema.asXml()));
+		var copy = restored.getTables().getFirst().getConstraints().getForeignKeyConstraints().getFirst();
+		assertEquals("parent_catalog", copy.getRelatedTable().getCatalogName());
+		assertNotSame(restored.getTables().getFirst(), copy.getRelatedTable());
+		String sql = restored.getDialect().createSqlFactoryRegistry()
+				.createSql(copy, com.sqlapp.data.db.sql.SqlType.CREATE).getFirst().getSqlText();
+		assertTrue(sql.contains("REFERENCES `parent_catalog`.`app`.`parent`"), sql);
+		String schemaSql = restored.getDialect().createSqlFactoryRegistry()
+				.createSql(restored, com.sqlapp.data.db.sql.SqlType.CREATE).toString();
+		assertTrue(schemaSql.contains("REFERENCES `parent_catalog`.`app`.`parent`"), schemaSql);
+		Table changed = restored.getTables().getFirst().clone();
+		Table otherParent = new Table("parent").setCatalogName("third_catalog").setSchemaName("app");
+		otherParent.getColumns().add(new Column("parent_id"));
+		changed.getConstraints().getForeignKeyConstraints().getFirst()
+				.setRelatedColumns(otherParent.getColumns().getFirst());
+		String alter = restored.getDialect().createSqlFactoryRegistry()
+				.createSql(restored.getTables().getFirst().diff(changed), com.sqlapp.data.db.sql.SqlType.ALTER)
+				.toString();
+		assertTrue(alter.contains("DROP CONSTRAINT"), alter);
+		assertTrue(alter.contains("REFERENCES `third_catalog`.`app`.`parent`"), alter);
+		assertEquals(1, fixture.queries.size());
+	}
+
+	@Test
 	void tableFunctionMetadataUsesTwoBatchedQueriesAndOneDescribe() {
 		Fixture functions = new Fixture(), columns = new Fixture();
 		Map<String, Object> function = new HashMap<>();

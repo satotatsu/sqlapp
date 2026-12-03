@@ -10,12 +10,16 @@ import com.sqlapp.data.db.dialect.databricks.util.*;
 
 class DatabricksAnalyticalSchemaTest {
 	private final Databricks dialect = DialectHolder.databricks14_1;
+
 	private Table table() {
 		Table table = new Table("items");
 		table.getColumns().add(new Column("id").setDataType(DataType.INT));
 		return table;
 	}
-	private String create(Table table) { return dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText(); }
+
+	private String create(Table table) {
+		return dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText();
+	}
 
 	@Test
 	void nestedTypesRetainNamesNullabilityAndNativeText() {
@@ -35,16 +39,20 @@ class DatabricksAnalyticalSchemaTest {
 		assertTrue(create(table).contains("STRUCT<`Mixed``Name`:ARRAY<MAP<STRING,DECIMAL(10,2)>> NOT NULL>"));
 		nested.setDataTypeName("INT");
 		nested.setTypeStructure(structure);
-		// Exercise the renderer before collection validation normalizes scalar type changes.
+		// Exercise the renderer before collection validation normalizes scalar type
+		// changes.
 		assertThrows(IllegalArgumentException.class, () -> dialect.createSqlBuilder().definition(nested, false));
-		assertThrows(UnsupportedOperationException.class, () -> DatabricksTypes.render(TypeStructure.array(TypeStructure.scalar("INT"), 2)));
+		assertThrows(UnsupportedOperationException.class,
+				() -> DatabricksTypes.render(TypeStructure.array(TypeStructure.scalar("INT"), 2)));
 	}
 
 	@Test
 	void enforcesOnlyCheckConstraints() {
 		Table table = table();
 		UniqueConstraint key = new UniqueConstraint("pk", true);
-		key.addColumn("id"); key.setEnforced(false); table.getConstraints().add(key);
+		key.addColumn("id");
+		key.setEnforced(false);
+		table.getConstraints().add(key);
 		assertTrue(create(table).contains("NOT ENFORCED"));
 		key.setEnforced(null);
 		key.getSpecifics().put("databricks.enforced", "true");
@@ -54,7 +62,8 @@ class DatabricksAnalyticalSchemaTest {
 		assertThrows(UnsupportedOperationException.class, () -> create(table));
 		table.getConstraints().clear();
 		CheckConstraint check = new CheckConstraint("ck", "id > 0");
-		check.setEnforced(false); table.getConstraints().add(check);
+		check.setEnforced(false);
+		table.getConstraints().add(check);
 		assertThrows(UnsupportedOperationException.class, () -> create(table));
 		check.setEnforced(true);
 		assertDoesNotThrow(() -> create(table));
@@ -62,7 +71,8 @@ class DatabricksAnalyticalSchemaTest {
 
 	@Test
 	void explicitStorageRequiresConsistentManagementAndLocation() {
-		Table table = table().setStorageManagement("EXTERNAL").setTableFormat("DELTA").setStorageLocation("s3://bucket/a'b");
+		Table table = table().setStorageManagement("EXTERNAL").setTableFormat("DELTA")
+				.setStorageLocation("s3://bucket/a'b");
 		String sql = create(table);
 		assertTrue(sql.contains("USING DELTA"), sql);
 		assertTrue(sql.contains("LOCATION 's3://bucket/a"), sql);
@@ -78,11 +88,13 @@ class DatabricksAnalyticalSchemaTest {
 	@Test
 	void locationComesFromTopLevelClauseAndStorageAlterFails() {
 		Table table = table();
-		table.setDefinition("CREATE TABLE items(id INT COMMENT 'LOCATION fake') USING DELTA LOCATION 's3://bucket/a''b' TBLPROPERTIES ('location'='ignored')");
+		table.setDefinition(
+				"CREATE TABLE items(id INT COMMENT 'LOCATION fake') USING DELTA LOCATION 's3://bucket/a''b' TBLPROPERTIES ('location'='ignored')");
 		DatabricksDdlParser.enrich(table);
 		assertEquals("s3://bucket/a'b", table.getStorageLocation());
 		table.setDefinition((String) null);
 		Table changed = table.clone().setStorageLocation("s3://other");
-		assertThrows(UnsupportedOperationException.class, () -> dialect.createSqlFactoryRegistry().createSql(table.diff(changed), SqlType.ALTER));
+		assertThrows(UnsupportedOperationException.class,
+				() -> dialect.createSqlFactoryRegistry().createSql(table.diff(changed), SqlType.ALTER));
 	}
 }

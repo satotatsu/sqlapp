@@ -14,6 +14,7 @@ class DatabricksPhysicalLayoutTest {
 		table.getColumns().add(new Column("Event Time").setDataType(DataType.TIMESTAMP));
 		return table;
 	}
+
 	private String create(Databricks dialect, Table table) {
 		return dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText();
 	}
@@ -39,17 +40,32 @@ class DatabricksPhysicalLayoutTest {
 		assertThrows(UnsupportedOperationException.class, () -> create(DialectHolder.databricks14_1, table));
 		assertFalse(Databricks.fromServerVersion("15.3", false).supportsAutomaticClustering());
 		assertTrue(create(Databricks.fromServerVersion("15.4", false), table).contains("CLUSTER BY AUTO"));
-		table.setDefinition("CREATE TABLE events (Id INT, `Event Time` TIMESTAMP) USING DELTA CLUSTER BY (`Event Time`, Id) COMMENT 'CLUSTER BY fake'");
+		table.setDefinition(
+				"CREATE TABLE events (Id INT, `Event Time` TIMESTAMP) USING DELTA CLUSTER BY (`Event Time`, Id) COMMENT 'CLUSTER BY fake'");
 		DatabricksDdlParser.enrich(table);
 		assertEquals(ClusteringMethod.LIQUID, table.getClustering().getClusteringMethod());
 		assertEquals("Event Time", table.getClustering().getColumns().getFirst().getName());
 		table.setDefinition("CREATE TABLE events (Id INT) USING DELTA CLUSTER BY AUTO");
 		DatabricksDdlParser.enrich(table);
 		assertEquals(ClusteringMode.AUTO, table.getClustering().getClusteringMode());
-		table.setDefinition("CREATE TABLE events (payload STRUCT<value:INT>) USING DELTA CLUSTER BY (`payload`.`value`)");
+		table.setDefinition(
+				"CREATE TABLE events (payload STRUCT<value:INT>) USING DELTA CLUSTER BY (`payload`.`value`)");
 		DatabricksDdlParser.enrich(table);
 		assertEquals("`payload`.`value`", table.getClustering().getExpression());
 		assertTrue(create(DialectHolder.databricks13_3, table).contains("CLUSTER BY (`payload`.`value`)"));
+	}
+
+	@Test
+	void automaticClusteringUsesVerifiedWarehouseBoundaryAndSurvivesSchemaXml() throws Exception {
+		assertFalse(Databricks.fromServerVersion("2026.45", true).supportsAutomaticClustering());
+		var dialect = Databricks.fromServerVersion("2026.46", true);
+		assertTrue(dialect.supportsAutomaticClustering());
+		Schema schema = new Schema("s").setDialect(dialect);
+		dialect.applyProductInfo(schema);
+		schema.getTables().add(table().setClustering(Clustering.automatic()));
+		Schema restored = SchemaUtils.readXml(new java.io.StringReader(schema.asXml()));
+		assertTrue(create((Databricks) restored.getDialect(), restored.getTables().getFirst())
+				.contains("CLUSTER BY AUTO"));
 	}
 
 	@Test

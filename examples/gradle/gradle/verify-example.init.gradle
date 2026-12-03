@@ -15,6 +15,32 @@ gradle.projectsEvaluated {
             def utility = loader.loadClass('functions.DataGeneratorUtility')
             assert utility.getMethod('hello').invoke(null) == 'Hello'
             assert sample.tasks.findByName('toToml') == null
+
+            // Exercise the actual task's file selection with multiple formats
+            // for the same table, without executing data generation.
+            def fixture = sample.layout.buildDirectory.dir('verification/generator-selection').get().asFile
+            fixture.mkdirs()
+            ['xlsx', 'yaml', 'json', 'toml'].each { extension ->
+                new File(fixture, "CUSTOMERS.${extension}").text = 'selection fixture'
+            }
+            def originalDirectory = task.directory.get()
+            try {
+                task.directory.set(fixture)
+                def format = sample.providers.gradleProperty('generatorFormat').getOrElse('xlsx')
+                assert task.inputFiles.files*.name == ["CUSTOMERS.${format}"]
+
+                def empty = new File(fixture, 'empty')
+                empty.mkdirs()
+                task.directory.set(empty)
+                try {
+                    task.actions.first().execute(task)
+                    throw new AssertionError('Empty generator selection must fail before execution')
+                } catch (org.gradle.api.GradleException expectedFailure) {
+                    assert expectedFailure.message.startsWith('No ')
+                }
+            } finally {
+                task.directory.set(originalDirectory)
+            }
         }
     }
 }

@@ -32,6 +32,13 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 	}
 
 	@Override
+	public Object getObject(ResultSet rs, int index, Column column) throws SQLException {
+		String value = rs.getString(index);
+		var type = DatabricksTypes.structure(column.getDataTypeName());
+		return DatabricksNestedTime.requiresConversion(type) ? prepareValue(value, column) : value;
+	}
+
+	@Override
 	public void setObject(PreparedStatement st, int index, Object value) throws SQLException {
 		if (value == null)
 			st.setNull(index, Types.VARCHAR);
@@ -44,13 +51,77 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 	@Override
 	public String readExpression(String expression, Column c) {
 		validate(c);
-		return "to_json(" + expression + ", " + OPTIONS + ")";
+		return "to_json("
+				+ DatabricksNestedTime.convert(expression, DatabricksTypes.structure(c.getDataTypeName()), true) + ", "
+				+ options(c) + ")";
 	}
 
 	@Override
 	public String writeExpression(String expression, Column c) {
 		validate(c);
-		return "from_json(" + expression + ", " + literal(c.getDataTypeName()) + ", " + OPTIONS + ")";
+		var type = DatabricksTypes.structure(c.getDataTypeName());
+		String schema = DatabricksNestedTime.requiresConversion(type)
+				? DatabricksTypes.render(DatabricksNestedTime.jsonType(type))
+				: c.getDataTypeName();
+		return DatabricksNestedTime
+				.convert("from_json(" + expression + ", " + literal(schema) + ", " + options(c) + ")", type, false);
+	}
+
+	/** Whether JSON transport requires higher-order map key conversion. */
+	public static boolean requiresMapKeyConversion(Column column) {
+		return DatabricksTypes.json(column.getDataTypeName())
+				&& DatabricksNestedTime.hasTimeKey(DatabricksTypes.structure(column.getDataTypeName()));
+	}
+
+	/** Whether the JSON bridge requires native key or leaf conversion. */
+	public static boolean requiresJsonConversion(Column column) {
+		return DatabricksTypes.json(column.getDataTypeName())
+				&& DatabricksNestedTime.requiresConversion(DatabricksTypes.structure(column.getDataTypeName()));
+	}
+
+	/**
+	 * JSON parser schema, with converted keys and leaves represented as strings.
+	 */
+	public static String jsonSchema(Column column) {
+		return DatabricksTypes
+				.render(DatabricksNestedTime.jsonType(DatabricksTypes.structure(column.getDataTypeName())));
+	}
+
+	/** Converts a parsed JSON value back to the declared native map key types. */
+	public static String restoreMapKeys(String expression, Column column) {
+		return restoreJsonTypes(expression, column);
+	}
+
+	/**
+	 * Restores native TIME keys and exact INTERVAL/spatial leaves from the JSON
+	 * bridge.
+	 */
+	public static String restoreJsonTypes(String expression, Column column) {
+		validate(column);
+		return DatabricksNestedTime.convert(expression, DatabricksTypes.structure(column.getDataTypeName()), false);
+	}
+
+	private static String options(Column c) {
+		return DatabricksTypes.containsTime(DatabricksTypes.structure(c.getDataTypeName()))
+				? OPTIONS.substring(0, OPTIONS.length() - 1) + ",'timeFormat','HH:mm:ss.SSSSSS')"
+				: OPTIONS;
+	}
+
+	public static String prepareValue(Object value, Column column) {
+		validate(column);
+		if (value == null)
+			return null;
+		if (!(value instanceof String text))
+			throw new IllegalArgumentException("Databricks nested values require canonical JSON text");
+		var type = DatabricksTypes.structure(column.getDataTypeName());
+		return DatabricksTypes.containsTime(type) || DatabricksNestedTime.requiresConversion(type)
+				? DatabricksNestedTime.prepare(text, type)
+				: text;
+	}
+
+	@Override
+	public void setObject(PreparedStatement statement, int index, Object value, Column column) throws SQLException {
+		setObject(statement, index, prepareValue(value, column));
 	}
 
 	public static String literal(String text) {
@@ -59,7 +130,11 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 
 	private static void validate(Column c) {
 		DatabricksTypes.validate(c.getDataTypeName());
+		if (DatabricksTypes.containsVariant(DatabricksTypes.structure(c.getDataTypeName())))
+			throw new UnsupportedOperationException(
+					"Databricks VARIANT supports metadata and DDL only; JSON transport cannot preserve all internal value types");
 		if (!DatabricksTypes.json(c.getDataTypeName()))
 			throw new IllegalArgumentException("No JSON codec for " + c.getDataTypeName());
+		DatabricksNestedTime.validateSchema(DatabricksTypes.structure(c.getDataTypeName()));
 	}
 }

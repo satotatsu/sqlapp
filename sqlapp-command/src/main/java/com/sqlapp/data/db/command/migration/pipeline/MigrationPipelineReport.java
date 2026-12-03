@@ -43,7 +43,8 @@ public record MigrationPipelineReport(int formatVersion, String runId, String pi
 	 * @param elapsedMillis    duration
 	 * @param inputFingerprint fingerprint of the definition the step ran
 	 * @param reviewFile       transfer review report
-	 * @param resultFile       transfer result report
+	 * @param resultFile       transfer result report or versioned per-model result
+	 *                         artifact
 	 * @param detail           counts, such as built models and passed unit tests
 	 * @param message          failure message
 	 * @param carriedFrom      run in which the step ran, when a resumed run carried

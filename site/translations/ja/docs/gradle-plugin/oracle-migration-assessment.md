@@ -79,7 +79,7 @@ var report = command.getReport();
 
 共通の不変所見とプロバイダー SPI は `sqlapp-core` に存在します。 Oracle ルールは `sqlapp-core-oracle` に存在します。 XML/ファイルの処理とレポートは `sqlapp-command` で実行されます。 Gradle はプロパティのみをマップします。これにより、運用モジュールの依存関係は追加されず、既存の Schema シリアル化に変更は加えられません。テスト専用の Oracle ランタイム依存関係は、Gradle プラグインでプロバイダー検出を実行します。
 
-別の `sqlapp-gradle-example` リポジトリはこの変更の対象外です。上記の最小限のタスク構成は、Oracle ワークフローへの追加案です。そのリポジトリ内のファイルは変更されませんでした。
+[Gradleサンプル](../../examples/gradle/README.md)にOracleワークフローを追加する際は、上記の最小限のタスク構成を使用してください。
 
 ## Oracle 10g ソース検証ランブック {#oracle-10g-source-validation-runbook}
 

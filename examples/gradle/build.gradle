@@ -39,6 +39,11 @@ def changeLogTableName="changelog"
 def exportDataTargetTables=["WAREHOUSES"] as String[]
 def exportXmlWithRowDumpTables=[] as String[]
 
+def generatorFormat = providers.gradleProperty('generatorFormat').getOrElse('xlsx')
+if (!(generatorFormat in ['xlsx', 'yaml', 'json', 'toml'])) {
+	throw new GradleException('generatorFormat must be xlsx, yaml, json or toml')
+}
+
 // add Repository
 repositories {
     if (providers.gradleProperty('useLocalSqlapp').orNull == 'true') {
@@ -407,7 +412,12 @@ tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask){
 	debug = false
 	runtimeClasspath.setFrom(sourceSets.main.runtimeClasspath)
 	directory=file("src/main/generator")
-    includes.add("**/*.*")
+	includes.set(["**/*.${generatorFormat}"])
+	doFirst {
+		if (inputFiles.isEmpty()) {
+			throw new GradleException("No ${generatorFormat} generator configurations found in ${directory.get().asFile}")
+		}
+	}
 	foreignKeyDefinitionDirectory=file("src/main/foreignkey")
 	dataSource {
 		properties "${dataSourceProperties}"

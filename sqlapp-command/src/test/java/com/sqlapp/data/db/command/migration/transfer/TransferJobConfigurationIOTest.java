@@ -16,6 +16,20 @@ import org.junit.jupiter.api.io.TempDir;
 /** Offline contract tests: no JDBC driver, connection or database is needed. */
 class TransferJobConfigurationIOTest {
 	@Test
+	void tableReplacementRequiresVerifiedDirectCopyIntoExistingTables() {
+		String job = "formatVersion: 1\nsource: source\ntarget: target\ntables: [ITEMS]\nschemaMode: REQUIRE_EXISTING\ntargetPreparation: TABLE_REPLACE\n";
+		var configuration = io.validate(job);
+		assertEquals(TransferJobConfiguration.TargetPreparation.TABLE_REPLACE,
+				configuration.effectiveTargetPreparation());
+		assertEquals(configuration, io.validate(io.format(configuration)));
+		assertThrows(IllegalArgumentException.class, () -> io.validate(job + "verify: false\n"));
+		assertThrows(IllegalArgumentException.class,
+				() -> io.validate(job.replace("REQUIRE_EXISTING", "CREATE_MISSING")));
+		assertThrows(IllegalArgumentException.class,
+				() -> io.validate(job + "dataMode: FILE\nfiles: {directory: packages, nullValue: __NULL__}\n"));
+	}
+
+	@Test
 	void tsvUsesAnExplicitNullTokenAndRejectsItsDelimiterWithoutChangingCsvDefaults() {
 		var settings = new TransferJobConfiguration.FileTransfer("packages", TransferJobConfiguration.FileFormat.TSV,
 				"UTF-8", "null,value");

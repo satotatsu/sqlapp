@@ -1,6 +1,6 @@
 # CSV転送例 {#csv-transfer-example}
 
-プラグインでサポートされている Java 25 および Gradle ディストリビューションを使用します。呼び出しごとに、`-PsqlappVersion=<build-containing-transfer-tasks>`、`-PjdbcDriver=<group:artifact:version>`、および `-PsqlappDialect=com.sqlapp:sqlapp-core-<db>:<sqlapp-version>` を指定します。Dialectとプラグインのバージョンを一致させてください。必要なプラグインのビルドとドライバーは、構成されたリポジトリで利用できる必要があります。ここでは、リリースやドライバーのバージョンは想定されていません。このワークスペースには個別の `sqlapp-gradle-example` チェックアウトが存在しないため、この例はこのリポジトリに存在します。
+プラグインでサポートされている Java 25 および Gradle ディストリビューションを使用します。呼び出しごとに、`-PsqlappVersion=<build-containing-transfer-tasks>`、`-PjdbcDriver=<group:artifact:version>`、および `-PsqlappDialect=com.sqlapp:sqlapp-core-<db>:<sqlapp-version>` を指定します。Dialectとプラグインのバージョンを一致させてください。必要なプラグインのビルドとドライバーは、構成されたリポジトリで利用できる必要があります。ここでは、リリースやドライバーのバージョンは想定されていません。この用途別サンプルは[一般的なGradleサンプル](../../../examples/gradle/README.md)を補完します。
 
 同じ製品と一致する数値 NOT NULL キーを使用して、使い捨て/認可されたソース テーブルとターゲット テーブルを準備します。実際のスキーマ名とテーブル名に合わせて `transfer.yaml` を調整します。環境に `SOURCE_JDBC_URL`、`SOURCE_JDBC_USER`、および `SOURCE_JDBC_PASSWORD` を設定し、次を実行します。
 

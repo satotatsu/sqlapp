@@ -30,6 +30,11 @@ public final class BulkMigrationTargetValidator {
 	/** Enforces task opt-in emptiness before lifecycle maintenance or writes. */
 	static void validateRequiredEmptyTargets(final Connection connection, final BulkMigrationJobPlan plan)
 			throws SQLException {
+		if (plan.getTasks().stream().noneMatch(BulkMigrationJobTask::isRequireEmptyTarget)) return;
+		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection).supportsJdbcTableMetadata()) {
+			validateNative(connection, plan, true);
+			return;
+		}
 		for (final BulkMigrationJobTask task : plan.getTasks()) {
 			if (task.isRequireEmptyTarget()) validate(connection, task, true);
 		}
@@ -38,8 +43,45 @@ public final class BulkMigrationTargetValidator {
 	private static void validate(final Connection connection, final BulkMigrationJobPlan plan, boolean checkEmpty) throws SQLException {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(plan, "plan").validateUnchanged();
+		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection).supportsJdbcTableMetadata()) {
+			validateNative(connection, plan, checkEmpty);
+			return;
+		}
 		for (final BulkMigrationJobTask task : plan.getTasks()) {
 			validate(connection, task, checkEmpty);
+		}
+	}
+
+	/** Reads canonical metadata in one batch for a logical schema; null means absent. */
+	public static com.sqlapp.data.schemas.Schema readNativeTargetSchema(Connection connection, Table target) throws SQLException {
+		final var dialect = com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection);
+		final var reader = dialect.getCatalogReader().getSchemaReader();
+		final String schemaName = target.getSchemaName() == null ? reader.getCurrentSchemaName(connection) : target.getSchemaName();
+		if (schemaName == null) throw new SQLException("Specify a target schema; its current schema cannot be resolved.");
+		reader.setCatalogName(target.getCatalogName());
+		reader.setSchemaName(schemaName);
+		final var matches = reader.getAllFull(connection).stream()
+				.filter(schema -> java.util.Objects.equals(schema.getName(), schemaName)).toList();
+		if (matches.size() > 1) throw new SQLException("Ambiguous native target schema: " + target.getSchemaName());
+		return matches.isEmpty() ? null : matches.getFirst();
+	}
+
+	private static void validateNative(Connection connection, BulkMigrationJobPlan plan, boolean checkEmpty) throws SQLException {
+		var schemas = new java.util.HashMap<String, com.sqlapp.data.schemas.Schema>();
+		for (var task : plan.getTasks()) {
+			if (!task.isFullScan()) throw new SQLException("Native target metadata validation requires full-scan INSERT; keyset migration is unavailable.");
+			var target = task.getEffectiveTargetTable();
+			String identity = target.getCatalogName() + "\u0000" + target.getSchemaName();
+			if (!schemas.containsKey(identity)) schemas.put(identity, readNativeTargetSchema(connection, target));
+			var schema = schemas.get(identity);
+			var matches = schema == null ? java.util.List.<Table>of() : schema.getTables().stream()
+					.filter(table -> table.getName().equalsIgnoreCase(target.getName())).toList();
+			if (matches.size() != 1 || !matches.getFirst().getName().equals(target.getName()))
+				throw new SQLException("Bulk migration target table was not found uniquely: " + qualified(target));
+			for (var column : target.getColumns())
+				if (matches.getFirst().getColumns().stream().noneMatch(actual -> actual.getName().equals(column.getName())))
+					throw new SQLException("Bulk migration target table is missing column: " + column.getName());
+			if (checkEmpty && task.isRequireEmptyTarget()) validateEmpty(connection, task);
 		}
 	}
 

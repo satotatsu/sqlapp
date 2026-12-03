@@ -22,6 +22,7 @@ class ClickHouseBulkTest {
 	@Test
 	void providerDiscoveryAndUnsupportedAtomicOperations() {
 		assertInstanceOf(ClickHouseBulkInsertExecutor.class, BulkInsertResolver.resolve(DialectHolder.defaultDialect));
+		assertFalse(BulkInsertResolver.resolve(DialectHolder.defaultDialect).supportsCallerTransactionAtomicity());
 		assertThrows(IllegalArgumentException.class, () -> BulkUpsertResolver.resolve(DialectHolder.defaultDialect));
 		assertTrue(SetBasedMigrationSnapshotResolver.find(DialectHolder.defaultDialect).isEmpty());
 	}

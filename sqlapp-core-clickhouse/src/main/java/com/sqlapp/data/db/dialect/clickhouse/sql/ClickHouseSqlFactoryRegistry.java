@@ -18,6 +18,7 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.CREATE, ClickHouseCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, ClickHouseAlterTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, ClickHouseCreateTemporaryTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, ClickHouseTruncateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.DROP, DropTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE, TruncateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.SELECT, SelectFactory.class);
@@ -34,6 +35,7 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Index.class, SqlType.CREATE, ClickHouseCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, ClickHouseDropIndexFactory.class);
 		registerSqlFactory(Projection.class, SqlType.CREATE, ClickHouseCreateProjectionFactory.class);
+		registerSqlFactory(Projection.class, SqlType.ALTER, ClickHouseAlterProjectionFactory.class);
 		registerSqlFactory(Projection.class, SqlType.DROP, ClickHouseDropProjectionFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, ClickHouseCreateDatabaseFactory.class);
 		registerSqlFactory(Catalog.class, SqlType.CREATE, CreateCatalogFactory.class);

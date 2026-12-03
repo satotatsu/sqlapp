@@ -54,8 +54,7 @@ public class DrSumColumnReader extends ColumnReader {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
 				final String tableName = getString(rs, "table_name");
-				if (getReaderOptions().isExcludeSystemObjects()
-						&& DrSumMetadataSupport.isSystemTable(tableName)) {
+				if (getReaderOptions().isExcludeSystemObjects() && DrSumMetadataSupport.isSystemTable(tableName)) {
 					return;
 				}
 				if (DrSumMetadataSupport.isEmpty(getString(rs, "column_name"))) {

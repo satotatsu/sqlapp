@@ -9,6 +9,61 @@ import com.sqlapp.data.schemas.*;
 
 class DatabricksVersionTest {
 	@Test
+	void unifiedRuntime18KeepsItsBoundaryAndCapabilitiesThroughXml() throws Exception {
+		for (String version : new String[] { "18", "18 LTS", "18 lts", "18.x", "18.x-scala2.13" }) {
+			var dialect = Databricks.fromServerVersion(version, false);
+			assertInstanceOf(Databricks18_2.class, dialect);
+			assertTrue(dialect.supportsTime(), version);
+			assertTrue(dialect.supportsVariantMetadata(), version);
+			assertTrue(dialect.supportsAutomaticClustering(), version);
+			Schema schema = new Schema("s").setDialect(dialect);
+			dialect.applyProductInfo(schema);
+			assertEquals(18, schema.getProductMajorVersion());
+			assertEquals(3, schema.getProductMinorVersion());
+			Table table = new Table("times");
+			schema.getTables().add(table);
+			table.getColumns().add(new Column("at").setDataType(com.sqlapp.data.db.datatype.DataType.TIME));
+			Schema restored = SchemaUtils.readXml(new java.io.StringReader(schema.asXml()));
+			assertTrue(((Databricks) restored.getDialect()).supportsTime());
+			assertTrue(((Databricks) restored.getDialect()).supportsUniqueConstraints());
+			assertTrue(restored.getDialect().createSqlFactoryRegistry()
+					.createSql(restored.getTables().getFirst(), com.sqlapp.data.db.sql.SqlType.CREATE).getFirst()
+					.getSqlText().contains("TIME(6)"));
+		}
+		for (String version : new String[] { "18.0", "18.1", "18.2" })
+			assertFalse(Databricks.fromServerVersion(version, false).supportsTime(), version);
+	}
+
+	@Test
+	void unifiedRuntime19SupportsMajorAndApiNotationWithoutChangingWarehouseParsing() throws Exception {
+		for (String version : new String[] { "19", "19 LTS", "19.x-scala2.13" }) {
+			Schema schema = new Schema("s");
+			var dialect = Databricks.fromServerVersion(version, false);
+			schema.setDialect(dialect);
+			dialect.applyProductInfo(schema);
+			assertEquals(19, schema.getProductMajorVersion());
+			assertEquals(0, schema.getProductMinorVersion());
+			Schema restored = SchemaUtils.readXml(new java.io.StringReader(schema.asXml()));
+			assertTrue(((Databricks) restored.getDialect()).supportsTime());
+		}
+		assertTrue(Databricks.fromServerVersion("2026.46", true).supportsTime());
+		for (String invalid : new String[] { "17", "17 LTS", "19 beta", "18.x-malformed", "2026" })
+			assertThrows(IllegalArgumentException.class, () -> Databricks.fromServerVersion(invalid, false));
+		assertThrows(IllegalArgumentException.class, () -> Databricks.fromServerVersion("18 LTS", true));
+		assertThrows(IllegalArgumentException.class, () -> Databricks.fromServerVersion(null, false));
+	}
+
+	@Test
+	void resolvesUnifiedRuntimeFromExactlyOneCurrentVersionQuery() {
+		int[] calls = { 0 }, closed = { 0 };
+		var dialect = (Databricks) new DatabricksDialectResolver()
+				.resolveDatabaseMetaData(metadata("18 LTS", null, null, calls, closed));
+		assertTrue(dialect.supportsTime());
+		assertEquals(1, calls[0]);
+		assertEquals(2, closed[0]);
+	}
+
+	@Test
 	void resolvesRuntimeBoundariesAndSqlWarehouseIndependently() {
 		assertEquals(Databricks.class, Databricks.fromServerVersion("10.4.x-scala2.12", false).getClass());
 		assertEquals(Databricks.class, Databricks.fromServerVersion("11.2", false).getClass());

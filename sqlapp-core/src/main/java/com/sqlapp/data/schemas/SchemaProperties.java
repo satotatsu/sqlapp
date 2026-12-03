@@ -870,6 +870,16 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
+	RELATED_TABLE_CATALOG_NAME() {
+		@Override public Class<?> getPropertyClass() { return RelatedTableCatalogNameProperty.class; }
+		@Override public Class<?> getGetterPropertyClass() { return RelatedTableCatalogNameGetter.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof RelatedTableCatalogNameProperty; }
+		@Override public boolean isGetterInstanceof(Object obj) { return obj instanceof RelatedTableCatalogNameGetter; }
+		@Override protected boolean setValueInternal(Object obj, Object value) { return false; }
+		@Override public String getValue(Object obj) {
+			return isGetterInstanceof(obj) ? ((RelatedTableCatalogNameGetter) obj).getRelatedTableCatalogName() : null;
+		}
+	},
 	RELATED_TABLE_SCHEMA_NAME() {
 		@Override
 		public final Class<?> getPropertyClass() {

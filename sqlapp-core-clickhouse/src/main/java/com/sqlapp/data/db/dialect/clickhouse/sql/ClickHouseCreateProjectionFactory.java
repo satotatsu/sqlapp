@@ -15,7 +15,7 @@ public class ClickHouseCreateProjectionFactory
 			return;
 		}
 		if (projection.getTableName() == null || projection.getStatement() == null
-				|| projection.getStatement().isEmpty())
+				|| projection.getStatement().isEmpty() || String.join("\n", projection.getStatement()).isBlank())
 			throw new IllegalArgumentException(
 					"ClickHouse projection requires source table and SELECT statement: " + projection.getName());
 		String schema = projection.getTableSchemaName() == null ? projection.getSchemaName()

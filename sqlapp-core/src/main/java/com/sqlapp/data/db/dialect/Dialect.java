@@ -1700,6 +1700,14 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return false;
 	}
 
+	/**
+	 * Whether standard JDBC table/schema metadata is usable for transfer validation.
+	 * When false, callers use the dialect's native Schema reader instead.
+	 */
+	public boolean supportsJdbcTableMetadata() {
+		return true;
+	}
+
 	public boolean matchDataTypeName(final DataType dataType, final String dataTypeName) {
 		if (dataType == null) {
 			return false;

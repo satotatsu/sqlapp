@@ -28,34 +28,46 @@ class SourceReadCommandTest {
 		var calls = new ArrayList<String>();
 		var metadata = (DatabaseMetaData) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> {
-					if (method.getName().equals("supportsTransactions")) return transactional;
+					if (method.getName().equals("supportsTransactions"))
+						return transactional;
 					throw new AssertionError(method.getName());
 				});
 		var connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
-					if (method.getName().equals("getMetaData")) return metadata;
-					if (!transactional) throw new AssertionError("Nontransactional source: " + method.getName());
-					calls.add(method.getName()); return null;
+					if (method.getName().equals("getMetaData"))
+						return metadata;
+					if (!transactional)
+						throw new AssertionError("Nontransactional source: " + method.getName());
+					calls.add(method.getName());
+					return null;
 				});
 		var source = (DataSource) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { DataSource.class }, (proxy, method, args) -> {
-					if (method.getName().equals("getConnection")) return connection;
+					if (method.getName().equals("getConnection"))
+						return connection;
 					throw new AssertionError(method.getName());
 				});
 		var command = new AbstractDataSourceCommand() {
-			@Override protected void doRun() {
+			@Override
+			protected void doRun() {
 				executeSourceRead(source, current -> {
-					assertSame(connection, current); calls.add("read");
-					if (fail) throw new SQLException("read failed");
+					assertSame(connection, current);
+					calls.add("read");
+					if (fail)
+						throw new SQLException("read failed");
 				});
 			}
 		};
 		command.setCloseDataSource(false);
 		command.setReleaseConnectionHandler((dataSource, current) -> {
-			assertSame(source, dataSource); assertSame(connection, current); calls.add("release");
+			assertSame(source, dataSource);
+			assertSame(connection, current);
+			calls.add("release");
 		});
-		if (fail) assertThrows(RuntimeException.class, command::run);
-		else command.run();
+		if (fail)
+			assertThrows(RuntimeException.class, command::run);
+		else
+			command.run();
 		return calls;
 	}
 }

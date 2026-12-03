@@ -31,6 +31,18 @@ public class DatabricksSqlBuilder extends AbstractSqlBuilder<DatabricksSqlBuilde
 
 	@Override
 	protected DatabricksSqlBuilder typeDefinition(Column column) {
+		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.GEOMETRY
+				|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.GEOGRAPHY) {
+			if (!((com.sqlapp.data.db.dialect.databricks.Databricks) getDialect()).supportsSpatial())
+				throw new UnsupportedOperationException(
+						"Spatial types require Runtime 17.1+ or a compatible non-Classic SQL Warehouse");
+			return _add(DatabricksSpatialHandler.definition(column));
+		}
+		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.TIME) {
+			if (!((com.sqlapp.data.db.dialect.databricks.Databricks) getDialect()).supportsTime())
+				throw new UnsupportedOperationException("TIME requires a verified modern Databricks profile");
+			DatabricksTimeHandler.precision(column);
+		}
 		if (column.getTypeStructure() != null) {
 			if (column.getDomain() != null)
 				throw new IllegalArgumentException("Anonymous type cannot reference a domain");
@@ -38,13 +50,14 @@ public class DatabricksSqlBuilder extends AbstractSqlBuilder<DatabricksSqlBuilde
 				throw new IllegalArgumentException(
 						"typeStructure requires OTHER dataType for Databricks: " + column.getName());
 			String rendered = DatabricksTypes.render(column.getTypeStructure());
+			DatabricksTypes.validate(rendered, getDialect());
 			if (column.getDataTypeName() != null
-					&& !DatabricksTypes.structure(column.getDataTypeName()).equals(column.getTypeStructure()))
+					&& !DatabricksTypes.equivalent(column.getDataTypeName(), column.getTypeStructure()))
 				throw new IllegalArgumentException("dataTypeName conflicts with typeStructure: " + column.getName());
 			return _add(column.getDataTypeName() == null ? rendered : column.getDataTypeName());
 		}
 		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER) {
-			DatabricksTypes.validate(column.getDataTypeName());
+			DatabricksTypes.validate(column.getDataTypeName(), getDialect());
 			return _add(column.getDataTypeName());
 		}
 		if (column.getArrayDimension() > 0)

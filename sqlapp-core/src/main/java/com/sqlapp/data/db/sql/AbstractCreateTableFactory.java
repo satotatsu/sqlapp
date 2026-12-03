@@ -48,9 +48,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
-		validateTableStorage(table);
-		validatePhysicalLayout(table);
-		for (Constraint constraint : table.getConstraints()) validateConstraintEnforcement(constraint);
+		validateTableDefinition(table);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -73,20 +71,6 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 		addIndexDefinitions(table, sqlList);
 		addOtherDefinitions(table, sqlList);
 		return sqlList;
-	}
-
-	/** Dialects must explicitly consume physical layout metadata. */
-	protected void validatePhysicalLayout(final Table table) {
-		if (table.getClustering() != null || table.getDistribution() != null
-				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null)
-			throw new UnsupportedOperationException("Physical layout requires dialect-specific SQL support");
-	}
-
-	/** Reject storage metadata unless the dialect explicitly implements its SQL. */
-	protected void validateTableStorage(final Table table) {
-		if (table.getStorageManagement() != null || table.getTableFormat() != null
-				|| table.getFileFormat() != null || table.getStorageLocation() != null)
-			throw new UnsupportedOperationException("Table storage metadata requires dialect-specific SQL support");
 	}
 
 	/**

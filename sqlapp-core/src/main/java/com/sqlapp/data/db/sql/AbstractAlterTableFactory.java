@@ -45,21 +45,7 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		final Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		final Table originalTable = difference.getOriginal(Table.class);
 		final Table table = difference.getTarget(Table.class);
-		for (SchemaObjectProperties property : new SchemaObjectProperties[] { SchemaObjectProperties.CLUSTERING, SchemaObjectProperties.DISTRIBUTION }) {
-			if (allDiff.containsKey(property.getLabel()))
-				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
-		}
-		if (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
-				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null) {
-			if (!java.util.Objects.equals(originalTable.getPartitioning(), table.getPartitioning()))
-				throw new UnsupportedOperationException("Changing partition expressions requires explicit reviewed DDL");
-		}
-
-		for (SchemaProperties property : new SchemaProperties[] { SchemaProperties.STORAGE_MANAGEMENT,
-				SchemaProperties.TABLE_FORMAT, SchemaProperties.FILE_FORMAT, SchemaProperties.STORAGE_LOCATION }) {
-			if (allDiff.containsKey(property.getLabel()))
-				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
-		}
+		validateSchemaExtensionChanges(originalTable, table, allDiff);
 		Difference<?> tableProp = allDiff.get(SchemaProperties.NAME.getLabel());
 		if (tableProp != null) {
 			addRenameTable(originalTable, table, result);
@@ -93,6 +79,26 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		}
 		addOtherDefinitions(allDiff, originalTable, table, result);
 		return result;
+	}
+
+	/** Shared rejection of schema extensions whose ALTER semantics are not implemented. */
+	protected void validateSchemaExtensionChanges(final Table originalTable, final Table table,
+			final Map<String, Difference<?>> allDiff) {
+		for (SchemaObjectProperties property : new SchemaObjectProperties[] { SchemaObjectProperties.CLUSTERING, SchemaObjectProperties.DISTRIBUTION }) {
+			if (allDiff.containsKey(property.getLabel()))
+				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+		}
+		if (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
+				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null) {
+			if (!java.util.Objects.equals(originalTable.getPartitioning(), table.getPartitioning()))
+				throw new UnsupportedOperationException("Changing partition expressions requires explicit reviewed DDL");
+		}
+
+		for (SchemaProperties property : new SchemaProperties[] { SchemaProperties.STORAGE_MANAGEMENT,
+				SchemaProperties.TABLE_FORMAT, SchemaProperties.FILE_FORMAT, SchemaProperties.STORAGE_LOCATION }) {
+			if (allDiff.containsKey(property.getLabel()))
+				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+		}
 	}
 
 	/** Emits a table rename; dialects may require an unqualified destination name. */

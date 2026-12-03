@@ -27,8 +27,8 @@ public final class ClickHouseScalarConverter extends DefaultConverter {
 		value = super.convertObject(value);
 		if (value instanceof byte[] bytes && type.isCharacter()) {
 			try {
-				return java.nio.charset.StandardCharsets.UTF_8.newDecoder()
-						.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+				return java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes))
+						.toString();
 			} catch (java.nio.charset.CharacterCodingException failure) {
 				throw new IllegalArgumentException("ClickHouse bytes are not valid UTF-8 text", failure);
 			}

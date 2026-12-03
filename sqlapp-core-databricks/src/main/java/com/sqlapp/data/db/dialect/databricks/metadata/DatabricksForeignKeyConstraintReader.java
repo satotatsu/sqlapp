@@ -76,10 +76,6 @@ public class DatabricksForeignKeyConstraintReader extends ForeignKeyConstraintRe
 				if (pair.refCatalogName == null || pair.refSchemaName == null || pair.refTableName == null
 						|| pair.refColumnName == null)
 					throw new SQLException("Referenced Databricks key is not visible or incomplete: " + name);
-				if (!catalogName.equals(pair.refCatalogName))
-					throw new SQLException(
-							"Cross-catalog foreign keys cannot be represented reliably by the shared relation model; use the complete table definition: "
-									+ name);
 				pairs.add(pair);
 			}
 		});

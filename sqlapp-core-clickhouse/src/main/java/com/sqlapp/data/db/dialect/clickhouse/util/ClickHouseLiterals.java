@@ -173,7 +173,7 @@ public final class ClickHouseLiterals {
 		return result;
 	}
 
-	private static int fieldSeparator(String field) {
+	static int fieldSeparator(String field) {
 		char quote = 0;
 		for (int i = 0; i < field.length(); i++) {
 			char c = field.charAt(i);

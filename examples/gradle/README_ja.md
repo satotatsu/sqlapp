@@ -29,7 +29,15 @@ DBタスクはこのディレクトリから実行してください。接続設
 `copyLib` は依存ライブラリを `libs/` に同期し、古いファイルを除去します。
 `deploy` はそのタスクを実行し、`cleanLib` はディレクトリを明示的に削除します。
 `generateData` は同梱Java拡張をコンパイルして読み込みます。データ変換の
-TOML出力は非対応です。DBに接続せずに確認するには、次を実行してください。
+TOML出力は非対応です。
+
+`generateData` が読む設定は既定で `xlsx` のみです。変換タスクは元ファイルを
+保持します。変換後のYAMLを使うには `-PgeneratorFormat=yaml` を指定します。
+指定可能な値は `xlsx`、`yaml`、`json`、`toml`（データ出力ではなく生成設定）です。
+同じ設定が複数形式で存在しても、選択した形式だけを実行します。不正な形式や
+対象ファイルがない場合は、DBに接続する前にエラーになります。
+
+DBに接続せずに確認するには、次を実行してください。
 
 ```shell
 ./gradlew --init-script gradle/verify-example.init.gradle copyLib deploy verifyExample

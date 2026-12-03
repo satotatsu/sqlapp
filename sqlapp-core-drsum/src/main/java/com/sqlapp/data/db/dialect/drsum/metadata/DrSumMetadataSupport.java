@@ -60,8 +60,7 @@ final class DrSumMetadataSupport {
 			return true;
 		default:
 			throw new IllegalStateException("Unrecognized Dr.Sum __all_tables__." + column + " value '" + value
-					+ "' for " + table + "." + name
-					+ ". Report the value so the dialect can map it.");
+					+ "' for " + table + "." + name + ". Report the value so the dialect can map it.");
 		}
 	}
 

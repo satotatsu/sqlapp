@@ -509,9 +509,14 @@ public final class TransferStagedReplacement {
 			execution.phase = Phase.VERIFICATION;
 			try (var source = bindings.source().getConnection(); var stable = bindings.target().getConnection()) {
 				TransferConnections.requestReadOnly(source);
-				// A snapshot of the source; DuckDB offers it as REPEATABLE READ.
-				TransferConnections.useStableReadIsolation(source);
-				source.setAutoCommit(false);
+				final boolean sourceTransaction = !TransferConnections.nonTransactionalCopy(source);
+				if (sourceTransaction) {
+					// A snapshot of the source; DuckDB offers it as REPEATABLE READ.
+					TransferConnections.useStableReadIsolation(source);
+					source.setAutoCommit(false);
+				} else if (!source.getAutoCommit()) {
+					throw new IllegalArgumentException("Nontransactional source reads require auto-commit.");
+				}
 				TransferConnections.requestReadOnly(stable);
 				TransferConnections.useStableReadIsolation(stable);
 				stable.setAutoCommit(false);
@@ -521,7 +526,8 @@ public final class TransferStagedReplacement {
 						.isMatch())
 					throw new IllegalStateException(
 							"Staging contents no longer match the source; final target rows were not changed.");
-				source.rollback();
+				if (sourceTransaction)
+					source.rollback();
 				checkArtifacts(review);
 				checkArtifacts(staging.copyReview());
 				applyVerifiedStage(bindings.target(), stable, original, plan, current.job().configuration(),

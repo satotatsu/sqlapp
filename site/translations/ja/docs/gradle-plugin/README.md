@@ -1,6 +1,6 @@
 # Gradle プラグイン タスク ガイド {#gradle-plugin-task-guide}
 
-`com.sqlapp.db` プラグインは、sqlapp コマンドを Gradle タスクとして公開します。このドキュメントはワークフローのインデックスです。 [タスクリファレンス](task-reference.md) は、タスク名、タイプ、入力、出力、およびデータベース効果を所有します。実行可能なプロジェクト構成は、[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) で維持されます。このガイドの例は、そのプロジェクトの `build.gradle` および `gradle.properties` レイアウトに対してもチェックされています。
+`com.sqlapp.db` プラグインは、sqlapp コマンドを Gradle タスクとして公開します。このドキュメントはワークフローのインデックスです。 [タスクリファレンス](task-reference.md) は、タスク名、タイプ、入力、出力、およびデータベース効果を所有します。実行可能なプロジェクト構成は、[`sqlapp-gradle-example`](../../examples/gradle/README.md) で維持されます。このガイドの例は、そのプロジェクトの `build.gradle` および `gradle.properties` レイアウトに対してもチェックされています。
 
 ## ドキュメントマップ {#documentation-map}
 
@@ -63,7 +63,7 @@ Gradle ラッパーおよび Java 21 を使用します。 `gradlew tasks` (Wind
 
 ## ワークフローを選択する {#choose-a-workflow}
 
-- Schema XML、SQL、移行、HTML、辞書: [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+- Schema XML、SQL、移行、HTML、辞書: [`sqlapp-gradle-example`](../../examples/gradle/README.md)
 - 正規化とレガシー移行: [正規化およびレガシー移行タスク](normalization-and-legacy-migration.md)
 - Schema 視点: [Schemaの視点](../schema/viewpoints.md)
 - sqlapp 自体のビルドとテスト: [ビルドとテスト](../development/build-and-test.md)
@@ -116,5 +116,5 @@ exportSqliteSchemaXml {
 タスクが追加されるか、そのユーザー向けプロパティが変更されると、次のようになります。
 
 1. このインデックスと該当するタスク参照を更新します。
-2. `sqlapp-gradle-example` で実行可能な構成を更新します。
+2. `examples/gradle/` で実行可能な構成を更新します。
 3. プロパティ名、タイプ、規則、必要な入力、および出力をタスクの実装に対して検証します。

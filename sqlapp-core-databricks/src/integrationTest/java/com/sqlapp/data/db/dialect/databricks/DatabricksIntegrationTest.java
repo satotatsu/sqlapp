@@ -14,6 +14,575 @@ import com.sqlapp.data.schemas.*;
  */
 class DatabricksIntegrationTest {
 	@Test
+	void preservesNestedGeometryAcrossJsonBatchMergeAndRecreation() throws Exception {
+		verifyNestedSpatial(false);
+	}
+
+	@Test
+	void preservesNestedGeographyAcrossJsonBatchMergeAndRecreation() throws Exception {
+		verifyNestedSpatial(true);
+	}
+
+	private void verifyNestedSpatial(boolean geography) throws Exception {
+		withSchema((c, d, s) -> {
+			String type = geography ? "GEOGRAPHY(4326)" : "GEOMETRY(3857)";
+			String export = geography ? "st_aswkb" : "st_asewkb";
+			String ctor = geography ? "st_geogfromtext" : "st_geomfromtext";
+			String wkt = geography ? "POINT Z (1.23456789012345 2.34567890123456 100.123456789)"
+					: "POINT ZM (1.23456789012345 2.34567890123456 3.45678901234567 4.56789012345678)";
+			Table table = new Table("nested_spatial").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Column shapes = new Column("shapes"), payload = new Column("payload");
+			assertTrue(d.setDbType("ARRAY<" + type + ">", null, null, shapes));
+			assertTrue(d.setDbType("STRUCT<MiXeD:ARRAY<MAP<STRING," + type + ">>,byTime:MAP<TIME(3)," + type
+					+ ">,duration:INTERVAL SECOND,amount:DECIMAL(38,12)>", null, null, payload));
+			table.getColumns().add(shapes);
+			table.getColumns().add(payload);
+			table.setPrimaryKey(table.getColumns().getFirst());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				String hex;
+				try (var rs = st.executeQuery("SELECT hex(" + export + "(" + ctor + "('" + wkt + "'"
+						+ (geography ? "" : ",3857") + "),'NDR'))")) {
+					assertTrue(rs.next());
+					hex = rs.getString(1).toLowerCase(java.util.Locale.ROOT);
+				}
+				Row row = table.newRow();
+				row.put("id", 1);
+				row.put(shapes, "[\"" + hex + "\",null]");
+				row.put(payload,
+						"{\"MiXeD\":[null,{\"point\":\"" + hex + "\",\"missing\":null}],\"byTime\":{\"12:00\":\"" + hex
+								+ "\"},\"duration\":\"-0.000001\",\"amount\":12345678901234567890123456.123456789012}");
+				table.getRows().add(row);
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				row.put(shapes, "[null,\"" + hex + "\"]");
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				Row nulls = table.newRow();
+				nulls.put("id", 2);
+				for (var op : registry.createSql(nulls, State.Added))
+					st.execute(op.getSqlText());
+				Table multi = table.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 3, 4 }) {
+					Row item = multi.newRow();
+					item.put("id", id);
+					item.put("shapes", row.get(shapes));
+					item.put("payload", row.get(payload));
+					multi.getRows().add(item);
+				}
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertNestedJsonRows(c, d, s, table, row, 4);
+				}
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, table.getName()));
+				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(row, State.Added))
+					st.execute(op.getSqlText());
+				assertNestedJsonRows(c, d, s, table, row, 1);
+				String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+				try (var rs = st
+						.executeQuery("SELECT st_srid(shapes[1]),hex(" + export + "(shapes[1],'NDR')) FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(geography ? 4326 : 3857, rs.getInt(1));
+					assertEquals(hex, rs.getString(2).toLowerCase(java.util.Locale.ROOT));
+				}
+				System.out.println(geography ? "LIVE_NESTED_GEOGRAPHY=PASS" : "LIVE_NESTED_GEOMETRY=PASS");
+			}
+		});
+	}
+
+	@Test
+	void preservesNestedIntervalsAcrossBatchMergeAndRecreation() throws Exception {
+		withSchema((c, d, s) -> {
+			String[] qualifiers = { "YEAR", "MONTH", "YEAR TO MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "DAY TO HOUR",
+					"DAY TO MINUTE", "DAY TO SECOND", "HOUR TO MINUTE", "HOUR TO SECOND", "MINUTE TO SECOND" };
+			String[] payloads = { "-2", "2147483647", "-0-1", "-2", "25", "-61", "-0.000001", "-1 02", "-1 02:01",
+					"106751991 04:00:54.775807", "26:01", "26:00:00.000001", "-61:00.000001" };
+			Table table = new Table("nested_intervals").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Row row = table.newRow();
+			row.put("id", 1);
+			for (int i = 0; i < qualifiers.length; i++) {
+				Column column = new Column("v" + i);
+				assertTrue(d.setDbType("ARRAY<INTERVAL " + qualifiers[i] + ">", null, null, column));
+				table.getColumns().add(column);
+				row.put(column, "[\"" + payloads[i] + "\",null]");
+			}
+			Column complex = new Column("complex");
+			assertTrue(d.setDbType(
+					"STRUCT<MiXeD:ARRAY<MAP<STRING,INTERVAL SECOND>>,byTime:MAP<TIME(3),INTERVAL YEAR TO MONTH>,amount:DECIMAL(38,12)>",
+					null, null, complex));
+			table.getColumns().add(complex);
+			row.put(complex,
+					"{\"MiXeD\":[null,{\"negative\":\"-0.000001\",\"missing\":null}],\"byTime\":{\"12:00\":\"-0-1\"},\"amount\":12345678901234567890123456.123456789012}");
+			table.setPrimaryKey(table.getColumns().getFirst());
+			table.getRows().add(row);
+			var registry = d.createSqlFactoryRegistry();
+			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				Row nulls = table.newRow();
+				nulls.put("id", 2);
+				for (var op : registry.createSql(nulls, State.Added))
+					st.execute(op.getSqlText());
+				Table multi = table.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 3, 4 }) {
+					Row item = multi.newRow();
+					for (var column : table.getColumns())
+						item.put(column.getName(), row.get(column));
+					item.put("id", id);
+					multi.getRows().add(item);
+				}
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertNestedJsonRows(c, d, s, table, row, 4);
+				}
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, table.getName()));
+				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(row, State.Added))
+					st.execute(op.getSqlText());
+				assertNestedJsonRows(c, d, s, table, row, 1);
+				System.out.println("LIVE_NESTED_INTERVAL=PASS");
+			}
+		});
+	}
+
+	private void assertNestedJsonRows(Connection c, Databricks d, Schema s, Table model, Row expected,
+			int expectedCount) {
+		Table read = readTable(c, d, s, model.getName());
+		read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+		int count = 0;
+		for (Row actual : read.getRows()) {
+			for (var column : model.getColumns()) {
+				if (column.getName().equals("id"))
+					continue;
+				if (((Number) actual.get("id")).intValue() == 2)
+					assertNull(actual.get(column.getName()));
+				else
+					assertEquals(
+							com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler
+									.prepareValue(expected.get(column), column),
+							(Object) actual.get(column.getName()), column.getName());
+			}
+			count++;
+		}
+		assertEquals(expectedCount, count);
+	}
+
+	@Test
+	void preservesGeometrySridAndCoordinatesThroughBinaryTransport() throws Exception {
+		verifySpatial(false);
+	}
+
+	@Test
+	void preservesGeographyCoordinatesThroughBinaryTransport() throws Exception {
+		verifySpatial(true);
+	}
+
+	private void verifySpatial(boolean geography) throws Exception {
+		withSchema((c, d, s) -> {
+			String type = geography ? "GEOGRAPHY(4326)" : "GEOMETRY(3857)";
+			Table table = new Table("spatial_values").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Column shape = new Column("shape");
+			assertTrue(d.setDbType(type, null, null, shape));
+			table.getColumns().add(shape);
+			table.setPrimaryKey(table.getColumns().getFirst());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				String ctor = geography ? "st_geogfromtext" : "st_geomfromtext";
+				String export = geography ? "st_aswkb" : "st_asewkb";
+				String wkt = geography ? "POINT Z (1.23456789012345 2.34567890123456 100.123456789)"
+						: "POINT ZM (1.23456789012345 2.34567890123456 3.45678901234567 4.56789012345678)";
+				byte[] bytes;
+				try (var rs = st.executeQuery("SELECT hex(" + export + "(" + ctor + "('" + wkt + "'"
+						+ (geography ? "" : ",3857") + "),'NDR'))")) {
+					assertTrue(rs.next());
+					bytes = java.util.HexFormat.of().parseHex(rs.getString(1));
+				}
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				Row row = table.newRow();
+				row.put("id", 1);
+				row.put("shape", bytes);
+				table.getRows().add(row);
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				Row nullRow = table.newRow();
+				nullRow.put("id", 2);
+				nullRow.put("shape", null);
+				for (var op : registry.createSql(nullRow, State.Added))
+					st.execute(op.getSqlText());
+				Table read = readTable(c, d, s, table.getName());
+				assertEquals(shape.getDataType(), read.getColumns().get("shape").getDataType());
+				read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+				int count = 0;
+				for (Row actual : read.getRows()) {
+					if (((Number) actual.get("id")).intValue() == 1)
+						assertArrayEquals(bytes, (byte[]) actual.get("shape"));
+					else
+						assertNull(actual.get("shape"));
+					count++;
+				}
+				assertEquals(2, count);
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, table.getName()));
+				Schema restored = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restoredTable = restored.getTables().getFirst();
+				restoredTable.setDefinition((String) null);
+				for (var op : registry.createSql(restoredTable, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restoredTable, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(row, State.Added))
+					st.execute(op.getSqlText());
+				String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+				try (var rs = st.executeQuery("SELECT st_srid(shape),hex(" + export + "(shape,'NDR')) FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(geography ? 4326 : 3857, rs.getInt(1));
+					assertArrayEquals(bytes, java.util.HexFormat.of().parseHex(rs.getString(2)));
+				}
+				System.out.println(geography ? "LIVE_GEOGRAPHY=PASS" : "LIVE_GEOMETRY=PASS");
+			}
+		});
+	}
+
+	@Test
+	void preservesNestedTimesThroughJsonBatchMergeAndRecreation() throws Exception {
+		withSchema((c, d, s) -> {
+			Table table = new Table("nested_times").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			String[] names = { "times", "payload", "by_name", "by_time", "nested_keys" };
+			String[] types = { "ARRAY<TIME(6)>",
+					"STRUCT<MiXeD:TIME(3),whole:TIME(0),items:ARRAY<STRUCT<At:TIME(6)>>,amount:DECIMAL(38,12)>",
+					"MAP<STRING,TIME(6)>", "MAP<TIME(3),TIME(6)>",
+					"ARRAY<STRUCT<MiXeD:MAP<TIME(0),MAP<TIME(3),TIME(6)>>>>" };
+			for (int i = 0; i < names.length; i++) {
+				Column column = new Column(names[i]);
+				assertTrue(d.setDbType(types[i], null, null, column));
+				table.getColumns().add(column);
+			}
+			table.setPrimaryKey(table.getColumns().getFirst());
+			Row row = table.newRow();
+			row.put("id", 1);
+			row.put("times", "[\"23:59:59.999999\",null,\"00:00\"]");
+			row.put("payload",
+					"{\"MiXeD\":\"12:34:56.123\",\"whole\":\"23:59:59\",\"items\":[{\"At\":\"00:00:00.000001\"},null],\"amount\":12345678901234567890123456.123456789012}");
+			row.put("by_name", "{\"first\":\"00:00:00.000001\",\"missing\":null}");
+			row.put("by_time", "{\"00:00:00.001\":\"23:59:59.999999\",\"12:00\":null}");
+			row.put("nested_keys",
+					"[null,{\"MiXeD\":null},{\"MiXeD\":{\"12:00\":{\"00:00:00.001\":\"00:00:00.000001\"}}}]");
+			table.getRows().add(row);
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				row.put("times", "[\"00:00:00.000001\",null]");
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+				st.execute("INSERT INTO " + name + " VALUES (2,NULL,NULL,NULL,NULL,NULL)");
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					Table read = readTable(c, d, s, table.getName());
+					read.setRowIteratorHandler(
+							new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+					int count = 0;
+					for (Row actual : read.getRows()) {
+						for (String column : names) {
+							if (((Number) actual.get("id")).intValue() == 1)
+								assertEquals(
+										com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler
+												.prepareValue(row.get(column), table.getColumns().get(column)),
+										(Object) actual.get(column), column);
+							else
+								assertNull(actual.get(column));
+						}
+						count++;
+					}
+					assertEquals(2, count);
+				}
+				Table multi = table.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 3, 4 }) {
+					Row item = multi.newRow();
+					for (String column : names)
+						item.put(column, row.get(column));
+					item.put("id", id);
+					multi.getRows().add(item);
+				}
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				try (var rs = st.executeQuery("SELECT count(*) FROM " + name
+						+ " WHERE id IN (3,4) AND by_time[CAST('00:00:00.001' AS TIME(3))] = TIME'23:59:59.999999'")) {
+					assertTrue(rs.next());
+					assertEquals(2, rs.getInt(1));
+				}
+				st.execute("DELETE FROM " + name + " WHERE id IN (3,4)");
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, table.getName()));
+				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restored = restoredSchema.getTables().get(table.getName());
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(row, State.Added))
+					st.execute(op.getSqlText());
+				Table recreated = readTable(c, d, s, table.getName());
+				recreated.setRowIteratorHandler(
+						new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+				int recreatedCount = 0;
+				for (Row actual : recreated.getRows()) {
+					for (String column : names)
+						assertEquals(com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler.prepareValue(
+								row.get(column), table.getColumns().get(column)), (Object) actual.get(column));
+					recreatedCount++;
+				}
+				assertEquals(1, recreatedCount);
+				System.out.println("LIVE_NESTED_TIME=PASS");
+			}
+		});
+	}
+
+	@Test
+	void preservesTimePrecisionAcrossBatchMergeAndXml() throws Exception {
+		withSchema((c, d, s) -> {
+			Table table = new Table("time_values").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			for (int precision : new int[] { 0, 3, 6 }) {
+				Column column = new Column("t" + precision);
+				assertTrue(d.setDbType("TIME(" + precision + ")", null, null, column));
+				table.getColumns().add(column);
+			}
+			table.setPrimaryKey(table.getColumns().getFirst());
+			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				Row row = table.newRow();
+				row.put("id", 1);
+				row.put("t0", java.time.LocalTime.of(23, 59, 59));
+				row.put("t3", java.time.LocalTime.parse("12:34:56.789"));
+				row.put("t6", java.time.LocalTime.parse("23:59:59.999999"));
+				table.getRows().add(row);
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				row.put("t6", java.time.LocalTime.parse("00:00:00.000001"));
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				st.execute("INSERT INTO " + name + " VALUES (2,NULL,NULL,NULL)");
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					Table read = readTable(c, d, s, table.getName());
+					assertEquals(3L, read.getColumns().get("t3").getLength());
+					read.setRowIteratorHandler(
+							new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+					int count = 0;
+					for (Row actual : read.getRows()) {
+						for (int p : new int[] { 0, 3, 6 }) {
+							if (((Number) actual.get("id")).intValue() == 1)
+								assertEquals((Object) row.get("t" + p), (Object) actual.get("t" + p));
+							else
+								assertNull(actual.get("t" + p));
+						}
+						count++;
+					}
+					assertEquals(2, count);
+				}
+				Table restored = SchemaUtils
+						.readXml(new java.io.StringReader(readTable(c, d, s, table.getName()).asXml()));
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(6L, readTable(c, d, s, table.getName()).getColumns().get("t6").getLength());
+				System.out.println("LIVE_TIME_PRECISION=PASS");
+			}
+		});
+	}
+
+	@Test
+	void recreatesVariantMetadataWithoutLossyJsonConversion() throws Exception {
+		withSchema((c, d, s) -> {
+			Table table = new Table("variant_types").setCatalogName(s.getCatalogName()).setSchemaName(s.getName());
+			Column payload = new Column("payload");
+			assertTrue(d.setDbType("VARIANT", null, null, payload));
+			table.getColumns().add(payload);
+			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				st.execute("INSERT INTO " + name
+						+ " VALUES (NULL),(parse_json('null')),(CAST(DATE '2026-12-02' AS VARIANT))");
+				try (var rs = st.executeQuery(
+						"SELECT count_if(payload IS NULL), count_if(is_variant_null(payload)) FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(1, rs.getInt(1));
+					assertEquals(1, rs.getInt(2));
+				}
+				try (var rs = st.executeQuery(
+						"SELECT schema_of_variant(payload), schema_of_variant(parse_json(to_json(payload))) FROM "
+								+ name + " WHERE schema_of_variant(payload) = 'DATE'")) {
+					assertTrue(rs.next());
+					assertEquals("DATE", rs.getString(1));
+					assertEquals("STRING", rs.getString(2));
+				}
+				Table read = readTable(c, d, s, table.getName());
+				assertEquals("VARIANT", read.getColumns().getFirst().getDataTypeName().toUpperCase(Locale.ROOT));
+				Table restored = SchemaUtils.readXml(new java.io.StringReader(read.asXml()));
+				restored.setDefinition((String) null);
+				assertThrows(UnsupportedOperationException.class,
+						() -> d.getDbDataType(payload).getJdbcTypeHandler().readExpression("payload", payload));
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals("VARIANT", readTable(c, d, s, table.getName()).getColumns().getFirst().getDataTypeName()
+						.toUpperCase(Locale.ROOT));
+				System.out.println("LIVE_VARIANT_METADATA=PASS");
+			}
+		});
+	}
+
+	@Test
+	void recreatesLiquidClusteringFromCanonicalMetadata() throws Exception {
+		withSchema((c, d, s) -> {
+			Table table = new Table("clustered").setCatalogName(s.getCatalogName()).setSchemaName(s.getName());
+			table.getColumns().add(new Column("Id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			table.getColumns().add(new Column("GroupKey").setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR));
+			table.setClustering(Clustering.byColumns("GroupKey", "Id").setClusteringMethod(ClusteringMethod.LIQUID));
+			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				st.execute("INSERT INTO " + name + " VALUES (1,'a'),(2,'b')");
+				Table read = readTable(c, d, s, table.getName());
+				assertNotNull(read.getClustering());
+				assertEquals(ClusteringMethod.LIQUID, read.getClustering().getClusteringMethod());
+				assertEquals("GroupKey", read.getClustering().getColumns().getFirst().getName());
+				Table restored = SchemaUtils.readXml(new java.io.StringReader(read.asXml()));
+				restored.setDefinition((String) null);
+				st.execute("DROP TABLE " + name);
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(2, readTable(c, d, s, table.getName()).getClustering().getColumns().size());
+				Table automatic = new Table("auto_clustered").setCatalogName(s.getCatalogName())
+						.setSchemaName(s.getName());
+				automatic.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+				automatic.setClustering(Clustering.automatic());
+				for (var op : registry.createSql(automatic, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				Table automaticRead = readTable(c, d, s, "auto_clustered");
+				assertEquals(ClusteringMode.AUTO, automaticRead.getClustering().getClusteringMode());
+				Table automaticRestored = SchemaUtils.readXml(new java.io.StringReader(automaticRead.asXml()));
+				automaticRestored.setDefinition((String) null);
+				for (var op : registry.createSql(automaticRestored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(automaticRestored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(ClusteringMode.AUTO,
+						readTable(c, d, s, "auto_clustered").getClustering().getClusteringMode());
+				System.out.println("LIVE_LIQUID_CLUSTERING=PASS");
+			}
+		});
+	}
+
+	@Test
+	void refreshesAndRecreatesStreamingTableDefinitions() throws Exception {
+		withSchema((c, d, s) -> {
+			String q = d.getObjectFullName(s.getCatalogName(), s.getName());
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(600);
+				st.execute("CREATE TABLE " + q + ".stream_source (id INT) USING DELTA");
+				st.execute("INSERT INTO " + q + ".stream_source VALUES (1)");
+				st.execute("CREATE STREAMING TABLE " + q + ".stream_target AS SELECT id FROM STREAM " + q
+						+ ".stream_source");
+				assertStreamingCount(st, q, 1);
+				st.execute("INSERT INTO " + q + ".stream_source VALUES (2)");
+				st.execute("REFRESH STREAMING TABLE " + q + ".stream_target");
+				assertStreamingCount(st, q, 2);
+				Table read = readTable(c, d, s, "stream_target");
+				assertEquals("STREAMING_TABLE", read.getSpecifics().get("databricks.table_type"));
+				assertFalse(read.getDefinition().isEmpty());
+				Table restored = SchemaUtils.readXml(new java.io.StringReader(read.asXml()));
+				var registry = d.createSqlFactoryRegistry();
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertStreamingCount(st, q, 2);
+				System.out.println("LIVE_STREAMING_TABLE=PASS");
+			}
+		});
+	}
+
+	private static void assertStreamingCount(Statement statement, String schema, int expected) throws SQLException {
+		try (var rs = statement.executeQuery("SELECT count(*) FROM " + schema + ".stream_target")) {
+			assertTrue(rs.next());
+			assertEquals(expected, rs.getInt(1));
+		}
+	}
+
+	@Test
 	void recreatesInformationalUniqueWithNullableColumns() throws Exception {
 		withSchema((c, d, s) -> {
 			assertTrue(d.supportsUniqueConstraints());
@@ -427,6 +996,28 @@ class DatabricksIntegrationTest {
 						rs -> ids.add(rs.getInt("id")));
 				handler.execute(c, p);
 				assertEquals(List.of(2), ids);
+				for (var op : reg.createSql(t, SqlType.TRUNCATE))
+					st.execute(op.getSqlText());
+				try (var rs = st.executeQuery("SELECT count(*) FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(0, rs.getInt(1));
+				}
+				Row reinserted = t.newRow();
+				reinserted.put("id", 5);
+				for (var op : reg.createSql(reinserted, State.Added))
+					st.execute(op.getSqlText());
+				try (var rs = st.executeQuery("SELECT id FROM " + name)) {
+					assertTrue(rs.next());
+					assertEquals(5, rs.getInt(1));
+					assertFalse(rs.next());
+				}
+				for (var op : reg.createSql(t, SqlType.DROP))
+					st.execute(op.getSqlText());
+				var remaining = d.getCatalogReader().getSchemaReader().getTableReader();
+				remaining.setCatalogName(t.getCatalogName());
+				remaining.setSchemaName(t.getSchemaName());
+				remaining.setObjectName(t.getName());
+				assertTrue(remaining.getAllFull(c).isEmpty());
 				System.out.println("LIVE_COMMON_API=PASS");
 			}
 		});

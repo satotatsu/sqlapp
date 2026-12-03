@@ -420,7 +420,9 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 				: new Concatenation("(" + String.join(" || ", operands) + ")", false);
 	}
 
-	/** DATE plus an INTERVAL is a timestamp, so whole days are added as a number. */
+	/**
+	 * DATE plus an INTERVAL is a timestamp, so whole days are added as a number.
+	 */
 	@Override
 	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
 		final String sign = amount < 0 ? " - " : " + ";

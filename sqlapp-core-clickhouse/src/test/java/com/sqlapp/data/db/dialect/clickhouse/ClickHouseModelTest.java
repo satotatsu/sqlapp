@@ -21,14 +21,17 @@ class ClickHouseModelTest {
 		byte[] bytes = "日本語\u0000".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		assertEquals("日本語\u0000", text.convertObject(bytes));
 		assertThrows(IllegalArgumentException.class, () -> text.convertObject(new byte[] { (byte) 255 }));
-		assertArrayEquals(bytes, (byte[]) DialectHolder.defaultDialect.getColumnValueConverter(
-				new com.sqlapp.data.schemas.Column("binary").setDataType(com.sqlapp.data.db.datatype.DataType.VARBINARY))
-				.convertObject(bytes));
+		assertArrayEquals(bytes,
+				(byte[]) DialectHolder.defaultDialect
+						.getColumnValueConverter(new com.sqlapp.data.schemas.Column("binary")
+								.setDataType(com.sqlapp.data.db.datatype.DataType.VARBINARY))
+						.convertObject(bytes));
 	}
 
 	@Test
 	void resolvesThroughSpiAndDeclaresPerModelPublication() {
 		assertFalse(executor.supportsTransactions());
+		assertFalse(DialectHolder.defaultDialect.supportsJdbcTableMetadata());
 		assertEquals("`select`", executor.identifier("select"));
 	}
 

@@ -2,11 +2,11 @@
 
 [タスクガイド](README.md) · [はじめに](getting-started.md)
 
-コンパニオン [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) は、このプラグインの実行可能な構成です。その [`build.gradle`](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/build.gradle) には、`com.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。このページは、リポジトリの `origin/develop` ブランチを追跡するローカル `develop` チェックアウトを反映しています。
+本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle`](../../examples/gradle/build.gradle) には、`com.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
 
 ## プロジェクト構成 {#project-configuration}
 
-[`gradle.properties`](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/gradle.properties) は、データベース ファミリ、JDBC ドライバー、スキーマ エクスポート レベル、既定のエンコーディング、およびローカル データ ソース プロパティ ファイルへのパスを選択します。
+[`gradle.properties`](../../examples/gradle/gradle.properties) は、データベース ファミリ、JDBC ドライバー、スキーマ エクスポート レベル、既定のエンコーディング、およびローカル データ ソース プロパティ ファイルへのパスを選択します。
 
 ```properties
 db=hsql
@@ -24,17 +24,17 @@ defaultEncoding=UTF-8
 
  | 目標 | タスクの例 | 詳細ガイド | 
 |---|---|---|
- | データベースメタデータのエクスポート | `exportSchemaXml` | [Schemaモデル](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/schema-model.md) | 
- | スナップショットを比較し、移行 SQL を作成する | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema の差分](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/schema-diff.md) | 
- | バージョン付き SQL を適用する | `migration`、カスタム `migrationDown` | [移住](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/migration.md) | 
- | Access の移行を評価し、生成された DDL を確認する | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [データベース移行の評価](database-migration-assessment.md) | 
- | データベースドキュメントの生成 | `generateHtmlDocs`、カスタム `zipHtml` | [HTML ドキュメント](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/html-documentation.md) | 
- | 表示名辞書を維持する | カスタム `updateDictionaries`、`dictionariesToCsv` | [辞書](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/dictionary.md) | 
- | データベースに存在しない関係を追加する | 関連タスクに関する `foreignKeyDefinitionDirectory` | [論理外部キー](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/logical-foreign-keys.md) | 
- | 行のエクスポートとインポート | カスタム `exportData`、`importData` | [データのインポート/エクスポート](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/data-import-export.md) | 
- | データ形式を変換する | カスタム `toExcel`、`toJson`、`toYaml`、`toToml`、`toCsv` | [フォーマット変換](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/format-conversion.md) | 
- | リレーショナル テスト データを生成する | カスタム `generateDataConfig`、`generateData` | [データ生成](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/data-generation.md) | 
- | 式と Java 関数をカスタマイズする | ジェネレーターとコンバーターのタスク | [MVEL および Java 拡張子](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/mvel.md) | 
+ | データベースメタデータのエクスポート | `exportSchemaXml` | [Schemaモデル](../schema-model.md) |
+ | スナップショットを比較し、移行 SQL を作成する | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema の差分](schema-sql-and-html.md) |
+ | バージョン付き SQL を適用する | `migration`、カスタム `migrationDown` | [移住](versioned-migrations.md) |
+ | Access の移行を評価し、生成された DDL を確認する | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [データベース移行の評価](database-migration-assessment.md) |
+ | データベースドキュメントの生成 | `generateHtmlDocs`、カスタム `zipHtml` | [HTML ドキュメント](../html-documentation.md) |
+ | 表示名辞書を維持する | カスタム `updateDictionaries`、`dictionariesToCsv` | [辞書](schema-sql-and-html.md) |
+ | データベースに存在しない関係を追加する | 関連タスクに関する `foreignKeyDefinitionDirectory` | [論理外部キー](schema-sql-and-html.md) |
+ | 行のエクスポートとインポート | カスタム `exportData`、`importData` | [データのインポート/エクスポート](file-transfer.md) |
+ | データ形式を変換する | カスタム `toExcel`、`toJson`、`toYaml`、`toCsv` | [フォーマット変換](file-transfer.md) |
+ | リレーショナル テスト データを生成する | カスタム `generateDataConfig`、`generateData` | [データ生成](../data/test-data-generation.md) |
+ | 式と Java 関数をカスタマイズする | ジェネレーターとコンバーターのタスク | [MVEL および Java 拡張子](custom-tasks-and-migrations.md) |
 
 ## この例で使用される Schema ライフサイクル {#schema-lifecycle-used-by-the-example}
 

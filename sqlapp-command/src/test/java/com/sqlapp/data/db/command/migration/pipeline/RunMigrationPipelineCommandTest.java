@@ -118,6 +118,24 @@ class RunMigrationPipelineCommandTest {
 	}
 
 	@Test
+	void qualifiedModelsRetainDeclaredTypesWhenPublishUsesShortTableNames() throws Exception {
+		Path models = directory.resolve("models.yaml");
+		Files.writeString(models,
+				Files.readString(models).replace("- name: CUSTOMER_SALES", "- name: CUSTOMER_SALES\n    schema: main"));
+		Path publish = directory.resolve("publish.yaml");
+		Files.writeString(publish, Files.readString(publish) + "sourceSchema: main\n");
+		var command = command(null);
+		command.run();
+		command = command(command.getConfigurationFingerprint());
+		command.run();
+		assertEquals(Status.SUCCEEDED, report(command).status());
+		assertEquals(List.of("1 | alice | 200.00", "2 | bob | 120.00"),
+				rows(target, "SELECT * FROM CUSTOMER_SALES ORDER BY CUSTOMER_ID"));
+		assertEquals(List.of("VARCHAR | 50"), rows(target,
+				"SELECT TYPE_NAME,COLUMN_SIZE FROM INFORMATION_SCHEMA.SYSTEM_COLUMNS WHERE TABLE_NAME='CUSTOMER_SALES' AND COLUMN_NAME='NAME'"));
+	}
+
+	@Test
 	void runsLoadModelsAndPublishAfterApproval() throws Exception {
 		final RunMigrationPipelineCommand review = command(null);
 		review.run();

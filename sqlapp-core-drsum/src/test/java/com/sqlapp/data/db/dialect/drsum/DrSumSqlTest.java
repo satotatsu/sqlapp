@@ -155,8 +155,10 @@ class DrSumSqlTest {
 		});
 		assertRejected(table -> table.getConstraints().addCheckConstraint("CK", "A > 0"));
 		assertRejected(table -> table.getColumns().get("A").setIdentity(true));
-		assertRejected(table -> table.getColumns().add(new Column("BIN").setDataType(DataType.VARBINARY).setLength(10)));
-		assertRejected(table -> table.getColumns().add(new Column("TX").setDataType(DataType.VARCHAR).setLength(70000)));
+		assertRejected(
+				table -> table.getColumns().add(new Column("BIN").setDataType(DataType.VARBINARY).setLength(10)));
+		assertRejected(
+				table -> table.getColumns().add(new Column("TX").setDataType(DataType.VARCHAR).setLength(70000)));
 		assertRejected(table -> table.getColumns().add(new Column("T6").setDataType(DataType.TIMESTAMP).setLength(9)));
 		assertRejected(table -> table.getIndexes().add(new Index("UX", table.getColumns().get("A")).setUnique(true)));
 		assertRejected(table -> table.getIndexes()

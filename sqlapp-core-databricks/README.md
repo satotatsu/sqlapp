@@ -45,7 +45,7 @@ Runtime versions) falls back to the conservative baseline; other failures propag
 | `Databricks` | Runtime 10.4 LTS baseline, scalar/Delta SQL and full table/view definitions | Offline fixtures |
 | `Databricks11_3` | Set-based PK/FK/UNIQUE metadata and SQL scalar functions | Boundary fixtures |
 | `Databricks13_3` | `TIMESTAMP_NTZ` and PK/FK DDL | Boundary fixtures and modern Warehouse |
-| `Databricks14_1` | Materialized view and streaming-table full-DDL metadata | MV live-tested; streaming fixtures only |
+| `Databricks14_1` | Materialized view and streaming-table full-DDL metadata | Modern SQL Warehouse live-tested |
 | `Databricks18_2` | Informational UNIQUE constraint DDL | Runtime boundary fixtures; SQL Warehouse validation below |
 
 SQL Warehouse versions from 2026.46 onward use the 18.2 capability profile.
@@ -53,7 +53,14 @@ Versions from 2025 through 2026.45 conservatively use the 14.1 profile; earlier
 SQL Warehouse versions use the baseline. This does not claim
 that a SQL Warehouse runs a particular Runtime release. Exported Schema/Catalog
 XML stores canonical Databricks identity and the actual `current_version()`
-major/minor values, allowing offline resolution without a JDBC connection.
+major/minor values for dotted versions, allowing offline resolution without a
+JDBC connection. Unified Runtime notation is also accepted: `18`, `18 LTS`,
+`18.x-scala2.13`, `19`, and corresponding major-only/API forms. Unified 18 is
+normalized to numeric **18.3**, matching its documented API version; unified 19+
+uses major.0. This preserves capability resolution through existing numeric XML
+fields, rather than treating 18 LTS as the older 18.0 release. The original display
+label is not retained. SQL Warehouse versions still require dotted year/week
+notation; unknown or ambiguous legacy major-only forms are rejected.
 
 Product names `Databricks` and `Databricks SQL` are recognized directly. `Spark`,
 `Apache Spark` and `SparkSQL` require a Databricks driver name or a
@@ -67,11 +74,69 @@ prefer automatic connection resolution for a modern Warehouse.
 - PK/UNIQUE and FK column pairs are retrieved in set-based, ordered queries.
   Databricks keys are **not enforced**; `databricks.enforced=false` is retained in
   constraint specifics. A declared key does not establish actual data uniqueness.
+- FK references retain target catalog identity through Schema XML and generated
+  REFERENCES clauses, including same-named tables in different catalogs. A
+  foreign target is not rebound to a local table solely by schema/table name.
+  The shared `ForeignKeyConstraint.getRelatedTableCatalogName()` is a read-only,
+  derived external-catalog property (null for relative references or unidentified owner catalog),
+  and participates in equality and diffs. Target columns remain bound to their
+  referenced table; no additional metadata query is required.
 - Table/view/MV `definition` contains executable `SHOW CREATE TABLE` output.
   It is authoritative for native storage, table properties, generated expressions,
   column defaults, identity, partitioning, schedules and view column declarations.
 - Full table reads enrich identity start/step, generation expressions and column
   defaults from that already fetched DDL, without extra per-column queries.
+- Liquid clustering is modeled in `Table.clustering` and survives XML. Explicit
+  column keys generate `CLUSTER BY` on Runtime 13.3+ profiles. `CLUSTER BY AUTO`
+  generation requires a resolved Runtime 15.4+ or SQL Warehouse 2026.46+; the
+  Warehouse boundary is conservative and live-verified. Older Warehouse profiles
+  continue to reject automatic generation. Complete native DDL remains usable.
+- Streaming tables retain their complete executable CREATE in `definition`.
+  Creation and recreation use that definition; no source query, schedule or
+  background refresh policy is inferred from an ordinary table model.
+- VARIANT metadata and model-based DDL require a resolved Runtime 15.3+ or SQL
+  Warehouse 2026.46+ (a conservative Warehouse boundary). Native names, including
+  nested VARIANT leaves, survive XML. General data transport is deliberately
+  unsupported: VARIANT can contain typed DATE/TIMESTAMP/BINARY values that JSON
+  cannot recreate faithfully. The JSON handler rejects both scalar and nested
+  VARIANT before generating read/write expressions, rather than silently changing
+  internal types. This is schema support, not a general VARIANT value codec.
+- TIME uses `DataType.TIME`, with fractional precision 0..6 in `Column.length`
+  (default 6), and `LocalTime` or ISO local-time text for values. The resolved
+  SQL Warehouse 2026.46+ profile supports model-based DDL, typed JDBC transport
+  and literals. Numeric Runtime versions 18.3+ use the same capability; the
+  pre-unified 18.0/18.1/18.2 profiles remain disabled. Unified Runtime spellings
+  have offline resolver/XML coverage; old Runtime binaries were not verified.
+  Reads use a STRING projection and writes bind exact text with an explicit
+  TIME(p) cast. Values requiring truncation are rejected before binding or
+  literal rendering; offsets and dates are rejected. Nested TIME transport in
+  ARRAY/STRUCT and STRING- or TIME-key MAP values is also supported: input time leaves
+  are checked against their declared precision and normalized to six fractional
+  digits before JDBC binding or literal rendering. Exact decimal/integer values
+  are preserved while normalizing JSON; duplicate fields and invalid shapes fail
+  explicitly. TIME map keys are converted through a STRING-key JSON schema; keys
+  normalizing to the same time are rejected before binding, including null-valued
+  entries. Higher-order key conversion runs in INSERT SELECT projections, outside
+  VALUES row constructors. Adding TIME to an existing Delta table may require
+  explicitly enabling `delta.feature.timeType`; it is never enabled implicitly.
+- Spatial columns use `DataType.GEOMETRY` / `DataType.GEOGRAPHY` with a required
+  native `dataTypeName` such as `GEOMETRY(3857)` or `GEOGRAPHY(4326)`. A resolved
+  Runtime 17.1+ or SQL Warehouse 2026.46+ enables these mappings; the functions
+  require non-Classic SQL compute, and GEOGRAPHY is a platform preview feature.
+  Values are `byte[]`: GEOMETRY uses EWKB with its original SRID; GEOGRAPHY uses
+  WKB with the fixed SRID 4326. Read projections return little-endian binary via
+  hex, and writes bind hex text, bypassing driver BINARY parameters and Java
+  geometry-library conversion. Coordinates and Z/M dimensions are retained;
+  input byte order may be normalized. Geometry SRID mismatches and geography
+  EWKB with embedded SRID fail before binding. No coordinate transformation or
+  implicit SRID substitution is performed. Native ARRAY/STRUCT/MAP expressions
+  also support fixed-SRID spatial leaves. Their JSON values are hexadecimal EWKB
+  (geometry) or WKB (geography) strings; parser schemas use STRING leaves and
+  SQL projections call the same native constructors/exporters as scalar values.
+  Reads normalize to little-endian NDR hex. Spatial headers and declared SRIDs
+  are checked before binding/literal rendering, including inside nested values.
+  Persisted ANY, spatial MAP keys and arbitrary Java geometry objects are unsupported; malformed full binaries
+  and unsupported SRID codes are additionally validated by Databricks.
 - SQL scalar and table functions use `statement`, typed arguments and modeled
   scalar/table returns. Parameter defaults/comments, result-column names/comments,
   determinism and routine comments survive XML without a complete definition.
@@ -82,6 +147,10 @@ prefer automatic connection resolution for a modern Warehouse.
   They retain original qualified names; changing model names does **not** relocate
   native definitions. External objects/dependencies must already exist or be
   included in a correctly ordered deployment.
+  Use Schema/Catalog XML with product/version identity for model-based recreation
+  of case-sensitive nested fields. Standalone Table XML without that identity can
+  fall back to generic case normalization; complete native definitions still take
+  precedence, but clearing them is not a safe substitute for Schema XML.
 
 Full DDL needs **one SHOW CREATE per relation** after the listing result set
 closes. There is no bulk equivalent containing all native table/view attributes.
@@ -194,20 +263,64 @@ BulkUpsertPlan, including its buffering for custom duplicate selection.
   profiles reject it. These are informational, non-enforced constraints and do
   not imply NOT NULL. SQL Warehouse selection uses a conservative verified
   boundary, rather than asserting when the service first introduced UNIQUE.
-- Cross-catalog FK metadata cannot be represented reliably by the shared relation
-  model: full-detail reads reject it explicitly rather than bind the wrong table.
-  Standalone table listings still retain its complete native CREATE definition.
+- Cross-catalog FK XML requires owner catalog identity, supplied by Schema/Catalog
+  metadata. Only external references emit `catalogName` on `relatedTable`; old
+  same-catalog XML is unchanged. Consume those new cross-catalog exports with the
+  updated sqlapp-core: older readers did not retain the target catalog. Referenced
+  catalogs/schemas/tables must already exist when not included in the deployment.
+  Cross-catalog behavior has metadata/XML/DDL fixture coverage, not live coverage
+  across two catalogs in the current single-catalog verification setup.
 - CHECK/native physical properties remain authoritative in complete table DDL;
   they are not all expanded into separate metadata components. Automatic physical
   design/storage changes require reviewed native SQL.
-- Python/Java/Scala function metadata, procedures, grants/policies,
-  and newer types such as TIME, VARIANT and geospatial types have no inferred codec
-  or automatic recreation contract. Unsupported routine reads fail explicitly.
+- Python/Java/Scala function metadata, procedures and grants/policies have no
+  automatic recreation contract. Unsupported routine reads fail explicitly.
+  VARIANT supports schema recreation as described above, but no general value codec.
 - New external/non-Delta/streaming tables require complete native DDL. Streaming
-  definitions can be read on the 14.1 profile, but have not been live-tested here.
+  definitions can be read on the 14.1 profile. Streaming creation, refresh and
+  full-DDL recreation were live-tested on SQL Warehouse 2026.46 using a dedicated
+  Delta source table, without external storage or a refresh schedule.
 - No cross-workspace ownership, dependency, privilege, transaction/snapshot or
   cross-version guarantee is inferred from one tested Warehouse. DDL rollback is
   explicitly unsupported. Multi-statement operations can partially succeed.
+
+## Ordinary Dialect coverage
+
+The acceptance scope is the shared Dialect contract also used by ordinary
+database modules such as Phoenix: metadata readers, Schema XML, SQL factories,
+typed JDBC and bulk SPIs. DuckDB's transformation-oriented extensions do not
+define additional requirements for this module. Compare supported operations and
+their semantics rather than the number of factory classes.
+
+| Area | Databricks implementation | Evidence and boundary |
+| --- | --- | --- |
+| Discovery and resolution | ServiceLoader, JDBC identification, one server-version query, offline product identity | Live Warehouse and resolver fixtures; generic Spark is excluded |
+| Catalog/schema metadata | Names, ownership, comments, bound filters | Live schema reads and query-count fixtures |
+| Catalog/schema DDL | CREATE CATALOG/SCHEMA, DROP SCHEMA RESTRICT, comments | Schema lifecycle live; catalog creation/comments are SQL fixtures only |
+| Table/column metadata | Ordered native types, nullability, comments, identity/default/generated values | Live metadata and XML recreation; native definition retains additional properties |
+| Table DDL | Managed Delta CREATE, bounded ALTER, DROP, TRUNCATE | Common factories; automatic storage/namespace changes fail explicitly |
+| Constraints | PK/FK/UNIQUE metadata and DDL; CHECK creation/enforcement | Live; version-gated; keys are informational; CHECK readback uses complete DDL |
+| Views | CREATE, bounded ALTER, DROP, complete native metadata | Live; native DDL preserves column declarations |
+| SQL functions | Scalar/table arguments, defaults, returns, body, CREATE/replace/DROP | Live and XML fixtures; non-SQL routines are rejected |
+| Materialized/streaming relations | Complete executable definition, columns, recreation | Live; no invented source query or refresh schedule |
+| Row operations | INSERT, SELECT, UPDATE, DELETE, MERGE, row-state SQL | Live; row UPDATE/DELETE require complete non-null modeled keys |
+| Table MERGE | Shared key/action options and distinct source table | Live; unsupported identity/atomicity assumptions are rejected |
+| Application reads | Bound predicates, LIMIT/OFFSET, count path | SQL fixtures and live paging |
+| Bulk SPI | Exact JDBC batch INSERT and owned-stage MERGE upsert | Live, including cleanup and failure paths; no multi-statement transaction guarantee |
+| Scalar values | Numeric/decimal, text, binary, DATE, timestamp/NTZ, TIME, 13 interval qualifiers | Live; excess precision is rejected rather than truncated |
+| Nested values | ARRAY/MAP/STRUCT native type expressions and exact supported JSON transport, including TIME, INTERVAL and fixed-SRID spatial leaves | Live; general VARIANT value transport is excluded |
+| VARIANT | Metadata, native type/XML and model-based DDL | Live top-level schema recreation; general value transport is rejected |
+| Spatial values | Fixed-SRID GEOMETRY EWKB and GEOGRAPHY WKB; metadata/XML/DDL and typed byte[] transport | Live scalar/nested ZM geometry and Z geography; spatial keys/ANY persistence are excluded |
+| Quoting and case | Backtick escaping, string escaping, qualified names, nested field case | Offline boundary tests and live recreation |
+| Utility SQL | Comments and ANALYZE | Live for table/column comments and statistics; other comment targets have SQL fixtures |
+| Unsupported operations | Explicit exception before unsupported automatic generation | Offline tests; no silent empty factory fallback |
+
+Ordinary coverage does not imply support for all vendor objects. Remaining
+functional limits include non-SQL routines,
+procedures, grants/policies, general VARIANT value transport,
+and spatial/INTERVAL map keys. These limits do not block use of the supported
+table/view/function and data-operation paths. Sequence/index/temporary-table
+generation and transformation extensions remain outside this completion scope.
 
 ## Verification
 
@@ -257,9 +370,342 @@ Unsafe/native-access warnings from the driver; they did not prevent these checks
 - [SHOW CREATE TABLE](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-show-create-table)
 - [Data types](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-datatypes)
 
+### Nested spatial verification (2026-12-03)
+
+Native ARRAY/STRUCT/MAP value expressions now support fixed-SRID GEOMETRY and
+GEOGRAPHY leaves using hexadecimal EWKB/WKB JSON strings. The existing scalar
+spatial codec checks binary headers and declared SRIDs before binding/literal
+rendering and supplies SQL constructors/exporters. JSON parser schemas contain
+STRING leaves; SELECT projections restore native types. Reads export NDR
+little-endian hex and normalize its letter case. Byte order may change, while
+coordinates, Z/M dimensions and SRIDs are retained. Complete binary validity and
+supported SRID codes are additionally checked by Databricks.
+
+The isolated `databricks-nested-spatial` verification passed **98 offline tests
+and five live tests**, with zero failures/errors/skips. New live cases cover
+nested GEOMETRY(3857) ZM and GEOGRAPHY(4326) Z points, ARRAY/STRUCT/MAP values,
+nested nulls, field case, TIME keys, negative one-microsecond INTERVAL values,
+exact DECIMAL(38,12), typed batch INSERT, INSERT_ROWS, prepared MERGE, UTC/Tokyo
+reads, Schema XML/model-only DDL recreation, and literal reinsert. Independent
+SQL checks confirm SRID and NDR binary equality after recreation. All five
+schemas reported successful cleanup. Existing nested TIME/INTERVAL and ordinary
+scalar/nested mutation cases passed alongside the two new cases.
+
+Commands ran focused `*DatabricksNestedSpatialTest`, all module tests, and
+selected integration methods `preservesNestedGeometryAcrossJsonBatchMergeAndRecreation`,
+`preservesNestedGeographyAcrossJsonBatchMergeAndRecreation`,
+`preservesNestedIntervalsAcrossBatchMergeAndRecreation`,
+`preservesNestedTimesThroughJsonBatchMergeAndRecreation`, and
+`transfersScalarAndNestedValuesAndExecutesMutations`, plus `jar`/`javadoc`.
+The final offline/artifact rerun includes a multiline spatial declaration boundary
+check. Javadoc retains comment warnings and JDBC retains its existing Unsafe
+warning. The temporary init script was removed.
+
+Changes are confined to sqlapp-core-databricks. The type parser/containsSpatial
+helper adds fixed-SRID spatial leaves; existing JSON bridge APIs handle them
+without new required configuration. DML/literal generation now checks resolved
+profile capabilities as DDL already did. Runtime 17.1+ and SQL Warehouse 2026.46+
+spatial profile boundaries remain unchanged, including the non-Classic compute
+requirement and the GEOGRAPHY preview status. Existing public entry points,
+Schema model/configuration formats and dependencies remain intact. No existing
+database objects or credentials were modified. Old Runtime binaries, Classic
+warehouses, other external databases and remaining live methods were not rerun.
+Spatial/INTERVAL map keys, persisted ANY and general VARIANT value transport
+remain limitations.
+
+### Nested INTERVAL verification (2026-12-03)
+
+All 13 standard INTERVAL qualifiers now support ARRAY/STRUCT/MAP value transport.
+Client normalization uses the existing StandardIntervalCodec and Databricks
+physical bounds before JDBC binding or literal rendering. JSON retains exact
+integer/decimal values, field case and nested nulls. INTERVAL map keys remain
+unsupported; STRING and supported TIME keys can contain interval values.
+
+The first live attempt found that direct from_json parsing of INTERVAL SECOND
+turns -0.000001 positive. The final bridge uses STRING parser leaves and a
+canonical MONTH or DAY TO SECOND SQL literal, parses that wide family first,
+then resizes the typed result to the declared qualifier. No month-to-day
+conversion, qualifier truncation or sub-microsecond rounding is permitted.
+Single and multi-row INSERT use the existing SELECT conversion path, so the
+higher-order expressions stay outside inline VALUES rows.
+
+The final isolated `databricks-nested-interval` run passed **94 offline tests and
+four live tests**, with zero failures/errors/skips. The new live case covers all
+13 qualifiers, maximum int32 months/int64 microseconds, negative one-microsecond
+values, nested ARRAY/STRUCT/MAP containers, TIME keys, exact DECIMAL(38,12), nulls,
+typed batch INSERT, INSERT_ROWS, prepared MERGE, UTC/Tokyo reads, Schema XML and
+model-only DDL recreation, and literal reinsert. Existing scalar interval,
+nested TIME and ordinary scalar/nested mutation cases also passed. All four
+schemas reported successful cleanup.
+
+Commands ran focused `*DatabricksNestedIntervalTest` and `*DatabricksNestedTimeTest`,
+all module tests, and selected integration methods
+`preservesNestedIntervalsAcrossBatchMergeAndRecreation`,
+`preservesAllIntervalQualifiersAcrossTypedBatchAndMerge`,
+`preservesNestedTimesThroughJsonBatchMergeAndRecreation`, and
+`transfersScalarAndNestedValuesAndExecutesMutations`, followed by `jar`/`javadoc`.
+Javadoc retains comment warnings and JDBC retains its existing Unsafe warning.
+The temporary init script was removed. No shared core/dependency/configuration or
+credential changes were needed; existing database objects were not modified.
+
+The type parser adds supported nested INTERVAL declarations. JsonHandler adds
+optional `requiresJsonConversion`/`restoreJsonTypes` helpers; existing public
+entry points and map-key helper methods remain available. The baseline Runtime
+10.4 SQL profile is retained; live evidence is from the configured SQL Warehouse.
+TIME keys still require the existing modern TIME profile. Old Runtime binaries,
+other external databases and remaining live methods were not rerun. Nested spatial values were added later (see newer verification above). General
+VARIANT value transport and spatial/INTERVAL map keys remain limitations.
+
+### TIME-key MAP verification (2026-12-02)
+
+TIME-key MAP transport now supports top-level maps and maps nested in ARRAY,
+STRUCT and other supported MAP values. JSON keys pass through STRING-key parser
+schemas and are restored with `transform_keys`; reads convert keys to strings
+and normalize their precision. Input keys are validated before binding/literal
+rendering. Equivalent spellings of the same time are rejected as duplicates,
+including entries whose values are null. Nested null containers remain null.
+
+Databricks rejects higher-order expressions inside inline VALUES rows. Single
+INSERT and literal row INSERT therefore use SELECT projections when key
+conversion is needed. INSERT_ROWS keeps its shared row expansion/binders and
+restores keys in a SELECT outside the VALUES table. Ordinary INSERT shapes are
+unchanged. Each column expression retains one JDBC parameter.
+
+The final isolated `databricks-time-map-key` run passed **90 offline tests and
+four live tests**, with zero failures/errors/skips. Live coverage includes
+TIME(0/3/6) keys/values, nested ARRAY/STRUCT/MAP containers and nulls, typed batch
+INSERT, two-row INSERT_ROWS, prepared MERGE, UTC/Tokyo reads, Schema XML/model-only
+DDL recreation and literal reinsert. Scalar TIME, ordinary scalar/nested values,
+mutations, identity and generated columns also passed. All four temporary
+schemas logged successful cleanup.
+
+Commands ran the focused `*DatabricksNestedTimeTest`, all module tests, selected
+`integrationTest` methods (`preservesNestedTimesThroughJsonBatchMergeAndRecreation`,
+`preservesTimePrecisionAcrossBatchMergeAndXml`,
+`transfersScalarAndNestedValuesAndExecutesMutations`,
+`generatesAndReadsIdentityAndGeneratedColumns`), `jar` and `javadoc`.
+Initial live attempts exposed the VALUES limitation and a verification query's
+TIME(6)/TIME(3) key mismatch; both were corrected before the final passing run.
+Javadoc retains comment warnings and JDBC retains its Unsafe warning.
+
+Changes are confined to sqlapp-core-databricks; no shared model, configuration,
+dependencies or credentials changed. JsonHandler adds optional SQL codec helpers
+(`requiresMapKeyConversion`, `jsonSchema`, `restoreMapKeys`); ordinary callers
+continue using existing high-level APIs. This retains the existing modern TIME
+profile requirement. Old Runtime binaries and the remaining live suite were not
+rerun. Nested intervals were outside that run; see the newer nested INTERVAL verification.
+Nested spatial values were added later (see newer verification above). General VARIANT value transport remains outside this codec. See [transform_keys](https://docs.databricks.com/aws/en/sql/language-manual/functions/transform_keys)
+and [from_json](https://docs.databricks.com/aws/en/sql/language-manual/functions/from_json).
+
+### Cross-catalog FK verification (2026-12-02)
+
+The shared model now preserves external target catalogs in reference binding,
+Schema XML, equality and diffs. Explicit target columns remain bound to their
+actual table when set or added to an already attached FK, even when local column
+names match. Same-catalog XML still omits the catalog attribute and retains
+relative comparison behavior. A new read-only property/interface and
+`SchemaProperties.RELATED_TABLE_CATALOG_NAME` expose the derived external
+catalog without adding duplicate configuration state. Legacy models without
+owner catalog identity retain their previous resolution behavior; new XML with
+an explicit target catalog requires identified owner context and fails clearly
+when it is missing. This is an additive shared core API and optional XML
+attribute; cross-catalog exports require the updated core reader.
+
+Final verification passed the following offline suites with zero failures/errors:
+
+| Module | Passed | Skipped |
+| --- | ---: | ---: |
+| sqlapp-core | 2292 | 1 |
+| sqlapp-core-databricks | 89 | 0 |
+| sqlapp-core-sqlserver | 265 | 4 |
+| sqlapp-core-postgres | 498 | 0 |
+| sqlapp-core-mysql | 431 | 0 |
+
+The core skip is the existing script evaluator test; SQL Server skips are its
+conditional native-type server tests. IntegrationTest/ServerTest classes for the
+three other databases were explicitly excluded, and PostgreSQL's existing known-bug
+tag policy was retained. No external database other than the authorized
+Databricks workspace was accessed. Databricks additionally passed **2 live
+regressions** (Schema/PK/FK/XML recreation and the common API lifecycle), with both
+dedicated schemas removed. Actual cross-catalog database execution was not run:
+the verification environment and DDL authorization cover only the workspace
+catalog. A one-query metadata fixture verifies cross-catalog readback, same-name
+collision avoidance, XML, full Schema CREATE, and FK replacement ALTER SQL.
+
+Commands ran focused FK/model/property tests first, then full tests in all five
+modules, the two selected Databricks live methods, core/Databricks JARs, and
+Databricks Javadoc. All final tasks passed with isolated build/cache output
+`databricks-crosscatalog`; the temporary init script was removed. Javadoc retains
+comment warnings and JDBC its Unsafe warning. Core compilation retains existing
+unchecked formatter warnings. Changes affect sqlapp-core and sqlapp-core-databricks
+only, with no dependency/version or credential changes. Existing database objects
+were not modified. Old Runtime binaries and the full site build were not tested.
+
+### Spatial verification (2026-12-02)
+
+All **88 offline tests** passed with zero failures/errors/skips. Both new live
+scenarios passed on the configured Warehouse: GEOMETRY(3857) with a four-dimensional
+ZM point and GEOGRAPHY(4326) with a Z point. Each covers binary batch INSERT,
+prepared MERGE, NULL literal INSERT, exact little-endian binary readback, native
+metadata, Schema XML, model-based recreation, literal re-insertion, and SRID plus
+binary verification. Both dedicated schemas were removed successfully.
+
+The first geometry probe demonstrated that Databricks cannot CAST GEOMETRY(ANY)
+from `st_geomfromewkb` to a fixed SRID type. Geometry writes therefore use
+`st_setsrid` with a literal SRID equal to the already client-validated EWKB SRID,
+which pins the SQL type without changing coordinates or accepting a mismatched
+SRID. Geography construction directly returns GEOGRAPHY(4326).
+
+Verification ran the focused `*DatabricksSpatialTest`, then all module tests,
+the two selected live methods, JAR and Javadoc, with isolated build/cache output
+`databricks-spatial`. All final tasks passed. Javadoc has its comment warnings and
+JDBC its existing Unsafe warning. The temporary init script was removed. This
+change is confined to the Databricks module and adds no dependencies or shared
+core API/configuration changes. No existing database objects were modified.
+Previous live cases, Classic SQL warehouses, arbitrary SRID codes, nested spatial
+types, other geometry families and old Runtime binaries were not live-tested.
+
+Sources: [GEOMETRY](https://docs.databricks.com/aws/en/sql/language-manual/data-types/geometry-type),
+[GEOGRAPHY](https://docs.databricks.com/aws/en/sql/language-manual/data-types/geography-type),
+[EWKB import](https://docs.databricks.com/aws/en/sql/language-manual/functions/st_geomfromewkb),
+[literal SRID typing](https://docs.databricks.com/aws/en/sql/language-manual/functions/st_setsrid).
+
+### Nested TIME verification (2026-12-02)
+
+All **85 offline tests** passed with zero failures/errors/skips. The final live
+run passed **3 scenarios**: new nested TIME transport, existing scalar/nested
+value transfer, and scalar TIME precision. All three dedicated schemas were
+removed. The new case covers ARRAY, STRUCT and STRING-key MAP values, TIME(0/3/6),
+null containers/elements/map values, mixed-case field names, microseconds near
+midnight, a 38-digit decimal, batch INSERT, prepared MERGE, UTC/Tokyo reads,
+Schema XML, model-based recreation, literal re-insertion and exact readback.
+
+Nested time strings are normalized through the existing transitive Jackson
+dependency with exact BigDecimal/BigInteger handling. Precision loss is rejected
+before JDBC binding or literal rendering; duplicate JSON fields are rejected.
+Payloads without TIME retain the existing JSON path and original input text.
+Keyword case/spacing and TIME's default precision are compared semantically when
+checking a native name against TypeStructure; field names remain case-sensitive.
+The initial recreation test exposed that standalone Table XML lacks product
+identity for nested field case; the supported round trip uses Schema XML.
+
+Commands ran the focused `*DatabricksNestedTimeTest`, all module tests, the three
+selected live methods, `jar`, and `javadoc`, with isolated output
+`databricks-nested-time`. All final tasks passed; the final unit task was up to
+date after its preceding successful full run. Javadoc still has comment warnings,
+and JDBC reports its existing Unsafe warning. The temporary init script was
+removed. No shared core, dependency versions, credentials or existing database
+objects were changed. Older live cases outside those three and old Runtime
+binaries were not rerun. TIME map keys were unsupported in that run; see the newer
+TIME-key MAP verification above. Nested interval support was added later (see the newer verification above); general VARIANT value transport remains unsupported. See [JSON timeFormat options](https://docs.databricks.com/aws/en/spark/api-options).
+
+### Final ordinary Dialect regression (2026-12-02)
+
+The complete current suite passed together: **81 offline tests and all 17 live
+scenarios**, with zero failures/errors/skips. The live output contained no
+`UNAVAILABLE` early-return markers, and all **17 dedicated schemas were removed**.
+JAR and Javadoc generation passed in the same invocation against rebuilt core
+and Databricks sources. Javadoc reports 100 comment warnings; the JDBC driver
+reports its existing Unsafe warning.
+
+After that full run, the common-API scenario was extended to execute the shared
+TRUNCATE factory, verify zero rows, insert again through row-state SQL, execute
+the shared DROP factory, and verify absence through the metadata reader. That
+scenario was recompiled and rerun successfully, including one further successful
+schema cleanup. This was a test-only extension; production sources were unchanged
+between the full run and the focused rerun. Thus the final verification performed
+17 live scenarios together plus one strengthened scenario rerun, with **18 schema
+cleanups** across the two invocations.
+
+Commands used a temporary init script and isolated build/cache output
+`databricks-final-1202`:
+
+```powershell
+.\gradlew.bat :sqlapp-core-databricks:test :sqlapp-core-databricks:integrationTest :sqlapp-core-databricks:jar :sqlapp-core-databricks:javadoc -PdatabricksAllowDdl=true
+.\gradlew.bat :sqlapp-core-databricks:test :sqlapp-core-databricks:integrationTest --tests '*supportsCommonPagingCommentsConstraintsAndStatistics' -PdatabricksAllowDdl=true
+```
+
+The init script was removed. Database writes were confined to new UUID-named
+`workspace.sqlapp_verify_*` schemas; no existing schemas/data were changed.
+This finishing pass changed only the integration test and this coverage/evidence
+document, with no public API, dependency or configuration-format changes.
+Old Runtime binaries, new catalog creation, external storage and the full site
+build were not executed. The coverage table above defines the completed ordinary
+Dialect scope; remaining type/vendor-object limits are explicit, not promises of
+future implicit support. All older verification entries below are historical.
+
+### Unified Runtime version verification (2026-12-02)
+
+All **81 offline tests** passed with zero failures/errors/skips. Added coverage
+includes unified 18/19 display and API forms, numeric XML normalization, restored
+TIME DDL generation, preservation of pre-unified 18.0/18.1/18.2 boundaries,
+unchanged SQL Warehouse parsing, malformed/null version failures, and exactly
+one `current_version()` query with resource closure in the JDBC metadata fixture.
+
+Commands ran `:sqlapp-core-databricks:test` (first the focused
+`*DatabricksVersionTest`, then the entire module), `jar`, and `javadoc`, with
+isolated build/cache output `databricks-verify-runtime`. All passed. Javadoc
+still reports comment warnings. The temporary init script was removed. No
+external database was accessed: unified Runtime binaries are unavailable in
+the configured Free Edition environment, so version responses were simulated.
+No shared core APIs, XML format, dependencies or credentials were changed.
+
+The normalized numeric identity follows the documented
+[unified Runtime lifecycle](https://docs.databricks.com/aws/en/release-notes/runtime/18)
+and [18 LTS API version mapping](https://docs.databricks.com/aws/en/compute/custom-containers-standard).
+It does not detect feature-preview enrollment or individual weekly updates.
+
+### TIME verification (2026-12-02)
+
+All **78 offline tests** passed with zero failures/errors/skips. The new live
+TIME scenario passed on the configured SQL Warehouse: TIME(0), TIME(3), TIME(6),
+typed batch INSERT, prepared MERGE, midnight-adjacent microseconds, NULL values,
+UTC/Tokyo session reads, metadata precision, XML restoration and model-based
+recreation. Its dedicated schema was removed successfully. Offline tests also
+cover all seven precisions, literal precision checks, invalid times/offsets,
+excess fractional digits, version boundaries and the unchanged legacy type
+fallback. General JDBC TIME conversion is bypassed to preserve fractions.
+
+Commands ran `:sqlapp-core-databricks:test`, opt-in `integrationTest` selected
+with `--tests '*preservesTimePrecisionAcrossBatchMergeAndXml'`, `jar`, and
+`javadoc`, using isolated build/cache output `databricks-verify-time`. All passed;
+Javadoc has comment warnings and the JDBC driver reports its existing Unsafe
+warning. The temporary init script was removed. No shared core, dependencies,
+credentials or existing schemas/data were changed. Earlier live scenarios,
+old Runtime binaries and the full documentation-site build were not rerun.
+TIME inside complex JSON types and automatic enabling of an existing table's
+timeType feature remain outside this implementation.
+
+See [TIME type](https://docs.databricks.com/aws/en/sql/language-manual/data-types/time-type).
+
+### VARIANT schema verification (2026-12-02)
+
+All **76 offline tests** passed with zero failures/errors/skips. One new live
+scenario on SQL Warehouse **2026.46** passed: model-based VARIANT CREATE, SQL NULL
+versus VARIANT null, native metadata, XML restoration, clearing native DDL, and
+model-based recreation. The dedicated schema was removed successfully.
+The live probe also proved why general JSON transport is rejected: a DATE inside
+VARIANT becomes STRING after `parse_json(to_json(value))`. The earlier live test
+failed only because native `full_data_type` returned lowercase `variant`; the
+comparison now ignores keyword case while the model preserves the native text.
+
+Validation ran `:sqlapp-core-databricks:test`, the opt-in integration test selected
+with `--tests '*recreatesVariantMetadataWithoutLossyJsonConversion'`,
+`:sqlapp-core-databricks:jar`, and `:sqlapp-core-databricks:javadoc`, using isolated
+build/cache output `databricks-verify-variant`. All tasks succeeded. Javadoc still
+has comment warnings; the JDBC driver still reports its Unsafe warning. The
+temporary init script was removed. No shared core, dependencies, credentials or
+existing database objects were changed. Earlier live scenarios were not rerun.
+Nested VARIANT type expressions and transfer rejection have offline coverage;
+the live scenario covers a top-level VARIANT. Old Runtime binaries and the full
+documentation-site build were not executed.
+
+See [VARIANT type](https://docs.databricks.com/aws/en/sql/language-manual/data-types/variant-type)
+and [VARIANT and JSON differences](https://docs.databricks.com/aws/en/semi-structured/variant-json-diff).
+
 ### Verification result (2026-12-01)
 
-All **73 offline tests** passed with zero failures/errors/skips against current
+All **74 offline tests** passed with zero failures/errors/skips against current
 core sources. The initial full run exposed a clustering parser regression;
 after the parser update, the three physical-layout tests and then the entire
 offline suite were rerun successfully. These tests cover explicit and automatic
@@ -278,7 +724,25 @@ using a previous core JAR. The earlier missing-`compareTo` compilation blocker i
 resolved. Databricks JAR and Javadoc generation passed; Javadoc reports missing
 comments (100 warnings), and the JDBC driver reports an Unsafe deprecation warning.
 The final offline/JAR/Javadoc rerun also rebuilt the updated clustering parser.
-Clustering DDL has offline coverage only; no live clustering claim is made here.
+
+The subsequent clustering/streaming extension passed **2 additional live
+scenarios**, followed by successful cleanup of both dedicated schemas:
+
+- Explicit liquid clustering and `CLUSTER BY AUTO`: model-based CREATE, metadata
+  reading, XML restoration, clearing native DDL, and model-based recreation.
+- Streaming table: initial ingestion from a dedicated Delta source, append and
+  synchronous REFRESH, metadata/XML restoration, and complete-DDL recreation
+  with the expected rows reloaded. No external storage or schedule was used.
+
+The final extension run used `build/databricks-verify-live-layout`, ran all 74
+offline tests plus those two live methods, and generated JAR/Javadoc successfully.
+The previous 13 live scenarios were not repeated after this narrowly scoped
+automatic-clustering capability change. Thus 15 distinct live scenarios have
+passed across the two runs, rather than in one final 15-scenario invocation.
+The initial clustering test used a space-containing column name and was rejected
+because Delta requires Column Mapping for such identifiers; the test now uses
+ordinary mixed-case identifiers without enabling additional table features.
+Large-data layout/performance and old Runtime binaries were not tested.
 
 The live suite covers Schema XML recreation, PK/FK/views, SQL scalar/table
 functions and replacement, nested routine field case, identity/generated/default
@@ -354,8 +818,18 @@ Year-month values must fit signed 32-bit months; day-time values must fit signed
 sub-microsecond rounding is permitted. Databricks defines a day as 24 hours for
 day-time intervals; prepareInterval retains the shared CALENDAR_DAYS_AS_24_HOURS
 warning when projecting calendar-day input. Use that result in migration planning
-when this distinction matters. Arrays/nested JSON containing intervals are not
-automatically inferred. Direct array dimensions and interval declarations with
+when this distinction matters. Nested interval values use native `dataTypeName`
+expressions such as `ARRAY<INTERVAL SECOND>` or `MAP<STRING,INTERVAL YEAR TO MONTH>`.
+JSON input accepts exact declared-qualifier payload strings or compatible qualified
+SQL interval literals; the declared qualifier is checked before conversion.
+Reads normalize to whole-MONTH or DAY-TO-SECOND SQL literal strings. For example,
+`ARRAY<INTERVAL SECOND>` can round-trip
+`["INTERVAL '-0 00:00:00.000001' DAY TO SECOND",null]`.
+The JSON parser uses STRING leaves, followed by a wide-family CAST and an exact
+resize to the declared qualifier. This preserves negative sub-second values.
+Nested nulls, field case and exact large decimals remain intact. MAP keys in
+these temporal JSON structures must be STRING or supported TIME types; INTERVAL
+keys are rejected. Direct array dimensions and interval declarations with
 precision syntax are rejected. Cross-dialect column adaptation clears unsupported
 precision declarations while preserving per-value checks.
 

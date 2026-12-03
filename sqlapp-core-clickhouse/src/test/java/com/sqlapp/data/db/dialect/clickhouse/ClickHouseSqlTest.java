@@ -88,6 +88,21 @@ class ClickHouseSqlTest {
 		assertTrue(sql.contains("TEMPORARY TABLE"), sql);
 		assertTrue(sql.contains("ENGINE = Memory"), sql);
 		assertFalse(sql.contains("`db`."), sql);
+		assertEquals("TRUNCATE TEMPORARY TABLE `events`", sql(table(), SqlType.TRUNCATE_TEMPORARY));
+	}
+
+	@Test
+	void temporaryCreateAndTruncateShareDecoratedNamesWithoutChangingTheModel() {
+		registry.getTableOptions().setTemporaryTableNamePrefix(t -> "tmp_`");
+		registry.getTableOptions().setTemporaryTableNameSuffix(t -> "_end");
+		var table = table();
+		var create = sql(table, SqlType.CREATE_TEMPORARY);
+		var truncate = sql(table, SqlType.TRUNCATE_TEMPORARY);
+		assertTrue(create.contains("`tmp_\\`events_end`"), create);
+		assertEquals("TRUNCATE TEMPORARY TABLE `tmp_\\`events_end`", truncate);
+		assertFalse(create.contains("`db`."), create);
+		assertEquals("events", table.getName());
+		assertNotEquals(Table.TableType.Temporary, table.getTableType());
 	}
 
 	@Test

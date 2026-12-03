@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
-package com.sqlapp.data.db.dialect.clickhouse;
+package com.sqlapp.data.db.dialect.test.clickhouse;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
@@ -23,7 +23,331 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
 /** Uses only explicitly authorized disposable servers and random databases. */
-class ClickHouseModelIntegrationTest {
+class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {
+	@Test
+	void lostExchangeResponseRetainsTheOldModelUnderItsStageName() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var model = table("stable", database, "SELECT toInt32(1) AS id");
+			executor.materialize(connection, model, model.sql());
+			var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(publicationFault(connection, "EXCHANGE TABLES", true), replacement,
+							replacement.sql()));
+			assertEquals("UNCERTAIN", failure.details().state().name());
+			assertEquals(failure.details().replacementUuid(), scalar(connection,
+					"SELECT toString(uuid) FROM system.tables WHERE database='" + database + "' AND name='stable'"));
+			assertFalse(executor.describeFailure(failure).contains("secret row value"));
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			String retained = scalar(connection, "SELECT name FROM system.tables WHERE database='" + database
+					+ "' AND startsWith(name,'_sqlapp_model_')");
+			assertEquals("1", scalar(connection, "SELECT id FROM " + database + ".`" + retained + "`"));
+			assertEquals(failure.details().originalTargetUuid(),
+					scalar(connection, "SELECT toString(uuid) FROM system.tables WHERE database='" + database
+							+ "' AND name='" + retained + "'"));
+		});
+	}
+
+	@Test
+	void failedExchangeBeforeExecutionRetainsCandidateAndSafeRunnerEvidence() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var model = table("stable", database, "SELECT toInt32(1) AS id");
+			executor.materialize(connection, model, model.sql());
+			var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+			var result = MigrationModelRunner.run(publicationFault(connection, "EXCHANGE TABLES", false),
+					MigrationModelPlan.of(List.of(replacement), List.of()));
+			assertFalse(result.isSuccess());
+			assertFalse(result.transactional());
+			String message = result.failures().getFirst().message();
+			assertTrue(message.contains("UNCERTAIN"), message);
+			assertTrue(message.contains("originalTargetUuid="), message);
+			assertTrue(message.contains("_sqlapp_model_"), message);
+			assertFalse(message.contains("secret row value"), message);
+			assertEquals("1", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			String retained = scalar(connection, "SELECT name FROM system.tables WHERE database='" + database
+					+ "' AND startsWith(name,'_sqlapp_model_')");
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".`" + retained + "`"));
+			assertTrue(MigrationModelRunner.run(connection, MigrationModelPlan.of(List.of(replacement), List.of()))
+					.isSuccess());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".`" + retained + "`"));
+		});
+	}
+
+	@Test
+	void lostRenameResponseReportsTheNewTargetAndRetainedBuildStage() throws Exception {
+		withDatabase((connection, database) -> {
+			var model = new MigrationModel("new_model", database, "SELECT toInt32(2) AS id",
+					MigrationModel.Materialization.TABLE, Map.of(),
+					List.of(new MigrationModelColumn("id", DataType.INT, null, null, true)), List.of("id"));
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(publicationFault(connection, "RENAME TABLE", true), model, model.sql()));
+			assertEquals("UNCERTAIN", failure.details().state().name());
+			assertNull(failure.details().originalTargetUuid());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".new_model"));
+			assertEquals(failure.details().replacementUuid(), scalar(connection,
+					"SELECT toString(uuid) FROM system.tables WHERE database='" + database + "' AND name='new_model'"));
+			assertEquals("1", scalar(connection, "SELECT count() FROM system.tables WHERE database='" + database
+					+ "' AND startsWith(name,'_sqlapp_model_')"));
+		});
+	}
+
+	@Test
+	void confirmedPublicationWithFailedCleanupKeepsTheOldModelAndDistinctStatus() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var original = table("stable", database, "SELECT toInt32(1) AS id");
+			executor.materialize(connection, original, original.sql());
+			var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(publicationFault(connection, "DROP TABLE", false), replacement,
+							replacement.sql()));
+			assertEquals("PUBLISHED_CLEANUP_FAILED", failure.details().state().name());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			var stage = failure.details().retainedStages().getFirst();
+			assertEquals(failure.details().originalTargetUuid(), stage.observedUuid());
+			assertEquals("1", scalar(connection, "SELECT id FROM " + stage.name()));
+		});
+	}
+
+	@Test
+	void unacknowledgedStageCreationIsNotDeletedWithoutKnownOwnership() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var model = table("new_model", database, "SELECT toInt32(2) AS id");
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(publicationFault(connection, "CREATE TABLE", true), model, model.sql()));
+			assertEquals("NOT_PUBLISHED_RETAINED", failure.details().state().name());
+			assertNull(failure.details().replacementUuid());
+			assertNull(failure.details().publishingStage());
+			var stage = failure.details().retainedStages().getFirst();
+			assertNull(stage.createdUuid());
+			assertNotNull(stage.observedUuid());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + stage.name()));
+			assertEquals("0", scalar(connection,
+					"SELECT count() FROM system.tables WHERE database='" + database + "' AND name='new_model'"));
+		});
+	}
+
+	private Connection publicationFault(Connection connection, String prefix, boolean after) {
+		return (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+					try {
+						Object result = method.invoke(connection, args);
+						if (!method.getName().equals("prepareStatement") || !args[0].toString().startsWith(prefix))
+							return result;
+						return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { java.sql.PreparedStatement.class }, (p, operation, parameters) -> {
+									try {
+										if (!after && operation.getName().equals("execute"))
+											throw new java.sql.SQLException("Injected secret row value", "08006");
+										Object answer = operation.invoke(result, parameters);
+										if (after && operation.getName().equals("execute"))
+											throw new java.sql.SQLException("Injected secret row value", "08006");
+										return answer;
+									} catch (java.lang.reflect.InvocationTargetException failure) {
+										throw failure.getCause();
+									}
+								});
+					} catch (java.lang.reflect.InvocationTargetException failure) {
+						throw failure.getCause();
+					}
+				});
+	}
+
+	@Test
+	void lostViewExchangeResponseKeepsBothViewDefinitionsAvailable() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var original = new MigrationModel("stable_view", database, "SELECT toInt32(1) AS id",
+					MigrationModel.Materialization.VIEW, Map.of());
+			executor.materialize(connection, original, original.sql());
+			var replacement = new MigrationModel("stable_view", database, "SELECT toInt32(2) AS id",
+					MigrationModel.Materialization.VIEW, Map.of());
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(publicationFault(connection, "EXCHANGE TABLES", true), replacement,
+							replacement.sql()));
+			assertEquals("UNCERTAIN", failure.details().state().name());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable_view"));
+			assertEquals("1", scalar(connection, "SELECT id FROM " + failure.details().publishingStage()));
+		});
+	}
+
+	@Test
+	void targetUuidAndDdlDriftDuringBuildAreRejectedBeforePublication() throws Exception {
+		for (boolean replace : List.of(true, false))
+			withDatabase((connection, database) -> {
+				var executor = MigrationModelExecutorResolver.resolve(connection);
+				var original = table("stable", database, "SELECT toInt32(1) AS id");
+				executor.materialize(connection, original, original.sql());
+				var fired = new java.util.concurrent.atomic.AtomicBoolean();
+				var changed = afterDdl(connection, "CREATE TABLE ", sql -> {
+					if (!fired.compareAndSet(false, true))
+						return;
+					try (var statement = connection.createStatement()) {
+						if (replace) {
+							statement.execute("DROP TABLE " + database + ".stable SYNC");
+							statement.execute(
+									"CREATE TABLE " + database + ".stable(id Int32) ENGINE=MergeTree ORDER BY tuple()");
+							statement.execute("INSERT INTO " + database + ".stable VALUES(99)");
+						} else
+							statement.execute("ALTER TABLE " + database + ".stable ADD COLUMN marker UInt8 DEFAULT 9");
+					}
+				});
+				var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+				var result = MigrationModelRunner.run(changed, MigrationModelPlan.of(List.of(replacement), List.of()));
+				assertFalse(result.isSuccess());
+				assertTrue(result.failures().getFirst().message().contains("target identity or structure changed"));
+				assertEquals(replace ? "99" : "1", scalar(connection, "SELECT id FROM " + database + ".stable"));
+				assertEquals("0", scalar(connection, "SELECT count() FROM system.tables WHERE database='" + database
+						+ "' AND startsWith(name,'_sqlapp_model_')"));
+			});
+	}
+
+	@Test
+	void cleanupRefusesAStageNameWhoseUuidWasReplaced() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var original = table("stable", database, "SELECT toInt32(1) AS id");
+			executor.materialize(connection, original, original.sql());
+			var stage = new java.util.concurrent.atomic.AtomicReference<String>();
+			var mutation = new java.util.concurrent.atomic.AtomicBoolean();
+			var observed = afterDdl(connection, "EXCHANGE TABLES ",
+					sql -> stage.set(sql.substring("EXCHANGE TABLES ".length(), sql.indexOf(" AND "))));
+			var guarded = (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+						if (method.getName().equals("prepareStatement")
+								&& args[0].toString().startsWith("SELECT name,toString(uuid)")
+								&& args[0].toString().contains("name IN (?)") && stage.get() != null
+								&& mutation.compareAndSet(false, true)) {
+							try (var statement = connection.createStatement()) {
+								statement.execute("DROP TABLE " + stage.get() + " SYNC");
+								statement.execute(
+										"CREATE TABLE " + stage.get() + "(id Int32) ENGINE=MergeTree ORDER BY tuple()");
+								statement.execute("INSERT INTO " + stage.get() + " VALUES(99)");
+							}
+						}
+						try {
+							return method.invoke(observed, args);
+						} catch (java.lang.reflect.InvocationTargetException failure) {
+							throw failure.getCause();
+						}
+					});
+			var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(guarded, replacement, replacement.sql()));
+			assertEquals("PUBLISHED_CLEANUP_FAILED", failure.details().state().name());
+			assertTrue(mutation.get());
+			assertEquals("99", scalar(connection, "SELECT id FROM " + stage.get()));
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			assertNotEquals(failure.details().originalTargetUuid(),
+					failure.details().retainedStages().getFirst().observedUuid());
+		});
+	}
+
+	private interface DdlAction {
+		void run(String sql) throws Exception;
+	}
+
+	@Test
+	void failedPostPublicationInspectionAlsoKeepsTheOldStage() throws Exception {
+		withDatabase((connection, database) -> {
+			var executor = MigrationModelExecutorResolver.resolve(connection);
+			var original = table("stable", database, "SELECT toInt32(1) AS id");
+			executor.materialize(connection, original, original.sql());
+			var exchanged = new java.util.concurrent.atomic.AtomicBoolean();
+			var observed = afterDdl(connection, "EXCHANGE TABLES ", sql -> exchanged.set(true));
+			var disconnected = (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+						if (exchanged.get() && method.getName().equals("prepareStatement")
+								&& args[0].toString().startsWith("SELECT name,toString(uuid)"))
+							throw new java.sql.SQLException("Lost post-publication metadata connection", "08006");
+						try {
+							return method.invoke(observed, args);
+						} catch (java.lang.reflect.InvocationTargetException failure) {
+							throw failure.getCause();
+						}
+					});
+			var replacement = table("stable", database, "SELECT toInt32(2) AS id");
+			var failure = assertThrows(
+					com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+					() -> executor.materialize(disconnected, replacement, replacement.sql()));
+			assertEquals("UNCERTAIN", failure.details().state().name());
+			assertEquals("08006", failure.getSQLState());
+			assertEquals("2", scalar(connection, "SELECT id FROM " + database + ".stable"));
+			assertEquals("1", scalar(connection, "SELECT id FROM " + failure.details().publishingStage()));
+		});
+	}
+
+	@Test
+	void incrementalExchangeUncertaintyKeepsOldRowsAndEveryRecoveryStage() throws Exception {
+		withDatabase((connection, database) -> {
+			try (var statement = connection.createStatement()) {
+				statement.execute(
+						"CREATE TABLE " + database + ".delta(id Int32,value Int32) ENGINE=MergeTree ORDER BY id");
+				statement.execute("INSERT INTO " + database + ".delta VALUES(1,10)");
+				var model = new MigrationModel("merged_fault", database, "SELECT id,value FROM " + database + ".delta",
+						MigrationModel.Materialization.INCREMENTAL, Map.of(),
+						List.of(new MigrationModelColumn("id", DataType.INT, null, null, true),
+								new MigrationModelColumn("value", DataType.INT, null, null, false)),
+						List.of("id"));
+				assertTrue(MigrationModelRunner.run(connection, MigrationModelPlan.of(List.of(model), List.of()))
+						.isSuccess());
+				var executor = MigrationModelExecutorResolver.resolve(connection);
+				var state = executor.incrementalState(connection, model);
+				statement.execute("TRUNCATE TABLE " + database + ".delta");
+				statement.execute("INSERT INTO " + database + ".delta VALUES(1,11),(2,20)");
+				var failure = assertThrows(
+						com.sqlapp.data.db.dialect.clickhouse.model.ClickHouseModelPublicationException.class,
+						() -> executor.materializeIncremental(publicationFault(connection, "EXCHANGE TABLES", true),
+								model, model.sql(), true, state.fingerprint()));
+				assertEquals("UNCERTAIN", failure.details().state().name());
+				assertEquals(3, failure.details().retainedStages().size());
+				assertEquals("11", scalar(connection, "SELECT value FROM " + database + ".merged_fault WHERE id=1"));
+				assertEquals("10",
+						scalar(connection, "SELECT value FROM " + failure.details().publishingStage() + " WHERE id=1"));
+				assertEquals(state.fingerprint(), executor.incrementalState(connection, model).fingerprint());
+				executor.materializeIncremental(connection, model, model.sql(), true, state.fingerprint());
+				assertEquals("2", scalar(connection, "SELECT count() FROM " + database + ".merged_fault"));
+				assertEquals("3", scalar(connection, "SELECT count() FROM system.tables WHERE database='" + database
+						+ "' AND startsWith(name,'_sqlapp_model_')"));
+			}
+		});
+	}
+
+	private Connection afterDdl(Connection connection, String prefix, DdlAction action) {
+		return (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+					try {
+						Object result = method.invoke(connection, args);
+						if (!method.getName().equals("prepareStatement") || !args[0].toString().startsWith(prefix))
+							return result;
+						String sql = args[0].toString();
+						return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { java.sql.PreparedStatement.class }, (p, operation, parameters) -> {
+									try {
+										Object answer = operation.invoke(result, parameters);
+										if (operation.getName().equals("execute"))
+											action.run(sql);
+										return answer;
+									} catch (java.lang.reflect.InvocationTargetException failure) {
+										throw failure.getCause();
+									}
+								});
+					} catch (java.lang.reflect.InvocationTargetException failure) {
+						throw failure.getCause();
+					}
+				});
+	}
+
 	@TempDir
 	Path directory;
 
@@ -44,10 +368,14 @@ class ClickHouseModelIntegrationTest {
 					    query: SELECT toInt32(1) AS ID, '日本語' AS NAME, toDecimal128('123.45',2) AS AMOUNT
 					""".formatted(database));
 			var models = command(config, directory.resolve("state.json"));
-			models.setCloseDataSource(false); models.setTargetMappingFile(mapping.toFile()); models.run();
+			models.setCloseDataSource(false);
+			models.setTargetMappingFile(mapping.toFile());
+			models.run();
 			try (var target = new com.zaxxer.hikari.HikariDataSource()) {
 				target.setJdbcUrl("jdbc:hsqldb:mem:clickhouse_model_" + UUID.randomUUID());
-				target.setUsername("SA"); target.setPassword(""); target.setMaximumPoolSize(2);
+				target.setUsername("SA");
+				target.setPassword("");
+				target.setMaximumPoolSize(2);
 				try {
 					Path job = Files.writeString(directory.resolve("publish.yaml"), """
 							formatVersion: 1
@@ -60,16 +388,26 @@ class ClickHouseModelIntegrationTest {
 							mappingFile: model-types.yaml
 							""".formatted(database));
 					var transfer = new com.sqlapp.data.db.command.migration.transfer.TransferDatabaseCommand();
-					transfer.setConfigurationFile(job.toFile()); transfer.setWorkspaceDirectory(directory.resolve("publish-run").toFile());
-					transfer.setSourceDataSource(models.getDataSource()); transfer.setDataSource(target); transfer.setCloseDataSource(false);
-					transfer.setAllowExecution(true); transfer.setExpectedConfigurationFingerprint(new com.sqlapp.data.db.command.migration.transfer.TransferJobConfigurationIO().read(job).fingerprint());
+					transfer.setConfigurationFile(job.toFile());
+					transfer.setWorkspaceDirectory(directory.resolve("publish-run").toFile());
+					transfer.setSourceDataSource(models.getDataSource());
+					transfer.setDataSource(target);
+					transfer.setCloseDataSource(false);
+					transfer.setAllowExecution(true);
+					transfer.setExpectedConfigurationFingerprint(
+							new com.sqlapp.data.db.command.migration.transfer.TransferJobConfigurationIO().read(job)
+									.fingerprint());
 					transfer.run();
 					assertTrue(transfer.getResult().verificationResult().isMatch());
 					try (var destination = target.getConnection()) {
 						assertEquals("日本語", scalar(destination, "SELECT NAME FROM PUBLISHED"));
 						assertEquals("123.45", scalar(destination, "SELECT AMOUNT FROM PUBLISHED"));
 					}
-				} finally { try (var destination = target.getConnection(); var statement = destination.createStatement()) { statement.execute("SHUTDOWN"); } }
+				} finally {
+					try (var destination = target.getConnection(); var statement = destination.createStatement()) {
+						statement.execute("SHUTDOWN");
+					}
+				}
 			}
 		});
 	}
@@ -302,24 +640,27 @@ class ClickHouseModelIntegrationTest {
 	}
 
 	@Test
-	void transactionalPipelineRejectsBeforeCreatingItsRunOrAnyModel() throws Exception {
+	void nontransactionalPipelineRejectsTransactionalLoadBeforeAnyMutation() throws Exception {
 		withDatabase((connection, database) -> {
 			Files.writeString(directory.resolve("models.yaml"),
 					"models:\n  - name: guarded\n    schema: " + database + "\n    query: SELECT 1 AS id\n");
 			Files.writeString(directory.resolve("publish.yaml"),
 					"formatVersion: 1\nsource: work\ntarget: dst\ntables: [guarded]\nschemaMode: CREATE_MISSING\n");
 			Files.writeString(directory.resolve("pipeline.yaml"),
-					"formatVersion: 1\nmodels: models.yaml\npublish: publish.yaml\n");
+					"formatVersion: 1\nload: load.yaml\nmodels: models.yaml\npublish: publish.yaml\n");
+			Files.writeString(directory.resolve("load.yaml"),
+					"formatVersion: 1\nsource: src\ntarget: work\ntables: [raw]\ntargetPreparation: STAGED_REPLACE\nschemaMode: CREATE_MISSING\n");
 			var models = command(directory.resolve("models.yaml"), directory.resolve("state.json"));
 			var pipeline = new com.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand();
 			pipeline.setConfigurationFile(directory.resolve("pipeline.yaml").toFile());
 			pipeline.setDataSource(models.getDataSource());
+			pipeline.setSourceDataSource(models.getDataSource());
 			pipeline.setTargetDataSource(models.getDataSource());
 			pipeline.setWorkspaceDirectory(directory.resolve("runs").toFile());
 			pipeline.setExpectedConfigurationFingerprint(pipeline.validateInputs().fingerprint());
 			pipeline.setAllowExecution(true);
 			Exception failure = assertThrows(Exception.class, pipeline::run);
-			assertTrue(failure.getMessage().contains("requires transactional model execution"), failure.getMessage());
+			assertTrue(failure.getMessage().contains("only REQUIRE_EMPTY or TABLE_REPLACE LOAD"), failure.getMessage());
 			assertFalse(Files.exists(directory.resolve("runs")));
 			assertEquals("0", scalar(connection,
 					"SELECT count() FROM system.tables WHERE database='" + database + "' AND name='guarded'"));
@@ -543,13 +884,13 @@ class ClickHouseModelIntegrationTest {
 	}
 
 	private String url() {
-		return System.getProperty("sqlapp.test.clickhouse.url");
+		return sourceUrl();
 	}
 
 	private Properties credentials() {
 		Properties properties = new Properties();
-		properties.setProperty("user", System.getProperty("sqlapp.test.clickhouse.user", "default"));
-		properties.setProperty("password", System.getProperty("sqlapp.test.clickhouse.password", ""));
+		properties.setProperty("user", "default");
+		properties.setProperty("password", "");
 		return properties;
 	}
 

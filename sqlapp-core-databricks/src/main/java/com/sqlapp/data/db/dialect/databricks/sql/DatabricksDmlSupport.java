@@ -17,7 +17,7 @@ final class DatabricksDmlSupport {
 				throw new UnsupportedOperationException(
 						"No automatic Databricks INSERT mapping for " + column.getName());
 			if (column.getDataType() == DataType.OTHER) {
-				com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(column.getDataTypeName());
+				com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(column.getDataTypeName(), dialect);
 			}
 			if (dialect.getDbDataType(column) == null)
 				throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());

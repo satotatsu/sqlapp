@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
-package com.sqlapp.data.db.dialect.clickhouse;
+package com.sqlapp.data.db.dialect.test.clickhouse;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.lang.reflect.InvocationTargetException;
@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.DialectResolver;
+import com.sqlapp.data.db.dialect.clickhouse.ClickHouse;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.*;
 import com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler;
@@ -20,7 +21,213 @@ import com.sqlapp.jdbc.bulk.BulkInsertResolver;
 import com.sqlapp.jdbc.bulk.BulkOption;
 
 /** Runs only against an explicitly authorized, disposable server. */
-class ClickHouseAdvancedIntegrationTest {
+class ClickHouseAdvancedIntegrationTest extends ClickHouseDockerTestSupport {
+	@Test
+	void insertRowsSupportsScalarColumnsWithBinaryAndNullValues() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			String qualified = dialect.quote(database) + ".scalar_rows";
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + qualified
+						+ " (id UInt64,payload Nullable(String)) ENGINE=MergeTree ORDER BY id");
+				var table = dialect.readSchema(connection, database).getTables().get("scalar_rows");
+				var first = table.newRow();
+				first.put("id", 1L);
+				first.put("payload", new byte[] { 0, -1, 32 });
+				table.getRows().add(first);
+				var second = table.newRow();
+				second.put("id", 2L);
+				second.put("payload", null);
+				table.getRows().add(second);
+				var node = dialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.INSERT_ROWS).getFirst();
+				var handler = new com.sqlapp.jdbc.sql.JdbcHandler(node);
+				handler.setDialect(dialect);
+				handler.execute(connection, table.getRows());
+				try (var rows = statement
+						.executeQuery("SELECT id,hex(payload),isNull(payload) FROM " + qualified + " ORDER BY id")) {
+					assertTrue(rows.next());
+					assertEquals(1, rows.getInt(1));
+					assertEquals("00FF20", rows.getString(2));
+					assertEquals(0, rows.getInt(3));
+					assertTrue(rows.next());
+					assertEquals(2, rows.getInt(1));
+					assertNull(rows.getString(2));
+					assertEquals(1, rows.getInt(3));
+					assertFalse(rows.next());
+				}
+			}
+		});
+	}
+
+	@Test
+	void insertRowsPreservesNativeTagsNullsAndGeneratedColumnsInOneStatement() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			String sourceName = dialect.quote(database) + ".many_source",
+					targetName = dialect.quote(database) + ".many_copy";
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + sourceName
+						+ " (id UInt64, v Variant(String,UInt64), d Dynamic, arr Array(Nullable(UInt64)), rec Tuple(a UInt64,b String), m Map(String,Array(Decimal(38,9))), state AggregateFunction(sum,UInt64), padded FixedString(3), nullable Nullable(String), at DateTime64(9,'UTC'), mat Array(UInt64) MATERIALIZED [id], aliased Variant(String,UInt64) ALIAS v) ENGINE=MergeTree ORDER BY id");
+				String insert = "INSERT INTO " + sourceName + " (id,v,d,arr,rec,m,state,padded,nullable,at) ";
+				statement.execute(insert
+						+ "SELECT 1,CAST(toUInt64(7) AS Variant(String,UInt64)),CAST(toUInt64(7) AS Dynamic),[toUInt64('18446744073709551615'),NULL],(toUInt64(7),unhex('00FF20')),map('x',[toDecimal128('123456789.123456789',9)]),sumState(toUInt64(number)),unhex('00FF20'),NULL,toDateTime64('2024-01-02 03:04:05.123456789',9,'UTC') FROM numbers(3)");
+				statement.execute(insert
+						+ "SELECT 2,CAST('tagged' AS Variant(String,UInt64)),CAST([toUInt64(7)] AS Dynamic),[],(toUInt64(0),''),map(),sumState(toUInt64(number)),unhex('FF0001'),unhex('FF'),toDateTime64('2024-01-02 03:04:06.987654321',9,'UTC') FROM numbers(1)");
+				statement.execute(insert
+						+ "SELECT 3,CAST(NULL AS Variant(String,UInt64)),CAST(NULL AS Dynamic),[],(toUInt64(0),''),map(),sumState(toUInt64(number)),'',NULL,toDateTime64('2024-01-02 03:04:07.000000001',9,'UTC') FROM numbers(0)");
+				var source = dialect.readSchema(connection, database).getTables().get("many_source");
+				var target = source.clone().setName("many_copy");
+				target.getDefinition().clear();
+				for (var operation : registry.createSql(target, SqlType.CREATE))
+					statement.execute(operation.getSqlText());
+				source.setRowIteratorHandler(new JdbcDynamicRowIteratorHandler(connection));
+				for (var row : source.getRows()) {
+					var copy = target.newRow();
+					for (var column : source.getColumns())
+						copy.put(column.getName(), row.get(column));
+					target.getRows().add(copy);
+				}
+				assertEquals(3, target.getRows().size());
+				var node = registry.createSqlNodes(target, SqlType.INSERT_ROWS).getFirst();
+				var evaluated = node.eval(target.getRows());
+				assertEquals(30, evaluated.getParameterSize());
+				assertTrue(evaluated.getSql().contains("UNION ALL"), evaluated.getSql());
+				var inserts = new ArrayList<String>();
+				var recording = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+							if (method.getName().equals("prepareStatement")
+									&& args[0].toString().stripLeading().startsWith("INSERT"))
+								inserts.add(args[0].toString());
+							try {
+								return method.invoke(connection, args);
+							} catch (InvocationTargetException failure) {
+								throw failure.getCause();
+							}
+						});
+				var handler = new com.sqlapp.jdbc.sql.JdbcHandler(node);
+				handler.setDialect(dialect);
+				handler.execute(recording, target.getRows());
+				assertEquals(1, inserts.size(), inserts.toString());
+				String columns = source.getColumns().stream().map(c -> dialect.quote(c.getName()))
+						.collect(java.util.stream.Collectors.joining(","));
+				String query = "SELECT hex(formatRow('RowBinary'," + columns + ")) FROM ";
+				var expected = new ArrayList<String>();
+				var actual = new ArrayList<String>();
+				try (var rows = statement.executeQuery(query + sourceName + " ORDER BY id")) {
+					while (rows.next())
+						expected.add(rows.getString(1));
+				}
+				try (var rows = statement.executeQuery(query + targetName + " ORDER BY id")) {
+					while (rows.next())
+						actual.add(rows.getString(1));
+				}
+				assertEquals(expected, actual);
+				statement.execute("TRUNCATE TABLE " + targetName);
+				target.getRows().getLast().put("arr",
+						com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseNativeBinaryCodec.pack("Array(String)",
+								new byte[] { 0 }));
+				assertThrows(Exception.class, () -> handler.execute(connection, target.getRows()));
+				try (var rows = statement.executeQuery("SELECT count() FROM " + targetName)) {
+					assertTrue(rows.next());
+					assertEquals(0, rows.getInt(1));
+				}
+			}
+		});
+	}
+
+	@Test
+	void altersNestedColumnTypesFromNativeAndStructureOnlyDifferences() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			String qualified = dialect.quote(database) + ".structured_alter";
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + qualified
+						+ " (arr Array(Nullable(UInt8)), mapped Map(String, Array(Nullable(UInt8))), record Tuple(`東京` Nullable(UInt8), labels Array(String))) ENGINE=MergeTree ORDER BY tuple()");
+				statement.execute("INSERT INTO " + qualified
+						+ " VALUES([7,NULL,255],map('x',[1,NULL,255]),(255,['日本語',''])),([],map(),(NULL,[]))");
+				var original = new ArrayList<String>();
+				String values = "SELECT toString(tuple(*)) FROM " + qualified + " ORDER BY toString(tuple(*))";
+				try (var rows = statement.executeQuery(values)) {
+					while (rows.next())
+						original.add(rows.getString(1));
+				}
+				assertEquals(2, original.size());
+				for (String width : List.of("UInt16", "UInt32")) {
+					var before = dialect.readSchema(connection, database).getTables().get("structured_alter");
+					before.getDefinition().clear();
+					var after = before.clone();
+					var types = List.of("Array(Nullable(" + width + "))", "Map(String, Array(Nullable(" + width + ")))",
+							"Tuple(`東京` Nullable(" + width + "), labels Array(String))");
+					for (int i = 0; i < types.size(); i++) {
+						var column = after.getColumns().get(i);
+						if (width.equals("UInt16"))
+							dialect.setDbType(types.get(i), null, null, column);
+						else
+							column.setDataTypeName(null).setTypeStructure(
+									com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseTypeStructures
+											.parse(types.get(i)));
+					}
+					var operations = registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler()),
+							SqlType.ALTER);
+					assertEquals(3, operations.size());
+					for (var operation : operations)
+						statement.execute(operation.getSqlText());
+					var actual = dialect.readSchema(connection, database).getTables().get("structured_alter");
+					for (int i = 0; i < types.size(); i++)
+						assertEquals(
+								com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseTypeStructures.parse(types.get(i)),
+								actual.getColumns().get(i).getTypeStructure());
+					var copied = new ArrayList<String>();
+					try (var rows = statement.executeQuery(values)) {
+						while (rows.next())
+							copied.add(rows.getString(1));
+					}
+					assertEquals(original, copied);
+				}
+			}
+		});
+	}
+
+	@Test
+	void structuredTypesCreateReadAndRecreateWithoutNativeTypeNames() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			var nested = TypeStructure.list(TypeStructure
+					.struct(List.of(new TypeStructure.Field("東京`\\field", TypeStructure.scalar("Nullable(UInt64)")),
+							new TypeStructure.Field("labels", TypeStructure.map(TypeStructure.scalar("String"),
+									TypeStructure.list(TypeStructure.scalar("Decimal(20, 5)")))))));
+			var table = new Table("structured").setSchemaName(database);
+			table.setDialect(dialect);
+			table.getColumns()
+					.add(new Column("payload").setDataType(DataType.OTHER).setNullable(false).setTypeStructure(nested));
+			try (var statement = connection.createStatement()) {
+				statement.execute(
+						dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText());
+				String qualified = dialect.quote(database) + ".structured";
+				statement.execute(
+						"INSERT INTO " + qualified + " SELECT [(NULL,map('key',[toDecimal128('123.45000',5)]))]");
+				var actual = dialect.readSchema(connection, database).getTables().get("structured");
+				assertEquals(nested, actual.getColumns().get("payload").getTypeStructure());
+				Table restored = SchemaUtils.readXml(new java.io.StringReader(actual.asXml()));
+				assertEquals(nested, restored.getColumns().get("payload").getTypeStructure());
+				restored.setName("recreated").setSchemaName(database).setDefinition((String) null);
+				for (var column : restored.getColumns())
+					column.setDataTypeName(null);
+				statement.execute(
+						dialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE).getFirst().getSqlText());
+				statement.execute("INSERT INTO " + dialect.quote(database) + ".recreated SELECT * FROM " + qualified);
+				try (var rows = statement.executeQuery("SELECT toString(payload) FROM " + qualified
+						+ " UNION ALL SELECT toString(payload) FROM " + dialect.quote(database) + ".recreated")) {
+					assertTrue(rows.next());
+					String original = rows.getString(1);
+					assertTrue(rows.next());
+					assertEquals(original, rows.getString(1));
+					assertFalse(rows.next());
+				}
+				assertEquals(nested, dialect.readSchema(connection, database).getTables().get("recreated").getColumns()
+						.get("payload").getTypeStructure());
+			}
+		});
+	}
+
 	@Test
 	void recreatesWholeSchemaIncludingEmbeddedIndexesAndProjections() throws Exception {
 		withDatabase((connection, dialect, database) -> {
@@ -46,10 +253,7 @@ class ClickHouseAdvancedIntegrationTest {
 
 	@Test
 	void crossesServerVersionsWithNativeTypeTags() throws Exception {
-		String targetUrl = System.getProperty("sqlapp.test.clickhouse.targetUrl");
-		org.junit.jupiter.api.Assumptions.assumeTrue(
-				targetUrl != null && !targetUrl.equals(System.getProperty("sqlapp.test.clickhouse.url")),
-				"Set SQLAPP_CLICKHOUSE_TARGET_TEST_URL for cross-server verification");
+		String targetUrl = peerUrl();
 		withDatabase((sourceConnection, sourceDialect, database) -> {
 			Properties credentials = testProperties();
 			try (Connection targetConnection = DriverManager.getConnection(targetUrl, credentials);
@@ -346,14 +550,104 @@ class ClickHouseAdvancedIntegrationTest {
 		});
 	}
 
+	@Test
+	void altersReadProjectionSelectWithoutChangingBaseRows() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + database
+						+ ".projection_alter (id UInt64, payload String, PROJECTION by_id (SELECT id, payload ORDER BY id)) ENGINE=MergeTree ORDER BY id");
+				statement.execute("INSERT INTO " + database + ".projection_alter VALUES (1,'one'),(2,'two')");
+				var original = dialect.readSchema(connection, database).getProjections().getFirst();
+				var target = original.clone().setStatement("SELECT payload, id ORDER BY payload, id");
+				var operations = registry.createSql(original.diff(target, new DefaultSchemaEqualsHandler()),
+						SqlType.ALTER);
+				assertEquals(2, operations.size());
+				for (var operation : operations)
+					statement.execute(operation.getSqlText());
+				var reread = dialect.readSchema(connection, database).getProjections().getFirst();
+				assertEquals("by_id", reread.getSpecifics().get("clickhouse.name"));
+				assertTrue(String.join(" ", reread.getStatement()).contains("ORDER BY payload, id"), reread.toString());
+				var renamed = reread.clone().setName("projection_alter/renamed");
+				renamed.getSpecifics().put("clickhouse.name", "renamed`projection");
+				for (var operation : registry.createSql(reread.diff(renamed, new DefaultSchemaEqualsHandler()),
+						SqlType.ALTER))
+					statement.execute(operation.getSqlText());
+				var renamedSchema = dialect.readSchema(connection, database);
+				assertEquals(1, renamedSchema.getProjections().size());
+				assertEquals("renamed`projection",
+						renamedSchema.getProjections().getFirst().getSpecifics().get("clickhouse.name"));
+				try (var rows = statement
+						.executeQuery("SELECT id, payload FROM " + database + ".projection_alter ORDER BY id")) {
+					assertTrue(rows.next());
+					assertEquals(1, rows.getLong(1));
+					assertEquals("one", rows.getString(2));
+					assertTrue(rows.next());
+					assertEquals(2, rows.getLong(1));
+					assertEquals("two", rows.getString(2));
+					assertFalse(rows.next());
+				}
+			}
+		});
+	}
+
+	@Test
+	void temporaryTruncateIsSessionScopedAndCannotTruncateAPersistentNamesake() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			var registry = dialect.createSqlFactoryRegistry();
+			registry.getTableOptions().setTemporaryTableNamePrefix(t -> "tmp_");
+			registry.getTableOptions().setTemporaryTableNameSuffix(t -> "_end");
+			var model = new Table("work").setSchemaName(database);
+			model.getColumns().add(new Column("id").setDataType(DataType.INT).setNullable(false));
+			String qualified = dialect.quote(database) + ".`tmp_work_end`";
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + qualified + " (id Int32) ENGINE=Memory");
+				statement.execute("INSERT INTO " + qualified + " VALUES (99)");
+			}
+			var properties = testProperties();
+			properties.setProperty("custom_http_params", "session_id=" + UUID.randomUUID());
+			String url = sourceUrl().substring(0, sourceUrl().lastIndexOf('/') + 1) + database;
+			try (var session = DriverManager.getConnection(url, properties);
+					var statement = session.createStatement()) {
+				for (var operation : registry.createSql(model, SqlType.CREATE_TEMPORARY))
+					statement.execute(operation.getSqlText());
+				try {
+					statement.execute("INSERT INTO `tmp_work_end` VALUES (1),(2)");
+					String truncate = registry.createSql(model, SqlType.TRUNCATE_TEMPORARY).getFirst().getSqlText();
+					assertThrows(java.sql.SQLException.class, () -> {
+						try (var other = DriverManager.getConnection(url, testProperties());
+								var outside = other.createStatement()) {
+							outside.execute(truncate);
+						}
+					});
+					statement.execute(truncate);
+					try (var rows = statement.executeQuery("SELECT count() FROM `tmp_work_end`")) {
+						assertTrue(rows.next());
+						assertEquals(0, rows.getInt(1));
+					}
+					statement.execute("INSERT INTO `tmp_work_end` VALUES (3)");
+					statement.execute("DROP TEMPORARY TABLE `tmp_work_end`");
+					assertThrows(java.sql.SQLException.class, () -> statement.execute(truncate));
+					try (var rows = statement.executeQuery("SELECT id FROM " + qualified)) {
+						assertTrue(rows.next());
+						assertEquals(99, rows.getInt(1));
+						assertFalse(rows.next());
+					}
+				} finally {
+					statement.execute("DROP TEMPORARY TABLE IF EXISTS `tmp_work_end`");
+				}
+			}
+		});
+	}
+
 	private interface DatabaseTest {
 		void run(Connection connection, ClickHouse dialect, String database) throws Exception;
 	}
 
 	private Properties testProperties() {
 		Properties credentials = new Properties();
-		credentials.setProperty("user", System.getProperty("sqlapp.test.clickhouse.user", "default"));
-		credentials.setProperty("password", System.getProperty("sqlapp.test.clickhouse.password", ""));
+		credentials.setProperty("user", "default");
+		credentials.setProperty("password", "");
 		// Test-only per-query opt-ins for the 24.8 experimental-type fixtures.
 		credentials.setProperty("clickhouse_setting_allow_experimental_variant_type", "1");
 		credentials.setProperty("clickhouse_setting_allow_experimental_dynamic_type", "1");
@@ -363,8 +657,8 @@ class ClickHouseAdvancedIntegrationTest {
 	private void withDatabase(DatabaseTest test) throws Exception {
 		Properties credentials = testProperties();
 		String database = "sqlapp_test_" + UUID.randomUUID().toString().replace("-", "");
-		try (Connection connection = DriverManager.getConnection(System.getProperty("sqlapp.test.clickhouse.url"),
-				credentials); var statement = connection.createStatement()) {
+		try (Connection connection = DriverManager.getConnection(sourceUrl(), credentials);
+				var statement = connection.createStatement()) {
 			ClickHouse dialect = assertInstanceOf(ClickHouse.class,
 					DialectResolver.getInstance().getDialect(connection));
 			statement.execute("CREATE DATABASE " + dialect.quote(database));

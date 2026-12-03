@@ -25,10 +25,27 @@ public class Databricks extends Dialect {
 	 * product versions.
 	 */
 	public static Databricks fromServerVersion(String version, boolean warehouse) {
-		var m = java.util.regex.Pattern.compile("^(\\d+)\\.(\\d+).*").matcher(version);
-		if (!m.matches())
-			throw new IllegalArgumentException("Unrecognized Databricks server version");
-		int major = Integer.parseInt(m.group(1)), minor = Integer.parseInt(m.group(2));
+		if (version == null)
+			throw new IllegalArgumentException("Databricks server version is required");
+		String text = version.strip();
+		var m = java.util.regex.Pattern.compile("^(\\d+)\\.(\\d+).*").matcher(text);
+		int major, minor;
+		if (m.matches()) {
+			major = Integer.parseInt(m.group(1));
+			minor = Integer.parseInt(m.group(2));
+		} else {
+			var unified = java.util.regex.Pattern.compile("(?i)^(\\d+)(?:\\s+LTS|\\.x(?:-scala\\d+\\.\\d+)?)?$")
+					.matcher(text);
+			if (warehouse || !unified.matches())
+				throw new IllegalArgumentException("Unrecognized Databricks server version: " + text);
+			major = Integer.parseInt(unified.group(1));
+			if (major < 18 || major >= 2000)
+				throw new IllegalArgumentException("Unified Databricks Runtime versions require major 18 or later");
+			// 18 LTS is API spark_version 18.3.x; 19+ uses a major-only lifecycle.
+			// Canonical numeric identity preserves capabilities through existing Schema
+			// XML.
+			minor = major == 18 ? 3 : 0;
+		}
 		Databricks d;
 		if (warehouse)
 			d = major > 2026 || major == 2026 && minor >= 46 ? new Databricks18_2()
@@ -48,6 +65,10 @@ public class Databricks extends Dialect {
 		d.serverMajor = major;
 		d.serverMinor = minor;
 		d.sqlWarehouse = warehouse;
+		if (d.supportsTime())
+			d.registerTimeDataType();
+		if (d.supportsSpatial())
+			d.registerSpatialDataTypes();
 		return d;
 	}
 
@@ -173,7 +194,54 @@ public class Databricks extends Dialect {
 	}
 
 	public boolean supportsAutomaticClustering() {
-		return !sqlWarehouse && serverMajor != null && (serverMajor > 15 || serverMajor == 15 && serverMinor >= 4);
+		if (serverMajor == null)
+			return false;
+		return sqlWarehouse ? serverMajor > 2026 || serverMajor == 2026 && serverMinor >= 46
+				: serverMajor > 15 || serverMajor == 15 && serverMinor >= 4;
+	}
+
+	/** VARIANT schema support; typed value transport is intentionally separate. */
+	public boolean supportsVariantMetadata() {
+		if (serverMajor == null)
+			return false;
+		return sqlWarehouse ? serverMajor > 2026 || serverMajor == 2026 && serverMinor >= 46
+				: serverMajor > 15 || serverMajor == 15 && serverMinor >= 3;
+	}
+
+	/** Conservative numeric Runtime and live-verified SQL Warehouse boundary. */
+	private void registerTimeDataType() {
+		getDbDataTypes().addTime(t -> t.setDefaultPrecision(6).setMaxPrecision(6)
+				.setConverter(new com.sqlapp.data.converter.DefaultConverter())
+				.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.databricks.util.DatabricksTimeHandler()));
+	}
+
+	public boolean supportsTime() {
+		if (serverMajor == null)
+			return false;
+		return sqlWarehouse ? serverMajor > 2026 || serverMajor == 2026 && serverMinor >= 46
+				: serverMajor > 18 || serverMajor == 18 && serverMinor >= 3;
+	}
+
+	public boolean supportsSpatial() {
+		if (serverMajor == null)
+			return false;
+		return sqlWarehouse ? serverMajor > 2026 || serverMajor == 2026 && serverMinor >= 46
+				: serverMajor > 17 || serverMajor == 17 && serverMinor >= 1;
+	}
+
+	private void registerSpatialDataTypes() {
+		getDbDataTypes().addGeometry(t -> t
+				.setColumnTypeMatcher(new com.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher(
+						"GEOMETRY(?:\\s*\\(\\s*(?:[0-9]+|ANY)\\s*\\))?",
+						(match, info) -> info.setDataTypeName(match.group())))
+				.setConverter(new com.sqlapp.data.converter.DefaultConverter())
+				.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.databricks.util.DatabricksSpatialHandler(false)));
+		getDbDataTypes().addGeography(t -> t
+				.setColumnTypeMatcher(new com.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher(
+						"GEOGRAPHY(?:\\s*\\(\\s*(?:[0-9]+|ANY)\\s*\\))?",
+						(match, info) -> info.setDataTypeName(match.group())))
+				.setConverter(new com.sqlapp.data.converter.DefaultConverter())
+				.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.databricks.util.DatabricksSpatialHandler(true)));
 	}
 
 	public boolean supportsKeyConstraints() {
@@ -275,6 +343,20 @@ public class Databricks extends Dialect {
 	@Override
 	public boolean setDbType(String type, Long length, Integer scale,
 			com.sqlapp.data.schemas.properties.DataTypeLengthProperties<?> column) {
+		if (type != null && type.stripLeading().matches("(?is)GEO(?:METRY|GRAPHY)\\b.*")) {
+			if (!supportsSpatial())
+				return false;
+			if (length != null || scale != null)
+				throw new IllegalArgumentException("Spatial SRID belongs in dataTypeName");
+			column.setDataType(type.stripLeading().toUpperCase(java.util.Locale.ROOT).startsWith("GEOGRAPHY")
+					? com.sqlapp.data.db.datatype.DataType.GEOGRAPHY
+					: com.sqlapp.data.db.datatype.DataType.GEOMETRY);
+			if (column instanceof com.sqlapp.data.schemas.Column c)
+				c.setDialect(this).setConverter(new com.sqlapp.data.converter.DefaultConverter())
+						.setFormatter(new com.sqlapp.data.converter.DefaultConverter());
+			column.setDataTypeName(type);
+			return true;
+		}
 		if (type != null && type.stripLeading().toUpperCase(java.util.Locale.ROOT).startsWith("INTERVAL")) {
 			var intervalType = com.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler.type(type);
 			if (intervalType == null || length != null
@@ -289,19 +371,24 @@ public class Databricks extends Dialect {
 						.setFormatter(new com.sqlapp.data.converter.IntervalValueConverter());
 			return true;
 		}
-		if (com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.json(type)) {
+		if (com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.json(type)
+				|| "VARIANT".equalsIgnoreCase(type == null ? null : type.strip())) {
 			com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(type);
+			com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(type, this);
 			if (column instanceof com.sqlapp.data.schemas.Column c)
 				c.setDialect(this);
 			column.setDataType(com.sqlapp.data.db.datatype.DataType.OTHER);
 			column.setDataTypeName(type);
 			return true;
 		}
+		if (type != null && type.strip().matches("(?i)TIME(?:\\s*\\(.*\\))?") && !supportsTime())
+			return false;
 		boolean matched = super.setDbType(type, length, scale, column);
 		if (matched && column instanceof com.sqlapp.data.schemas.Column c
 				&& (c.getDataType() == com.sqlapp.data.db.datatype.DataType.TIMESTAMP
 						|| c.getDataType() == com.sqlapp.data.db.datatype.DataType.TIMESTAMP_WITH_TIMEZONE
-						|| c.getDataType() == com.sqlapp.data.db.datatype.DataType.DATE))
+						|| c.getDataType() == com.sqlapp.data.db.datatype.DataType.DATE
+						|| c.getDataType() == com.sqlapp.data.db.datatype.DataType.TIME))
 			c.setConverter(new com.sqlapp.data.converter.DefaultConverter())
 					.setFormatter(new com.sqlapp.data.converter.DefaultConverter());
 		return matched;
@@ -310,15 +397,21 @@ public class Databricks extends Dialect {
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
 		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER) {
-			if (!(value == null || value instanceof String))
-				throw new IllegalArgumentException("Databricks nested values require canonical JSON text");
+			com.sqlapp.data.db.dialect.databricks.util.DatabricksTypes.validate(column.getDataTypeName(), this);
+			String text = com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler.prepareValue(value, column);
 			return new com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler()
-					.writeExpression(value == null ? "NULL" : toStringLiteral((String) value), column);
+					.writeExpression(text == null ? "NULL" : toStringLiteral(text), column);
 		}
 		if (column.getArrayDimension() > 0)
 			throw new IllegalArgumentException("Supply a native ARRAY type expression");
 		if (getDbDataType(column) == null)
 			throw new IllegalArgumentException("No Databricks type mapping for " + column.getDataType());
+		if (getDbDataType(column)
+				.getJdbcTypeHandler() instanceof com.sqlapp.data.db.dialect.databricks.util.DatabricksSpatialHandler h)
+			return h.literal(value, column);
+		if (getDbDataType(column)
+				.getJdbcTypeHandler() instanceof com.sqlapp.data.db.dialect.databricks.util.DatabricksTimeHandler h)
+			return h.writeExpression(value == null ? "NULL" : toStringLiteral(h.encode(value, column)), column);
 		if (getDbDataType(column)
 				.getJdbcTypeHandler() instanceof com.sqlapp.data.db.dialect.databricks.util.DatabricksIntervalHandler interval)
 			return interval.literal(value, column);

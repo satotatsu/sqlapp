@@ -21,6 +21,18 @@ public class ClickHouseSqlBuilder extends AbstractSqlBuilder<ClickHouseSqlBuilde
 	@Override
 	protected ClickHouseSqlBuilder typeDefinition(final Column column) {
 		String nativeType = column.getDataTypeName();
+		if (column.getTypeStructure() != null) {
+			if (nativeType == null || nativeType.isBlank())
+				nativeType = ClickHouseTypeStructures.render(column.getTypeStructure());
+			else if (!ClickHouseTypeStructures.parse(nativeType).equals(column.getTypeStructure()))
+				throw new IllegalArgumentException("dataTypeName conflicts with typeStructure: " + column.getName());
+			var mapped = new Column();
+			getDialect().setDbType(nativeType, null, null, mapped);
+			if ((column.getDataType() != com.sqlapp.data.db.datatype.DataType.OTHER
+					&& column.getDataType() != mapped.getDataType()) || column.getArrayDimension() != 0)
+				throw new IllegalArgumentException(
+						"typeStructure conflicts with dataType/arrayDimension: " + column.getName());
+		}
 		if (nativeType != null && !nativeType.isBlank()) {
 			ClickHouseTypes.validate(nativeType);
 			boolean nullable = ClickHouseTypes.nullable(nativeType);

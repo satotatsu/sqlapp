@@ -52,6 +52,13 @@ artifacts and has no dependency on a parent checkout.
 
 ## Guides
 
+`generateData` reads only `xlsx` generator configurations by default. Conversion
+tasks retain the originals; to use converted YAML, run
+`./gradlew -PgeneratorFormat=yaml generateData`. The supported values are `xlsx`,
+`yaml`, `json` and `toml` (generator configuration, not data export). Selecting one
+format prevents duplicate generation when equivalent files coexist. An invalid
+format or an empty selection fails explicitly before database access.
+
 `copyLib` synchronizes runtime dependencies into `libs/`, removing stale files;
 `deploy` invokes it. `cleanLib` deletes that directory explicitly. `generateData`
 builds and loads Java extensions from this project's main sources. Data conversion

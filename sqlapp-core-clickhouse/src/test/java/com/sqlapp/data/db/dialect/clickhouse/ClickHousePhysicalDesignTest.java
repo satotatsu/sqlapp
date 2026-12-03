@@ -30,7 +30,7 @@ class ClickHousePhysicalDesignTest {
 		Column nativeColumn = new Column("native");
 		DialectHolder.defaultDialect.setDbType("Variant(String, UInt64)", null, null, nativeColumn);
 		table.getColumns().add(nativeColumn);
-		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.INSERT_ROWS));
+		assertEquals(SqlType.INSERT_ROWS, registry.createSql(table, SqlType.INSERT_ROWS).getFirst().getSqlType());
 		assertTrue(registry.createSql(table, SqlType.INSERT).getFirst().getSqlText().contains("SELECT"));
 	}
 

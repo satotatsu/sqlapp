@@ -305,7 +305,9 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		 * same window of the source. Rows deleted from the source below the window stay
 		 * in the target.
 		 */
-		INCREMENTAL
+		INCREMENTAL,
+		/** Verified table-by-table publication; not one multi-table transaction. */
+		TABLE_REPLACE
 	}
 
 	/**
@@ -541,6 +543,10 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		if (dataMode == DataMode.SCHEMA_ONLY && insertMethod != null)
 			throw new IllegalArgumentException("insertMethod requires a data-copy job.");
 		verify = verify == null ? dataMode != DataMode.SCHEMA_ONLY : verify;
+		if (targetPreparation == TargetPreparation.TABLE_REPLACE
+				&& (dataMode != DataMode.JDBC_DIRECT || !verify || schemaMode != SchemaMode.REQUIRE_EXISTING))
+			throw new IllegalArgumentException(
+					"TABLE_REPLACE requires verified JDBC_DIRECT and schemaMode: REQUIRE_EXISTING.");
 		if (targetPreparation == TargetPreparation.STAGED_REPLACE && (dataMode == DataMode.SCHEMA_ONLY || !verify))
 			throw new IllegalArgumentException("STAGED_REPLACE requires a data-copy job and verify: true.");
 		if (dataMode == DataMode.SCHEMA_ONLY && targetPreparation != null)

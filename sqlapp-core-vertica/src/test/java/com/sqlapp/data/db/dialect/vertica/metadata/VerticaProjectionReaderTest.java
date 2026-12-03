@@ -80,7 +80,8 @@ class VerticaProjectionReaderTest {
 		var projections = reader.doGetAll(null, new ParametersContext(), null);
 		assertEquals(1, reader.queries);
 		assertEquals(2, projections.size());
-		assertNull(projections.get(0).getDistribution(), "Unsegmented metadata does not establish replication or node placement");
+		assertNull(projections.get(0).getDistribution(),
+				"Unsegmented metadata does not establish replication or node placement");
 		assertEquals(DistributionType.EXPRESSION, projections.get(1).getDistribution().getDistributionType());
 		assertEquals("hash(col0)", projections.get(1).getDistribution().getExpression());
 		assertEquals(2, projections.get(0).getSortColumns().size(), projections.get(0).asXml());

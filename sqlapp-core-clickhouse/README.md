@@ -55,6 +55,23 @@ and cloning when product/version metadata identifies the enclosing Schema.
 To regenerate a previously read table from columns, deliberately clear its
 `definition` and retain all required native clauses in modeled properties.
 
+Array, Map and named Tuple types also populate the shared Column.typeStructure:
+Array maps to LIST, Map to MAP, and named Tuple to ordered STRUCT fields. The
+SQL builder can generate these types from structure alone when dataTypeName is
+omitted. Use OTHER and nullable=false for complex columns. Native scalar leaves
+retain exact expressions, including Nullable/LowCardinality wrappers, Enum labels,
+Decimal precision and time zones. Positional Tuple, Nested, Variant, Dynamic and
+aggregate types retain their native expression without inventing field names or
+union tags. TypeStructure is supplemental metadata; keep dataTypeName for existing
+JDBC/RowBinary value transport. No codec or cross-vendor conversion is added.
+
+When both representations are supplied, they must agree; concrete scalar dataType
+and legacy arrayDimension conflicts fail too. Fixed ARRAY, named UNION and explicit
+field nullability have no direct structural mapping and fail generation. Express
+nullable tuple members as native Nullable scalar leaves. Existing complete table
+definitions remain authoritative: clear definition before regenerating from edited
+columns. Metadata XML and clones retain the structure, without extra catalog queries.
+
 Optional table specifics contain native SQL fragments:
 
 | Key | Meaning |
@@ -73,13 +90,41 @@ optional positive `clickhouse.granularity` (default 1). Projection CREATE/DROP u
 the associated table and SELECT `statement`, or a complete `definition`.
 Existing data parts are not automatically MATERIALIZEd after index changes.
 
+Projection ALTER accepts a difference between two modeled projections when only
+the SELECT `statement` or physical name changes. A read projection uses
+`clickhouse.name` as its physical name; changing only its scoped metadata ID does
+not rename that object. Authored projections without that specific use `name`.
+It validates the replacement, including a nonblank SELECT, before returning a
+DROP of the original physical name followed by ADD of the replacement on the same table.
+This rebuild is not atomic: an ADD failure can leave the projection absent, while
+base-table rows remain. Existing parts are not automatically MATERIALIZEd. Table
+moves, other properties and complete `definition` changes require explicit
+native SQL. A read projection's table CREATE definition remains authoritative;
+read the schema again after applying projection changes before recreating tables.
+
 ## SQL operations and value transfer
 
 Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
-temporary tables, SELECT including LIMIT/OFFSET, INSERT, scalar INSERT_ROWS,
+temporary tables, SELECT including LIMIT/OFFSET, INSERT, typed INSERT_ROWS,
 view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.
+
+CREATE_TEMPORARY and TRUNCATE_TEMPORARY use the same optional
+TableOptions.temporaryTableNamePrefix/temporaryTableNameSuffix functions, without
+a database qualifier or modification of the original Table model. Truncation emits
+TRUNCATE TEMPORARY TABLE, so a missing session table fails instead of truncating a
+same-name permanent table. The application must retain the same server session
+for creation, use and truncation; JDBC connections alone do not imply an HTTP
+session. JDBC 0.9.8 was tested with a unique session_id in custom_http_params for
+each serial workflow. The dialect does not configure sessions automatically.
+
 ALTER differences handle column ADD/DROP/RENAME/MODIFY/order, default/formula
 removal, CHECK constraints, skipping-index DROP/ADD, comments and table renaming.
+Column MODIFY includes Array/Map/named Tuple typeStructure changes, using the same
+type renderer and consistency checks as CREATE. Update or clear dataTypeName when
+editing the structure. To compare read tables deliberately as modeled columns,
+clear their complete definition on both comparison snapshots. Conversion follows
+ClickHouse ALTER rules; SQL generation does not verify that every conversion is
+lossless. Each emitted ALTER is independent.
 Unknown physical changes, codec/generation-kind changes and changes to complete
 DDL fail explicitly. DDL and multi-operation ALTER are not transactional.
 
@@ -110,9 +155,19 @@ that header are rejected. Raw Java collection values require the runtime JDBC
 Type changes require an explicit conversion. Aggregate-state compatibility across
 arbitrary server versions is not guaranteed by a matching type name.
 
-INSERT uses SELECT for native complex values to preserve type tags. Multi-row
-VALUES inference can change Variant tags, so INSERT_ROWS with writable OTHER
-columns fails with guidance to use INSERT or BulkInsertResolver. SQL literals
+INSERT uses SELECT for native complex values to preserve type tags. INSERT_ROWS
+supports bounded row groups through the shared SELECT/UNION ALL expansion, with
+the same column-aware RowBinary readers and binders. This avoids VALUES type
+inference and retains Variant/Dynamic tags, aggregate states and nested bytes.
+ClickHouse literal SELECTs require no dummy FROM table. Generated columns and
+explicitly excluded columns are omitted. Every writable OTHER column must retain
+its exact native dataTypeName; typeStructure alone is not a row-value codec.
+An override that renders VALUES for native OTHER columns is rejected. Empty row
+groups and tables without writable columns fail explicitly. Use createSqlNodes
+and JdbcHandler with setDialect rather than executing the unevaluated template.
+Large data sets should use BulkInsertResolver: INSERT_ROWS builds one statement,
+without automatic chunking, retries or additional transaction guarantees.
+SQL literals
 support exact numbers, binary strings, UUID, temporal values, Array/Tuple/Map and
 typed native envelopes; untyped ambiguous Variant/Dynamic/aggregate literals fail.
 
@@ -170,7 +225,44 @@ Data tests run after building, so failure leaves published outputs in place.
 Successful state and target-mapping artifacts are not advanced on failure. Retry
 rebuilds selected outputs rather than resuming within a query. Keep state scoped
 to the same engine/database and coordinate concurrent writers/runs externally.
-DDL/network uncertainty can require inspection; cleanup failures are propagated.
+Before publication, the target UUID and DDL fingerprint must still match the
+snapshot taken before the build. Stage UUIDs are recorded immediately after each
+successful CREATE. Publication verifies the resulting UUID ownership, and cleanup
+only drops stages whose UUID matches the expected object. These per-DDL catalog
+checks protect ownership; metadata readers retain their set-based query behavior.
+
+Targets with dependent materialized views or row policies cannot be published by
+the model executor. The complete selected model set is checked before any output
+changes, and each target is checked again immediately before publication. Queries
+are batched for the requested database/table pairs; unrelated names or policies in
+another schema do not block a build. Policies are not removed and dependent views
+are not rebound to another UUID. Review and resolve such targets explicitly before
+using automatic model publication. The late recheck is an optimistic guard, not
+a writer lock or a source snapshot.
+
+An EXCHANGE/RENAME exception, including a lost response after success, skips all
+stage cleanup. ClickHouseModelPublicationException.details() exposes the target,
+original target UUID, replacement UUID, publishing-stage name and retained or
+unverified stage names/UUIDs. Runner and pipeline failure messages carry this safe
+evidence without SELECT text, row values or raw driver messages. The original JDBC
+cause remains available to direct Java callers for diagnostics.
+
+| State | Meaning |
+| --- | --- |
+| UNCERTAIN | Publication was attempted but ownership was not confirmed; inspect both names before retry or cleanup. |
+| PUBLISHED_CLEANUP_FAILED | New output was confirmed; some cleanup failed or a stage UUID changed. |
+| NOT_PUBLISHED_RETAINED | Publication was not attempted; a failed build left a stage that could not safely be removed. |
+
+replacementUuid/publishingStage are null before any publication attempt.
+createdUuid identifies the object originally staged, not necessarily the object
+currently under that name after EXCHANGE. Compare live UUIDs with originalTargetUuid
+and replacementUuid. observedUuid is only a cleanup-time observation; a name can
+already be absent after an unacknowledged RENAME or DROP. Retained stages from an
+earlier failure are not deleted by a fresh run. Incremental retries still merge by
+logical key, without a whole-run rollback. UUID/DDL checks are optimistic and do not
+lock writers or provide a data snapshot: coordinate concurrent writers/runs.
+An abrupt process exit may precede result-file persistence; inspect the native
+catalog and remaining _sqlapp_model_ objects manually. There is no automatic recovery.
 
 Direct file sources, TABLE/VIEW kind changes and the full
 transactional migration pipeline remain unsupported and fail before publication.
@@ -178,6 +270,48 @@ The executor API adds default transaction/preflight/parameter hooks; existing ex
 their transactional behavior. Runner results add a transaction-mode component,
 preserving the existing three-argument constructor. YAML and state formats are
 unchanged. See [the common guide](../docs/gradle-plugin/migration-models.md).
+
+## Migration pipeline
+
+The shared runMigrationPipeline command supports ClickHouse with the same pipeline
+YAML and approval fingerprint. LOAD defaults to initial copies into empty input tables;
+its existing bulk executor uses file progress checkpoints without automatic
+chunk resume or retries. Duplicate-preserving verification uses per-query reads,
+without a target transaction or shared snapshot. Failed batches may remain. A
+retry refuses occupied targets: inspect the transfer outcome and explicitly restore
+all affected inputs to the intended empty state. Successful LOAD steps can be
+carried over on resume. Native input tables may need separate preparation when
+source relational constraints cannot be recreated; unsupported constraints are
+never silently dropped. Transactional STAGED_REPLACE and incremental LOAD are rejected
+before execution. Incremental models themselves remain supported.
+
+For repeatable LOAD refreshes, use targetPreparation: TABLE_REPLACE with
+schemaMode: REQUIRE_EXISTING and verify: true. Existing plain MergeTree tables in
+one Atomic database are cloned with their indexes/projections. All stages are
+copied and verified through the shared transfer service before individual EXCHANGE
+operations. Dependent materialized views and row policies are rejected. UUID/DDL
+checks guard drift and UUID checks guard cleanup; coordinate external writers.
+Publication is per table, without a whole-job rollback. publication-state.json
+records transitions and UUIDs before/after publication. Inspect both names after
+PUBLISHING/UNCERTAIN. Failed stages/old rows remain for manual inspection; pipeline
+resume does not delete them. A fresh review can retry without emptying the finals.
+The shared TablePublicationProvider SPI keeps native catalog/DDL in this module;
+Review/Outcome retain old constructors and add optional publication evidence.
+Java record-pattern consumers must account for their additional component.
+
+Models publish independently; failed builds/data tests stop PUBLISH but retain
+published engine outputs. The pipeline links models-result.json with per-model
+statuses and transaction mode. A failed model step is rebuilt on resume; successful
+unchanged models and tests are carried together when only PUBLISH failed. Use
+idempotent incremental SQL and inspect uncertain DDL/network outcomes before retry.
+External changes to engine tables are not detected. Publishing to a transactional
+target retains that target's existing staged-replacement guarantees, without a
+transaction over the complete pipeline.
+
+ClickHouse declares its native Schema reader authoritative for transfer target
+metadata because JDBC 0.9.8 does not supply the required JDBC metadata listings.
+The shared supportsJdbcTableMetadata hook defaults to true for existing dialects.
+No production driver dependency or YAML format change is introduced.
 
 ## Verification
 
@@ -187,20 +321,27 @@ Regular tests require neither server nor ClickHouse JDBC driver:
 gradlew :sqlapp-core-clickhouse:test
 ```
 
-External tests are separate from `test`/`check`. After explicitly authorizing a
-disposable server and test-database creation/deletion, set
-`SQLAPP_CLICKHOUSE_TEST_URL`, optionally `SQLAPP_CLICKHOUSE_TEST_USER` and
-`SQLAPP_CLICKHOUSE_TEST_PASSWORD`, and run:
+Real-engine tests live in `sqlapp-core-dialect-test/src/dockerTest` and use
+Testcontainers. They are separate from normal `test`, `check` and `build` tasks.
+After authorizing disposable Docker servers and test-database creation/deletion:
 
 ```text
-gradlew :sqlapp-core-clickhouse:integrationTest -PclickhouseAllowDdl=true
+gradlew :sqlapp-core-dialect-test:clickhouseCompatibilityTest
 ```
 
-The task supplies JDBC 0.9.8 only on its test runtime classpath. It creates and
-drops random `sqlapp_test_*` databases. Never target production. Optional
-`SQLAPP_CLICKHOUSE_TARGET_TEST_URL` enables cross-server native-value transfer.
-`integrationTestClasses` only compiles tests. Experimental Variant/Dynamic settings
-are confined to test connections; the dialect does not enable them for applications.
+This runs fixed **24.8.14.39** and **25.8.33.6** images. To select one baseline,
+use `clickhouse248CompatibilityTest` or `clickhouse258CompatibilityTest` in that
+module. Each baseline also tests native transfer to the other version, starting
+its peer automatically. Containers are stopped after each test class, including
+on failure. Tests verify that no random `sqlapp_test_*` databases remain before
+stopping their servers. No external JDBC URLs, credentials or host volumes are used.
+The former module-local integrationTest task and connection environment variables
+have been replaced by these tasks.
+
+The common Docker module supplies JDBC 0.9.8 on its Docker-test runtime classpath.
+`compileDockerTestJava` compiles the tests without starting Docker. Experimental
+Variant/Dynamic settings are confined to test connections; the dialect does not
+enable them for applications. See [Docker test operation](../sqlapp-core-dialect-test/README.md).
 
 Verified servers: **24.8.14.39** and **25.8.33.6**, using JDBC **0.9.8**. Tests cover
 metadata/XML/DDL recreation, bounded metadata query counts, physical design and

@@ -14,6 +14,9 @@ public class ClickHouseCreateTemporaryTableFactory extends ClickHouseCreateTable
 			throw new IllegalArgumentException(
 					"Supply modeled columns, not a permanent CREATE definition, for a temporary table");
 		copy.setTableType(Table.TableType.Temporary);
+		String prefix = getTableOptions().getTemporaryTableNamePrefix().apply(table);
+		String suffix = getTableOptions().getTemporaryTableNameSuffix().apply(table);
+		copy.setName((prefix == null ? "" : prefix) + table.getName() + (suffix == null ? "" : suffix));
 		return super.createSql(copy);
 	}
 }

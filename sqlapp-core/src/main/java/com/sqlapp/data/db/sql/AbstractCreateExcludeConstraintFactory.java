@@ -39,6 +39,7 @@ public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractS
 
 	@Override
 	public List<SqlOperation> createSql(final ExcludeConstraint obj) {
+		validateConstraintEnforcement(obj);
 		List<SqlOperation> sqlList = list();
 		S builder = createSqlBuilder();
 		addCreateObject(obj, builder);
@@ -49,6 +50,7 @@ public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractS
 
 	@Override
 	public void addCreateObject(final ExcludeConstraint obj, S builder) {
+		validateConstraintEnforcement(obj);
 		builder.alter().table().name(obj.getTable(), this.getOptions().isDecorateSchemaName());
 		builder.add();
 		addObjectDetail(obj, obj.getParent()!=null?obj.getParent().getTable():null, builder);

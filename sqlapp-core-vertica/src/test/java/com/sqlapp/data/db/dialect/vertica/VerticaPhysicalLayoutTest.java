@@ -13,27 +13,37 @@ class VerticaPhysicalLayoutTest {
 		table.getColumns().add(new Column("Event Time").setDataType(DataType.TIMESTAMP));
 		return table;
 	}
+
 	private String create(Table table) {
-		return DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText();
+		return DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst()
+				.getSqlText();
 	}
+
 	@Test
 	void generatesIndependentSortedSegmentedAndPartitionedDesigns() {
-		Table table = table().setClustering(Clustering.byColumns("Event Time", "id").setClusteringMethod(ClusteringMethod.SORTED))
+		Table table = table()
+				.setClustering(Clustering.byColumns("Event Time", "id").setClusteringMethod(ClusteringMethod.SORTED))
 				.setDistribution(Distribution.hash("id"))
 				.setPartitioning(new Partitioning().setExpression("date_trunc('month', \"Event Time\")"));
-		table.getClustering().getColumns().getFirst().setOrder(Order.Desc);
 		String sql = create(table);
-		assertTrue(sql.contains("ORDER BY \"Event Time\" DESC"), sql);
+		assertTrue(sql.contains("ORDER BY \"Event Time\""), sql);
 		assertTrue(sql.replaceAll("\\s+", "").contains("SEGMENTEDBYHASH(\"id\")ALLNODES"), sql);
 		assertTrue(sql.contains("PARTITION BY date_trunc('month', \"Event Time\")"), sql);
 		table.setDistribution(Distribution.replicated());
 		assertTrue(create(table).contains("UNSEGMENTED ALL NODES"));
 	}
+
 	@Test
 	void unsupportedAndConflictingSettingsFailBeforeSqlIsReturned() {
 		Table table = table().setDistribution(Distribution.hash("id").setBucketCount(8));
 		assertThrows(UnsupportedOperationException.class, () -> create(table));
-		table.setDistribution(null).setClustering(Clustering.byColumns("id").setClusteringMethod(ClusteringMethod.LIQUID));
+		table.setDistribution(null)
+				.setClustering(Clustering.byColumns("id").setClusteringMethod(ClusteringMethod.LIQUID));
+		assertThrows(UnsupportedOperationException.class, () -> create(table));
+		table.setClustering(Clustering.byColumns("id"));
+		table.getClustering().getColumns().getFirst().setOrder(Order.Desc);
+		assertThrows(UnsupportedOperationException.class, () -> create(table));
+		table.setClustering(new Clustering().setExpression("id + 1"));
 		assertThrows(UnsupportedOperationException.class, () -> create(table));
 		table.setClustering(null).setPartitioning(new Partitioning().setExpression("id"));
 		table.getSpecifics().put("PARTITION_EXPRESSION", "id + 1");

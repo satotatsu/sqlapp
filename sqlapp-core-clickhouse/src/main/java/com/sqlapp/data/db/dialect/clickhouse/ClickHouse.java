@@ -98,6 +98,9 @@ public class ClickHouse extends Dialect {
 		SchemaProperties.DATA_TYPE_NAME.setValue(column, nativeType);
 		if (column instanceof Column c) {
 			c.setNullable(ClickHouseTypes.nullable(nativeType));
+			var structure = com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseTypeStructures.parse(nativeType);
+			c.setTypeStructure(
+					structure.kind() == com.sqlapp.data.schemas.TypeStructure.Kind.SCALAR ? null : structure);
 			var converter = getColumnValueConverter(c);
 			c.setConverter(converter).setFormatter(converter);
 		}
@@ -107,6 +110,12 @@ public class ClickHouse extends Dialect {
 	@Override
 	public String normalizeDataTypeName(final String typeName) {
 		return typeName == null ? null : typeName.strip();
+	}
+
+	@Override
+	public String getSelectDummyTableName() {
+		// Literal SELECTs need no FROM clause, including per-row UNION branches.
+		return null;
 	}
 
 	@Override
@@ -349,6 +358,11 @@ public class ClickHouse extends Dialect {
 
 	@Override
 	public boolean isRepeatableReadSnapshotIsolation() {
+		return false;
+	}
+
+	@Override
+	public boolean supportsJdbcTableMetadata() {
 		return false;
 	}
 

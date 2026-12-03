@@ -57,6 +57,16 @@ public class ClickHouseSchemaReader extends SchemaReader {
 	}
 
 	@Override
+	public String getCurrentSchemaName(Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT currentDatabase()")) {
+			if (!rows.next())
+				throw new SQLException("ClickHouse currentDatabase() returned no row");
+			return rows.getString(1);
+		}
+	}
+
+	@Override
 	protected List<Schema> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		final SqlNode node = getSqlNodeCache().getString("schemas.sql");

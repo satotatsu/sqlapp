@@ -27,8 +27,8 @@ public final class TransferJobReportIO {
 	public SavedOutcome writeOutcomeSnapshot(TransferJobExecutionService.Review review,
 			TransferJobExecutionService.Outcome outcome) throws IOException {
 		var file = review.prepared().directory().resolve("transfer-result.json");
-		var document = outcome.staging() != null
-				&& outcome.staging().state() == TransferStagedReplacement.State.COMMIT_UNCERTAIN
+		var document = outcome.tableReplacement() != null || (outcome.staging() != null
+				&& outcome.staging().state() == TransferStagedReplacement.State.COMMIT_UNCERTAIN)
 						? Map.of("formatVersion", 1, "outcome", outcome, "targetIdentity", review.targetIdentity())
 						: Map.of("formatVersion", 1, "outcome", outcome);
 		var bytes = new com.sqlapp.util.JsonConverter().toJsonString(document).getBytes(StandardCharsets.UTF_8);

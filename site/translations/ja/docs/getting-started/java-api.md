@@ -140,4 +140,4 @@ Java からエクスポート、ドキュメント、変換、生成、または
 - 生成された SQL をプランとして扱います。それを検査し、明示的なトランザクションおよび障害ポリシー内で実行します。
 - 同時ライター間で可変 Schema モデルを共有しないでください。独立した変換が必要な場合は、モデルをコピーまたは再構築します。
 
-実行可能なタスクベースの例については、[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) プロジェクトと [Gradle プラグイン ガイド](../gradle-plugin/README.md) を参照してください。
+実行可能なタスクベースの例については、[`sqlapp-gradle-example`](../../examples/gradle/README.md) プロジェクトと [Gradle プラグイン ガイド](../gradle-plugin/README.md) を参照してください。

@@ -47,7 +47,8 @@ public class VerticaProjectionReader extends ProjectionReader {
 					setSpecifics(rs, "IS_SEGMENTED", projection);
 					setSpecifics(rs, "SEGMENT_EXPRESSION", projection);
 					String segmentExpression = projection.getSpecifics().get("SEGMENT_EXPRESSION");
-					if (Boolean.TRUE.equals(projection.getSpecifics().get("IS_SEGMENTED", Boolean.class)) && segmentExpression != null && !segmentExpression.isBlank())
+					if (Boolean.TRUE.equals(projection.getSpecifics().get("IS_SEGMENTED", Boolean.class))
+							&& segmentExpression != null && !segmentExpression.isBlank())
 						projection.setDistribution(new Distribution().setDistributionType(DistributionType.EXPRESSION)
 								.setExpression(segmentExpression));
 					setSpecifics(rs, "IS_SUPER_PROJECTION", projection);

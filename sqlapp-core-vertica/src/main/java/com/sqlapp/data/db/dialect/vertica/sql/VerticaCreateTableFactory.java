@@ -74,12 +74,17 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 		var clustering = table.getClustering();
 		if (clustering != null) {
 			clustering.validateDefinition(table);
-			if (clustering.getClusteringMethod() != null && clustering.getClusteringMethod() != com.sqlapp.data.schemas.ClusteringMethod.SORTED
+			if (clustering.getClusteringMethod() != null
+					&& clustering.getClusteringMethod() != com.sqlapp.data.schemas.ClusteringMethod.SORTED
 					|| clustering.getClusteringMode() != com.sqlapp.data.schemas.ClusteringMode.EXPLICIT)
 				throw new UnsupportedOperationException("Vertica model creation supports explicit SORTED clustering");
+			if (clustering.getExpression() != null)
+				throw new UnsupportedOperationException("Vertica CREATE TABLE sorting requires ascending column keys");
 			for (var key : clustering.getColumns()) {
-				if (key.getNullsOrder() != null || key.getLength() != null)
-					throw new UnsupportedOperationException("Vertica clustering keys do not use null ordering or prefix length");
+				if (key.getOrder() != null && key.getOrder() != com.sqlapp.data.schemas.Order.Asc
+						|| key.getNullsOrder() != null || key.getLength() != null)
+					throw new UnsupportedOperationException(
+							"Vertica CREATE TABLE sorting supports ascending columns without null ordering or prefix length");
 			}
 		}
 		var distribution = table.getDistribution();
@@ -87,12 +92,16 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 			distribution.validateDefinition(table);
 			if (distribution.getBucketCount() != null)
 				throw new UnsupportedOperationException("Vertica segmentation does not support bucketCount");
-			if (!java.util.Set.of(com.sqlapp.data.schemas.DistributionType.HASH,
-					com.sqlapp.data.schemas.DistributionType.EXPRESSION, com.sqlapp.data.schemas.DistributionType.REPLICATED)
+			if (!java.util.Set
+					.of(com.sqlapp.data.schemas.DistributionType.HASH,
+							com.sqlapp.data.schemas.DistributionType.EXPRESSION,
+							com.sqlapp.data.schemas.DistributionType.REPLICATED)
 					.contains(distribution.getDistributionType()))
-				throw new UnsupportedOperationException("Unsupported Vertica distribution type: " + distribution.getDistributionType());
+				throw new UnsupportedOperationException(
+						"Unsupported Vertica distribution type: " + distribution.getDistributionType());
 			for (var key : distribution.getColumns()) {
-				if (key.getOrder() != null && key.getOrder() != com.sqlapp.data.schemas.Order.Asc || key.getNullsOrder() != null || key.getLength() != null)
+				if (key.getOrder() != null && key.getOrder() != com.sqlapp.data.schemas.Order.Asc
+						|| key.getNullsOrder() != null || key.getLength() != null)
 					throw new UnsupportedOperationException("Vertica segmentation keys do not specify sort modifiers");
 			}
 		}
@@ -100,8 +109,9 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 		if (partitioning != null) {
 			partitioning.validateExpression();
 			if (partitioning.getExpression() == null || !partitioning.getPartitions().isEmpty()
-					|| !partitioning.getSubPartitioningColumns().isEmpty() || partitioning.getSubPartitioningType() != null
-					|| partitioning.getPartitionScheme() != null || partitioning.getPartitionSize() != null || partitioning.getSubPartitionSize() != null)
+					|| !partitioning.getSubPartitioningColumns().isEmpty()
+					|| partitioning.getSubPartitioningType() != null || partitioning.getPartitionScheme() != null
+					|| partitioning.getPartitionSize() != null || partitioning.getSubPartitionSize() != null)
 				throw new UnsupportedOperationException("Vertica model creation supports a partition expression only");
 		}
 	}
@@ -111,13 +121,14 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 		var clustering = table.getClustering();
 		if (clustering != null) {
 			builder.lineBreak()._add("ORDER BY ");
-			if (clustering.getExpression() != null) builder._add(clustering.getExpression());
+			if (clustering.getExpression() != null)
+				builder._add(clustering.getExpression());
 			else {
 				int i = 0;
 				for (var key : clustering.getColumns()) {
-					if (i++ > 0) builder._add(", ");
+					if (i++ > 0)
+						builder._add(", ");
 					builder.name(key.getName());
-					if (key.getOrder() == com.sqlapp.data.schemas.Order.Desc) builder._add(" DESC");
 				}
 			}
 		}
@@ -127,10 +138,16 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 				builder.lineBreak()._add("UNSEGMENTED ALL NODES");
 			else {
 				builder.lineBreak()._add("SEGMENTED BY ");
-				if (distribution.getExpression() != null) builder._add(distribution.getExpression());
+				if (distribution.getExpression() != null)
+					builder._add(distribution.getExpression());
 				else {
-					builder._add("HASH("); int i = 0;
-					for (var key : distribution.getColumns()) { if (i++ > 0) builder._add(", "); builder.name(key.getName()); }
+					builder._add("HASH(");
+					int i = 0;
+					for (var key : distribution.getColumns()) {
+						if (i++ > 0)
+							builder._add(", ");
+						builder.name(key.getName());
+					}
 					builder._add(")");
 				}
 				builder._add(" ALL NODES");
@@ -140,7 +157,9 @@ public class VerticaCreateTableFactory extends AbstractCreateTableFactory<Vertic
 		String legacy = table.getSpecifics().get("PARTITION_EXPRESSION", String.class);
 		if (expression != null && legacy != null && !legacy.isBlank() && !expression.equals(legacy))
 			throw new IllegalArgumentException("Partition expression conflicts with PARTITION_EXPRESSION specifics");
-		if (expression == null) expression = legacy;
-		if (expression != null && !expression.isBlank()) builder.lineBreak()._add("PARTITION BY ")._add(expression);
+		if (expression == null)
+			expression = legacy;
+		if (expression != null && !expression.isBlank())
+			builder.lineBreak()._add("PARTITION BY ")._add(expression);
 	}
 }

@@ -1,5 +1,5 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
-package com.sqlapp.data.db.dialect.clickhouse;
+package com.sqlapp.data.db.dialect.test.clickhouse;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.io.StringReader;
@@ -10,6 +10,7 @@ import java.util.Properties;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.dialect.DialectResolver;
+import com.sqlapp.data.db.dialect.clickhouse.ClickHouse;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.SchemaUtils;
@@ -17,17 +18,17 @@ import com.sqlapp.jdbc.bulk.BulkInsertResolver;
 import com.sqlapp.jdbc.bulk.BulkOption;
 
 /**
- * Requires explicit task authorization; only the random database is modified.
+ * Runs in owned disposable containers; only random test databases are modified.
  */
-class ClickHouseIntegrationTest {
+class ClickHouseIntegrationTest extends ClickHouseDockerTestSupport {
 	@Test
 	void metadataXmlRecreationAndNativeBatchRoundTrip() throws Exception {
 		Properties credentials = new Properties();
-		credentials.setProperty("user", System.getProperty("sqlapp.test.clickhouse.user", "default"));
-		credentials.setProperty("password", System.getProperty("sqlapp.test.clickhouse.password", ""));
+		credentials.setProperty("user", "default");
+		credentials.setProperty("password", "");
 		String database = "sqlapp_test_" + UUID.randomUUID().toString().replace("-", "");
-		try (var connection = DriverManager.getConnection(System.getProperty("sqlapp.test.clickhouse.url"),
-				credentials); var statement = connection.createStatement()) {
+		try (var connection = DriverManager.getConnection(sourceUrl(), credentials);
+				var statement = connection.createStatement()) {
 			ClickHouse dialect = assertInstanceOf(ClickHouse.class,
 					DialectResolver.getInstance().getDialect(connection));
 			String qualified = dialect.quote(database) + ".`events`";

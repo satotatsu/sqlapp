@@ -47,6 +47,7 @@ public abstract class AbstractCreateTemporaryTableFactory<S extends AbstractSqlB
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
+		validateTableDefinition(table);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);

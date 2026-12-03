@@ -29,7 +29,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
 | デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
-| 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) |
+| 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |
 | Mavenにライブラリを追加する | [Maven入門](getting-started/maven.md) | [Java API入門](getting-started/java-api.md) |
 | DialectとJDBCドライバーを選ぶ | [配布成果物](artifacts.md) | [Compatibility Matrix](compatibility.md) |
@@ -58,7 +58,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 - [Oracle移行アセスメント](gradle-plugin/oracle-migration-assessment.md)：オフライン事前確認、ソース検証、移行先のレビュー。
 - [トラブルシューティング](gradle-plugin/troubleshooting.md)：タスク検索、クラスパス、Dialect、DataSource、パス、出力。
 
-関連する[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)には実行可能なGroovy DSL設定があります。
+関連する[`sqlapp-gradle-example`](../examples/gradle/README.md)には実行可能なGroovy DSL設定があります。
 [サンプル対応表](gradle-plugin/example-project.md)でタスク・ファイルとガイドの関係を確認できます。
 
 ## Javaライブラリ {#java-libraries}

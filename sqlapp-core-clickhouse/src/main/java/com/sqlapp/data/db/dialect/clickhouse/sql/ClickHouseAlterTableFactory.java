@@ -20,7 +20,7 @@ public class ClickHouseAlterTableFactory extends SimpleSqlFactory<Table, ClickHo
 	private static final Set<String> TABLE_PROPERTIES = Set.of("name", "schemaName", "columns", "remarks",
 			"constraints", "indexes");
 	private static final Set<String> COLUMN_PROPERTIES = Set.of("name", "dataType", "dataTypeName", "length", "scale",
-			"notNull", "nullable", "defaultValue", "formula", "remarks", "ordinal");
+			"notNull", "nullable", "defaultValue", "formula", "remarks", "ordinal", "typeStructure");
 
 	@Override
 	public List<SqlOperation> createSql(Table table) {

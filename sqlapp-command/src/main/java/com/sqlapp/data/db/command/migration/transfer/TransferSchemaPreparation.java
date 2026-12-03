@@ -323,7 +323,14 @@ public final class TransferSchemaPreparation {
 		// MySQL and MariaDB drivers report databases as catalogs, which sqlapp models
 		// as schemas.
 		final boolean catalogSchemas = com.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(metadata);
-		if (catalogSchemas)
+		final boolean nativeMetadata = !TransferJobPreparationService.dialect(connection).supportsJdbcTableMetadata();
+		final var nativeSchema = nativeMetadata ? BulkMigrationTargetValidator.readNativeTargetSchema(connection, first)
+				: null;
+		if (nativeMetadata) {
+			schemaExists = nativeSchema != null;
+			if (schemaExists)
+				availableSchemas.add(nativeSchema.getName());
+		} else if (catalogSchemas)
 			try (var catalogs = metadata.getCatalogs()) {
 				while (catalogs.next()) {
 					final String name = catalogs.getString("TABLE_CAT");
@@ -363,13 +370,17 @@ public final class TransferSchemaPreparation {
 									.collect(java.util.stream.Collectors.joining(", ")))
 					+ ".");
 		final var names = new ArrayList<String>();
-		try (var objects = catalogSchemas ? metadata.getTables(first.getSchemaName(), null, "%", null)
-				: metadata.getTables(first.getCatalogName(), null, "%", null)) {
-			while (objects.next())
-				if (Objects.equals(first.getSchemaName(),
-						objects.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM")))
-					names.add(objects.getString("TABLE_NAME"));
-		}
+		if (nativeMetadata) {
+			nativeSchema.getTables().forEach(table -> names.add(table.getName()));
+			nativeSchema.getViews().forEach(view -> names.add(view.getName()));
+		} else
+			try (var objects = catalogSchemas ? metadata.getTables(first.getSchemaName(), null, "%", null)
+					: metadata.getTables(first.getCatalogName(), null, "%", null)) {
+				while (objects.next())
+					if (Objects.equals(first.getSchemaName(),
+							objects.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM")))
+						names.add(objects.getString("TABLE_NAME"));
+			}
 		final var existing = new LinkedHashSet<String>();
 		final var missing = new ArrayList<Selection>();
 		for (var task : tasks) {

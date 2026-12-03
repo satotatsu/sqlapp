@@ -20,6 +20,11 @@ public class ClickHouseBulkInsertExecutor extends JdbcBatchBulkInsertExecutor {
 	}
 
 	@Override
+	public boolean supportsCallerTransactionAtomicity() {
+		return false;
+	}
+
+	@Override
 	public long execute(Connection connection, Table table, BulkOption options) throws SQLException {
 		validateOptions(options);
 		if (!connection.getAutoCommit())

@@ -53,10 +53,13 @@ public class DuckDbSqlBuilder extends AbstractSqlBuilder<DuckDbSqlBuilder> {
 	@Override
 	protected DuckDbSqlBuilder typeDefinition(Column column) {
 		if (column.getTypeStructure() != null) {
-			if (column.getDomain() != null) throw new IllegalArgumentException("Anonymous type cannot reference a domain");
+			DuckDbTypeStructures.validateColumnType(column, getDialect());
+			if (column.getDomain() != null)
+				throw new IllegalArgumentException("Anonymous type cannot reference a domain");
 			if (column.getDataTypeName() != null) {
 				if (!DuckDbTypeStructures.parse(column.getDataTypeName()).equals(column.getTypeStructure()))
-					throw new IllegalArgumentException("dataTypeName conflicts with typeStructure: " + column.getName());
+					throw new IllegalArgumentException(
+							"dataTypeName conflicts with typeStructure: " + column.getName());
 				return _add(column.getDataTypeName());
 			}
 			return _add(DuckDbTypeStructures.render(column.getTypeStructure()));
