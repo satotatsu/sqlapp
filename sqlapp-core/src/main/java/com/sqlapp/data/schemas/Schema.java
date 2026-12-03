@@ -217,6 +217,14 @@ public final class Schema extends AbstractNamedObject<Schema>
 	}
 
 	@Override
+	protected void cloneProperties(final Schema clone) {
+		// An empty Schema can resolve a fallback dialect before product metadata
+		// is copied. Preserve the source dialect before cloning native columns.
+		clone.setDialect(this.getDialect());
+		super.cloneProperties(clone);
+	}
+
+	@Override
 	public TableCollection getTables() {
 		return tables;
 	}
