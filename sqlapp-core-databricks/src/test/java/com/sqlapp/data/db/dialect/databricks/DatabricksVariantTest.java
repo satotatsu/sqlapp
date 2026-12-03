@@ -31,9 +31,9 @@ class DatabricksVariantTest {
 	}
 
 	@Test
-	void nestedVariantsArePreservedInTypesAndRejectedByLossyJsonTransport() {
+	void nestedVariantsPreserveTypesAndUseTypedJsonTransport() {
 		var dialect = Databricks.fromServerVersion("2026.46", true);
-		for (String type : new String[] { "VARIANT", "ARRAY<VARIANT>", "STRUCT<MiXeD:MAP<STRING,VARIANT>>" }) {
+		for (String type : new String[] { "ARRAY<VARIANT>", "STRUCT<MiXeD:MAP<STRING,VARIANT>>" }) {
 			Column column = new Column("v");
 			assertTrue(dialect.setDbType(type, null, null, column));
 			assertTrue(DatabricksTypes.containsVariant(DatabricksTypes.structure(type)));
@@ -42,9 +42,9 @@ class DatabricksVariantTest {
 			assertTrue(dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst().getSqlText()
 					.contains(type));
 			var handler = dialect.getDbDataType(column).getJdbcTypeHandler();
-			assertThrows(UnsupportedOperationException.class, () -> handler.readExpression("v", column));
-			assertThrows(UnsupportedOperationException.class, () -> handler.writeExpression("?", column));
-			assertThrows(UnsupportedOperationException.class, () -> dialect.getSqlValueDefinition(column, "null"));
+			assertTrue(handler.readExpression("v", column).contains("schema_of_variant"));
+			assertTrue(handler.writeExpression("?", column).contains("AS VARIANT"));
+			assertDoesNotThrow(() -> dialect.getSqlValueDefinition(column, "null"));
 			assertThrows(UnsupportedOperationException.class,
 					() -> DatabricksTypes.validate(type, new Databricks14_1()));
 		}

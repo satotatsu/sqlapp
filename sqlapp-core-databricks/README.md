@@ -94,13 +94,56 @@ prefer automatic connection resolution for a modern Warehouse.
 - Streaming tables retain their complete executable CREATE in `definition`.
   Creation and recreation use that definition; no source query, schedule or
   background refresh policy is inferred from an ordinary table model.
-- VARIANT metadata and model-based DDL require a resolved Runtime 15.3+ or SQL
-  Warehouse 2026.46+ (a conservative Warehouse boundary). Native names, including
-  nested VARIANT leaves, survive XML. General data transport is deliberately
-  unsupported: VARIANT can contain typed DATE/TIMESTAMP/BINARY values that JSON
-  cannot recreate faithfully. The JSON handler rejects both scalar and nested
-  VARIANT before generating read/write expressions, rather than silently changing
-  internal types. This is schema support, not a general VARIANT value codec.
+- VARIANT requires a resolved Runtime 15.3+ or SQL Warehouse 2026.46+ (a
+  conservative Warehouse boundary). Native names, including nested VARIANT
+  leaves, survive XML. Top-level values use typed JSON envelopes such as
+  `{"type":"DATE","value":"2026-12-03"}` through the existing JDBC/bulk APIs.
+  Supported tags are STRING, BIGINT, BOOLEAN, FLOAT, DOUBLE, DECIMAL(p,s), DATE,
+  TIMESTAMP, TIMESTAMP_NTZ, BINARY and VOID. Non-null values are JSON strings;
+  BINARY uses hex, TIMESTAMP uses signed epoch microseconds, and TIMESTAMP_NTZ
+  uses local ISO date/time with at most six fractional digits. Native VARIANT
+  normalization (such as numeric type/decimal precision normalization) still
+  applies; readers export the actual native type tag. Java null means SQL NULL,
+  `{"type":"VOID","value":null}` means VARIANT null, and STRING `"null"` remains
+  a string. ARRAY envelopes have a JSON array of typed child nodes in `value`;
+  OBJECT envelopes have a JSON object mapping field names to typed child nodes.
+  For example, `{"type":"ARRAY","value":[{"type":"DATE","value":"2026-12-03"}]}`
+  retains its DATE child. Empty containers, heterogeneous arrays and arbitrary
+  valid Unicode field names are preserved. Object fields normalize to sorted
+  order; native VARIANT objects have no field-order contract. Unknown/duplicate
+  envelope fields, untagged/null child nodes and invalid/overflowing leaves fail
+  before binding or literal rendering (use a VOID node for a variant null child).
+  Trees default to depth 32 (root depth 0) and 1024 total nodes, including containers;
+  oversized/deeper values fail explicitly on read and before writing. The same
+  typed values can occur inside SQL ARRAY/MAP/STRUCT columns: each VARIANT leaf
+  is a typed envelope object, while JSON null at that position is SQL NULL.
+  For `ARRAY<VARIANT>`, `[null,{"type":"VOID","value":null},{"type":"DATE","value":"2026-12-03"}]`
+  preserves all three cases. SQL MAP keys on this path support STRING, TIME and
+  standard INTERVAL qualifiers. The configured Warehouse rejects MAP expressions
+  with VARIANT/GEOMETRY/GEOGRAPHY keys (including those types nested in a key)
+  with `INVALID_MAP_KEY_TYPE`. Empty-table CREATE accepts these declarations, so
+  metadata/XML/DDL recreation remains available; automatic data reads/writes fail
+  before execution with the native restriction explained. Tree
+  limits apply separately to each VARIANT value. A plain untyped
+  `to_json`/`parse_json` round trip is never used as an automatic fallback.
+  Optional per-column budgets can be applied after resolving its native type:
+
+  ```java
+  new DatabricksVariantLimits(40, 2048).applyTo(column);
+  ```
+
+  Import `com.sqlapp.data.db.dialect.databricks.util.DatabricksVariantLimits`.
+  The same settings govern client validation, JDBC read/write projections,
+  literals and INSERT/MERGE/INSERT_ROWS, including every nested VARIANT leaf.
+  Allowed depth is 1..64 and total nodes 1..16384; these implementation caps bound
+  recursive validation and server reconstruction work. Native engine size/depth
+  limits still apply, and increasing budgets can increase SQL execution cost.
+  Overrides are stored in column `specifics` as `databricks.variant.maxDepth`
+  and `databricks.variant.maxNodes`; omitted keys use their respective defaults.
+  Invalid settings fail explicitly, including for SQL NULL inputs. Overrides
+  survive model cloning and Schema XML, and do not change CREATE/ALTER DDL.
+  They are transport settings, not database properties: apply them again to a
+  fresh metadata model when reading values that exceed the default budgets.
 - TIME uses `DataType.TIME`, with fractional precision 0..6 in `Column.length`
   (default 6), and `LocalTime` or ISO local-time text for values. The resolved
   SQL Warehouse 2026.46+ profile supports model-based DDL, typed JDBC transport
@@ -110,7 +153,7 @@ prefer automatic connection resolution for a modern Warehouse.
   Reads use a STRING projection and writes bind exact text with an explicit
   TIME(p) cast. Values requiring truncation are rejected before binding or
   literal rendering; offsets and dates are rejected. Nested TIME transport in
-  ARRAY/STRUCT and STRING- or TIME-key MAP values is also supported: input time leaves
+  ARRAY/STRUCT and STRING-, TIME- or INTERVAL-key MAP values is also supported: input time leaves
   are checked against their declared precision and normalized to six fractional
   digits before JDBC binding or literal rendering. Exact decimal/integer values
   are preserved while normalizing JSON; duplicate fields and invalid shapes fail
@@ -135,7 +178,9 @@ prefer automatic connection resolution for a modern Warehouse.
   SQL projections call the same native constructors/exporters as scalar values.
   Reads normalize to little-endian NDR hex. Spatial headers and declared SRIDs
   are checked before binding/literal rendering, including inside nested values.
-  Persisted ANY, spatial MAP keys and arbitrary Java geometry objects are unsupported; malformed full binaries
+  Persisted ANY and arbitrary Java geometry objects are unsupported. Spatial MAP
+  key declarations retain metadata/DDL support, but data expressions are rejected
+  by Databricks; sqlapp reports `INVALID_MAP_KEY_TYPE` before data operations; malformed full binaries
   and unsupported SRID codes are additionally validated by Databricks.
 - SQL scalar and table functions use `statement`, typed arguments and modeled
   scalar/table returns. Parameter defaults/comments, result-column names/comments,
@@ -275,7 +320,8 @@ BulkUpsertPlan, including its buffering for custom duplicate selection.
   design/storage changes require reviewed native SQL.
 - Python/Java/Scala function metadata, procedures and grants/policies have no
   automatic recreation contract. Unsupported routine reads fail explicitly.
-  VARIANT supports schema recreation as described above, but no general value codec.
+  VARIANT supports schema recreation and bounded typed trees at top level or in SQL
+  complex types; trees exceeding the stated limits have no transfer contract.
 - New external/non-Delta/streaming tables require complete native DDL. Streaming
   definitions can be read on the 14.1 profile. Streaming creation, refresh and
   full-DDL recreation were live-tested on SQL Warehouse 2026.46 using a dedicated
@@ -309,7 +355,7 @@ their semantics rather than the number of factory classes.
 | Bulk SPI | Exact JDBC batch INSERT and owned-stage MERGE upsert | Live, including cleanup and failure paths; no multi-statement transaction guarantee |
 | Scalar values | Numeric/decimal, text, binary, DATE, timestamp/NTZ, TIME, 13 interval qualifiers | Live; excess precision is rejected rather than truncated |
 | Nested values | ARRAY/MAP/STRUCT native type expressions and exact supported JSON transport, including TIME, INTERVAL and fixed-SRID spatial leaves | Live; general VARIANT value transport is excluded |
-| VARIANT | Metadata, native type/XML and model-based DDL | Live top-level schema recreation; general value transport is rejected |
+| VARIANT | Metadata/XML/DDL and typed scalar/ARRAY/OBJECT envelopes, including SQL complex-type leaves | Live bounded tree and nested SQL transfer/recreation |
 | Spatial values | Fixed-SRID GEOMETRY EWKB and GEOGRAPHY WKB; metadata/XML/DDL and typed byte[] transport | Live scalar/nested ZM geometry and Z geography; spatial keys/ANY persistence are excluded |
 | Quoting and case | Backtick escaping, string escaping, qualified names, nested field case | Offline boundary tests and live recreation |
 | Utility SQL | Comments and ANALYZE | Live for table/column comments and statistics; other comment targets have SQL fixtures |
@@ -317,8 +363,8 @@ their semantics rather than the number of factory classes.
 
 Ordinary coverage does not imply support for all vendor objects. Remaining
 functional limits include non-SQL routines,
-procedures, grants/policies, general VARIANT value transport,
-and spatial/INTERVAL map keys. These limits do not block use of the supported
+procedures, grants/policies, VARIANT trees exceeding the stated limits, and
+VARIANT/spatial MAP data expressions (an engine restriction). These limits do not block use of the supported
 table/view/function and data-operation paths. Sequence/index/temporary-table
 generation and transformation extensions remain outside this completion scope.
 
@@ -370,6 +416,239 @@ Unsafe/native-access warnings from the driver; they did not prevent these checks
 - [SHOW CREATE TABLE](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-show-create-table)
 - [Data types](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-datatypes)
 
+### Native MAP key restriction verification (2026-12-03)
+
+The configured Warehouse rejects MAP expressions whose key type is or contains
+VARIANT, GEOMETRY or GEOGRAPHY with SQLSTATE 42K09 /
+DATATYPE_MISMATCH.INVALID_MAP_KEY_TYPE. An initial probe showed that the same
+Warehouse accepts these declarations in empty-table CREATE statements. Schema
+metadata/XML/model-only CREATE recreation must therefore remain supported even
+though automatic data operations are unsupported.
+
+The JSON codec now reports the native MAP-expression restriction before data
+read/write/binding rather than only listing supported JSON key types. This also
+covers forbidden types inside ARRAY/STRUCT keys and maps inside complex values.
+It does not reject legitimate VARIANT/spatial map values or fields whose names
+happen to match type keywords. No schema parser, metadata query, version resolver
+or DDL rejection was added.
+
+Final isolated `databricks-map-key-restrictions` verification passed **116 offline
+tests and four live scenarios**, with zero failures/errors/skips. The new live
+regression verifies native expression rejection for VARIANT, GEOMETRY(3857),
+GEOGRAPHY(4326), ARRAY<VARIANT> and STRUCT<g:GEOMETRY(3857)> keys, checking the
+specific SQLSTATE/error class. It creates all five empty tables, fetches their
+metadata as one requested table set, round-trips Schema XML, clears native
+CREATE definitions and successfully drops/recreates each table from its model.
+Automatic INSERT generation fails before execution with the native reason.
+Existing SQL-nested VARIANT, nested GEOMETRY and INTERVAL map-key transfer cases
+passed alongside it. All four final schemas logged successful cleanup; the
+initial probe schema also cleaned up.
+
+Commands ran focused `*DatabricksMapKeyRestrictionTest`, all module tests, and
+selected integration methods `preservesSchemaForEngineRejectedMapKeys`,
+`preservesSqlNestedVariantsAcrossBatchMergeAndRecreation`,
+`preservesNestedGeometryAcrossJsonBatchMergeAndRecreation`, and
+`preservesIntervalMapKeysAcrossBatchMergeAndRecreation`, plus `jar`/`javadoc`.
+Javadoc retains comment warnings and JDBC retains its existing Unsafe warning.
+The temporary init script was removed. Changes are confined to
+sqlapp-core-databricks; public APIs/configuration formats and supported metadata/
+DDL behavior remain intact. Existing database objects, dependencies and
+credentials were not changed. Older Runtime binaries, other external databases
+and remaining live cases were not rerun. The confirmed Warehouse restriction
+is not a promise about error codes in unverified server versions. VARIANT tree
+limits (depth 32 / 1024 nodes) and old Runtime live verification remain separate
+limitations.
+
+### SQL nested VARIANT verification (2026-12-03)
+
+SQL ARRAY/MAP/STRUCT columns now support VARIANT leaves using the same typed
+scalar/tree envelopes as top-level VARIANT. Each leaf is a JSON envelope object;
+a JSON null at that SQL position is SQL NULL, while a VOID envelope is a native
+VARIANT null. Object-valued envelopes remain ordinary typed objects rather than
+strings in public row values. Internal SQL read projections serialize envelopes
+to STRING leaves; a dedicated read normalization path decodes those strings.
+Public write validation rejects encoded envelope strings and untagged data, so
+ordinary string values cannot be implicitly interpreted as type instructions.
+
+The existing JSON bridge composes native VARIANT reconstruction with TIME,
+INTERVAL and spatial conversion hooks. STRING/TIME/INTERVAL MAP keys retain their
+existing semantics; VARIANT/spatial keys are rejected. VARIANT tree bounds remain
+32 depth (root 0) and 1024 nodes per individual VARIANT value. Existing public
+entry points, scalar formats and Schema/configuration formats are unchanged.
+No shared core or dependency changes were needed.
+
+Verification passed **113 offline tests and four live scenarios**, with zero
+failures/errors/skips. The four-scenario run covered
+`preservesSqlNestedVariantsAcrossBatchMergeAndRecreation`,
+`preservesTypedVariantTreesAcrossBatchMergeAndRecreation`,
+`preservesIntervalMapKeysAcrossBatchMergeAndRecreation`, and
+`preservesNestedGeometryAcrossJsonBatchMergeAndRecreation`. After separating
+read-only envelope-string decoding from public write validation, the complete
+113-test offline suite and the affected SQL nested VARIANT scenario passed
+again. The other three scenarios do not use that newly separated branch.
+
+The new live case covers ARRAY<VARIANT>, STRUCT/ARRAY/MAP nesting, SQL NULL versus
+VARIANT null in array elements/map values, DATE/BINARY and complex typed trees,
+TIME/INTERVAL keys, exact DECIMAL(38,12), field case, typed batch INSERT,
+INSERT_ROWS, prepared MERGE, UTC/Tokyo reads, Schema XML/model-only DDL recreation
+and literal reinsert. Independent native SQL checks confirm DATE leaf types and
+both null identities after recreation. All dedicated schemas from the initial,
+four-scenario and final focused runs logged successful cleanup.
+
+Commands ran focused `*DatabricksNestedVariantTest`/`*DatabricksVariantTest`, all
+module tests, the selected integration methods above, `jar` and `javadoc`, with
+isolated build/cache output `databricks-nested-variant`. All tasks passed; Javadoc
+retains comment warnings and JDBC retains its existing Unsafe warning. The
+temporary init script was removed. No existing database objects or credentials
+changed. The existing Runtime 15.3+/conservative Warehouse 2026.46+ VARIANT profile
+boundary remains in place, with modern TIME requirements where TIME is used.
+Live evidence is from the configured Warehouse; old Runtime binaries, other
+external databases and remaining live methods were not rerun.
+
+### Typed VARIANT tree verification (2026-12-03)
+
+Top-level VARIANT values now support typed ARRAY/OBJECT envelopes, including
+heterogeneous arrays with DATE/BINARY/datetime/decimal children. Scalar envelopes
+retain their existing format. Container `value` fields contain typed child nodes
+rather than an untyped JSON serialization of the original data. Object keys are
+data strings, not interpolated JSON paths, preserving case, quotes, backslashes,
+NUL and Unicode. Empty arrays/objects and variant null children remain distinct.
+
+Public ARRAY/MAP casts expose each native child VARIANT without discarding its
+type. A bounded higher-order walk enumerates nodes, then a child-first fold
+reconstructs typed envelopes on read or native VARIANT values on write. All work
+stays within one SQL expression per column; JDBC markers remain unique. No
+per-node SELECT, installed function, private binary codec or driver-specific
+VARIANT object is required. The existing Runtime 15.3+ profile boundary remains;
+newer VARIANT mutation functions are not required.
+
+Trees support root depth 0 through depth 32 and at most 1024 total nodes,
+including containers. Client validation rejects excessive depth/size before
+binding/literal generation; server read projections explicitly reject excessive
+source trees. No truncation/fallback is used. These fixed bounds limit SQL fold
+work; larger/deeper VARIANT values remain unsupported. SQL complex-type VARIANT
+leaves were added later (see the newer verification above). Untagged child values must be replaced with
+typed envelopes; use VOID for a variant null child.
+
+The isolated `databricks-variant-tree` verification passed **109 offline tests
+and four final live regressions**, with zero failures/errors/skips. An earlier
+live primitive probe verified ARRAY/MAP casts, DATE/BINARY child types, object
+reassembly and complex JSON-to-STRING bridge parsing. The new tree case covers
+heterogeneous arrays/objects, native leaf-type checks, exact DECIMAL(38,12), nulls,
+empty containers and unusual keys, typed batch INSERT, INSERT_ROWS, prepared
+MERGE, UTC/Tokyo reads, Schema XML/model-only DDL recreation and literal reinsert.
+Read-side depth/node limit errors are checked for the intended sqlapp messages.
+Existing scalar VARIANT, VARIANT metadata recreation and ordinary scalar/nested
+mutation scenarios passed alongside it. All four final schemas logged successful
+cleanup; the earlier isolated probe/tree-run schemas also cleaned up.
+
+Commands ran focused `*DatabricksVariantTreeTest`/`*DatabricksVariantScalarTest`,
+all module tests, selected integration methods
+`preservesTypedVariantTreesAcrossBatchMergeAndRecreation`,
+`preservesTypedScalarVariantsAcrossBatchMergeAndRecreation`,
+`recreatesVariantMetadataWithoutLossyJsonConversion`, and
+`transfersScalarAndNestedValuesAndExecutesMutations`, plus `jar`/`javadoc`.
+Javadoc retains comment warnings and JDBC retains its existing Unsafe warning.
+The temporary init script was removed. Only sqlapp-core-databricks changed; no
+shared model, public entry point, dependency, credential or existing database
+object changed. The typed container value format is additive. Old Runtime
+binaries, other external databases and remaining live methods were not rerun.
+
+### Typed scalar VARIANT verification (2026-12-03)
+
+Top-level VARIANT scalars now round-trip through typed JSON envelopes. DATE,
+TIMESTAMP, TIMESTAMP_NTZ and BINARY retain native types; SQL NULL, VARIANT null
+and the STRING value "null" remain distinct. TIMESTAMP payloads are epoch
+microsecond strings; NTZ values are local ISO text. Exact BIGINT/DECIMAL values,
+FLOAT/DOUBLE (including signed zero, NaN and infinities), boolean and strings
+use explicit native casts. Decimal SQL branches cover scales 0..38 and client
+checks reject rounding/overflow. Raw JSON objects/arrays and unknown envelope
+fields are rejected before binding. ARRAY/OBJECT values were excluded from that
+initial scalar run; see the newer bounded tree verification above. Nested SQL
+VARIANT columns still reject transfer generation.
+There is no plain-JSON fallback or internal-driver binary dependency.
+
+The isolated `databricks-variant-scalar` verification passed **105 offline tests
+and four live tests**, with zero failures/errors/skips. The new live case uses
+18 native scalar fixtures, including negative epoch microseconds, binary zero/
+non-ASCII bytes, 38-digit decimals, scale 38, FLOAT/DOUBLE special values and
+escaped Unicode/NUL strings. It verifies typed batch INSERT, prepared MERGE,
+INSERT_ROWS, UTC/Tokyo reads, native schema/value comparisons, Schema XML/model-only
+DDL recreation, reloading and literal reinsert. It also verifies explicit
+ARRAY/OBJECT failures. Existing VARIANT metadata recreation and its DATE-to-STRING
+plain-JSON loss demonstration, INTERVAL map keys, and ordinary scalar/nested
+mutations passed. All four schemas reported successful cleanup.
+
+Commands ran focused `*DatabricksVariantScalarTest`/`*DatabricksVariantTest`, all
+module tests, and selected integration methods
+`preservesTypedScalarVariantsAcrossBatchMergeAndRecreation`,
+`recreatesVariantMetadataWithoutLossyJsonConversion`,
+`preservesIntervalMapKeysAcrossBatchMergeAndRecreation`, and
+`transfersScalarAndNestedValuesAndExecutesMutations`, plus `jar`/`javadoc`.
+The final unit task was up to date after the preceding successful complete run.
+Javadoc retains comment warnings and JDBC retains its existing Unsafe warning.
+The temporary init script was removed.
+
+Changes are confined to sqlapp-core-databricks. Existing public entry points,
+Schema/configuration formats and dependencies remain intact; typed scalar JSON
+is an additional value format for previously unsupported VARIANT transfer. The
+new codec is package-private and composes the existing JSON/bulk conversion path.
+The Runtime 15.3+/conservative Warehouse 2026.46+ profile boundary remains in
+place. Live evidence is from the configured Warehouse; old Runtime binaries,
+other external databases and remaining live methods were not rerun. No existing
+database objects or credentials changed. ARRAY/OBJECT support was added later
+within the bounds above; nested SQL VARIANT transport was added later (see newer
+verification above). Spatial/VARIANT map keys and persisted spatial ANY remain limitations.
+
+Sources: [VARIANT cast rules](https://docs.databricks.com/aws/en/sql/language-manual/functions/cast),
+[schema_of_variant](https://docs.databricks.com/aws/en/sql/language-manual/functions/schema_of_variant),
+[VARIANT and JSON differences](https://docs.databricks.com/aws/en/semi-structured/variant-json-diff).
+
+### INTERVAL map key verification (2026-12-03)
+
+All 13 standard INTERVAL qualifiers now support MAP keys, including maps nested
+inside ARRAY/STRUCT and other MAP values. Keys normalize through the existing
+exact interval codec to MONTH or DAY TO SECOND SQL literal strings. Semantic
+duplicates are rejected before JDBC binding/literal rendering, including null
+map values (for example MONTH keys 12 and P1Y). Overflow, precision loss and
+incompatible nonzero interval families fail explicitly.
+
+The JSON bridge uses STRING keys and restores the declared interval qualifier
+with transform_keys and the existing wide-family CAST. Negative one-microsecond
+keys retain their sign. Reads cast native keys to text and normalize them back
+to the same representation. Existing INSERT SELECT/INSERT_ROWS projections keep
+higher-order conversions outside inline VALUES and retain one bind expression
+per source column.
+
+The final isolated `databricks-interval-map-key` run passed **101 offline tests
+and four live tests**, with zero failures/errors/skips. The new live case covers
+all 13 qualifiers, maximum int32 months/int64 microseconds, negative one-microsecond
+keys, zero/null-valued entries, nested maps in ARRAY/STRUCT, field case, exact
+DECIMAL(38,12), TIME values, typed batch INSERT, INSERT_ROWS, prepared MERGE,
+UTC/Tokyo reads, Schema XML/model-only DDL recreation and literal reinsert.
+An independent key lookup confirms the negative key after recreation. Existing
+nested TIME, INTERVAL values and GEOMETRY scenarios passed together. All four
+schemas reported successful cleanup.
+
+Commands ran focused `*DatabricksIntervalMapKeyTest`/`*DatabricksNestedIntervalTest`,
+all module tests, selected integration methods
+`preservesIntervalMapKeysAcrossBatchMergeAndRecreation`,
+`preservesNestedIntervalsAcrossBatchMergeAndRecreation`,
+`preservesNestedTimesThroughJsonBatchMergeAndRecreation`, and
+`preservesNestedGeometryAcrossJsonBatchMergeAndRecreation`, plus `jar`/`javadoc`.
+Javadoc retains comment warnings and JDBC retains its existing Unsafe warning.
+The temporary init script was removed. Changes are confined to
+sqlapp-core-databricks; no shared model, dependencies, credentials or existing
+database objects changed.
+
+Existing high-level APIs and configuration formats are unchanged;
+requiresMapKeyConversion now also identifies newly supported INTERVAL keys.
+The Runtime 10.4 baseline profile retains offline SQL-generation coverage;
+live evidence is from the configured SQL Warehouse, with existing modern TIME
+requirements for TIME values/keys. Old Runtime binaries, other external databases
+and remaining live methods were not rerun. Spatial MAP keys, persisted ANY and
+general VARIANT value transport remain limitations.
+
 ### Nested spatial verification (2026-12-03)
 
 Native ARRAY/STRUCT/MAP value expressions now support fixed-SRID GEOMETRY and
@@ -410,16 +689,16 @@ requirement and the GEOGRAPHY preview status. Existing public entry points,
 Schema model/configuration formats and dependencies remain intact. No existing
 database objects or credentials were modified. Old Runtime binaries, Classic
 warehouses, other external databases and remaining live methods were not rerun.
-Spatial/INTERVAL map keys, persisted ANY and general VARIANT value transport
-remain limitations.
+INTERVAL map keys were added later (see the newer verification above). Spatial
+map keys, persisted ANY and general VARIANT value transport remain limitations.
 
 ### Nested INTERVAL verification (2026-12-03)
 
 All 13 standard INTERVAL qualifiers now support ARRAY/STRUCT/MAP value transport.
 Client normalization uses the existing StandardIntervalCodec and Databricks
 physical bounds before JDBC binding or literal rendering. JSON retains exact
-integer/decimal values, field case and nested nulls. INTERVAL map keys remain
-unsupported; STRING and supported TIME keys can contain interval values.
+integer/decimal values, field case and nested nulls. That run excluded INTERVAL
+map keys; see the newer verification above for their added support.
 
 The first live attempt found that direct from_json parsing of INTERVAL SECOND
 turns -0.000001 positive. The final bridge uses STRING parser leaves and a
@@ -454,7 +733,8 @@ entry points and map-key helper methods remain available. The baseline Runtime
 10.4 SQL profile is retained; live evidence is from the configured SQL Warehouse.
 TIME keys still require the existing modern TIME profile. Old Runtime binaries,
 other external databases and remaining live methods were not rerun. Nested spatial values were added later (see newer verification above). General
-VARIANT value transport and spatial/INTERVAL map keys remain limitations.
+VARIANT value transport and spatial map keys remain limitations. INTERVAL map
+keys were added later (see the newer verification above).
 
 ### TIME-key MAP verification (2026-12-02)
 
@@ -828,8 +1108,11 @@ Reads normalize to whole-MONTH or DAY-TO-SECOND SQL literal strings. For example
 The JSON parser uses STRING leaves, followed by a wide-family CAST and an exact
 resize to the declared qualifier. This preserves negative sub-second values.
 Nested nulls, field case and exact large decimals remain intact. MAP keys in
-these temporal JSON structures must be STRING or supported TIME types; INTERVAL
-keys are rejected. Direct array dimensions and interval declarations with
+these temporal JSON structures can be STRING, supported TIME or any of the 13
+standard INTERVAL qualifiers. INTERVAL keys use the same wide-family JSON text
+as values. Equivalent spellings (for example 12 months and P1Y for a MONTH key)
+are rejected as duplicate keys before binding/literal rendering, even when the
+first value is null. Precision loss, overflow and mixed-family conversions fail. Direct array dimensions and interval declarations with
 precision syntax are rejected. Cross-dialect column adaptation clears unsupported
 precision declarations while preserving per-value checks.
 
@@ -838,3 +1121,23 @@ interval persistence was verified on SQL Warehouse 2026.46; old Runtime Delta
 writers have not been run. This is not a cross-version Delta protocol guarantee.
 
 - [INTERVAL type](https://docs.databricks.com/aws/en/sql/language-manual/data-types/interval-type)
+
+### Configurable VARIANT transfer budgets (2026-12-03)
+
+`DatabricksVariantLimits` adds optional column-specific budgets without changing
+existing defaults, database version resolution or native DDL. Client validation,
+read/write SQL and nested VARIANT leaves share the resolved immutable limits.
+Overrides persist through Schema XML and cloning; changing only these settings
+produces no ALTER statements. Fresh database metadata needs the desired transport
+settings applied separately, since they are not database properties.
+
+Isolated `databricks-variant-limits` verification passed **121 offline tests and
+three live scenarios**, with no failures, errors or skips. The new live scenario
+round-trips depth-33 trees and 1025-node arrays through prepared write/read
+projections for both VARIANT and ARRAY<VARIANT>, using limits of 40/2048. A tighter
+node limit fails explicitly on native reads. Existing typed-tree and SQL-nested
+VARIANT batch/MERGE/recreation scenarios also passed with default limits.
+All three disposable schemas were removed. The module JAR and Javadoc tasks
+completed; existing missing-comment warnings and the JDBC driver's Unsafe warning
+remain. No old Runtime, native maximum-size guarantee or performance benchmark
+is claimed; native engine restrictions still apply when budgets are increased.

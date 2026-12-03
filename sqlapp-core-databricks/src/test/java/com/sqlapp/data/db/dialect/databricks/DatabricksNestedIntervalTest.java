@@ -53,8 +53,8 @@ class DatabricksNestedIntervalTest {
 			assertThrows(IllegalArgumentException.class, () -> DatabricksJsonHandler.prepareValue(bad, seconds));
 		assertThrows(IllegalArgumentException.class, () -> DatabricksJsonHandler.prepareValue("{\"a\":null,\"a\":null}",
 				column("MAP<STRING,INTERVAL DAY>")));
-		assertThrows(UnsupportedOperationException.class,
-				() -> new DatabricksJsonHandler().readExpression("v", column("MAP<INTERVAL DAY,STRING>")));
+		assertTrue(new DatabricksJsonHandler().readExpression("v", column("MAP<INTERVAL DAY,STRING>"))
+				.contains("transform_keys"));
 	}
 
 	@Test

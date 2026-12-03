@@ -33,8 +33,15 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 
 	@Override
 	public Object getObject(ResultSet rs, int index, Column column) throws SQLException {
+		var limits = DatabricksVariantLimits.from(column);
 		String value = rs.getString(index);
+		if (scalarVariant(column))
+			return DatabricksVariantScalar.prepare(value, limits);
 		var type = DatabricksTypes.structure(column.getDataTypeName());
+		if (value != null && DatabricksTypes.containsVariant(type)) {
+			validate(column);
+			return DatabricksNestedTime.prepareRead(value, type, limits);
+		}
 		return DatabricksNestedTime.requiresConversion(type) ? prepareValue(value, column) : value;
 	}
 
@@ -50,32 +57,38 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 
 	@Override
 	public String readExpression(String expression, Column c) {
+		var limits = DatabricksVariantLimits.from(c);
+		if (scalarVariant(c))
+			return DatabricksVariantScalar.read(expression, limits);
 		validate(c);
 		return "to_json("
-				+ DatabricksNestedTime.convert(expression, DatabricksTypes.structure(c.getDataTypeName()), true) + ", "
-				+ options(c) + ")";
+				+ DatabricksNestedTime.convert(expression, DatabricksTypes.structure(c.getDataTypeName()), true, limits)
+				+ ", " + options(c) + ")";
 	}
 
 	@Override
 	public String writeExpression(String expression, Column c) {
+		var limits = DatabricksVariantLimits.from(c);
+		if (scalarVariant(c))
+			return DatabricksVariantScalar.write(expression, limits);
 		validate(c);
 		var type = DatabricksTypes.structure(c.getDataTypeName());
 		String schema = DatabricksNestedTime.requiresConversion(type)
 				? DatabricksTypes.render(DatabricksNestedTime.jsonType(type))
 				: c.getDataTypeName();
-		return DatabricksNestedTime
-				.convert("from_json(" + expression + ", " + literal(schema) + ", " + options(c) + ")", type, false);
+		return DatabricksNestedTime.convert(
+				"from_json(" + expression + ", " + literal(schema) + ", " + options(c) + ")", type, false, limits);
 	}
 
 	/** Whether JSON transport requires higher-order map key conversion. */
 	public static boolean requiresMapKeyConversion(Column column) {
 		return DatabricksTypes.json(column.getDataTypeName())
-				&& DatabricksNestedTime.hasTimeKey(DatabricksTypes.structure(column.getDataTypeName()));
+				&& DatabricksNestedTime.hasConvertedMapKey(DatabricksTypes.structure(column.getDataTypeName()));
 	}
 
 	/** Whether the JSON bridge requires native key or leaf conversion. */
 	public static boolean requiresJsonConversion(Column column) {
-		return DatabricksTypes.json(column.getDataTypeName())
+		return scalarVariant(column) || DatabricksTypes.json(column.getDataTypeName())
 				&& DatabricksNestedTime.requiresConversion(DatabricksTypes.structure(column.getDataTypeName()));
 	}
 
@@ -83,6 +96,8 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 	 * JSON parser schema, with converted keys and leaves represented as strings.
 	 */
 	public static String jsonSchema(Column column) {
+		if (scalarVariant(column))
+			return DatabricksVariantScalar.SCHEMA;
 		return DatabricksTypes
 				.render(DatabricksNestedTime.jsonType(DatabricksTypes.structure(column.getDataTypeName())));
 	}
@@ -93,12 +108,16 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 	}
 
 	/**
-	 * Restores native TIME keys and exact INTERVAL/spatial leaves from the JSON
+	 * Restores native temporal keys and exact INTERVAL/spatial leaves from the JSON
 	 * bridge.
 	 */
 	public static String restoreJsonTypes(String expression, Column column) {
+		var limits = DatabricksVariantLimits.from(column);
+		if (scalarVariant(column))
+			return DatabricksVariantScalar.restore(expression, limits);
 		validate(column);
-		return DatabricksNestedTime.convert(expression, DatabricksTypes.structure(column.getDataTypeName()), false);
+		return DatabricksNestedTime.convert(expression, DatabricksTypes.structure(column.getDataTypeName()), false,
+				limits);
 	}
 
 	private static String options(Column c) {
@@ -108,6 +127,9 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 	}
 
 	public static String prepareValue(Object value, Column column) {
+		var limits = DatabricksVariantLimits.from(column);
+		if (scalarVariant(column))
+			return DatabricksVariantScalar.prepare(value, limits);
 		validate(column);
 		if (value == null)
 			return null;
@@ -115,7 +137,7 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 			throw new IllegalArgumentException("Databricks nested values require canonical JSON text");
 		var type = DatabricksTypes.structure(column.getDataTypeName());
 		return DatabricksTypes.containsTime(type) || DatabricksNestedTime.requiresConversion(type)
-				? DatabricksNestedTime.prepare(text, type)
+				? DatabricksNestedTime.prepare(text, type, limits)
 				: text;
 	}
 
@@ -130,11 +152,12 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 
 	private static void validate(Column c) {
 		DatabricksTypes.validate(c.getDataTypeName());
-		if (DatabricksTypes.containsVariant(DatabricksTypes.structure(c.getDataTypeName())))
-			throw new UnsupportedOperationException(
-					"Databricks VARIANT supports metadata and DDL only; JSON transport cannot preserve all internal value types");
 		if (!DatabricksTypes.json(c.getDataTypeName()))
 			throw new IllegalArgumentException("No JSON codec for " + c.getDataTypeName());
 		DatabricksNestedTime.validateSchema(DatabricksTypes.structure(c.getDataTypeName()));
+	}
+
+	private static boolean scalarVariant(Column column) {
+		return "VARIANT".equalsIgnoreCase(column.getDataTypeName() == null ? null : column.getDataTypeName().strip());
 	}
 }
