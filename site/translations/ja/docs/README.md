@@ -58,7 +58,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 - [Oracle移行アセスメント](gradle-plugin/oracle-migration-assessment.md)：オフライン事前確認、ソース検証、移行先のレビュー。
 - [トラブルシューティング](gradle-plugin/troubleshooting.md)：タスク検索、クラスパス、Dialect、DataSource、パス、出力。
 
-関連する[`sqlapp-gradle-example`](../examples/gradle/README.md)には実行可能なGroovy DSL設定があります。
+関連する[`sqlapp-gradle-example`](../examples/gradle/README.md)には実行可能なKotlin DSL設定があります。
 [サンプル対応表](gradle-plugin/example-project.md)でタスク・ファイルとガイドの関係を確認できます。
 
 ## Javaライブラリ {#java-libraries}

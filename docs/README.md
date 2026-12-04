@@ -78,7 +78,7 @@ for `com.sqlapp.db`. The focused guides are:
 
 The companion
 [`sqlapp-gradle-example`](../examples/gradle/README.md)
-contains runnable Groovy DSL configurations. The
+contains runnable Kotlin DSL configurations. The
 [example map](gradle-plugin/example-project.md) connects its tasks and files to
 the relevant guides.
 

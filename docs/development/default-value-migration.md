@@ -574,6 +574,35 @@ Still open: DATEDIFF, the difference of two dates/times, CAST/CONVERT to other
 types, CASE, and date arithmetic whose current date is stored in a date/time
 column (DEFAULT_DATE_IN_DATETIME applies to the term).
 
+CHECK conditions (2026-12-04): CREATE_MISSING between products copied CHECK
+conditions verbatim, so SQL Server → PostgreSQL/MySQL (`len()`) and PostgreSQL →
+SQL Server (`= ANY (ARRAY[...])`, `~~`, `::bpchar`) failed at CREATE TABLE
+without a review finding.
+
+- `DefaultExpressionRewriter.rewriteCondition` adds a condition grammar on top
+  of the expression grammar: OR, AND, NOT, comparisons (`= <> != < > <= >=`),
+  IS [NOT] NULL, [NOT] IN, [NOT] BETWEEN, [NOT] LIKE [ESCAPE], PostgreSQL `~~`
+  / `!~~`, `= ANY` / `<> ALL (ARRAY[...])` (the array is one bracketed token,
+  re-tokenized). Parentheses parse a condition. Column names resolve against
+  the target columns and are written with `Dialect.quote`; their kind comes
+  from the data type. Literals use a VARCHAR column. A boolean column compared
+  with 0/1 or TRUE/FALSE gets `booleanLiteral`, and a bare boolean column in
+  AND/OR becomes `column = TRUE`.
+- Notes: text comparison collation (once per condition), LIKE `[...]`
+  (`likeCharacterClasses()`, SQL Server), plus the expression notes.
+- `CheckConditionMigration.convert` (same product: unchanged) and
+  `equivalent` (comparable form: IN as sorted OR equalities, BETWEEN as two
+  comparisons, OR terms sorted, then parentheses, spacing and case dropped).
+- Transfer: `TransferCheckConversions.apply` after the DEFAULT conversion, on the
+  remapped tables (table constraints and column checks). Unresolved → removed
+  from the DDL and `[SCHEMA_CHECK_UNRESOLVED]`; differences →
+  `[SCHEMA_CHECK_CONVERTED]`; both through the compatibility policy.
+  APPLY_DIFFERENCES between products calls `keepEquivalentChecks` so a
+  re-review plans no CHECK change.
+- Verified on real databases: SQL Server → PostgreSQL and MySQL 8.4 (converted
+  constraints reject violating rows), PostgreSQL → SQL Server, and a second
+  APPLY_DIFFERENCES review with no CHECK statements.
+
 Not yet implemented: expressions in other objects such as triggers, and a
 REQUIRES_DEFAULT impact for paths that omit columns (none exist in transfer
 today).

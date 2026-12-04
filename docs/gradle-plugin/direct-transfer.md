@@ -390,6 +390,43 @@ In the GUI, a **Sequences** tab shows the same list and, after execution, how
 each sequence was synchronized; see the
 [GUI guide](../../sqlapp-swing/README.md#review-converted-column-defaults).
 
+### CHECK constraints between products
+
+When the target is another product, the condition of each CHECK constraint
+(table-level or column-level) is converted part by part, like a compound
+DEFAULT: column references (written with the target's quoting), comparisons,
+`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS [NOT] NULL`, and the
+literals, operators and functions listed for DEFAULTs. The forms products store
+are read: SQL Server brackets, MySQL backticks and `_utf8mb4'…'`, PostgreSQL
+`= ANY (ARRAY[...])` for `IN`, `<> ALL (ARRAY[...])` for `NOT IN`, `~~` for
+`LIKE` and `::text` casts. A SQL Server `bit` compared with `0`/`1` becomes a
+boolean literal on a target with a boolean column. `defaultConversion.functions`
+mappings also rename calls in CHECK conditions.
+
+For example, SQL Server `len(code) = 3` becomes `LENGTH(code) = (3)` on
+PostgreSQL and `CHAR_LENGTH(code) = (3)` on MySQL, and PostgreSQL
+`status = ANY (ARRAY['A'::bpchar, 'B'::bpchar])` becomes `status IN ('A', 'B')`
+on SQL Server.
+
+- A converted condition with a difference in behavior is reported as
+  `[SCHEMA_CHECK_CONVERTED]`: text comparisons follow the target's collation
+  (SQL Server's usual case-insensitive collations accept `'a'` for `'A'`;
+  PostgreSQL does not), `LEN` ignores trailing spaces, `[...]` is a LIKE
+  character class only in SQL Server, and the function differences of DEFAULTs.
+- A condition with a part that has no translation (for example `isnumeric()`,
+  `~~*`, a function without a mapping) is **not created** on the target and is
+  reported as `[SCHEMA_CHECK_UNRESOLVED]` with the part. Copied rows are then
+  not checked against it; create an equivalent constraint before cutover. Under
+  the `ERROR` compatibility policy both findings stop the review.
+- With `APPLY_DIFFERENCES`, an existing CHECK constraint of the same name that
+  says the same as the converted one is kept as it is, even when the target
+  stores it in another form (SQL Server writes `IN` as equalities joined by
+  `OR`). The comparison ignores parentheses, spacing, case, casts to text and
+  the order of `OR` terms.
+
+The GUI's Warnings tab groups them as **Target / Converted checks** and
+**Target / Check constraints**.
+
 ### Keys, indexes and index types between products
 
 Primary keys and unique constraints are created inside CREATE TABLE. Indexes that
@@ -532,7 +569,9 @@ and do **not** infer an ALTER RENAME. Existing destructive-change guards still
 apply. SQL expressions are not transformed; types and values change only through
 optional [column types and conversions](#column-types-and-value-conversions). When names change,
 `[SCHEMA_MAPPING_EXPRESSIONS]` warns that checks, defaults, generated expressions
-and predicates remain verbatim; inspect the generated SQL. `ERROR` policy rejects
+and predicates keep the source column names (conversion between products
+resolves CHECK columns by the target names, so a renamed column leaves its
+CHECK unresolved); inspect the generated SQL. `ERROR` policy rejects
 this warning, while `WARN` permits trying the DDL and refining the configuration.
 
 Review artifacts retain the mapping bytes as `transfer-mapping.yaml`. Both the

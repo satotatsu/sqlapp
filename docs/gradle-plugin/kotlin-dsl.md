@@ -1,7 +1,7 @@
 # Gradle plugin with Kotlin DSL
 
-The main Gradle plugin guides use Groovy DSL because the companion example
-project uses `build.gradle`. This page shows the equivalent Kotlin DSL syntax
+The standalone [example project](../../examples/gradle/README.md) uses Kotlin DSL
+in `build.gradle.kts`. Other guides retain Groovy examples. This page shows Kotlin DSL syntax
 for common Schema XML, HTML and Access migration verification workflows.
 
 sqlapp task properties use Gradle's lazy `Property`, `ListProperty`,
@@ -284,6 +284,36 @@ Before copying this example, check the task's inputs and file effects in
 [task reference](task-reference.md). Conversion tasks can be configured to
 remove their original input files; leave that option disabled unless deletion
 is intended.
+
+## Table options with fixed values or rules
+
+Builds containing the new TableOptions convenience methods support the following
+syntax in both Kotlin and Groovy. Use a matching sqlapp plugin/core build; older
+published versions still require the existing setters. Existing setters,
+getters and Groovy property assignments remain supported.
+
+```kotlin
+tableOptions {
+    commitPerTable(true)
+    dmlBatchSize(500)
+    optimisticLockColumn("version_no")
+}
+```
+
+For per-table or per-column rules, supply lambdas without naming the function
+interfaces:
+
+```kotlin
+tableOptions {
+    commitPerTable { table -> table.name != "LARGE_TABLE" }
+    dmlBatchSize { table -> if (table.name == "LARGE_TABLE") 100 else 500 }
+    optimisticLockColumn { column -> column.name == "version_no" }
+}
+```
+
+These methods delegate to the existing setters. A fixed column name retains
+case-insensitive matching; a predicate controls its own matching rules. The
+default policies and execution semantics do not change.
 
 ## Groovy-to-Kotlin property mapping
 

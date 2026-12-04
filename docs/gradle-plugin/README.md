@@ -6,7 +6,7 @@ task names, types, inputs, outputs, and database effects. Runnable project
 configurations are maintained in
 [`sqlapp-gradle-example`](../../examples/gradle/README.md).
 The examples in this guide have also been checked against that project's
-`build.gradle` and `gradle.properties` layout.
+`build.gradle.kts` and `gradle.properties` layout.
 
 ## Documentation map
 

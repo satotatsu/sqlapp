@@ -6,7 +6,7 @@
 
 プラグインは、タスク ガイドにリストされている名前を登録します。他のパブリック タスク クラスは、プロジェクト固有の名前で登録できます。以下のすべてのタスク タイプは `com.sqlapp.gradle.plugins` にあります。プラグインを適用すると、それらのクラスが Groovy ビルド スクリプトで使用できるようになります。
 
-コンパニオンの例では、`exportData`、`importData`、`toExcel`、`toJson`、`toYaml`、`toToml`、`toCsv`、`generateDataConfig`、`generateData`、およびいくつかのクエリ タスクを登録します。ソースの場所と対応するドキュメントについては、[プロジェクトマップの例](example-project.md) を参照してください。
+コンパニオンの例では、`exportData`、`importData`、`toExcel`、`toJson`、`toYaml`、`toCsv`、`generateDataConfig`、`generateData`、およびいくつかのクエリ タスクを登録します。ソースの場所と対応するドキュメントについては、[プロジェクトマップの例](example-project.md) を参照してください。
 
 Excel 生成テンプレート、柔軟な値ルール、大規模なテスト データセットの JDBC バッチ ロードについては、[テストデータ生成ガイド](../data/test-data-generation.md) を参照してください。
 

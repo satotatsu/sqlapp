@@ -5,7 +5,7 @@
 The in-repository
 [`sqlapp-gradle-example`](../../examples/gradle/README.md)
 is the runnable configuration for this plugin. Its
-[`build.gradle`](../../examples/gradle/build.gradle)
+[`build.gradle.kts`](../../examples/gradle/build.gradle.kts)
 contains both the tasks registered by `com.sqlapp.db` and custom task-type
 registrations. Use it as a working catalog; copy only the blocks needed by
 your project. The project lives in `examples/gradle/` and remains an independent build.

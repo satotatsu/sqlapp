@@ -2,6 +2,7 @@
 
 Java 25 と Gradle 9.8.1 を使う独立したビルドです。本体のサブプロジェクトには
 含まれず、このディレクトリだけコピーして利用できます。
+`build.gradle.kts` と `settings.gradle.kts` でKotlin DSLを使用します。
 旧 `sqlapp-gradle-example` から必要な入力ファイルを取り込みました。
 ローカル設定・DB・生成物・エクスポート済みデータは含みません。
 
@@ -43,5 +44,32 @@ DBに接続せずに確認するには、次を実行してください。
 ./gradlew --init-script gradle/verify-example.init.gradle copyLib deploy verifyExample
 ```
 
+## コード整形
+
+このディレクトリから次を実行します。
+
+```shell
+./gradlew spotlessApply
+./gradlew spotlessCheck
+```
+
+Spotless 8.12.0とktfmt 0.64を固定し、Kotlin言語スタイル・UTF-8・LF改行で整形します。
+対象は `build.gradle.kts` と `settings.gradle.kts` のみです。Java、Groovy、生成物、
+本体のビルドは対象に含みません。`check` と `build` は整形チェックも実行し、
+CIでは `spotlessCheck` を明示的に実行します。チェックは差分を報告し、
+`spotlessApply` で修正できます。初回実行時は整形ツールの依存を取得します。
+
 詳細は [英語README](README.md) と
 [タスクガイド](../../docs/gradle-plugin/README.md) を参照してください。
+
+新しいTableOptionsメソッドを含むプラグインとcoreを組み合わせる場合、既存の
+`importData` ブロックのテーブルオプションは次のようにも書けます。以前の公開版では
+このサンプルと同様に既存setterを使用してください。
+
+```kotlin
+tableOptions {
+    commitPerTable(true)
+    dmlBatchSize(500)
+    optimisticLockColumn { column -> column.name == "lock_version" || column.name == "version_no" }
+}
+```

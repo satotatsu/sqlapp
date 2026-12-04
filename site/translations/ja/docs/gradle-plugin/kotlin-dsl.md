@@ -1,6 +1,6 @@
 # Kotlin を使用した Gradle プラグイン DSL {#gradle-plugin-with-kotlin-dsl}
 
-コンパニオンのサンプル プロジェクトが `build.gradle` を使用しているため、メインの Gradle プラグイン ガイドは Groovy DSL を使用します。このページでは、一般的な Schema、XML、HTML、および Access 移行検証ワークフローの同等の Kotlin DSL 構文を示します。
+独立した[サンプルプロジェクト](../../examples/gradle/README.md)は `build.gradle.kts` でKotlin DSLを使用します。他のガイドではGroovyの例を維持します。このページでは、一般的な Schema、XML、HTML、および Access 移行検証ワークフローのKotlin DSL構文を示します。
 
 sqlapp タスク プロパティは、Gradle の遅延 `Property`、`ListProperty`、`DirectoryProperty`、および `RegularFileProperty` API を使用します。 `build.gradle.kts` では、Groovy 割り当ての代わりに `set`、`add`、または `addAll` で設定します。
 
@@ -244,6 +244,35 @@ tasks.register<ConvertDataTask>("convertReferenceData") {
 ```
 
 この例をコピーする前に、[カスタムタスクとバージョン管理された移行](custom-tasks-and-migrations.md) および [タスクリファレンス](task-reference.md) でタスクの入力とファイル効果を確認してください。変換タスクは、元の入力ファイルを削除するように構成できます。削除を目的としない限り、このオプションは無効のままにしてください。
+
+## 固定値または条件によるテーブルオプション {#table-options-with-fixed-values-or-rules}
+
+新しいTableOptionsの簡易メソッドを含むビルドでは、KotlinとGroovyの両方で次の
+構文を利用できます。対応するsqlappプラグインとcoreのビルドを組み合わせてください。
+以前の公開版では既存setterを使用します。既存setter、getter、Groovyの
+プロパティ代入も引き続き利用できます。
+
+```kotlin
+tableOptions {
+    commitPerTable(true)
+    dmlBatchSize(500)
+    optimisticLockColumn("version_no")
+}
+```
+
+テーブルやカラムごとの条件は、関数型インターフェースを明示せずラムダで指定できます。
+
+```kotlin
+tableOptions {
+    commitPerTable { table -> table.name != "LARGE_TABLE" }
+    dmlBatchSize { table -> if (table.name == "LARGE_TABLE") 100 else 500 }
+    optimisticLockColumn { column -> column.name == "version_no" }
+}
+```
+
+これらのメソッドは既存setterへ委譲します。固定のカラム名は引き続き大文字小文字を
+区別せず比較し、述語を指定した場合はその条件に従います。既定のポリシーと
+実行時の動作は変わりません。
 
 ## Groovy から Kotlin へのプロパティ マッピング {#groovy-to-kotlin-property-mapping}
 

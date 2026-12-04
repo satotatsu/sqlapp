@@ -1,6 +1,7 @@
 # sqlapp Gradle example
 
 This standalone Java 25 / Gradle 9.8.1 build is the official Gradle example,
+using Kotlin DSL in `build.gradle.kts` and `settings.gradle.kts`,
 imported from `satotatsu/sqlapp-gradle-example`. It is intentionally absent from
 the parent build's `settings.gradle`. Copy this directory to use it independently.
 The former checkout is preserved; local settings, databases, generated output,
@@ -50,7 +51,35 @@ This opt-in adds `mavenLocal()` ahead of remote repositories for both plugin and
 dialect resolution. Use the version you published. The default uses published
 artifacts and has no dependency on a parent checkout.
 
+## Formatting
+
+From this directory, use:
+
+```shell
+./gradlew spotlessApply
+./gradlew spotlessCheck
+```
+
+Spotless 8.12.0 runs ktfmt 0.64 with Kotlin language style, UTF-8 and LF line
+endings. Only `build.gradle.kts` and `settings.gradle.kts` are formatted. Java,
+Groovy, generated files and the parent build are outside this target.
+`check` (and therefore `build`) runs the formatting check, and CI also runs
+`spotlessCheck` explicitly. Checks report differences; use `spotlessApply` to fix
+them. The formatter dependencies are downloaded on first use.
+
 ## Guides
+
+With a matching plugin/core build containing the new TableOptions methods, the
+existing `importData` block can also express its table options as follows (older
+published builds continue to use the existing setters, as this sample does):
+
+```kotlin
+tableOptions {
+    commitPerTable(true)
+    dmlBatchSize(500)
+    optimisticLockColumn { column -> column.name == "lock_version" || column.name == "version_no" }
+}
+```
 
 `generateData` reads only `xlsx` generator configurations by default. Conversion
 tasks retain the originals; to use converted YAML, run

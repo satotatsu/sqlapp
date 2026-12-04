@@ -2,7 +2,7 @@
 
 [タスクガイド](README.md) · [はじめに](getting-started.md)
 
-本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle`](../../examples/gradle/build.gradle) には、`com.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
+本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle.kts`](../../examples/gradle/build.gradle.kts) には、`com.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
 
 ## プロジェクト構成 {#project-configuration}
 
