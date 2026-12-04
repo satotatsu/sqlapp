@@ -51,6 +51,12 @@ public class Postgres100TableReader extends Postgres93TableReader {
 			"\\s*FOR\\s+VALUES\\s+FROM\\s*\\((?<lowValue>.*?)\\)\\s+TO\\s*\\((?<highValue>.*?)\\)\\s*",
 			Pattern.CASE_INSENSITIVE);
 
+	/**
+	 * Specific key for a partition bound that is not stored in the low and high
+	 * values, such as {@code DEFAULT} or a HASH bound.
+	 */
+	public static final String PARTITION_BOUND_SPECIFIC = "postgres.partitionBound";
+
 	private static final Pattern PARTITION_COLUMN_DEF = Pattern.compile("\\s*[^(]+\\((?<column>.*)\\)\\s*",
 			Pattern.CASE_INSENSITIVE);
 
@@ -86,19 +92,35 @@ public class Postgres100TableReader extends Postgres93TableReader {
 		if (partitionExpression != null) {
 			Table parentTable = new Table(getString(rs, "parent_table_name"));
 			parentTable.setSchemaName(getString(rs, "parent_schema_name"));
-			Matcher matcher = RANGE_PARTITION_DEF.matcher(partitionExpression);
-			if (matcher.matches()) {
-				String lowValue = matcher.group("lowValue");
-				String highValue = matcher.group("highValue");
-				table.setPartitionParent(parentTable, lowValue, highValue);
-			} else {
-				matcher = LIST_PARTITION_DEF.matcher(partitionExpression);
-				matcher.matches();
-				String value = matcher.group("highValue");
-				table.setPartitionParent(parentTable, null, value);
-			}
+			setPartitionBound(table, parentTable, partitionExpression);
 		}
 		return table;
+	}
+
+	/**
+	 * Sets the partition parent and bound of a partition read from
+	 * {@code pg_get_expr(relpartbound)}.
+	 * <p>
+	 * RANGE and LIST bounds are stored in the low and high values. Other bounds,
+	 * such as {@code DEFAULT} and HASH {@code FOR VALUES WITH (...)} (both
+	 * PostgreSQL 11 or later), keep the parent link with no low or high value, and
+	 * the original bound expression is kept in the
+	 * {@value #PARTITION_BOUND_SPECIFIC} specific.
+	 * </p>
+	 */
+	protected void setPartitionBound(Table table, Table parentTable, String partitionExpression) {
+		Matcher matcher = RANGE_PARTITION_DEF.matcher(partitionExpression);
+		if (matcher.matches()) {
+			table.setPartitionParent(parentTable, matcher.group("lowValue"), matcher.group("highValue"));
+			return;
+		}
+		matcher = LIST_PARTITION_DEF.matcher(partitionExpression);
+		if (matcher.matches()) {
+			table.setPartitionParent(parentTable, null, matcher.group("highValue"));
+			return;
+		}
+		table.setPartitionParent(parentTable, null, null);
+		table.getSpecifics().put(PARTITION_BOUND_SPECIFIC, partitionExpression.trim());
 	}
 
 	@Override

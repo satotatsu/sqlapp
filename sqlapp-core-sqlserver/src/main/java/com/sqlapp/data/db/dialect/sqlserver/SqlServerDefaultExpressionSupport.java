@@ -283,4 +283,9 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 	public boolean numberAddsDays() {
 		return true;
 	}
+
+	@Override
+	public boolean likeCharacterClasses() {
+		return true;
+	}
 }

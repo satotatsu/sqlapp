@@ -66,7 +66,7 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 
 	private SqlOperation alter(Table table, Column before, String action, Column target) {
 		var b = createSqlBuilder();
-		b._add("ALTER TABLE ").name(table, true)._add(" ALTER COLUMN ").name(before).space()._add(action);
+		b._add("ALTER TABLE ").name(table, true)._add(" ALTER COLUMN ").name(target).space()._add(action);
 		return createOperation(b.toString(), SqlType.ALTER, before, target);
 	}
 
@@ -86,8 +86,9 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 			List<SqlOperation> result) {
 		for (String key : diff.keySet())
 			if (!Set.of("name", "columns", "constraints", "remarks", "specifics", "definition", "statement",
-					"catalogName", "schemaName", "indexes", "partitioning").contains(key))
+					"catalogName", "schemaName", "indexes", "partitioning", "clustering").contains(key))
 				throw new UnsupportedOperationException("Unsupported Databricks table change: " + key);
+		addClustering(old, table, result);
 		if (!Objects.equals(old.getRemarks(), table.getRemarks())) {
 			var b = createSqlBuilder();
 			b._add("COMMENT ON TABLE ").name(table, true)._add(" IS ")
@@ -101,6 +102,40 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 				|| !Objects.equals(old.getSchemaName(), table.getSchemaName()))
 			throw new UnsupportedOperationException(
 					"Native DDL, storage or namespace changes require explicit Databricks SQL");
+	}
+
+	private void addClustering(Table old, Table table, List<SqlOperation> result) {
+		Clustering before = old.getClustering(), after = table.getClustering();
+		if (Objects.equals(before, after) || inactive(before) && inactive(after))
+			return;
+		String type = table.getSpecifics().getOrDefault("databricks.table_type", "MANAGED");
+		if (table instanceof View || table instanceof Mview || !Set.of("MANAGED", "EXTERNAL").contains(type))
+			throw new UnsupportedOperationException("ALTER CLUSTER BY supports ordinary Delta tables only");
+		Table checked = after == null ? table.clone().setClustering(Clustering.none()) : table;
+		var validator = new DatabricksCreateTableFactory();
+		validator.setDialect(getDialect());
+		validator.validatePhysicalLayout(checked);
+		var b = createSqlBuilder();
+		b._add("ALTER TABLE ").name(table, true)._add(" CLUSTER BY ");
+		if (inactive(after))
+			b._add("NONE");
+		else if (after.getClusteringMode() == ClusteringMode.AUTO)
+			b._add("AUTO");
+		else {
+			b._add("(");
+			int i = 0;
+			for (var key : after.getColumns()) {
+				if (i++ > 0)
+					b._add(", ");
+				b.name(key.getName());
+			}
+			b._add(")");
+		}
+		add(result, createOperation(b.toString(), SqlType.ALTER, old, table));
+	}
+
+	private static boolean inactive(Clustering value) {
+		return value == null || value.getClusteringMode() == ClusteringMode.NONE;
 	}
 
 	@Override

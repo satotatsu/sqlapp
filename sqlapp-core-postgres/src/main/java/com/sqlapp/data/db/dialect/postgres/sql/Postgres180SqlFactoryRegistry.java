@@ -21,6 +21,8 @@ public class Postgres180SqlFactoryRegistry extends Postgres170SqlFactoryRegistry
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(NotNullConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				PostgresValidateConstraintFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, Postgres180CreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.INSERT, Postgres180InsertFactory.class);
 		registerSqlFactory(Table.class, SqlType.UPDATE, Postgres180UpdateFactory.class);

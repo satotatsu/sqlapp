@@ -21,6 +21,7 @@ public class DatabricksSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Mview.class, SqlType.CREATE, DatabricksCreateMviewFactory.class);
 		registerSqlFactory(Mview.class, SqlType.DROP, DatabricksDropMviewFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, DatabricksCreateSchemaFactory.class);
+		registerSqlFactory(Schema.class, SqlType.ALTER, DatabricksAlterSchemaFactory.class);
 		registerSqlFactory(Schema.class, SqlType.DROP, DatabricksDropSchemaFactory.class);
 		registerSqlFactory(Catalog.class, SqlType.CREATE, DatabricksCreateCatalogFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, DatabricksCreateTableFactory.class);
@@ -60,6 +61,7 @@ public class DatabricksSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Row.class, State.Modified, SqlType.UPDATE);
 		registerSqlFactory(Function.class, State.Modified, SqlType.ALTER);
 		registerSqlFactory(View.class, State.Modified, SqlType.ALTER);
+		registerSqlFactory(Schema.class, State.Modified, SqlType.ALTER);
 	}
 
 	@Override

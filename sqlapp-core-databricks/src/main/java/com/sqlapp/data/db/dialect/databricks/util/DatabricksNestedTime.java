@@ -10,7 +10,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Exact temporal/spatial/VARIANT JSON leaf validation and native SQL
+ * Exact decimal/temporal/spatial/VARIANT JSON leaf validation and native SQL
  * conversion.
  */
 final class DatabricksNestedTime {
@@ -32,15 +32,20 @@ final class DatabricksNestedTime {
 				throw new UnsupportedOperationException(
 						"Databricks MAP expressions reject keys containing VARIANT, GEOMETRY or GEOGRAPHY "
 								+ "(INVALID_MAP_KEY_TYPE); schema metadata and CREATE DDL remain supported");
-			if (temporal(type) && (type.keyType().kind() != TypeStructure.Kind.SCALAR
-					|| !("STRING".equalsIgnoreCase(type.keyType().scalarName())
+			if (type.keyType().kind() != TypeStructure.Kind.SCALAR
+					|| !("STRING".equalsIgnoreCase(type.keyType().scalarName()) || integralKey(type.keyType())
 							|| DatabricksTypes.containsTime(type.keyType())
-							|| DatabricksTypes.containsInterval(type.keyType()))))
-				throw new UnsupportedOperationException("Typed JSON maps require STRING, TIME or INTERVAL keys");
+							|| DatabricksTypes.containsInterval(type.keyType())))
+				throw new UnsupportedOperationException(
+						"JSON MAP transport requires STRING, integral, TIME or INTERVAL keys; metadata and CREATE DDL remain supported");
 			validateSchema(type.valueType());
 		}
 		case LIST -> validateSchema(type.elementType());
 		case STRUCT -> type.fields().forEach(field -> validateSchema(field.type()));
+		case SCALAR -> {
+			if (DatabricksTypes.containsDecimal(type))
+				DatabricksDecimalHandler.exact(null, decimalColumn(type));
+		}
 		default -> {
 		}
 		}
@@ -64,7 +69,9 @@ final class DatabricksNestedTime {
 
 	private static String prepare(String text, TypeStructure type, boolean reading, DatabricksVariantLimits limits) {
 		try {
-			return JSON.writeValueAsString(normalize(JSON.readValue(text, Object.class), type, reading, limits));
+			Object value = normalize(JSON.readValue(text, Object.class), type, reading, limits);
+			// Validation alone must preserve ordinary canonical JSON formatting.
+			return temporal(type) ? JSON.writeValueAsString(value) : text;
 		} catch (tools.jackson.core.JacksonException ex) {
 			throw new IllegalArgumentException(
 					"Nested typed values require a valid JSON document with unique field names", ex);
@@ -72,10 +79,15 @@ final class DatabricksNestedTime {
 	}
 
 	private static Object normalize(Object value, TypeStructure type, boolean reading, DatabricksVariantLimits limits) {
-		if (value == null || !temporal(type))
+		if (value == null || !requiresValidation(type))
 			return value;
 		return switch (type.kind()) {
 		case SCALAR -> {
+			if (DatabricksTypes.containsDecimal(type)) {
+				if (!(value instanceof Number))
+					throw new IllegalArgumentException("JSON DECIMAL values must be numbers");
+				yield DatabricksDecimalHandler.exact(value, decimalColumn(type));
+			}
 			if (DatabricksTypes.containsVariant(type)) {
 				if (!(value instanceof Map<?, ?>) && !(reading && value instanceof String))
 					throw new IllegalArgumentException("Nested VARIANT values require typed envelope objects");
@@ -131,6 +143,12 @@ final class DatabricksNestedTime {
 			if (!(value instanceof Map<?, ?> map))
 				throw new IllegalArgumentException("Expected a JSON object for typed fields");
 			Map<String, Object> result = object(map);
+			Set<String> names = type.fields().stream().map(TypeStructure.Field::name)
+					.collect(java.util.stream.Collectors.toSet());
+			for (String name : result.keySet())
+				if (!names.contains(name))
+					throw new IllegalArgumentException(
+							"Unknown JSON STRUCT field '" + name + "'; field names are case-sensitive");
 			for (var field : type.fields())
 				if (result.containsKey(field.name()))
 					result.put(field.name(), normalize(result.get(field.name()), field.type(), reading, limits));
@@ -141,12 +159,13 @@ final class DatabricksNestedTime {
 				throw new IllegalArgumentException("Expected a JSON object for typed map values");
 			Map<String, Object> result = new LinkedHashMap<>();
 			for (var entry : map.entrySet()) {
-				String key = DatabricksTypes.containsTime(type.keyType())
-						|| DatabricksTypes.containsInterval(type.keyType())
-								? (String) normalize(entry.getKey(), type.keyType(), reading, limits)
-								: (String) entry.getKey();
+				String key = integralKey(type.keyType()) ? integralKeyText(entry.getKey(), type.keyType())
+						: DatabricksTypes.containsTime(type.keyType())
+								|| DatabricksTypes.containsInterval(type.keyType())
+										? (String) normalize(entry.getKey(), type.keyType(), reading, limits)
+										: (String) entry.getKey();
 				if (result.containsKey(key))
-					throw new IllegalArgumentException("Duplicate temporal map key after normalization: " + key);
+					throw new IllegalArgumentException("Duplicate map key after normalization: " + key);
 				result.put(key, normalize(entry.getValue(), type.valueType(), reading, limits));
 			}
 			yield result;
@@ -155,9 +174,56 @@ final class DatabricksNestedTime {
 		};
 	}
 
+	private static Column decimalColumn(TypeStructure type) {
+		String name = type.scalarName().replaceAll("\\s", "");
+		Column column = new Column("nested " + name).setDataType(com.sqlapp.data.db.datatype.DataType.DECIMAL);
+		int open = name.indexOf('(');
+		if (open >= 0) {
+			String[] parameters = name.substring(open + 1, name.length() - 1).split(",");
+			column.setLength(Long.parseLong(parameters[0]));
+			if (parameters.length == 2)
+				column.setScale(Integer.parseInt(parameters[1]));
+		}
+		return column;
+	}
+
+	static boolean requiresValidation(TypeStructure type) {
+		return type.kind() != TypeStructure.Kind.SCALAR || temporal(type) || DatabricksTypes.containsDecimal(type);
+	}
+
 	private static boolean temporal(TypeStructure type) {
 		return DatabricksTypes.containsTime(type) || DatabricksTypes.containsInterval(type)
-				|| DatabricksTypes.containsSpatial(type) || DatabricksTypes.containsVariant(type);
+				|| DatabricksTypes.containsSpatial(type) || DatabricksTypes.containsVariant(type)
+				|| hasConvertedMapKey(type);
+	}
+
+	private static boolean integralKey(TypeStructure type) {
+		return type.kind() == TypeStructure.Kind.SCALAR && Set.of("TINYINT", "SMALLINT", "INT", "INTEGER", "BIGINT")
+				.contains(type.scalarName().toUpperCase(Locale.ROOT));
+	}
+
+	private static String integralKeyText(Object input, TypeStructure type) {
+		if (!(input instanceof String text) || !text.matches("[+-]?[0-9]+"))
+			throw new IllegalArgumentException("Integral MAP keys require integer text");
+		try {
+			long value = new java.math.BigInteger(text).longValueExact();
+			switch (type.scalarName().toUpperCase(Locale.ROOT)) {
+			case "TINYINT" -> {
+				if (value < Byte.MIN_VALUE || value > Byte.MAX_VALUE)
+					throw new ArithmeticException();
+			}
+			case "SMALLINT" -> {
+				if (value < Short.MIN_VALUE || value > Short.MAX_VALUE)
+					throw new ArithmeticException();
+			}
+			case "INT", "INTEGER" -> Math.toIntExact(value);
+			default -> {
+			}
+			}
+			return Long.toString(value);
+		} catch (ArithmeticException e) {
+			throw new IllegalArgumentException("MAP key exceeds " + type.scalarName() + ": " + text, e);
+		}
 	}
 
 	private static Map<String, Object> object(Map<?, ?> map) {
@@ -169,7 +235,7 @@ final class DatabricksNestedTime {
 	static boolean hasConvertedMapKey(TypeStructure type) {
 		return switch (type.kind()) {
 		case MAP -> DatabricksTypes.containsTime(type.keyType()) || DatabricksTypes.containsInterval(type.keyType())
-				|| hasConvertedMapKey(type.valueType());
+				|| integralKey(type.keyType()) || hasConvertedMapKey(type.valueType());
 		case LIST -> hasConvertedMapKey(type.elementType());
 		case STRUCT -> type.fields().stream().anyMatch(f -> hasConvertedMapKey(f.type()));
 		default -> false;
@@ -185,10 +251,10 @@ final class DatabricksNestedTime {
 		return switch (type.kind()) {
 		case SCALAR -> DatabricksTypes.containsInterval(type) || DatabricksTypes.containsSpatial(type)
 				|| DatabricksTypes.containsVariant(type) ? TypeStructure.scalar("STRING") : type;
-		case MAP -> TypeStructure
-				.map(DatabricksTypes.containsTime(type.keyType()) || DatabricksTypes.containsInterval(type.keyType())
-						? TypeStructure.scalar("STRING")
-						: type.keyType(), jsonType(type.valueType()));
+		case MAP -> TypeStructure.map(
+				DatabricksTypes.containsTime(type.keyType()) || DatabricksTypes.containsInterval(type.keyType())
+						|| integralKey(type.keyType()) ? TypeStructure.scalar("STRING") : type.keyType(),
+				jsonType(type.valueType()));
 		case LIST -> TypeStructure.list(jsonType(type.elementType()));
 		case STRUCT -> TypeStructure.struct(type.fields().stream()
 				.map(f -> new TypeStructure.Field(f.name(), jsonType(f.type()), f.nullable())).toList());
@@ -237,7 +303,7 @@ final class DatabricksNestedTime {
 			if (requiresConversion(type.valueType()))
 				result = "transform_values(" + result + ", (" + variable + "k, " + variable + "v) -> "
 						+ convert(variable + "v", type.valueType(), reading, sequence, limits) + ")";
-			if (DatabricksTypes.containsTime(type.keyType()))
+			if (DatabricksTypes.containsTime(type.keyType()) || integralKey(type.keyType()))
 				result = "transform_keys(" + result + ", (" + variable + "k, " + variable + "v) -> CAST(" + variable
 						+ "k AS " + (reading ? "STRING" : DatabricksTypes.render(type.keyType())) + "))";
 			else if (DatabricksTypes.containsInterval(type.keyType()))

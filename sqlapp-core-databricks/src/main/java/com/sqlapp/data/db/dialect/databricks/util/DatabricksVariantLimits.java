@@ -4,9 +4,10 @@ import java.util.Objects;
 import com.sqlapp.data.schemas.Column;
 
 /**
- * Per-column VARIANT transport budgets, including nested VARIANT leaves.
- * The implementation caps depth and size to bound recursive client validation
- * and server-side tree reconstruction; native engine limits also apply.
+ * Per-column VARIANT transport budgets, including nested VARIANT leaves. The
+ * implementation caps depth and size to bound recursive client validation and
+ * server-side tree reconstruction; native engine limits also apply.
+ * 
  * @param maxDepth maximum depth, 1 through 64, with the root at zero
  * @param maxNodes maximum total nodes per VARIANT value, 1 through 16384
  */
@@ -22,7 +23,10 @@ public record DatabricksVariantLimits(int maxDepth, int maxNodes) {
 			throw new IllegalArgumentException(NODES_KEY + " must be between 1 and 16384 (including containers)");
 	}
 
-	/** Stores optional transport settings in the model; does not change database DDL. */
+	/**
+	 * Stores optional transport settings in the model; does not change database
+	 * DDL.
+	 */
 	public Column applyTo(Column column) {
 		Objects.requireNonNull(column, "column");
 		if (!DatabricksTypes.containsVariant(DatabricksTypes.structure(column.getDataTypeName())))
@@ -40,9 +44,11 @@ public record DatabricksVariantLimits(int maxDepth, int maxNodes) {
 
 	private static int integer(Column column, String key, int fallback) {
 		String value = column.getSpecifics().get(key);
-		if (value == null) return fallback;
+		if (value == null)
+			return fallback;
 		try {
-			if (!value.matches("[0-9]+")) throw new NumberFormatException();
+			if (!value.matches("[0-9]+"))
+				throw new NumberFormatException();
 			return Integer.parseInt(value);
 		} catch (NumberFormatException e) {
 			throw new IllegalArgumentException(key + " must be an integer; received: " + value, e);

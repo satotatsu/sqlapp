@@ -14,6 +14,9 @@ public class DatabricksSelectForAppFactory extends AbstractSelectForAppFactory<D
 
 	@Override
 	protected void addOffsetRowsOnly(Table table, DatabricksSqlBuilder builder) {
+		if (!(getDialect() instanceof com.sqlapp.data.db.dialect.databricks.Databricks11_3))
+			throw new UnsupportedOperationException(
+					"Databricks SELECT_FOR_APP paging requires Runtime 11.3+ or a compatible SQL Warehouse; use SELECT on 10.4");
 		String count = ParameterDefinition.COUNTSQL_KEY_PARANETER_NAME;
 		String rows = ParameterDefinition.ROW_KEY_PARANETER_NAME;
 		String offset = ParameterDefinition.OFFSET_KEY_PARANETER_NAME;

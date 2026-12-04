@@ -18,16 +18,20 @@ public final class DatabricksDecimalHandler extends DefaultJdbcTypeHandler {
 	}
 
 	public static BigDecimal exact(Object value, Column c) {
+		long precision = c.getLength() == null ? 10 : c.getLength();
+		int scale = c.getScale() == null ? 0 : c.getScale();
+		if (precision < 1 || precision > 38 || scale < 0 || scale > precision)
+			throw new IllegalArgumentException(
+					"Databricks DECIMAL requires 1 <= precision <= 38 and 0 <= scale <= precision");
 		if (value == null)
 			return null;
 		BigDecimal d = value instanceof BigDecimal b ? b : new BigDecimal(value.toString());
 		try {
-			if (c.getScale() != null)
-				d = d.setScale(c.getScale(), RoundingMode.UNNECESSARY);
+			d = d.setScale(scale, RoundingMode.UNNECESSARY);
 		} catch (ArithmeticException e) {
 			throw new IllegalArgumentException("Explicit decimal rounding is required for " + c.getName(), e);
 		}
-		if (c.getLength() != null && d.precision() > c.getLength())
+		if (d.precision() > precision)
 			throw new IllegalArgumentException("Decimal precision exceeds the Databricks column: " + c.getName());
 		return d;
 	}

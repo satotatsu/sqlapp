@@ -48,6 +48,21 @@ Runtime versions) falls back to the conservative baseline; other failures propag
 | `Databricks14_1` | Materialized view and streaming-table full-DDL metadata | Modern SQL Warehouse live-tested |
 | `Databricks18_2` | Informational UNIQUE constraint DDL | Runtime boundary fixtures; SQL Warehouse validation below |
 
+Connection-specific Dialect equality and hashing include the concrete profile,
+canonical server major/minor version and SQL Warehouse identity. Databricks
+ordering compares Runtime profiles first, then SQL Warehouse profiles, with
+versions ordered numerically within each family. A bare profile with unspecified
+server identity is distinct from a resolved connection profile, because its
+conservative capabilities can differ. Equal resolved identities still compare
+equal after Schema XML recreation.
+
+Catalog-qualified relation names require a schema. A model containing a catalog
+but no schema is rejected during SQL generation, including FK references,
+instead of emitting an ambiguous two-part name. Unqualified names and ordinary
+`schema.object` names remain supported; catalog/schema creation keeps its existing
+two-part namespace syntax. No catalog-to-schema mapping is guessed for models
+imported from other database products.
+
 SQL Warehouse versions from 2026.46 onward use the 18.2 capability profile.
 Versions from 2025 through 2026.45 conservatively use the 14.1 profile; earlier
 SQL Warehouse versions use the baseline. This does not claim
@@ -118,7 +133,7 @@ prefer automatic connection resolution for a modern Warehouse.
   typed values can occur inside SQL ARRAY/MAP/STRUCT columns: each VARIANT leaf
   is a typed envelope object, while JSON null at that position is SQL NULL.
   For `ARRAY<VARIANT>`, `[null,{"type":"VOID","value":null},{"type":"DATE","value":"2026-12-03"}]`
-  preserves all three cases. SQL MAP keys on this path support STRING, TIME and
+  preserves all three cases. SQL MAP keys on this path support STRING, integral types, TIME and
   standard INTERVAL qualifiers. The configured Warehouse rejects MAP expressions
   with VARIANT/GEOMETRY/GEOGRAPHY keys (including those types nested in a key)
   with `INVALID_MAP_KEY_TYPE`. Empty-table CREATE accepts these declarations, so
@@ -216,6 +231,16 @@ set-based. Offline tests cover query counts and JDBC resource closure.
   `delta.feature.allowColumnDefaults` property on newly created tables.
 - Full native table/view/MV/function definitions; regular catalog/schema creation;
   table/view/MV/function drop, empty-schema drop with RESTRICT, and table truncate.
+- `SELECT_FOR_APP` native LIMIT/OFFSET paging requires the Runtime 11.3+ profile
+  or a compatible SQL Warehouse profile. The 10.4 baseline rejects this paging
+  factory before SQL execution; ordinary SELECT/SELECT_TABLE remains available.
+- SQL splitting preserves native `$$ ... $$` function bodies and complete
+  BEGIN/END scripts, including nested blocks, CASE expressions/statements,
+  control-flow END suffixes, labels, regular/raw literals, quoted identifiers
+  and nested comments. Unclosed bodies/blocks fail before partial script
+  execution. This is statement-boundary handling, not a complete SQL grammar
+  validator or a promise of multi-statement atomicity. BEGIN TRANSACTION/WORK
+  remains a separate statement.
 - SELECT, INSERT, INSERT_ROWS, UPDATE, DELETE and row MERGE. UPDATE/DELETE/MERGE
   use the shared matching-key selection. MERGE requires a nonempty matching key;
   automatic MERGE into identity tables is rejected.
@@ -223,6 +248,16 @@ set-based. Offline tests cover query counts and JDBC resource closure.
   changes, table comments, and supported constraint add/drop. Server/table feature
   prerequisites still apply, for example Delta column mapping for rename/drop.
   ALTER never enables table features or silently converts/rebuilds existing data.
+- Schema differences compose existing table/function/view/MV factories and schema
+  comment changes, retaining each factory's supported-operation limits, without
+  dropping or recreating the namespace. Use
+  `registry.createSql(before.diff(after), SqlType.ALTER)`; direct Schema ALTER
+  applies its comment only. Collection traversal follows tables, functions, views
+  and MVs, matching schema creation. Child operations must retain qualified names
+  (`decorateSchemaName=true`, the default). Unsupported namespace/storage/owner
+  changes and unsupported child operations fail explicitly during SQL generation.
+  Cross-object query dependencies are not inferred, and the resulting statements
+  have no multi-statement atomicity guarantee.
 - Bulk Insert SPI delegates the shared JDBC batch path with the same exact typed
   binders. It explicitly reports **no caller-transaction atomicity guarantee**.
   Transaction/vendor flags unsupported by that path fail before writing.
@@ -243,10 +278,49 @@ set-based. Offline tests cover query counts and JDBC resource closure.
 | INTERVAL (13 standard year-month/day-time qualifiers) | Shared IntervalValue; exact text JDBC binding and projection |
 | ARRAY / MAP / STRUCT | Canonical JSON text with the original native type expression |
 
+DECIMAL precision and scale default to 10 and 0 when omitted, matching generated
+DDL. Exact-value checks apply those defaults too: fractional values requiring
+rounding and precision overflow fail before JDBC binding, bulk insertion or
+literal rendering. The same exact-value checks apply to DECIMAL/NUMERIC leaves
+at every depth of ARRAY, MAP values and STRUCT fields, including native default
+precision/scale. Nested decimals use JSON numbers (or JSON null), not quoted
+numeric strings. Ordinary decimal-only JSON retains its original formatting;
+existing TIME, interval, spatial, VARIANT and integral-key conversions still
+normalize their typed leaves. Specify an explicit scale when fractional values
+are intended.
+
+JSON MAP transport supports STRING, TINYINT, SMALLINT, INT/INTEGER, BIGINT, TIME
+and standard INTERVAL keys. Integral keys use JSON object-key strings and are
+canonicalized before writing (`"+001"` becomes `"1"`). Overflow, fractional key
+text and duplicate keys after normalization fail explicitly, including duplicate
+keys with NULL values. The JSON parser uses STRING keys and higher-order SQL
+restores the declared native integral type. Nested maps and typed VARIANT leaves
+use the same path. Other native MAP key declarations retain metadata/XML/DDL
+support, but automatic JSON data transfer fails before execution.
+
+Column metadata filters compare names case-insensitively and retain their original
+spelling in the model. Quoted namespace identifiers containing parentheses are
+parsed without confusing those characters with the table column list.
+
+Shared column differences retain a single original/target pair for an unambiguous
+rename, including other attribute changes and a rename between unchanged columns.
+Databricks applies follow-up ALTER operations to the new name. A comparison with
+multiple possible unmatched column pairings fails explicitly; split renames from
+column additions/deletions rather than allowing inferred destructive DROP/ADD.
+This shared correction also applies to other Dialects; public APIs and XML formats
+are unchanged.
+
 Temporal handlers reject fractional precision beyond six digits rather than round.
 JSON projection includes nested null fields, UTC timestamp interpretation and six
 fractional digits. Reconstruction uses `from_json` with FAILFAST. Supply canonical
-JSON for the declared type; this is not a general conversion of arbitrary JSON to
+JSON for the declared type. STRUCT field names must match their declared spelling
+exactly: unknown fields and case mismatches fail before JDBC/bulk/literal writes,
+including STRUCTs inside arrays and maps. Omitted fields and JSON nulls remain
+supported. Ordinary STRING MAP keys and dynamic typed VARIANT object members
+are unaffected. Duplicate JSON keys and invalid container shapes also fail
+before writing. Use `dialect.setDbType(nativeType, null, null, column)` to retain
+native field-name case when constructing nested columns.
+This is not a general conversion of arbitrary JSON to
 an unrelated target schema. Non-JDBC/custom SELECTs must use the handler's read
 projection for temporal and binary values. The shared JdbcDynamicRowIteratorHandler selects
 these projections automatically. For generated DML use
@@ -1141,3 +1215,300 @@ All three disposable schemas were removed. The module JAR and Javadoc tasks
 completed; existing missing-comment warnings and the JDBC driver's Unsafe warning
 remain. No old Runtime, native maximum-size guarantee or performance benchmark
 is claimed; native engine restrictions still apply when budgets are increased.
+
+### Schema differences and repaired live regressions (2026-12-04)
+
+`DatabricksAlterSchemaFactory` enables the existing Schema difference entry point:
+
+```java
+var operations = dialect.createSqlFactoryRegistry()
+    .createSql(before.diff(after), SqlType.ALTER);
+```
+
+Schema comments, including removal with NULL, delegate to the existing comment
+factory. Table/function/view/MV collections delegate to the existing shared
+collection traversal and vendor factories, with tables before functions and
+views. Modified-state resolution now selects the Schema ALTER factory. No shared
+public API, configuration format, metadata query or version resolver changed;
+the SQL syntax remains within the existing Unity Catalog dialect profiles.
+Schema renaming/relocation, unsupported attributes and unsupported child
+operations fail explicitly. Child operations require the default qualified-name
+option. There is no inferred query-dependency graph or DDL transaction guarantee.
+See the official [COMMENT ON reference](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-comment).
+
+The existing integration source contained split identifiers and damaged literals
+that prevented compilation. Those test sections were repaired without removing
+assertions or scenarios. String constants in the six repaired transfer scenarios
+were checked against the previous successful compiled reference. Initial compile
+failures, including a new test's fluent View assignment, were corrected before
+live verification; the failed compilations made no database changes.
+
+Java 25 / repository Gradle Wrapper verification used isolated
+`build/databricks-schema-alter` output and a separate project cache:
+
+- `:sqlapp-core-databricks:test --tests '*DatabricksSchemaAlterTest'`: all four
+  focused tests passed, including quoting, NULL comments, unsupported changes,
+  modified-state resolution and table-before-function ordering.
+- `:sqlapp-core-databricks:test`: **125 tests passed**, no failures/errors/skips.
+- Selected `:sqlapp-core-databricks:integrationTest -PdatabricksAllowDdl=true`:
+  **nine distinct live scenarios passed**, no failures/errors/skips. They cover
+  Schema differences and Schema recreation, native MAP-key restrictions,
+  SQL-nested VARIANT, configured VARIANT budgets, typed VARIANT trees/scalars,
+  native VARIANT container primitives and nested TIME transfer.
+- After adding table-before-function ordering, the Schema difference scenario
+  was rerun successfully with a new SQL function referencing the newly created
+  table. Seven generated operations preserve existing data, add/drop/alter the
+  requested tables, replace the existing function, create the dependent function,
+  alter the view and change the schema comment. A subsequent difference removes
+  the comment. The final full offline run again passed all 125 tests.
+- `:sqlapp-core-databricks:jar` and `:sqlapp-core-databricks:javadoc` completed.
+  Existing missing-comment warnings and the JDBC driver's Unsafe warning remain.
+
+All ten disposable schemas across the initial run and focused rerun were removed.
+Only the explicitly authorized dedicated schemas in the configured Warehouse
+were modified. Old Runtime live verification is excluded at the user's request;
+other databases, external storage and cross-catalog live coverage were not run.
+The temporary Gradle init script was removed. No generated files are included in
+the source changes, and no site/dependent-module checks were needed for this
+Databricks-only change.
+
+### Review correctness fixes (2026-12-04)
+
+All six independently reproduced review findings are addressed:
+
+- Shared column comparison removes provisional DROP/ADD entries when the
+  original and target form one matched pair. A unique changed slot between common
+  columns is matched before the next anchor, so first/middle/last renames behave
+  consistently. Multiple possible pairings fail with an actionable error rather
+  than guessing destructive operations. The core and command tests cover both
+  directions, ordinary additions/deletions, unique ownership and ambiguity.
+- Follow-up Databricks ALTER statements address the renamed target column.
+- DECIMAL exactness validation resolves omitted precision/scale as 10/0, matching
+  DDL; default decimals reject fractional rounding and overflow before JDBC,
+  bulk and literal writes.
+- The DDL attribute parser skips quoted identifiers/literals when locating the
+  column list, supporting namespace identifiers containing parentheses.
+- Integral MAP keys are validated/canonicalized on the client, parsed as STRING
+  JSON keys and restored with typed higher-order SQL casts. TINYINT, SMALLINT,
+  INT/INTEGER and BIGINT keys work inside SQL containers and alongside typed
+  VARIANT/TIME leaves. Other unsupported JSON MAP keys fail before execution.
+- Column metadata filters lowercase both the parameter and comparison expression;
+  returned column spelling and the existing set-based query shape are retained.
+
+Production changes are limited to `sqlapp-core` and `sqlapp-core-databricks`.
+`sqlapp-command` adds regression tests only; H2's native ALTER test now executes
+an unambiguous combined rename/type change and verifies data and metadata instead
+of expecting the former rejection. No H2 production code, public API, XML format,
+version resolver, dependency version or connection configuration changed. The
+intentional behavior changes reject implicit decimal rounding and ambiguous
+column correspondence. Existing unrelated working-tree changes are preserved.
+
+Java 25.0.3 / Gradle Wrapper 9.8.1 verification used offline dependency resolution,
+`build/databricks-review-fixes` output and a separate project cache. Focused new
+classes were run before the complete core/Databricks scopes and dependent checks.
+
+| Test scope | Passed | Skipped | Failures/errors |
+| --- | ---: | ---: | ---: |
+| `sqlapp-core` | 2304 | 1 | 0 |
+| `sqlapp-core-databricks` | 129 | 0 | 0 |
+| `sqlapp-core-phoenix` | 163 | 0 | 0 |
+| `sqlapp-core-duckdb` | 102 | 3 | 0 |
+| `sqlapp-core-mysql` | 431 | 4 | 0 |
+| `sqlapp-core-h2` | 356 | 0 | 0 |
+| `sqlapp-command` | 4 | 0 | 0 |
+| Databricks live regression scenarios | 3 | 0 | 0 |
+
+The command scope selects `GenerateDiffSqlRenameRegressionTest` and
+`GenerateSqlDialectOptionsTest`; the other listed module scopes use their regular
+full `test` tasks. The core skip requires an unavailable JavaScript engine.
+DuckDB skips the opt-in extension and alternate-version cases, and MySQL skips
+its opt-in external integration cases. No external Phoenix/MySQL database was
+used; DuckDB and H2 execution was embedded and disposable.
+
+Commands run (with the temporary init script/project-cache arguments above):
+
+- `:sqlapp-core:test --tests '*ColumnDifferenceOwnershipTest'`
+- `:sqlapp-core-databricks:test --tests '*DatabricksReviewRegressionTest' --tests '*DatabricksMetadataTest'`
+- `:sqlapp-command:test --tests '*GenerateDiffSqlRenameRegressionTest'`
+- `:sqlapp-core:test :sqlapp-core-databricks:test`
+- `:sqlapp-core-databricks:integrationTest --tests '*DatabricksReviewFixIntegrationTest' -PdatabricksAllowDdl=true`
+- `:sqlapp-core-h2:test --tests '*H2NativeAlterTest'`
+- `:sqlapp-core-phoenix:test :sqlapp-core-duckdb:test :sqlapp-core-mysql:test :sqlapp-core-h2:test`
+- `:sqlapp-command:test --tests '*GenerateDiffSqlRenameRegressionTest' --tests '*GenerateSqlDialectOptionsTest'`
+- `:sqlapp-core-databricks:jar :sqlapp-core-databricks:javadoc`
+
+All final commands passed. Early live validation exposed the middle-column case,
+which was added to core regressions and corrected; its disposable schema was
+cleaned up. A command-test fixture initially lacked the explicit registry needed
+for a standalone table and was corrected. H2's two old rejection assertions were
+replaced by native execution/data-preservation assertions after the shared fix.
+
+The final live run on the configured SQL Warehouse 2026.46 / JDBC 3.3.3 verifies:
+
+- Default decimal loss is rejected through JDBC, Bulk Insert and literal-row SQL;
+  the table remains empty after invalid inputs and accepts the exact upper bound.
+- A table containing `(` in its name is read through metadata, renamed in the
+  middle with comment/nullability changes in both directions, and retains value
+  7. All three `MiXeD`/`mixed`/`MIXED` filters return the original column spelling.
+  Full definitions survive Schema XML.
+- Integral MAP key minima/maxima, NULL values, nested VARIANT and TIME values
+  survive Bulk Insert, literal INSERT, INSERT_ROWS, MERGE, fresh metadata reads,
+  Schema XML and DROP/CREATE/bulk recreation.
+
+The three live scenarios passed without skips; all six dedicated schemas across
+initial and final fix-validation runs were removed. Existing Javadoc comment
+warnings and the JDBC/DuckDB driver native-access warnings remain. No generated
+files are included in source changes, and the temporary init script was removed.
+Old Runtime verification remains excluded at the user's request. Other external
+DB integrations, the complete command/Gradle-plugin suites and site checks were
+not run; no command/task configuration or website content changed.
+
+
+### Exact nested DECIMAL transport (2026-12-04)
+
+Read-only probes on SQL Warehouse 2026.46 with JDBC 3.3.3 reproduced silent
+`1.25 -> 1.3` rounding in ARRAY, MAP values and STRUCT fields declared as
+DECIMAL(3,1), and `1.25 -> 1` for ARRAY<DECIMAL>. Nested JSON preparation now
+reuses the scalar DECIMAL exact-value handler before JDBC binding, Bulk Insert
+or literal rendering. DECIMAL and NUMERIC defaults, precision/scale bounds,
+NULLs and arbitrarily nested supported containers share this validation.
+The existing SQL bridge and single-parameter expressions are unchanged.
+
+Validation used Java 25, the Gradle Wrapper, `--offline`, and an isolated build
+and project-cache directory:
+
+- `:sqlapp-core-databricks:test --tests '*DatabricksNestedDecimalTest'`:
+  five tests passed, covering rounding, overflow, defaults, 38-digit precision,
+  malformed/non-numeric JSON, invalid parameters, nested TIME/integral-key
+  conversions, early binding/literal failures and unchanged native SQL shape.
+- `:sqlapp-core-databricks:test`: all 134 tests passed, with no skips.
+- `:sqlapp-core-databricks:integrationTest --tests '*DatabricksReviewFixIntegrationTest' -PdatabricksAllowDdl=true`:
+  the three existing live scenarios passed. The new scenario initially failed
+  because Jackson 3 DecimalNode equality distinguishes `1.20` from `1.2`.
+  Its comparison now uses exact BigDecimal numeric equality, without conversion
+  through floating point. An initial test-source generic XML type inference
+  compilation error was also corrected.
+- Rerunning `integrationTest` with
+  `--tests '*DatabricksReviewFixIntegrationTest.preservesNestedDecimalsAndRejectsImplicitRounding'`
+  and the same explicit DDL opt-in passed. Six native declarations, including
+  default DECIMAL, DECIMAL(38,12), nested TIME and integral MAP keys, are tested.
+  Invalid values never reach the table; valid values survive JDBC INSERT,
+  Bulk Insert, literal INSERT, INSERT_ROWS, MERGE, fresh metadata reads and
+  Schema XML/DROP/CREATE/bulk restoration.
+- `:sqlapp-core-databricks:jar :sqlapp-core-databricks:javadoc` passed.
+  Existing Javadoc missing-comment and JDBC Unsafe warnings remain.
+
+All five disposable `workspace.sqlapp_verify_*` schemas from these live runs
+were removed, including the failed comparison run. The initial SELECT-only
+probe created no database objects. Temporary probe sources, logs and init
+configuration were removed from the source tree after verification (evidence
+is retained under the isolated build directory). Only this Dialect module and
+its README changed in this follow-up; public APIs and Schema XML formats are
+unchanged. Nested numeric strings and values requiring rounding now fail
+explicitly. Old Runtime live verification remains excluded by request; other
+external database and site checks were not run for this module-only change.
+
+
+### Prevent JSON STRUCT field loss (2026-12-04)
+
+SELECT-only probes on SQL Warehouse 2026.46 / JDBC 3.3.3 confirmed that native
+`from_json` silently discards unrecognized STRUCT fields, including case
+mismatches: `{"Amount":7}` for `STRUCT<amount:INT>` produced a NULL field, and
+an extra field beside a valid DECIMAL was dropped. The same occurred for
+STRUCTs nested inside ARRAY and MAP values. FAILFAST does not prevent this loss.
+
+JSON preparation now walks every supported container and checks STRUCT keys
+against their exact declared names before JDBC, Bulk Insert or literal writes.
+It also checks plain container shapes and duplicate JSON keys. Omitted fields
+and NULLs remain supported, valid ordinary JSON formatting is retained, and
+dynamic MAP keys and typed VARIANT object members retain their existing behavior.
+The change uses the existing nested validator in this module; no public APIs,
+Schema XML formats, metadata queries, dependencies or version resolution changed.
+This validation applies across supported profiles; live verification used the
+modern SQL Warehouse profile only. Old Runtime live checks remain excluded.
+
+Commands used Java 25, the Gradle Wrapper, `--offline`, and isolated build/cache
+directories:
+
+- `:sqlapp-core-databricks:test --tests '*DatabricksJsonFieldsTest'`: five passed.
+- `:sqlapp-core-databricks:test`: all 139 passed, no skips. The initial full run
+  exposed an old fixture constructed without a Dialect, which uppercased its
+  native STRUCT field names before rendering. It now constructs the column
+  through `dialect.setDbType`, preserving its declared case, and passes.
+- `:sqlapp-core-databricks:integrationTest -PdatabricksAllowDdl=true`, filtered to
+  `DatabricksReviewFixIntegrationTest.rejectsUnknownStructFieldsWithoutLosingValidNestedData`,
+  `DatabricksReviewFixIntegrationTest.preservesNestedDecimalsAndRejectsImplicitRounding`,
+  `DatabricksReviewFixIntegrationTest.transfersIntegralMapKeysAcrossBatchMergeAndRecreation`,
+  `DatabricksIntegrationTest.preservesNestedTimesThroughJsonBatchMergeAndRecreation`,
+  and `DatabricksIntegrationTest.preservesSqlNestedVariantsAcrossBatchMergeAndRecreation`:
+  all five passed without skips. The new scenario verifies rejected writes leave
+  no rows, and valid JDBC/Bulk/literal/INSERT_ROWS/MERGE data survives fresh
+  metadata reads and XML/DROP/CREATE/bulk restoration, including absent nullable
+  fields, NULL array elements, dynamic keys and typed VARIANT objects.
+
+`:sqlapp-core-databricks:jar` also passed. Existing driver Unsafe warnings remain.
+
+All five new disposable `workspace.sqlapp_verify_*` schemas were removed, with
+five successful cleanup markers in test reports. The initial read-only probes
+created no database objects. Temporary verification files were removed from the
+source tree; probe evidence is retained in the isolated build directory.
+No other modules or external databases were changed by this follow-up. Wider
+shared-module/dependent suites and site checks were not run for this Dialect-only
+change; no website content or staged generated files changed.
+
+
+### External-review correctness fixes (2026-12-04)
+
+The independently reproduced correctness issues from the external review were
+fixed within this module:
+
+- Connection-profile equality/hashing no longer collapses versions with different
+  capabilities, or Runtime and SQL Warehouse profiles. Databricks comparison is
+  consistent with equality and numerically orders versions within each engine
+  family. Bare profiles retain a distinct unspecified server identity.
+- The splitter preserves dollar-quoted Python bodies and full compound scripts.
+  Nested BEGIN blocks, IF/WHILE/FOR/REPEAT/LOOP END suffixes, CASE expressions and
+  statements, labels and comments are retained together. Keywords inside quoted
+  text, ordinary identifiers or VARIANT paths do not open/close blocks. Unclosed
+  quoted bodies and BEGIN/END blocks fail before a partial result is returned.
+- Catalog-only relation names now fail explicitly rather than being interpreted
+  as schema-qualified references. Explicit schema/object and short object names
+  retain their existing behavior, and fully specified FK references are unchanged.
+- The Runtime 10.4 baseline rejects SELECT_FOR_APP paging before execution instead
+  of producing unsupported OFFSET syntax. SELECT/SELECT_TABLE remains available;
+  native LIMIT/OFFSET paging remains available on the 11.3+ profile.
+
+Validation used Java 25 and the repository Wrapper with `--offline`, an isolated
+init script and project cache/build directories:
+
+- `:sqlapp-core-databricks:test --tests '*DatabricksExternalReviewFixTest'`:
+  all seven tests passed. These cover HashMap/HashSet/TreeSet identities, equal
+  canonical version spellings, pairwise comparison and transitivity, ambiguous
+  FK/table namespaces, paging boundaries and lexical script boundaries. An
+  initial ordinary-SELECT fixture had no required matching key; the test now
+  uses SELECT_TABLE for its intended full-table query and passes.
+- `:sqlapp-core-databricks:test`: all 146 tests passed, no skips/failures/errors.
+- `:sqlapp-core-databricks:integrationTest --tests '*DatabricksReviewFixIntegrationTest.executesDollarQuotedFunctionsAndCompoundScriptsThroughSplitter' -PdatabricksAllowDdl=true`:
+  passed both before and after the final identifier/path-boundary additions.
+  On SQL Warehouse 2026.46 / JDBC 3.3.3, parsed WHILE/IF/nested/CASE scripts insert
+  three rows with sum 3; a parsed dollar-quoted Python UDF containing an internal
+  semicolon creates successfully and returns 5 for input 4. Fresh connection
+  resolution and Schema XML recreation retain equal Dialect identity.
+- `:sqlapp-core-databricks:jar :sqlapp-core-databricks:javadoc`: passed. Existing
+  missing-comment and driver Unsafe warnings remain.
+
+Both dedicated `workspace.sqlapp_verify_*` schemas from the live runs were
+removed, including their test table and Python function. No existing schema/data,
+credentials, dependencies or local settings changed. Temporary init/log files
+were removed from source paths; verification logs are retained under the isolated
+build directory. There are no new public API signatures or Schema XML changes;
+identity/comparison semantics and the explicit rejection cases above are the
+intentional compatibility changes. Shared core sources were not modified by
+this follow-up. No generated files are included in source changes.
+
+Environment relocation of complete native DDL and cross-database namespace case
+normalization remain separate unsupported migration features. Native-only DDL
+changes are still not silently ignored. The strict metadata-read policy, exact
+DECIMAL behavior and dedicated MV/streaming Reader guard remain unchanged.
+Bulk/large-array performance benchmarks, old Runtime live verification, other
+external databases, wider command/plugin suites and site checks were not run.

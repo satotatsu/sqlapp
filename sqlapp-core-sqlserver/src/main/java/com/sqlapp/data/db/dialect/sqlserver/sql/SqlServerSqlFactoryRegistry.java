@@ -34,6 +34,11 @@ public class SqlServerSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(com.sqlapp.data.schemas.CheckConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				SqlServerValidateConstraintFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.ForeignKeyConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				SqlServerValidateConstraintFactory.class);
+		registerSqlFactory(SqlType.CHECKPOINT, SqlServerCheckpointFactory.class);
 		// Table
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, SqlServer2005CreateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, SqlServer2005TruncateTemporaryTableFactory.class);

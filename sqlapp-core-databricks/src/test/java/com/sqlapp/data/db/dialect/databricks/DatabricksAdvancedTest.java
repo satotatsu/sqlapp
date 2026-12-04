@@ -56,7 +56,8 @@ class DatabricksAdvancedTest {
 
 	@Test
 	void jsonCodecRetainsNestedNullsAndTimestampFractions() {
-		Column c = new Column("c").setDataType(DataType.OTHER).setDataTypeName("STRUCT<t:TIMESTAMP_NTZ,s:STRING>");
+		Column c = new Column("c");
+		assertTrue(d.setDbType("STRUCT<t:TIMESTAMP_NTZ,s:STRING>", null, null, c));
 		var h = new DatabricksJsonHandler();
 		String read = h.readExpression("`c`", c), write = h.writeExpression("?", c);
 		assertTrue(read.contains("ignoreNullFields"));

@@ -640,6 +640,224 @@ class ClickHouseAdvancedIntegrationTest extends ClickHouseDockerTestSupport {
 		});
 	}
 
+	@Test
+	void standaloneIndexAlterRebuildsReadMetadataAndKeepsRows() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + database
+						+ ".index_alter (id UInt64, INDEX old id TYPE minmax GRANULARITY 1) ENGINE=MergeTree ORDER BY id");
+				statement.execute("INSERT INTO " + database + ".index_alter VALUES (1),(2)");
+				var original = dialect.readSchema(connection, database).getTables().get("index_alter").getIndexes()
+						.getFirst();
+				var target = original.clone().setName("new`index").setStatement("id % 10");
+				target.getSpecifics().put("clickhouse.type", "set(100)");
+				target.getSpecifics().put("clickhouse.granularity", "2");
+				var operations = registry.createSql(original.diff(target, new DefaultSchemaEqualsHandler()),
+						SqlType.ALTER);
+				assertEquals(2, operations.size());
+				for (var operation : operations)
+					statement.execute(operation.getSqlText());
+				var reread = dialect.readSchema(connection, database).getTables().get("index_alter");
+				assertEquals(1, reread.getIndexes().size());
+				var index = reread.getIndexes().getFirst();
+				assertEquals("new`index", index.getName());
+				assertEquals("set(100)", index.getSpecifics().get("clickhouse.type"));
+				assertEquals("2", index.getSpecifics().get("clickhouse.granularity"));
+				assertTrue(String.join(" ", index.getStatement()).contains("id % 10"));
+				try (var rows = statement.executeQuery("SELECT id FROM " + database + ".index_alter ORDER BY id")) {
+					assertTrue(rows.next());
+					assertEquals(1, rows.getInt(1));
+					assertTrue(rows.next());
+					assertEquals(2, rows.getInt(1));
+					assertFalse(rows.next());
+				}
+			}
+		});
+	}
+
+	@Test
+	void viewCommentsPreserveUuidsQueriesAndMaterializedViewTriggers() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				statement.execute(
+						"CREATE TABLE " + database + ".comment_source(id UInt64) ENGINE=MergeTree ORDER BY id");
+				statement.execute(
+						"CREATE TABLE " + database + ".comment_target(id UInt64) ENGINE=MergeTree ORDER BY id");
+				statement.execute("CREATE VIEW " + database + ".comment_view SQL SECURITY INVOKER AS SELECT id FROM "
+						+ database + ".comment_source");
+				statement.execute("CREATE MATERIALIZED VIEW " + database
+						+ ".comment_stored ENGINE=MergeTree ORDER BY id AS SELECT id FROM " + database
+						+ ".comment_source");
+				statement.execute("CREATE MATERIALIZED VIEW " + database + ".comment_to TO " + database
+						+ ".comment_target AS SELECT id FROM " + database + ".comment_source");
+				statement.execute("INSERT INTO " + database + ".comment_source VALUES (1)");
+				var schema = dialect.readSchema(connection, database);
+				for (Table original : List.of(schema.getViews().get("comment_view"),
+						schema.getMviews().get("comment_stored"), schema.getMviews().get("comment_to"))) {
+					String uuid;
+					String metadata = "SELECT toString(uuid), comment FROM system.tables WHERE database='" + database
+							+ "' AND name='" + original.getName() + "'";
+					try (var rows = statement.executeQuery(metadata)) {
+						assertTrue(rows.next());
+						uuid = rows.getString(1);
+					}
+					var edited = original.clone().setRemarks("日本語'\\ comment");
+					for (var operation : registry.createSql(original.diff(edited, new DefaultSchemaEqualsHandler())))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery(metadata)) {
+						assertTrue(rows.next());
+						assertEquals(uuid, rows.getString(1));
+						assertEquals(edited.getRemarks(), rows.getString(2));
+					}
+					edited.setRemarks(null);
+					for (var operation : registry.createSql(edited, SqlType.SET_COMMENT))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery(metadata)) {
+						assertTrue(rows.next());
+						assertEquals(uuid, rows.getString(1));
+						assertEquals("", rows.getString(2));
+					}
+				}
+				statement.execute("INSERT INTO " + database + ".comment_source VALUES (2)");
+				var reread = dialect.readSchema(connection, database);
+				assertTrue(String.join(" ", reread.getViews().get("comment_view").getDefinition())
+						.contains("SQL SECURITY INVOKER"));
+				for (String name : List.of("comment_view", "comment_stored", "comment_target"))
+					try (var rows = statement
+							.executeQuery("SELECT id FROM " + database + "." + name + " ORDER BY id")) {
+						assertTrue(rows.next());
+						assertEquals(1, rows.getLong(1));
+						assertTrue(rows.next());
+						assertEquals(2, rows.getLong(1));
+						assertFalse(rows.next());
+					}
+			}
+		});
+	}
+
+	@Test
+	void schemaAlterComposesIndexViewAndIndependentProjectionChanges() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE " + database
+						+ ".schema_events (id UInt64, INDEX by_id id TYPE minmax GRANULARITY 1) ENGINE=MergeTree ORDER BY id");
+				statement.execute("CREATE TABLE " + database
+						+ ".schema_projected (id UInt64, PROJECTION by_id (SELECT id ORDER BY id)) ENGINE=MergeTree ORDER BY id");
+				statement.execute(
+						"CREATE VIEW " + database + ".schema_view AS SELECT id FROM " + database + ".schema_events");
+				for (String name : List.of("schema_events", "schema_projected"))
+					statement.execute("INSERT INTO " + database + "." + name + " VALUES (1),(2)");
+				var before = dialect.readSchema(connection, database);
+				before.getTables().get("schema_events").setDefinition((String) null);
+				var after = before.clone();
+				after.getTables().get("schema_events").getIndexes().getFirst().getSpecifics()
+						.put("clickhouse.granularity", "2");
+				after.getViews().getFirst().setRemarks("schema diff comment");
+				after.getProjections().getFirst().setStatement("SELECT id, id + 1 AS extra ORDER BY id");
+				var registry = dialect.createSqlFactoryRegistry();
+				var operations = registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler()));
+				assertEquals(5, operations.size());
+				for (var operation : operations)
+					statement.execute(operation.getSqlText());
+				var reread = dialect.readSchema(connection, database);
+				assertEquals("2", reread.getTables().get("schema_events").getIndexes().getFirst().getSpecifics()
+						.get("clickhouse.granularity"));
+				assertEquals("schema diff comment", reread.getViews().getFirst().getRemarks());
+				assertTrue(String.join(" ", reread.getProjections().getFirst().getStatement()).contains("extra"));
+				for (String name : List.of("schema_events", "schema_projected", "schema_view"))
+					try (var rows = statement
+							.executeQuery("SELECT id FROM " + database + "." + name + " ORDER BY id")) {
+						assertTrue(rows.next());
+						assertEquals(1, rows.getInt(1));
+						assertTrue(rows.next());
+						assertEquals(2, rows.getInt(1));
+						assertFalse(rows.next());
+					}
+			}
+		});
+	}
+
+	@Test
+	void sqlUdfBodyAlterUsesReplacementAndSchemaDifference() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			String name = "sqlapp_test_udf_" + UUID.randomUUID().toString().replace("-", "");
+			var function = new com.sqlapp.data.schemas.Function(name).setSchemaName(database).setStatement("x + 1");
+			function.getArguments().add(new com.sqlapp.data.schemas.NamedArgument("x"));
+			var registry = dialect.createSqlFactoryRegistry();
+			try (var statement = connection.createStatement()) {
+				try {
+					for (var operation : registry.createSql(function, SqlType.CREATE))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "(3)")) {
+						assertTrue(rows.next());
+						assertEquals(4, rows.getInt(1));
+					}
+					var replaced = function.clone().setStatement("x * 2");
+					for (var operation : registry.createSql(function.diff(replaced, new DefaultSchemaEqualsHandler())))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "(3)")) {
+						assertTrue(rows.next());
+						assertEquals(6, rows.getInt(1));
+					}
+					var before = dialect.readSchema(connection, "default");
+					var nativeFunction = before.getFunctions().get(name);
+					assertNotNull(nativeFunction);
+					assertFalse(nativeFunction.getDefinition().isEmpty());
+					nativeFunction.setDefinition((String) null).setStatement("x * 2");
+					nativeFunction.getArguments().add(new com.sqlapp.data.schemas.NamedArgument("x"));
+					var after = before.clone();
+					after.getFunctions().get(name).setStatement("x * 3");
+					var operations = registry.createSql(before.diff(after, new DefaultSchemaEqualsHandler()));
+					assertEquals(1, operations.size());
+					statement.execute(operations.getFirst().getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "(3)")) {
+						assertTrue(rows.next());
+						assertEquals(9, rows.getInt(1));
+					}
+					var current = after.getFunctions().get(name);
+					var twoArguments = current.clone().setStatement("x - y");
+					twoArguments.getArguments().add(new com.sqlapp.data.schemas.NamedArgument("y"));
+					for (var operation : registry
+							.createSql(current.diff(twoArguments, new DefaultSchemaEqualsHandler())))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "(5, 2)")) {
+						assertTrue(rows.next());
+						assertEquals(3, rows.getInt(1));
+					}
+					var orderBefore = new com.sqlapp.data.schemas.Schema("default");
+					orderBefore.setDialect(dialect);
+					orderBefore.getFunctions().add(twoArguments.clone());
+					var orderAfter = orderBefore.clone();
+					var reversed = orderAfter.getFunctions().get(name);
+					reversed.getArguments().clear();
+					reversed.getArguments().add(new com.sqlapp.data.schemas.NamedArgument("y"));
+					reversed.getArguments().add(new com.sqlapp.data.schemas.NamedArgument("x"));
+					var reordered = registry.createSql(orderBefore.diff(orderAfter, new DefaultSchemaEqualsHandler()));
+					assertEquals(1, reordered.size());
+					statement.execute(reordered.getFirst().getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "(5, 2)")) {
+						assertTrue(rows.next());
+						assertEquals(-3, rows.getInt(1));
+					}
+					var constant = reversed.clone().setStatement("42");
+					constant.getArguments().clear();
+					for (var operation : registry.createSql(reversed.diff(constant, new DefaultSchemaEqualsHandler())))
+						statement.execute(operation.getSqlText());
+					try (var rows = statement.executeQuery("SELECT " + dialect.quote(name) + "()")) {
+						assertTrue(rows.next());
+						assertEquals(42, rows.getInt(1));
+					}
+					assertFalse(dialect.readSchema(connection, "default").getFunctions().get(name).getDefinition()
+							.isEmpty());
+				} finally {
+					statement.execute("DROP FUNCTION IF EXISTS " + dialect.quote(name));
+				}
+			}
+		});
+	}
+
 	private interface DatabaseTest {
 		void run(Connection connection, ClickHouse dialect, String database) throws Exception;
 	}

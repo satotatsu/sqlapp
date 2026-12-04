@@ -81,7 +81,16 @@ public final class DatabricksDdlParser {
 		if (table.getDefinition() == null || table.getDefinition().isEmpty())
 			return;
 		String ddl = String.join("\n", table.getDefinition());
-		int open = ddl.indexOf('(');
+		int open = -1;
+		for (int i = 0; i < ddl.length(); i++) {
+			char c = ddl.charAt(i);
+			if (c == '`' || c == '\'' || c == '"')
+				i = quotedEnd(ddl, i) - 1;
+			else if (c == '(') {
+				open = i;
+				break;
+			}
+		}
 		if (open < 0)
 			return;
 		String options = ddl.substring(matching(ddl, open) + 1);

@@ -2235,6 +2235,12 @@ many sequences are created and used. Warnings classifies
 (index types or NULLS FIRST/LAST the target cannot state) as
 **Target / Index types**.
 
+CHECK constraints converted for another product appear in Warnings as
+**Target / Converted checks** (`[SCHEMA_CHECK_CONVERTED]`, with the difference
+such as text collation) and **Target / Check constraints**
+(`[SCHEMA_CHECK_UNRESOLVED]`, a condition that is not created on the target and
+must be created by hand before cutover).
+
 ## Filter warnings and retain package context after import
 
 Warnings now has **Category** and **Task** filters in addition to the literal

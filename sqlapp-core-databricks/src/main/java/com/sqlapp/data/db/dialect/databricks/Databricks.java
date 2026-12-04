@@ -20,6 +20,58 @@ public class Databricks extends Dialect {
 	private Integer serverMinor;
 	private boolean sqlWarehouse;
 
+	@Override
+	public boolean equals(Object other) {
+		if (!super.equals(other))
+			return false;
+		Databricks that = (Databricks) other;
+		return sqlWarehouse == that.sqlWarehouse && java.util.Objects.equals(serverMajor, that.serverMajor)
+				&& java.util.Objects.equals(serverMinor, that.serverMinor);
+	}
+
+	@Override
+	public int hashCode() {
+		return java.util.Objects.hash(getClass(), sqlWarehouse, serverMajor, serverMinor);
+	}
+
+	@Override
+	public int compareTo(Dialect other) {
+		if (!(other instanceof Databricks that))
+			return super.compareTo(other);
+		int result = Boolean.compare(sqlWarehouse, that.sqlWarehouse);
+		if (result == 0)
+			result = Integer.compare(identityMajor(), that.identityMajor());
+		if (result == 0)
+			result = Integer.compare(identityMinor(), that.identityMinor());
+		if (result == 0)
+			result = getClass().getName().compareTo(that.getClass().getName());
+		if (result == 0)
+			result = Boolean.compare(serverMajor != null, that.serverMajor != null);
+		return result;
+	}
+
+	private int identityMajor() {
+		return serverMajor != null ? serverMajor
+				: this instanceof Databricks18_2 ? 18
+						: this instanceof Databricks14_1 ? 14
+								: this instanceof Databricks13_3 ? 13 : this instanceof Databricks11_3 ? 11 : 10;
+	}
+
+	private int identityMinor() {
+		return serverMinor != null ? serverMinor
+				: this instanceof Databricks18_2 ? 2
+						: this instanceof Databricks14_1 ? 1
+								: this instanceof Databricks13_3 || this instanceof Databricks11_3 ? 3 : 4;
+	}
+
+	@Override
+	public String getObjectFullName(String catalog, String schema, String object) {
+		if (catalog != null && !catalog.isEmpty() && (catalog.isBlank() || schema == null || schema.isBlank()))
+			throw new IllegalArgumentException(
+					"Databricks catalog-qualified objects require a schema: " + catalog + "." + object);
+		return super.getObjectFullName(catalog, schema, object);
+	}
+
 	/**
 	 * Creates a connection-specific profile from current_version, never JDBC
 	 * product versions.

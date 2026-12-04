@@ -60,6 +60,14 @@ public class OracleSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(com.sqlapp.data.schemas.CheckConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				OracleValidateConstraintFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.ForeignKeyConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				OracleValidateConstraintFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.UniqueConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				OracleValidateConstraintFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.NotNullConstraint.class, SqlType.VALIDATE_CONSTRAINT,
+				OracleValidateConstraintFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.View.class, SqlType.CREATE, OracleCreateViewFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.View.class, SqlType.ALTER, OracleCreateViewFactory.class);
 		// Schema

@@ -65,6 +65,11 @@ public final class DatabricksTypes {
 				name -> name.stripLeading().toUpperCase(Locale.ROOT).matches("(?s)(?:GEOMETRY|GEOGRAPHY)\\s*\\(.*\\)"));
 	}
 
+	static boolean containsDecimal(TypeStructure type) {
+		return containsScalar(type, name -> name.replaceAll("\\s", "").toUpperCase(Locale.ROOT)
+				.matches("(?:DECIMAL|NUMERIC)(?:\\(.*\\))?"));
+	}
+
 	private static boolean containsScalar(TypeStructure type, java.util.function.Predicate<String> predicate) {
 		return switch (type.kind()) {
 		case SCALAR -> predicate.test(type.scalarName());

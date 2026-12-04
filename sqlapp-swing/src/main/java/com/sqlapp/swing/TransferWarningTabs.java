@@ -166,6 +166,12 @@ final class TransferWarningTabs {
 			} else if (warning.startsWith(TransferSchemaChangeChecks.INDEX_TYPE)) {
 				category = "Target / Index types";
 				action = "The listed source index types are not used by the target, which creates these indexes with its default type. Columns, ordering and uniqueness are kept; recreate a specific index type after the transfer if the application needs it.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_UNRESOLVED)) {
+				category = "Target / Check constraints";
+				action = "The CHECK constraint is not created on the target because part of its condition has no translation. Copied rows are not checked against it. Create an equivalent constraint on the target before cutover, or map the function under defaultConversion.functions and review again.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_CONVERTED)) {
+				category = "Target / Converted checks";
+				action = "The CHECK condition was translated for the target. Check the reported difference, such as text collation or NULL handling, against the data and the application.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.UNRESOLVED)) {
 				category = "Target / Manual work";
 				action = "Inspect the affected definition and apply remaining changes manually. Generated SQL does not resolve this warning.";

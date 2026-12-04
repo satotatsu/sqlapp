@@ -30,6 +30,8 @@ public class PostgresPublicationBuilder {
 	private Boolean publishViaPartitionRoot;
 	private String generatedColumnMode;
 	private boolean allTables;
+	private boolean allSequences;
+	private final List<PublishedTable> excludedTables = new ArrayList<>();
 
 	public PostgresPublicationBuilder(Dialect dialect, String publicationName) {
 		this.dialect = Objects.requireNonNull(dialect, "dialect");
@@ -39,6 +41,31 @@ public class PostgresPublicationBuilder {
 	public PostgresPublicationBuilder allTables() {
 		this.allTables = true;
 		return this;
+	}
+
+	/**
+	 * PostgreSQL 19: publish all sequences, optionally together with all tables.
+	 */
+	public PostgresPublicationBuilder allSequences() {
+		checkPostgres19();
+		allSequences = true;
+		return this;
+	}
+
+	/** PostgreSQL 19: exclude a table from an ALL TABLES publication. */
+	public PostgresPublicationBuilder exceptTable(String schemaName, String tableName, boolean only) {
+		checkPostgres19();
+		excludedTables.add(new PublishedTable(schemaName, require(tableName, "tableName"), only, null));
+		return this;
+	}
+
+	public PostgresPublicationBuilder exceptTable(String tableName) {
+		return exceptTable(null, tableName, false);
+	}
+
+	private void checkPostgres19() {
+		if (dialect.compareTo(DialectHolder.postgreSQL190) < 0)
+			throw new IllegalArgumentException("ALL SEQUENCES and EXCEPT require PostgreSQL 19 or later.");
 	}
 
 	public PostgresPublicationBuilder table(String tableName, String... columnNames) {
@@ -87,22 +114,38 @@ public class PostgresPublicationBuilder {
 	}
 
 	public String create() {
-		if (allTables && !tables.isEmpty()) {
-			throw new IllegalArgumentException("FOR ALL TABLES cannot be combined with individual tables.");
+		if ((allTables || allSequences) && !tables.isEmpty()) {
+			throw new IllegalArgumentException("ALL TABLES/SEQUENCES cannot be combined with individual tables.");
 		}
+		if (!allTables && !excludedTables.isEmpty())
+			throw new IllegalArgumentException("EXCEPT requires ALL TABLES.");
 		StringBuilder builder = new StringBuilder("CREATE PUBLICATION ").append(dialect.quote(publicationName));
 		if (allTables) {
 			builder.append(" FOR ALL TABLES");
+			if (!excludedTables.isEmpty()) {
+				builder.append(" EXCEPT (TABLE ");
+				for (int i = 0; i < excludedTables.size(); i++) {
+					if (i > 0)
+						builder.append(", ");
+					var table = excludedTables.get(i);
+					if (table.only)
+						builder.append("ONLY ");
+					appendQualifiedName(builder, table.schemaName, table.tableName);
+				}
+				builder.append(")");
+			}
 		} else if (!tables.isEmpty()) {
 			builder.append(" FOR TABLE ");
 			appendTables(builder);
 		}
+		if (allSequences)
+			builder.append(allTables ? ", ALL SEQUENCES" : " FOR ALL SEQUENCES");
 		appendParameters(builder, " WITH (");
 		return builder.toString();
 	}
 
 	public String alterParameters() {
-		if (!tables.isEmpty() || allTables) {
+		if (!tables.isEmpty() || allTables || allSequences || !excludedTables.isEmpty()) {
 			throw new IllegalArgumentException("ALTER parameter SQL cannot contain publication tables.");
 		}
 		if (!hasParameters()) {

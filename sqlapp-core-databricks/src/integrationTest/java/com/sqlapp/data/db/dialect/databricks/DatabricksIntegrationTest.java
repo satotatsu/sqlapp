@@ -16,205 +16,200 @@ class DatabricksIntegrationTest {
 	@Test
 	void preservesSchemaForEngineRejectedMapKeys() throws Exception {
 		withSchema((c, d, s) -> {
-			String[] types = {"VARIANT", "GEOMETRY(3857)", "GEOGRAPHY(4326)", "ARRAY<VARIANT>", "STRUCT<g:GEOM
-					ETRY(3857)>"};
-			String date = "CAST(DATE '2026-12-03' AS VARIAN
-					T)", geometry = "st_geomfromtext('POINT(1 2)',3857)";
-			String[] values = {date, geometry, "st_geogfromtext('POINT(1 2)')", "array(" + d
-			te + ")", "named_struct('g'," + geometry + ")"};
-			var 
-			egistry = d.createSqlFactoryRegistry();
+			String[] types = { "VARIANT", "GEOMETRY(3857)", "GEOGRAPHY(4326)", "ARRAY<VARIANT>",
+					"STRUCT<g:GEOMETRY(3857)>" };
+			String date = "CAST(DATE '2026-12-03' AS VARIANT)", geometry = "st_geomfromtext('POINT(1 2)',3857)";
+			String[] values = { date, geometry, "st_geogfromtext('POINT(1 2)')", "array(" + date + ")",
+					"named_struct('g'," + geometry + ")" };
+			var registry = d.createSqlFactoryRegistry();
 			try (var st = c.createStatement()) {
 				st.setQueryTimeout(180);
 				for (int i = 0; i < types.length; i++) {
-					String query = "SELECT typeof(map(" + values[i
-				 + ",'value'))";
+					String query = "SELECT typeof(map(" + values[i] + ",'value'))";
 					SQLException failure = assertThrows(SQLException.class, () -> {
-						try 
-					var rs = st.executeQuery(query)) { while (rs.next()) rs.getString(1); }
+						try (var rs = st.executeQuery(query)) {
+							while (rs.next())
+								rs.getString(1);
+						}
 					});
 					assertEquals("42K09", failure.getSQLState());
-					assertTrue(failure.getMessage().contains("INVAL
-						D_MAP_KEY_TYPE"));
+					assertTrue(failure.getMessage().contains("INVALID_MAP_KEY_TYPE"));
 					String name = d.getObjectFullName(s.getCatalogName(), s.getName(), "key_probe_" + i);
 					st.execute("CREATE TABLE " + name + " (payload MAP<" + types[i] + ",STRING>) USING DELTA");
-	
-								}
+				}
 				var reader = d.getCatalogReader().getSchemaReader().getTableReader();
-				reader.setCatalogName(s.getCatalogName()); reader.setSchemaName(s.getName());
-				Schema snapshot = new
-						Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d); d.applyProductInfo(sn apshot);
-				var tables = reader.getAllFull(c); assertEquals(types.length, tables.si
-						e()); s napshot.getTables().addAll(tables);
-				Schema restored = SchemaUtils.r e adXm l (new java.io.String
-					eader(snapshot.a s Xm l () ) );
- 	 			for (T a ble table : restored.getTables()) {
+				reader.setCatalogName(s.getCatalogName());
+				reader.setSchemaName(s.getName());
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				var tables = reader.getAllFull(c);
+				assertEquals(types.length, tables.size());
+				snapshot.getTables().addAll(tables);
+				Schema restored = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				for (Table table : restored.getTables()) {
 					table.setDefinition((String) null);
 					Column column = table.getColumns().getFirst();
-					assertTrue(column.getDataTypeName().toUppe rCase(Locale.ROOT).startsWith("MAP<"));
-					UnsupportedOperationE
-				ception failure = assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.INSERT));
- 					assertTrue(failure.getMessage().contains("INVALID_MAP_KEY_TYPE"));
-				
-					for (var op : registry .createSql(table, SqlType. DROP)) st.execute(op.getSqlText());
-					for (var op  : registry.creat
-				Sql(table, SqlType.CREATE)) st.execute(op.get
-				qlText());
+					assertTrue(column.getDataTypeName().toUpperCase(Locale.ROOT).startsWith("MAP<"));
+					UnsupportedOperationException failure = assertThrows(UnsupportedOperationException.class,
+							() -> registry.createSql(table, SqlType.INSERT));
+					assertTrue(failure.getMessage().contains("INVALID_MAP_KEY_TYPE"));
+					for (var op : registry.createSql(table, SqlType.DROP))
+						st.execute(op.getSqlText());
+					for (var op : registry.createSql(table, SqlType.CREATE))
+						st.execute(op.getSqlText());
 				}
 				System.out.println("LIVE_MAP_KEY_ENGINE_RESTRICTIONS_AND_SCHEMA=PASS");
 			}
 		});
 	}
 
-	@Tes
-				
+	@Test
 	void preservesSqlNestedVariantsAcrossBatchMergeAndRecreation() throws Exception {
-		withSchema(( c,d,s)->{
-			Tab
-					e source=new Table("nested_variant_source").setCatalogName(s.getCatalogN
-					me()).s e tSchemaName(s.ge
-					Name()).setDi alect(d);
-			sou
-					ce.getColumns().ad d(new Column("id")
-					setDataType(com.sqlapp.dat
-				.db.datatype.DataType.INT).setNotNu ll(true));
-			String[] names={"items","payload","b y_inter
-						val","by_time"};
-			String[] types={"ARRAY<VARIANT>","STRUCT<MiXeD:ARRAY<MAP<ST
-				ING,VARIANT>>,at :TIME(
-				),amount:DECIMAL(38,1 2)>","MAP<INTERVA
-				 MONTH,VARIANT>"," MAP<TIME(3),VARIANT>"};
-			for(int i=0;i<names.length;i++){Column column=ne w Column(names[
-					]);assertTrue(d.setDbType(types[i],n ull,null,column));source . getColumns().ad
-				(column);}
-			var registry=d.createSqlFactoryRegistry( );
-	 		t ry(v
-					r st=c. c reateStatement(
-					){
-				st.set Quer
-					Timeout(240);st.ex ecute("SET TIME  Z ONE 'UTC'");
-	
-							for(var op:registry.cre
-					teSql(source,Sql Type.CREATE))st.exec
-				te(op.getSqlText());
-				String date="CAST(DATE '202 6-12-03' AS VARIANT)"
-					binary="CAST(unhex('00ff80') AS VARI ANT)",nil="CAST(NULL AS VARIANT)";
-				String  tree= "to_variant_ obje
-					t(named_struct('when',DATE ' 2 026- 1 2-03'
-					'bits',unhex('00ff80'),'it em s' ,array( "+date+",p
-				rse_json('null'))))";
-	 	 		String array="array("+nil+",parse_jso n('null'),"+ date+","+tree+")";
-				String payl o ad="named_struct
-						('MiXeD',array(CAST(NULL AS MAP<STRING,VARIANT>),map('sql_null',"+nil+",'variant_null',parse_json('null'),'date',"+date+",'tree',"+tree+")),'at',CAST('12:34:56.123' AS TIME(3
-								) ),'amount' , CAST(12345678901234567890123456.123456789012 
-					S DECIMAL(38,12)))"; 
-				String month
-					ap="map(INTERVAL '-1'  MONTH,"+binary+",
-					NTERVAL '12' MONTH,"+nil+")";
-				String timeMap="m a p(CAST('12:00' AS TIME(3)),"+tree+",CAST('00:00:00.001' AS TIME(3)),parse_json('
-						n ull'))";
-				String sour c eName=d.ge t ObjectFull N ame(s.getCatalogName(),s.getName(),source.get
-					ame());
-				st.execute("INSER T INTO "+sourceName+" VALUES (1,"+array+"," + payload+","+monthMap+","+timeMap+")");
-				Table read=readTable(c,d,s,sou
-				ce.getName());read.setRowIter
-				torHandler(new com.sqlapp.data.schema s. ro witerator.JdbcDynamicRowIteratorHandler(c));
- 	 			Table target=source.clone().setName("nested_variant_target");
-				arget.setPrima r yKey(target.getColumns().getFirst());
-
-							Row expected=target.newRow() ;expected.put("id",1);
-				int sourceCount=0;
-				for (Row row:read.
-					etRows()){for(String name:names)expected.put(name,row.get(name));sourceCoun t++;}
-				assert
-					quals(1,sourceCount);assertTrue(((String)expected.get("items")).startsWi
-					h("[nul l ,{\"type\":\"VOID\
-					,\"value\":nu ll}"));
-				targ
-					t.getRows().add(ex pected);
-				for(v
-					r op:registry.createSql(targ
-				t,SqlType.CREATE))st.execute(op.get SqlText());
-				assertEquals(1,com.sqlapp.jdbc.bul k.BulkIns
-						ertResolver.execute(c,target,com.sqlapp.jdbc.bulk.BulkOption. d efaults()));
-				S
-				ring exported=exp ected
-				get("items");expected. put("items",exported.substring(0,exported.length()-1)+",{\"type \":\"TIMESTAM
-					\",\"value\":\"-1\"}]");
-			
-				for(var node:regi stry.createSqlNodes(targ
-				t,SqlType.MERGE))d.createJ db cH andler(no de).execute(c,expected);
-				Row   nulls=target.newRow();nulls.put("id",2);for(var op:registry.c
-						reateSql(null s ,State.Added))st.execute(op.getS q lTe x t());
-				Table   mult i=target.clone();multi.getRows().clear( ) ;
-				for(int id:new int[]{3,4}) {R ow  
-					row =multi. n ewRow();row.put("id",id); f or(String na m
-						e:nam es)row.put(
-							name,expected.ge
-					t
-				(name));multi.getRows().add(row);}
-				for(var node:registry.createSqlNodes(multi,SqlType.IN S ERT _ ROWS))d.createJd bcHandler(node).execute(c ,mult i );
-				for(String zone:new Str i ng[]{"UTC","Asia/Tokyo"}){st.execute("SET TIM
-						E ZONE '"+zone+"'");assertNes t edJsonRows(c,d,s,target , expe cted,4);}
-				Schema snapshot=new Sche m a(s.getName()).setCatalogName(s. ge tC a
-					tal ogName( ) ).setDialect(d);d.applyPr o ductInfo(snapsho t
-						);sna pshot.getTa
-							bles().add(readT
-					a
-				ble(c,d,s,target.getName()));
-				Schema restoredSchema=SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));Table restored=restoredSchema.getTables().getFirst();restored.setDefinition((String)null);
-				for(var op:registry.createSql(restored,SqlType.DROP))st.execute(op.getSqlText());
-				for(var op:registry.createSql(restored,SqlType.CREATE))st.execute(op.getSqlText());
-				for(var op:registry.createSql(expected,State.Added))st.execute(op.getSqlText());assertNestedJsonRows(c,d,s,restored,expected,1);
-				String targetName=d.getObjectFullName(s.getCatalogName(),s.getName(),target.getName());
-				try(var rs=st.executeQuery("SELECT items[0] IS NULL,is_variant_null(items[1]),schema_of_variant(items[2]),schema_of_variant(payload.MiXe ate']),payload.MiXeD[1]['sq
-						_null'] IS NULL,is_variant_null(payload.MiXe ariant_null']) FROM "+targetName)){
-					asse
-						tTrue(rs.next());assertTrue(rs.getBoolean(1));assertTrue(rs.getBoolean(2));assertEquals("DATE",rs.getString(3));assertEquals("DATE",rs.getString(4));assertTrue(rs.getBoolean(5));assertTrue(rs.getBoolean(6));
+		withSchema((c, d, s) -> {
+			Table source = new Table("nested_variant_source").setCatalogName(s.getCatalogName())
+					.setSchemaName(s.getName()).setDialect(d);
+			source.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			String[] names = { "items", "payload", "by_interval", "by_time" };
+			String[] types = { "ARRAY<VARIANT>",
+					"STRUCT<MiXeD:ARRAY<MAP<STRING,VARIANT>>,at:TIME(3),amount:DECIMAL(38,12)>",
+					"MAP<INTERVAL MONTH,VARIANT>", "MAP<TIME(3),VARIANT>" };
+			for (int i = 0; i < names.length; i++) {
+				Column column = new Column(names[i]);
+				assertTrue(d.setDbType(types[i], null, null, column));
+				source.getColumns().add(column);
+			}
+			var registry = d.createSqlFactoryRegistry();
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(240);
+				st.execute("SET TIME ZONE 'UTC'");
+				for (var op : registry.createSql(source, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				String date = "CAST(DATE '2026-12-03' AS VARIANT)", binary = "CAST(unhex('00ff80') AS VARIANT)",
+						nil = "CAST(NULL AS VARIANT)";
+				String tree = "to_variant_object(named_struct('when',DATE '2026-12-03','bits',unhex('00ff80'),'items',array("
+						+ date + ",parse_json('null'))))";
+				String array = "array(" + nil + ",parse_json('null')," + date + "," + tree + ")";
+				String payload = "named_struct('MiXeD',array(CAST(NULL AS MAP<STRING,VARIANT>),map('sql_null'," + nil
+						+ ",'variant_null',parse_json('null'),'date'," + date + ",'tree'," + tree
+						+ ")),'at',CAST('12:34:56.123' AS TIME(3)),'amount',CAST(12345678901234567890123456.123456789012 AS DECIMAL(38,12)))";
+				String monthMap = "map(INTERVAL '-1' MONTH," + binary + ",INTERVAL '12' MONTH," + nil + ")";
+				String timeMap = "map(CAST('12:00' AS TIME(3))," + tree
+						+ ",CAST('00:00:00.001' AS TIME(3)),parse_json('null'))";
+				String sourceName = d.getObjectFullName(s.getCatalogName(), s.getName(), source.getName());
+				st.execute("INSERT INTO " + sourceName + " VALUES (1," + array + "," + payload + "," + monthMap + ","
+						+ timeMap + ")");
+				Table read = readTable(c, d, s, source.getName());
+				read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+				Table target = source.clone().setName("nested_variant_target");
+				target.setPrimaryKey(target.getColumns().getFirst());
+				Row expected = target.newRow();
+				expected.put("id", 1);
+				int sourceCount = 0;
+				for (Row row : read.getRows()) {
+					for (String name : names)
+						expected.put(name, row.get(name));
+					sourceCount++;
 				}
-				Sys
-					em.out.println("LIVE_SQL_NESTED_VARIAN
-					=PASS");
+				assertEquals(1, sourceCount);
+				assertTrue(((String) expected.get("items")).startsWith("[null,{\"type\":\"VOID\",\"value\":null}"));
+				target.getRows().add(expected);
+				for (var op : registry.createSql(target, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, target,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				String exported = expected.get("items");
+				expected.put("items",
+						exported.substring(0, exported.length() - 1) + ",{\"type\":\"TIMESTAMP\",\"value\":\"-1\"}]");
+				for (var node : registry.createSqlNodes(target, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, expected);
+				Row nulls = target.newRow();
+				nulls.put("id", 2);
+				for (var op : registry.createSql(nulls, State.Added))
+					st.execute(op.getSqlText());
+				Table multi = target.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 3, 4 }) {
+					Row row = multi.newRow();
+					row.put("id", id);
+					for (String name : names)
+						row.put(name, expected.get(name));
+					multi.getRows().add(row);
+				}
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertNestedJsonRows(c, d, s, target, expected, 4);
+				}
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, target.getName()));
+				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(expected, State.Added))
+					st.execute(op.getSqlText());
+				assertNestedJsonRows(c, d, s, restored, expected, 1);
+				String targetName = d.getObjectFullName(s.getCatalogName(), s.getName(), target.getName());
+				try (var rs = st.executeQuery(
+						"SELECT items[0] IS NULL,is_variant_null(items[1]),schema_of_variant(items[2]),schema_of_variant(payload.MiXeD[1]['date']),payload.MiXeD[1]['sql_null'] IS NULL,is_variant_null(payload.MiXeD[1]['variant_null']) FROM "
+								+ targetName)) {
+					assertTrue(rs.next());
+					assertTrue(rs.getBoolean(1));
+					assertTrue(rs.getBoolean(2));
+					assertEquals("DATE", rs.getString(3));
+					assertEquals("DATE", rs.getString(4));
+					assertTrue(rs.getBoolean(5));
+					assertTrue(rs.getBoolean(6));
+				}
+				System.out.println("LIVE_SQL_NESTED_VARIANT=PASS");
 			}
 		});
 	}
 
 	@Test
-	void transfersVariantsWithConfiguredBudgets() throws
-					Exception {
+	void transfersVariantsWithConfiguredBudgets() throws Exception {
 		withSchema((c, d, s) -> {
 			var limits = new com.sqlapp.data.db.dialect.databricks.util.DatabricksVariantLimits(40, 2048);
 			var handler = new com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler();
 			String leaf = "{\"type\":\"VOID\",\"value\":null}";
 			String deep = leaf;
-			for (int i = 0; i < 33; i++) deep = "{\"type\":\"ARRAY\",\"value\":[" + deep + "]}";
-			String wide = "{\"type\"
-					:\"ARRAY\",\"value\":[" + String.join(
-					",", Collections.nCopies(1024, leaf)) + "]}";
-			for (String type : new String[] {"VARIANT", "ARRAY<VARIANT>"}) {
-				Column column = new
-			Column("payload"); assertTrue(d.setDbType(type, null, nu
-			l, column)); limits.applyTo(column);
-				for (String tree : new String[] {deep, wide}) {
+			for (int i = 0; i < 33; i++)
+				deep = "{\"type\":\"ARRAY\",\"value\":[" + deep + "]}";
+			String wide = "{\"type\":\"ARRAY\",\"value\":[" + String.join(",", Collections.nCopies(1024, leaf)) + "]}";
+			for (String type : new String[] { "VARIANT", "ARRAY<VARIANT>" }) {
+				Column column = new Column("payload");
+				assertTrue(d.setDbType(type, null, null, column));
+				limits.applyTo(column);
+				for (String tree : new String[] { deep, wide }) {
 					String input = type.equals("VARIANT") ? tree : "[" + tree + "]";
-					String sql = "SELECT " + handler.readExpression(handler.writeExpression("?", colu
-				n), column);
+					String sql = "SELECT " + handler.readExpression(handler.writeExpression("?", column), column);
 					try (var statement = c.prepareStatement(sql)) {
-						statement.setQueryTimeou
-					(180); handler.setObject(statement, 1, input, column); 
+						statement.setQueryTimeout(180);
+						handler.setObject(statement, 1, input, column);
 						try (var rs = statement.executeQuery()) {
-							assertTrue(rs.next()); assertEquals(input, handler.getObject(rs, 1, column)); assertFalse(rs.next());
+							assertTrue(rs.next());
+							assertEquals(input, handler.getObject(rs, 1, column));
+							assertFalse(rs.next());
 						}
 					}
 				}
 			}
-			Column tight =
-						new Column("payload"); assertTrue(d.setDbType("VARIANT", null, null, tight));
+			Column tight = new Column("payload");
+			assertTrue(d.setDbType("VARIANT", null, null, tight));
 			new com.sqlapp.data.db.dialect.databricks.util.DatabricksVariantLimits(1, 2).applyTo(tight);
 			try (var st = c.createStatement()) {
 				String sql = handler.readExpression("parse_json('[0,1]')", tight);
 				SQLException failure = assertThrows(SQLException.class, () -> {
-					try (var rs = st.executeQuery("SELECT " + sql)) { while (rs.next()) rs.getString(1); }
+					try (var rs = st.executeQuery("SELECT " + sql)) {
+						while (rs.next())
+							rs.getString(1);
+					}
 				});
 				assertTrue(failure.getMessage().contains("exceeds 2 nodes"));
 			}
@@ -225,238 +220,295 @@ class DatabricksIntegrationTest {
 	@Test
 	void preservesTypedVariantTreesAcrossBatchMergeAndRecreation() throws Exception {
 		withSchema((c, d, s) -> {
-			Table source = ne w Table("variant_tree_source").setCatalogName(s.getCatalogName()).setSchemaName(s.getName()).setDiale
-					t(d);
-			source.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
-			Column payload = new Column("payload"); assertTrue(d.setDbType("VARIANT", null, null, payload)); source.getColumns().add(payload);
+			Table source = new Table("variant_tree_source").setCatalogName(s.getCatalogName())
+					.setSchemaName(s.getName()).setDialect(d);
+			source.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Column payload = new Column("payload");
+			assertTrue(d.setDbType("VARIANT", null, null, payload));
+			source.getColumns().add(payload);
 			var registry = d.createSqlFactoryRegistry();
 			String weird = "a.b['quote']\\slash\0\u6771\u4eac";
-			try (var st = c.createStatement
-					)) {
-				st.setQueryTimeout(180); st.execute("SET TIME ZONE 'UTC'");
-				for (var op : registry.createSql(source, SqlType.
-				REATE)) st.execute(op.getSqlText());
-				String date = "CAST(DATE '2026-12-03'
-				AS VARIANT)", binary = "CAST(unhex('00ff80') AS VARIANT)";
-				String array = "CAST(array(" + dat
-				 + "," + binary + ",parse_json('null'),parse_json('[]'),to_variant_object(named_struct('local',TIMESTAMP_NTZ '2026
-				12-03 12:34:56.123456'))) AS VARIANT)";
-				String object = "to_variant_object(named_struct('Mixed'," + array + ",'
-					mpty_object',parse_json('{}'),'amount',CAST(12345678901234567890123456.123456789012 AS DECIMAL(38,12))))
-					;
-				String special = "to_var
-					ant_object(map(" + d.toStringLiteral(
-					eird) + ",CAST(TIMESTAMP_NTZ '2026-12-03 12:34:56.123456' AS VARIANT)))";
-				String[] values = {object, array, "parse_json('
-						}')", "parse_json('[]')", "parse_json('null')", "NULL", special};
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				st.execute("SET TIME ZONE 'UTC'");
+				for (var op : registry.createSql(source, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				String date = "CAST(DATE '2026-12-03' AS VARIANT)", binary = "CAST(unhex('00ff80') AS VARIANT)";
+				String array = "CAST(array(" + date + "," + binary
+						+ ",parse_json('null'),parse_json('[]'),to_variant_object(named_struct('local',TIMESTAMP_NTZ '2026-12-03 12:34:56.123456'))) AS VARIANT)";
+				String object = "to_variant_object(named_struct('Mixed'," + array
+						+ ",'empty_object',parse_json('{}'),'amount',CAST(12345678901234567890123456.123456789012 AS DECIMAL(38,12))))";
+				String special = "to_variant_object(map(" + d.toStringLiteral(weird)
+						+ ",CAST(TIMESTAMP_NTZ '2026-12-03 12:34:56.123456' AS VARIANT)))";
+				String[] values = { object, array, "parse_json('{}')", "parse_json('[]')", "parse_json('null')", "NULL",
+						special };
 				var fixtures = new java.util.ArrayList<String>();
-				for (int i=0; i<values.length
-						; i++) fixtures.add("("+(i+1)+","+values[i]+")");
-				String sourceName = d.getObjectFullN
-				me(s.getCatalogName(), s.getName(), source.getName());
-				st.execute("INSERT INTO " + sourceName + " VALUES
-					" + String.join(",",fixtures));
-				Table read = readTable(c, d, s, source.getNa
-				e()); read.setRowIteratorHandler(new com.sqlapp.data.s chemas.r owiterator.JdbcDynamicRowIteratorHan
-					ler(c));
-				Map<In
-					eger,String> expected = new LinkedHashMap<>();
-				fo
-					 (Row row : read.getRows()
-					 expected.put(((Number)row.get("id")).intValue(),row.get("payload"));
-				assertEquals(values.length,expected.size())
-					 assertTrue(expected.get(1).contains("DATE")); assertTrue(expected.get(2).contains ("BINARY"));
-				Ta ble target = source.clone().setName("variant_tree_tar
-					et"); target.setPrimaryKey(target.getColumns().getFirst());
-				for (var op : registry.createSql(target,SqlType.CREATE)) st.execute(op.getSqlText());
-				for (var entry : expected.entrySet()) { Row row=target.newRow(); row.put("id",entry.getKey()); row.put("payload",entry.getValue()); target.getRows().add(row); }
-				assertEquals(expected.size(),com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c,target,com.sqlapp.jdbc.bulk.BulkOption.def
-					ults()));
-				Row merged = target.newRow(); merged.put("id",1001); merged.put("payload",expected.get(1)); expected.put(1001,merged.g
-				t("payload"));
-				for (var node : registry.createSqlNodes(target,SqlType.MERGE)) d.createJdbcHandler(node).execute(c,merged);
-				Table multi=target.clone(); multi.getRows().clear();
-				for (int id : new int[] {100,101}) { Row row=multi.newRow(); r
-				w.put("id",id); row.put("payload",expected.get(id==100 ? 2 : 3)); multi.getRows().add(row); expected
-					put(id,row.get("payload")); }
-				for (var node : registry.createSqlNodes(multi,SqlType.INSE
-					T_ROWS)) d.createJdbcHandler(node).execute(c,multi);
-				for (String zone : new String[] {"UTC","Asia/Toky
-					"}) { st.execute("SET TIME ZON
-					 '"+zone+"'"); assertScalarVariantRow
-					(c,d,s,target,expected); }
-				String targetName=d.getObjectFullName(s.getCatalogName(),s.getName(),target.getName());
-				try (v
-						r rs=st.executeQuery("SELECT schema_of_variant(CAST(payload AS ARRAY<VARIANT>)[0])
-				schema_of_variant(CAST(
-				ayload AS ARRAY<VARIANT>)[1]),is_variant_null(CAST(payload AS ARRAY<VARIANT>)[2]) FROM "+targetName+
-					 WHERE id=2")) {
-					assert
-				rue(rs.next()); assertEquals("DATE",rs.getString(1)); assertEquals("BINARY",rs.getString(2)); assertTrue(rs.getBoolean(3));
+				for (int i = 0; i < values.length; i++)
+					fixtures.add("(" + (i + 1) + "," + values[i] + ")");
+				String sourceName = d.getObjectFullName(s.getCatalogName(), s.getName(), source.getName());
+				st.execute("INSERT INTO " + sourceName + " VALUES " + String.join(",", fixtures));
+				Table read = readTable(c, d, s, source.getName());
+				read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
+				Map<Integer, String> expected = new LinkedHashMap<>();
+				for (Row row : read.getRows())
+					expected.put(((Number) row.get("id")).intValue(), row.get("payload"));
+				assertEquals(values.length, expected.size());
+				assertTrue(expected.get(1).contains("DATE"));
+				assertTrue(expected.get(2).contains("BINARY"));
+				Table target = source.clone().setName("variant_tree_target");
+				target.setPrimaryKey(target.getColumns().getFirst());
+				for (var op : registry.createSql(target, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var entry : expected.entrySet()) {
+					Row row = target.newRow();
+					row.put("id", entry.getKey());
+					row.put("payload", entry.getValue());
+					target.getRows().add(row);
 				}
-				try (var rs=st.executeQuery("SELECT schema_of_variant(CAST(payload AS MAP< STRING,VARIANT>)["+d.t
-						StringLiteral(weird)+"]) FROM "+targetName+" WHERE id=7"))  {
-					assertTrue(rs.next()); assertEquals("TIMESTAMP_NTZ",rs.getString(1));
+				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, target,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				Row merged = target.newRow();
+				merged.put("id", 1001);
+				merged.put("payload", expected.get(1));
+				expected.put(1001, merged.get("payload"));
+				for (var node : registry.createSqlNodes(target, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, merged);
+				Table multi = target.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 100, 101 }) {
+					Row row = multi.newRow();
+					row.put("id", id);
+					row.put("payload", expected.get(id == 100 ? 2 : 3));
+					multi.getRows().add(row);
+					expected.put(id, row.get("payload"));
 				}
-				Schema snapshot=new Schema(s.getName()
-						.setCatalogName(s.getCatalogName()).setDialect(d); d.applyProductInfo(snapshot
-								); snapshot.getTables().add(re adTable(c,d,s,target.getName()));
-				Schema restoredSchema=SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml())); Table restored=restoredSchema.getTables().getFirst(); 
-			estored.setDefinition((String)null);
-				for (var op : registry.createSql(restored,SqlType.DROP)) st.execute(op.getSqlText());
-				for (var op : registry.createSql(restored,SqlType.CREATE)) st.execute(op.getSqlText());
-				for (var entry : expected.entrySet()) { Row row=restored.newRow();
-			row.put("id",entry.getKey()); row.put("payload",entry.getValue()); restored.getRows().add(row); }
-				assertEqual
-			(expected.size(),com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c,restored,com.sqlapp.jdbc.bulk.BulkOption.defaults()));
-				Row literal=restored.newRow(); literal.put("id",999); literal.put("payloa d",expected.get(1));
-				for (var op : registry.createSql(literal,State.Added)) st.execute(op.getSqlText()); expected.put(999,literal.get("payload")); assertScalarVariantRows(c, d,s,restored,expected); 
-				String projection=d.getDbDataType(payload).getJdbcTypeHandler() xpression("
-					arse_json("+d.toStringLiteral("[".repeat(33)+"0"+"]".repeat(33))+")",pay load);
-				SQLException depthFailure=assertThrows(SQLException.class,()->{try(var rs=st.executeQuery("SELECT "+p
-					rojection)){while(rs.next())rs.getStr
-					ing(1);}});
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertScalarVariantRows(c, d, s, target, expected);
+				}
+				String targetName = d.getObjectFullName(s.getCatalogName(), s.getName(), target.getName());
+				try (var rs = st.executeQuery(
+						"SELECT schema_of_variant(CAST(payload AS ARRAY<VARIANT>)[0]),schema_of_variant(CAST(payload AS ARRAY<VARIANT>)[1]),is_variant_null(CAST(payload AS ARRAY<VARIANT>)[2]) FROM "
+								+ targetName + " WHERE id=2")) {
+					assertTrue(rs.next());
+					assertEquals("DATE", rs.getString(1));
+					assertEquals("BINARY", rs.getString(2));
+					assertTrue(rs.getBoolean(3));
+				}
+				try (var rs = st.executeQuery("SELECT schema_of_variant(CAST(payload AS MAP<STRING,VARIANT>)["
+						+ d.toStringLiteral(weird) + "]) FROM " + targetName + " WHERE id=7")) {
+					assertTrue(rs.next());
+					assertEquals("TIMESTAMP_NTZ", rs.getString(1));
+				}
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
+				snapshot.getTables().add(readTable(c, d, s, target.getName()));
+				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var entry : expected.entrySet()) {
+					Row row = restored.newRow();
+					row.put("id", entry.getKey());
+					row.put("payload", entry.getValue());
+					restored.getRows().add(row);
+				}
+				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, restored,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				Row literal = restored.newRow();
+				literal.put("id", 999);
+				literal.put("payload", expected.get(1));
+				for (var op : registry.createSql(literal, State.Added))
+					st.execute(op.getSqlText());
+				expected.put(999, literal.get("payload"));
+				assertScalarVariantRows(c, d, s, restored, expected);
+				String projection = d.getDbDataType(payload).getJdbcTypeHandler().readExpression(
+						"parse_json(" + d.toStringLiteral("[".repeat(33) + "0" + "]".repeat(33)) + ")", payload);
+				SQLException depthFailure = assertThrows(SQLException.class, () -> {
+					try (var rs = st.executeQuery("SELECT " + projection)) {
+						while (rs.next())
+							rs.getString(1);
+					}
+				});
 				assertTrue(depthFailure.getMessage().contains("exceeds 32 levels"));
-				String wide="["+String.join(",",Co
-			lections.nCopies(1024,"0"))+"]";
-				String wideProjection=d.getDbDataType(payload).getJdbcTypeHandler().re
-				dExpression("parse_json("+d.toStringLiteral(wide)+")",payload);
-				SQLException sizeFailure=assertThrows(SQLException.class,()
-				>{try(var rs=st.executeQuery("SELECT "+wideProjection)){while(rs.next())rs.getString(1);}});
-				assertTrue(sizeFailure.getMessage().c
-					ontains("exceeds 1024 nodes"));
+				String wide = "[" + String.join(",", Collections.nCopies(1024, "0")) + "]";
+				String wideProjection = d.getDbDataType(payload).getJdbcTypeHandler()
+						.readExpression("parse_json(" + d.toStringLiteral(wide) + ")", payload);
+				SQLException sizeFailure = assertThrows(SQLException.class, () -> {
+					try (var rs = st.executeQuery("SELECT " + wideProjection)) {
+						while (rs.next())
+							rs.getString(1);
+					}
+				});
+				assertTrue(sizeFailure.getMessage().contains("exceeds 1024 nodes"));
 				System.out.println("LIVE_TYPED_VARIANT_TREE=PASS");
 			}
 		});
 	}
 
 	@Test
-	void prob
-					sVariantContainerCastsAndAssembly() throws Exception {
-		withSchema((c, d, 
-					) -> {
+	void probesVariantContainerCastsAndAssembly() throws Exception {
+		withSchema((c, d, s) -> {
 			try (var st = c.createStatement()) {
 				String date = "CAST(DATE '2026-12-03' AS VARIANT)";
 				String binary = "CAST(unhex('00ff80') AS VARIANT)";
-		
 				String array = "CAST(array(" + date + "," + binary + ",parse_json('null')) AS VARIANT)";
 				String object = "to_variant_object(map('d'," + date + ",'a'," + array + "))";
 				try (var rs = st.executeQuery("SELECT schema_of_variant(CAST(" + array + " AS ARRAY<VARIANT>)[0]),"
-						+ "schema
-					of_variant(CAST(" + array + " AS ARRAY<VARIANT>)[1]),"
-						+ "schema_of_variant(CAST(" + object + " AS M
-						P<STRING,VARIANT>)['d']),"
-						+ "schema_of_variant(to_variant_object(CAST(" + object + " AS MAP<STRING,VARIANT>))),"
-						+ "from_json('{\"type\":\"OBJECT\",\"value\":{\"d\":{\"
-					ype\":\"DATE\",\"value\":\"2026-12-03\"}}}','STRUCT<type:STRING,value:STRI
-				G>').value")) {
-					assertTrue(rs.next()); assertEquals("DATE", rs.getString
-					1)); assertEquals("BINARY", rs.getString(2));
-					assertEqua
-				s("DATE", rs.getString(3)); assertTrue(rs.getString(4) .con tains("d: DATE"));
+						+ "schema_of_variant(CAST(" + array + " AS ARRAY<VARIANT>)[1])," + "schema_of_variant(CAST("
+						+ object + " AS MAP<STRING,VARIANT>)['d'])," + "schema_of_variant(to_variant_object(CAST("
+						+ object + " AS MAP<STRING,VARIANT>))),"
+						+ "from_json('{\"type\":\"OBJECT\",\"value\":{\"d\":{\"type\":\"DATE\",\"value\":\"2026-12-03\"}}}','STRUCT<type:STRING,value:STRING>').value")) {
+					assertTrue(rs.next());
+					assertEquals("DATE", rs.getString(1));
+					assertEquals("BINARY", rs.getString(2));
+					assertEquals("DATE", rs.getString(3));
+					assertTrue(rs.getString(4).contains("d: DATE"));
 					assertTrue(rs.getString(5).contains("2026-12-03"));
-			
-						}
+				}
 				System.out.println("LIVE_VARIANT_CONTAINER_PRIMITIVES=PASS");
-	
-						}
+			}
 		});
 	}
 
 	@Test
 	void preservesTypedScalarVariantsAcrossBatchMergeAndRecreation() throws Exception {
-
-						withSchema((c, d, s) -> {
-			Table source = new Table("variant_source").setCatalo gName(s.getCatalogN ame()).setSchemaName(s.getName()).setDialect(d);
-			s
-					urce.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
-			Column payload = new Column("pay
-				oad"); assertTrue(d.setDbType("VARIANT", null, null, payload)); source.getColumns().add(payload);
+		withSchema((c, d, s) -> {
+			Table source = new Table("variant_source").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			source.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Column payload = new Column("payload");
+			assertTrue(d.setDbType("VARIANT", null, null, payload));
+			source.getColumns().add(payload);
 			var registry = d.createSqlFactoryRegistry();
 			String sourceName = d.getObjectFullName(s.getCatalogName(), s.getName(), source.getName());
-			try (
-				ar st = c.createStatement()) {
-				st.setQueryTimeout(180); st.execute("SET TIME ZONE 'UTC'");
-				f
-					r (var op : registry.createSql(source, SqlType.CREATE)) st.execute(op.getSqlText());
-				Str
-					ng[] fixtures = {"NULL", "parse_json('null')", "CAST(DATE '2026-12-03' AS VARIANT)",
-											"CAST(TIMESTAMP '1969-12-31 23:59:59.999999' AS VARIANT)",
-						"CAST(TIMESTAMP_NTZ '2026-12-03 12:34:56.1
-						23456' AS VARIANT)", "CAST(unhex('00ff80275c00') AS VARIANT)",
-						"CAST(CAST(12345678901234567890123456.123456789012 A
-								 DECIMAL(38,12)) AS VARIANT)",
-						"
-					AST('null' AS VARIANT)", "CAST(true AS VARIANT)",
-											"CAST(CAST('-9223372036854775808' AS BIGINT) AS VARIANT)",
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				st.execute("SET TIME ZONE 'UTC'");
+				for (var op : registry.createSql(source, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				String[] fixtures = { "NULL", "parse_json('null')", "CAST(DATE '2026-12-03' AS VARIANT)",
+						"CAST(TIMESTAMP '1969-12-31 23:59:59.999999' AS VARIANT)",
+						"CAST(TIMESTAMP_NTZ '2026-12-03 12:34:56.123456' AS VARIANT)",
+						"CAST(unhex('00ff80275c00') AS VARIANT)",
+						"CAST(CAST(12345678901234567890123456.123456789012 AS DECIMAL(38,12)) AS VARIANT)",
+						"CAST('null' AS VARIANT)", "CAST(true AS VARIANT)",
+						"CAST(CAST('-9223372036854775808' AS BIGINT) AS VARIANT)",
 						"CAST(CAST('9223372036854775807' AS BIGINT) AS VARIANT)",
 						"CAST(CAST('-0.0' AS DOUBLE) AS VARIANT)", "CAST(CAST('NaN' AS DOUBLE) AS VARIANT)",
 						"CAST(CAST('Infinity' AS DOUBLE) AS VARIANT)", "CAST(CAST('-Infinity' AS DOUBLE) AS VARIANT)",
 						"CAST(CAST('1.2345' AS FLOAT) AS VARIANT)",
 						"CAST(CAST(0.00000000000000000000000000000000000001 AS DECIMAL(38,38)) AS VARIANT)",
-						"CAST(" + d.toStringLiteral("O'Brien\\path\n\u6771\u4eac\0") + " AS VARIANT)"};
+						"CAST(" + d.toStringLiteral("O'Brien\\path\n\u6771\u4eac\0") + " AS VARIANT)" };
 				var inserts = new java.util.ArrayList<String>();
-				for (int i = 0; i < fixtures.length; i++) inserts.add("(" + (i + 1) + "," + fixtures[i] + ")");
+				for (int i = 0; i < fixtures.length; i++)
+					inserts.add("(" + (i + 1) + "," + fixtures[i] + ")");
 				st.execute("INSERT INTO " + sourceName + " VALUES " + String.join(",", inserts));
 				Table read = readTable(c, d, s, source.getName());
 				read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
 				Map<Integer, String> expected = new LinkedHashMap<>();
-				for (Row row : read.getRows()) expected.put(((Number) row.get("id")).intValue(), row.get("payload"));
-				assertEquals(fixtures.length, expected.size()); assertNull(expected.get(1));
-				assertTrue(expected.get(2).contains("VOID")); assertTrue(expected.get(3).contains("DATE"));
-				assertTrue(expected.get(4).contains("\"-1\"")); assertTrue(expected.get(6).contains("00ff80275c00"));
-				Table target = source.clone().setName("variant_target"); target.setPrimaryKey(target.getColumns().getFirst());
-				for (var op : registry.createSql(target, SqlType.CREATE)) st.execute(op.getSqlText());
+				for (Row row : read.getRows())
+					expected.put(((Number) row.get("id")).intValue(), row.get("payload"));
+				assertEquals(fixtures.length, expected.size());
+				assertNull(expected.get(1));
+				assertTrue(expected.get(2).contains("VOID"));
+				assertTrue(expected.get(3).contains("DATE"));
+				assertTrue(expected.get(4).contains("\"-1\""));
+				assertTrue(expected.get(6).contains("00ff80275c00"));
+				Table target = source.clone().setName("variant_target");
+				target.setPrimaryKey(target.getColumns().getFirst());
+				for (var op : registry.createSql(target, SqlType.CREATE))
+					st.execute(op.getSqlText());
 				for (var entry : expected.entrySet()) {
-					Row row = target.newRow(); row.put("id", entry.getKey()); row.put("payload", entry.getValue()); target.getRows().add(row);
+					Row row = target.newRow();
+					row.put("id", entry.getKey());
+					row.put("payload", entry.getValue());
+					target.getRows().add(row);
 				}
-				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, target, com.sqlapp.jdbc.bulk.BulkOption.defaults()));
-				Row changed = target.getRows().stream().filter(r -> ((Number) r.get("id")).intValue() == 8).findFirst().orElseThrow();
-				changed.put("payload", "{\"type\":\"STRING\",\"value\":\"updated\"}"); expected.put(8, changed.get("payload"));
-				for (var node : registry.createSqlNodes(target, SqlType.MERGE)) d.createJdbcHandler(node).execute(c, changed);
-				Table multi = target.clone(); multi.getRows().clear();
-				for (int id : new int[] {100, 101}) {
-					Row item = multi.newRow(); item.put("id", id); item.put("payload", expected.get(id == 100 ? 3 : 2)); multi.getRows().add(item); expected.put(id, item.get("payload"));
+				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, target,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				Row changed = target.getRows().stream().filter(r -> ((Number) r.get("id")).intValue() == 8).findFirst()
+						.orElseThrow();
+				changed.put("payload", "{\"type\":\"STRING\",\"value\":\"updated\"}");
+				expected.put(8, changed.get("payload"));
+				for (var node : registry.createSqlNodes(target, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, changed);
+				Table multi = target.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 100, 101 }) {
+					Row item = multi.newRow();
+					item.put("id", id);
+					item.put("payload", expected.get(id == 100 ? 3 : 2));
+					multi.getRows().add(item);
+					expected.put(id, item.get("payload"));
 				}
-				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS)) d.createJdbcHandler(node).execute(c, multi);
-				for (String zone : new String[] {"UTC", "Asia/Tokyo"}) {
-					st.execute("SET TIME ZONE '" + zone + "'"); assertScalarVariantRows(c, d, s, target, expected);
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertScalarVariantRows(c, d, s, target, expected);
 				}
 				String targetName = d.getObjectFullName(s.getCatalogName(), s.getName(), target.getName());
 				try (var rs = st.executeQuery("SELECT count(*) FROM " + sourceName + " s JOIN " + targetName
 						+ " t ON s.id=t.id WHERE s.id<>8 AND NOT (schema_of_variant(s.payload) <=> schema_of_variant(t.payload) AND to_json(s.payload) <=> to_json(t.payload))")) {
-					assertTrue(rs.next()); assertEquals(0, rs.getInt(1));
+					assertTrue(rs.next());
+					assertEquals(0, rs.getInt(1));
 				}
-				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d); d.applyProductInfo(snapshot);
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
 				snapshot.getTables().add(readTable(c, d, s, target.getName()));
 				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
-				Table restored = restoredSchema.getTables().getFirst(); restored.setDefinition((String) null);
-				for (var op : registry.createSql(restored, SqlType.DROP)) st.execute(op.getSqlText());
-				for (var op : registry.createSql(restored, SqlType.CREATE)) st.execute(op.getSqlText());
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
 				for (var entry : expected.entrySet()) {
-					Row row = restored.newRow(); row.put("id", entry.getKey()); row.put("payload", entry.getValue()); restored.getRows().add(row);
+					Row row = restored.newRow();
+					row.put("id", entry.getKey());
+					row.put("payload", entry.getValue());
+					restored.getRows().add(row);
 				}
-				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, restored, com.sqlapp.jdbc.bulk.BulkOption.defaults()));
-				Row literal = restored.newRow(); literal.put("id", 999); literal.put("payload", expected.get(3));
-				for (var op : registry.createSql(literal, State.Added)) st.execute(op.getSqlText()); expected.put(999, literal.get("payload"));
+				assertEquals(expected.size(), com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, restored,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				Row literal = restored.newRow();
+				literal.put("id", 999);
+				literal.put("payload", expected.get(3));
+				for (var op : registry.createSql(literal, State.Added))
+					st.execute(op.getSqlText());
+				expected.put(999, literal.get("payload"));
 				assertScalarVariantRows(c, d, s, restored, expected);
 				var handler = d.getDbDataType(payload).getJdbcTypeHandler();
-				for (String container : new String[] {"parse_json('[1,2]')", "to_variant_object(named_struct('date',DATE '2026-12-03'))"})
+				for (String container : new String[] { "parse_json('[1,2]')",
+						"to_variant_object(named_struct('date',DATE '2026-12-03'))" })
 					try (var rs = st.executeQuery("SELECT " + handler.readExpression(container, payload))) {
-						assertTrue(rs.next()); assertNotNull(com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler.prepareValue(rs.getString(1),payload));
+						assertTrue(rs.next());
+						assertNotNull(com.sqlapp.data.db.dialect.databricks.util.DatabricksJsonHandler
+								.prepareValue(rs.getString(1), payload));
 					}
 				System.out.println("LIVE_TYPED_SCALAR_VARIANT=PASS");
 			}
 		});
 	}
 
-	private void assertScalarVariantRows(Connection c, Databricks d, Schema s, Table model, Map<Integer, String> expected) {
+	private void assertScalarVariantRows(Connection c, Databricks d, Schema s, Table model,
+			Map<Integer, String> expected) {
 		Table read = readTable(c, d, s, model.getName());
 		read.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(c));
 		int count = 0;
 		for (Row row : read.getRows()) {
-			int id = ((Number) row.get("id")).intValue(); assertTrue(expected.containsKey(id));
-			assertEquals(expected.get(id), (String) row.get("payload"), "id=" + id); count++;
+			int id = ((Number) row.get("id")).intValue();
+			assertTrue(expected.containsKey(id));
+			assertEquals(expected.get(id), (String) row.get("payload"), "id=" + id);
+			count++;
 		}
 		assertEquals(expected.size(), count);
 	}
@@ -464,52 +516,80 @@ class DatabricksIntegrationTest {
 	@Test
 	void preservesIntervalMapKeysAcrossBatchMergeAndRecreation() throws Exception {
 		withSchema((c, d, s) -> {
-			String[] qualifiers = {"YEAR", "MONTH", "YEAR TO MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "DAY TO HOUR",
-					"DAY TO MINUTE", "DAY TO SECOND", "HOUR TO MINUTE", "HOUR TO SECOND", "MINUTE TO SECOND"};
-			String[] keys = {"-2", "2147483647", "-0-1", "-2", "25", "-61", "-0.000001", "-1 02",
-					"-1 02:01", "106751991 04:00:54.775807", "26:01", "26:00:00.000001", "-61:00.000001"};
-			Table table = new Table("interval_map_keys").setCatalogName(s.getCatalogName()).setSchemaName(s.getName()).setDialect(d);
-			table.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
-			Row row = table.newRow(); row.put("id", 1);
+			String[] qualifiers = { "YEAR", "MONTH", "YEAR TO MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "DAY TO HOUR",
+					"DAY TO MINUTE", "DAY TO SECOND", "HOUR TO MINUTE", "HOUR TO SECOND", "MINUTE TO SECOND" };
+			String[] keys = { "-2", "2147483647", "-0-1", "-2", "25", "-61", "-0.000001", "-1 02", "-1 02:01",
+					"106751991 04:00:54.775807", "26:01", "26:00:00.000001", "-61:00.000001" };
+			Table table = new Table("interval_map_keys").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
+					.setDialect(d);
+			table.getColumns()
+					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
+			Row row = table.newRow();
+			row.put("id", 1);
 			for (int i = 0; i < qualifiers.length; i++) {
-				Column column = new Column("v" + i); assertTrue(d.setDbType("MAP<INTERVAL " + qualifiers[i] + ",TIME(6)>", null, null, column));
-				table.getColumns().add(column); row.put(column, "{\"" + keys[i] + "\":\"23:59:59.999999\"}");
+				Column column = new Column("v" + i);
+				assertTrue(d.setDbType("MAP<INTERVAL " + qualifiers[i] + ",TIME(6)>", null, null, column));
+				table.getColumns().add(column);
+				row.put(column, "{\"" + keys[i] + "\":\"23:59:59.999999\"}");
 			}
 			Column nested = new Column("nested");
-			assertTrue(d.setDbType("ARRAY<STRUCT<MiXeD:MAP<INTERVAL SECOND,MAP<INTERVAL YEAR TO MONTH,DECIMAL(38,12)>>,missing:MAP<INTERVAL DAY,STRING>>>", null, null, nested));
+			assertTrue(d.setDbType(
+					"ARRAY<STRUCT<MiXeD:MAP<INTERVAL SECOND,MAP<INTERVAL YEAR TO MONTH,DECIMAL(38,12)>>,missing:MAP<INTERVAL DAY,STRING>>>",
+					null, null, nested));
 			table.getColumns().add(nested);
-			row.put(nested, "[null,{\"MiXeD\":{\"-0.000001\":{\"-0-1\":12345678901234567890123456.123456789012}},\"missing\":null}]");
-			table.setPrimaryKey(table.getColumns().getFirst()); table.getRows().add(row);
+			row.put(nested,
+					"[null,{\"MiXeD\":{\"-0.000001\":{\"-0-1\":12345678901234567890123456.123456789012}},\"missing\":null}]");
+			table.setPrimaryKey(table.getColumns().getFirst());
+			table.getRows().add(row);
 			var registry = d.createSqlFactoryRegistry();
 			String name = d.getObjectFullName(s.getCatalogName(), s.getName(), table.getName());
 			try (var st = c.createStatement()) {
 				st.setQueryTimeout(180);
-				for (var op : registry.createSql(table, SqlType.CREATE)) st.execute(op.getSqlText());
-				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table, com.sqlapp.jdbc.bulk.BulkOption.defaults()));
+				for (var op : registry.createSql(table, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				assertEquals(1, com.sqlapp.jdbc.bulk.BulkInsertResolver.execute(c, table,
+						com.sqlapp.jdbc.bulk.BulkOption.defaults()));
 				row.put("v6", "{\"-0.000001\":\"00:00:00.000001\",\"0\":null}");
-				for (var node : registry.createSqlNodes(table, SqlType.MERGE)) d.createJdbcHandler(node).execute(c, row);
-				Row nulls = table.newRow(); nulls.put("id", 2);
-				for (var op : registry.createSql(nulls, State.Added)) st.execute(op.getSqlText());
-				Table multi = table.clone(); multi.getRows().clear();
-				for (int id : new int[] {3, 4}) {
+				for (var node : registry.createSqlNodes(table, SqlType.MERGE))
+					d.createJdbcHandler(node).execute(c, row);
+				Row nulls = table.newRow();
+				nulls.put("id", 2);
+				for (var op : registry.createSql(nulls, State.Added))
+					st.execute(op.getSqlText());
+				Table multi = table.clone();
+				multi.getRows().clear();
+				for (int id : new int[] { 3, 4 }) {
 					Row item = multi.newRow();
-					for (var column : table.getColumns()) item.put(column.getName(), row.get(column));
-					item.put("id", id); multi.getRows().add(item);
+					for (var column : table.getColumns())
+						item.put(column.getName(), row.get(column));
+					item.put("id", id);
+					multi.getRows().add(item);
 				}
-				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS)) d.createJdbcHandler(node).execute(c, multi);
-				for (String zone : new String[] {"UTC", "Asia/Tokyo"}) {
-					st.execute("SET TIME ZONE '" + zone + "'"); assertNestedJsonRows(c, d, s, table, row, 4);
+				for (var node : registry.createSqlNodes(multi, SqlType.INSERT_ROWS))
+					d.createJdbcHandler(node).execute(c, multi);
+				for (String zone : new String[] { "UTC", "Asia/Tokyo" }) {
+					st.execute("SET TIME ZONE '" + zone + "'");
+					assertNestedJsonRows(c, d, s, table, row, 4);
 				}
-				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d); d.applyProductInfo(snapshot);
+				Schema snapshot = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+				d.applyProductInfo(snapshot);
 				snapshot.getTables().add(readTable(c, d, s, table.getName()));
 				Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(snapshot.asXml()));
-				Table restored = restoredSchema.getTables().getFirst(); restored.setDefinition((String) null);
-				for (var op : registry.createSql(restored, SqlType.DROP)) st.execute(op.getSqlText());
-				for (var op : registry.createSql(restored, SqlType.CREATE)) st.execute(op.getSqlText());
-				for (var op : registry.createSql(row, State.Added)) st.execute(op.getSqlText());
+				Table restored = restoredSchema.getTables().getFirst();
+				restored.setDefinition((String) null);
+				for (var op : registry.createSql(restored, SqlType.DROP))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(restored, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(row, State.Added))
+					st.execute(op.getSqlText());
 				assertNestedJsonRows(c, d, s, table, row, 1);
-				try (var rs = st.executeQuery("SELECT CAST(v6[CAST(CAST('-0 00:00:00.000001' AS INTERVAL DAY TO SECOND) AS INTERVAL SECOND)] AS STRING),size(v6) FROM " + name)) {
-					assertTrue(rs.next()); assertEquals("00:00:00.000001", rs.getString(1)); assertEquals(2, rs.getInt(2));
+				try (var rs = st.executeQuery(
+						"SELECT CAST(v6[CAST(CAST('-0 00:00:00.000001' AS INTERVAL DAY TO SECOND) AS INTERVAL SECOND)] AS STRING),size(v6) FROM "
+								+ name)) {
+					assertTrue(rs.next());
+					assertEquals("00:00:00.000001", rs.getString(1));
+					assertEquals(2, rs.getInt(2));
 				}
 				System.out.println("LIVE_INTERVAL_MAP_KEYS=PASS");
 			}
@@ -795,8 +875,7 @@ class DatabricksIntegrationTest {
 	@Test
 	void preservesNestedTimesThroughJsonBatchMergeAndRecreation() throws Exception {
 		withSchema((c, d, s) -> {
-			Table table = new Table("nested_times").setCatalogName(s.getCatalogName()).setSch
-						emaName(s.getName())
+			Table table = new Table("nested_times").setCatalogName(s.getCatalogName()).setSchemaName(s.getName())
 					.setDialect(d);
 			table.getColumns()
 					.add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT).setNotNull(true));
@@ -992,7 +1071,8 @@ class DatabricksIntegrationTest {
 				assertEquals("VARIANT", read.getColumns().getFirst().getDataTypeName().toUpperCase(Locale.ROOT));
 				Table restored = SchemaUtils.readXml(new java.io.StringReader(read.asXml()));
 				restored.setDefinition((String) null);
-				assertTrue(d.getDbDataType(payload).getJdbcTypeHandler().readExpression("payload", payload).contains("schema_of_variant"));
+				assertTrue(d.getDbDataType(payload).getJdbcTypeHandler().readExpression("payload", payload)
+						.contains("schema_of_variant"));
 				for (var op : registry.createSql(restored, SqlType.DROP))
 					st.execute(op.getSqlText());
 				for (var op : registry.createSql(restored, SqlType.CREATE))
@@ -1122,6 +1202,87 @@ class DatabricksIntegrationTest {
 					assertTrue(rs.next());
 					assertEquals(2, rs.getInt(1));
 				}
+			}
+		});
+	}
+
+	@Test
+	void appliesSchemaDifferencesWithoutNamespaceRecreation() throws Exception {
+		withSchema((c, d, s) -> {
+			Schema before = new Schema(s.getName()).setCatalogName(s.getCatalogName()).setDialect(d);
+			Table table = new Table("schema_diff_data");
+			before.getTables().add(table);
+			table.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			Table obsolete = new Table("schema_diff_obsolete");
+			before.getTables().add(obsolete);
+			obsolete.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+			String q = d.getObjectFullName(s.getCatalogName(), s.getName());
+			Function function = new Function("schema_diff_function");
+			before.getFunctions().add(function);
+			function.setDefinition("CREATE FUNCTION " + q + ".schema_diff_function() RETURNS INT RETURN 1");
+			View view = new View("schema_diff_view");
+			view.setStatement("SELECT id FROM " + q + ".schema_diff_data");
+			before.getViews().add(view);
+			var registry = d.createSqlFactoryRegistry();
+			try (var st = c.createStatement()) {
+				st.setQueryTimeout(180);
+				for (Table t : before.getTables())
+					for (var op : registry.createSql(t, SqlType.CREATE))
+						st.execute(op.getSqlText());
+				for (var op : registry.createSql(function, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				for (var op : registry.createSql(view, SqlType.CREATE))
+					st.execute(op.getSqlText());
+				st.execute("INSERT INTO " + q + ".schema_diff_data VALUES (7)");
+				Schema after = before.clone().setRemarks("schema diff: it's \\ preserved");
+				after.getTables().get("schema_diff_data").getColumns()
+						.add(new Column("extra").setDataType(com.sqlapp.data.db.datatype.DataType.BIGINT));
+				after.getTables().remove("schema_diff_obsolete");
+				Table added = new Table("schema_diff_added");
+				after.getTables().add(added);
+				added.getColumns().add(new Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.INT));
+				Function countAdded = new Function("schema_diff_count_added");
+				after.getFunctions().add(countAdded);
+				countAdded.setDefinition("CREATE FUNCTION " + q
+						+ ".schema_diff_count_added() RETURNS BIGINT RETURN (SELECT count(*) FROM " + q
+						+ ".schema_diff_added)");
+				after.getFunctions().getFirst()
+						.setDefinition("CREATE FUNCTION " + q + ".schema_diff_function() RETURNS INT RETURN 2");
+				after.getViews().getFirst().setStatement("SELECT id + 1 AS id FROM " + q + ".schema_diff_data");
+				var operations = registry.createSql(before.diff(after), SqlType.ALTER);
+				assertEquals(7, operations.size());
+				for (var op : operations) {
+					assertFalse(op.getSqlText().contains("DROP SCHEMA"));
+					assertFalse(op.getSqlText().contains("CREATE SCHEMA"));
+					st.execute(op.getSqlText());
+				}
+				try (var rs = st.executeQuery("SELECT id,extra," + q + ".schema_diff_function()," + q
+						+ ".schema_diff_count_added() FROM " + q + ".schema_diff_data")) {
+					assertTrue(rs.next());
+					assertEquals(7, rs.getInt(1));
+					assertNull(rs.getObject(2));
+					assertEquals(2, rs.getInt(3));
+					assertEquals(0L, rs.getLong(4));
+					assertFalse(rs.next());
+				}
+				try (var rs = st.executeQuery("SELECT id FROM " + q + ".schema_diff_view")) {
+					assertTrue(rs.next());
+					assertEquals(8, rs.getInt(1));
+				}
+				var reader = d.getCatalogReader().getSchemaReader();
+				reader.setCatalogName(s.getCatalogName());
+				reader.setSchemaName(s.getName());
+				assertEquals(after.getRemarks(), reader.getAll(c).getFirst().getRemarks());
+				var tables = reader.getTableReader();
+				tables.setCatalogName(s.getCatalogName());
+				tables.setSchemaName(s.getName());
+				assertEquals(Set.of("schema_diff_data", "schema_diff_added"),
+						tables.getAll(c).stream().map(Table::getName).collect(java.util.stream.Collectors.toSet()));
+				Schema cleared = after.clone().setRemarks(null);
+				for (var op : registry.createSql(after.diff(cleared), SqlType.ALTER))
+					st.execute(op.getSqlText());
+				assertNull(reader.getAll(c).getFirst().getRemarks());
+				System.out.println("LIVE_SCHEMA_DIFFERENCES=PASS");
 			}
 		});
 	}

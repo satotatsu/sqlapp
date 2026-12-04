@@ -103,8 +103,10 @@ class DatabricksMetadataTest {
 		p.put("columnName", List.of("MiXeD"));
 		reader.doGetAll(null, p, null);
 		String sql = fixture.queries.getFirst();
-		for (String name : List.of("table_catalog", "table_schema", "table_name", "column_name"))
+		for (String name : List.of("table_catalog", "table_schema", "table_name"))
 			assertTrue(sql.contains(name + " IN"), sql);
+		assertTrue(sql.contains("lower(column_name) IN"), sql);
+		assertEquals(List.of("mixed"), p.get("columnName"));
 		assertFalse(sql.contains("a'quoted"));
 		assertFalse(sql.contains("MiXeD"));
 	}

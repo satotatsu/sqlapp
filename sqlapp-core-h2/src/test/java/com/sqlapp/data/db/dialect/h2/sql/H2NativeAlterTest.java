@@ -57,25 +57,13 @@ class H2NativeAlterTest {
 			}
 			var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
 			registry.getOptions().setDecorateSchemaName(true);
-			if (action.equals("renameType")) {
-				assertThrows(IllegalArgumentException.class,
-						() -> registry.createSql(original.diff(target), SqlType.ALTER));
-				try (var rows = statement.executeQuery("SELECT C FROM " + prefix + "T")) {
-					assertTrue(rows.next());
-					assertEquals("kept", rows.getString(1));
-				}
-				var renamed = original.clone();
-				renamed.getColumns().get("C").setName("new\" column");
-				for (var operation : registry.createSql(original.diff(renamed), SqlType.ALTER))
-					statement.execute(operation.getSqlText());
-				for (var operation : registry.createSql(renamed.diff(target), SqlType.ALTER))
-					statement.execute(operation.getSqlText());
-			} else {
-				var operations = registry.createSql(original.diff(target), SqlType.ALTER);
-				assertFalse(operations.isEmpty());
-				for (var operation : operations)
-					statement.execute(operation.getSqlText());
-			}
+			var operations = registry.createSql(original.diff(target), SqlType.ALTER);
+			assertFalse(operations.isEmpty());
+			if (action.equals("renameType"))
+				assertTrue(operations.stream().noneMatch(
+						op -> op.getSqlText().contains("DROP COLUMN") || op.getSqlText().contains("ADD COLUMN")));
+			for (var operation : operations)
+				statement.execute(operation.getSqlText());
 			var actual = H2NativeDmlTest.read(connection, schema, target.getName());
 			assertEquals(target.getColumns().size(), actual.getColumns().size());
 			for (var column : target.getColumns()) {

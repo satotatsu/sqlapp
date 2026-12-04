@@ -124,6 +124,8 @@ public class CockroachDB extends Postgres110 {
 			@Override
 			protected void initializeAllSqls() {
 				super.initializeAllSqls();
+				// CockroachDB does not implement PostgreSQL CHECKPOINT.
+				deregisterSqlFactory(SqlType.CHECKPOINT);
 				registerSqlFactory(Catalog.class, SqlType.CREATE, CockroachCreateCatalogFactory.class);
 				registerSqlFactory(Schema.class, SqlType.CREATE, CockroachCreateSchemaFactory.class);
 				registerSqlFactory(Schema.class, SqlType.ALTER, CockroachAlterSchemaFactory.class);

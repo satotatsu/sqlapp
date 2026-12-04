@@ -8,7 +8,8 @@ final class DatabricksMetadataSupport {
 	}
 
 	static void normalize(ParametersContext p) {
-		for (String key : List.of("catalogName", "schemaName", "tableName", "constraintName", "functionName")) {
+		for (String key : List.of("catalogName", "schemaName", "tableName", "constraintName", "functionName",
+				"columnName")) {
 			Object v = p.get(key);
 			if (v instanceof String s)
 				p.put(key, s.toLowerCase(Locale.ROOT));

@@ -35,6 +35,10 @@ public class PostgresSubscriptionBuilder {
 	private Boolean twoPhase;
 	private Boolean enabled;
 	private Boolean copyData;
+	private String server;
+	private Boolean retainDeadTuples;
+	private Integer maxRetentionDuration;
+	private String walReceiverTimeout;
 
 	public PostgresSubscriptionBuilder(Dialect dialect, String subscriptionName) {
 		this.dialect = Objects.requireNonNull(dialect, "dialect");
@@ -42,8 +46,63 @@ public class PostgresSubscriptionBuilder {
 	}
 
 	public PostgresSubscriptionBuilder connection(String value) {
+		if (server != null)
+			throw new IllegalArgumentException("Specify either server or connection.");
 		this.connection = require(value, "connection");
 		return this;
+	}
+
+	/**
+	 * PostgreSQL 19 foreign server connection; no connection string is embedded.
+	 */
+	public PostgresSubscriptionBuilder server(String value) {
+		checkPostgres19();
+		if (connection != null)
+			throw new IllegalArgumentException("Specify either server or connection.");
+		server = require(value, "server");
+		return this;
+	}
+
+	public PostgresSubscriptionBuilder retainDeadTuples(boolean value) {
+		checkPostgres19();
+		retainDeadTuples = value;
+		return this;
+	}
+
+	/**
+	 * Retention duration in milliseconds; zero retains the server's unlimited
+	 * policy.
+	 */
+	public PostgresSubscriptionBuilder maxRetentionDuration(int milliseconds) {
+		checkPostgres19();
+		if (milliseconds < 0)
+			throw new IllegalArgumentException("maxRetentionDuration must be non-negative.");
+		maxRetentionDuration = milliseconds;
+		return this;
+	}
+
+	/**
+	 * Server time value such as '10s', '0', or '-1' to inherit the global setting.
+	 */
+	public PostgresSubscriptionBuilder walReceiverTimeout(String value) {
+		checkPostgres19();
+		walReceiverTimeout = require(value, "walReceiverTimeout");
+		return this;
+	}
+
+	/**
+	 * Explicit operation: contacts the publisher and re-synchronizes existing
+	 * sequence values.
+	 */
+	public String refreshSequences() {
+		checkPostgres19();
+		return "ALTER SUBSCRIPTION " + dialect.quote(subscriptionName) + " REFRESH SEQUENCES";
+	}
+
+	private void checkPostgres19() {
+		if (dialect.compareTo(DialectHolder.postgreSQL190) < 0)
+			throw new IllegalArgumentException(
+					"Subscription server and retention options require PostgreSQL 19 or later.");
 	}
 
 	public PostgresSubscriptionBuilder publication(String name) {
@@ -76,13 +135,15 @@ public class PostgresSubscriptionBuilder {
 	}
 
 	public String buildCreate() {
-		require(connection, "connection");
+		if (server == null)
+			require(connection, "connection or server");
 		if (publications.isEmpty()) {
 			throw new IllegalArgumentException("At least one publication must be specified.");
 		}
 		checkStreamingVersion();
 		StringBuilder builder = new StringBuilder("CREATE SUBSCRIPTION ").append(dialect.quote(subscriptionName))
-				.append(" CONNECTION ").append(sqlString(connection)).append(" PUBLICATION ");
+				.append(server == null ? " CONNECTION " + sqlString(connection) : " SERVER " + dialect.quote(server))
+				.append(" PUBLICATION ");
 		appendNames(builder, publications);
 		List<String> options = new ArrayList<>();
 		if (streaming != null) {
@@ -97,6 +158,12 @@ public class PostgresSubscriptionBuilder {
 		if (copyData != null) {
 			options.add("copy_data = " + copyData);
 		}
+		if (retainDeadTuples != null)
+			options.add("retain_dead_tuples = " + retainDeadTuples);
+		if (maxRetentionDuration != null)
+			options.add("max_retention_duration = " + maxRetentionDuration);
+		if (walReceiverTimeout != null)
+			options.add("wal_receiver_timeout = " + sqlString(walReceiverTimeout));
 		if (!options.isEmpty()) {
 			builder.append(" WITH (").append(String.join(", ", options)).append(")");
 		}

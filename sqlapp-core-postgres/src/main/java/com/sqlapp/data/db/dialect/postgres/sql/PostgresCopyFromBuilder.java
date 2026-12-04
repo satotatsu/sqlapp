@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Objects;
 
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.postgres.DialectHolder;
+import com.sqlapp.data.db.dialect.postgres.Postgres170;
+import com.sqlapp.data.db.dialect.postgres.Postgres180;
+import com.sqlapp.data.db.dialect.postgres.Postgres190;
 import com.sqlapp.util.CommonUtils;
 
 /**
@@ -33,6 +35,7 @@ public class PostgresCopyFromBuilder {
 	private boolean freeze;
 	private boolean foreignTable;
 	private String format;
+	private Integer headerLines;
 
 	public PostgresCopyFromBuilder(Dialect dialect, String tableName) {
 		this(dialect, null, tableName);
@@ -53,12 +56,26 @@ public class PostgresCopyFromBuilder {
 
 	public PostgresCopyFromBuilder format(String value) {
 		require(value, "format");
+		if (!List.of("text", "csv", "binary").contains(value.toLowerCase(java.util.Locale.ROOT)))
+			throw new IllegalArgumentException("COPY FROM format must be text, csv or binary.");
 		this.format = value;
+		options.removeIf(option -> option.startsWith("FORMAT "));
 		return option("FORMAT", value);
 	}
 
 	public PostgresCopyFromBuilder header(boolean value) {
+		headerLines = null;
+		options.removeIf(option -> option.startsWith("HEADER "));
 		return option("HEADER", Boolean.toString(value));
+	}
+
+	/** PostgreSQL 19: discard the specified number of input header lines. */
+	public PostgresCopyFromBuilder header(int lines) {
+		if (lines < 0)
+			throw new IllegalArgumentException("header lines must be non-negative.");
+		headerLines = lines;
+		options.removeIf(option -> option.startsWith("HEADER "));
+		return option("HEADER", Integer.toString(lines));
 	}
 
 	public PostgresCopyFromBuilder freeze(boolean value) {
@@ -87,12 +104,14 @@ public class PostgresCopyFromBuilder {
 	}
 
 	/**
-	 * PostgreSQL 17 {@code ON_ERROR stop|ignore}.
+	 * PostgreSQL 17 {@code ON_ERROR stop|ignore}; PostgreSQL 19 adds
+	 * {@code set_null}.
 	 */
 	public PostgresCopyFromBuilder onError(String value) {
 		require(value, "onError");
-		if (!"stop".equalsIgnoreCase(value) && !"ignore".equalsIgnoreCase(value)) {
-			throw new IllegalArgumentException("onError must be stop or ignore.");
+		if (!"stop".equalsIgnoreCase(value) && !"ignore".equalsIgnoreCase(value)
+				&& !"set_null".equalsIgnoreCase(value)) {
+			throw new IllegalArgumentException("onError must be stop, ignore or set_null.");
 		}
 		this.onError = value;
 		return this;
@@ -195,31 +214,44 @@ public class PostgresCopyFromBuilder {
 		return this;
 	}
 
+	// Derived products use their inherited PostgreSQL baseline, not cross-product
+	// compareTo().
 	private void validateVersion() {
+		if ((headerLines != null || "set_null".equalsIgnoreCase(onError)) && !(dialect instanceof Postgres190))
+			throw new IllegalArgumentException(
+					"COPY integer HEADER and ON_ERROR set_null require PostgreSQL 19 or later.");
+		if ("json".equalsIgnoreCase(format))
+			throw new IllegalArgumentException("COPY FORMAT json is only supported for COPY TO.");
+		if (headerLines != null && "binary".equalsIgnoreCase(format))
+			throw new IllegalArgumentException("COPY HEADER is not supported with FORMAT binary.");
+		if (("ignore".equalsIgnoreCase(onError) || "set_null".equalsIgnoreCase(onError))
+				&& "binary".equalsIgnoreCase(format))
+			throw new IllegalArgumentException("COPY ON_ERROR ignore/set_null requires FORMAT text or csv.");
 		if ((!CommonUtils.isEmpty(onError) || !CommonUtils.isEmpty(logVerbosity)) || forceNullAll || forceNotNullAll) {
-			if (dialect.compareTo(DialectHolder.postgreSQL170) < 0) {
+			if (!(dialect instanceof Postgres170)) {
 				throw new IllegalArgumentException(
 						"COPY ON_ERROR, LOG_VERBOSITY and all-column FORCE options require PostgreSQL 17 or later.");
 			}
 		}
-		if (!CommonUtils.isEmpty(logVerbosity) && !"ignore".equalsIgnoreCase(onError)) {
-			throw new IllegalArgumentException("COPY LOG_VERBOSITY requires ON_ERROR ignore.");
+		if (!CommonUtils.isEmpty(logVerbosity) && !"ignore".equalsIgnoreCase(onError)
+				&& !"set_null".equalsIgnoreCase(onError)) {
+			throw new IllegalArgumentException("COPY LOG_VERBOSITY requires ON_ERROR ignore or set_null.");
 		}
 		if (rejectLimit != null) {
-			if (dialect.compareTo(DialectHolder.postgreSQL180) < 0) {
+			if (!(dialect instanceof Postgres180)) {
 				throw new IllegalArgumentException("COPY REJECT_LIMIT requires PostgreSQL 18 or later.");
 			}
 			if (!"ignore".equalsIgnoreCase(onError)) {
 				throw new IllegalArgumentException("COPY REJECT_LIMIT requires ON_ERROR ignore.");
 			}
 		}
-		if ("silent".equalsIgnoreCase(logVerbosity) && dialect.compareTo(DialectHolder.postgreSQL180) < 0) {
+		if ("silent".equalsIgnoreCase(logVerbosity) && !(dialect instanceof Postgres180)) {
 			throw new IllegalArgumentException("COPY LOG_VERBOSITY silent requires PostgreSQL 18 or later.");
 		}
 		if ((forceNullAll || forceNotNullAll) && !"csv".equalsIgnoreCase(format)) {
 			throw new IllegalArgumentException("COPY all-column FORCE options require FORMAT csv.");
 		}
-		if (freeze && foreignTable && dialect.compareTo(DialectHolder.postgreSQL180) >= 0) {
+		if (freeze && foreignTable && dialect instanceof Postgres180) {
 			throw new IllegalArgumentException(
 					"COPY FREEZE is not supported for foreign tables on PostgreSQL 18 or later.");
 		}

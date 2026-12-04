@@ -25,6 +25,28 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 /** Uses only explicitly authorized disposable servers and random databases. */
 class ClickHouseModelIntegrationTest extends ClickHouseDockerTestSupport {
 	@Test
+	void explicitReferencesAllowSqlOutsideSchemaDependencyParser() throws Exception {
+		withDatabase((connection, database) -> {
+			var source = table("ref_input", database, "SELECT toInt32(1) AS id");
+			var queries = List.of(
+					"WITH x -> x + 1 AS increment SELECT increment(id) AS id FROM /*$ref('ref_input')*/unused",
+					"SELECT (SELECT max(id) + 1 FROM /*$ref('ref_input')*/unused) AS id",
+					"WITH outer_cte AS (WITH inner_cte AS (SELECT id FROM /*$ref('ref_input')*/unused) SELECT id FROM inner_cte) SELECT id + 1 AS id FROM outer_cte",
+					"WITH RECURSIVE numbers AS (SELECT id FROM /*$ref('ref_input')*/unused UNION ALL SELECT id + 1 FROM numbers WHERE id < 2) SELECT max(id) AS id FROM numbers");
+			for (int i = 0; i < queries.size(); i++) {
+				var model = table("ref_result_" + i, database, queries.get(i));
+				// Declare the consumer first: only the ref marker determines build order.
+				var plan = MigrationModelPlan.of(List.of(model, source), List.of());
+				assertEquals(List.of(source.name(), model.name()),
+						plan.models().stream().map(MigrationModel::name).toList());
+				var result = MigrationModelRunner.run(connection, plan);
+				assertTrue(result.isSuccess(), result.models().toString());
+				assertEquals("2", scalar(connection, "SELECT id FROM " + database + "." + model.name()));
+			}
+		});
+	}
+
+	@Test
 	void lostExchangeResponseRetainsTheOldModelUnderItsStageName() throws Exception {
 		withDatabase((connection, database) -> {
 			var executor = MigrationModelExecutorResolver.resolve(connection);

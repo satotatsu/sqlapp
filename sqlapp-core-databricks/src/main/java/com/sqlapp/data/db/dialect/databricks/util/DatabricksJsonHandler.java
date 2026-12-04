@@ -136,9 +136,7 @@ public final class DatabricksJsonHandler implements JdbcTypeHandler, Serializabl
 		if (!(value instanceof String text))
 			throw new IllegalArgumentException("Databricks nested values require canonical JSON text");
 		var type = DatabricksTypes.structure(column.getDataTypeName());
-		return DatabricksTypes.containsTime(type) || DatabricksNestedTime.requiresConversion(type)
-				? DatabricksNestedTime.prepare(text, type, limits)
-				: text;
+		return DatabricksNestedTime.requiresValidation(type) ? DatabricksNestedTime.prepare(text, type, limits) : text;
 	}
 
 	@Override

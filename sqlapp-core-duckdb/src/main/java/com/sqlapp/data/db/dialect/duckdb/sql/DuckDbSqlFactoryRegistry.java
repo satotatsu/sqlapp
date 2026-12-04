@@ -44,6 +44,8 @@ public class DuckDbSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, DuckDbTruncateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ANALYZE, DuckDbAnalyzeTableFactory.class);
 		registerSqlFactory(Catalog.class, SqlType.DEFRAG, DuckDbCheckpointFactory.class);
+		registerSqlFactory(Catalog.class, SqlType.CHECKPOINT, DuckDbExplicitCheckpointFactory.class);
+		registerSqlFactory(SqlType.CHECKPOINT, DuckDbExplicitCheckpointFactory.class);
 		registerSqlFactory(Function.class, SqlType.CREATE, DuckDbCreateFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.DROP, DuckDbDropFunctionFactory.class);
 		registerSqlFactory(Domain.class, SqlType.CREATE, DuckDbCreateDomainFactory.class);

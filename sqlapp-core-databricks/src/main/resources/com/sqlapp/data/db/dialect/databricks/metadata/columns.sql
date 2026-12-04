@@ -9,6 +9,6 @@ AND table_schema IN /*schemaName*/('%')
 AND table_name IN /*tableName*/('%')
 /*end*/
 /*if isNotEmpty(columnName)*/
-AND column_name IN /*columnName*/('%')
+AND lower(column_name) IN /*columnName*/('%')
 /*end*/
 ORDER BY table_catalog, table_schema, table_name, ordinal_position
