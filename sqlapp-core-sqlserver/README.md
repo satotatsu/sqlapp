@@ -387,3 +387,48 @@ native FLOAT16 transfer.
 Set SQLAPP_TEST_SQLSERVER_2025_INDEX_FILEGROUP to an existing non-default
 filegroup in the disposable database to verify that a VECTOR index stays
 on that filegroup after recreation.
+
+## Explicit checkpoints
+
+For SQL Server 2000 through 2025, generate a checkpoint of the connected database with
+`dialect.createSqlFactoryRegistry().createSqlRequired(SqlType.CHECKPOINT)`.
+The single returned operation is tagged `CHECKPOINT` and contains plain
+`CHECKPOINT`. Catalog and Table targets are unsupported: the operation does
+not switch databases or infer a database from a model name.
+
+The factory generates SQL only. The caller owns execution, permissions,
+connections and transactions. Native checkpoint semantics apply; the generator
+adds no transaction, shutdown or compaction statements. Advanced variants
+(`SYNC`, `DEFRAG` or a duration) are not selected automatically.
+See the [SQL Server checkpoint documentation](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/checkpoint-transact-sql).
+
+## Explicit constraint validation
+
+For SQL Server 2000 through 2025, generate validation of existing rows using
+`dialect.createSqlFactoryRegistry().createSqlRequired(constraint, SqlType.VALIDATE_CONSTRAINT)`.
+Supported constraints: CHECK and foreign key.
+The generated SQL is `ALTER TABLE ... WITH CHECK CHECK CONSTRAINT ...` and carries the `VALIDATE_CONSTRAINT` tag.
+
+The constraint must be named, enabled, enforced (or enforcement unspecified),
+and attached to a named Schema table. Disabled or explicitly unenforced
+constraints are rejected; enable enforcement explicitly first. Table schema
+qualification follows the registry's `decorateSchemaName` option, and names
+use the dialect's identifier quoting. SQL generation does not mutate constraint
+state, trust/validation metadata or the Schema model.
+
+The caller executes the SQL. The model is not a live-state check: enabled and
+enforced flags must reflect the target database. Validation may scan rows,
+take locks and fail on violating data; native transaction semantics and
+privileges apply. No extra transaction statements are generated.
+See the [constraint documentation](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-table-transact-sql).
+
+The opt-in `SqlServerExplicitSqlOperationTest` starts disposable local SQL Server
+2017, 2019, 2022 and 2025 containers. It verifies failure on existing violating
+rows, successful validation and trusted/enabled catalog flags after repair,
+rejection of disabled constraints, and caller rollback after CHECKPOINT.
+Earlier SQL Server versions have SQL generation coverage, not live coverage
+in this test matrix.
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*sqlserver.SqlServerExplicitSqlOperationTest' -PtestcontainersReuse=false
+```

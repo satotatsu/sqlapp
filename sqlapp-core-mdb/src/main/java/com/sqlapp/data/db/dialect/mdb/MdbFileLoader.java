@@ -54,6 +54,17 @@ public final class MdbFileLoader {
 	 */
 	public static final String SAVED_QUERY_PARAMETERS = "access.parameters";
 	/**
+	 * Marks a table that exists in the Access file but is missing from the
+	 * UCanAccess SQL mirror, for example because UCanAccess could not create it or
+	 * (since UCanAccess 5.3.0) could not read its data. SQL through the UCanAccess
+	 * connection cannot reach such a table.
+	 */
+	public static final String UNRESOLVED_TABLE = "access.unresolved";
+	/** Linked database of a linked Access table. */
+	public static final String LINKED_DATABASE = "access.linkedDatabase";
+	/** Table name in the linked database of a linked Access table. */
+	public static final String LINKED_TABLE = "access.linkedTable";
+	/**
 	 * System property read by Jackcess (and therefore UCanAccess) for the text
 	 * charset of Access 97 (Jet 3) files, e.g. {@code MS932}. Jet 4 and later store
 	 * Unicode text and ignore it. The default is Cp1252, which garbles Japanese
