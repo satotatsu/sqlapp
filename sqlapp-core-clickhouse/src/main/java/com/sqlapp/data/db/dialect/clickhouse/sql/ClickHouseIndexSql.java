@@ -22,9 +22,11 @@ final class ClickHouseIndexSql {
 		if (!granularity.matches("[0-9]+") || new BigInteger(granularity).signum() <= 0)
 			throw new IllegalArgumentException("clickhouse.granularity must be a positive integer: " + index.getName());
 		builder._add("INDEX ").name(index.getName()).space();
-		if (index.getStatement() != null && !index.getStatement().isEmpty())
+		if (index.getStatement() != null && !index.getStatement().isEmpty()) {
+			if (String.join("\n", index.getStatement()).isBlank())
+				throw new IllegalArgumentException("Skipping index expression must not be blank: " + index.getName());
 			builder._add(String.join("\n", index.getStatement()));
-		else if (!index.getColumns().isEmpty())
+		} else if (!index.getColumns().isEmpty())
 			builder._add("tuple(").names(index.getColumns())._add(")");
 		else
 			throw new IllegalArgumentException("Skipping index requires an expression or columns: " + index.getName());

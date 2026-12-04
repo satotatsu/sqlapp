@@ -90,6 +90,17 @@ optional positive `clickhouse.granularity` (default 1). Projection CREATE/DROP u
 the associated table and SELECT `statement`, or a complete `definition`.
 Existing data parts are not automatically MATERIALIZEd after index changes.
 
+Standalone Index ALTER also accepts an original/target Schema difference for
+expression or modeled-column changes, clickhouse.type, clickhouse.granularity and
+the index name. It validates the replacement before returning DROP INDEX followed
+by ADD INDEX on the same table. Clear statement before editing modeled columns;
+ordering, prefix lengths, NULL ordering, INCLUDE and WITH options on those columns
+are rejected. Table/schema moves, other properties and complete
+definitions require explicit native SQL. The two operations are not transactional:
+an ADD failure can leave the index absent, while base-table rows remain. Existing
+parts are not automatically MATERIALIZEd. Read the table metadata again after
+applying the change so its authoritative complete CREATE definition stays current.
+
 Projection ALTER accepts a difference between two modeled projections when only
 the SELECT `statement` or physical name changes. A read projection uses
 `clickhouse.name` as its physical name; changing only its scoped metadata ID does
@@ -107,6 +118,38 @@ read the schema again after applying projection changes before recreating tables
 Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
 temporary tables, SELECT including LIMIT/OFFSET, INSERT, typed INSERT_ROWS,
 view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.
+
+SQL UDF ALTER accepts differences in the modeled lambda body in Function.statement
+and its ordered name-only arguments. Arguments may be added, removed, renamed or
+reordered, including an empty argument list. It emits one CREATE OR REPLACE FUNCTION
+with the target argument list and unqualified global name. Explicit ALTER and
+state-based Function/Schema differences use the same generator, including changes
+to argument order alone. Unchanged functions/schemas return an empty list.
+Routine argument differences use name-based additions/deletions, independently of
+table-column rename inference, so removing and renaming arguments together remains
+valid for signature replacement.
+Empty bodies and blank/duplicate argument names fail before SQL is returned.
+Argument type/default/direction/nullability/readonly options and other nondefault
+argument properties are rejected by modeled CREATE and ALTER rather than omitted.
+Function renames, schema moves, complete definitions and other function properties
+remain unsupported; executable UDF configuration is outside
+this operation. Replacement is DDL, without transaction rollback or a lock over
+dependent queries. The dialect does not analyze dependencies or rebuild data that
+was previously computed using the function.
+
+Read functions retain authoritative complete CREATE definitions. To compare them
+as modeled SQL UDFs, explicitly supply the existing lambda arguments/body and clear
+definition on both snapshots. Reread metadata after execution before recreating
+objects from their complete definitions.
+
+View and materialized-view comments support SET_COMMENT and comment-only ALTER
+differences, including the default Modified-state route used by Schema diffs.
+Null remarks clear the comment. SQL generation uses ALTER TABLE ... MODIFY COMMENT
+without replaying complete CREATE definitions or replacing view UUIDs. Definitions,
+SELECT bodies, security settings, columns, renames and schema moves cannot change
+in that ALTER plan. Read metadata again afterwards to refresh the authoritative
+complete CREATE definition before recreating the object. Comment changes are DDL
+and do not provide transactional rollback.
 
 CREATE_TEMPORARY and TRUNCATE_TEMPORARY use the same optional
 TableOptions.temporaryTableNamePrefix/temporaryTableNameSuffix functions, without
@@ -127,6 +170,84 @@ ClickHouse ALTER rules; SQL generation does not verify that every conversion is
 lossless. Each emitted ALTER is independent.
 Unknown physical changes, codec/generation-kind changes and changes to complete
 DDL fail explicitly. DDL and multi-operation ALTER are not transactional.
+
+registry.createSql(beforeSchema.diff(afterSchema,
+new DefaultSchemaEqualsHandler())) composes supported table changes (including
+their indexes), view/materialized-view comments, SQL UDF argument/body changes and independent Projection changes.
+Schema ALTER also works with an explicit SqlType.ALTER. Index and Projection
+Modified-state differences route to their existing ALTER factories. All child SQL
+is generated and validated before the operation list is returned; an unsupported
+child rejects the whole generation request. Execution remains a sequence of
+independent DDL statements, with no rollback of earlier successful statements.
+
+Schema differences also create and drop tables, normal/materialized views, SQL
+UDFs and Projections within an existing database. For plans containing additions
+or deletions, static dependencies in both supplied snapshots determine the order:
+dependencies before CREATE/ALTER, dependents before DROP. A table removal generates
+DROP TABLE, deleting its data when executed. The planner never adds implicit
+cascading deletions. A retained dependent, missing reference, cycle, duplicate
+physical identity or mismatched complete CREATE identity rejects the entire plan.
+Dropping a Projection before changing its table, or adding it after a column ADD,
+is supported. Complete table definitions with matching embedded Projections do
+not generate duplicate ADD PROJECTION operations.
+
+```java
+Schema target = before.clone();
+target.getViews().add(new View("event_ids")
+    .setStatement("SELECT id FROM events"));
+List<SqlOperation> operations = dialect.createSqlFactoryRegistry()
+    .createSql(before.diff(target, new DefaultSchemaEqualsHandler()));
+```
+
+Supply complete, consistent before/after snapshots for the managed database and
+keep database engine/settings metadata when clearing child collections. Static
+FROM/JOIN references (including comma lists), table-valued IN references, modeled
+Projection ownership, MV TO targets and calls to SQL UDFs included in either
+snapshot are analyzed. Static unqualified references in modeled CREATE/ALTER SQL
+are qualified with the supplied database, without changing the Schema objects.
+Authoritative complete DDL is never rewritten and must explicitly qualify its
+relation identities and references. Lifecycle plans require decorateSchemaName=true;
+unresolved or other-database relations fail. Other function names are treated as
+pre-existing built-ins/external functions. SQL UDFs are global and readers expose
+them in default: explicitly include the managed UDFs when composing a snapshot
+for another database. Dependencies outside the supplied snapshots are not checked.
+
+Nonrecursive relational CTEs support one WITH block containing name AS (SELECT ...)
+declarations. Later declarations and the main SELECT may reference earlier CTEs.
+Scalar WITH expressions (expression AS name), including constants, casts and
+aggregates, may be mixed with these CTE declarations. Calls to managed SQL UDFs
+inside scalar expressions retain their dependency edges. Scalar aliases remain
+value names; using one as a relation or callable (including an IN operand that
+would otherwise be parsed as a table reference) is rejected. Lambda expressions
+and scalar subqueries remain unsupported.
+WITH names remain local; only physical references receive database qualification.
+Use explicitly qualified physical relations when a name conflicts with the current
+or a later CTE. Quoted names and CTE names that shadow physical relations are supported.
+Complete native DDL keeps its original CTE text and still requires qualified physical
+references. Each block is limited to 256 declarations. Recursive/self/forward
+references, nested/multiple WITH blocks, explicit CTE
+column lists and set operations in CTE queries are rejected.
+
+This is conservative dependency analysis, not a complete ClickHouse SQL parser.
+Lifecycle plans reject other subqueries, table functions, string-based
+dictionary/join lookups, refresh/scheduler dependencies, dynamic parameters,
+dollar-quoted text, ON CLUSTER,
+temporary tables, CREATE TABLE AS and engines other than Memory/MergeTree-family
+engines. Functional IN expressions with nonliteral operands are rejected; literal
+IN lists are supported. Identifier quoting, escaped quotes, literals and comments
+are kept distinct. SQL and dependency nesting are limited to 256 levels. These
+restrictions apply to unchanged objects too when analyzing lifecycle snapshots.
+
+Database properties/renames, table renames/moves, object-kind replacements,
+rewiring a retained dependent while deleting its old dependency, and simultaneous
+modification of a table and its existing Projection still require separate
+reviewed plans. There is no server catalog recheck, DDL lock, cluster coordination
+or transactional rollback; callers must coordinate concurrent/external changes.
+Unchanged objects generate no SQL. When editing
+read tables as modeled objects, clear their complete definitions on both snapshots
+and reread metadata after execution to refresh the authoritative CREATE definitions.
+Schema clones preserve their source Dialect before validating copied columns, so
+native scalar names and type classifications remain stable during this workflow.
 
 UPDATE/DELETE emit MergeTree mutations with `mutations_sync = 2`. The caller must
 supply logical key predicates; physical sorting keys do not imply uniqueness.
@@ -191,6 +312,12 @@ The common `executeMigrationModels` task/command discovers the ClickHouse model
 executor through SPI. The runtime module still depends only on core. Its opt-in
 integration tests additionally depend on command to exercise the actual YAML path,
 and on HSQLDB to verify publication into a different engine.
+
+Model dependencies come only from explicit `/*$ref('model')*/placeholder`
+references. Model execution does not use the Schema-difference SQL dependency
+parser described above: lambdas, scalar subqueries and nested or recursive CTEs
+are passed to ClickHouse after reference/template resolution, subject to the
+server's SQL support. Their use alone does not trigger that parser's restrictions.
 
 VIEW, TABLE and INCREMENTAL models support shared dependency planning, parameters, inline
 fixture unit tests, data tests, declared output types/logical keys and modified
