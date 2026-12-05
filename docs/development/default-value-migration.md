@@ -608,3 +608,19 @@ REQUIRES_DEFAULT impact for paths that omit columns (none exist in transfer
 today).
 PostgreSQL DATE candidates use `CURRENT_DATE` rather than the existing
 `getCurrentDateFunction()` text, whose semantics are the same.
+
+Mapped column names and index predicates (2026-12-05):
+
+- `ExpressionIdentifiers.rename(sql, renames, quote)` renames identifier tokens
+  that name a renamed column (not before `(` or `.`), keeps everything else as
+  written, and returns `null` for unreadable text. `TransferNameMappingProjection`
+  applies it to CHECK conditions (table and column level), column formulas and
+  index WHERE predicates, quoting with the source dialect.
+- `CheckConditionMigration.convertIndexPredicate` converts index predicates; the
+  rewriter's `computed` flag (a call, operator, current user/time) makes it fail
+  where `indexPredicateAllowsExpressions()` is false (SQL Server).
+- `Dialect.supportsPartialIndexes()` (PostgreSQL, SQL Server 2008+, SQLite by
+  version). Without it, `TransferCheckConversions` removes a unique filtered
+  index (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`) and drops the predicate of a
+  non-unique one (`[SCHEMA_INDEX_PREDICATE_DROPPED]`); previously MySQL and
+  others silently created the index without the predicate.

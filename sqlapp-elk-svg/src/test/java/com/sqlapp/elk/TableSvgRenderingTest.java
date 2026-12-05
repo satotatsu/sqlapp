@@ -12,11 +12,18 @@ package com.sqlapp.elk;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -66,8 +73,9 @@ class TableSvgRenderingTest {
 		Schema schema = new Schema("S%NAME<&\"'");
 		schema.getTables().add(table("T", "ID"));
 		Document document = parse(new TableSvgCreator().generateSchemaSvg(List.of(schema)).getImage());
-		assertEquals(schema.getName(),
-				((Element) document.getElementsByTagNameNS(SVG, "g").item(0)).getAttribute("id"));
+		Element group = (Element) document.getElementsByTagNameNS(SVG, "g").item(0);
+		assertEquals(schema.getName(), group.getAttribute("data-schema"));
+		assertEquals("sqlapp-elk-schema-0-S_NAME____", group.getAttribute("id"));
 		assertEquals(schema.getName(), document.getElementsByTagNameNS(SVG, "text").item(0).getTextContent());
 	}
 
@@ -183,6 +191,105 @@ class TableSvgRenderingTest {
 						document.getElementsByTagNameNS(SVG, "text").item(0).getTextContent());
 			}
 		}
+	}
+
+	@Test
+	void elementIdsAreUniqueAndEveryMarkerReferenceResolves() throws Exception {
+		for (SVGDrawMode mode : SVGDrawMode.values()) {
+			// Schema names equal to marker names, a duplicate name and non-ASCII names.
+			List<Schema> schemas = new ArrayList<>();
+			for (String name : List.of("one", "many", "one", "sqlapp-elk-one", "スキーマ 1", "inherits")) {
+				schemas.add(new Schema(name));
+			}
+			Table parent = table("PARENT", "ID");
+			parent.setPrimaryKey("PK_PARENT", parent.getColumns().get(0));
+			Table child = table("CHILD", "ID");
+			Table other = table("OTHER", "ID");
+			child.getConstraints().addForeignKeyConstraint("FK_LOCAL", child.getColumns().get(0),
+					parent.getColumns().get(0));
+			other.getConstraints().addForeignKeyConstraint("FK_CROSS", other.getColumns().get(0),
+					parent.getColumns().get(0));
+			schemas.get(0).getTables().add(parent);
+			schemas.get(0).getTables().add(child);
+			schemas.get(2).getTables().add(other);
+			TableSvgCreator creator = new TableSvgCreator(mode);
+			for (String image : List.of(creator.generateSchemaSvg(schemas).getImage(),
+					creator.generateSvg(List.of(parent, child)).getImage())) {
+				Document document = parse(image);
+				Set<String> ids = ids(document);
+				Set<String> markers = new HashSet<>();
+				var markerElements = document.getElementsByTagNameNS(SVG, "marker");
+				for (int i = 0; i < markerElements.getLength(); i++) {
+					markers.add(((Element) markerElements.item(i)).getAttribute("id"));
+				}
+				int references = 0;
+				var elements = document.getElementsByTagName("*");
+				for (int i = 0; i < elements.getLength(); i++) {
+					Element element = (Element) elements.item(i);
+					for (String attribute : List.of("marker-start", "marker-end")) {
+						if (element.hasAttribute(attribute)) {
+							Matcher matcher = URL.matcher(element.getAttribute(attribute));
+							assertTrue(matcher.matches(), element.getAttribute(attribute));
+							assertTrue(markers.contains(matcher.group(1)), matcher.group(1));
+							references++;
+						}
+					}
+				}
+				assertTrue(references > 0);
+				// Schema groups never use the bare schema name, which could equal a marker id.
+				var groups = document.getElementsByTagNameNS(SVG, "g");
+				for (int i = 0; i < groups.getLength(); i++) {
+					Element group = (Element) groups.item(i);
+					if (group.hasAttribute("data-schema")) {
+						assertTrue(group.getAttribute("id").startsWith("sqlapp-elk-schema-"), group.getAttribute("id"));
+						assertFalse(markers.contains(group.getAttribute("id")));
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	void idPrefixSeparatesDiagramsEmbeddedInOnePage() throws Exception {
+		Schema schema = new Schema("S");
+		Table parent = table("PARENT", "ID");
+		Table child = table("CHILD", "ID");
+		child.getConstraints().addForeignKeyConstraint("FK", child.getColumns().get(0), parent.getColumns().get(0));
+		schema.getTables().add(parent);
+		schema.getTables().add(child);
+		TableSvgCreator first = new TableSvgCreator();
+		first.setIdPrefix("d1-");
+		TableSvgCreator second = new TableSvgCreator();
+		second.setIdPrefix("d2-");
+		Set<String> firstIds = ids(parse(first.generateSchemaSvg(List.of(schema)).getImage()));
+		Set<String> secondIds = ids(parse(second.generateSchemaSvg(List.of(schema)).getImage()));
+		assertFalse(firstIds.isEmpty());
+		assertTrue(firstIds.stream().allMatch(id -> id.startsWith("d1-")));
+		assertTrue(secondIds.stream().allMatch(id -> id.startsWith("d2-")));
+		Set<String> shared = new HashSet<>(firstIds);
+		shared.retainAll(secondIds);
+		assertTrue(shared.isEmpty(), shared.toString());
+		TableSvgCreator creator = new TableSvgCreator();
+		creator.setIdPrefix("");
+		assertTrue(ids(parse(creator.generateSvg(List.of(parent, child)).getImage())).contains("one"));
+		for (String invalid : Arrays.asList(null, "1a", "-a", "a b", "a'", "a\"", "a#")) {
+			assertThrows(IllegalArgumentException.class, () -> creator.setIdPrefix(invalid), invalid);
+		}
+	}
+
+	private static final Pattern URL = Pattern.compile("url\\(#([^)]+)\\)");
+
+	/** Every id in the document; fails on duplicates. */
+	private Set<String> ids(Document document) {
+		Set<String> ids = new HashSet<>();
+		var elements = document.getElementsByTagName("*");
+		for (int i = 0; i < elements.getLength(); i++) {
+			Element element = (Element) elements.item(i);
+			if (element.hasAttribute("id")) {
+				assertTrue(ids.add(element.getAttribute("id")), "duplicate id " + element.getAttribute("id"));
+			}
+		}
+		return ids;
 	}
 
 	private Table table(String name, String columnName) {

@@ -280,7 +280,7 @@ tasks.register<GenerateDataTask>("generateData") {
     foreignKeyDefinitionDirectory.set(layout.projectDirectory.dir("src/main/foreignkey"))
     dataSource { properties.from(dataSourceFile) }
     evaluator { addPackageImports("functions") }
-    queryCommitInterval.set(500)
+    batchesPerCommit.set(500)
     onlyCurrentSchema.set(true)
 }
 

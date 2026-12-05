@@ -58,7 +58,7 @@ models:
   - name: stg_customer             # view is the default
     query: |
       SELECT id, upper(name) AS name
-      FROM /*$source('raw_customer')*/raw_customer
+      FROM /*$source*/raw_customer
   - name: customer_sales
     sql: models/customer_sales.sql # relative to this YAML
     materialized: table
@@ -83,34 +83,55 @@ Unknown keys are rejected.
 
 Model SQL is a normal sqlapp comment-template. A reference is a replacement
 comment followed by a placeholder identifier, so the file can still be run as
-ordinary SQL in an editor:
+ordinary SQL in an editor against a database where the models are built:
 
 ```sql
 -- models/customer_sales.sql
 WITH big AS (
   SELECT customer_id, amount
-  FROM /*$ref('stg_order')*/stg_order
+  FROM /*$ref*/stg_order
   WHERE amount >= /*minimumAmount*/0
 )
 SELECT c.id, c.name, sum(big.amount) AS total
-FROM /*$ref('stg_customer')*/stg_customer c
+FROM /*$ref*/stg_customer c
 JOIN big ON big.customer_id = c.id
 GROUP BY c.id, c.name
 ```
 
-- `/*$ref('model')*/placeholder` reads another model and makes it a
-  dependency. Build order comes only from these references.
-- `/*$source('source')*/placeholder` reads a declared source.
-- The placeholder is required and is discarded. It may be qualified
-  (`main.raw_order`) or double-quoted.
+- `/*$ref*/placeholder` reads the model named by the last part of the
+  placeholder and makes it a dependency. Build order comes only from these
+  references. A qualified placeholder such as `staging.stg_order` must name the
+  schema of the model when the model sets `schema`.
+- `/*$source*/placeholder` reads a declared source: the placeholder is either
+  the source name or its declared table (`erp.orders`, or `orders` when only
+  one source has that table).
+- The long forms `/*$ref('model')*/placeholder` and
+  `/*$source('source')*/placeholder` name the model or source explicitly. Use
+  them when the placeholder differs, for example a development table name.
+  File sources have no table name, so a placeholder of a file source is its
+  source name.
+- The placeholder is replaced by the relation that the engine builds or reads.
+  It may be qualified (`main.raw_order`) or double-quoted.
+- References are recognized only in SQL code; a reference inside a comment or
+  string literal is not a dependency. In a line comment its comment markers are
+  removed before the template is evaluated, so commented-out SQL stays inert.
 - Other comment-template features, such as the bind parameter
   `/*minimumAmount*/0`, work as usual and take their values from `parameters`.
-- A trailing `;` is removed, because the query is embedded in a `CREATE`
-  statement.
+  The parameter names `ref` and `source` are reserved.
+- A trailing `;` is removed, also when a comment follows it, because the query
+  is embedded in a `CREATE` statement.
 
-Unknown references, a reference to a source through `ref` (or the reverse),
-self-references, duplicate names and circular dependencies are rejected before
-a connection is opened.
+Unknown references, a placeholder that matches no source or several sources,
+a reference to a source through `ref` (or the reverse), self-references,
+duplicate names and circular dependencies are rejected before a connection is
+opened. The references of data test queries are checked the same way.
+
+The short and long forms build the same relations, but a model's fingerprint
+covers its SQL text. Rewriting the references of an incremental model, or of a
+model it reads, therefore requires one run with `fullRefresh`, and a
+`modifiedOnly` run rebuilds the rewritten models once. File sources are
+fingerprinted by the path written in the YAML, not by the resolved path, so
+moving the project does not change any fingerprint.
 
 ## Materialization and transactions
 
@@ -291,7 +312,7 @@ model SQL, where they are visible and reviewed:
 
 ```sql
 SELECT customer_id, ROUND(total, 2) AS total, CAST(ordered_at AS DATE) AS order_date
-FROM /*$ref('stg_order')*/stg_order
+FROM /*$ref*/stg_order
 ```
 
 The error names the model, the columns, the number of rows and the types; it
@@ -357,7 +378,7 @@ models:
       - rowCount: {min: 1}
       - name: no-cancelled
         severity: warn
-        sql: SELECT * FROM /*$ref('ORDER_FACT')*/ORDER_FACT WHERE STATUS = 'CANCELLED'
+        sql: SELECT * FROM /*$ref*/ORDER_FACT WHERE STATUS = 'CANCELLED'
 ```
 
 | Rule | Failing rows |
@@ -406,9 +427,9 @@ models:
       - {name: UPDATED_AT, type: TIMESTAMP}
     primaryKey: [ORDER_ID]
     query: |
-      SELECT ORDER_ID, AMOUNT, UPDATED_AT FROM /*$ref('stg_order')*/stg_order
+      SELECT ORDER_ID, AMOUNT, UPDATED_AT FROM /*$ref*/stg_order
       /*if isIncremental*/
-      WHERE UPDATED_AT > (SELECT max(UPDATED_AT) FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+      WHERE UPDATED_AT > (SELECT max(UPDATED_AT) FROM /*$ref*/ORDER_FACT)
       /*end*/
 ```
 
@@ -440,7 +461,7 @@ makes this safe:
 
 ```sql
 /*if isIncremental*/
-WHERE UPDATED_AT > (SELECT max(UPDATED_AT) - INTERVAL 3 DAY FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+WHERE UPDATED_AT > (SELECT max(UPDATED_AT) - INTERVAL 3 DAY FROM /*$ref*/ORDER_FACT)
 /*end*/
 ```
 

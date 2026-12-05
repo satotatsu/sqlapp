@@ -424,6 +424,26 @@ on SQL Server.
   `OR`). The comparison ignores parentheses, spacing, case, casts to text and
   the order of `OR` terms.
 
+Predicates of filtered (partial) indexes are converted the same way. Only some
+targets write them (PostgreSQL, SQL Server 2008 and later, SQLite 3.8 and
+later); SQL Server accepts only comparisons of columns with literals there, so a
+predicate with a function or an operator has no translation for it.
+
+- A predicate without a translation leaves the index out of the target DDL with
+  `[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`; create an equivalent index before
+  cutover.
+- On a target without filtered indexes (MySQL, MariaDB, Oracle, H2, …) a unique
+  filtered index is not created (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`: without
+  its predicate it would reject rows the source accepts), and a non-unique one
+  is created without its predicate (`[SCHEMA_INDEX_PREDICATE_DROPPED]`: it
+  covers every row).
+
+With a mapping file, renamed columns are also renamed in CHECK conditions
+(table and column level), computed-column expressions and index predicates,
+token by token: a name followed by `(` or `.` is kept, the last part of a
+qualified name is renamed, literals are kept. Conversion for another product
+then reads the new names.
+
 The GUI's Warnings tab groups them as **Target / Converted checks** and
 **Target / Check constraints**.
 
@@ -569,9 +589,9 @@ and do **not** infer an ALTER RENAME. Existing destructive-change guards still
 apply. SQL expressions are not transformed; types and values change only through
 optional [column types and conversions](#column-types-and-value-conversions). When names change,
 `[SCHEMA_MAPPING_EXPRESSIONS]` warns that checks, defaults, generated expressions
-and predicates keep the source column names (conversion between products
-resolves CHECK columns by the target names, so a renamed column leaves its
-CHECK unresolved); inspect the generated SQL. `ERROR` policy rejects
+and predicates are only partly rewritten: renamed columns are renamed in CHECK
+conditions, computed columns and index predicates, other SQL text is kept;
+inspect the generated SQL. `ERROR` policy rejects
 this warning, while `WARN` permits trying the DDL and refining the configuration.
 
 Review artifacts retain the mapping bytes as `transfer-mapping.yaml`. Both the

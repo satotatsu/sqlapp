@@ -2,10 +2,23 @@
 gradle.projectsEvaluated {
     def sample = gradle.rootProject
     def generator = sample.tasks.named('generateData')
+    def staleLibrary = sample.tasks.register('prepareExampleLibraryFixture') {
+        doLast {
+            def directory = sample.file('libs')
+            directory.mkdirs()
+            new File(directory, 'stale-library.fixture').text = 'must be removed by synchronization'
+        }
+    }
+    sample.tasks.named('copyLib') { mustRunAfter staleLibrary }
     sample.tasks.register('verifyExample') {
         dependsOn sample.tasks.named('deploy')
+        dependsOn staleLibrary
         dependsOn sample.tasks.named('classes')
         doLast {
+            assert sample.file('build.gradle.kts').isFile()
+            assert sample.file('settings.gradle.kts').isFile()
+            assert !sample.file('build.gradle').exists() : 'Groovy build would shadow the Kotlin build'
+            assert !sample.file('settings.gradle').exists() : 'Groovy settings would shadow the Kotlin settings'
             def expected = sample.configurations.runtimeClasspath.files.collect { it.name }.toSet()
             def actual = sample.file('libs').listFiles().collect { it.name }.toSet()
             assert actual == expected : "Deployed libraries differ: ${actual} != ${expected}"

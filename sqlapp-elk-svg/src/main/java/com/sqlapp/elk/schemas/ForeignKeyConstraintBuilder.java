@@ -24,6 +24,7 @@ import java.util.function.Function;
 import org.eclipse.elk.graph.ElkLabel;
 
 import com.sqlapp.data.schemas.ForeignKeyConstraint;
+import com.sqlapp.elk.TableSvgCreator;
 import com.sqlapp.elk.util.SVGTextBuilder;
 import com.sqlapp.util.CommonUtils;
 
@@ -117,11 +118,10 @@ public class ForeignKeyConstraintBuilder {
 	public SVGTextBuilder setText(ElkLabel label, String text) {
 		String[] args = text.split("\n");
 		SVGTextBuilder builder = new SVGTextBuilder(args);
-		String svgText = builder.getText();
-		label.setText(svgText);
+		label.setText(builder.getText());
 		// サイズを必ず設定
 		label.setWidth(builder.getMaxLength());
-		label.setHeight(builder.getCount() * 12.0);
+		label.setHeight(builder.getCount() * TableSvgCreator.EDGE_LABEL_LINE_HEIGHT);
 		return builder;
 	}
 }

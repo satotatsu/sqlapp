@@ -19,8 +19,8 @@ part was the model itself.
 |---|---|---|
 | Execution engine | DuckDB first; the target database later as a second engine | One SQL dialect for model SQL regardless of source and target products; reads CSV/Parquet in place; unit tests and previews need no server |
 | Template language | The existing sqlapp comment-template, not Jinja | Reuses the parser, parameters and conventions users already know; model files stay executable SQL |
-| Dependencies | Only from `/*$ref('name')*/placeholder` | sqlapp has no full SQL parser; explicit references are unambiguous across dialects |
-| Reference resolution | A text pass before the template parser | No change to the shared, compatibility-sensitive template parser |
+| Dependencies | Only from `/*$ref*/placeholder` and `/*$source*/placeholder` (long forms `/*$ref('name')*/placeholder` and `/*$source('name')*/placeholder`) | sqlapp has no full SQL parser; explicit references are unambiguous across dialects. The short form takes the name from the placeholder, so the name is written once and the file runs as written |
+| Reference resolution | A lexical pass before the template parser that skips comments, string literals, quoted identifiers and dollar-quoted strings | No change to the shared, compatibility-sensitive template parser; commented-out references are not dependencies |
 | Dialect SQL | `MigrationModelExecutor` SPI in `sqlapp-core`, implemented per dialect | CREATE/REPLACE semantics and file readers differ by product and belong to the dialect module |
 | State selection | Reuses `MigrationNodeManifest` and `MigrationNodeStateSelector` | Same artifact and semantics as bulk migration tasks |
 | Unit tests | Resolved to `MigrationTransformationTest` and run by the existing runner | One comparison rule for all transformation tests |
