@@ -101,7 +101,7 @@
   "docs/gradle-plugin/normalization-and-legacy-migration.md": "3784f3b886a86dcc9d1edb3ea5b55788bdd1f35bad28f828f1a37f37f833e46a",
   "docs/gradle-plugin/oracle-migration-assessment.md": "6690882da69fa7c0cf68597ec132c726c65f981813e6fe9c3abb13f403c04f7c",
   "docs/gradle-plugin/README.md": "a7e5dce2811cbdf653e5774f36c05543c9aeb67c22dc48640b5c28a6dbfa5765",
-  "docs/gradle-plugin/schema-sql-and-html.md": "1542edea31dc53be18f38520a45bac83314f3be634489c278bda604c7d6cabb8",
+  "docs/gradle-plugin/schema-sql-and-html.md": "82e6875ed90e194add9800abd058655d1716249acf51b553dd4e12ab893540e5",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
   "docs/gradle-plugin/task-reference.md": "afa4f2a8fb2215cffc5a029a91650394243034cdb589740a408d809996e1b587",
   "docs/gradle-plugin/troubleshooting.md": "5cf4936f691bd755da3412e7de0b8d3a75e94697d080d2f578cb15d1f0d97f1a",

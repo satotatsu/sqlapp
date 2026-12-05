@@ -126,6 +126,15 @@ a reference to a source through `ref` (or the reverse), self-references,
 duplicate names and circular dependencies are rejected before a connection is
 opened. The references of data test queries are checked the same way.
 
+A relation read by name without a reference is not a dependency, so the run
+may build it later, and its changes do not reach the lineage. When model SQL
+names another model, its own table or the table of a declared source after
+`FROM`, `JOIN` or a comma of a `FROM` list, the run logs a warning such as
+`Model report reads model stg_order as stg_order without a reference ...
+Write /*$ref*/stg_order.` and builds as usual; the pipeline adds the warnings to
+the `MODELS` step. The check is lexical: CTE names, table functions and
+subqueries are ignored, and a name built dynamically is not seen.
+
 The short and long forms build the same relations, but a model's fingerprint
 covers its SQL text. Rewriting the references of an incremental model, or of a
 model it reads, therefore requires one run with `fullRefresh`, and a

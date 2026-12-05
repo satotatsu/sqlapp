@@ -99,6 +99,16 @@ Schema 読み取りにより、データベースが値を消費せずに公開�
 
 リーダーが認識できない次の値 (シーケンスに対する権限の欠落) は、読み取りに失敗するのではなく、不明のままになります。 MySQL 8.0.3+ は、読み取り用に `information_schema_stats_expiry` を 0 に設定して `AUTO_INCREMENT` を読み取るため、キャッシュされたテーブル統計によって最近の挿入が隠蔽されません。
 
+PostgreSQL のパーティションの変更のうち SQL を生成できないもの (子パーティションの境界や親表の変更、パーティションになった表やパーティションでなくなった表、パーティション キーの変更) は、該当する変更をすべて並べたエラーで SQL の生成を止めます。DETACH と ATTACH は生成されません。境界は意味で比較するため、別のタイムゾーンで読んだ境界 (同じ時刻の `+09` と `+00`) は変更になりません。これらの変更を除いて残りの SQL を生成するには、次のように設定します。
+
+```groovy
+tasks.named('generateDiffSql') {
+    equalsHandler { skipPartitionChanges = true }
+}
+```
+
+除いた変更は、生成された SQL の先頭に `-- WARNING: not applied, ...` のコメント (`SqlType.COMMENT`) として書き出されます。
+
 ## CREATE SQL を生成 {#generate-create-sql}
 
 ```groovy

@@ -1,8 +1,8 @@
 # DDL risk diagnostics and shared report contracts
 
-Status: review draft, not implemented. Updated: 2026-12-05.
+Status: approved specification, not implemented. Approved: 2026-12-05.
 
-本書は仕様レビュー用の日本語ドラフトである。実装後の利用者向けガイドは
+本書はレビュー承認済みの日本語仕様である。実装後の利用者向けガイドは
 `docs/` の英語を正本とし、日本語版は対応する翻訳パスに配置する。
 ここに記載する型名・設定名は新規 API の提案であり、既存 API の存在を示さない。
 
@@ -56,7 +56,7 @@ Schema の既存差分表現から、変更前後の完全なオブジェクト 
 SQL の生成・実行に対応していることを診断結果から推論してはならない。
 
 初版は DROP TABLE、DROP COLUMN、列の型・容量変更、既存列の NOT NULL 化、
-NOT NULL 列追加、一意制約・主キー追加を診断する。
+NOT NULL 列追加、一意制約・主キー・一意インデックス追加を診断する。
 その他の変更は一覧から落とさず、範囲外の理由を記録する。
 新規テーブル内の制約など、既存行を持たないことがモデルから確実なケースは
 データ依存リスクの対象にしない。
@@ -113,16 +113,37 @@ ID は初版公開後に変更・再利用しない。意味の非互換変更�
 |---|---|---|---|
 | `DDL001` | 既存テーブル削除 | ERROR | 格納データを失う可能性。空であることは未検証 |
 | `DDL002` | 既存列削除 | ERROR | 当該列のデータを失う可能性 |
-| `DDL003` | 表現可能な値の範囲が縮小する型・容量変更 | WARNING | 桁あふれ・切捨て・変換失敗がデータ次第で発生 |
+| `DDL003` | 値域縮小または型の系統をまたぐ変更 | WARNING | 桁あふれ・切捨て・情報損失・変換失敗がデータ次第で発生 |
 | `DDL004` | 既存列の nullable → NOT NULL | WARNING | NULL が残っていれば失敗する可能性 |
-| `DDL005` | 既存テーブルへの一意制約・主キー追加 | WARNING | 重複や NULL、DB の一意性規則次第で失敗する可能性 |
-| `DDL006` | 既存テーブルへの NOT NULL 列追加 | WARNING | 既存行への値供給が必要。default/identity がある場合も適用時の補完動作は DB 条件次第 |
+| `DDL005` | 既存テーブルへの一意制約・主キー・一意インデックス追加 | WARNING | 重複や NULL、DB の一意性規則次第で失敗する可能性 |
+| `DDL006` | 既存テーブルへの NOT NULL 列追加 | WARNING（検出時） | default/identity の分類により検出・非検出・判定不能を分ける |
 
 型縮小は単に length/scale の数値比較で判定しない。
 DECIMAL は整数部と小数部の表現範囲、文字列は長さ単位、数値は符号と値域を考慮する。
 共通 core で証明できる型の関係から始め、DB 固有型、単位不明、照合条件依存、
-不明な変換は `INDETERMINATE` とする。
-default 式が存在するだけで NOT NULL 列追加を無条件に検出なしにしない。
+比較条件不明の同系統変換は `INDETERMINATE` とする。
+VARCHAR → INTEGER、TIMESTAMP → DATE など、異なる型の系統への変更は
+`RISK_DETECTED` とする。失敗が確定したという意味ではなく、値依存の変換失敗や
+情報損失の可能性を検出したものとする。型の系統自体を識別できない場合は判定不能。
+
+DDL005 は Schema モデルの一意インデックスも対象にする。同じ物理的な一意性が
+制約と backing index の両方に現れる場合は、確実な関連情報に基づいて重複診断を避ける。
+式・部分インデックスも追加のリスク自体は検出するが、式評価・predicate・NULL の
+意味に関する実データ検証は未実施として残す。
+
+DDL006 は次の分類とし、ロック・書換えの可能性はこのルールから分離する。
+
+| default / identity | 判定 | 条件・限界 |
+|---|---|---|
+| default なし、identity なし | RISK_DETECTED | 既存行への値供給を確認できない |
+| 非 NULL の定数リテラル default | NO_RISK_DETECTED | 対象型で表現可能と静的に確認できるもの。例：INTEGER に DEFAULT 0 |
+| DEFAULT NULL または型に収まらない定数 | RISK_DETECTED | 定数であっても NOT NULL/型の条件を満たさない |
+| 関数・揮発的な式・認識できない式 | INDETERMINATE | 式を実行して確認しない。文字列の見た目だけで定数扱いしない |
+| identity あり | INDETERMINATE | 既存行への採番動作は製品・バージョン条件に依存し、初版では未検証 |
+| 定数の型適合性・解釈が不明 | INDETERMINATE | 暗黙 cast、SQL mode、文字コード等を推測しない |
+
+定数 default による検出なしは、既存行に供給する値の観点だけの判定であり、
+DDL の対応可否、ロック・書換え、実行成功を保証しない。
 明示 rename、既知の同型、証明できる拡張は関連ルールで検出なしにできる。
 
 ロック、テーブル書換え、オンライン DDL、暗黙 commit の製品別診断は後続とし、
@@ -173,6 +194,11 @@ finding に一件も一致しなかった抑止は `CONFIG_UNUSED_SUPPRESSION` �
 この警告は抑止対象外であり、通常の重要度閾値では失敗対象になる。
 一つの抑止が同一対象・ルールの複数 finding に一致する場合は全件を記録する。
 
+各 finding の JSON/Markdown レポートに、完全な target（null を明示）と ruleId を
+埋めたコピー可能な抑止 YAML 断片を付ける。名前の引用・escape を正しく行い、
+id は重複しない提案値、reason は利用者が記入する空値とする。未記入のままでは
+設定エラーとなることを表示し、許可理由を自動で捏造しない。
+
 ## 7. 集計と失敗条件
 
 集計は単位を明示し、次をそれぞれ出力する。
@@ -215,7 +241,14 @@ producerVersion、入力 fingerprints、設定 fingerprint、ruleset/version、
 DDL payload は変更前後の ID、changeId と全ルール評価を含む。
 将来の live verification は追加フィールド/新 formatVersion で拡張する。
 
-canonical な UTF-8 表現を決め、キー順・配列順・数値・null・改行の扱いを固定する。
+fingerprint の正規化は既存実装を調査・再利用し、独立した canonical JSON 方式を新設しない。
+[MigrationPlanArtifact](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
+は JSON の bytes ではなく、固定順のフィールドを `長さ:値;` で連結して UTF-8 で
+SHA-256 に渡している。表示用 JSON の整形と fingerprint 入力表現を分離する。
+このエンコード・hash 処理を互換性テスト付きで共通化し、新規成果物でも利用する。
+既存の長さの単位、null 表現、順序、旧 formatVersion の計算は一切変更しない。
+新規型のフィールド順とリスト順、型・null の区別はバージョン化した入力契約として
+明記し、既存方式に曖昧さがあれば新規型のエンコードで区別する。旧 hash の修正とは分離する。
 fingerprint は `sha256:` と小文字 hex。成果物の fingerprint は自己フィールドを除く
 全内容を対象とし、承認対象が何であるかを明記する。
 入力ファイルの SHA-256 とモデルの意味的 fingerprint は混同しない。
@@ -237,6 +270,10 @@ fingerprint は真正性の署名ではなく、外部に保持した期待値�
 command は `DiagnoseDdlRiskCommand`、Gradle は `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`
 を追加する案とする。設定ファイル一つ、または before/after と任意の policy を指定できる。
 同じ設定を二重指定した場合は曖昧な上書きをせずエラーにする。
+DB 製品・バージョンは XML にあれば追加入力を不要とする。欠ける場合に使う
+`databaseProduct` / `databaseVersion` は設定ファイルまたは Gradle task に一度保存できる。
+片側に情報があるだけでは他方へ黙って補完せず、両入力へ適用する明示設定を要求する。
+XML と設定の矛盾はエラー。欠落時のエラーには不足項目と設定例を表示する。
 ファイルは command に集約し、Gradle は適切な Input/Output annotation と lazy 型を使う。
 既存の migration / generateDiffSql の既定挙動には診断を自動挿入しない。
 既存コマンドとの自動連携はこの単独経路の完成後に追加する。
@@ -252,6 +289,14 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 2. DB 全体または明示範囲の厳密なドリフト一致検査。既存互換性検査を置換しない。
 3. NULL/重複/最大長/変換可能性等の実データ検査。接続は明示指定、既定で実行しない。
 4. 参照データの宣言的差分、CI/SARIF の adapter、既存 plan/report の追加 adapter。
+5. CHECK 制約・外部キー追加のデータ依存ルール。初版では未対応ルールによる
+   範囲外として明示し、既存行に違反がないと推論しない。
+6. Swing から同じ高レベル API を利用する診断表示。初版の実装には含めない。
+7. 共通のデフォルト値関数定義と Dialect 対応表との連携。CURRENT_TIMESTAMP、
+   CURRENT_DATE 等は初版では判定不能を維持し、対象製品・バージョン・型に対する
+   既存行への値供給が確認できたものだけ、後続で DDL006 の検出なしへ拡張する。
+8. identity 列追加の Dialect 別判定。追加構文の対応可否と既存行への採番動作を
+   製品・バージョン別に検証する。初版は判定不能を維持する。
 
 正規化では DB 製品/バージョン、encoding、collation、SQL mode、timezone、拡張等を
 記録する。本番条件との差異が判明したら警告し、条件を取得できない場合も不明として表示。
@@ -261,6 +306,11 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 
 - 各ルールで検出/非検出/判定不能を必要な境界例で検証する。DECIMAL の整数部、
   符号、不明な長さ単位、default/identity 付き列、空の新規テーブルを含む。
+- VARCHAR → INTEGER と TIMESTAMP → DATE をリスク検出し、未知型は判定不能になる。
+  一意インデックス追加と backing index の重複処理を検証する。
+- DDL006 の default 分類表の全行、DEFAULT NULL、定数の型不適合、関数式を検証する。
+- 抑止 YAML 断片の round-trip と null/引用名、reason 未記入の拒否を検証する。
+- 製品・バージョンの XML 内指定、保存設定での指定、欠落・矛盾のエラーを検証する。
 - 同一変更でリスクと判定不能が併存し、集計が明細から再現できる。
 - 手書き SQL と未対応オブジェクトが消失せず、範囲外と判定不能を区別できる。
 - 引用名、ドットを含む名前、catalog/schema の重複、rename を検証する。
@@ -268,13 +318,15 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 - 閾値 × 判定不能 × 抑止の組合せで API/command/Gradle の合否が一致する。
 - 実行例外が判定不能にならず、失敗時のレポート・出力衝突・atomic replacement を検証する。
 - JSON round-trip、fingerprint 改変検知、formatVersion 拒否、Markdown escaping を検証する。
+- fingerprint 共通化前後で、旧 formatVersion を含む既存成果物の hash が変わらない
+  golden fixture テストを必須とする。表示用 JSON の整形変更で hash が変わらないことも確認する。
 - assessment adapter が既存の Finding と blocker 判定を変更しないことを検証する。
 - 初版テストに外部 DB は不要。core の変更テスト、command、Gradle の順に実行する。
 
 実装時は task reference、Java/command ガイド、実行可能な Gradle 例、対応する日本語翻訳を
 更新する。初版公開前に実際の public API 名と設定をドキュメント・テストで一致させる。
 
-## 12. このドラフトの検証状況
+## 12. この仕様の検証状況
 
 既存コードとモジュール指示を読み、配置と互換性の制約を確認した。
 本書のみを追加し、既存の作業中ファイル・公開 API・成果物形式は変更していない。

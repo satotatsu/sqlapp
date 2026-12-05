@@ -105,6 +105,31 @@ CREATE ステートメントと `PostgresSchemaObjects.dropSql(owner)` は引き
 
 再作成には、拡張機能バイナリと記録されたバージョン、互換性のあるロケール/ICU プロバイダー、参照されるロール、および適切なターゲット権限が必要です。 PostgreSQL には ALTER EXTENSION OWNER ステートメントがないため、拡張機能の所有者は補足的なメタデータです。所有権が一致する必要がある場合、必要な所有者として拡張機能の作成を実行します。付与の再作成では、元の付与者チェーンや関連のないターゲットのデフォルト権限ではなく、被付与者、権限、および付与オプションが保持されます。拡張構成テーブル データはメタデータ エクスポートの一部ではありません。専用の HTML オブジェクト ページとポータブル共有オブジェクト モデルは依然として別個の作業となります。ペイロードは、Schema の詳細を通じて引き続きアクセスできます。
 
+## ネイティブパーティション {#native-partitions}
+
+`PartitionParent` を持つ表 (子パーティション) は、PostgreSQL 10 以降で
+`CREATE TABLE child PARTITION OF parent [ ( ... ) ] FOR VALUES ...` で作成します。
+
+- 境界には、Reader が `postgres.partitionBound` に保持した式 (`DEFAULT`、HASH) を使います。
+  ない場合は `FOR VALUES FROM (lowValue) TO (highValue)`、high value だけの場合は
+  `FOR VALUES IN (highValue)` を使います。`DEFAULT` と HASH の境界には PostgreSQL 11 以降が必要です。
+- Reader は、親から来た列、制約、索引に specifics の値 `postgres.inherited=true` を付けます
+  (`attinhcount`、`coninhcount`/`conparentid`、`pg_inherits` の索引のパーティションから)。
+  これらは改めて出力しません。列は常に親に任せ、子だけの NOT NULL や既定値
+  (`postgres.partitionLocalNotNull`、`postgres.partitionLocalDefault`) は
+  `column WITH OPTIONS ...` で出力します。子だけの制約は括弧内に、子だけの索引は別の文で出力します。
+- さらに分割された子パーティションは `PARTITION BY` を保持し、その後に
+  `WITH (fillfactor = ...)` と `TABLESPACE` が続きます。
+- 表は多段でも親から順に作成し、逆順に削除します。
+- 子パーティションの境界や親表の変更、パーティションになった表やパーティションでなくなった表、
+  パーティション キーの変更は、スキーマ比較の SQL 生成を、該当する変更をすべて並べた
+  `IllegalArgumentException` で止めます。DETACH と ATTACH は生成しません。境界は意味で比較します。
+  `PostgresPartitionBoundParser` で解析し、キー列の型で読むため、同じ時刻を `+09` と `+00` で
+  読んだ境界は変更になりません。式のキー、解析できない境界、型が分からない場合は、正規化した
+  文字列で比較します。`DefaultSchemaEqualsHandler` の `skipPartitionChanges` を設定すると、
+  これらの変更を除きます。除いた変更は、生成された SQL の前に `-- WARNING: not applied, ...`
+  のコメント (`SqlType.COMMENT`) として書き出します。
+
 ## 検証 {#verification}
 
 単体テストは、XML/クローンの保持、識別子のアイデンティティ、外部値、無効なペイロード、古いスキーマ名、ALTER の相違点と不変変更エラー、およびバージョン管理されたカタログ SQL をカバーします。使い捨ての PostgreSQL 18.4 および 14.23 統合テストは、オブジェクトの読み取り、XML のシリアル化/復元、DDL の再作成、再読み込み定義の比較、および通常の Catalog リーダー/ファクトリー パスの実行を行います。これには、拡張メンバーの除外、外部継承とビュー、テーブル/列の許可、パブリケーションのフィルタリング、およびスキーマのメンバーシップが含まれます。 ALTER 統合テストは、フォワード プランとリバース プランを実行し、再読み込みメタデータを比較し、ネイティブ テーブル/ビューと追加および削除された外部テーブルおよび照合順序を結合します。 PostgreSQL 9.6 および 10 回帰では、FDW、外部列、ポリシー、および RLS ALTER ラウンド トリップも実行されます。準備された SELECT 数は、オブジェクト数とは関係なく、これらのバージョンで要求されたスキーマ/データベース オブジェクト セットごとに 7 に固定されます。

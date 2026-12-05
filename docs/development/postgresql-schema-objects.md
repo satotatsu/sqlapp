@@ -217,8 +217,16 @@ on PostgreSQL 10 or later.
   `TABLESPACE` follow it.
 - Tables are created parent first, also over several levels, and dropped in the
   reverse order.
-- Changing a bound in a schema comparison produces no SQL. DETACH and ATTACH are
-  not generated.
+- A changed bound or parent of a partition, a table that became or stopped being
+  a partition, and a changed partition key stop the SQL generation of a schema
+  comparison with an `IllegalArgumentException` that lists every such change.
+  DETACH and ATTACH are not generated. Bounds are compared by meaning: they are
+  parsed with `PostgresPartitionBoundParser` and read with the key column types,
+  so the same instant read with `+09` or `+00` is not a change; expression keys,
+  unreadable bounds and unknown types are compared as normalized text. Set
+  `skipPartitionChanges` on `DefaultSchemaEqualsHandler` to leave the changes out;
+  each is then written as a `-- WARNING: not applied, ...` comment
+  (`SqlType.COMMENT`) before the generated SQL.
 
 ## Verification
 
