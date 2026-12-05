@@ -213,6 +213,19 @@ public interface DefaultExpressionSupport {
 		return new Concatenation("(" + String.join(" || ", operands) + ")", false);
 	}
 
+	/**
+	 * Whether the predicate of a filtered index may call functions or compute
+	 * values; SQL Server allows only comparisons of columns with literals.
+	 */
+	default boolean indexPredicateAllowsExpressions() {
+		return true;
+	}
+
+	/** Whether {@code [...]} in a LIKE pattern is a character class (SQL Server). */
+	default boolean likeCharacterClasses() {
+		return false;
+	}
+
 	/** Whether {@code ||} concatenates text (MySQL: logical OR by default). */
 	default boolean pipesConcatenate() {
 		return true;

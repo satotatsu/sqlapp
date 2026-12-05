@@ -40,7 +40,7 @@ final class DefaultExpressionRewriter {
 
 	/** What an operand yields, as far as the expression shows. */
 	enum Kind {
-		TEXT, NUMBER, TEMPORAL, INTERVAL, UNKNOWN
+		TEXT, NUMBER, TEMPORAL, INTERVAL, BOOLEAN, UNKNOWN
 	}
 
 	/** Part of an interval: an amount of one unit. */
@@ -60,13 +60,18 @@ final class DefaultExpressionRewriter {
 	 * @param nullable whether it can be NULL
 	 */
 	private record Node(String sql, Kind kind, boolean integer, boolean nullable, Long value, String text,
-			TemporalKind temporal, List<Part> interval) {
+			TemporalKind temporal, List<Part> interval, Column column) {
+		Node(final String sql, final Kind kind, final boolean integer, final boolean nullable, final Long value,
+				final String text, final TemporalKind temporal, final List<Part> interval) {
+			this(sql, kind, integer, nullable, value, text, temporal, interval, null);
+		}
+
 		Node(final String sql, final Kind kind, final boolean integer, final boolean nullable) {
-			this(sql, kind, integer, nullable, null, null, null, null);
+			this(sql, kind, integer, nullable, null, null, null, null, null);
 		}
 
 		Node group() {
-			return new Node("(" + sql + ")", kind, integer, nullable, value, text, temporal, interval);
+			return new Node("(" + sql + ")", kind, integer, nullable, value, text, temporal, interval, column);
 		}
 	}
 
@@ -80,9 +85,16 @@ final class DefaultExpressionRewriter {
 	 * @param unsupported the part without a translation, or {@code null}
 	 * @param terms       conversions of the current date/time inside the
 	 *                    expression, with their differences
+	 * @param computed    whether the expression calls a function or computes a
+	 *                    value with an operator, beyond comparing columns with
+	 *                    literals
 	 */
 	record Rewrite(String sql, List<String> notes, List<String> mappings, String unsupported,
-			List<DefaultValueMigration.Result> terms) {
+			List<DefaultValueMigration.Result> terms, boolean computed) {
+		Rewrite(final String sql, final List<String> notes, final List<String> mappings, final String unsupported,
+				final List<DefaultValueMigration.Result> terms) {
+			this(sql, notes, mappings, unsupported, terms, false);
+		}
 	}
 
 	private static final class Unsupported extends RuntimeException {
@@ -122,6 +134,18 @@ final class DefaultExpressionRewriter {
 	private final List<DefaultValueMigration.Result> terms = new ArrayList<>();
 	private final List<String> notes = new ArrayList<>();
 	private final List<String> applied = new ArrayList<>();
+	/** CHECK conditions: columns by lower-case name, and how to write a name. */
+	private java.util.Map<String, Column> columns = java.util.Map.of();
+	private java.util.function.UnaryOperator<String> quote = java.util.function.UnaryOperator.identity();
+	private boolean textCompared;
+	/** Whether a function, an operator or the current user/time was used. */
+	private boolean computed;
+	/**
+	 * Writes a comparable form: IN as equalities joined by OR, BETWEEN as two
+	 * comparisons, and the terms of OR sorted, as products store them in other
+	 * forms.
+	 */
+	private boolean canonical;
 	private int position;
 
 	private DefaultExpressionRewriter(final String sql, final List<Token> tokens, final DefaultExpressionSupport source,
@@ -167,12 +191,337 @@ final class DefaultExpressionRewriter {
 			if (node.kind() == Kind.INTERVAL) {
 				throw new Unsupported("an interval without a date/time");
 			}
+			if (node.kind() == Kind.BOOLEAN) {
+				throw new Unsupported("a condition");
+			}
 			return new Rewrite(target.expressionDefault(node.sql()), List.copyOf(rewriter.notes),
 					List.copyOf(rewriter.applied), null, List.copyOf(rewriter.terms));
 		} catch (final Unsupported unsupported) {
 			return new Rewrite(null, List.copyOf(rewriter.notes), List.copyOf(rewriter.applied),
 					unsupported.getMessage(), List.copyOf(rewriter.terms));
 		}
+	}
+
+	/**
+	 * Converts a CHECK condition, whose names refer to the table's columns.
+	 *
+	 * @param sql      source condition
+	 * @param columns  target columns
+	 * @param quote    writes a column name for the target
+	 * @param mappings job mappings; function mappings apply to every call
+	 */
+	static Rewrite rewriteCondition(final String sql, final DefaultExpressionSupport source,
+			final DefaultExpressionSupport target, final List<Column> columns,
+			final java.util.function.UnaryOperator<String> quote, final List<DefaultValueMigration.Mapping> mappings) {
+		return rewriteCondition(sql, source, target, columns, quote, mappings, false);
+	}
+
+	/**
+	 * @param canonical whether to write the comparable form that
+	 *                  {@link CheckConditionMigration#equivalent} compares
+	 */
+	static Rewrite rewriteCondition(final String sql, final DefaultExpressionSupport source,
+			final DefaultExpressionSupport target, final List<Column> columns,
+			final java.util.function.UnaryOperator<String> quote, final List<DefaultValueMigration.Mapping> mappings,
+			final boolean canonical) {
+		final List<Token> all = DefaultExpressionTokens.tokenize(sql);
+		if (all == null || DefaultExpressionTokens.unwrap(all).isEmpty()) {
+			return new Rewrite(null, List.of(), List.of(), "unreadable SQL", List.of());
+		}
+		// Literals in a condition are written as text, whatever they are compared with.
+		final Column literal = new Column("literal").setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR);
+		final var rewriter = new DefaultExpressionRewriter(sql, DefaultExpressionTokens.unwrap(all), source, target,
+				literal, mappings == null ? List.of() : mappings, null);
+		final var byName = new java.util.LinkedHashMap<String, Column>();
+		columns.forEach(column -> byName.put(column.getName().toLowerCase(Locale.ROOT), column));
+		rewriter.columns = byName;
+		rewriter.quote = quote;
+		rewriter.canonical = canonical;
+		try {
+			final Node node = rewriter.condition();
+			if (rewriter.position < rewriter.tokens.size()) {
+				throw rewriter.unsupportedHere();
+			}
+			if (node.kind() != Kind.BOOLEAN && !isBooleanColumn(node)) {
+				throw new Unsupported(node.sql() + ", which is not a condition");
+			}
+			if (rewriter.textCompared) {
+				rewriter.notes.add("text comparisons follow the target's collation (case and trailing spaces)");
+			}
+			return new Rewrite(node.sql(), List.copyOf(rewriter.notes), List.copyOf(rewriter.applied), null,
+					List.of(), rewriter.computed);
+		} catch (final Unsupported unsupported) {
+			return new Rewrite(null, List.copyOf(rewriter.notes), List.copyOf(rewriter.applied),
+					unsupported.getMessage(), List.of());
+		}
+	}
+
+	private static boolean isBooleanColumn(final Node node) {
+		return node.column() != null && node.column().getDataType() != null && node.column().getDataType().isBoolean();
+	}
+
+	private static Node condition(final String sql) {
+		return new Node(sql, Kind.BOOLEAN, false, true);
+	}
+
+	/** Separates the terms of OR in the comparable form. */
+	private static final String OR_TERMS = "\u0001";
+
+	/** The terms of OR of a condition in the comparable form. */
+	private static List<String> terms(final Node node) {
+		if (node.text() != null && node.kind() == Kind.BOOLEAN) {
+			return List.of(node.text().split(OR_TERMS));
+		}
+		return List.of(node.sql());
+	}
+
+	private static Node disjunction(final List<String> terms) {
+		final List<String> sorted = terms.stream()
+				.sorted(java.util.Comparator.comparing(term -> term.replaceAll("[()\\s]", "").toLowerCase(Locale.ROOT)))
+				.toList();
+		return new Node(String.join(" OR ", sorted), Kind.BOOLEAN, false, true, null, String.join(OR_TERMS, sorted),
+				null, null);
+	}
+
+	/** {@code OR}. */
+	private Node condition() {
+		Node left = conjunction();
+		while (peek(0) != null && peek(0).isKeyword("OR")) {
+			position++;
+			final Node right = conjunction();
+			if (canonical) {
+				final var terms = new ArrayList<>(terms(bool(left)));
+				terms.addAll(terms(bool(right)));
+				left = disjunction(terms);
+				continue;
+			}
+			left = condition(bool(left).sql() + " OR " + bool(right).sql());
+		}
+		return left;
+	}
+
+	/** {@code AND}. */
+	private Node conjunction() {
+		Node left = negation();
+		while (peek(0) != null && peek(0).isKeyword("AND")) {
+			position++;
+			final Node right = negation();
+			left = condition(bool(left).sql() + " AND " + bool(right).sql());
+		}
+		return left;
+	}
+
+	private Node negation() {
+		if (peek(0) != null && peek(0).isKeyword("NOT")) {
+			position++;
+			return condition("NOT " + bool(negation()).sql());
+		}
+		return predicate();
+	}
+
+	private Node bool(final Node node) {
+		if (node.kind() == Kind.BOOLEAN) {
+			return node;
+		}
+		if (isBooleanColumn(node)) {
+			return condition(node.sql() + " = " + target.booleanLiteral(true, node.column()));
+		}
+		throw new Unsupported(node.sql() + ", which is not a condition");
+	}
+
+	/** Comparison operator at the current position, or {@code null}. */
+	private String comparison() {
+		final Token first = peek(0);
+		if (first == null || first.type() != Type.SYMBOL) {
+			return null;
+		}
+		final Token second = peek(1);
+		final boolean joined = second != null && second.type() == Type.SYMBOL && second.start() == first.end();
+		final String pair = joined ? first.text() + second.text() : null;
+		if (pair != null && Set.of("<=", ">=", "<>", "!=", "~~").contains(pair)) {
+			position += 2;
+			return pair;
+		}
+		if (pair != null && "!~".equals(pair) && peek(2) != null && peek(2).isSymbol("~")) {
+			position += 3;
+			return "!~~";
+		}
+		if (first.isSymbol("=") || first.isSymbol("<") || first.isSymbol(">")) {
+			position++;
+			return first.text();
+		}
+		return null;
+	}
+
+	/** Comparison, IS NULL, IN, BETWEEN and LIKE. */
+	private Node predicate() {
+		final Node left = expression();
+		final int start = position;
+		final String operator = comparison();
+		if (operator != null) {
+			if ("~~".equals(operator) || "!~~".equals(operator)) {
+				return like(left, "!~~".equals(operator), cast(expression()), null);
+			}
+			if (peek(0) != null && (peek(0).isKeyword("ANY") || peek(0).isKeyword("SOME") || peek(0).isKeyword("ALL"))) {
+				return quantified(left, operator, start);
+			}
+			final Node right = expression();
+			return compare(left, "!=".equals(operator) ? "<>" : operator, right);
+		}
+		boolean not = false;
+		if (peek(0) != null && peek(0).isKeyword("IS")) {
+			position++;
+			if (peek(0) != null && peek(0).isKeyword("NOT")) {
+				position++;
+				not = true;
+			}
+			if (peek(0) == null || !peek(0).isKeyword("NULL")) {
+				throw unsupportedHere();
+			}
+			position++;
+			return condition(left.sql() + (not ? " IS NOT NULL" : " IS NULL"));
+		}
+		if (peek(0) != null && peek(0).isKeyword("NOT") && peek(1) != null
+				&& (peek(1).isKeyword("IN") || peek(1).isKeyword("BETWEEN") || peek(1).isKeyword("LIKE"))) {
+			position++;
+			not = true;
+		}
+		if (peek(0) != null && peek(0).isKeyword("IN")) {
+			position++;
+			expect("(");
+			final var items = new ArrayList<Node>();
+			items.add(expression());
+			while (symbol(",")) {
+				position++;
+				items.add(expression());
+			}
+			expect(")");
+			return in(left, not, items);
+		}
+		if (peek(0) != null && peek(0).isKeyword("BETWEEN")) {
+			position++;
+			final Node low = expression();
+			if (peek(0) == null || !peek(0).isKeyword("AND")) {
+				throw unsupportedHere();
+			}
+			position++;
+			final Node high = expression();
+			text(left, low, high);
+			if (canonical && !not) {
+				return condition(left.sql() + " >= " + literal(left, low).sql() + " AND " + left.sql() + " <= "
+						+ literal(left, high).sql());
+			}
+			return condition(left.sql() + (not ? " NOT BETWEEN " : " BETWEEN ") + literal(left, low).sql() + " AND "
+					+ literal(left, high).sql());
+		}
+		if (peek(0) != null && peek(0).isKeyword("LIKE")) {
+			position++;
+			final Node pattern = expression();
+			Node escape = null;
+			if (peek(0) != null && peek(0).isKeyword("ESCAPE")) {
+				position++;
+				escape = expression();
+			}
+			return like(left, not, pattern, escape);
+		}
+		if (not) {
+			throw unsupportedHere();
+		}
+		return left;
+	}
+
+	/** Records a text comparison, whose result depends on collations. */
+	private void text(final Node... operands) {
+		for (final Node operand : operands) {
+			if (operand.kind() == Kind.TEXT) {
+				textCompared = true;
+			}
+		}
+	}
+
+	/** A 0/1 or TRUE/FALSE literal compared with a boolean column. */
+	private Node literal(final Node column, final Node value) {
+		if (!isBooleanColumn(column)) {
+			return value;
+		}
+		if (value.value() != null && (value.value() == 0 || value.value() == 1)) {
+			return new Node(target.booleanLiteral(value.value() == 1, column.column()), Kind.UNKNOWN, false, false);
+		}
+		if ("TRUE".equals(value.text()) || "FALSE".equals(value.text())) {
+			return new Node(target.booleanLiteral("TRUE".equals(value.text()), column.column()), Kind.UNKNOWN, false,
+					false);
+		}
+		return value;
+	}
+
+	private Node compare(final Node left, final String operator, final Node right) {
+		if (left.kind() == Kind.BOOLEAN || right.kind() == Kind.BOOLEAN) {
+			throw new Unsupported(operator + " between conditions");
+		}
+		text(left, right);
+		return condition(literal(right, left).sql() + " " + operator + " " + literal(left, right).sql());
+	}
+
+	private Node in(final Node left, final boolean not, final List<Node> items) {
+		text(left);
+		text(items.toArray(Node[]::new));
+		if (canonical && !not) {
+			return disjunction(items.stream().map(item -> left.sql() + " = " + literal(left, item).sql()).toList());
+		}
+		return condition(left.sql() + (not ? " NOT IN (" : " IN (")
+				+ String.join(", ", items.stream().map(item -> literal(left, item).sql()).toList()) + ")");
+	}
+
+	private Node like(final Node left, final boolean not, final Node pattern, final Node escape) {
+		text(left, pattern);
+		textCompared = true;
+		if (pattern.text() != null && pattern.text().indexOf('[') >= 0
+				&& source.likeCharacterClasses() != target.likeCharacterClasses()) {
+			notes.add("[...] in the LIKE pattern " + pattern.sql() + " is a character class only in SQL Server");
+		}
+		return condition(left.sql() + (not ? " NOT LIKE " : " LIKE ") + pattern.sql()
+				+ (escape == null ? "" : " ESCAPE " + escape.sql()));
+	}
+
+	/** PostgreSQL {@code x = ANY (ARRAY[...])} and {@code x <> ALL (ARRAY[...])}. */
+	private Node quantified(final Node left, final String operator, final int start) {
+		final boolean all = peek(0).isKeyword("ALL");
+		position++;
+		expect("(");
+		final Token array = peek(0);
+		final Token items = peek(1);
+		if (array == null || !array.isKeyword("ARRAY") || items == null || items.type() != Type.QUOTED_IDENTIFIER
+				|| sql.charAt(items.start()) != '[') {
+			throw new Unsupported(sql.substring(tokens.get(start).start(), array == null ? sql.length() : array.end()));
+		}
+		position += 2;
+		expect(")");
+		final boolean in = "=".equals(operator) && !all;
+		final boolean notIn = ("<>".equals(operator) || "!=".equals(operator)) && all;
+		if (!in && !notIn) {
+			throw new Unsupported(operator + (all ? " ALL" : " ANY"));
+		}
+		final String inner = sql.substring(items.start() + 1, items.end() - 1);
+		final List<Token> innerTokens = DefaultExpressionTokens.tokenize(inner);
+		if (innerTokens == null || innerTokens.isEmpty()) {
+			throw new Unsupported("ARRAY[" + inner + "]");
+		}
+		final var list = new DefaultExpressionRewriter(inner, innerTokens, source, target, column, mappings,
+				temporal);
+		list.columns = columns;
+		list.quote = quote;
+		final var values = new ArrayList<Node>();
+		values.add(list.cast(list.expression()));
+		while (list.symbol(",")) {
+			list.position++;
+			values.add(list.cast(list.expression()));
+		}
+		if (list.position < innerTokens.size()) {
+			throw list.unsupportedHere();
+		}
+		notes.addAll(list.notes);
+		applied.addAll(list.applied);
+		return in(left, notIn, values);
 	}
 
 	private Token peek(final int offset) {
@@ -221,6 +570,7 @@ final class DefaultExpressionRewriter {
 				break;
 			}
 			final Node right = multiplicative();
+			computed = true;
 			final boolean concatenation;
 			final boolean ignore;
 			if ("||".equals(operator)) {
@@ -274,6 +624,7 @@ final class DefaultExpressionRewriter {
 		while (symbol("*") || symbol("/") || symbol("%")) {
 			final String operator = peek(0).text();
 			position++;
+			computed = true;
 			final Node right = unary();
 			number(left, operator);
 			number(right, operator);
@@ -368,7 +719,7 @@ final class DefaultExpressionRewriter {
 				throw unsupportedHere();
 			}
 			position++;
-			final Node inner = expression();
+			final Node inner = condition();
 			expect(")");
 			return inner.kind() == Kind.INTERVAL ? inner : inner.group();
 		}
@@ -383,6 +734,18 @@ final class DefaultExpressionRewriter {
 			if (token.isKeyword("NULL")) {
 				position++;
 				return new Node("NULL", Kind.UNKNOWN, false, true);
+			}
+			final Column referenced = !columns.isEmpty()
+					&& (token.type() == Type.IDENTIFIER || token.type() == Type.QUOTED_IDENTIFIER)
+					&& (next == null || !next.isSymbol("(") && !next.isSymbol(".")) ? columns.get(token.lower()) : null;
+			if (referenced != null) {
+				position++;
+				return columnNode(referenced);
+			}
+			if (!columns.isEmpty() && (token.isKeyword("TRUE") || token.isKeyword("FALSE"))) {
+				position++;
+				final String value = token.text().toUpperCase(Locale.ROOT);
+				return new Node(value, Kind.UNKNOWN, false, false, null, value, null, null);
 			}
 			if (token.isKeyword("INTERVAL") && next != null
 					&& (next.type() == Type.STRING || next.type() == Type.NUMBER || next.isSymbol("(")
@@ -433,6 +796,7 @@ final class DefaultExpressionRewriter {
 	 * converted for the target column, or {@code null} when it is not one.
 	 */
 	private Node temporalTerm(final int first, final int last) {
+		computed = true;
 		if (temporal == null) {
 			return null;
 		}
@@ -612,6 +976,15 @@ final class DefaultExpressionRewriter {
 		return new Node(result, Kind.TEMPORAL, false, date.nullable(), null, null, date.temporal(), null);
 	}
 
+	private Node columnNode(final Column referenced) {
+		final var type = referenced.getDataType();
+		final Kind kind = type == null ? Kind.UNKNOWN
+				: type.isCharacter() ? Kind.TEXT
+						: type.isNumeric() ? Kind.NUMBER : type.isDateTime() ? Kind.TEMPORAL : Kind.UNKNOWN;
+		return new Node(quote.apply(referenced.getName()), kind, false, true, null, null,
+				kind == Kind.TEMPORAL ? target.storedKind(referenced) : null, null, referenced);
+	}
+
 	/** Lower-case parts of {@code a.b.c}. */
 	private List<String> name() {
 		final var names = new ArrayList<String>();
@@ -630,6 +1003,7 @@ final class DefaultExpressionRewriter {
 	}
 
 	private Node user(final String term) {
+		computed = true;
 		final String user = target.currentUser();
 		if (user == null) {
 			throw new Unsupported(term + " (the target has no users)");
@@ -640,6 +1014,7 @@ final class DefaultExpressionRewriter {
 	}
 
 	private Node call(final List<String> names, final int start) {
+		computed = true;
 		final int open = position;
 		final String written = sql.substring(tokens.get(start).start(), tokens.get(open).start()).trim();
 		final boolean mapped = mappings.stream().anyMatch(mapping -> mapping instanceof DefaultValueMigration.Mapping.Function function

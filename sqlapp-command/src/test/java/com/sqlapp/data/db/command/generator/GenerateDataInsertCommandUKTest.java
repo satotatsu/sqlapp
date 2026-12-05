@@ -58,7 +58,7 @@ public class GenerateDataInsertCommandUKTest extends AbstractGeneratorCommandTes
 			command.setDataSource(ds);
 			command.setIncludeTables("PRODUCTS", "CUSTOMERS", "ORDERS", "ORDER_DETAILS");
 			command.setDmlBatchSize(batchSize);
-			command.setQueryCommitInterval(batchSize);
+			command.setBatchesPerCommit(batchSize);
 			command.setDirectory(testProjectDir);
 			command.setCloseDataSource(false);
 			command.run();

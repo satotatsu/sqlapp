@@ -1000,8 +1000,11 @@ public final class Schema extends AbstractNamedObject<Schema>
 			for (Map.Entry<String, List<Table>> entryChild : entry.getValue().entrySet()) {
 				if (entry.getKey() == null || CommonUtils.eq(this.getName(), entry.getKey())) {
 					Table parentTable = this.getTables().get(entryChild.getKey());
-					parentTable.toPartitioning();
-					parentTable.getPartitioning().addAllPartitionTable(entryChild.getValue());
+					// The parent may not be read, such as when only partitions are selected.
+					if (parentTable != null) {
+						parentTable.toPartitioning();
+						parentTable.getPartitioning().addAllPartitionTable(entryChild.getValue());
+					}
 				} else {
 					Table parentTable = new Table(entryChild.getKey());
 					parentTable = SchemaUtils.getTableFromParent(parentTable, this);

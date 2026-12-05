@@ -121,6 +121,14 @@ path and database transaction behavior before enabling intermediate commits.
 Previously committed work may remain after a later failure. This generator does
 not provide the bulk migration workflow's checkpoints or verification reports.
 
+`insertMethod` selects how rows are written. `JDBC_BATCH` (default) uses JDBC
+batches with `insertSql`. `AUTO` uses the database bulk insert (PostgreSQL COPY,
+MySQL LOAD DATA, SQL Server bulk copy) when it can write the same rows as the
+default INSERT and falls back to JDBC batches otherwise; `NATIVE` requires it.
+The bulk insert is not used for a customized `insertSql`, for tables with an
+identity column, or for tables whose default INSERT skips existing rows (unique
+keys). It writes a table in one pass, so `batchesPerCommit` does not apply.
+
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure
 heap use as well as insertion time when increasing the generated volume.

@@ -61,12 +61,51 @@ public final class TableInsertOrderSorter {
 		}
 
 		private boolean hasDependency(Table table) {
+			Table partitionParent = partitionParent(table);
+			if (partitionParent != null
+					&& tables.stream().anyMatch(item -> isSamePartitionParent(func.apply(item), partitionParent))) {
+				return true;
+			}
 			return table.getConstraints().getForeignKeyConstraints().stream()
 					.map(ForeignKeyConstraint::getRelatedTable)
 					.filter(parent -> parent != null && !SchemaUtils.isSameTable(parent, table))
 					.anyMatch(parent -> tables.stream()
 							.anyMatch(item -> SchemaUtils.isSameTable(func.apply(item), parent)));
 		}
+	}
+
+	/**
+	 * @param table table
+	 * @return the parent of a partition, which may only carry the schema and
+	 *         table names, or {@code null}
+	 */
+	private static Table partitionParent(Table table) {
+		PartitionParent partitionParent = table.getPartitionParent();
+		if (partitionParent == null || CommonUtils.isEmpty(partitionParent.getTableName())) {
+			return null;
+		}
+		Table parent = new Table(partitionParent.getTableName()).setSchemaName(partitionParent.getSchemaName());
+		if (partitionParent.getTable() != null) {
+			parent.setCatalogName(partitionParent.getTable().getCatalogName());
+		}
+		return parent;
+	}
+
+	/**
+	 * Matches a partition parent, which the reader keeps with schema and table
+	 * names only, against a table. The catalog is compared only when both have
+	 * one.
+	 */
+	private static boolean isSamePartitionParent(Table table, Table parent) {
+		if (table.getCatalogName() != null && parent.getCatalogName() != null
+				&& !CommonUtils.eqIgnoreCase(table.getCatalogName(), parent.getCatalogName())) {
+			return false;
+		}
+		if (table.getSchemaName() != null && parent.getSchemaName() != null
+				&& !CommonUtils.eqIgnoreCase(table.getSchemaName(), parent.getSchemaName())) {
+			return false;
+		}
+		return CommonUtils.eqIgnoreCase(table.getName(), parent.getName());
 	}
 
 	public static <T> List<T> sort(Collection<T> tables, Function<T, Table> func) {
@@ -106,6 +145,24 @@ public final class TableInsertOrderSorter {
 					if (graph.get(parentNode).add(child)) {
 						indegree.put(child, indegree.get(child) + 1);
 					}
+				}
+			}
+		}
+		//
+		// Partition
+		// Parent -> Partition
+		//
+		for (T child : tables) {
+			Table parent = partitionParent(func.apply(child));
+			if (parent == null) {
+				continue;
+			}
+			for (T parentNode : tables) {
+				if (parentNode == child || !isSamePartitionParent(func.apply(parentNode), parent)) {
+					continue;
+				}
+				if (graph.get(parentNode).add(child)) {
+					indegree.put(child, indegree.get(child) + 1);
 				}
 			}
 		}

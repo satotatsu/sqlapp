@@ -6,8 +6,7 @@ import com.sqlapp.data.db.dialect.databricks.Databricks;
 import com.sqlapp.jdbc.bulk.*;
 
 /**
- * Uses the shared exact JDBC batch path without promising multi-statement
- * atomicity.
+ * Uses bounded native multirow INSERT with the shared exact binders.
  */
 public class DatabricksBulkInsertProvider implements BulkInsertProvider {
 	@Override
@@ -17,11 +16,6 @@ public class DatabricksBulkInsertProvider implements BulkInsertProvider {
 
 	@Override
 	public BulkInsertExecutor create(Dialect d) {
-		return new JdbcBatchBulkInsertExecutor(d) {
-			@Override
-			public boolean supportsCallerTransactionAtomicity() {
-				return false;
-			}
-		};
+		return new DatabricksBulkInsertExecutor(d);
 	}
 }

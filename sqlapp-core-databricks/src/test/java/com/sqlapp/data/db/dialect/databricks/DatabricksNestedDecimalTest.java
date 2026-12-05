@@ -82,4 +82,33 @@ class DatabricksNestedDecimalTest {
 		assertEquals(1, sql.chars().filter(ch -> ch == '?').count());
 		assertFalse(DatabricksJsonHandler.requiresJsonConversion(c));
 	}
+
+	@Test
+	void largeDocumentValidationDoesNotLeakProfilesOrSkipLateValues() {
+		Column first = column("ARRAY<DECIMAL(3,1)>");
+		String prefix = "[" + "1.2,".repeat(1000);
+		String valid = prefix + "null]";
+		assertEquals(valid, DatabricksJsonHandler.prepareValue(valid, first));
+		assertThrows(IllegalArgumentException.class, () -> DatabricksJsonHandler.prepareValue(prefix + "1.25]", first));
+		Column second = column("ARRAY<DECIMAL(3,2)>");
+		assertEquals("[1.25]", DatabricksJsonHandler.prepareValue("[1.25]", second));
+		assertThrows(IllegalArgumentException.class, () -> DatabricksJsonHandler.prepareValue("[1.25]", first));
+	}
+
+	@Test
+	void rejectsHugeExponentsWithoutAmplifyingTheirRepresentation() {
+		Column scalar = new Column("amount").setDataType(com.sqlapp.data.db.datatype.DataType.DECIMAL).setLength(38)
+				.setScale(12);
+		for (String value : List.of("1E+100000000", "-1E+100000000", "1E-100000000")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> com.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler
+							.exact(new java.math.BigDecimal(value), scalar));
+			assertThrows(IllegalArgumentException.class,
+					() -> DatabricksJsonHandler.prepareValue("[" + value + "]", column("ARRAY<DECIMAL(38,12)>")));
+		}
+		assertEquals(new java.math.BigDecimal("0.000000000000"),
+				com.sqlapp.data.db.dialect.databricks.util.DatabricksDecimalHandler
+						.exact(new java.math.BigDecimal("0E+100000000"), scalar));
+	}
+
 }

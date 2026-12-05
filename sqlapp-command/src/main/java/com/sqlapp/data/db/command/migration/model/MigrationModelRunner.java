@@ -239,8 +239,8 @@ public final class MigrationModelRunner {
 	public static String resolveSql(final MigrationModelPlan plan, final MigrationModelExecutor executor,
 			final MigrationModel model) {
 		return MigrationModelReferences.resolve(model.sql(),
-				reference -> reference.kind() == Kind.REF ? executor.relation(plan.model(reference.name()))
-						: executor.sourceRelation(plan.source(reference.name())));
+				reference -> reference.kind() == Kind.REF ? executor.relation(plan.model(plan.target(reference)))
+						: executor.sourceRelation(plan.source(plan.target(reference))));
 	}
 
 	/**
@@ -259,8 +259,7 @@ public final class MigrationModelRunner {
 			final MigrationModel model = plan.model(unitTest.model());
 			final java.util.Map<String, String> fixtures = new java.util.LinkedHashMap<>();
 			final String body = MigrationModelReferences.resolve(model.sql(), reference -> {
-				final String name = reference.kind() == Kind.REF ? plan.model(reference.name()).name()
-						: plan.source(reference.name()).name();
+				final String name = plan.target(reference);
 				if (reference.kind() == Kind.REF && name.equals(model.name()) && !unitTest.incremental()
 						&& unitTest.given().keySet().stream().noneMatch(key -> key.equalsIgnoreCase(name))) {
 					// The self reference sits in the isIncremental block, which is not

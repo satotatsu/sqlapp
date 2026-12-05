@@ -258,9 +258,11 @@ set-based. Offline tests cover query counts and JDBC resource closure.
   changes and unsupported child operations fail explicitly during SQL generation.
   Cross-object query dependencies are not inferred, and the resulting statements
   have no multi-statement atomicity guarantee.
-- Bulk Insert SPI delegates the shared JDBC batch path with the same exact typed
-  binders. It explicitly reports **no caller-transaction atomicity guarantee**.
-  Transaction/vendor flags unsupported by that path fail before writing.
+- Bulk Insert SPI uses bounded multirow INSERT for AUTO/NATIVE, composed from the
+  shared INSERT_ROWS generator and exact typed binders. Explicit JDBC_BATCH keeps
+  the shared batch path. It reports **no caller-transaction atomicity guarantee**.
+  Unsupported transaction/vendor flags fail before writing. See the deployment
+  and transport section below for bounds and failure behavior.
 - String literals escape quotes, backslashes, newline/tab and NUL; identifiers use
   doubled backticks. SQL splitting supports regular/raw literals and identifiers.
 
@@ -360,8 +362,8 @@ long affected = com.sqlapp.jdbc.bulk.BulkUpsertResolver.execute(connection, tabl
 ```
 
 The target model must include catalog, schema and table names. A new UUID-named
-managed Delta staging table is created in that same schema, loaded with the shared
-JDBC batch executor and removed in finally. One MERGE changes the target after
+managed Delta staging table is created in that same schema, loaded through the
+Databricks Bulk Insert provider and removed in finally. One MERGE changes the target after
 all source rows pass shared duplicate-key validation. Update-only, insert-only,
 selected update columns and shared duplicate selection strategies are supported.
 A custom staging name must be a simple identifier distinct from the target;
@@ -426,7 +428,7 @@ their semantics rather than the number of factory classes.
 | Row operations | INSERT, SELECT, UPDATE, DELETE, MERGE, row-state SQL | Live; row UPDATE/DELETE require complete non-null modeled keys |
 | Table MERGE | Shared key/action options and distinct source table | Live; unsupported identity/atomicity assumptions are rejected |
 | Application reads | Bound predicates, LIMIT/OFFSET, count path | SQL fixtures and live paging |
-| Bulk SPI | Exact JDBC batch INSERT and owned-stage MERGE upsert | Live, including cleanup and failure paths; no multi-statement transaction guarantee |
+| Bulk SPI | Exact bounded multirow/JDBC batch INSERT and owned-stage MERGE upsert | Live, including cleanup and failure paths; no multi-statement transaction guarantee |
 | Scalar values | Numeric/decimal, text, binary, DATE, timestamp/NTZ, TIME, 13 interval qualifiers | Live; excess precision is rejected rather than truncated |
 | Nested values | ARRAY/MAP/STRUCT native type expressions and exact supported JSON transport, including TIME, INTERVAL and fixed-SRID spatial leaves | Live; general VARIANT value transport is excluded |
 | VARIANT | Metadata/XML/DDL and typed scalar/ARRAY/OBJECT envelopes, including SQL complex-type leaves | Live bounded tree and nested SQL transfer/recreation |
@@ -1512,3 +1514,119 @@ changes are still not silently ignored. The strict metadata-read policy, exact
 DECIMAL behavior and dedicated MV/streaming Reader guard remain unchanged.
 Bulk/large-array performance benchmarks, old Runtime live verification, other
 external databases, wider command/plugin suites and site checks were not run.
+
+
+## Deployment preparation and bounded native transport
+
+`DatabricksDeployment.prepare` is an additive, offline entry point for preparing
+an independent Schema for another catalog/schema. It clones the source, retains
+its resolved Databricks capability profile and validates the result using the
+existing CREATE factories; it neither connects nor executes SQL.
+
+```java
+import com.sqlapp.data.db.dialect.databricks.util.DatabricksDeployment;
+
+Schema prepared = DatabricksDeployment.prepare(source, "prod_catalog", "app");
+var operations = prepared.getDialect().createSqlFactoryRegistry()
+    .createSql(prepared, SqlType.CREATE);
+```
+
+The overload `prepare(source, targetDialect, catalog, schema, locationMappings)`
+selects explicit target capabilities and exact old-to-new LOCATION URI mappings.
+Unmapped external locations and unused mappings fail. Model-only foreign tables
+can use target-compatible modeled types; foreign native SQL, defaults, generated
+expressions and checks require explicit translation first.
+
+Catalog, schema, relation and routine names are normalized to lower case. Column
+and nested field case is preserved. Case-fold collisions fail. CREATE headers,
+known same-schema relation references and qualified routine calls are relocated;
+literals and external namespaces are retained. Internal FKs are rebound to cloned
+target columns; external FKs retain their original targets. The input Schema is
+unchanged, and the prepared model retains its profile through XML.
+
+This is bounded rewriting rather than a general SQL translator. Missing local
+dependencies, ambiguous aliases, unqualified calls matching owned routines,
+dynamic IDENTIFIER expressions, nested WITH scopes, LATERAL VIEW, non-SQL or
+dollar-quoted routine bodies, CLONE and native OPTIONS fail for manual review.
+Supported STREAM/TABLE relation wrappers preserve their input references.
+Shared creation order remains tables, functions, views, MVs; arbitrary query
+dependency ordering is not inferred. This API does not compare or execute against
+the destination. Merely changing names on an object with `definition` still does
+not relocate its native DDL: use this preparation entry point explicitly.
+
+Clustering model differences now emit `ALTER TABLE ... CLUSTER BY (keys)`,
+`AUTO` or `NONE` for ordinary managed/external Delta tables. Explicit keys require
+Runtime 13.3+, AUTO requires 15.4+ or the supported Warehouse profile. No OPTIMIZE,
+feature enablement or data rewrite is added. Combined column/clustering changes
+require separate reviewed steps. Native definition changes are accepted only
+when the clustering clause is the sole native difference, or when appended or
+deleted modeled columns can be certified against unchanged common column specs,
+order, constraints and table options. Opaque/type/property differences still fail.
+
+AUTO/NATIVE Bulk Insert chunks are bounded by the requested batch size, 256 rows
+and 512 bind parameters. These are conservative client limits. AUTO falls back to
+JDBC_BATCH for more than 512 writable columns; explicit NATIVE rejects such rows.
+Generated, hidden and default-skipped identity columns follow shared selection
+rules. Source values, including explicit nulls, audit timestamps and version
+counters, are bound without applying SQL-generation conventions. Source columns
+and rows are unchanged. Exact decimal/JSON/temporal/VARIANT handlers are reused;
+JDBC warnings and affected-count mismatches fail explicitly. Source iterators
+close on success/failure, retaining cleanup failures as suppressed. Caller-owned
+value streams are not closed by the parameter collection. A failure in a later
+chunk can leave earlier chunks committed. The owned staging load in Bulk Upsert
+uses this provider too; MERGE planning, validation and cleanup remain shared.
+
+Large JSON validation caches type validation work within each document, avoiding
+per-element type/Column construction while retaining exact decimal checks.
+Extreme decimal exponents are rejected before costly scale expansion. There is
+no global cache or precision-policy change.
+
+### Performance measurement
+
+`DatabricksPerformanceIntegrationTest` is opt-in via
+`SQLAPP_DATABRICKS_PERFORMANCE=true` plus the usual authorized integration-test
+credentials and `-PdatabricksAllowDdl=true`. It creates/removes a dedicated
+`sqlapp_verify_*` schema. `SQLAPP_DATABRICKS_BENCHMARK_ROWS` defaults to 200 and is
+bounded to 1..2000. The default measures NATIVE, INSERT_ROWS and staged upsert;
+`SQLAPP_DATABRICKS_BENCHMARK_JDBC=true` also runs the much slower baseline.
+JSON cases use 10k/100k/500k elements, two warmups and three samples, reporting
+median elapsed time and per-thread allocated bytes, with no speed assertions.
+Every database case verifies row count and integer/decimal sums.
+
+Exploratory measurements on the same Java 25 host (512 MiB heap for the standalone
+JSON probe), before and after the per-document cache:
+
+| 500k-element input | Before median | After median | Before allocated | After allocated |
+| --- | ---: | ---: | ---: | ---: |
+| ARRAY&lt;INT&gt; | 1537.971 ms | 23.038 ms | 4,000,495,080 B | 38,505,824 B |
+| ARRAY&lt;DECIMAL(10,0)&gt; | 2553.834 ms | 97.557 ms | 5,052,414,888 B | 148,425,680 B |
+
+Allocated bytes are total thread allocation, not peak/live heap. Measurements are
+exploratory and sensitive to warmup and concurrent host load.
+
+On SQL Warehouse 2026.46 / JDBC 3.3.3, 200 rows containing INT, DECIMAL(12,2) and
+ARRAY&lt;DECIMAL(8,2)&gt; took 172.312 s / 158.858 s with JDBC_BATCH sizes 25 / 100;
+a single existing INSERT_ROWS took 1.098 s. The old JDBC-loaded staged upsert took
+189.956 s / 185.783 s. Each is one ordered sample, not an isolated statistical
+benchmark. The tested JDBC JSON INSERT used the driver's individual-statement
+batch path; these numbers do not describe all JDBC batches or workloads.
+
+
+With bounded native transport, the same 200-row cases measured 7.711 s / 2.191 s
+for NATIVE sizes 25 / 100, and 13.687 s / 8.458 s for staged upsert sizes 25 / 100.
+The direct INSERT_ROWS reference was 1.179 s in that run. Batch-size-100 results
+therefore improved from 158.858 s to 2.191 s for insertion and from 185.783 s to
+8.458 s for upsert on this workload. These remain single samples; they are not
+performance guarantees.
+
+Final verification (2026-12-05): Java 25 / repository Gradle Wrapper, offline
+`:sqlapp-core-databricks:test` (170 passed, none skipped), `jar` and `javadoc`
+succeeded. Javadoc reports existing documentation warnings. Authorized
+`integrationTest -PdatabricksAllowDdl=true` selected deployment, clustering,
+performance, nested decimal, integral map keys, nested TIME and typed scalar
+VARIANT cases: eight tests passed, none skipped. All eight owned temporary
+schemas in the final run were dropped; the earlier baseline run also removed its
+four owned schemas. No existing schema/data was modified. Runtime boundaries are
+offline-tested; old Runtime live testing remains excluded. The changes are
+confined to this module, add preparation APIs and change AUTO Bulk transport;
+existing explicit JDBC_BATCH and configuration/XML formats remain available.

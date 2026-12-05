@@ -153,4 +153,18 @@ public class CockroachDB extends Postgres110 {
 			}
 		};
 	}
+
+	/**
+	 * CockroachDB has no PostgreSQL declarative partitions ({@code PARTITION OF}),
+	 * so partition maintenance is not supported.
+	 */
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return null;
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return null;
+	}
 }

@@ -1475,6 +1475,26 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the SQL factory of partition maintenance.
+	 *
+	 * @return the factory, or {@code null} when partition maintenance is not
+	 *         supported by this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return null;
+	}
+
+	/**
+	 * Creates the reader of existing partitions for partition maintenance.
+	 *
+	 * @return the inspector, or {@code null} when partition maintenance is not
+	 *         supported by this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return null;
+	}
+
+	/**
 	 * サポートされた型のセットを返します
 	 * 
 	 */
@@ -1760,4 +1780,16 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		statement.setFetchSize(fetchSize);
 	}
 
+	/** Native stream COPY support, when supplied by this dialect. */
+	public com.sqlapp.jdbc.CopyExecutor getCopyExecutor() {
+		throw new UnsupportedOperationException("Stream COPY is unsupported on " + this);
+	}
+
+	/**
+	 * Whether CREATE INDEX of this dialect writes a WHERE predicate (a partial or
+	 * filtered index). When it does not, a predicate in the Schema is not written.
+	 */
+	public boolean supportsPartialIndexes() {
+		return false;
+	}
 }

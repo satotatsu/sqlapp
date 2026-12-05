@@ -72,8 +72,10 @@ final class TransferSchemaDifferencePreparation {
 				TransferSchemaPreparation.dropForeignIndexTypes(target, registry.getDialect(), policy, warnings);
 			after.getTables().add(target);
 			if (old != null) {
-				if (crossProduct)
+				if (crossProduct) {
 					keepTargetDetails(old, target);
+					TransferCheckConversions.keepEquivalentChecks(old, target, registry.getDialect());
+				}
 				TransferDefaultConversions.keepEquivalentDefaults(old, target, registry.getDialect());
 				final var captured = old.clone();
 				captured.setDialect(registry.getDialect());

@@ -211,10 +211,6 @@ public final class MigrationModelDataTests {
 	}
 
 	private static String stripEnd(final String sql) {
-		String value = sql.strip();
-		while (value.endsWith(";")) {
-			value = value.substring(0, value.length() - 1).stripTrailing();
-		}
-		return value;
+		return com.sqlapp.data.schemas.migration.MigrationModelReferences.stripStatementEnd(sql);
 	}
 }

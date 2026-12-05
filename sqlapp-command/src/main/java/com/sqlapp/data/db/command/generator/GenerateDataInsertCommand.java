@@ -53,7 +53,7 @@ import com.sqlapp.data.db.command.properties.FileFilterProperty;
 import com.sqlapp.data.db.command.properties.FilesProperty;
 import com.sqlapp.data.db.command.properties.ForeignKeyDefinitionDirectoryProperty;
 import com.sqlapp.data.db.command.properties.GeneratorConfigFactoryProperty;
-import com.sqlapp.data.db.command.properties.QueryCommitIntervalProperty;
+import com.sqlapp.data.db.command.properties.BatchesPerCommitProperty;
 import com.sqlapp.data.db.command.properties.UseSchemaNameDirectoryProperty;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.util.SqlSplitter;
@@ -70,6 +70,11 @@ import com.sqlapp.data.schemas.Table.TableOrder;
 import com.sqlapp.data.schemas.VirtualForeignKeyLoader;
 import com.sqlapp.iterable.CombinedIterable;
 import com.sqlapp.iterable.IndexedConvertIterable;
+import com.sqlapp.jdbc.bulk.BulkInsertExecutor;
+import com.sqlapp.jdbc.bulk.BulkInsertMethod;
+import com.sqlapp.jdbc.bulk.BulkInsertResolver;
+import com.sqlapp.jdbc.bulk.BulkOption;
+import com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor;
 import com.sqlapp.jdbc.function.SQLConsumer;
 import com.sqlapp.jdbc.function.SQLRunnable;
 import com.sqlapp.jdbc.sql.CommitCountHolder;
@@ -95,7 +100,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class GenerateDataInsertCommand extends AbstractTableCommand implements FilesProperty, DirectoryProperty,
-		QueryCommitIntervalProperty, FileFilterProperty, UseSchemaNameDirectoryProperty, GeneratorConfigFactoryProperty,
+		BatchesPerCommitProperty, FileFilterProperty, UseSchemaNameDirectoryProperty, GeneratorConfigFactoryProperty,
 		ForeignKeyDefinitionDirectoryProperty, FetchSizeProperty, DmlBatchSizeProperty {
 	/** input files */
 	private List<File> files;
@@ -107,8 +112,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	private int fetchSize = 10000;
 	/** file filter */
 	private Predicate<File> fileFilter = f -> true;
-	/** query commit interval */
-	private long queryCommitInterval = Long.MAX_VALUE;
+	/**
+	 * Number of JDBC batch executions (or single INSERTs when dmlBatchSize is 1)
+	 * between commits within a table. Each table is committed when it completes.
+	 */
+	private long batchesPerCommit = Long.MAX_VALUE;
 	/** 式評価 */
 	private CachedMvelEvaluator evaluator = CachedMvelEvaluatorUtils.getCachedMvelEvaluator();
 	/** TableDataGeneratorConfigFactory */
@@ -116,6 +124,32 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	/** Virtual foreign Key definitions */
 	private File foreignKeyDefinitionDirectory = null;
 	private RowMonitor rowMonitor = new RowMonitor();
+	/**
+	 * How rows are written: JDBC_BATCH (default) uses JDBC batches with insertSql;
+	 * AUTO uses the database's bulk insert (such as PostgreSQL COPY or MySQL LOAD
+	 * DATA) when it can write the same rows and falls back to JDBC batches
+	 * otherwise; NATIVE requires the bulk insert. A bulk insert writes a table in
+	 * one pass, so batchesPerCommit does not apply to it.
+	 */
+	private BulkInsertMethod insertMethod = BulkInsertMethod.JDBC_BATCH;
+
+	public void setInsertMethod(BulkInsertMethod insertMethod) {
+		this.insertMethod = insertMethod == null ? BulkInsertMethod.JDBC_BATCH : insertMethod;
+	}
+
+	public void setInsertMethod(String insertMethod) {
+		if (CommonUtils.isBlank(insertMethod)) {
+			setInsertMethod((BulkInsertMethod) null);
+			return;
+		}
+		try {
+			setInsertMethod(BulkInsertMethod.valueOf(insertMethod.trim().toUpperCase(java.util.Locale.ROOT)));
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException(
+					"Unknown insertMethod: " + insertMethod + ". Expected JDBC_BATCH, AUTO or NATIVE", e);
+		}
+	}
+
 	/** Count source rows before inserting to report exact percentage progress. */
 	private boolean countRowsBeforeInsert = true;
 	/** Generate sample rows without executing INSERT or lifecycle SQL hooks. */
@@ -153,6 +187,20 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 
 	@Override
 	protected void doRun() {
+		// Functions such as fileIterator(path, filterExpression) evaluate their
+		// expressions with the thread's evaluator; use this command's evaluator.
+		final CachedMvelEvaluator previousEvaluator = CachedMvelEvaluatorUtils.getCachedMvelEvaluator();
+		if (this.evaluator != null) {
+			CachedMvelEvaluatorUtils.setCachedMvelEvaluator(this.evaluator);
+		}
+		try {
+			doRunInternal();
+		} finally {
+			CachedMvelEvaluatorUtils.setCachedMvelEvaluator(previousEvaluator);
+		}
+	}
+
+	private void doRunInternal() {
 		previewRows.clear();
 		previewDiagnostics.clear();
 		validatePreviewOptions();
@@ -203,8 +251,19 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			// Resolve and validate every selected configuration before executing generation
 			// SQL.
 			for (Table table : sorted) {
+				if (resolved.containsKey(table)) {
+					warn(TableGeneratorConfigFactory.getForeignKeyWarning(table));
+				}
 				for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
+					config.setEvaluator(evaluator);
 					config.check();
+					config.validateExpressions();
+					final List<String> unconfigured = config.getUnconfiguredRequiredColumns(table);
+					if (!unconfigured.isEmpty()) {
+						warn("Generator table=" + table.getSchemaName() + "." + table.getName() + ", file="
+								+ config.getFile() + ": NOT NULL columns " + unconfigured
+								+ " have no default and no generator setting. INSERT fails unless columnMappingExpression or insertSql supplies them.");
+					}
 					config.initializeTableColumnData(table);
 				}
 			}
@@ -334,7 +393,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 					config.copyData(cache);
 					info(config.getValues().size() + " rows cache used.");
 				} else {
-					config.loadData(connection);
+					config.loadData(connection, fetchSize);
 					cacheMap.put(key, config);
 					info(config.getValues().size() + " rows selected.");
 				}
@@ -387,17 +446,8 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		if (countRowsBeforeInsert) {
 			execute(table.getName() + " Start Value SQL", () -> {
 				info(tableConfig.getStartValueSql());
-				try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection,
-						sqlParameterCollection)) {
-					dialect.setFetchSizeForStream(statement, fetchSize);
-					// 最初にStartQueryの対象行数だけ調べる
-					try (final ResultSet resultSet = statement.executeQuery()) {
-						startTable.readMetaData(resultSet);
-						while (resultSet.next()) {
-							startValueCounter[0]++;
-						}
-					}
-				}
+				startValueCounter[0] = countStartRows(connection, dialect, sqlConverter, tableConfig.getStartValueSql(),
+						sqlParameterCollection);
 			});
 		}
 		final long total = countRowsBeforeInsert ? Math.multiplyExact(rowAmplificationFactor, startValueCounter[0])
@@ -406,13 +456,19 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			executeSql(connection, dialect, table, "Initialize SQL", tableConfig.getInitializeSql());
 		}
 		final long[] processedRows = new long[1];
+		insertedRowCounter = new InsertedRowCounter(insertSqlNodes.size() == 1);
+		final BulkInsertExecutor bulkInsertExecutor = resolveBulkInsertExecutor(dialect, table, tableConfig,
+				insertSqlNodes);
 		execute(table.getName() + " Insert SQL", () -> {
 			try {
 				info(insertSql);
 				if (rowAmplificationFactor == 0) {
 					return;
 				}
-				if (rowAmplificationFactor != 1) {
+				if (bulkInsertExecutor != null) {
+					processedRows[0] = bulkInsertAll(connection, dialect, sqlParameterCollection, startTable, table,
+							insertSqlNodes, total, tableConfig, bulkInsertExecutor);
+				} else if (rowAmplificationFactor != 1) {
 					processedRows[0] = insertAll(connection, dialect, sqlParameterCollection, startTable, table,
 							rowAmplificationFactor, insertSqlNodes, total, tableConfig);
 				} else {
@@ -434,10 +490,86 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		}
 		final long end = System.currentTimeMillis();
 		final LocalDateTime endLocalTime = LocalDateTime.now();
+		reportInsertedRows(table, processedRows[0], insertedRowCounter);
 		info(LOG_SEPARATOR_START, table.getName(), " Insert completed. numberOfRows=[", processedRows[0], "]. start=[",
 				startLocalTime, "]. end=[", endLocalTime, "]. [", (end - start), " ms]. rowsPerSecond=[",
 				String.format(java.util.Locale.ROOT, "%.1f", processedRows[0] * 1000.0 / Math.max(1, end - start)),
 				"].", LOG_SEPARATOR_END);
+	}
+
+	/**
+	 * Counts the rows of startValueSql. {@code SELECT COUNT(*)} over the query
+	 * avoids transferring the rows; when the database rejects it (for example ORDER
+	 * BY in a derived table), the work is rolled back to a savepoint and the rows
+	 * are counted by reading them.
+	 */
+	private long countStartRows(final Connection connection, final Dialect dialect, final SqlConverter sqlConverter,
+			final String startValueSql, final SqlParameterCollection sqlParameterCollection) throws SQLException {
+		final Long counted = countStartRowsBySql(connection, dialect, sqlConverter, startValueSql);
+		if (counted != null) {
+			return counted;
+		}
+		long count = 0;
+		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
+			dialect.setFetchSizeForStream(statement, fetchSize);
+			try (final ResultSet resultSet = statement.executeQuery()) {
+				while (resultSet.next()) {
+					count++;
+				}
+			}
+		}
+		return count;
+	}
+
+	private Long countStartRowsBySql(final Connection connection, final Dialect dialect,
+			final SqlConverter sqlConverter, final String startValueSql) throws SQLException {
+		String sql = startValueSql.trim();
+		while (sql.endsWith(";")) {
+			sql = sql.substring(0, sql.length() - 1).trim();
+		}
+		// The line break keeps a trailing line comment from hiding the parenthesis.
+		final String countSql = "SELECT COUNT(*) FROM (" + sql + "\n) sqlapp_start_rows";
+		java.sql.Savepoint savepoint = null;
+		if (!connection.getAutoCommit()) {
+			try {
+				savepoint = connection.setSavepoint();
+			} catch (SQLException e) {
+				// Without a savepoint a failed statement could abort the transaction.
+				debug("Savepoints are not available; counting startValueSql rows by reading them. " + e.getMessage());
+				return null;
+			}
+		}
+		try {
+			final ParametersContext context = new ParametersContext();
+			final SqlParameterCollection parameters = sqlConverter.parseSql(dialect, context, countSql).eval(context);
+			final long count;
+			try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, parameters);
+					final ResultSet resultSet = statement.executeQuery()) {
+				if (!resultSet.next()) {
+					return null;
+				}
+				count = resultSet.getLong(1);
+			}
+			if (savepoint != null) {
+				releaseSavepointQuietly(connection, savepoint);
+			}
+			return count;
+		} catch (SQLException | RuntimeException e) {
+			if (savepoint != null) {
+				connection.rollback(savepoint);
+				releaseSavepointQuietly(connection, savepoint);
+			}
+			debug("COUNT(*) over startValueSql failed; counting rows by reading them. " + e.getMessage());
+			return null;
+		}
+	}
+
+	private static void releaseSavepointQuietly(final Connection connection, final java.sql.Savepoint savepoint) {
+		try {
+			connection.releaseSavepoint(savepoint);
+		} catch (SQLException e) {
+			// Some drivers release savepoints implicitly or do not support releasing.
+		}
 	}
 
 	private long insertAll(Connection connection, final Dialect dialect,
@@ -453,8 +585,12 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			final long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			List<Map<String, Object>> resultSetValueMapList = CommonUtils.list();
+			// One counter for the whole table so that batchesPerCommit counts JDBC batches
+			// across start-row chunks, as in copyInsertAll.
+			final CommitCountHolder commitCountHandler = new CommitCountHolder(this.getBatchesPerCommit(),
+					conn -> commit(conn));
 			try (final JdbcBatchIterateHander handler = createJdbcBatchIterateHander(connection, dialect, table,
-					insertSqlNodes, totalRows, generatedCount, updatedRowCount, o -> {
+					insertSqlNodes, totalRows, generatedCount, updatedRowCount, 1, o -> {
 						@SuppressWarnings("unchecked")
 						final Map<String, Object> vals = (Map<String, Object>) o;
 						final ParametersContext context = new ParametersContext(table, vals);
@@ -462,7 +598,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 						generatedCount[0]++;
 						return context;
 					}, conn -> {
-						commit(conn);
+						commitCountHandler.commit(conn);
 					});) {
 				try (final ResultSet resultSet = statement.executeQuery()) {
 					startTable.readMetaData(resultSet);
@@ -474,7 +610,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 							resultSetValueMap.put(column.getName(), obj);
 						}
 						resultSetValueMapList.add(resultSetValueMap);
-						if (resultSetValueMapList.size() > batchSize) {
+						if (resultSetValueMapList.size() >= batchSize) {
 							List<Iterable<Map<String, Object>>> iterableList = CommonUtils.list();
 							for (int j = 0; j < resultSetValueMapList.size(); j++) {
 								final Map<String, Object> currentResultSetValueMap = resultSetValueMapList.get(j);
@@ -548,6 +684,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 					handler.execute(connection, combinedIterable);
 					resultSetValueMapList.clear();
 				}
+				commitCountHandler.finalCommit(connection);
 			}
 		} catch (SQLException e) {
 			throw sqlFailure(table, generatedCount[0], e);
@@ -568,11 +705,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			final List<Map<String, Object>> valueList = CommonUtils.list();
-			final long commitInterval = this.getQueryCommitInterval();
-			final CommitCountHolder commitCountHandler = new CommitCountHolder(commitInterval, conn -> commit(conn));
+			final long batchesPerCommit = this.getBatchesPerCommit();
+			final CommitCountHolder commitCountHandler = new CommitCountHolder(batchesPerCommit, conn -> commit(conn));
 			try (final ResultSet resultSet = statement.executeQuery();
 					final JdbcBatchIterateHander handler = createJdbcBatchIterateHander(connection, dialect, table,
-							insertSqlNodes, totalRows, generatedCount, updatedRowCount, o -> {
+							insertSqlNodes, totalRows, generatedCount, updatedRowCount, Long.MAX_VALUE, o -> {
 								@SuppressWarnings("unchecked")
 								final Map<String, Object> vals = (Map<String, Object>) o;
 								final ParametersContext context = new ParametersContext(table, vals);
@@ -624,9 +761,10 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				}
 				if (!CommonUtils.isEmpty(valueList)) {
 					handler.execute(connection, valueList);
-					commitCountHandler.finalCommit(connection);
+					commitCountHandler.commit(connection);
 					valueList.clear();
 				}
+				commitCountHandler.finalCommit(connection);
 			}
 		} catch (SQLException e) {
 			throw sqlFailure(table, generatedCount[0], e);
@@ -718,6 +856,326 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				", limit=", previewLimit);
 	}
 
+	/**
+	 * Decides whether rows are written with a vendor bulk insert (COPY, LOAD DATA
+	 * and so on) instead of JDBC batches. Returns null for the JDBC batch path.
+	 */
+	private BulkInsertExecutor resolveBulkInsertExecutor(final Dialect dialect, final Table table,
+			final TableGeneratorConfig tableConfig, final List<SqlNode> insertSqlNodes) {
+		final BulkInsertMethod method = getInsertMethod();
+		if (method == BulkInsertMethod.JDBC_BATCH || preview) {
+			return null;
+		}
+		final String reason = getBulkInsertIneligibility(dialect, table, tableConfig, insertSqlNodes);
+		if (reason != null) {
+			if (method == BulkInsertMethod.NATIVE) {
+				throw new IllegalArgumentException("Generator table=" + table.getSchemaName() + "." + table.getName()
+						+ ": insertMethod NATIVE is not available because " + reason + ".");
+			}
+			info("Generator table=", table.getSchemaName(), ".", table.getName(), ": using JDBC batches because ",
+					reason, ".");
+			return null;
+		}
+		final BulkInsertExecutor executor = createBulkInsertExecutor(dialect, method);
+		if (method == BulkInsertMethod.AUTO) {
+			if (executor instanceof JdbcBatchBulkInsertExecutor) {
+				// No vendor bulk insert for this database: keep the regular path, which also
+				// reports progress per batch and honors batchesPerCommit.
+				return null;
+			}
+			if (!executor.supportsCallerTransactionAtomicity()) {
+				info("Generator table=", table.getSchemaName(), ".", table.getName(),
+						": using JDBC batches because the bulk insert does not join the command's transaction.");
+				return null;
+			}
+		} else if (!executor.supportsCallerTransactionAtomicity()) {
+			warn("Generator table=" + table.getSchemaName() + "." + table.getName()
+					+ ": the NATIVE bulk insert does not join the command's transaction; rows may remain after a later failure.");
+		}
+		info("Generator table=", table.getSchemaName(), ".", table.getName(), ": insertMethod=", method, ", executor=",
+				executor.getClass().getSimpleName());
+		return executor;
+	}
+
+	/**
+	 * @return why a vendor bulk insert cannot write the same rows as insertSql, or
+	 *         null when it can
+	 */
+	private String getBulkInsertIneligibility(final Dialect dialect, final Table table,
+			final TableGeneratorConfig tableConfig, final List<SqlNode> insertSqlNodes) {
+		if (insertSqlNodes.size() != 1) {
+			return "insertSql contains several statements";
+		}
+		if (table.getColumns().stream().anyMatch(Column::isIdentity)) {
+			return "the table has an identity column";
+		}
+		if (getGeneratorConfigFactory().usesInsertSelectNotExists(table, SqlType.INSERT)) {
+			return "the default INSERT skips rows that already exist (unique key), which a bulk insert cannot do";
+		}
+		if (!CommonUtils.isBlank(tableConfig.getInsertSql()) && !isDefaultInsertSql(dialect, table, tableConfig)) {
+			return "insertSql is customized";
+		}
+		return null;
+	}
+
+	private boolean isDefaultInsertSql(final Dialect dialect, final Table table, final TableGeneratorConfig config) {
+		final String actual = normalizeSql(config.getInsertSql());
+		for (boolean withSchemaName : new boolean[] { false, true }) {
+			final String expected = getGeneratorConfigFactory().createInsertSql(table, dialect, getTableOptions(),
+					SqlType.INSERT, withSchemaName);
+			if (actual.equals(normalizeSql(expected))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String normalizeSql(final String sql) {
+		return sql == null ? "" : sql.trim().replaceAll("\\s+", " ");
+	}
+
+	/**
+	 * Options that make the bulk insert behave like a regular INSERT. Executors
+	 * reject options they do not support, so only the relevant ones are set:
+	 * PostgreSQL COPY and MySQL LOAD DATA check constraints and fire triggers like
+	 * INSERT and accept no extra options, while SQL Server bulk copy skips them and
+	 * replaces NULL with column defaults unless told otherwise.
+	 */
+	protected BulkOption createBulkOption(final Dialect dialect, final BulkInsertExecutor executor, final Table table) {
+		final BulkOption.BulkOptionBuilder builder = BulkOption.builder().insertMethod(getInsertMethod());
+		final int batchSize = this.getTableOptions().getDmlBatchSize().apply(table);
+		if (executor instanceof JdbcBatchBulkInsertExecutor) {
+			return builder.batchSize(batchSize).build();
+		}
+		if ("Microsoft SQL Server".equals(dialect.getProductName())) {
+			return builder.batchSize(batchSize).checkConstraints(true).fireTriggers(true).keepNulls(true).build();
+		}
+		return builder.build();
+	}
+
+	/**
+	 * Creates the bulk insert executor. Tests may override this.
+	 */
+	protected BulkInsertExecutor createBulkInsertExecutor(final Dialect dialect, final BulkInsertMethod method) {
+		return BulkInsertResolver.resolve(dialect, method);
+	}
+
+	private long bulkInsertAll(final Connection connection, final Dialect dialect,
+			final SqlParameterCollection sqlParameterCollection, final Table startTable, final Table table,
+			final List<SqlNode> insertSqlNodes, final long totalRows, final TableGeneratorConfig tableConfig,
+			final BulkInsertExecutor executor) throws SQLException {
+		final long[] generatedCount = new long[1];
+		final BulkOption option = createBulkOption(dialect, executor, table);
+		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
+			dialect.setFetchSizeForStream(statement, fetchSize);
+			try (final ResultSet resultSet = statement.executeQuery()) {
+				startTable.readMetaData(resultSet);
+				final GeneratedRowIterator rows = new GeneratedRowIterator(resultSet, startTable, table, tableConfig,
+						insertSqlNodes, generatedCount, new GeneratorProgress(totalRows, System::nanoTime));
+				table.setRowIteratorHandler(c -> rows);
+				final long affected;
+				try {
+					affected = executor.execute(connection, table, option);
+				} catch (GeneratorSqlException e) {
+					throw e.getCause();
+				}
+				insertedRowCounter.setRows(affected);
+			}
+		} catch (SQLException e) {
+			throw sqlFailure(table, generatedCount[0], e);
+		}
+		return generatedCount[0];
+	}
+
+	/** Carries a SQLException through an Iterator. */
+	private static final class GeneratorSqlException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		GeneratorSqlException(SQLException cause) {
+			super(cause);
+		}
+
+		@Override
+		public synchronized SQLException getCause() {
+			return (SQLException) super.getCause();
+		}
+	}
+
+	/**
+	 * Generates rows lazily from startValueSql rows and dataSourceExpression, so
+	 * that a bulk insert can stream them.
+	 */
+	private final class GeneratedRowIterator implements java.util.Iterator<com.sqlapp.data.schemas.Row>, AutoCloseable {
+		private final ResultSet resultSet;
+		private final Table startTable;
+		private final Table table;
+		private final TableGeneratorConfig tableConfig;
+		private final List<SqlNode> insertSqlNodes;
+		private final long[] generatedCount;
+		private final GeneratorProgress progress;
+		private java.util.Iterator<Map<String, Object>> dataSource;
+		private Map<String, Object> startValues;
+		private long startRowIndex = -1;
+		private long iterateIndex;
+		private com.sqlapp.data.schemas.Row nextRow;
+		private boolean finished;
+
+		GeneratedRowIterator(ResultSet resultSet, Table startTable, Table table, TableGeneratorConfig tableConfig,
+				List<SqlNode> insertSqlNodes, long[] generatedCount, GeneratorProgress progress) {
+			this.resultSet = resultSet;
+			this.startTable = startTable;
+			this.table = table;
+			this.tableConfig = tableConfig;
+			this.insertSqlNodes = insertSqlNodes;
+			this.generatedCount = generatedCount;
+			this.progress = progress;
+		}
+
+		@Override
+		public boolean hasNext() {
+			if (nextRow == null && !finished) {
+				nextRow = advance();
+			}
+			return nextRow != null;
+		}
+
+		@Override
+		public com.sqlapp.data.schemas.Row next() {
+			if (!hasNext()) {
+				throw new java.util.NoSuchElementException();
+			}
+			final com.sqlapp.data.schemas.Row row = nextRow;
+			nextRow = null;
+			return row;
+		}
+
+		private com.sqlapp.data.schemas.Row advance() {
+			try {
+				while (true) {
+					if (dataSource != null && dataSource.hasNext()) {
+						return toRow(dataSource.next());
+					}
+					closeDataSource(null);
+					if (!resultSet.next()) {
+						finished = true;
+						return null;
+					}
+					startValues = CommonUtils.upperMap();
+					for (int j = 0; j < startTable.getColumns().size(); j++) {
+						startValues.put(startTable.getColumns().get(j).getName(), resultSet.getObject(j + 1));
+					}
+					startRowIndex++;
+					iterateIndex = 0;
+					tableConfig.setSqlStartValue(startValues);
+					dataSource = tableConfig.getDataSource().iterator();
+				}
+			} catch (SQLException e) {
+				throw new GeneratorSqlException(e);
+			}
+		}
+
+		private com.sqlapp.data.schemas.Row toRow(final Map<String, Object> input) {
+			try {
+				final GeneratedRow generated = generateRow(tableConfig, input, startRowIndex, generatedCount[0]);
+				final Map<String, Object> values = generated.values();
+				getRowMonitor().handle(tableConfig, startValues, startRowIndex, iterateIndex, generatedCount[0],
+						generatedCount[0], generated.mapping(), values, startTable, table, insertSqlNodes);
+				if (generated.mapping() != null) {
+					values.putAll(generated.mapping());
+				}
+				final com.sqlapp.data.schemas.Row row = table.newRow();
+				for (final Map.Entry<String, Object> entry : values.entrySet()) {
+					final Column column = table.getColumns().get(entry.getKey());
+					if (column != null) {
+						row.put(column.getName(), entry.getValue());
+					}
+				}
+				generatedCount[0]++;
+				iterateIndex++;
+				final String message = progress.update(generatedCount[0]);
+				if (message != null) {
+					info(message);
+				}
+				return row;
+			} catch (RuntimeException e) {
+				throw rowFailure(table, startRowIndex, iterateIndex, generatedCount[0], e);
+			}
+		}
+
+		private void closeDataSource(Throwable failure) {
+			final java.util.Iterator<Map<String, Object>> current = dataSource;
+			dataSource = null;
+			com.sqlapp.util.iterator.IteratorCloseUtils.close(failure, current);
+		}
+
+		@Override
+		public void close() {
+			closeDataSource(null);
+		}
+	}
+
+	/** Inserted row count for the current table, from JDBC update counts. */
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private InsertedRowCounter insertedRowCounter = new InsertedRowCounter(false);
+
+	/**
+	 * Sums JDBC update counts. Drivers may return SUCCESS_NO_INFO for batches, and
+	 * a custom insertSql may contain several statements; the count is then unknown.
+	 */
+	static final class InsertedRowCounter {
+		private long rows;
+		private boolean known;
+
+		InsertedRowCounter(boolean known) {
+			this.known = known;
+		}
+
+		void add(int[] counts) {
+			if (!known || counts == null) {
+				known = false;
+				return;
+			}
+			for (int count : counts) {
+				if (count < 0) {
+					known = false;
+					return;
+				}
+				rows += count;
+			}
+		}
+
+		boolean isKnown() {
+			return known;
+		}
+
+		/** Sets the exact count reported by a bulk insert. */
+		void setRows(long rows) {
+			this.rows = rows;
+			this.known = true;
+		}
+
+		long getRows() {
+			return rows;
+		}
+	}
+
+	private void reportInsertedRows(Table table, long generatedRows, InsertedRowCounter counter) {
+		if (!counter.isKnown()) {
+			info(MESSAGE_SEPARATOR_START, table.getName(), " generatedRows=[", generatedRows,
+					"]. insertedRows=[unknown] (the driver or insertSql does not report row counts).",
+					MESSAGE_SEPARATOR_END);
+			return;
+		}
+		info(MESSAGE_SEPARATOR_START, table.getName(), " generatedRows=[", generatedRows, "]. insertedRows=[",
+				counter.getRows(), "].", MESSAGE_SEPARATOR_END);
+		if (counter.getRows() < generatedRows) {
+			warn("Generator table=" + table.getSchemaName() + "." + table.getName() + ": "
+					+ (generatedRows - counter.getRows()) + " of " + generatedRows
+					+ " generated rows were not inserted, for example because insertSql skips rows that already exist.");
+		}
+	}
+
 	private SQLException sqlFailure(Table table, long convertedCount, SQLException cause) {
 		final String message = "Generator table=" + table.getSchemaName() + "." + table.getName()
 				+ ", phase=insert/startValueSql, convertedInputCount=" + convertedCount
@@ -753,15 +1211,16 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 
 	private JdbcBatchIterateHander createJdbcBatchIterateHander(final Connection connection, final Dialect dialect,
 			final Table table, final List<SqlNode> nodes, final long total, long[] generatedCount,
-			final long[] updatedRowCount, Function<Object, Object> valueConverter,
+			final long[] updatedRowCount, final long handlerCommitSize, Function<Object, Object> valueConverter,
 			SQLConsumer<Connection> commitHandler) {
 		final GeneratorProgress progress = new GeneratorProgress(total, System::nanoTime);
 		final JdbcBatchIterateHander handler = new JdbcBatchIterateHander(nodes,
-				this.getTableOptions().getDmlBatchSize().apply(table), this.getQueryCommitInterval());
+				this.getTableOptions().getDmlBatchSize().apply(table), handlerCommitSize);
 		handler.setValueConverter(valueConverter);
 		handler.setCommitHandler(commitHandler);
 		handler.setBatchUpdateResultHandler(result -> {
 			updatedRowCount[0] = updatedRowCount[0] + result.getValues().size();
+			insertedRowCounter.add(result.getResult());
 			// INSERTで生成されたキーを反映する
 			final int max = result.getGeneratedKeys().size();
 			for (int i = 0; i < max; i++) {
@@ -890,7 +1349,10 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		if (files == null) {
 			return;
 		}
-		List<File> fileList = List.of(files);
+		// Sort so that several configurations for one table run in a stable order.
+		final File[] sorted = files.clone();
+		Arrays.sort(sorted);
+		List<File> fileList = List.of(sorted);
 		readConfig(fileList, ret);
 	}
 
@@ -905,6 +1367,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				if (children == null) {
 					continue;
 				}
+				Arrays.sort(children);
 				for (File child : children) {
 					addTableGeneratorConfig(child, ret);
 				}

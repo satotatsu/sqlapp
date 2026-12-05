@@ -196,6 +196,10 @@ class DatabricksParityTest {
 								new Class<?>[] { PreparedStatement.class }, (sp, sm, sa) -> {
 									if (sm.getName().equals("getConnection"))
 										return p;
+									if (sm.getName().equals("executeUpdate"))
+										return 1;
+									if (sm.getName().equals("getWarnings"))
+										return null;
 									if (sm.getName().equals("executeBatch"))
 										return new int[] { 1 };
 									if (sm.getName().equals("close") || sm.getName().equals("addBatch")

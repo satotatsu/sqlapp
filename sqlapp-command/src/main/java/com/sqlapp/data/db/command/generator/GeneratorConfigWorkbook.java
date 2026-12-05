@@ -21,9 +21,14 @@ package com.sqlapp.data.db.command.generator;
 
 import static com.sqlapp.data.db.command.util.ExcelCommandUtils.setCellValue;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -221,16 +226,10 @@ public enum GeneratorConfigWorkbook {
 		public void readFromSheet(final Workbook wb, final TableGeneratorConfig config) {
 			final String sheetName = this.name();
 			final Sheet sheet = ExcelUtils.getSheet(wb, sheetName);
-			final int max = sheet.getLastRowNum();
-			for (int i = 1; i <= max; i++) {
-				Row row = sheet.getRow(i);
+			readRows(sheet, "name", row -> {
 				int j = 0;
 				final ColumnGeneratorConfig def = new ColumnGeneratorConfig();
-				final String name = ExcelUtils.getCellValue(row, j++, String.class);
-				if (CommonUtils.isBlank(name)) {
-					return;
-				}
-				def.setName(name);
+				def.setName(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setDataType(ExcelUtils.getCellValue(row, j++, DataType.class));
 				def.setLookupGroup(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setMinValue(ExcelUtils.getCellValue(row, j++, String.class));
@@ -249,7 +248,7 @@ public enum GeneratorConfigWorkbook {
 					def.getValues().add(obj);
 				}
 				config.addColumn(def);
-			}
+			});
 		}
 	},
 	Query() {
@@ -311,14 +310,10 @@ public enum GeneratorConfigWorkbook {
 			if (sheet == null) {
 				return;
 			}
-			for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-				final Row row = sheet.getRow(i);
+			readRows(sheet, "generationGroup", row -> {
 				int j = 0;
 				final QueryGeneratorConfig def = new QueryGeneratorConfig();
 				def.setGenerationGroup(ExcelUtils.getCellValue(row, j++, String.class));
-				if (CommonUtils.isBlank(def.getGenerationGroup())) {
-					return;
-				}
 				def.setSelectSql(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setColumnMappingExpression(ExcelUtils.getCellValue(row, j++, String.class));
 				Integer value = ExcelUtils.getCellValue(row, j++, Integer.class);
@@ -332,7 +327,7 @@ public enum GeneratorConfigWorkbook {
 				def.setSelectionStrategy(ValueSelectStrategy.parse(ExcelUtils.getCellValue(row, j++, String.class)));
 				def.setSelectionStrategyWeightExpression(ExcelUtils.getCellValue(row, j++, String.class));
 				config.addQueryDefinition(def);
-			}
+			});
 		}
 	},
 	File() {
@@ -396,14 +391,10 @@ public enum GeneratorConfigWorkbook {
 			if (sheet == null) {
 				return;
 			}
-			for (int i = 1; i <= sheet.getLastRowNum(); i++) {
-				final Row row = sheet.getRow(i);
+			readRows(sheet, "lookupGroup", row -> {
 				int j = 0;
 				final FileGeneratorConfig def = new FileGeneratorConfig();
 				def.setLookupGroup(ExcelUtils.getCellValue(row, j++, String.class));
-				if (CommonUtils.isBlank(def.getLookupGroup())) {
-					return;
-				}
 				def.setDataSourceExpression(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setColumnMappingExpression(ExcelUtils.getCellValue(row, j++, String.class));
 				Integer value = ExcelUtils.getCellValue(row, j++, Integer.class);
@@ -417,7 +408,7 @@ public enum GeneratorConfigWorkbook {
 				def.setSelectionStrategy(ValueSelectStrategy.parse(ExcelUtils.getCellValue(row, j++, String.class)));
 				def.setSelectionStrategyWeightExpression(ExcelUtils.getCellValue(row, j++, String.class));
 				config.addFileDefinition(def);
-			}
+			});
 		}
 	};
 
@@ -426,6 +417,49 @@ public enum GeneratorConfigWorkbook {
 	}
 
 	public void readFromSheet(Workbook wb, TableGeneratorConfig config) {
+	}
+
+	private static final Logger logger = LogManager.getLogger(GeneratorConfigWorkbook.class);
+
+	/**
+	 * Reads every row below the header whose first cell (the key) is filled. Rows
+	 * without a key are skipped instead of ending the sheet, with a warning when
+	 * they are followed by further definitions or contain other values.
+	 */
+	private static void readRows(final Sheet sheet, final String keyName, final Consumer<Row> reader) {
+		final List<Integer> blankRows = CommonUtils.list();
+		for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+			final Row row = sheet.getRow(i);
+			final Object key = row == null ? null : ExcelUtils.getCellValue(row, 0);
+			if (CommonUtils.isEmpty(key) || CommonUtils.isBlank(key.toString())) {
+				if (hasValue(row)) {
+					logger.warn("Generator config sheet " + sheet.getSheetName() + " row " + (i + 1) + ": " + keyName
+							+ " is empty, so the row is ignored.");
+				} else {
+					blankRows.add(i + 1);
+				}
+				continue;
+			}
+			if (!blankRows.isEmpty()) {
+				logger.warn("Generator config sheet " + sheet.getSheetName() + " has blank rows " + blankRows
+						+ " between definitions. They are skipped.");
+				blankRows.clear();
+			}
+			reader.accept(row);
+		}
+	}
+
+	private static boolean hasValue(final Row row) {
+		if (row == null) {
+			return false;
+		}
+		for (int j = Math.max(0, row.getFirstCellNum()); j < row.getLastCellNum(); j++) {
+			final Object value = ExcelUtils.getCellValue(row, j);
+			if (!CommonUtils.isEmpty(value) && !CommonUtils.isBlank(value.toString())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static TableGeneratorConfig readWorkbook(Workbook wb) {

@@ -11,6 +11,17 @@ import com.sqlapp.data.db.dialect.databricks.util.DatabricksSqlBuilder;
  */
 public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<DatabricksSqlBuilder> {
 	@Override
+	protected void validateSchemaExtensionChanges(Table old, Table table, Map<String, Difference<?>> changes) {
+		if (changes.containsKey(SchemaObjectProperties.CLUSTERING.getLabel())
+				&& changes.containsKey(SchemaObjectProperties.COLUMNS.getLabel()))
+			throw new UnsupportedOperationException(
+					"Apply column changes and clustering changes in separate reviewed steps");
+		var remaining = new LinkedHashMap<>(changes);
+		remaining.remove(SchemaObjectProperties.CLUSTERING.getLabel());
+		super.validateSchemaExtensionChanges(old, table, remaining);
+	}
+
+	@Override
 	protected void addRenameTable(Table old, Table table, List<SqlOperation> result) {
 		var b = createSqlBuilder();
 		b._add("ALTER TABLE ").name(old, true)._add(" RENAME TO ").name(table, true);
@@ -95,8 +106,7 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 					.sqlChar(table.getRemarks() == null ? "" : table.getRemarks());
 			add(result, createOperation(b.toString(), SqlType.SET_COMMENT, table));
 		}
-		if (!old.getSpecifics().equals(table.getSpecifics())
-				|| !Objects.equals(old.getDefinition(), table.getDefinition())
+		if (!old.getSpecifics().equals(table.getSpecifics()) || !sameDefinition(old, table)
 				|| !Objects.equals(old.getStatement(), table.getStatement())
 				|| !Objects.equals(old.getCatalogName(), table.getCatalogName())
 				|| !Objects.equals(old.getSchemaName(), table.getSchemaName()))
@@ -106,9 +116,20 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 
 	private void addClustering(Table old, Table table, List<SqlOperation> result) {
 		Clustering before = old.getClustering(), after = table.getClustering();
+		if (after != null && after.getClusteringMode() != ClusteringMode.EXPLICIT
+				&& (!after.getColumns().isEmpty() || after.getExpression() != null))
+			throw new IllegalArgumentException("AUTO/NONE clustering does not specify explicit keys");
+		if (after != null && after.getClusteringMethod() != null
+				&& after.getClusteringMethod() != ClusteringMethod.LIQUID)
+			throw new UnsupportedOperationException("Databricks supports LIQUID clustering");
 		if (Objects.equals(before, after) || inactive(before) && inactive(after))
 			return;
-		String type = table.getSpecifics().getOrDefault("databricks.table_type", "MANAGED");
+		String type = table.getStorageManagement();
+		String legacyType = table.getSpecifics().get("databricks.table_type");
+		if (type != null && legacyType != null && !type.equals(legacyType))
+			throw new IllegalArgumentException("storageManagement conflicts with databricks.table_type");
+		if (type == null)
+			type = legacyType == null ? "MANAGED" : legacyType;
 		if (table instanceof View || table instanceof Mview || !Set.of("MANAGED", "EXTERNAL").contains(type))
 			throw new UnsupportedOperationException("ALTER CLUSTER BY supports ordinary Delta tables only");
 		Table checked = after == null ? table.clone().setClustering(Clustering.none()) : table;
@@ -122,6 +143,7 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 		else if (after.getClusteringMode() == ClusteringMode.AUTO)
 			b._add("AUTO");
 		else {
+			b.setAppendAutoSpace(false);
 			b._add("(");
 			int i = 0;
 			for (var key : after.getColumns()) {
@@ -132,6 +154,64 @@ public class DatabricksAlterTableFactory extends AbstractAlterTableFactory<Datab
 			b._add(")");
 		}
 		add(result, createOperation(b.toString(), SqlType.ALTER, old, table));
+	}
+
+	private boolean sameDefinition(Table old, Table table) {
+		if (Objects.equals(old.getDefinition(), table.getDefinition()))
+			return true;
+		String before = old.getDefinition() == null ? "" : String.join("\n", old.getDefinition());
+		String after = table.getDefinition() == null ? "" : String.join("\n", table.getDefinition());
+		if (!Objects.equals(old.getClustering(), table.getClustering())) {
+			before = withoutClustering(old.getDefinition());
+			after = withoutClustering(table.getDefinition());
+		}
+		if (before.equals(after))
+			return true;
+		return com.sqlapp.data.db.dialect.databricks.util.DatabricksDdlParser.sameOptionsForColumnSetChange(old, table,
+				before, after, column -> {
+					var builder = createSqlBuilder();
+					builder.name(column).space().definition(column, true);
+					return builder.toString();
+				});
+	}
+
+	private static String withoutClustering(List<String> definition) {
+		String sql = definition == null ? "" : String.join("\n", definition);
+		int start = com.sqlapp.data.db.dialect.databricks.util.DatabricksDdlParser.keyword(sql, "CLUSTER");
+		if (start >= 0) {
+			int end = start + 7;
+			while (end < sql.length() && Character.isWhitespace(sql.charAt(end)))
+				end++;
+			if (!sql.regionMatches(true, end, "BY", 0, 2))
+				throw new IllegalArgumentException("Invalid CLUSTER BY clause");
+			end += 2;
+			while (end < sql.length() && Character.isWhitespace(sql.charAt(end)))
+				end++;
+			if (end < sql.length() && sql.charAt(end) == '(')
+				end = com.sqlapp.data.db.dialect.databricks.util.DatabricksDdlParser.matching(sql, end) + 1;
+			else if (sql.regionMatches(true, end, "AUTO", 0, 4) || sql.regionMatches(true, end, "NONE", 0, 4))
+				end += 4;
+			else
+				throw new IllegalArgumentException("Unsupported CLUSTER BY clause");
+			sql = sql.substring(0, start) + " " + sql.substring(end);
+		}
+		StringBuilder result = new StringBuilder();
+		for (int i = 0; i < sql.length();) {
+			char c = sql.charAt(i);
+			if (c == '\'' || c == '`' || c == '"') {
+				int end = com.sqlapp.data.db.dialect.databricks.util.DatabricksDdlParser.quotedEnd(sql, i);
+				result.append(sql, i, end);
+				i = end;
+			} else if (Character.isWhitespace(c)) {
+				while (i < sql.length() && Character.isWhitespace(sql.charAt(i)))
+					i++;
+				result.append(' ');
+			} else {
+				result.append(c);
+				i++;
+			}
+		}
+		return result.toString().strip();
 	}
 
 	private static boolean inactive(Clustering value) {

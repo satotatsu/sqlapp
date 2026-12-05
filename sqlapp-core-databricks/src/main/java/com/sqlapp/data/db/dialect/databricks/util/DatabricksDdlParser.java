@@ -181,6 +181,82 @@ public final class DatabricksDdlParser {
 		}
 	}
 
+	/** Conservative native-DDL equivalence for modeled appended/deleted columns. */
+	public static boolean sameOptionsForColumnSetChange(Table before, Table after, String oldSql, String newSql,
+			java.util.function.Function<Column, String> renderColumn) {
+		try {
+			NativeColumns old = nativeColumns(oldSql, before), current = nativeColumns(newSql, after);
+			if (old == null || current == null || !old.options().equals(current.options())
+					|| !old.constraints().equals(current.constraints()))
+				return false;
+			List<String> common = old.columns().keySet().stream().filter(current.columns()::containsKey).toList();
+			List<String> shared = current.columns().keySet().stream().filter(old.columns()::containsKey).toList();
+			List<String> order = new ArrayList<>(current.columns().keySet());
+			if (!common.equals(shared) || !order.subList(0, common.size()).equals(common))
+				return false;
+			for (String name : common)
+				if (!old.columns().get(name).equals(current.columns().get(name)))
+					return false;
+			for (String name : current.columns().keySet())
+				if (!old.columns().containsKey(name)) {
+					String rendered = renderColumn.apply(after.getColumns().get(name));
+					var tokens = DatabricksSqlText.tokens(rendered);
+					if (tokens.isEmpty() || !DatabricksSqlText.canonical(rendered.substring(tokens.getFirst().end()))
+							.equals(current.columns().get(name)))
+						return false;
+				}
+			return true;
+		} catch (IllegalArgumentException ex) {
+			return false;
+		}
+	}
+
+	private record NativeColumns(Map<String, String> columns, List<String> constraints, String options) {
+	}
+
+	private static NativeColumns nativeColumns(String sql, Table model) {
+		String kind = model.getSpecifics().getOrDefault("databricks.table_type", "MANAGED");
+		if (model instanceof View || model instanceof Mview || !Set.of("MANAGED", "EXTERNAL").contains(kind))
+			return null;
+		int open = -1;
+		for (int i = 0; i < sql.length(); i++) {
+			char c = sql.charAt(i);
+			if (c == '`' || c == '\'' || c == '"')
+				i = quotedEnd(sql, i) - 1;
+			else if (c == '(') {
+				open = i;
+				break;
+			}
+		}
+		if (open < 0)
+			return null;
+		int end = matching(sql, open);
+		String suffix = sql.substring(end + 1);
+		int using = keyword(suffix, "USING");
+		if (using < 0 || !suffix.substring(using + 5).stripLeading().matches("(?is)^DELTA\\b.*"))
+			return null;
+		Map<String, String> columns = new LinkedHashMap<>();
+		List<String> constraints = new ArrayList<>();
+		for (String field : split(sql.substring(open + 1, end))) {
+			var tokens = DatabricksSqlText.tokens(field);
+			if (tokens.isEmpty())
+				return null;
+			var first = tokens.getFirst();
+			if (first.word("CONSTRAINT") || first.word("PRIMARY") || first.word("FOREIGN") || first.word("CHECK")) {
+				constraints.add(DatabricksSqlText.canonical(field));
+				continue;
+			}
+			if (!first.identifier() || model.getColumns().get(first.value()) == null)
+				return null;
+			if (columns.put(first.value(), DatabricksSqlText.canonical(field.substring(first.end()))) != null)
+				return null;
+		}
+		if (columns.size() != model.getColumns().size())
+			return null;
+		return new NativeColumns(columns, constraints,
+				DatabricksSqlText.canonical(sql.substring(0, open) + " ( ) " + suffix));
+	}
+
 	public static int keyword(String s, String word) {
 		int paren = 0, angle = 0;
 		for (int i = 0; i < s.length(); i++) {

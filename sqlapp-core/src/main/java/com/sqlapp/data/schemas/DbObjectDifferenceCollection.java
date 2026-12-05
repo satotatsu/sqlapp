@@ -106,6 +106,12 @@ public class DbObjectDifferenceCollection extends
 		if (!isDbObject(this.getOriginal(), this.getTarget())) {
 			return;
 		}
+		// Routine signatures replace named parameters rather than migrating stored
+		// column data. Do not infer column renames or apply column ambiguity guards.
+		if (this.getOriginal() instanceof NamedArgumentCollection<?> || this.getTarget() instanceof NamedArgumentCollection<?>) {
+			diffObjects();
+			return;
+		}
 		if (isColumns(this.getOriginal(), this.getTarget())) {
 			diffColumns();
 			return;
@@ -177,6 +183,8 @@ public class DbObjectDifferenceCollection extends
 		List<AbstractColumn<?>> added1=CommonUtils.list();
 		List<AbstractColumn<?>> added2=CommonUtils.list();
 		while (i < osize || j < tsize) {
+			List<AbstractColumn<?>> removedGap = CommonUtils.list();
+			List<AbstractColumn<?>> addedGap = CommonUtils.list();
 			AbstractColumn<?> oobj = null;
 			AbstractColumn<?> tobj = null;
 			while(i < osize){
@@ -195,6 +203,7 @@ public class DbObjectDifferenceCollection extends
 					DbObjectDifference dbObjectDifference = new DbObjectDifference(
 							oobj, null, this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
+					if (tColumn == null) removedGap.add(oobj);
 				}
 			}
 			while(j < tsize){
@@ -213,9 +222,20 @@ public class DbObjectDifferenceCollection extends
 					DbObjectDifference dbObjectDifference = new DbObjectDifference(
 							null, tobj, this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
+					if (oColumn == null) addedGap.add(tobj);
 				}
 			}
-			if (!added1.contains(oobj)&&!added2.contains(tobj)){
+			// Match changed slots before emitting the next common anchor. Otherwise a
+			// middle-column rename is mistaken for DROP/ADD while a trailing rename is not.
+			if (!removedGap.isEmpty() && !addedGap.isEmpty()) {
+				if (removedGap.size() != 1 || addedGap.size() != 1)
+					throw new IllegalArgumentException("Ambiguous column changes: split renames from additions/deletions");
+				AbstractColumn<?> before = removedGap.getFirst(), after = addedGap.getFirst();
+				added1.add(before); added2.add(after);
+				addDbObjectDifferenceForColumn(new DbObjectDifference(before, after, getEqualsHandler()));
+			}
+			if (diff.getLcs1().containsKey(i - 1) && diff.getLcs2().containsKey(j - 1)
+					&& !added1.contains(oobj)&&!added2.contains(tobj)){
 				if (oobj!=null&&tobj != null){
 					added1.add(oobj);
 					added2.add(tobj);
@@ -259,6 +279,17 @@ public class DbObjectDifferenceCollection extends
 
 	private void addDbObjectDifferenceForColumn(DbObjectDifference dbObjectDifference) {
 		dbObjectDifference.setParentDifference(this);
+		// A matched pair supersedes provisional additions/deletions from the LCS walk.
+		// Use identity: equal-looking columns can belong to different positions/owners.
+		if (dbObjectDifference.getOriginal() != null && dbObjectDifference.getTarget() != null) {
+			getList().removeIf(existing ->
+					existing.getOriginal() == dbObjectDifference.getOriginal() && existing.getTarget() == null
+					|| existing.getOriginal() == null && existing.getTarget() == dbObjectDifference.getTarget());
+		} else if (getList().stream().anyMatch(existing -> existing.getOriginal() != null && existing.getTarget() != null
+				&& (dbObjectDifference.getOriginal() != null && existing.getOriginal() == dbObjectDifference.getOriginal()
+						|| dbObjectDifference.getTarget() != null && existing.getTarget() == dbObjectDifference.getTarget()))) {
+			return;
+		}
 		if (!getList().contains(dbObjectDifference)){
 			getList().add(dbObjectDifference);
 		}

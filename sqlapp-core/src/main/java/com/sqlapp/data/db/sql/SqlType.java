@@ -618,7 +618,15 @@ public enum SqlType {
 	/**
 	 * OTHER
 	 */
-	OTHER(SqlMetaType.OTHER, null);
+	OTHER(SqlMetaType.OTHER, null),
+	/** Explicit WAL checkpoint; never implies COMMIT or a schema difference. */
+	CHECKPOINT(SqlMetaType.OTHER, null),
+	/** Validate existing rows against an existing constraint, without recreating it. */
+	VALIDATE_CONSTRAINT(SqlMetaType.DDL, null),
+	/** Import a stream into an existing table; execution requires a COPY-capable executor. */
+	COPY_FROM(SqlMetaType.DML, null),
+	/** Export a table to a stream; this is not a JDBC SELECT result set. */
+	COPY_TO(SqlMetaType.DML, null);
 
 	/**
 	 * 対応するステート

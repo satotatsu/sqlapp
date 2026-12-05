@@ -481,6 +481,8 @@ public final class TransferSchemaPreparation {
 		final var defaults = TransferDefaultConversions.apply(
 				TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion), dialect, tasks,
 				preparedTasks, remapped, data != null, policy, defaultConversion, sequences, warnings);
+		TransferCheckConversions.apply(TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion),
+				dialect, remapped, policy, defaultConversion, warnings);
 		final var plannedSequences = sequences.planned();
 		for (final var sequence : plannedSequences)
 			if (sequence.action() == TransferSequence.Action.USE_EXISTING)
@@ -711,7 +713,7 @@ public final class TransferSchemaPreparation {
 
 	static void mappingExpressions(TransferJobConfiguration.CompatibilityPolicy policy, List<String> warnings) {
 		compatibility(policy, warnings, TransferSchemaChangeChecks.MAPPING_EXPRESSIONS
-				+ " Table/column names are mapped; SQL expressions, checks and predicates remain verbatim, and defaults keep their source text except where translated for another product. Review Schema SQL and adjust source expressions where necessary.");
+				+ " Table/column names are mapped; column names in CHECK conditions, computed columns and index predicates are renamed token by token, other SQL text is kept, and defaults keep their source text except where translated for another product. Review Schema SQL and adjust source expressions where necessary.");
 	}
 
 	private static void ordinary(Table table, TransferJobConfiguration.CompatibilityPolicy policy,

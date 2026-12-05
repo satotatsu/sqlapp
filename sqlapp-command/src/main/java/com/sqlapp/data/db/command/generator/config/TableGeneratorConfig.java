@@ -178,6 +178,12 @@ public class TableGeneratorConfig {
 
 	@JsonIgnore
 	private long generateCount = 0;
+	/** First non-null value generated for each column in this run. */
+	@JsonIgnore
+	private final Map<String, Object> firstValues = CommonUtils.caseInsensitiveMap();
+	/** Column keys whose start value came from the current startValueSql row. */
+	@JsonIgnore
+	private final Set<String> sqlStartValueKeys = CommonUtils.caseInsensitiveLinkedSet();
 
 	public void addColumn(ColumnGeneratorConfig col) {
 		if (!CommonUtils.isBlank(col.getFormatExpression())) {
@@ -243,6 +249,60 @@ public class TableGeneratorConfig {
 		});
 	}
 
+	/**
+	 * Compiles every expression of this configuration so that syntax errors are
+	 * reported before initialization SQL and INSERT. Unknown functions and
+	 * variables are only detected when the expression is evaluated.
+	 */
+	public void validateExpressions() {
+		if (!(evaluator instanceof com.sqlapp.util.eval.AbstractCachedEvaluator cached)) {
+			return;
+		}
+		compile(cached, "dataSourceExpression", dataSourceExpression);
+		compile(cached, "columnMappingExpression", columnMappingExpression);
+		columns.values().forEach(c -> {
+			final String prefix = "Column " + c.getName() + " ";
+			compile(cached, prefix + "minValue", c.getMinValue());
+			compile(cached, prefix + "maxValue", c.getMaxValue());
+			compile(cached, prefix + "nextValue", c.getNextValue());
+			compile(cached, prefix + "formatExpression", c.getFormatExpression());
+		});
+		queries.values().forEach(q -> {
+			final String prefix = "Query " + q.getGenerationGroup() + " ";
+			compile(cached, prefix + "columnMappingExpression", q.getColumnMappingExpression());
+			compile(cached, prefix + "selectionStrategyWeightExpression", q.getSelectionStrategyWeightExpression());
+		});
+		files.values().forEach(f -> {
+			final String prefix = "File " + f.getLookupGroup() + " ";
+			compile(cached, prefix + "dataSourceExpression", f.getDataSourceExpression());
+			compile(cached, prefix + "columnMappingExpression", f.getColumnMappingExpression());
+			compile(cached, prefix + "selectionStrategyWeightExpression", f.getSelectionStrategyWeightExpression());
+		});
+	}
+
+	private void compile(com.sqlapp.util.eval.AbstractCachedEvaluator cached, String path, String expression) {
+		if (CommonUtils.isBlank(expression)) {
+			return;
+		}
+		try {
+			cached.compile(expression);
+		} catch (RuntimeException e) {
+			throw invalid(path + " is not a valid expression: [" + expression + "]. " + e.getMessage());
+		}
+	}
+
+	/**
+	 * Returns NOT NULL columns without a default that have no generator setting.
+	 * They are only valid if columnMappingExpression or a custom insertSql supplies
+	 * them.
+	 */
+	public List<String> getUnconfiguredRequiredColumns(Table table) {
+		return table.getColumns().stream()
+				.filter(c -> c.isNotNull() && !c.isIdentity() && CommonUtils.isBlank(c.getDefaultValue())
+						&& CommonUtils.isBlank(c.getFormula()) && !columns.containsKey(c.getName()))
+				.map(Column::getName).collect(Collectors.toList());
+	}
+
 	private IllegalArgumentException invalid(String message) {
 		return new IllegalArgumentException(
 				"Generator table=" + schemaName + "." + name + ", file=" + file + ": " + message);
@@ -270,16 +330,16 @@ public class TableGeneratorConfig {
 	/** Reset generation state, evaluate initial values and validate bounds. */
 	public synchronized void calculateInitialObjectValues() {
 		previousValues = CommonUtils.map();
+		sqlStartValueKeys.clear();
+		firstValues.clear();
 		startValues.clear();
 		minValues.clear();
 		maxValues.clear();
 		selectedRows.clear();
 		generateCount = 0;
-		int i = 1;
 		for (Map.Entry<String, ColumnGeneratorConfig> entry : columns.entrySet()) {
 			final ColumnGeneratorConfig colConfig = entry.getValue();
 			final String expression = colConfig.getMinValue();
-			i++;
 			if (!CommonUtils.isEmpty(expression)) {
 				try {
 					Object value = eval(expression, Collections.emptyMap());
@@ -288,8 +348,8 @@ public class TableGeneratorConfig {
 					minValues.put(colConfig.getName(), value);
 					startValues.put(colConfig.getName(), value);
 				} catch (RuntimeException e) {
-					throw new ExpressionExecutionException(
-							"Column Min Value expression is invalid. column=[F" + i + "]", e);
+					throw new ExpressionExecutionException("Generator table=" + schemaName + "." + name + ", column="
+							+ colConfig.getName() + ", phase=minValue, expression=[" + expression + "]", e);
 				}
 			}
 		}
@@ -297,19 +357,17 @@ public class TableGeneratorConfig {
 		startValues.remove(ParameterDefinition.COUNTSQL_KEY_PARANETER_NAME);
 		final Map<String, Object> map = CommonUtils.map();
 		map.put(MIN_KEY, minValues);
-		i = 1;
 		for (Map.Entry<String, ColumnGeneratorConfig> entry : columns.entrySet()) {
 			final ColumnGeneratorConfig colConfig = entry.getValue();
 			String expression = colConfig.getMaxValue();
-			i++;
 			if (!CommonUtils.isEmpty(expression)) {
 				try {
 					Object value = eval(expression, map);
 					colConfig.setMaxValueObject(value);
 					maxValues.put(colConfig.getName(), value);
 				} catch (RuntimeException e) {
-					throw new ExpressionExecutionException(
-							"Column Max Value expression is invalid. column=[G" + i + "]", e);
+					throw new ExpressionExecutionException("Generator table=" + schemaName + "." + name + ", column="
+							+ colConfig.getName() + ", phase=maxValue, expression=[" + expression + "]", e);
 				}
 			}
 		}
@@ -330,9 +388,8 @@ public class TableGeneratorConfig {
 	@SuppressWarnings("unchecked")
 	protected <S> S eval(String expression, Object arg) {
 		if (arg instanceof Map<?, ?> values) {
-			Map<Object, Object> context = new LinkedHashMap<>(expressionContext());
-			context.putAll(values);
-			return (S) evaluator.eval(expression, context);
+			// Avoid copying the whole row for every expression.
+			return (S) evaluator.eval(expression, new ExpressionContextMap(values, expressionContext()));
 		}
 		return (S) evaluator.eval(expression, arg);
 	}
@@ -344,24 +401,24 @@ public class TableGeneratorConfig {
 	}
 
 	public void setSqlStartValue(final Map<String, Object> map) {
-		startValues.putAll(this.getPreviousValues());
+		sqlStartValueKeys.clear();
+		// Carry over only column values generated for the previous start row so that
+		// sequences continue across start rows. Context keys such as _previous are not
+		// copied to avoid self-referencing maps.
+		for (final String key : columns.keySet()) {
+			if (previousValues.containsKey(key)) {
+				startValues.put(key, previousValues.get(key));
+			}
+		}
 		for (Map.Entry<String, Object> entry : map.entrySet()) {
 			if (entry.getValue() != null) {
 				startValues.put(entry.getKey(), entry.getValue());// DBからSELECTした初期値を入れる
-			}
-		}
-		for (Map.Entry<String, ColumnGeneratorConfig> entry : columns.entrySet()) {
-			final ColumnGeneratorConfig colGen = entry.getValue();
-			if (CommonUtils.isEmpty(colGen.getLookupGroup()) && colGen.isPrimaryKeyAndForeignKeyColumn()) {
-				final Object obj = map.get(entry.getKey());
-				if (obj != null) {
-					startValues.put(entry.getKey(), obj);// カラムから生成した初期値を入れる
-				}
+				sqlStartValueKeys.add(entry.getKey());
 			}
 		}
 		for (final Map.Entry<String, ColumnGeneratorConfig> entry : columns.entrySet()) {
 			final String key = entry.getKey();
-			final ColumnGeneratorConfig colConfig = columns.get(key);
+			final ColumnGeneratorConfig colConfig = entry.getValue();
 			final Object obj = map.get(key);
 			if (obj == null) {
 				continue;
@@ -370,21 +427,14 @@ public class TableGeneratorConfig {
 				// PKもしくはIDENTITYの場合はインクリメントを継続する
 				continue;
 			}
-			if (colConfig.getMinValueObject() == null) {
-				if (colConfig.getMaxValueObject() == null) {
-					continue;
-				} else {
-					final Object converted = Converters.getDefault().convertObject(obj,
-							colConfig.getMaxValueObject().getClass());
-					colConfig.setStartValueObject(converted);
-					startValues.put(key, converted);
-				}
-			} else {
-				final Object converted = Converters.getDefault().convertObject(obj,
-						colConfig.getMinValueObject().getClass());
-				colConfig.setStartValueObject(converted);
-				startValues.put(key, converted);
+			final Object typeSample = colConfig.getMinValueObject() != null ? colConfig.getMinValueObject()
+					: colConfig.getMaxValueObject();
+			if (typeSample == null) {
+				continue;
 			}
+			final Object converted = Converters.getDefault().convertObject(obj, typeSample.getClass());
+			colConfig.setStartValueObject(converted);
+			startValues.put(key, converted);
 		}
 		generateCount = 0;
 	}
@@ -409,22 +459,37 @@ public class TableGeneratorConfig {
 		map.put(MAX_KEY, maxValues);
 		if (generateCount == 0) {
 			map.put(PREVIOUS_KEY, startValues);
+			final boolean firstOverall = previousValues.isEmpty();
 			for (final Map.Entry<String, ColumnGeneratorConfig> entry : columns.entrySet()) {
 				final ColumnGeneratorConfig colConfig = entry.getValue();
-				Object obj = startValues.get(colConfig.getName());
-				if (obj == null || colConfig.getQueryGeneratorConfig() != null
-						|| colConfig.getFileGeneratorConfig() != null) {
-					ResultHolder resultHolder = generateInternal(0, colConfig, map);
+				final Object obj = startValues.get(colConfig.getName());
+				final boolean fromSql = sqlStartValueKeys.contains(colConfig.getName());
+				final boolean useStartValueAsIs = obj != null && colConfig.getQueryGeneratorConfig() == null
+						&& colConfig.getFileGeneratorConfig() == null && CommonUtils.isEmpty(colConfig.getValues())
+						&& (CommonUtils.isEmpty(colConfig.getNextValue()) || (firstOverall && !fromSql)
+						// Parent key values selected for a primary-key foreign key are the values
+						// themselves, not previous values.
+								|| (fromSql && colConfig.isPrimaryKeyAndForeignKeyColumn()));
+				if (useStartValueAsIs) {
+					// The initial minValue is the first value. Values selected by startValueSql
+					// or carried over from the previous start row are previous values.
+					map.put(colConfig.getName(), obj);
+				} else {
+					ResultHolder resultHolder = generateInternal(index, colConfig, map);
 					if (resultHolder.isPresent()) {
 						map.put(colConfig.getName(), resultHolder.get());
 					}
-				} else {
-					map.put(colConfig.getName(), obj);
 				}
 			}
 		} else {
 			map.put(PREVIOUS_KEY, previousValues);
 			generateInternal(index, map);
+		}
+		for (final String key : columns.keySet()) {
+			final Object value = map.get(key);
+			if (value != null) {
+				firstValues.putIfAbsent(key, value);
+			}
 		}
 		previousValues = map;
 		final Map<String, Object> copy = CommonUtils.linkedMap(map);
@@ -522,15 +587,33 @@ public class TableGeneratorConfig {
 					+ ", generationIndex=" + map.get(INDEX_KEY) + ", expression=[" + expression + "]", e);
 		}
 		if (colConfig.getMaxValueObject() != null) {
+			// maxValue is exclusive: with minValue 1/1 and maxValue 3/1, the last date is
+			// 2/28 or 2/29. A value that reaches maxValue wraps around.
 			int comp = compare(colConfig.getMaxValueObject(), value);
 			if (comp > 0) {
 				return ResultHolder.Of(value);
-			} else {
-				return ResultHolder.Of(colConfig.getMinValueObject());
 			}
+			return ResultHolder.Of(wrapValue(colConfig));
 		} else {
 			return ResultHolder.Of(value);
 		}
+	}
+
+	/**
+	 * The value used after reaching maxValue: minValue, or the first value
+	 * generated for the column in this run when minValue is not set.
+	 */
+	private Object wrapValue(final ColumnGeneratorConfig colConfig) {
+		if (colConfig.getMinValueObject() != null) {
+			return colConfig.getMinValueObject();
+		}
+		final Object first = firstValues.get(colConfig.getName());
+		if (first == null && colConfig.getColumn() != null && colConfig.getColumn().isNotNull()) {
+			throw invalid("Column " + colConfig.getName()
+					+ ": the value reached maxValue but there is no minValue or earlier value to wrap around to."
+					+ " Set minValue.");
+		}
+		return first;
 	}
 
 	private void convertFormat(final Map<String, Object> map) {
@@ -546,11 +629,11 @@ public class TableGeneratorConfig {
 		if (CommonUtils.isEmpty(colConfig.getFormatExpression())) {
 			return Optional.empty();
 		}
-		final Map<String, Object> copy = CommonUtils.map(map);
-		copy.put(VALUE, map.get(colConfig.getName()));
+		final Map<Object, Object> context = new ExpressionContextMap(map, null);
+		context.put(VALUE, map.get(colConfig.getName()));
 		final Object formatted;
 		try {
-			formatted = this.getEvaluator().eval(colConfig.getFormatExpression(), copy);
+			formatted = this.getEvaluator().eval(colConfig.getFormatExpression(), context);
 		} catch (RuntimeException e) {
 			throw new ExpressionExecutionException("Generator table=" + schemaName + "." + name + ", column="
 					+ colConfig.getName() + ", phase=formatExpression, rowNumberArgument=" + map.get(ROW_NO_KEY)
@@ -645,6 +728,7 @@ public class TableGeneratorConfig {
 		Map<String, Object> map = CommonUtils.map();
 		map.put("schemaName", this.getSchemaName());
 		map.put("tableName", this.getName());
+		map.put("_baseTime", baseTime);
 		if (CommonUtils.isBlank(getDataSourceExpression())) {
 			return 0;
 		}
@@ -664,7 +748,7 @@ public class TableGeneratorConfig {
 			while (iterator.hasNext()) {
 				Object obj = iterator.next();
 				if (count == 0 && !CommonUtils.isBlank(getColumnMappingExpression())) {
-					Object ret = getEvaluator().eval(getColumnMappingExpression(), obj);
+					Object ret = eval(getColumnMappingExpression(), obj);
 					if (ret != null) {
 						checkTypeCheck("Table.columnMappingExpression", getColumnMappingExpression(), ret, Map.class);
 					}
@@ -699,6 +783,7 @@ public class TableGeneratorConfig {
 		Map<String, Object> map = CommonUtils.map();
 		map.put("schemaName", this.getSchemaName());
 		map.put("tableName", this.getName());
+		map.put("_baseTime", baseTime);
 		final Object tmp = this.getEvaluator().eval(this.getDataSourceExpression(), map);
 		checkTypeCheck("Table.dataSourceExpression", this.getDataSourceExpression(), tmp, Iterable.class);
 		final Iterable<Map<String, Object>> iterable = CommonUtils.cast(tmp);
@@ -713,7 +798,8 @@ public class TableGeneratorConfig {
 			return null;
 		}
 		try {
-			return this.getEvaluator().eval(this.getColumnMappingExpression(), map);
+			// eval adds _baseTime without changing the input row.
+			return eval(this.getColumnMappingExpression(), map);
 		} catch (RuntimeException e) {
 			throw new ExpressionExecutionException("Generator table=" + schemaName + "." + name
 					+ ", phase=columnMappingExpression, expression=[" + getColumnMappingExpression() + "]", e);

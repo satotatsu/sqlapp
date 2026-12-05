@@ -72,7 +72,12 @@ class DatabricksPhysicalLayoutTest {
 	void automaticAlterDoesNotIgnorePhysicalChanges() {
 		Table table = table();
 		Table changed = table.clone().setClustering(Clustering.byColumns("Id"));
+		var operations = DialectHolder.databricks13_3.createSqlFactoryRegistry().createSql(table.diff(changed),
+				SqlType.ALTER);
+		assertEquals(1, operations.size());
+		assertTrue(operations.getFirst().getSqlText().contains("CLUSTER BY (`Id`)"));
+		Table distributed = table.clone().setDistribution(Distribution.hash("Id"));
 		assertThrows(UnsupportedOperationException.class, () -> DialectHolder.databricks13_3.createSqlFactoryRegistry()
-				.createSql(table.diff(changed), SqlType.ALTER));
+				.createSql(table.diff(distributed), SqlType.ALTER));
 	}
 }

@@ -275,6 +275,20 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	}
 
 	/**
+	 * @return the handler that releases a connection and closes the DataSource
+	 */
+	protected ReleaseConnectionHandler getReleaseConnectionAndCloseDataSourceHandler() {
+		return releaseConnectionAndCloseDataSourceHandler;
+	}
+
+	/**
+	 * @return the handler that releases a connection
+	 */
+	protected ReleaseConnectionHandler getReleaseConnectionHandler() {
+		return releaseConnectionHandler;
+	}
+
+	/**
 	 * @param releaseConnectionHandler the releaseConnectionHandler to set
 	 */
 	public void setReleaseConnectionHandler(ReleaseConnectionHandler releaseConnectionHandler) {

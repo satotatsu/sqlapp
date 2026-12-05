@@ -26,6 +26,12 @@ public final class DatabricksDecimalHandler extends DefaultJdbcTypeHandler {
 		if (value == null)
 			return null;
 		BigDecimal d = value instanceof BigDecimal b ? b : new BigDecimal(value.toString());
+		// Reject exponent amplification before setScale can construct a huge power of
+		// ten.
+		if (d.signum() != 0 && (long) d.precision() - d.scale() > precision - scale)
+			throw new IllegalArgumentException("Decimal precision exceeds the Databricks column: " + c.getName());
+		if (d.scale() > scale && d.stripTrailingZeros().scale() > scale)
+			throw new IllegalArgumentException("Explicit decimal rounding is required for " + c.getName());
 		try {
 			d = d.setScale(scale, RoundingMode.UNNECESSARY);
 		} catch (ArithmeticException e) {

@@ -400,7 +400,7 @@ public class Converters implements Serializable {
 						, DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00'
 						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d'T'H:m:s.SSSzzz",
 						"uuuu-M-d'T'H:m:sXXXX", "uuuu-M-d'T'H:m:szzz", "uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s",
-						"uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSS zzz",
+						"uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX", "uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX", "uuuu-M-d H:m:s.SSS zzz",
 						"uuuu-M-d H:m:s.nnnnnnnnn", "uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s VV", "uuuu-M-d H:m:s zzz",
 						"uuuu-M-d H:m:s XXXX", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
 				.setFormat(Formats.ZONED_DATE_TIME);
@@ -456,7 +456,7 @@ public class Converters implements Serializable {
 		put(java.time.OffsetDateTime.class,
 				OffsetDateTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
 						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d'T'H:m:sXXXX",
-						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS XXXX",
+						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX", "uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX",
 						"uuuu-M-d H:m:s.SSS zzz", "uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s VV", "uuuu-M-d H:m:s zzz",
 						"uuuu-M-d H:m:s XXXX", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
 						.setFormat(Formats.OFFSET_DATE_TIME));
@@ -465,7 +465,7 @@ public class Converters implements Serializable {
 		// Instant
 		put(java.time.Instant.class,
 				InstantConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
-						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS XXXX",
+						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX", "uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX",
 						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS",
 						"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d").setFormat(Formats.DATE_TIME));
 		puts(new InstantArrayConverter(this.getConverter(java.time.Instant.class)), java.time.Instant[].class);
@@ -494,7 +494,7 @@ public class Converters implements Serializable {
 		put(java.time.OffsetTime.class,
 				OffsetTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
 						, DateTimeFormatter.ISO_OFFSET_TIME // 10:15:30+01:00
-						, "H:m:s.SSS xxxx", "H:m:s.SSS", "H:m:s xxxx", "H:m:s", "H:m").setFormat(Formats.OFFSET_TIME));
+						, "H:m:s.SSS xxxx", "H:m:s.SSSXXXXX", "H:m:s.SSSX", "H:m:sXXXXX", "H:m:sX", "H:m:s.SSS", "H:m:s xxxx", "H:m:s", "H:m").setFormat(Formats.OFFSET_TIME));
 		puts(new OffsetTimeArrayConverter(this.getConverter(java.time.OffsetTime.class)), java.time.OffsetTime[].class);
 		// YearMonth
 		put(java.time.YearMonth.class,

@@ -69,7 +69,8 @@ final class DatabricksNestedTime {
 
 	private static String prepare(String text, TypeStructure type, boolean reading, DatabricksVariantLimits limits) {
 		try {
-			Object value = normalize(JSON.readValue(text, Object.class), type, reading, limits);
+			Object value = normalize(JSON.readValue(text, Object.class), type, reading, limits,
+					new IdentityHashMap<>());
 			// Validation alone must preserve ordinary canonical JSON formatting.
 			return temporal(type) ? JSON.writeValueAsString(value) : text;
 		} catch (tools.jackson.core.JacksonException ex) {
@@ -78,15 +79,30 @@ final class DatabricksNestedTime {
 		}
 	}
 
-	private static Object normalize(Object value, TypeStructure type, boolean reading, DatabricksVariantLimits limits) {
-		if (value == null || !requiresValidation(type))
+	private record Validation(boolean required, Column decimal) {
+	}
+
+	private static Validation validation(TypeStructure type, Map<TypeStructure, Validation> cache) {
+		return cache.computeIfAbsent(type,
+				key -> new Validation(requiresValidation(key),
+						key.kind() == TypeStructure.Kind.SCALAR && DatabricksTypes.containsDecimal(key)
+								? decimalColumn(key)
+								: null));
+	}
+
+	private static Object normalize(Object value, TypeStructure type, boolean reading, DatabricksVariantLimits limits,
+			Map<TypeStructure, Validation> cache) {
+		if (value == null)
+			return null;
+		Validation prepared = validation(type, cache);
+		if (!prepared.required())
 			return value;
 		return switch (type.kind()) {
 		case SCALAR -> {
-			if (DatabricksTypes.containsDecimal(type)) {
+			if (prepared.decimal() != null) {
 				if (!(value instanceof Number))
 					throw new IllegalArgumentException("JSON DECIMAL values must be numbers");
-				yield DatabricksDecimalHandler.exact(value, decimalColumn(type));
+				yield DatabricksDecimalHandler.exact(value, prepared.decimal());
 			}
 			if (DatabricksTypes.containsVariant(type)) {
 				if (!(value instanceof Map<?, ?>) && !(reading && value instanceof String))
@@ -134,9 +150,11 @@ final class DatabricksNestedTime {
 		case LIST -> {
 			if (!(value instanceof List<?> list))
 				throw new IllegalArgumentException("Expected a JSON array for typed elements");
+			if (!validation(type.elementType(), cache).required())
+				yield list;
 			List<Object> result = new ArrayList<>(list.size());
 			for (Object item : list)
-				result.add(normalize(item, type.elementType(), reading, limits));
+				result.add(normalize(item, type.elementType(), reading, limits, cache));
 			yield result;
 		}
 		case STRUCT -> {
@@ -151,7 +169,7 @@ final class DatabricksNestedTime {
 							"Unknown JSON STRUCT field '" + name + "'; field names are case-sensitive");
 			for (var field : type.fields())
 				if (result.containsKey(field.name()))
-					result.put(field.name(), normalize(result.get(field.name()), field.type(), reading, limits));
+					result.put(field.name(), normalize(result.get(field.name()), field.type(), reading, limits, cache));
 			yield result;
 		}
 		case MAP -> {
@@ -162,11 +180,11 @@ final class DatabricksNestedTime {
 				String key = integralKey(type.keyType()) ? integralKeyText(entry.getKey(), type.keyType())
 						: DatabricksTypes.containsTime(type.keyType())
 								|| DatabricksTypes.containsInterval(type.keyType())
-										? (String) normalize(entry.getKey(), type.keyType(), reading, limits)
+										? (String) normalize(entry.getKey(), type.keyType(), reading, limits, cache)
 										: (String) entry.getKey();
 				if (result.containsKey(key))
 					throw new IllegalArgumentException("Duplicate map key after normalization: " + key);
-				result.put(key, normalize(entry.getValue(), type.valueType(), reading, limits));
+				result.put(key, normalize(entry.getValue(), type.valueType(), reading, limits, cache));
 			}
 			yield result;
 		}

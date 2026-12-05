@@ -19,6 +19,7 @@ public final class DatabricksDeployment {
 	 * Keeps a resolved Databricks profile, or uses the conservative target profile.
 	 */
 	public static Schema prepare(Schema source, String catalog, String schema) {
+		Objects.requireNonNull(source, "source");
 		return prepare(source, source.getDialect() instanceof Databricks d ? d : DialectHolder.defaultDialect, catalog,
 				schema, Map.of());
 	}
@@ -62,6 +63,11 @@ public final class DatabricksDeployment {
 			rewrite(table, original, source.getDialect() instanceof Databricks, rewriter);
 			if (table.getStorageLocation() != null)
 				table.setStorageLocation(rewriter.location(table.getStorageLocation()));
+			if (!(source.getDialect() instanceof Databricks)
+					&& (!table.getConstraints().getCheckConstraints().isEmpty() || table.getColumns().stream().anyMatch(
+							c -> c.getDefaultValue() != null || c.getFormula() != null || c.getCheck() != null)))
+				throw new UnsupportedOperationException(
+						"Foreign SQL expressions require explicit Databricks translation: " + original);
 			for (Column column : table.getColumns()) {
 				if (column.getDefaultValue() != null)
 					column.setDefaultValue(rewriter.expression(column.getDefaultValue()));
