@@ -63,6 +63,39 @@ class Postgres110TableReaderPartitionBoundTest {
 				table.getSpecifics().get(Postgres100TableReader.PARTITION_BOUND_SPECIFIC));
 	}
 
+	@Test
+	void readsMultiColumnPartitionKey() throws Exception {
+		Table table = new TestReader().read(new ExResultSet(rowSet(new String[][] { { "table_name", "events" },
+				{ "schema_name", "public" }, { "remarks", "" }, { "table_id", "100" }, { "partition_strategy", "RANGE" },
+				{ "partition_strategy_column", "RANGE (tenant_id, \"Created At\", (lower(code)))" } })));
+
+		assertEquals(3, table.getPartitioning().getPartitioningColumns().size());
+		assertEquals("tenant_id", table.getPartitioning().getPartitioningColumns().get(0).getName());
+		assertEquals("Created At", table.getPartitioning().getPartitioningColumns().get(1).getName());
+		assertEquals("(lower(code))", table.getPartitioning().getPartitioningColumns().get(2).getName());
+	}
+
+	private static CachedRowSet rowSet(String[][] values) throws SQLException {
+		RowSetMetaDataImpl metadata = new RowSetMetaDataImpl();
+		metadata.setColumnCount(values.length);
+		for (int i = 0; i < values.length; i++) {
+			metadata.setColumnName(i + 1, values[i][0]);
+			metadata.setColumnLabel(i + 1, values[i][0]);
+			metadata.setColumnType(i + 1, Types.VARCHAR);
+		}
+		CachedRowSet rowSet = RowSetProvider.newFactory().createCachedRowSet();
+		rowSet.setMetaData(metadata);
+		rowSet.moveToInsertRow();
+		for (String[] value : values) {
+			rowSet.updateString(value[0], value[1]);
+		}
+		rowSet.insertRow();
+		rowSet.moveToCurrentRow();
+		rowSet.beforeFirst();
+		rowSet.next();
+		return rowSet;
+	}
+
 	private static void assertParent(Table table) {
 		assertNotNull(table.getPartitionParent());
 		assertEquals("events", table.getPartitionParent().getTableName());

@@ -406,4 +406,179 @@ public final class MigrationModelReferences {
 		final String text = value.replaceAll("\\s+", " ");
 		return text.length() > 60 ? text.substring(0, 60) + "..." : text;
 	}
+	/**
+	 * Relations that the SQL reads directly, without a reference: the names after
+	 * {@code FROM} and {@code JOIN}, and after commas of a {@code FROM} list. CTE
+	 * names, table functions, subqueries and references are not returned. This is
+	 * a lexical approximation for warnings, not a SQL parser.
+	 *
+	 * @return unquoted name parts of each relation, in order of appearance
+	 */
+	public static List<List<String>> directRelations(final String sql) {
+		final List<Token> tokens = tokens(sql);
+		final java.util.Set<String> cteNames = new java.util.HashSet<>();
+		for (int i = 0; i < tokens.size(); i++) {
+			if (!tokens.get(i).isName()) {
+				continue;
+			}
+			int next = i + 1;
+			if (next < tokens.size() && tokens.get(next).is('(')) {
+				next = closing(tokens, next) + 1;
+			}
+			if (next < tokens.size() && tokens.get(next).isWord("AS")) {
+				int body = next + 1;
+				while (body < tokens.size() && (tokens.get(body).isWord("NOT") || tokens.get(body).isWord("MATERIALIZED"))) {
+					body++;
+				}
+				if (body < tokens.size() && tokens.get(body).is('(') && body + 1 < tokens.size()
+						&& tokens.get(body + 1).startsQuery()) {
+					cteNames.add(tokens.get(i).text().toLowerCase(Locale.ROOT));
+				}
+			}
+		}
+		final List<List<String>> relations = new ArrayList<>();
+		// For each open parenthesis: whether it holds a query, and whether its FROM
+		// list is open; the root is a query.
+		final java.util.ArrayDeque<boolean[]> frames = new java.util.ArrayDeque<>();
+		frames.push(new boolean[] { true, false });
+		boolean expectRelation = false;
+		for (int i = 0; i < tokens.size(); i++) {
+			final Token token = tokens.get(i);
+			if (token.is('(')) {
+				frames.push(new boolean[] { i + 1 < tokens.size() && tokens.get(i + 1).startsQuery(), false });
+				expectRelation = false;
+				continue;
+			}
+			if (token.is(')')) {
+				if (frames.size() > 1) {
+					frames.pop();
+				}
+				expectRelation = false;
+				continue;
+			}
+			if (token.is(',')) {
+				expectRelation = frames.peek()[1];
+				continue;
+			}
+			if (token.isWord("FROM") || token.isWord("JOIN")) {
+				if (frames.peek()[0]) {
+					expectRelation = true;
+					frames.peek()[1] = true;
+				}
+				continue;
+			}
+			if (token.isWord("LATERAL") || token.isWord("ONLY")) {
+				continue;
+			}
+			if (token.kind() == TokenKind.WORD && CLAUSE_ENDS.contains(token.text().toUpperCase(Locale.ROOT))) {
+				frames.peek()[1] = false;
+				expectRelation = false;
+				continue;
+			}
+			if (expectRelation && token.isName()) {
+				final List<String> parts = new ArrayList<>();
+				parts.add(token.text());
+				int j = i + 1;
+				while (j + 1 < tokens.size() && tokens.get(j).is('.') && tokens.get(j + 1).isName()) {
+					parts.add(tokens.get(j + 1).text());
+					j += 2;
+				}
+				final boolean function = j < tokens.size() && tokens.get(j).is('(');
+				if (!function && !(parts.size() == 1 && cteNames.contains(parts.getFirst().toLowerCase(Locale.ROOT)))) {
+					relations.add(List.copyOf(parts));
+				}
+				i = j - 1;
+			}
+			expectRelation = false;
+		}
+		return relations;
+	}
+
+	private static final java.util.Set<String> CLAUSE_ENDS = java.util.Set.of("WHERE", "GROUP", "ORDER", "HAVING",
+			"LIMIT", "OFFSET", "UNION", "EXCEPT", "INTERSECT", "QUALIFY", "WINDOW", "SELECT", "ON", "USING", "RETURNING",
+			"FETCH", "SET", "VALUES");
+
+	private enum TokenKind {
+		WORD, QUOTED, PUNCTUATION, OPAQUE
+	}
+
+	private record Token(TokenKind kind, String text) {
+		boolean is(final char c) {
+			return kind == TokenKind.PUNCTUATION && text.length() == 1 && text.charAt(0) == c;
+		}
+
+		boolean isWord(final String word) {
+			return kind == TokenKind.WORD && text.equalsIgnoreCase(word);
+		}
+
+		boolean isName() {
+			return kind == TokenKind.QUOTED || kind == TokenKind.WORD && !RESERVED.contains(text.toUpperCase(Locale.ROOT));
+		}
+
+		boolean startsQuery() {
+			return isWord("SELECT") || isWord("WITH") || isWord("VALUES") || isWord("FROM") || isWord("TABLE")
+					|| is('(');
+		}
+	}
+
+	private static final java.util.Set<String> RESERVED = java.util.Set.of("SELECT", "FROM", "JOIN", "WHERE", "GROUP",
+			"ORDER", "HAVING", "LIMIT", "UNION", "EXCEPT", "INTERSECT", "WITH", "AS", "ON", "USING", "LATERAL",
+			"VALUES", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "NATURAL", "AND", "OR", "NOT");
+
+	private static int closing(final List<Token> tokens, final int open) {
+		int depth = 0;
+		for (int i = open; i < tokens.size(); i++) {
+			if (tokens.get(i).is('(')) {
+				depth++;
+			} else if (tokens.get(i).is(')') && --depth == 0) {
+				return i;
+			}
+		}
+		return tokens.size() - 1;
+	}
+
+	/** Tokens of SQL code; comments and literals are dropped, references are opaque. */
+	private static List<Token> tokens(final String sql) {
+		final List<Match> matches = scan(sql);
+		final List<Token> tokens = new ArrayList<>();
+		int match = 0;
+		int i = 0;
+		while (i < sql.length()) {
+			if (match < matches.size() && matches.get(match).start() == i) {
+				tokens.add(new Token(TokenKind.OPAQUE, sql.substring(i, matches.get(match).end())));
+				i = matches.get(match++).end();
+				continue;
+			}
+			final char c = sql.charAt(i);
+			if (c == '"') {
+				final int end = skip(sql, i);
+				tokens.add(new Token(TokenKind.QUOTED,
+						sql.substring(i + 1, Math.max(i + 1, end - 1)).replace("\"\"", "\"")));
+				i = end;
+				continue;
+			}
+			final int skipped = skip(sql, i);
+			if (skipped > i) {
+				if (c == '\'' || c == '$') {
+					tokens.add(new Token(TokenKind.OPAQUE, "''"));
+				}
+				i = skipped;
+				continue;
+			}
+			if (Character.isWhitespace(c)) {
+				i++;
+			} else if (isIdentifierPart(c)) {
+				int j = i;
+				while (j < sql.length() && isIdentifierPart(sql.charAt(j))) {
+					j++;
+				}
+				tokens.add(new Token(TokenKind.WORD, sql.substring(i, j)));
+				i = j;
+			} else {
+				tokens.add(new Token(TokenKind.PUNCTUATION, String.valueOf(c)));
+				i++;
+			}
+		}
+		return tokens;
+	}
 }

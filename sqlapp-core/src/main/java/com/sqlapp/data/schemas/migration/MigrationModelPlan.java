@@ -117,6 +117,48 @@ public final class MigrationModelPlan {
 	}
 
 	/**
+	 * Warnings for relations that model SQL reads by name without a reference:
+	 * another model, its own table, or the table of a declared source. Such a
+	 * read is not a dependency, so the build order and the lineage miss it. The
+	 * check is lexical (names after {@code FROM}, {@code JOIN} and commas of a
+	 * {@code FROM} list), so it can miss reads and never fails the plan.
+	 */
+	public List<String> warnings() {
+		final Map<String, MigrationModel> models = modelsByKey();
+		final List<String> warnings = new ArrayList<>();
+		for (final MigrationModel model : this.models) {
+			final java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+			for (final List<String> relation : MigrationModelReferences.directRelations(model.sql())) {
+				final String text = String.join(".", relation);
+				if (!seen.add(text.toLowerCase(java.util.Locale.ROOT))) {
+					continue;
+				}
+				final String table = relation.getLast();
+				final String schema = relation.size() > 1 ? relation.get(relation.size() - 2) : null;
+				final MigrationModel target = models.get(key(table));
+				if (target != null && (schema == null || target.schemaName() == null
+						|| schema.equalsIgnoreCase(target.schemaName()))) {
+					warnings.add("Model " + model.name() + " reads " + (target == model ? "its own table" : "model " + target.name())
+							+ " as " + text + " without a reference, so " + (target == model ? "the read is not checked"
+									: "it is not a dependency and may be built later")
+							+ ". Write /*$ref*/" + text + ".");
+					continue;
+				}
+				for (final MigrationModelSource source : sources.values()) {
+					if (source.tableName() != null && source.tableName().equalsIgnoreCase(table)
+							&& (schema == null || schema.equalsIgnoreCase(source.schemaName()))) {
+						warnings.add("Model " + model.name() + " reads the table of source " + source.name() + " as "
+								+ text + " without a reference, so the lineage misses it. Write /*$source*/" + text
+								+ ".");
+						break;
+					}
+				}
+			}
+		}
+		return List.copyOf(warnings);
+	}
+
+	/**
 	 * Name of the model or source a reference reads. Short references take the
 	 * model name from the last placeholder part, or match a source by its name or
 	 * its declared table; a schema in the placeholder must match the model schema.

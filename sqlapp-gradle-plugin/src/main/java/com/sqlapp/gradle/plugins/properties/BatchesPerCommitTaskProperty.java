@@ -24,13 +24,13 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Optional;
 
 /**
- * QueryCommitInterval用のExtension
+ * BatchesPerCommit用のExtension
  */
-public interface QueryCommitIntervalTaskProperty {
+public interface BatchesPerCommitTaskProperty {
 	/**
-	 * QueryCommitInterval
+	 * コミットするまでのJDBCバッチ実行回数。コミットあたりの行数は dmlBatchSize × batchesPerCommit。
 	 */
 	@Input
 	@Optional
-	abstract Property<Long> getQueryCommitInterval();
+	abstract Property<Long> getBatchesPerCommit();
 }

@@ -62,12 +62,19 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	private File targetMappingFile;
 
 	private List<MigrationTransformationTestResult> unitTestResults = List.of();
+	/**
+	 * Relations that model SQL reads by name without {@code /*$ref*&#47;} or
+	 * {@code /*$source*&#47;}; see
+	 * {@link com.sqlapp.data.schemas.migration.MigrationModelPlan#warnings()}.
+	 */
+	private List<String> warnings = List.of();
 	private MigrationModelRunner.Result result;
 	private MigrationModelDataTests.Results dataTestResults;
 
 	@Override
 	protected void doRun() {
 		unitTestResults = List.of();
+		warnings = List.of();
 		result = null;
 		dataTestResults = null;
 		if (getDataSource() == null) {
@@ -78,6 +85,10 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		}
 		final var resolved = new MigrationModelConfigurationResolver().resolve(configurationFile);
 		final var plan = resolved.plan();
+		warnings = plan.warnings();
+		for (final String warning : warnings) {
+			info("WARNING: ", warning);
+		}
 		final List<MigrationModel> selected;
 		if (modifiedOnly && !testOnly) {
 			if (stateFile == null || !stateFile.isFile()) {

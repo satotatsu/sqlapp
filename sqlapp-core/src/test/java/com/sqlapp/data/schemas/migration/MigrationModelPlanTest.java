@@ -182,4 +182,20 @@ class MigrationModelPlanTest {
 				plan.apply("C:/work/project").lineageFingerprint("report"));
 		assertEquals(plan.apply("/home/a/project").nodeManifest(), plan.apply("/ci/checkout").nodeManifest());
 	}
+
+	@Test
+	void warnsAboutRelationsReadWithoutReferences() {
+		final var plan = MigrationModelPlan.of(List.of(
+				model("stg_order", "SELECT * FROM /*$source*/raw_customer"),
+				model("report", "SELECT * FROM stg_order o JOIN main.customer c USING (id) JOIN /*$ref*/stg_order x USING (id)"),
+				model("clean", "SELECT * FROM /*$ref*/stg_order")),
+				List.of(RAW));
+
+		assertEquals(List.of(
+				"Model report reads model stg_order as stg_order without a reference, so it is not a dependency"
+						+ " and may be built later. Write /*$ref*/stg_order.",
+				"Model report reads the table of source raw_customer as main.customer without a reference, so the"
+						+ " lineage misses it. Write /*$source*/main.customer."),
+				plan.warnings());
+	}
 }

@@ -17,6 +17,8 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 
 	/** External secret values use the same object-id keys as CREATE. */
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference, Map<String, String> externalValues) {
+		var partitionWarnings = PostgresPartitionChanges.check(difference,
+				PostgresPartitionChanges.find((Schema) difference.getOriginal(), (Schema) difference.getTarget()));
 		var plan = new PostgresSchemaObjectDiff((Schema) difference.getOriginal(), (Schema) difference.getTarget(),
 				externalValues, getDialect());
 		var original = ((Schema) difference.getOriginal()).clone();
@@ -25,7 +27,12 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		target.setDialect(getDialect());
 		stripExtensionMembers(original);
 		stripExtensionMembers(target);
-		return compose(plan, super.createDiffSql(original.diff(target)));
+		if (!partitionWarnings.isEmpty()) {
+			PostgresPartitionChanges.keepOriginal(original, target);
+		}
+		var result = compose(plan, super.createDiffSql(original.diff(target)));
+		result.addAll(0, partitionWarnings);
+		return result;
 	}
 
 	static void stripExtensionMembers(Schema schema) {

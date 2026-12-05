@@ -39,6 +39,12 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	/** Whether next sequence/identity values are compared. */
 	private boolean compareSequenceValues = false;
 
+	/**
+	 * Whether partition changes that SQL cannot be generated for are left out with
+	 * a warning instead of stopping the SQL generation.
+	 */
+	private boolean skipPartitionChanges = false;
+
 	public DefaultSchemaEqualsHandler() {
 		super(SchemaProperties.CREATED_AT.getLabel(), SchemaProperties.LAST_ALTERED_AT.getLabel(),
 				SchemaProperties.STATISTICS.getLabel(), SchemaProperties.DISPLAY_NAME.getLabel(),
@@ -64,6 +70,42 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	public DefaultSchemaEqualsHandler setCompareSequenceValues(final boolean compareSequenceValues) {
 		this.compareSequenceValues = compareSequenceValues;
 		return this;
+	}
+
+	/**
+	 * @return true when partition changes that SQL cannot be generated for, such
+	 *         as a changed partition bound, are left out with a warning. Defaults
+	 *         to false: the SQL generation stops with an
+	 *         {@link IllegalArgumentException} that lists the changes.
+	 */
+	public boolean isSkipPartitionChanges() {
+		return skipPartitionChanges;
+	}
+
+	/**
+	 * Leaves out partition changes that SQL cannot be generated for, such as a
+	 * changed bound or parent of a partition, or a changed partition key of a
+	 * partitioned table. The differences still appear in the comparison; the
+	 * dialect writes a warning ({@code SqlType.COMMENT}) for each of them instead
+	 * of stopping the SQL generation. Do not change the shared
+	 * {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 *
+	 * @param skipPartitionChanges true to leave the changes out with a warning
+	 * @return this
+	 */
+	public DefaultSchemaEqualsHandler setSkipPartitionChanges(final boolean skipPartitionChanges) {
+		this.skipPartitionChanges = skipPartitionChanges;
+		return this;
+	}
+
+	/**
+	 * @param difference a difference
+	 * @return true when the difference was computed with a
+	 *         {@link DefaultSchemaEqualsHandler} that skips partition changes
+	 */
+	public static boolean isSkipPartitionChanges(final DbObjectDifference difference) {
+		return difference != null && difference.getUsedEqualsHandler() instanceof DefaultSchemaEqualsHandler handler
+				&& handler.isSkipPartitionChanges();
 	}
 
 	@Override

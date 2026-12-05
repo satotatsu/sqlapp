@@ -105,4 +105,23 @@ class MigrationModelReferencesTest {
 		assertTrue(MigrationModelReferences.find(sql).isEmpty());
 		assertEquals(sql, MigrationModelReferences.resolve(sql, reference -> "unused"));
 	}
+
+	@Test
+	void findsRelationsReadWithoutReferences() {
+		final String sql = """
+				WITH recent AS (SELECT * FROM staging.stg_order WHERE d > now() - INTERVAL 1 DAY),
+				     totals(id, total) AS MATERIALIZED (SELECT id, sum(x) FROM "Order Lines" GROUP BY id)
+				SELECT extract(year FROM r.d), trim(both ' ' FROM name), substring(name FROM 2)
+				FROM recent r, raw_customer AS c, read_csv('a.csv') f, (SELECT 1 FROM dual) s, totals
+				JOIN /*$ref*/stg_region g ON g.id = c.region_id
+				LEFT JOIN LATERAL (SELECT * FROM stg_payment p WHERE p.id = c.id) p ON TRUE
+				CROSS JOIN main.stg_item
+				WHERE c.id IN (SELECT id FROM stg_blocked) AND name <> 'FROM stg_literal'
+				-- FROM stg_comment
+				""";
+
+		assertEquals(List.of(List.of("staging", "stg_order"), List.of("Order Lines"), List.of("raw_customer"),
+				List.of("dual"), List.of("stg_payment"), List.of("main", "stg_item"), List.of("stg_blocked")),
+				MigrationModelReferences.directRelations(sql));
+	}
 }

@@ -118,6 +118,14 @@ public class DbObjectDifference extends AbstractDifference<DbObject<?>> {
 	}
 
 	/**
+	 * @return the equals handler this difference was computed with, such as a
+	 *         {@link DefaultSchemaEqualsHandler} with its options
+	 */
+	public EqualsHandler getUsedEqualsHandler() {
+		return getEqualsHandler();
+	}
+
+	/**
 	 * プロパティのマップを返します
 	 * 
 	 * @return プロパティのマップ

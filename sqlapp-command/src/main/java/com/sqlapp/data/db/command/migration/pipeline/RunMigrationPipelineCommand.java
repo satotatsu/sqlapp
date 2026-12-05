@@ -708,10 +708,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			update(new StepReport(Step.DATA_TESTS, Status.SUCCEEDED, Instant.now().toString(), null,
 					inputs.modelsFingerprint(), null, null, results.summary(), null), Status.RUNNING);
 		}
-		return new Outcome(null, modelResultFile(),
-				"unit tests passed: " + command.getUnitTestResults().size() + ", models built: "
-						+ command.getResult().models().size() + (fullRefresh ? ", fullRefresh" : "")
-						+ (command.getResult().transactional() ? "" : ", per-model publication; no run-wide rollback"));
+		return new Outcome(null, modelResultFile(), "unit tests passed: " + command.getUnitTestResults().size()
+				+ ", models built: " + command.getResult().models().size() + (fullRefresh ? ", fullRefresh" : "")
+				+ (command.getResult().transactional() ? "" : ", per-model publication; no run-wide rollback")
+				+ (command.getWarnings().isEmpty() ? "" : ", warnings: " + String.join("; ", command.getWarnings())));
 	}
 
 	private void writeModelResult(ExecuteMigrationModelsCommand command) throws IOException {

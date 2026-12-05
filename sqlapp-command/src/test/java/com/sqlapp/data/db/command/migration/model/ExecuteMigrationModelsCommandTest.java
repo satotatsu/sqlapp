@@ -299,4 +299,23 @@ class ExecuteMigrationModelsCommandTest {
 		assertNull(command.getResult());
 		assertTrue(query("SELECT table_name FROM information_schema.tables WHERE table_name = 'one'").isEmpty());
 	}
+
+	@Test
+	void warnsAboutModelsReadWithoutReferencesButStillBuilds() throws Exception {
+		write("raw-read.yaml", """
+				models:
+				  - name: base
+				    query: SELECT 1 AS id
+				  - name: report
+				    query: SELECT * FROM base
+				""");
+		final ExecuteMigrationModelsCommand command = command();
+		command.setConfigurationFile(directory.resolve("raw-read.yaml").toFile());
+
+		command.run();
+
+		assertTrue(command.getResult().isSuccess());
+		assertEquals(1, command.getWarnings().size());
+		assertTrue(command.getWarnings().getFirst().contains("Write /*$ref*/base"), command.getWarnings().toString());
+	}
 }

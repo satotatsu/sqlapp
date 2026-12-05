@@ -47,6 +47,9 @@ public class Postgres180CreateTableFactory extends Postgres100CreateTableFactory
 	protected void addConstraintDefinitions(Table table, PostgresSqlBuilder builder) {
 		super.addConstraintDefinitions(table, builder);
 		for (NotNullConstraint constraint : table.getConstraints().getNotNullConstraints()) {
+			if (isPartition(table) && isInherited(constraint)) {
+				continue;
+			}
 			builder.lineBreak().comma().constraint().space().name(constraint.getName()).space().notNull().space()
 					.name(constraint.getColumnName());
 			if (constraint.isNoInherit()) {

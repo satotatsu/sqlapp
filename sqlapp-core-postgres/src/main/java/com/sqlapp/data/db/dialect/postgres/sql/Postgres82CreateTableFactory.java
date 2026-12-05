@@ -34,12 +34,14 @@ public class Postgres82CreateTableFactory extends PostgresCreateTableFactory {
 	protected void addOption(final Table table, PostgresSqlBuilder builder) {
 		String value = table.getSpecifics().get("fillfactor");
 		if (value != null) {
+			// WITH ( storage_parameter = value )
 			builder.lineBreak();
-			builder.with();
+			builder.with()._add(" (");
 			builder.appendIndent(1);
 			builder.lineBreak();
-			builder.fillfactor().eq()._add(value);
+			builder.fillfactor()._add(" = ")._add(value);
 			builder.appendIndent(-1);
+			builder.lineBreak()._add(")");
 		}
 	}
 

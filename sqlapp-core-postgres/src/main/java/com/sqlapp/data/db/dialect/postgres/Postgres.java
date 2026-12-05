@@ -880,4 +880,9 @@ public class Postgres extends Dialect {
 	public boolean supportsIndexNullsOrder() {
 		return true;
 	}
+
+	@Override
+	public boolean supportsPartialIndexes() {
+		return true;
+	}
 }
