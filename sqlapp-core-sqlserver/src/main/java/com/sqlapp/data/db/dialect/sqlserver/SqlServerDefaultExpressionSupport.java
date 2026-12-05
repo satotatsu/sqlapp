@@ -288,4 +288,10 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 	public boolean likeCharacterClasses() {
 		return true;
 	}
+
+	/** Filtered indexes allow only simple comparisons, IN and IS [NOT] NULL. */
+	@Override
+	public boolean indexPredicateAllowsExpressions() {
+		return false;
+	}
 }
