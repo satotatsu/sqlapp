@@ -47,7 +47,14 @@ public final class TransferSchemaPreparation {
 	 *                 planned SQL; warnings carry the same findings as text
 	 */
 	public record Plan(String fingerprint, List<Statement> statements, List<String> warnings,
-			List<TablePreparation> tables, List<TransferDefaultConversion> defaults, List<TransferSequence> sequences) {
+			List<TablePreparation> tables, List<TransferDefaultConversion> defaults, List<TransferSequence> sequences,
+			List<TableConversion> conversions, Boolean applicable) {
+		public Plan(String fingerprint, List<Statement> statements, List<String> warnings,
+				List<TablePreparation> tables, List<TransferDefaultConversion> defaults,
+				List<TransferSequence> sequences) {
+			this(fingerprint, statements, warnings, tables, defaults, sequences, List.of(), true);
+		}
+
 		public Plan(String fingerprint, List<Statement> statements, List<String> warnings,
 				List<TablePreparation> tables, List<TransferDefaultConversion> defaults) {
 			this(fingerprint, statements, warnings, tables, defaults, List.of());
@@ -72,6 +79,18 @@ public final class TransferSchemaPreparation {
 			tables = tables == null ? List.of() : List.copyOf(tables);
 			defaults = defaults == null ? List.of() : List.copyOf(defaults);
 			sequences = sequences == null ? List.of() : List.copyOf(sequences);
+			conversions = conversions == null ? List.of() : List.copyOf(conversions);
+			applicable = applicable == null ? Boolean.TRUE : applicable;
+		}
+	}
+
+	/**
+	 * XML snapshots make both inputs reviewable without mutable model ownership.
+	 */
+	public record TableConversion(String taskId, String originalXml, String candidateXml,
+			List<com.sqlapp.data.db.dialect.TableMigration.Diagnostic> diagnostics) {
+		public TableConversion {
+			diagnostics = List.copyOf(diagnostics);
 		}
 	}
 
@@ -100,6 +119,8 @@ public final class TransferSchemaPreparation {
 	 */
 	static Progress execute(Connection target, Plan plan, java.util.function.Consumer<Progress> observer)
 			throws java.sql.SQLException {
+		if (!plan.applicable())
+			throw new ValidationException("Target table conversions require review; plan is not applicable");
 		int completed = 0;
 		Progress progress = new Progress(plan.statements(), 0, null, plan.warnings());
 		observer.accept(progress);
@@ -167,6 +188,15 @@ public final class TransferSchemaPreparation {
 			TransferNameMappingProjection.Projection projection, String generatedKeyColumn, boolean structuralOnly,
 			boolean stagingBuffer, TransferJobConfiguration.DefaultConversion defaultConversion,
 			boolean createForeignKeys) throws Exception {
+		return plan(connection, sourceSchema, data, mode, policy, projection, generatedKeyColumn, structuralOnly,
+				stagingBuffer, defaultConversion, createForeignKeys, null);
+	}
+
+	static Plan plan(Connection connection, Schema sourceSchema, BulkMigrationJobPlan data,
+			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
+			TransferNameMappingProjection.Projection projection, String generatedKeyColumn, boolean structuralOnly,
+			boolean stagingBuffer, TransferJobConfiguration.DefaultConversion defaultConversion,
+			boolean createForeignKeys, TransferJobConfiguration.TargetConversion targetConversion) throws Exception {
 		if (projection != null) {
 			final var warnings = new ArrayList<String>();
 			if (projection.renamedIdentifiers() && !stagingBuffer
@@ -175,10 +205,10 @@ public final class TransferSchemaPreparation {
 			final var selections = data.getTasks().stream()
 					.map(task -> new Selection(task.getTaskId(),
 							projection.bySourceName().get(task.getEffectiveSourceTable().getName()),
-							task.getEffectiveTargetTable()))
+							task.getEffectiveTargetTable(), task.getEffectiveSourceTable()))
 					.toList();
 			final var base = plan(connection, projection.schema(), selections, data.getFingerprint(), mode, policy,
-					data, generatedKeyColumn, structuralOnly, defaultConversion, createForeignKeys);
+					data, generatedKeyColumn, structuralOnly, defaultConversion, createForeignKeys, targetConversion);
 			checkContracts(connection, projection, data, base.tables());
 			warnings.addAll(base.warnings());
 			return withResults(withTables(result(base.fingerprint(), base.statements(), warnings, mode), base.tables()),
@@ -190,7 +220,7 @@ public final class TransferSchemaPreparation {
 								task.getEffectiveTargetTable()))
 						.toList(),
 				data.getFingerprint(), mode, policy, data, generatedKeyColumn, structuralOnly, defaultConversion,
-				createForeignKeys);
+				createForeignKeys, targetConversion);
 	}
 
 	/**
@@ -240,7 +270,11 @@ public final class TransferSchemaPreparation {
 	/**
 	 * Canonical table inputs shared by schema-only and data-transfer preparation.
 	 */
-	static record Selection(String getTaskId, Table getEffectiveSourceTable, Table getEffectiveTargetTable) {
+	static record Selection(String getTaskId, Table getEffectiveSourceTable, Table getEffectiveTargetTable,
+			Table originalSourceTable) {
+		Selection(String id, Table source, Table target) {
+			this(id, source, target, source);
+		}
 	}
 
 	static Plan schemaOnly(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
@@ -300,6 +334,23 @@ public final class TransferSchemaPreparation {
 			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
 			BulkMigrationJobPlan data, String generatedKeyColumn, boolean structuralOnly,
 			TransferJobConfiguration.DefaultConversion defaultConversion, boolean createForeignKeys) throws Exception {
+		return plan(connection, sourceSchema, tasks, fingerprint, mode, policy, data, generatedKeyColumn,
+				structuralOnly, defaultConversion, createForeignKeys, null);
+	}
+
+	static Plan schemaOnly(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
+			TransferJobConfiguration configuration) throws Exception {
+		return plan(connection, sourceSchema, tasks, fingerprint, configuration.schemaMode(),
+				configuration.compatibilityPolicy(), null, configuration.effectiveGeneratedKeyColumn(), false,
+				configuration.defaultConversion(), configuration.effectiveCreateForeignKeys(),
+				configuration.targetConversion());
+	}
+
+	private static Plan plan(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
+			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
+			BulkMigrationJobPlan data, String generatedKeyColumn, boolean structuralOnly,
+			TransferJobConfiguration.DefaultConversion defaultConversion, boolean createForeignKeys,
+			TransferJobConfiguration.TargetConversion targetConversion) throws Exception {
 		final var warnings = new ArrayList<String>();
 		if (!Objects.equals(sourceSchema.getProductName(), connection.getMetaData().getDatabaseProductName()))
 			compatibility(policy, warnings,
@@ -412,6 +463,11 @@ public final class TransferSchemaPreparation {
 		}
 		final var dialect = TransferJobPreparationService.dialect(connection);
 		final var registry = dialect.createSqlFactoryRegistry();
+		if (mode == TransferJobConfiguration.SchemaMode.CREATE_MISSING_WITH_IDENTITY && !dialect.supportsIdentity())
+			throw new ValidationException("Target dialect does not support CREATE_MISSING_WITH_IDENTITY");
+		if (targetConversion != null && (!"ClickHouse".equals(dialect.getProductName())
+				|| mode != TransferJobConfiguration.SchemaMode.CREATE_MISSING))
+			throw new ValidationException("targetConversion.clickhouse requires ClickHouse CREATE_MISSING");
 		registry.getOptions().setCreateIfNotExists(false);
 		registry.getOptions().setDecorateSchemaName(true);
 		registry.getOptions().setOutputCommit(false);
@@ -461,6 +517,9 @@ public final class TransferSchemaPreparation {
 				for (var fk : List.copyOf(target.getConstraints().getForeignKeyConstraints()))
 					target.getConstraints().remove(fk);
 			for (var fk : target.getConstraints().getForeignKeyConstraints()) {
+				if (dialect.supportsTableMigration()
+						&& !Objects.equals(sourceSchema.getProductName(), dialect.getProductName()))
+					continue;
 				if (fk.getRelatedTableSchemaName() != null
 						&& !Objects.equals(fk.getRelatedTableSchemaName(), sourceSchema.getName())
 						|| tasks.stream().noneMatch(candidate -> candidate.getEffectiveSourceTable().getName()
@@ -483,6 +542,38 @@ public final class TransferSchemaPreparation {
 				preparedTasks, remapped, data != null, policy, defaultConversion, sequences, warnings);
 		TransferCheckConversions.apply(TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion),
 				dialect, remapped, policy, defaultConversion, warnings);
+		final var conversions = new ArrayList<TableConversion>();
+		if (targetConversion != null && targetConversion.clickhouse() != null)
+			for (String name : targetConversion.clickhouse().tables().keySet())
+				if (!remapped.containsKey(name))
+					throw new ValidationException("targetConversion names an unselected table: " + name);
+		if (mode == TransferJobConfiguration.SchemaMode.CREATE_MISSING) {
+			var sourceDialect = TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion);
+			for (var task : missing) {
+				var working = task.getEffectiveSourceTable();
+				var original = task.originalSourceTable();
+				var settings = targetConversion == null || targetConversion.clickhouse() == null
+						? Map.<String, String>of()
+						: targetConversion.clickhouse().settings(working.getName());
+				var converted = com.sqlapp.data.db.dialect.TableMigration.convert(original,
+						remapped.get(working.getName()), sourceDialect, dialect, settings);
+				remapped.put(working.getName(), converted.candidate());
+				if (!converted.diagnostics().isEmpty() || dialect.supportsTableMigration()
+						&& !Objects.equals(sourceSchema.getProductName(), dialect.getProductName())) {
+					var diagnostics = converted.diagnostics().stream()
+							.map(d -> new com.sqlapp.data.db.dialect.TableMigration.Diagnostic(d.ruleId(), d.category(),
+									task.getTaskId() + "/" + converted.candidate().getName() + "/" + d.definition(),
+									d.source(), d.target(), d.definition(), d.columns(), d.treatment(), d.reason(),
+									d.action(), d.staticCheck()))
+							.toList();
+					conversions.add(new TableConversion(task.getTaskId(), original.asXml(),
+							converted.candidate().asXml(), diagnostics));
+					for (var diagnostic : converted.diagnostics())
+						warnings.add("[" + diagnostic.ruleId() + "] " + diagnostic.category() + ": "
+								+ diagnostic.reason() + "; " + diagnostic.treatment());
+				}
+			}
+		}
 		final var plannedSequences = sequences.planned();
 		for (final var sequence : plannedSequences)
 			if (sequence.action() == TransferSequence.Action.USE_EXISTING)
@@ -558,8 +649,12 @@ public final class TransferSchemaPreparation {
 				statements.add(new Statement(task.getTaskId(), operation.getSqlText()));
 			}
 		}
-		return withSequences(withDefaults(withTables(result(fingerprint, statements, warnings, mode),
+		var planned = withSequences(withDefaults(withTables(result(fingerprint, statements, warnings, mode),
 				tablePreparations(tasks, existing, mode, data != null)), defaults), plannedSequences);
+		boolean applicable = policy != TransferJobConfiguration.CompatibilityPolicy.ERROR
+				|| conversions.stream().flatMap(c -> c.diagnostics().stream())
+						.allMatch(d -> d.category() == com.sqlapp.data.db.dialect.TableMigration.Category.CONVERSION);
+		return withConversions(planned, conversions, applicable);
 	}
 
 	private static List<TablePreparation> tablePreparations(List<Selection> tasks, Set<String> existing,
@@ -581,7 +676,8 @@ public final class TransferSchemaPreparation {
 		return new Plan(
 				"sha256:" + com.sqlapp.util.MessageDigests.SHA256
 						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-				plan.statements(), plan.warnings(), tables, plan.defaults(), plan.sequences());
+				plan.statements(), plan.warnings(), tables, plan.defaults(), plan.sequences(), plan.conversions(),
+				plan.applicable());
 	}
 
 	/**
@@ -592,7 +688,7 @@ public final class TransferSchemaPreparation {
 		if (defaults.isEmpty() && plan.defaults().isEmpty())
 			return plan;
 		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), defaults,
-				plan.sequences());
+				plan.sequences(), plan.conversions(), plan.applicable());
 	}
 
 	/**
@@ -603,7 +699,7 @@ public final class TransferSchemaPreparation {
 		if (sequences.isEmpty() && plan.sequences().isEmpty())
 			return plan;
 		return new Plan(plan.fingerprint(), plan.statements(), plan.warnings(), plan.tables(), plan.defaults(),
-				sequences);
+				sequences, plan.conversions(), plan.applicable());
 	}
 
 	/**
@@ -664,12 +760,24 @@ public final class TransferSchemaPreparation {
 		return new Plan(
 				"sha256:" + com.sqlapp.util.MessageDigests.SHA256
 						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-				statements, plan.warnings(), plan.tables(), plan.defaults(), plan.sequences());
+				statements, plan.warnings(), plan.tables(), plan.defaults(), plan.sequences(), plan.conversions(),
+				plan.applicable());
 	}
 
 	/** Attaches the default conversions and sequences of {@code from}. */
+	static Plan withConversions(Plan plan, List<TableConversion> conversions, boolean applicable) {
+		String canonical = new com.sqlapp.util.JsonConverter()
+				.toJsonString(List.of(plan.fingerprint(), conversions, applicable));
+		String fingerprint = conversions.isEmpty() && applicable ? plan.fingerprint()
+				: "sha256:" + com.sqlapp.util.MessageDigests.SHA256
+						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		return new Plan(fingerprint, plan.statements(), plan.warnings(), plan.tables(), plan.defaults(),
+				plan.sequences(), conversions, applicable);
+	}
+
 	static Plan withResults(Plan plan, Plan from) {
-		return withSequences(withDefaults(plan, from.defaults()), from.sequences());
+		return withConversions(withSequences(withDefaults(plan, from.defaults()), from.sequences()), from.conversions(),
+				from.applicable());
 	}
 
 	private static String targetObjectName(Table table, String originalName, String prefix, Set<String> reserved)

@@ -341,7 +341,7 @@ public final class TransferStagedReplacement {
 					plan.targets().getFirst().schema(), "names.yaml", cfg.chunkSize(), true,
 					TransferJobConfiguration.DataMode.JDBC_DIRECT, null, cfg.compatibilityPolicy(), false, null,
 					cfg.insertMethod(), null, cfg.generatedKeyCounters(), cfg.defaultConversion(),
-					cfg.createForeignKeys());
+					cfg.createForeignKeys(), null, null, cfg.sourceOptions());
 			var io = new TransferJobConfigurationIO();
 			Path job = directory.resolve("transfer.yaml");
 			io.write(job, io.format(staged), null);

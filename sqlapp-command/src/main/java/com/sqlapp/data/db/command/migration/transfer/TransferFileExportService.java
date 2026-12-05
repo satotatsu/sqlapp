@@ -55,8 +55,13 @@ public final class TransferFileExportService {
 			try {
 				if (connection.getTransactionIsolation() != isolation)
 					throw new IllegalArgumentException("The source did not retain the requested isolation.");
-				final var schema = TransferJobPreparationService.readSchema(connection,
+				final var originalSchema = TransferJobPreparationService.readSchema(connection,
 						TransferJobPreparationService.dialect(connection), configuration.sourceSchema());
+				final var schema = TransferSourceOptions.project(originalSchema,
+						TransferJobPreparationService.dialect(connection), configuration);
+				if (configuration.sourceOptions() != null)
+					Files.writeString(directory.resolve("source-schema-original.xml"), originalSchema.asXml(),
+							java.nio.charset.StandardCharsets.UTF_8);
 				final Path xml = directory.resolve("source-schema.xml");
 				try (var writer = Files.newBufferedWriter(xml, java.nio.charset.StandardCharsets.UTF_8)) {
 					schema.writeXml(writer);
@@ -199,7 +204,8 @@ public final class TransferFileExportService {
 					configuration.compatibilityPolicy(), configuration.allowDestructiveSchemaChanges(),
 					configuration.generatedKeyColumn(), configuration.insertMethod(), configuration.targetPreparation(),
 					configuration.generatedKeyCounters(), configuration.defaultConversion(),
-					configuration.createForeignKeys());
+					configuration.createForeignKeys(), configuration.incremental(), configuration.targetConversion(),
+					configuration.sourceOptions());
 			capturedText = TransferNameMappingIO.pinDataJob(io.format(captured), mapping);
 		}
 		var captured = io.write(directory.resolve("transfer.yaml"), capturedText, null);

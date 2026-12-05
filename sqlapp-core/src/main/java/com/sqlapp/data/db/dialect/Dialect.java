@@ -106,6 +106,25 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return ColumnMigration.mapNativeTimestamp(source, this, maxPrecision, fixedPrecision, currentTimeDefault);
 	}
 
+	/** Default table conversion retains the remapped Schema without vendor changes. */
+	public boolean supportsTableMigration() { return false; }
+
+	/** Default table conversion retains the remapped Schema without vendor changes. */
+	protected TableMigration.Result convertTableForMigration(final com.sqlapp.data.schemas.Table source,
+			final com.sqlapp.data.schemas.Table remapped, final Dialect sourceDialect,
+			final java.util.Map<String, String> settings) {
+		if (!settings.isEmpty())
+			throw new IllegalArgumentException("Table migration settings are unsupported by " + getProductName());
+		return new TableMigration.Result(remapped.clone(), java.util.List.of());
+	}
+
+	/** Projects an explicitly configured source column without changing Reader defaults. */
+	public Column projectMigrationSourceColumn(final Column source, final java.util.Map<String, String> settings) {
+		if (!settings.isEmpty())
+			throw new IllegalArgumentException("Source migration settings are unsupported by " + getProductName());
+		return source.clone();
+	}
+
 	/**
 	 * Target-specific type rules used only by explicit column migration. Without
 	 * a rule the result reports that no rule exists.

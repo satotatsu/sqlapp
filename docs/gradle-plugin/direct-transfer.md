@@ -437,6 +437,9 @@ predicate with a function or an operator has no translation for it.
   its predicate it would reject rows the source accepts), and a non-unique one
   is created without its predicate (`[SCHEMA_INDEX_PREDICATE_DROPPED]`: it
   covers every row).
+- With `APPLY_DIFFERENCES`, an existing index of the same name whose predicate
+  says the same is kept, like a CHECK constraint (SQL Server stores
+  `([code] IS NOT NULL AND [id]>(0))`, PostgreSQL `((code IS NOT NULL) AND (id > 0))`).
 
 With a mapping file, renamed columns are also renamed in CHECK conditions
 (table and column level), computed-column expressions and index predicates,
@@ -1468,3 +1471,50 @@ does not establish a match with the original copied data. Keep retained staging
 and the original result while investigating differences. Even when all compared
 rows match, the original commit remains uncertain; the comparison describes the
 copied columns at comparison time.
+
+## ClickHouse migration conversion {#clickhouse-migration-conversion}
+
+With ClickHouse 24.8 or later as the target, `CREATE_MISSING` converts a copy
+of the source table before generating strict CREATE SQL. A non-null primary key
+becomes `ORDER BY`; it does **not** enforce uniqueness. Nullable primary keys
+fall back to `ORDER BY tuple()`. UNIQUE/FK constraints and ordinary indexes are
+omitted; identity attributes are removed while existing values are copied.
+Source partition boundaries are not inferred. CHECK/default conversion remains
+in the existing conversion path. Ordinary CREATE and native same-product DDL
+retain their existing behavior. `CREATE_MISSING_WITH_IDENTITY` is unsupported.
+
+The preparation plan retains original/candidate table XML and structured
+`CHMIG001`–`CHMIG011` findings, alongside text warnings. WARN continues; ERROR
+makes a completed conversion plan inapplicable when guarantees are lost or a
+decision is required. Earlier compatibility checks still throw immediately.
+Automatic chunk resume/retry remains disabled for ClickHouse targets.
+
+Optional settings are part of the reviewed job fingerprint:
+
+```yaml
+targetConversion:
+  clickhouse:
+    indexes: {mode: SKIP_INDEX, type: minmax, granularity: 1}
+    tables:
+      orders:
+        orderBy: (customer_id, order_id)
+        partitionBy: toYYYYMM(order_date)
+```
+
+Only plain nonunique column indexes can become skip indexes. `orderBy` accepts
+column names only. `partitionBy` is an explicit expression whose static result
+is INDETERMINATE; successful CREATE execution is a separate check.
+
+For a ClickHouse source, binary String handling remains the default. Opt into
+strict UTF-8 text projection with:
+
+```yaml
+sourceOptions:
+  clickhouse:
+    stringType: TEXT
+```
+
+String, Nullable(String) and their LowCardinality wrappers are read as hex and
+decoded in Java. Invalid UTF-8 fails without logging values or keys. Verification
+compares decoded text. Original source Schema is retained separately; FixedString
+and nested String retain native binary semantics and are reported as excluded.

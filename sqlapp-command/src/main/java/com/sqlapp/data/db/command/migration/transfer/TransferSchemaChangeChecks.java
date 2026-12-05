@@ -62,7 +62,7 @@ public final class TransferSchemaChangeChecks {
 	 */
 	public static boolean executionBlocked(TransferJobConfiguration configuration,
 			TransferSchemaPreparation.Plan plan) {
-		return !configuration.allowDestructiveSchemaChanges()
+		return !plan.applicable() || !configuration.allowDestructiveSchemaChanges()
 				&& plan.warnings().stream().anyMatch(warning -> warning.startsWith(DATA_IMPACT));
 	}
 

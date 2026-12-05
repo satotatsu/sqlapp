@@ -38,6 +38,21 @@ import com.sqlapp.jdbc.sql.SqlParameterCollection;
 class MySqlSchemaMetadataRegressionTest {
 
 	@ParameterizedTest
+	@CsvSource({ "5,7", "8,4", "9,0" })
+	void unregisteredColumnTypesRetainLiteralDefaults(int major, int minor) throws Exception {
+		Dialect dialect = dialect(major, minor, 0);
+		var metadata = values("COLUMN_NAME", "value", "TABLE_CATALOG", "def", "TABLE_SCHEMA", "mysql", "TABLE_NAME",
+				"system_table", "DATA_TYPE", "unregistered_type", "COLUMN_TYPE", "unregistered_type", "EXTRA", "",
+				"COLUMN_DEFAULT", "a'b", "IS_NULLABLE", "YES");
+		try (var rows = rows(List.of(metadata))) {
+			rows.next();
+			Column column = new MySqlColumnReader(dialect).createColumn(null, new ExResultSet(rows));
+			assertNull(dialect.getDbDataType(column));
+			assertEquals("'a''b'", column.getDefaultValue());
+		}
+	}
+
+	@ParameterizedTest
 	@CsvSource({ "5,1", "5,7", "8,4", "9,0" })
 	void tableCharacterSetsUseOneCatalogJoinForAllTables(int major, int minor) {
 		Dialect dialect = dialect(major, minor, 0);

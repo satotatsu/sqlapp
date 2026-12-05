@@ -73,8 +73,8 @@ one.
 | `executeMigrationSnapshot` | `ExecuteMigrationSnapshotTask` | `configurationFile`, source and target data sources | Atomic SCD2 snapshot and optional reports | Mutates target |
 | `verifyMigrationSnapshotReport` | `VerifyMigrationSnapshotReportTask` | `reportFile`, `approvalFile`, optional `configurationFile` | Offline validation | No database access |
 | `verifyMigrationSnapshotFailureReport` | `VerifyMigrationSnapshotFailureReportTask` | `reportFile`, `approvalFile`, optional `configurationFile` | Offline failure-artifact validation | No database access |
-| `executeMigrationModels` | `ExecuteMigrationModelsTask` | `configurationFile` and a DuckDB or ClickHouse `dataSource`; optional `stateFile`, `modifiedOnly`, `unitTestsEnabled`, `testOnly`, `dataTestsEnabled`, `fullRefresh`, `targetMappingFile` | Unit-tested, dependency-ordered tables and views checked by data tests; optional state artifact | Mutates the connected engine; see [Migration models](migration-models.md) |
-| `runMigrationPipeline` | `RunMigrationPipelineTask` | Pipeline `configurationFile`, engine `dataSource`, `sourceDataSource` with a load job, `targetDataSource`; `expectedConfigurationFingerprint` and `allowExecution` to execute; optional `resumeRun`, `previewLoad` | Review: the fingerprint to approve. Execution: loaded engine, built models, published tables, a report per run | Review only by default; execution mutates the engine and the target; see [Migration models](migration-models.md#one-job-runmigrationpipeline) |
+| `executeMigrationModels` | `ExecuteMigrationModelsTask` | `configurationFile` and a DuckDB or ClickHouse `dataSource`; optional `stateFile`, `modifiedOnly`, `unitTestsEnabled`, `testOnly`, `dataTestsEnabled`, `fullRefresh`, `strictReferences`, `targetMappingFile` | Unit-tested, dependency-ordered tables and views checked by data tests; optional state artifact | Mutates the connected engine; see [Migration models](migration-models.md) |
+| `runMigrationPipeline` | `RunMigrationPipelineTask` | Pipeline `configurationFile`, engine `dataSource`, `sourceDataSource` with a load job, `targetDataSource`; `expectedConfigurationFingerprint` and `allowExecution` to execute; optional `resumeRun`, `previewLoad`, `strictReferences` | Review: the fingerprint to approve. Execution: loaded engine, built models, published tables, a report per run | Review only by default; execution mutates the engine and the target; see [Migration models](migration-models.md#one-job-runmigrationpipeline) |
 | `exportSchemaXml` | `ExportSchemaXmlTask` | `dataSource`, `outputDirectory`, optional target and filters | Schema XML | Read-only unless vendor metadata access has side effects |
 | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads Access file |
 | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads SQLite file |
@@ -387,7 +387,8 @@ See [the executable preview example](../examples/generator-preview/preview.init.
 and [preview behavior and limits](../data/generator-reproducibility.md#preview-generated-values).
 
 
-`randomSeed` controls RANDOM lookup selection, including weighted selection;
+`randomSeed` controls RANDOM lookup selection, including weighted selection,
+and the random helpers such as `nextAlphaNumeric` and `nextUUID`;
 `baseTime` is exposed as `_baseTime` in generator expressions. See
 [generator validation and reproducibility](../data/generator-reproducibility.md).
 

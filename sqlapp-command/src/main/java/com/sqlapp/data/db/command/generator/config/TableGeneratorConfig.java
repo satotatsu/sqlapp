@@ -185,6 +185,18 @@ public class TableGeneratorConfig {
 	@JsonIgnore
 	private final Set<String> sqlStartValueKeys = CommonUtils.caseInsensitiveLinkedSet();
 
+	/**
+	 * Column names are matched without regard to case, also for configurations read
+	 * from JSON, YAML or TOML.
+	 */
+	public void setColumns(Map<String, ColumnGeneratorConfig> columns) {
+		final Map<String, ColumnGeneratorConfig> map = CommonUtils.caseInsensitiveLinkedMap();
+		if (columns != null) {
+			map.putAll(columns);
+		}
+		this.columns = map;
+	}
+
 	public void addColumn(ColumnGeneratorConfig col) {
 		if (!CommonUtils.isBlank(col.getFormatExpression())) {
 			formatColumns.add(col);

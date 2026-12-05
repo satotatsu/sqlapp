@@ -318,4 +318,31 @@ class ExecuteMigrationModelsCommandTest {
 		assertEquals(1, command.getWarnings().size());
 		assertTrue(command.getWarnings().getFirst().contains("Write /*$ref*/base"), command.getWarnings().toString());
 	}
+
+	@Test
+	void strictReferencesRejectsReadsWithoutReferencesBeforeBuilding() throws Exception {
+		final String models = """
+				models:
+				  - name: base
+				    query: SELECT 1 AS id
+				  - name: report
+				    query: SELECT * FROM base
+				""";
+		write("strict-yaml.yaml", "strictReferences: true\n" + models);
+		write("strict-option.yaml", models);
+		final ExecuteMigrationModelsCommand byYaml = command();
+		byYaml.setConfigurationFile(directory.resolve("strict-yaml.yaml").toFile());
+		final ExecuteMigrationModelsCommand byOption = command();
+		byOption.setConfigurationFile(directory.resolve("strict-option.yaml").toFile());
+		byOption.setStrictReferences(true);
+
+		for (final ExecuteMigrationModelsCommand command : List.of(byYaml, byOption)) {
+			final var error = assertThrows(com.sqlapp.exceptions.CommandException.class, command::run);
+			assertTrue(error.getMessage().contains("strictReferences") && error.getMessage().contains("/*$ref*/base"),
+					error.getMessage());
+			assertNull(command.getResult());
+		}
+		assertTrue(query("SELECT table_name FROM information_schema.tables WHERE table_name IN ('base', 'report')")
+				.isEmpty());
+	}
 }

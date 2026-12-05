@@ -70,4 +70,10 @@ public record TransferDefaultConversion(String taskId, String table, String colu
 	public boolean isOpen() {
 		return diagnostics.stream().anyMatch(MigrationDiagnostic::isBlocking);
 	}
+
+	/** Stable link shared with table-level conversion findings for this column. */
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "conversionId", access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+	public String conversionId() {
+		return taskId + "/" + table + "/" + column;
+	}
 }

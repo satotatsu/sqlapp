@@ -112,7 +112,8 @@ public final class TransferJobPreparationService {
 			if (configuration.dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY)
 				validateInsertMethod(targetDialect, configuration);
 			phase = "resolving source Schema metadata";
-			final Schema schema = readSchema(from, sourceDialect, configuration.sourceSchema());
+			final Schema originalSchema = readSchema(from, sourceDialect, configuration.sourceSchema());
+			final Schema schema = TransferSourceOptions.project(originalSchema, sourceDialect, configuration);
 			// Preflight reads update scan counters on PostgreSQL. These are observations,
 			// not schema/data definitions, and must not invalidate the pinned transfer.
 			schema.applyAll(object -> {
@@ -127,7 +128,9 @@ public final class TransferJobPreparationService {
 			if (targetSchema == null || targetSchema.isBlank())
 				throw new PreparationException(
 						"Set targetSchema explicitly; the target current schema is unavailable.");
-			if (nonTransactional && configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
+			if (nonTransactional
+					&& java.util.Objects.equals(sourceDialect.getProductName(), targetDialect.getProductName())
+					&& configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
 					&& TransferSchemaOnlyPreparation.select(schema, configuration.tables()).stream()
 							.anyMatch(table -> table.getDefinition() != null && !table.getDefinition().isEmpty()))
 				throw new PreparationException(
@@ -135,6 +138,9 @@ public final class TransferJobPreparationService {
 			final String targetCatalog = to.getCatalog();
 			phase = "capturing source Schema and resolving selected tables";
 			final Path directory = Files.createTempDirectory(workspace.toAbsolutePath().normalize(), "transfer-");
+			if (configuration.sourceOptions() != null)
+				Files.writeString(directory.resolve("source-schema-original.xml"), originalSchema.asXml(),
+						StandardCharsets.UTF_8);
 			final Path xml = directory.resolve("source-schema.xml");
 			AtomicMigrationFile.write(xml, temporary -> {
 				try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
@@ -289,8 +295,10 @@ public final class TransferJobPreparationService {
 							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
 							|| configuration
 									.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE,
-					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys());
+					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys(),
+					configuration.targetConversion());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
+			copyWarnings.addAll(TransferSourceOptions.warnings(schema, configuration));
 			if (nonTransactional && configuration
 					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
 				copyWarnings.add(

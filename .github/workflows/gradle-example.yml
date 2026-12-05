@@ -25,6 +25,9 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check Kotlin DSL formatting
+        working-directory: examples/gradle
+        run: bash ./gradlew spotlessCheck --console=plain
       - name: Compile standalone example and configure every task
         working-directory: examples/gradle
         run: bash ./gradlew compileJava tasks --all --console=plain

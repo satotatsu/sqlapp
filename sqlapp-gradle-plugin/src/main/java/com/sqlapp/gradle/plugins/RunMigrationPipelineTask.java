@@ -31,6 +31,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		getAllowExecution().convention(false);
 		getFullRefresh().convention(false);
 		getPreviewLoad().convention(false);
+		getStrictReferences().convention(false);
 		getWorkspaceDirectory()
 				.convention(getProject().getLayout().getBuildDirectory().dir("sqlapp-migration/pipeline"));
 		getOutputs().upToDateWhen(task -> false);
@@ -66,6 +67,10 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	@Input
 	public abstract Property<Boolean> getPreviewLoad();
 
+	/** Fail the MODELS step when model SQL reads a relation without a reference. */
+	@Input
+	public abstract Property<Boolean> getStrictReferences();
+
 	/** One directory per run, holding the run report and the transfer reports. */
 	@OutputDirectory
 	public abstract DirectoryProperty getWorkspaceDirectory();
@@ -97,6 +102,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		command.setFullRefresh(getFullRefresh().get());
 		command.setResumeRun(getResumeRun().getOrNull());
 		command.setPreviewLoad(getPreviewLoad().getOrElse(false));
+		command.setStrictReferences(getStrictReferences().getOrElse(false));
 		command.setExpectedConfigurationFingerprint(getExpectedConfigurationFingerprint().getOrNull());
 	}
 

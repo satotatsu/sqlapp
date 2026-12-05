@@ -253,6 +253,9 @@ public final class TransferJobExecutionService {
 			current = revalidate(review, bindings);
 			schemaProgress[0] = new TransferSchemaPreparation.Progress(current.schemaPreparation().statements(), 0,
 					null, current.warnings());
+			if (!current.schemaPreparation().applicable())
+				throw new IllegalArgumentException(
+						"Target table conversion loses guarantees or requires a decision under compatibilityPolicy: ERROR. Review the conversion diagnostics before selecting WARN or changing the migration.");
 			if (TransferSchemaChangeChecks.executionBlocked(current.job().configuration(), current.schemaPreparation()))
 				throw new IllegalArgumentException(
 						"Schema changes may affect existing data. Review the SQL and explicitly set allowDestructiveSchemaChanges: true before execution.");

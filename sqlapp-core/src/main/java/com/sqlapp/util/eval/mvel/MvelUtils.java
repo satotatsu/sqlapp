@@ -57,7 +57,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-import org.apache.commons.math3.random.RandomDataGenerator;
 import org.apache.commons.text.RandomStringGenerator;
 
 import com.sqlapp.data.converter.Converters;
@@ -662,13 +661,57 @@ public final class MvelUtils {
 	}
 
 	/**
+	 * Random source of the current thread for the next* functions. null means
+	 * {@link ThreadLocalRandom}.
+	 */
+	private static final ThreadLocal<java.util.Random> RANDOM = new ThreadLocal<>();
+
+	/**
+	 * Sets the random source that the next* functions of the current thread use,
+	 * for example a seeded {@link java.util.Random} to make generated values
+	 * reproducible. Restore the returned previous source when done.
+	 *
+	 * @param random random source, or null for {@link ThreadLocalRandom}
+	 * @return the previous random source, or null
+	 */
+	public static java.util.Random setRandom(final java.util.Random random) {
+		final java.util.Random previous = RANDOM.get();
+		if (random == null) {
+			RANDOM.remove();
+		} else {
+			RANDOM.set(random);
+		}
+		return previous;
+	}
+
+	private static java.util.Random random() {
+		final java.util.Random random = RANDOM.get();
+		return random != null ? random : ThreadLocalRandom.current();
+	}
+
+	/**
+	 * Creates a random (version 4) UUID from the current random source, so that it
+	 * is reproducible with {@link #setRandom(java.util.Random)}.
+	 *
+	 * @return UUID
+	 */
+	public static java.util.UUID nextUUID() {
+		final java.util.Random random = random();
+		long most = random.nextLong();
+		long least = random.nextLong();
+		most = (most & 0xffffffffffff0fffL) | 0x0000000000004000L; // version 4
+		least = (least & 0x3fffffffffffffffL) | 0x8000000000000000L; // IETF variant
+		return new java.util.UUID(most, least);
+	}
+
+	/**
 	 * doubleをランダムで生成します
 	 * 
 	 * @param bound 上限(含まず)
 	 * @return 生成した値
 	 */
 	public static double nextDouble(double bound) {
-		return ThreadLocalRandom.current().nextDouble(bound);
+		return random().nextDouble(bound);
 	}
 
 	/**
@@ -679,7 +722,7 @@ public final class MvelUtils {
 	 * @return 生成した値
 	 */
 	public static double nextDouble(double origin, double bound) {
-		return ThreadLocalRandom.current().nextDouble(origin, bound);
+		return random().nextDouble(origin, bound);
 	}
 
 	/**
@@ -729,7 +772,7 @@ public final class MvelUtils {
 	 * @return 生成した値
 	 */
 	public static int nextInt(int origin, int bound) {
-		return ThreadLocalRandom.current().nextInt(origin, bound);
+		return random().nextInt(origin, bound);
 	}
 
 	/**
@@ -739,7 +782,7 @@ public final class MvelUtils {
 	 * @return 生成した値
 	 */
 	public static int nextInt(int bound) {
-		return ThreadLocalRandom.current().nextInt(bound);
+		return random().nextInt(bound);
 	}
 
 	/**
@@ -750,7 +793,7 @@ public final class MvelUtils {
 	 * @return 生成した値
 	 */
 	public static long nextLong(long origin, long bound) {
-		return ThreadLocalRandom.current().nextLong(origin, bound);
+		return random().nextLong(origin, bound);
 	}
 
 	/**
@@ -760,7 +803,7 @@ public final class MvelUtils {
 	 * @return 生成した値
 	 */
 	public static long nextLong(int bound) {
-		return ThreadLocalRandom.current().nextLong(bound);
+		return random().nextLong(bound);
 	}
 
 	public static String writeZip(String filePath, String zipFilePath) throws URISyntaxException, IOException {
@@ -805,14 +848,15 @@ public final class MvelUtils {
 		return getReader(filePath, encoding);
 	}
 
-	private static ThreadLocal<RandomDataGenerator> threadLocalRandomDataGenerator = ThreadLocal
-			.withInitial(() -> new RandomDataGenerator());
+	private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
 	private static final RandomStringGenerator ALPHA_NUMERIC_GENERATOR = new RandomStringGenerator.Builder()
-			.withinRange('0', 'z').filteredBy(Character::isLetterOrDigit).get();
+			.withinRange('0', 'z').filteredBy(Character::isLetterOrDigit).usingRandom(bound -> random().nextInt(bound))
+			.get();
 
 	private static final RandomStringGenerator ALPHA_GENERATOR = new RandomStringGenerator.Builder()
-			.withinRange('A', 'z').filteredBy(Character::isLetterOrDigit).get();
+			.withinRange('A', 'z').filteredBy(Character::isLetterOrDigit).usingRandom(bound -> random().nextInt(bound))
+			.get();
 
 	/**
 	 * 指定した長さの16進数文字列を取得します
@@ -821,7 +865,15 @@ public final class MvelUtils {
 	 * @return 生成した文字列
 	 */
 	public static String nextHex(int len) {
-		return threadLocalRandomDataGenerator.get().nextHexString(len);
+		if (len <= 0) {
+			throw new IllegalArgumentException("length must be positive: " + len);
+		}
+		final java.util.Random random = random();
+		final char[] chars = new char[len];
+		for (int i = 0; i < len; i++) {
+			chars[i] = HEX_DIGITS[random.nextInt(16)];
+		}
+		return new String(chars);
 	}
 
 	/**

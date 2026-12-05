@@ -2239,7 +2239,9 @@ CHECK constraints converted for another product appear in Warnings as
 **Target / Converted checks** (`[SCHEMA_CHECK_CONVERTED]`, with the difference
 such as text collation) and **Target / Check constraints**
 (`[SCHEMA_CHECK_UNRESOLVED]`, a condition that is not created on the target and
-must be created by hand before cutover).
+must be created by hand before cutover). Filtered indexes that the target cannot
+write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`)
+appear as **Target / Filtered indexes**.
 
 ## Filter warnings and retain package context after import
 

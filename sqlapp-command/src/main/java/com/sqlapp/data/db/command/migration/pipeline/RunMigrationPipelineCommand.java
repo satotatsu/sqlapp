@@ -98,6 +98,12 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * engine dataSource; nothing is written to them.
 	 */
 	private boolean previewLoad;
+	/**
+	 * Fail the MODELS step before building when model SQL reads a relation without
+	 * a reference; see
+	 * {@link ExecuteMigrationModelsCommand#setStrictReferences(boolean)}.
+	 */
+	private boolean strictReferences;
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -685,6 +691,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		command.setUnitTestsEnabled(true);
 		command.setDataTestsEnabled(true);
 		command.setFullRefresh(fullRefresh);
+		command.setStrictReferences(strictReferences);
 		try {
 			command.run();
 		} catch (final RuntimeException e) {

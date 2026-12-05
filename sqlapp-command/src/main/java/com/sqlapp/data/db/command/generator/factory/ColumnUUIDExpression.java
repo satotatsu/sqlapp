@@ -31,7 +31,8 @@ public class ColumnUUIDExpression implements ColumnFunction<String> {
 	@Override
 	public String apply(Column column) {
 		if (column.getDataType() == DataType.UUID) {
-			return "java.util.UUID.randomUUID()";
+			// nextUUID follows randomSeed, unlike java.util.UUID.randomUUID().
+			return "nextUUID()";
 		}
 		return null;
 	}

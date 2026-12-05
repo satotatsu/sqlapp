@@ -130,7 +130,10 @@ public class MySqlColumnReader extends ColumnReader {
 				return;
 			}
 			DbDataType<?> dataType = this.getDialect().getDbDataType(column);
-			column.setDefaultValue(dataType.withLiteral(def));
+			// System schemas can expose types without a registered DbDataType.
+			// COLUMN_DEFAULT is a value; expression defaults are handled by the
+			// version-specific reader after this literal mapping.
+			column.setDefaultValue(dataType == null ? "'" + def.replace("'", "''") + "'" : dataType.withLiteral(def));
 		}
 	}
 

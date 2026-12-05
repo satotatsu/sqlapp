@@ -91,7 +91,7 @@ class ColumnNextValueTest {
 		Column column = new Column();
 		column.setName("col");
 		column.setDataType(DataType.UUID);
-		assertEquals("java.util.UUID.randomUUID()", func.apply(column));
+		assertEquals("nextUUID()", func.apply(column));
 	}
 
 	@Test

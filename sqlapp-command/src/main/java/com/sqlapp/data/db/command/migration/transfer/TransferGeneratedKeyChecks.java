@@ -28,6 +28,8 @@ public final class TransferGeneratedKeyChecks {
 	 */
 	static List<String> required(BulkMigrationJobPlan plan, com.sqlapp.data.db.dialect.Dialect target,
 			TransferJobConfiguration configuration, boolean synchronizes) {
+		if (!target.supportsIdentity() && !target.supportsSequence())
+			return List.of();
 		if (synchronizes
 				&& configuration
 						.effectiveGeneratedKeyCounters() == TransferJobConfiguration.GeneratedKeyCounterMode.SYNCHRONIZE

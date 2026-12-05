@@ -624,3 +624,14 @@ Mapped column names and index predicates (2026-12-05):
   index (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`) and drops the predicate of a
   non-unique one (`[SCHEMA_INDEX_PREDICATE_DROPPED]`); previously MySQL and
   others silently created the index without the predicate.
+
+APPLY_DIFFERENCES between products, both directions (2026-12-05):
+
+- `keepEquivalentChecks` also keeps an existing filtered-index predicate that is
+  `equivalent` to the planned one; before, SQL Server and PostgreSQL targets got
+  DROP INDEX / CREATE INDEX on every review.
+- `keepTargetDetails` treated only PostgreSQL as the source of the reported
+  defaults (NOT DEFERRABLE, ASC NULLS LAST / DESC NULLS FIRST). With a
+  PostgreSQL target and another source, the existing values are now taken
+  as well, so keys, CHECK constraints and indexes are not dropped and added
+  again (verified SQL Server → PostgreSQL with a mapping file).

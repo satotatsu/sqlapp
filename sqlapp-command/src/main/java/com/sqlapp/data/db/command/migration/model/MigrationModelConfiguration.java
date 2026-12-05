@@ -20,6 +20,11 @@ public class MigrationModelConfiguration {
 	private List<Model> models = new ArrayList<>();
 	private List<Source> sources = new ArrayList<>();
 	private List<UnitTest> unitTests = new ArrayList<>();
+	/**
+	 * Fail before building when model SQL reads a model or a declared source table
+	 * by name without {@code /*$ref*&#47;} or {@code /*$source*&#47;}.
+	 */
+	private boolean strictReferences;
 
 	@Getter
 	@Setter

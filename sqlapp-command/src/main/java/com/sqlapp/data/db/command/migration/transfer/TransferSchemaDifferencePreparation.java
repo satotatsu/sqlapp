@@ -249,8 +249,12 @@ final class TransferSchemaDifferencePreparation {
 			if (existing == null || existing.getClass() != constraint.getClass())
 				continue;
 			replaceSpecifics(existing.getSpecifics(), constraint.getSpecifics());
+			// NOT DEFERRABLE is the default: one product reports it, the other does not.
 			if (existing.getDeferrability() == null && constraint.getDeferrability() == Deferrability.NotDeferrable)
 				constraint.setDeferrability((Deferrability) null);
+			else if (existing.getDeferrability() == Deferrability.NotDeferrable
+					&& constraint.getDeferrability() == null)
+				constraint.setDeferrability(Deferrability.NotDeferrable);
 			if (constraint instanceof UniqueConstraint unique && existing instanceof UniqueConstraint before) {
 				if (unique.getIndexType() == null)
 					unique.setIndexType(before.getIndexType());
@@ -273,14 +277,20 @@ final class TransferSchemaDifferencePreparation {
 		target.putAll(old);
 	}
 
+	/**
+	 * The natural NULLS order (ASC NULLS LAST, DESC NULLS FIRST) is a default:
+	 * PostgreSQL reports it, other products do not. Whichever side reports it, the
+	 * planned column takes the existing one.
+	 */
 	private static void keepNullsOrder(ReferenceColumnCollection old, ReferenceColumnCollection target) {
 		for (var column : target) {
 			final var existing = old.get(column.getName());
-			if (existing == null || existing.getNullsOrder() != null || column.getNullsOrder() == null)
+			if (existing == null || existing.getNullsOrder() == column.getNullsOrder())
 				continue;
 			final var natural = column.getOrder() == Order.Desc ? NullsOrder.NullsFirst : NullsOrder.NullsLast;
-			if (column.getNullsOrder() == natural)
-				column.setNullsOrder((NullsOrder) null);
+			final var reported = existing.getNullsOrder() != null ? existing.getNullsOrder() : column.getNullsOrder();
+			if (reported == natural && (existing.getNullsOrder() == null || column.getNullsOrder() == null))
+				column.setNullsOrder(existing.getNullsOrder());
 		}
 	}
 

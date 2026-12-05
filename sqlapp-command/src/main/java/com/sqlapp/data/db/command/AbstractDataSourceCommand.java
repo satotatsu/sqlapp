@@ -257,11 +257,11 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	}
 
 	protected String getCurrentCatalogName(final Connection connection) throws SQLException {
-		return connection.getCatalog();
+		return getDialect(connection).getCatalogReader().getCurrentCatalogName(connection);
 	}
 
 	protected String getCurrentSchemaName(final Connection connection) throws SQLException {
-		return connection.getSchema();
+		return getDialect(connection).getCatalogReader().getSchemaReader().getCurrentSchemaName(connection);
 	}
 
 	/**

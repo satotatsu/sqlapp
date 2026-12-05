@@ -653,8 +653,8 @@ public class GeneratorRegressionTest extends AbstractGeneratorCommandTest {
 			final File dir = writeConfig(ds, "GEN_BULK", 7, "bulk");
 
 			insertCommand(ds, new GenerateDataInsertCommand(), "GEN_BULK", dir, new ByteArrayOutputStream()).run();
-			// NAME uses random strings, which randomSeed does not control.
-			final String sql = "SELECT ID, CHAR_LENGTH(NAME), AMOUNT, D FROM GEN_BULK ORDER BY ID";
+			// randomSeed also makes the random NAME strings reproducible.
+			final String sql = "SELECT ID, NAME, AMOUNT, D FROM GEN_BULK ORDER BY ID";
 			final List<List<Object>> jdbcRows = query(ds, sql);
 			executeSql(setup, "DELETE FROM GEN_BULK");
 
@@ -711,6 +711,55 @@ public class GeneratorRegressionTest extends AbstractGeneratorCommandTest {
 			command.run();
 			assertEquals(4, count(ds, "GEN_AUTO"));
 			dropTables(command, "GEN_AUTO");
+		} finally {
+			ds.close();
+		}
+	}
+
+	@Test
+	public void testBaseTimeInWeightExpression() {
+		final TableGeneratorConfig config = new TableGeneratorConfig();
+		config.setName("T");
+		config.setBaseTime(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+		final com.sqlapp.data.db.command.generator.config.FileGeneratorConfig file = new com.sqlapp.data.db.command.generator.config.FileGeneratorConfig();
+		file.setLookupGroup("G");
+		file.setDataSourceExpression("[[\"CODE\":\"A\"], [\"CODE\":\"B\"]]");
+		file.setSelectionStrategy(com.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy.RANDOM);
+		// Only B has weight, and only when _baseTime is visible to the weight
+		// expression.
+		file.setSelectionStrategyWeightExpression("_baseTime != null && CODE == \"B\" ? 1 : 0");
+		config.addFileDefinition(file);
+		file.loadData();
+		for (int i = 0; i < 20; i++) {
+			assertEquals("B", file.getValueMap(i).get("CODE"));
+		}
+	}
+
+	@Test
+	public void testRandomSeedMakesGeneratedValuesReproducible() throws Exception {
+		final HikariDataSource ds = newInternalDataSource();
+		try {
+			final GenerateDataConfigCommand setup = configCommand(ds, "GEN_SEED");
+			dropTables(setup, "GEN_SEED");
+			executeSql(setup, "CREATE TABLE GEN_SEED (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), CODE CHAR(8),"
+					+ " RATE DOUBLE, U UUID)");
+			final File dir = writeConfig(ds, "GEN_SEED", 5, "seed");
+			final String sql = "SELECT * FROM GEN_SEED ORDER BY ID";
+			final List<List<List<Object>>> runs = CommonUtils.list();
+			for (long seed : new long[] { 7L, 7L, 8L }) {
+				final GenerateDataInsertCommand command = insertCommand(ds, new GenerateDataInsertCommand(), "GEN_SEED",
+						dir, new ByteArrayOutputStream());
+				command.setRandomSeed(seed);
+				// Batch size does not change the values.
+				command.setDmlBatchSize(seed == 7L && runs.isEmpty() ? 1 : 10);
+				command.run();
+				runs.add(query(ds, sql));
+				executeSql(setup, "DELETE FROM GEN_SEED");
+			}
+			assertEquals(5, runs.get(0).size());
+			assertEquals(runs.get(0), runs.get(1));
+			assertFalse(runs.get(0).equals(runs.get(2)));
+			dropTables(setup, "GEN_SEED");
 		} finally {
 			ds.close();
 		}

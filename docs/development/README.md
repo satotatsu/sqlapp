@@ -30,6 +30,7 @@
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
+| Review the ClickHouse migration target conversion proposal | [ClickHouse migration target](clickhouse-migration-target.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |
 | Review Db2 LUW metadata and DDL recreation | [Db2 dialect coverage](db2-dialect-parity.md) |
 | Check Db2 dialect completion gates | [Db2 dialect completion](db2-dialect-completion.md) |

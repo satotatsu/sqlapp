@@ -477,7 +477,8 @@ public final class TransferFileImportService {
 		var stageCopy = BulkMigrationJobPlanner.plan(stageTasks, original.getLifecycle());
 		var stageSchema = TransferSchemaPreparation.plan(target, schema, stageCopy,
 				TransferJobConfiguration.SchemaMode.CREATE_MISSING, loaded.configuration().compatibilityPolicy(),
-				projection, null, false, true, loaded.configuration().defaultConversion());
+				projection, null, false, true, loaded.configuration().defaultConversion(),
+				loaded.configuration().effectiveCreateForeignKeys(), loaded.configuration().targetConversion());
 		if (stageSchema.tables().stream()
 				.anyMatch(table -> table.action() != TransferSchemaPreparation.TableAction.CREATE))
 			throw new TransferSchemaPreparation.ValidationException(
@@ -793,7 +794,8 @@ public final class TransferFileImportService {
 		var schema = TransferSchemaPreparation.plan(target, loaded.schema(), plan, loaded.configuration().schemaMode(),
 				loaded.configuration().compatibilityPolicy(), loaded.projection(),
 				loaded.configuration().effectiveGeneratedKeyColumn(), staged(loaded), false,
-				loaded.configuration().defaultConversion());
+				loaded.configuration().defaultConversion(), loaded.configuration().effectiveCreateForeignKeys(),
+				loaded.configuration().targetConversion());
 		var warnings = new ArrayList<>(schema.warnings());
 		// Counter state is independent of table creation and row-copy verification.
 		for (String check : TransferGeneratedKeyChecks.required(plan, TransferJobPreparationService.dialect(target),

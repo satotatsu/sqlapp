@@ -137,7 +137,9 @@ public class QueryGeneratorConfig {
 				}
 			}
 			valueSelectionFunction = selectionStrategy.createValueSelectionFunction(this.values,
-					selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+					// Weights are evaluated like other expressions, with _baseTime available.
+					selectionStrategyWeightExpression,
+					(expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 					this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 		}
 	}
@@ -150,7 +152,8 @@ public class QueryGeneratorConfig {
 	public void copyData(QueryGeneratorConfig original) throws SQLException {
 		this.values = original.values;
 		valueSelectionFunction = selectionStrategy.createValueSelectionFunction(original.values,
-				selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+				// Weights are evaluated like other expressions, with _baseTime available.
+				selectionStrategyWeightExpression, (expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 				this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 	}
 

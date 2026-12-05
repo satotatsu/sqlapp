@@ -61,6 +61,12 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 */
 	private File targetMappingFile;
 
+	/**
+	 * Fail before opening a connection when model SQL reads a relation without a
+	 * reference. The YAML key {@code strictReferences} turns this on as well.
+	 */
+	private boolean strictReferences;
+
 	private List<MigrationTransformationTestResult> unitTestResults = List.of();
 	/**
 	 * Relations that model SQL reads by name without {@code /*$ref*&#47;} or
@@ -86,6 +92,10 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		final var resolved = new MigrationModelConfigurationResolver().resolve(configurationFile);
 		final var plan = resolved.plan();
 		warnings = plan.warnings();
+		if (!warnings.isEmpty() && (strictReferences || resolved.strictReferences())) {
+			throw new CommandException("Model SQL reads relations without references (strictReferences):"
+					+ System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", warnings));
+		}
 		for (final String warning : warnings) {
 			info("WARNING: ", warning);
 		}

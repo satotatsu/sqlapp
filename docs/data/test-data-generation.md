@@ -59,6 +59,14 @@ separate so a load does not regenerate and overwrite your edited templates.
 The example assumes the target tables already exist. Template generation reads
 the configured database; loading inserts into it and runs configured SQL hooks.
 
+When a template already exists, `overwriteMode` on `GenerateDataConfigTask`
+decides what happens: `OVERWRITE` (default) replaces it, `SKIP` keeps your edited
+template and only creates missing ones, `BACKUP` copies it to
+`<name>.<timestamp>.bak` before replacing it, and `FAIL` stops with an error.
+Templates are named after the table; when several selected schemas contain a
+table with the same name, they are named `<schema>.<table>` and their SQL is
+qualified with the schema name.
+
 ## What the workbook can express
 
 Each generated Excel workbook has four sheets. Labels and comments can be

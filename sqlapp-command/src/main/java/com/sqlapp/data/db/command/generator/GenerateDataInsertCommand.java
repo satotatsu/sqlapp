@@ -90,6 +90,7 @@ import com.sqlapp.jdbc.sql.SqlParameterCollection;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 import com.sqlapp.util.CommonUtils;
 import com.sqlapp.util.eval.mvel.CachedMvelEvaluator;
+import com.sqlapp.util.eval.mvel.MvelUtils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -417,6 +418,24 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		});
 		tableConfig.setEvaluator(evaluator);
 		tableConfig.validateLoadedData();
+		// Seeded expression functions (nextInt, nextAlphaNumeric, nextUUID and so on)
+		// make generated values reproducible. Counting and lookups above do not
+		// consume this random source, so the values do not depend on them.
+		final Long seed = tableConfig.getRandomSeed();
+		final java.util.Random previousRandom = seed == null ? null
+				: MvelUtils.setRandom(tableConfig.createSelectionRandom("expressions"));
+		try {
+			generateAndInsert(connection, dialect, table, tableConfig, start, startLocalTime, rowAmplificationFactor);
+		} finally {
+			if (seed != null) {
+				MvelUtils.setRandom(previousRandom);
+			}
+		}
+	}
+
+	private void generateAndInsert(final Connection connection, final Dialect dialect, final Table table,
+			final TableGeneratorConfig tableConfig, final long start, final LocalDateTime startLocalTime,
+			final long rowAmplificationFactor) throws SQLException {
 		tableConfig.calculateInitialObjectValues();
 		if (preview) {
 			preview(connection, dialect, table, tableConfig);
@@ -967,7 +986,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		final long[] generatedCount = new long[1];
 		final BulkOption option = createBulkOption(dialect, executor, table);
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			dialect.setFetchSizeForStream(statement, fetchSize);
+			if (allowsStatementsWhileStreaming(dialect)) {
+				dialect.setFetchSizeForStream(statement, fetchSize);
+			} else if (fetchSize > 0) {
+				statement.setFetchSize(fetchSize);
+			}
 			try (final ResultSet resultSet = statement.executeQuery()) {
 				startTable.readMetaData(resultSet);
 				final GeneratedRowIterator rows = new GeneratedRowIterator(resultSet, startTable, table, tableConfig,
@@ -985,6 +1008,16 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			throw sqlFailure(table, generatedCount[0], e);
 		}
 		return generatedCount[0];
+	}
+
+	/**
+	 * The bulk insert runs while startValueSql rows are still being read. MySQL and
+	 * MariaDB Connector/J reject any statement on a connection with an open
+	 * streaming result set, so their start rows are read without streaming.
+	 */
+	private static boolean allowsStatementsWhileStreaming(final Dialect dialect) {
+		final String product = dialect.getProductName();
+		return !"MySQL".equals(product) && !"MariaDB".equals(product);
 	}
 
 	/** Carries a SQLException through an Iterator. */

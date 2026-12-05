@@ -43,6 +43,7 @@ passes, and then runs the [data tests](#data-tests) of the built models.
 | `testOnly` | `Property<Boolean>` | yes | `false` | Run unit tests and build nothing |
 | `dataTestsEnabled` | `Property<Boolean>` | yes | `true` | Check built models; rollback depends on engine transaction support |
 | `fullRefresh` | `Property<Boolean>` | yes | `false` | Rebuild [incremental models](#incremental-models) from all rows |
+| `strictReferences` | `Property<Boolean>` | yes | `false` | Fail before building when model SQL reads a relation without a reference; the YAML key of the same name also enables it |
 | `targetMappingFile` | `RegularFileProperty` | no | — | Transfer name mapping with the [declared column types](#declared-columns), written after a complete build |
 
 ## Configuration
@@ -73,6 +74,7 @@ models:
 | `models[].materialized` | `view` (default) or `table` |
 | `models[].schema` | Optional schema; created when missing |
 | `models[].parameters` | Values for sqlapp comment-template parameters in the SQL |
+| `strictReferences` | `true` fails the run before building when model SQL reads a model or source table without a reference; see below |
 | `sources[].table` | Existing table, `table` or `schema.table`; use `schema` separately when a name contains a dot |
 | `sources[].file` | Data file read in place. A glob such as `data/*.parquet` is passed to the engine |
 | `sources[].format` | `parquet`, `csv`, `tsv` or `json` when the file extension does not identify it |
@@ -134,6 +136,10 @@ names another model, its own table or the table of a declared source after
 Write /*$ref*/stg_order.` and builds as usual; the pipeline adds the warnings to
 the `MODELS` step. The check is lexical: CTE names, table functions and
 subqueries are ignored, and a name built dynamically is not seen.
+
+To enforce references, for example in CI, set `strictReferences: true` at the
+top of the YAML or the `strictReferences` property of the task: the warnings
+become one error before a connection is used, and nothing is built.
 
 The short and long forms build the same relations, but a model's fingerprint
 covers its SQL text. Rewriting the references of an incremental model, or of a
@@ -687,6 +693,7 @@ runMigrationPipeline {
 | `fullRefresh` | `Property<Boolean>` | yes | `false` | Rebuild incremental models from all rows |
 | `resumeRun` | `Property<String>` | no | — | ID of the failed run to resume; see [Resuming a failed run](#resuming-a-failed-run) |
 | `previewLoad` | `Property<Boolean>` | yes | `false` | In review only, also review the load jobs against the source and the engine; see below |
+| `strictReferences` | `Property<Boolean>` | yes | `false` | Fail the `MODELS` step before building when model SQL reads a relation without a reference |
 | `workspaceDirectory` | `DirectoryProperty` | yes | `build/sqlapp-migration/pipeline` | One directory per run |
 
 Without `allowExecution` the task reads the definitions without connecting and

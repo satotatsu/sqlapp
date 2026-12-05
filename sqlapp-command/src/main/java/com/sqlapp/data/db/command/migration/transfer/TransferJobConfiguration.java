@@ -17,7 +17,88 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		TargetPreparation targetPreparation, GeneratedKeyCounterMode generatedKeyCounters,
 		DefaultConversion defaultConversion,
 		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Boolean createForeignKeys,
-		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY) java.util.Map<String, Incremental> incremental) {
+		@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY) java.util.Map<String, Incremental> incremental,
+		TargetConversion targetConversion, SourceOptions sourceOptions) {
+
+	/** Retains the constructor predating explicit dialect conversion settings. */
+	public TransferJobConfiguration(int formatVersion, String source, String target, List<String> tables,
+			SchemaMode schemaMode, String sourceSchema, String targetSchema, String mappingFile, Integer chunkSize,
+			Boolean verify, DataMode dataMode, FileTransfer files, CompatibilityPolicy compatibilityPolicy,
+			Boolean allowDestructiveSchemaChanges, String generatedKeyColumn,
+			com.sqlapp.jdbc.bulk.BulkInsertMethod insertMethod, TargetPreparation targetPreparation,
+			GeneratedKeyCounterMode generatedKeyCounters, DefaultConversion defaultConversion,
+			Boolean createForeignKeys, java.util.Map<String, Incremental> incremental) {
+		this(formatVersion, source, target, tables, schemaMode, sourceSchema, targetSchema, mappingFile, chunkSize,
+				verify, dataMode, files, compatibilityPolicy, allowDestructiveSchemaChanges, generatedKeyColumn,
+				insertMethod, targetPreparation, generatedKeyCounters, defaultConversion, createForeignKeys,
+				incremental, null, null);
+	}
+
+	public record TargetConversion(ClickHouseConversion clickhouse) {
+		public TargetConversion {
+			if (clickhouse == null)
+				throw new IllegalArgumentException("targetConversion needs clickhouse settings");
+		}
+	}
+
+	public record ClickHouseConversion(SkipIndexes indexes, java.util.Map<String, TableLayout> tables) {
+		public ClickHouseConversion {
+			tables = tables == null ? java.util.Map.of() : java.util.Map.copyOf(tables);
+		}
+
+		public java.util.Map<String, String> settings(String table) {
+			var result = new java.util.LinkedHashMap<String, String>();
+			if (indexes != null) {
+				result.put("indexMode", indexes.mode().name());
+				if (indexes.type() != null)
+					result.put("indexType", indexes.type());
+				result.put("granularity", indexes.granularity().toString());
+			}
+			var layout = tables.get(table);
+			if (layout != null) {
+				if (layout.orderBy() != null)
+					result.put("orderBy", layout.orderBy());
+				if (layout.partitionBy() != null)
+					result.put("partitionBy", layout.partitionBy());
+			}
+			return result;
+		}
+	}
+
+	public enum IndexConversionMode {
+		OMIT, SKIP_INDEX
+	}
+
+	public record SkipIndexes(IndexConversionMode mode, String type, Integer granularity) {
+		public SkipIndexes {
+			mode = mode == null ? IndexConversionMode.OMIT : mode;
+			granularity = granularity == null ? 1 : granularity;
+			if (granularity < 1 || mode == IndexConversionMode.SKIP_INDEX && (type == null || type.isBlank()))
+				throw new IllegalArgumentException("SKIP_INDEX needs a type and positive granularity");
+			if (mode == IndexConversionMode.OMIT && type != null)
+				throw new IllegalArgumentException("index type requires SKIP_INDEX");
+		}
+	}
+
+	public record TableLayout(String partitionBy, String orderBy) {
+	}
+
+	public record SourceOptions(ClickHouseSource clickhouse) {
+		public SourceOptions {
+			if (clickhouse == null)
+				throw new IllegalArgumentException("sourceOptions needs clickhouse settings");
+		}
+	}
+
+	public enum StringType {
+		BINARY, TEXT
+	}
+
+	public record ClickHouseSource(StringType stringType) {
+		public ClickHouseSource {
+			stringType = stringType == null ? StringType.BINARY : stringType;
+		}
+	}
 
 	/**
 	 * How an {@link TargetPreparation#INCREMENTAL} job finds the rows to copy again
@@ -270,7 +351,8 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 		return new TransferJobConfiguration(formatVersion, source, target, tables, schemaMode, sourceSchema,
 				targetSchema, mappingFile, chunkSize, verify, dataMode, files, compatibilityPolicy,
 				allowDestructiveSchemaChanges, generatedKeyColumn, insertMethod, targetPreparation,
-				generatedKeyCounters, defaultConversion, createForeignKeys, incremental);
+				generatedKeyCounters, defaultConversion, createForeignKeys, incremental, targetConversion,
+				sourceOptions);
 	}
 
 	/**
@@ -510,6 +592,8 @@ public record TransferJobConfiguration(int formatVersion, String source, String 
 	}
 
 	public TransferJobConfiguration {
+		if (targetConversion != null && schemaMode != SchemaMode.CREATE_MISSING)
+			throw new IllegalArgumentException("targetConversion requires CREATE_MISSING");
 		if (generatedKeyColumn != null) {
 			if (schemaMode != SchemaMode.CREATE_MISSING_WITH_IDENTITY)
 				throw new IllegalArgumentException("generatedKeyColumn requires CREATE_MISSING_WITH_IDENTITY.");

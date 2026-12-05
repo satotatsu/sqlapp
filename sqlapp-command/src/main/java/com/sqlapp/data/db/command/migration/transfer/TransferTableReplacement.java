@@ -84,7 +84,7 @@ public final class TransferTableReplacement {
 					targets.getFirst().schema(), "mapping.yaml", cfg.chunkSize(), true,
 					TransferJobConfiguration.DataMode.JDBC_DIRECT, null, cfg.compatibilityPolicy(), false, null,
 					cfg.insertMethod(), TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY,
-					cfg.generatedKeyCounters(), cfg.defaultConversion(), null, null);
+					cfg.generatedKeyCounters(), cfg.defaultConversion(), null, null, null, cfg.sourceOptions());
 			var io = new TransferJobConfigurationIO();
 			var saved = io.write(directory.resolve("copy.yaml"), io.format(copy), null);
 			return new Plan(targets, saved.file(), saved.fingerprint(), mapping.fingerprint());

@@ -28,10 +28,19 @@ import com.sqlapp.util.YamlConverter;
 /** Reads model YAML and its SQL files into a validated plan. */
 public final class MigrationModelConfigurationResolver {
 
+	/**
+	 * @param strictReferences whether the YAML turns reads without references into
+	 *                         errors
+	 */
 	public record Resolution(MigrationModelPlan plan, List<MigrationModelUnitTest> unitTests,
-			List<MigrationModelDataTest> dataTests) {
+			List<MigrationModelDataTest> dataTests, boolean strictReferences) {
 		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests) {
 			this(plan, unitTests, List.of());
+		}
+
+		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests,
+				final List<MigrationModelDataTest> dataTests) {
+			this(plan, unitTests, dataTests, false);
 		}
 
 		public Resolution {
@@ -92,7 +101,7 @@ public final class MigrationModelConfigurationResolver {
 					dataTests.add(dataTest);
 				}
 			}
-			return new Resolution(plan, unitTests, dataTests);
+			return new Resolution(plan, unitTests, dataTests, value.isStrictReferences());
 		} catch (IllegalArgumentException e) {
 			throw new CommandException("Invalid migration model configuration: " + e.getMessage(), e);
 		}

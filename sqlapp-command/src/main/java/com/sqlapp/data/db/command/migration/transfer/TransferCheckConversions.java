@@ -146,8 +146,9 @@ final class TransferCheckConversions {
 	}
 
 	/**
-	 * Keeps the existing target's text of a CHECK constraint that says the same as
-	 * the planned one, so APPLY_DIFFERENCES does not drop and add it again.
+	 * Keeps the existing target's text of a CHECK constraint or filtered-index
+	 * predicate that says the same as the planned one, so APPLY_DIFFERENCES does
+	 * not drop and add it again.
 	 *
 	 * @param existing table read from the target
 	 * @param desired  planned table, changed in place
@@ -161,6 +162,13 @@ final class TransferCheckConversions {
 					&& CheckConditionMigration.equivalent(check.getExpression(), current.getExpression(), columns,
 							dialect)) {
 				check.setExpression(current.getExpression());
+			}
+		}
+		for (final var index : desired.getIndexes()) {
+			final var before = existing.getIndexes().get(index.getName());
+			if (index.getWhere() != null && before != null && before.getWhere() != null
+					&& CheckConditionMigration.equivalent(index.getWhere(), before.getWhere(), columns, dialect)) {
+				index.setWhere(before.getWhere());
 			}
 		}
 		for (final Column column : desired.getColumns()) {
