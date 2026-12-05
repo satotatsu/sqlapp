@@ -15,7 +15,10 @@ import com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseTypes;
 class ClickHouseLiteralsTest {
 	@Test
 	void exactWideNumbersBytesAndStringEscapes() {
-		assertEquals("CAST(18446744073709551615 AS UInt64)", literal("UInt64", new BigInteger("18446744073709551615")));
+		assertEquals("CAST(CAST('18446744073709551615' AS UInt64) AS UInt64)",
+				literal("UInt64", new BigInteger("18446744073709551615")));
+		assertEquals("CAST(CAST('0.00000001' AS Decimal(20,8)) AS Decimal(20,8))",
+				literal("Decimal(20,8)", new java.math.BigDecimal("1E-8")));
 		assertEquals("CAST(unhex('00ff20') AS FixedString(3))", literal("FixedString(3)", new byte[] { 0, -1, 32 }));
 		assertEquals("CAST('a\\'b\\\\c' AS String)", literal("String", "a'b\\c"));
 		assertEquals("NULL", literal("Nullable(String)", null));
@@ -27,7 +30,7 @@ class ClickHouseLiteralsTest {
 				literal("Array(Nullable(UInt64))", new Long[] { 1L, null, 3L }));
 		assertEquals("CAST(map('k', [1, 2]) AS Map(String, Array(UInt64)))",
 				literal("Map(String, Array(UInt64))", Map.of("k", new long[] { 1, 2 })));
-		assertEquals("CAST(tuple(1, ['a', 'b']) AS Tuple(Mixed UInt64, values Array(String)))",
+		assertEquals("CAST(tuple(CAST('1' AS UInt64), ['a', 'b']) AS Tuple(Mixed UInt64, values Array(String)))",
 				literal("Tuple(Mixed UInt64, values Array(String))",
 						Map.of("Mixed", BigInteger.ONE, "values", List.of("a", "b"))));
 		assertThrows(IllegalArgumentException.class, () -> literal("Tuple(a UInt64)", Map.of("other", 1)));

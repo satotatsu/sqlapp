@@ -211,6 +211,40 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
+	protected com.sqlapp.data.db.dialect.TableMigration.Result convertTableForMigration(
+			com.sqlapp.data.schemas.Table source, com.sqlapp.data.schemas.Table remapped, Dialect sourceDialect,
+			java.util.Map<String, String> settings) {
+		return com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseTableMigration.convert(source, remapped,
+				sourceDialect, this, settings);
+	}
+
+	@Override
+	public boolean supportsTableMigration() {
+		return true;
+	}
+
+	@Override
+	public Column projectMigrationSourceColumn(Column source, java.util.Map<String, String> settings) {
+		if (!settings.keySet().stream().allMatch("stringType"::equals))
+			throw new IllegalArgumentException("Unknown ClickHouse source option");
+		String mode = settings.getOrDefault("stringType", "BINARY");
+		if (!java.util.Set.of("BINARY", "TEXT").contains(mode))
+			throw new IllegalArgumentException("stringType must be BINARY or TEXT");
+		Column result = source.clone();
+		String nativeType = source.getDataTypeName();
+		if (mode.equals("TEXT") && java.util.Set
+				.of("String", "Nullable(String)", "LowCardinality(String)", "LowCardinality(Nullable(String))")
+				.contains(java.util.Objects.toString(nativeType, ""))) {
+			result.setDataType(DataType.LONGVARCHAR).setLength((Long) null);
+			SchemaProperties.DATA_TYPE_NAME.setValue(result, nativeType);
+			result.getSpecifics().put("clickhouse.string_text", "true");
+			var converter = getColumnValueConverter(result);
+			result.setConverter(converter).setFormatter(converter);
+		}
+		return result;
+	}
+
+	@Override
 	public CatalogReader getCatalogReader() {
 		return new ClickHouseCatalogReader(this);
 	}

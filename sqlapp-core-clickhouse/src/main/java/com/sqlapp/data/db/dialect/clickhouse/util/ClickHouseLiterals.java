@@ -92,8 +92,11 @@ public final class ClickHouseLiterals {
 			return "unhex(" + dialect.toStringLiteral(HexFormat.of().formatHex(bytes)) + ")";
 		if (value instanceof Boolean bool)
 			return bool ? "true" : "false";
-		if (value instanceof BigInteger || value instanceof BigDecimal || value instanceof Byte
-				|| value instanceof Short || value instanceof Integer || value instanceof Long)
+		if (value instanceof BigDecimal decimal)
+			return "CAST(" + dialect.toStringLiteral(decimal.toPlainString()) + " AS " + type + ")";
+		if (value instanceof BigInteger integer)
+			return "CAST(" + dialect.toStringLiteral(integer.toString()) + " AS " + type + ")";
+		if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long)
 			return value.toString();
 		if (value instanceof Float number)
 			return Float.isFinite(number) ? number.toString()

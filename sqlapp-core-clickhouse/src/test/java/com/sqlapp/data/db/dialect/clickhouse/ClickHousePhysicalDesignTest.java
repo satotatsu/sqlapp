@@ -35,6 +35,26 @@ class ClickHousePhysicalDesignTest {
 	}
 
 	@Test
+	void mutationsRejectMissingLogicalKeysEvenWithPhysicalSortingKeys() {
+		Table table = new Table("events").setSchemaName("db");
+		table.setDialect(DialectHolder.defaultDialect);
+		table.getColumns().add(new Column("id").setDataType(DataType.INT).setNullable(false));
+		table.getColumns().add(new Column("payload").setDataType(DataType.VARCHAR));
+		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
+		for (var type : List.of(SqlType.UPDATE, SqlType.DELETE)) {
+			assertThrows(com.sqlapp.exceptions.MissingWhereClauseKeyException.class,
+					() -> registry.createSql(table, type));
+		}
+		table.getSpecifics().put("clickhouse.engine", "MergeTree");
+		table.getSpecifics().put("clickhouse.sorting_key", "id");
+		table.getSpecifics().put("clickhouse.primary_key", "id");
+		table.getColumns().get("id").getSpecifics().put("clickhouse.sorting_key", "true");
+		for (var type : List.of(SqlType.UPDATE, SqlType.DELETE))
+			assertThrows(com.sqlapp.exceptions.MissingWhereClauseKeyException.class,
+					() -> registry.createSqlNodes(table, type));
+	}
+
+	@Test
 	void mutationsRequireKeysAndWaitForEveryReplica() {
 		Table table = new Table("events").setSchemaName("db");
 		table.setDialect(DialectHolder.defaultDialect);

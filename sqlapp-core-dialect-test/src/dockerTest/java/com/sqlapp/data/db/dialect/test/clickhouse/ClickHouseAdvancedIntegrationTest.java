@@ -23,6 +23,55 @@ import com.sqlapp.jdbc.bulk.BulkOption;
 /** Runs only against an explicitly authorized, disposable server. */
 class ClickHouseAdvancedIntegrationTest extends ClickHouseDockerTestSupport {
 	@Test
+	void numericLiteralsPreserveDecimalAndWideIntegerValues() throws Exception {
+		withDatabase((connection, dialect, database) -> {
+			String decimal = "123456789012345678901234567890.12345678901234567890";
+			String integer = "57896044618658097711785492504343953926634992332820282019728792003956564819967";
+			try (var statement = connection.createStatement()) {
+				// Reproduce the old numeric-token path before checking the generated literal.
+				try (var rs = statement.executeQuery("SELECT CAST(" + decimal + " AS Decimal(76,20))")) {
+					assertTrue(rs.next());
+					assertNotEquals(0, new java.math.BigDecimal(decimal).compareTo(rs.getBigDecimal(1)));
+				}
+				String qualified = "`" + database + "`.`literal_numbers`";
+				statement.execute("CREATE TABLE " + qualified
+						+ " (d Decimal(76,20), n Int256, nested Map(String,Array(Decimal(76,20)))) ENGINE=MergeTree ORDER BY tuple()");
+				var table = dialect.readSchema(connection, database).getTables().get("literal_numbers");
+				String literal = dialect.getSqlValueDefinition(table.getColumns().get("d"),
+						new java.math.BigDecimal(decimal));
+				String wide = dialect.getSqlValueDefinition(table.getColumns().get("n"),
+						new java.math.BigInteger(integer));
+				String nested = dialect.getSqlValueDefinition(table.getColumns().get("nested"),
+						java.util.Map.of("x", List.of(new java.math.BigDecimal(decimal))));
+				statement.execute("INSERT INTO " + qualified + " SELECT " + literal + "," + wide + "," + nested);
+				for (var type : List.of(SqlType.UPDATE, SqlType.DELETE))
+					assertThrows(com.sqlapp.exceptions.MissingWhereClauseKeyException.class,
+							() -> dialect.createSqlFactoryRegistry().createSql(table, type));
+				var row = table.newRow();
+				row.put("d", new java.math.BigDecimal(decimal));
+				row.put("n", new java.math.BigInteger(integer));
+				row.put("nested", java.util.Map.of("x", List.of(new java.math.BigDecimal(decimal))));
+				table.getRows().add(row);
+				var node = dialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.INSERT_ROWS).getFirst();
+				var handler = new com.sqlapp.jdbc.sql.JdbcHandler(node);
+				handler.setDialect(dialect);
+				handler.execute(connection, table.getRows());
+				try (var rs = statement.executeQuery("SELECT d,toString(n),nested['x'][1] FROM " + qualified)) {
+					assertTrue(rs.next());
+					assertEquals(0, new java.math.BigDecimal(decimal).compareTo(rs.getBigDecimal(1)));
+					assertEquals(integer, rs.getString(2));
+					assertEquals(0, new java.math.BigDecimal(decimal).compareTo(rs.getBigDecimal(3)));
+					assertTrue(rs.next());
+					assertEquals(0, new java.math.BigDecimal(decimal).compareTo(rs.getBigDecimal(1)));
+					assertEquals(integer, rs.getString(2));
+					assertEquals(0, new java.math.BigDecimal(decimal).compareTo(rs.getBigDecimal(3)));
+					assertFalse(rs.next());
+				}
+			}
+		});
+	}
+
+	@Test
 	void insertRowsSupportsScalarColumnsWithBinaryAndNullValues() throws Exception {
 		withDatabase((connection, dialect, database) -> {
 			String qualified = dialect.quote(database) + ".scalar_rows";

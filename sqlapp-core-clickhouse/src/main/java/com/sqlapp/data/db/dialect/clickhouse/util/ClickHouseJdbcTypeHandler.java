@@ -27,6 +27,23 @@ public final class ClickHouseJdbcTypeHandler implements JdbcTypeHandler, Seriali
 
 	@Override
 	public Object getObject(ResultSet rs, int index, Column column) throws SQLException {
+		if ("true".equals(column.getSpecifics().get("clickhouse.string_text"))) {
+			String hex = rs.getString(index);
+			if (hex == null)
+				return null;
+			try {
+				return java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+						.decode(java.nio.ByteBuffer.wrap(java.util.HexFormat.of().parseHex(hex))).toString();
+			} catch (java.nio.charset.CharacterCodingException | IllegalArgumentException failure) {
+				int row = 0;
+				try {
+					row = rs.getRow();
+				} catch (SQLException ignored) {
+					/* Driver may not expose a row ordinal. */ }
+				throw new SQLException("ClickHouse text is not valid UTF-8: " + column.getTableName() + "."
+						+ column.getName() + "; read row " + (row > 0 ? row : "position unavailable"));
+			}
+		}
 		if (temporal(column)) {
 			String value = rs.getString(index);
 			return value == null ? null
@@ -60,6 +77,8 @@ public final class ClickHouseJdbcTypeHandler implements JdbcTypeHandler, Seriali
 
 	@Override
 	public String readExpression(String expression, Column column) {
+		if ("true".equals(column.getSpecifics().get("clickhouse.string_text")))
+			return "hex(" + expression + ")";
 		if (temporal(column))
 			return "toString(toTimeZone(" + expression + ", 'UTC'))";
 		if (column.getDataType() == DataType.VARBINARY)

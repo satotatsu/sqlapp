@@ -251,6 +251,8 @@ native scalar names and type classifications remain stable during this workflow.
 
 UPDATE/DELETE emit MergeTree mutations with `mutations_sync = 2`. The caller must
 supply logical key predicates; physical sorting keys do not imply uniqueness.
+Tables without a usable logical key fail SQL generation with
+`MissingWhereClauseKeyException`, including tables read from ClickHouse metadata.
 Updating known sorting/partition columns fails. These operations do not provide
 transactional rollback or relational affected-row guarantees.
 
@@ -291,6 +293,8 @@ without automatic chunking, retries or additional transaction guarantees.
 SQL literals
 support exact numbers, binary strings, UUID, temporal values, Array/Tuple/Map and
 typed native envelopes; untyped ambiguous Variant/Dynamic/aggregate literals fail.
+BigDecimal and BigInteger literals are cast from strings (decimals use plain
+notation), including nested values, to avoid floating-point literal rounding.
 
 Differences from DuckDB are deliberate:
 
@@ -407,9 +411,14 @@ chunk resume or retries. Duplicate-preserving verification uses per-query reads,
 without a target transaction or shared snapshot. Failed batches may remain. A
 retry refuses occupied targets: inspect the transfer outcome and explicitly restore
 all affected inputs to the intended empty state. Successful LOAD steps can be
-carried over on resume. Native input tables may need separate preparation when
-source relational constraints cannot be recreated; unsupported constraints are
-never silently dropped. Transactional STAGED_REPLACE and incremental LOAD are rejected
+carried over on resume. Cross-product CREATE_MISSING converts a copy of source
+tables and retains original/candidate XML plus structured CHMIG diagnostics.
+Non-null primary keys become sorting columns; uniqueness and referential integrity
+are not emulated. Nullable primary keys fall back to tuple(), identity attributes
+are removed while existing values are copied, and index/partition conversion is
+optional and explicit. Ordinary CREATE remains strict. See
+[ClickHouse transfer settings](../docs/gradle-plugin/direct-transfer.md#clickhouse-migration-conversion).
+Transactional STAGED_REPLACE and incremental LOAD are rejected
 before execution. Incremental models themselves remain supported.
 
 For repeatable LOAD refreshes, use targetPreparation: TABLE_REPLACE with

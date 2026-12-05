@@ -194,4 +194,94 @@ class CheckConstraintTransferTest {
 		final String changes = sql(again).toLowerCase(java.util.Locale.ROOT);
 		assertFalse(changes.contains("check") || changes.contains("drop constraint"), changes);
 	}
+
+	/**
+	 * A mapping file renames columns: CHECK conditions and filtered-index
+	 * predicates use the new names, then convert for PostgreSQL.
+	 */
+	@Test
+	void mappedColumnsBetweenProducts() throws Exception {
+		final String database = "CK_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource source = sqlServer(database);
+		sql(source,
+				"CREATE TABLE dbo.items (id int NOT NULL PRIMARY KEY, qty int, code varchar(10),"
+						+ " CONSTRAINT ck_qty CHECK (qty > 0 AND len(code) = 3))",
+				"CREATE INDEX ix_items_qty ON dbo.items(qty) WHERE qty > 10",
+				"CREATE UNIQUE INDEX ux_items_code ON dbo.items(code) WHERE code IS NOT NULL",
+				"CREATE INDEX ix_items_odd ON dbo.items(code) WHERE code IS NOT NULL AND qty <> 7",
+				"INSERT INTO dbo.items VALUES (1, 5, 'abc')");
+		Files.writeString(directory.resolve("mapping.yaml"),
+				"formatVersion: 1\ntables:\n  items:\n    columns:\n      qty: {name: quantity}\n      code: {name: item_code}\n");
+		final DataSource target = postgres();
+		final var job = Files.writeString(directory.resolve("t-" + id() + ".yaml"),
+				"formatVersion: 1\nsource: from\ntarget: to\ntables: [items]\nsourceSchema: dbo\ntargetSchema: public\n"
+						+ "schemaMode: CREATE_MISSING\nmappingFile: mapping.yaml\n");
+		final var review = new TransferJobExecutionService().review(job, Map.of("from", source, "to", target),
+				directory);
+		final String ddl = sql(review);
+		assertTrue(ddl.contains("quantity > (0)") && ddl.contains("LENGTH(item_code)"), ddl);
+		assertTrue(ddl.contains("WHERE quantity > (10)")
+				&& ddl.contains("WHERE item_code IS NOT NULL AND quantity <> (7)"), ddl);
+		assertTrue(ddl.contains("ux_items_code") && ddl.contains("WHERE item_code IS NOT NULL"), ddl);
+		execute(review, source, target);
+		rejects(target, "INSERT INTO items(id, quantity, item_code) VALUES (2, 0, 'abc')");
+		rejects(target, "INSERT INTO items(id, quantity, item_code) VALUES (3, 1, 'ab')");
+		rejects(target, "INSERT INTO items(id, quantity, item_code) VALUES (4, 1, 'abc')");
+		sql(target, "INSERT INTO items(id, quantity, item_code) VALUES (5, 1, NULL), (6, 1, NULL)");
+		// PostgreSQL stores ((quantity > 0) AND (length((item_code)::text) = 3)): a
+		// second review changes nothing.
+		final var job1 = Files.writeString(directory.resolve("t-" + id() + ".yaml"),
+				"formatVersion: 1\ntables: [items]\nsource: from\ntarget: to\nsourceSchema: dbo\ntargetSchema: public\n"
+						+ "schemaMode: APPLY_DIFFERENCES\ndataMode: SCHEMA_ONLY\nmappingFile: mapping.yaml\n");
+		final String again = sql(
+				new TransferJobExecutionService().review(job1, Map.of("from", source, "to", target), directory))
+				.toLowerCase(java.util.Locale.ROOT);
+		assertFalse(again.contains("check") || again.contains("index"), again);
+		// MySQL has no filtered indexes: the unique one is not created, the other
+		// covers every row.
+		final String mysqlDatabase = "ck_" + id();
+		final DataSource mysql = mysql(mysqlDatabase);
+		final var job2 = Files.writeString(directory.resolve("t-" + id() + ".yaml"),
+				"formatVersion: 1\nsource: from\ntarget: to\ntables: [items]\nsourceSchema: dbo\ntargetSchema: "
+						+ mysqlDatabase + "\nschemaMode: CREATE_MISSING\nmappingFile: mapping.yaml\n");
+		final var toMysql = new TransferJobExecutionService().review(job2, Map.of("from", source, "to", mysql),
+				directory);
+		final String mysqlDdl = sql(toMysql);
+		assertFalse(mysqlDdl.contains("ux_items_code") || mysqlDdl.contains("WHERE"), mysqlDdl);
+		assertTrue(mysqlDdl.contains("ix_items_qty"), mysqlDdl);
+		assertTrue(warnings(toMysql, TransferSchemaChangeChecks.INDEX_PREDICATE_UNRESOLVED).getFirst()
+				.contains("ux_items_code"), toMysql.prepared().warnings().toString());
+		assertEquals(2, warnings(toMysql, TransferSchemaChangeChecks.INDEX_PREDICATE_DROPPED).size(),
+				toMysql.prepared().warnings().toString());
+		execute(toMysql, source, mysql);
+	}
+
+	/**
+	 * SQL Server filtered indexes allow only comparisons: lower() has no
+	 * translation.
+	 */
+	@Test
+	void postgresPartialIndexesOnSqlServer() throws Exception {
+		final DataSource source = postgres();
+		sql(source, "CREATE TABLE items (id int NOT NULL PRIMARY KEY, code varchar(10))",
+				"CREATE INDEX ix_lower ON items(code) WHERE lower(code) = 'a'",
+				"CREATE UNIQUE INDEX ux_code ON items(code) WHERE code IS NOT NULL AND id > 0",
+				"INSERT INTO items VALUES (1, 'a')");
+		final String database = "CK_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource target = sqlServer(database);
+		final var review = review(source, "public", target, "dbo", "CREATE_MISSING");
+		final String ddl = sql(review);
+		assertFalse(ddl.contains("ix_lower"), ddl);
+		assertTrue(ddl.contains("WHERE (code IS NOT NULL) AND (id > 0)"), ddl);
+		assertTrue(warnings(review, TransferSchemaChangeChecks.INDEX_PREDICATE_UNRESOLVED).getFirst()
+				.contains("filtered indexes allow only comparisons"), review.prepared().warnings().toString());
+		execute(review, source, target);
+		// SQL Server stores the filter as ([code] IS NOT NULL AND [id]>(0)): no
+		// change is planned.
+		final var again = review(source, "public", target, "dbo", "APPLY_DIFFERENCES");
+		final String changes = sql(again).toLowerCase(java.util.Locale.ROOT);
+		assertFalse(changes.contains("ux_code"), changes);
+	}
 }

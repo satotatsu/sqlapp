@@ -438,6 +438,8 @@ tasks.register('auroraMySqlCompatibilityTest') {
         useJUnitPlatform()
         filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.clickhouse.*'
         systemProperty 'sqlapp.test.clickhouse.image', "clickhouse/clickhouse-server:${versions[0]}"
+		systemProperty 'sqlapp.test.clickhouse.postgresSource', providers.gradleProperty('clickhousePostgresSource')
+				.map { it.toBoolean() }.orElse(false).get()
         systemProperty 'sqlapp.test.clickhouse.peerImage', "clickhouse/clickhouse-server:${versions[1]}"
         outputs.upToDateWhen { false }
         if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {

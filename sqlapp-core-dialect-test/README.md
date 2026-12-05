@@ -94,6 +94,17 @@ Run only the PostgreSQL JDBC tree session test:
   --tests com.sqlapp.data.db.dialect.test.postgres.PostgresJdbcTreeDataSessionTest
 ```
 
+Run only the PostgreSQL partition round trip (read, XML, `CREATE ... PARTITION OF`
+in another schema, read again, INSERT routing and DROP order, and the comparison
+with XML whose partition bounds changed: an error listing every change, no change
+for the same instants written with another offset, and `skipPartitionChanges`
+warnings) on PostgreSQL 10.23, 11.22 and 18.4 (Debian bullseye images for 10 and 11):
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest \
+  --tests com.sqlapp.data.db.dialect.test.postgres.PostgresPartitionOfRoundTripTest
+```
+
 Run only the Oracle JDBC tree session test:
 
 ```shell
@@ -531,3 +542,10 @@ and INSERT/UPSERT rollback, plus owned UPSERT commit visibility and autocommit
 restoration. Executed on 2026-11-03: MySQL 8.0.46 and 8.4.11 each passed six
 tests with no failures/errors/skips. The tests do not contact or emulate Aurora.
 See [scope and limitations](../sqlapp-core-aurora-mysql/README.md).
+
+The PostgreSQL source-conversion case is opt-in and starts a separate disposable
+`postgres:17.9` container with test-only credentials and its own random database.
+After authorizing that target and its cleanup, add `-PclickhousePostgresSource=true`
+to either ClickHouse compatibility task. The default is false: no PostgreSQL
+server is started. Other conversion tests use embedded HSQLDB/SQLite and the
+owned ClickHouse containers.
