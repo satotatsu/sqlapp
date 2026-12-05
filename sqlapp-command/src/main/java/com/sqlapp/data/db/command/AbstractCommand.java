@@ -114,7 +114,7 @@ public abstract class AbstractCommand
 	/**
 	 * @return the out
 	 */
-	private PrintStream getOut() {
+	protected PrintStream getOut() {
 		return out;
 	}
 
@@ -147,6 +147,18 @@ public abstract class AbstractCommand
 		if (this.getConsoleOutputLevel().compareTo(ConsoleOutputLevel.INFO) >= 0) {
 			println(args);
 		}
+	}
+
+	/**
+	 * Writes a warning to the log and to the console output. Does nothing when
+	 * {@code message} is null.
+	 */
+	protected void warn(String message) {
+		if (message == null) {
+			return;
+		}
+		logger.warn(message);
+		info("[WARN] " + message);
 	}
 
 	protected void error(Object... args) {

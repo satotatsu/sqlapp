@@ -38,12 +38,13 @@ class ChunkedBulkMigrationCommitGuardTest extends AbstractDbTest {
 			table.getRows().add(row);
 			final var leases = new InMemoryBulkMigrationJobLeaseStore();
 			final var manager = new BulkMigrationJobLeaseManager(leases, "owner", Duration.ofMinutes(1));
-			try (var lease = manager.acquire("guarded-job", "plan");
-					var heartbeat = lease.startHeartbeat()) {
+			try (var lease = manager.acquire("guarded-job", "plan"); var heartbeat = lease.startHeartbeat()) {
 				final var store = new JdbcBulkMigrationCheckpointStore(connection, "GUARDED_CHECKPOINT") {
-					@Override public void save(BulkMigrationCheckpoint checkpoint) throws SQLException {
+					@Override
+					public void save(BulkMigrationCheckpoint checkpoint) throws SQLException {
 						super.save(checkpoint);
-						if (checkpoint.isComplete() == loseOnCompletion) leases.release(lease.getLease());
+						if (checkpoint.isComplete() == loseOnCompletion)
+							leases.release(lease.getLease());
 					}
 				};
 				final var listener = CompositeChunkedBulkMigrationListener.of(

@@ -17,7 +17,7 @@ public record TransferFailureDiagnostic(Kind kind, String sqlState, Integer vend
 	public enum Kind {
 		UNIQUE_CONSTRAINT, FOREIGN_KEY, NOT_NULL, CHECK_CONSTRAINT, CONSTRAINT, VALUE_CONVERSION, PERMISSION,
 		AUTHENTICATION, CONNECTION, DATABASE, SCHEMA, SQL_OR_METADATA, UNSUPPORTED, TRANSACTION,
-		TIMEOUT_OR_CANCELLATION, VERIFICATION_MISMATCH, REPLACEMENT_TARGET_CHANGED, UNKNOWN
+		TIMEOUT_OR_CANCELLATION, VERIFICATION_MISMATCH, REPLACEMENT_TARGET_CHANGED, LOCAL_FILE_LOAD_DISABLED, UNKNOWN
 	}
 
 	public TransferFailureDiagnostic {
@@ -69,6 +69,10 @@ public record TransferFailureDiagnostic(Kind kind, String sqlState, Integer vend
 
 	private static TransferFailureDiagnostic codes(String raw, Integer vendorCode) {
 		String state = raw != null && raw.matches("[A-Za-z0-9]{5}") ? raw.toUpperCase(Locale.ROOT) : null;
+		// MySQL 3948 and MariaDB 4166/1148: LOAD DATA LOCAL INFILE is disabled.
+		if (vendorCode != null && (vendorCode == 3948 || vendorCode == 4166 || vendorCode == 1148)
+				&& (state == null || state.startsWith("42")))
+			return new TransferFailureDiagnostic(Kind.LOCAL_FILE_LOAD_DISABLED, state, vendorCode);
 		Kind kind = state == null ? Kind.UNKNOWN : switch (state) {
 		case "23505" -> Kind.UNIQUE_CONSTRAINT;
 		case "23503" -> Kind.FOREIGN_KEY;
@@ -112,6 +116,8 @@ public record TransferFailureDiagnostic(Kind kind, String sqlState, Integer vend
 		case VERIFICATION_MISMATCH -> "Copied data did not match the source or file package during verification.";
 		case REPLACEMENT_TARGET_CHANGED ->
 			"The reviewed target structure or foreign-key scope changed before replacement.";
+		case LOCAL_FILE_LOAD_DISABLED ->
+			"LOAD DATA LOCAL INFILE, used by insertMethod NATIVE, is disabled on the MySQL/MariaDB server or connection.";
 		case UNKNOWN ->
 			"No recognized database cause code was available. Inspect the failed phase and retained results.";
 		};
@@ -144,6 +150,8 @@ public record TransferFailureDiagnostic(Kind kind, String sqlState, Integer vend
 			"Inspect the mismatched tables and chunks, conversion warnings and target precision. Copied rows may already be committed.";
 		case REPLACEMENT_TARGET_CHANGED ->
 			"Review the selected tables and referencing foreign keys again before executing.";
+		case LOCAL_FILE_LOAD_DISABLED ->
+			"Use insertMethod AUTO or JDBC_BATCH, or enable local_infile on the server and allowLoadLocalInfile=true (MySQL Connector/J) or allowLocalInfile=true (MariaDB Connector/J) on the target connection.";
 		case UNKNOWN ->
 			"Inspect verification, Schema SQL and committed progress; check the database server log if needed.";
 		};

@@ -182,5 +182,5 @@ behavior, and failure handling.
   rebuild the model when independent transformations are required.
 
 For runnable task-based examples, see the
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+[`sqlapp-gradle-example`](../../examples/gradle/README.md)
 project and the [Gradle plugin guide](../gradle-plugin/README.md).

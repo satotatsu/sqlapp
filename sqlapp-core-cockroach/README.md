@@ -320,3 +320,11 @@ schema move and explicit role ownership changes.
 ```shell
 ./gradlew :sqlapp-core-dialect-test:cockroach24CompatibilityTest --tests '*MaterializedView*' :sqlapp-core-dialect-test:cockroach25CompatibilityTest --tests '*MaterializedView*'
 ```
+
+## Explicit SQL operations
+
+CockroachDB does not support PostgreSQL `CHECKPOINT`. Its registry leaves
+`SqlType.CHECKPOINT` unsupported, so `createSqlRequired(CHECKPOINT)` fails before
+execution. Standard `COPY_FROM`, `COPY_TO` and constraint validation remain
+available. Newer PostgreSQL COPY options are checked against the inherited
+PostgreSQL 11 compatibility baseline.

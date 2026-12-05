@@ -44,6 +44,7 @@ public class H2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(SqlType.CHECKPOINT, H2CheckpointFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, H2CreateTableFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.UniqueConstraint.class, SqlType.CREATE,
 				H2CreateUniqueConstraintFactory.class);

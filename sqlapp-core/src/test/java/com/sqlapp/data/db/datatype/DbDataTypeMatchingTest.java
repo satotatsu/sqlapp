@@ -45,12 +45,13 @@ class DbDataTypeMatchingTest {
 		assertEquals(50L, type.getLength(50L));
 		assertEquals("VARCHAR(50)", type.getColumCreateDefinition(type.getLength(50L), null));
 	}
+
 	@Test
 	void repeatedOverflowResolutionUsesSourceMatcherAndReturnsFreshInformation() {
 		DbDataTypeCollection types = new DbDataTypeCollection();
 		types.addVarchar(10);
 		types.addClob("CLOB", 1000L);
-		for (Long length : new Long[] {20L, null}) {
+		for (Long length : new Long[] { 20L, null }) {
 			var first = types.matchTypeInformation("VARCHAR(20)", length).orElseThrow();
 			assertEquals(DataType.CLOB, first.getDataType().orElseThrow());
 			var expectedLength = first.getLength();
@@ -86,8 +87,8 @@ class DbDataTypeMatchingTest {
 		assertEquals(4, info.getScale().orElseThrow());
 		assertEquals(2, original.matchDataTypeName("DECIMAL").orElseThrow().getScale().orElseThrow());
 		FloatType floatType = new FloatType().setDefaultPrecision(10);
-		assertEquals(20L, floatType.clone().setDefaultPrecision(20)
-				.matchDataTypeName("FLOAT").orElseThrow().getLength().orElseThrow());
+		assertEquals(20L, floatType.clone().setDefaultPrecision(20).matchDataTypeName("FLOAT").orElseThrow().getLength()
+				.orElseThrow());
 		assertEquals(10L, floatType.matchDataTypeName("FLOAT").orElseThrow().getLength().orElseThrow());
 	}
 }

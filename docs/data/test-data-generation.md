@@ -114,11 +114,20 @@ The INSERT path uses JDBC `addBatch` and `executeBatch` with the configured
 it is independent of the number of rows described by the template. The example's
 1,000 is a starting point for measurement, not a universal optimum.
 
-`queryCommitInterval` is an optional execution control for commit boundaries;
-it is separate from `dmlBatchSize`. Review it together with the selected generation
+`batchesPerCommit` is an optional execution control for commit boundaries: the
+number of JDBC batch executions between commits, so each commit covers up to
+`dmlBatchSize` x `batchesPerCommit` rows. Review it together with the selected generation
 path and database transaction behavior before enabling intermediate commits.
 Previously committed work may remain after a later failure. This generator does
 not provide the bulk migration workflow's checkpoints or verification reports.
+
+`insertMethod` selects how rows are written. `JDBC_BATCH` (default) uses JDBC
+batches with `insertSql`. `AUTO` uses the database bulk insert (PostgreSQL COPY,
+MySQL LOAD DATA, SQL Server bulk copy) when it can write the same rows as the
+default INSERT and falls back to JDBC batches otherwise; `NATIVE` requires it.
+The bulk insert is not used for a customized `insertSql`, for tables with an
+identity column, or for tables whose default INSERT skips existing rows (unique
+keys). It writes a table in one pass, so `batchesPerCommit` does not apply.
 
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure

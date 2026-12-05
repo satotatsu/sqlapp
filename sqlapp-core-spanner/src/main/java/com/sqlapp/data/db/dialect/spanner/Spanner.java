@@ -265,4 +265,43 @@ public class Spanner extends Dialect {
 		return false;
 	}
 
+	/**
+	 * GoogleSQLの文字列リテラルは {@code ''} によるエスケープを使えないため、{@code \}・{@code '}・改行などを
+	 * バックスラッシュでエスケープして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		if (value == null) {
+			return null;
+		}
+		checkStringLiteral(value);
+		final StringBuilder builder = new StringBuilder(value.length() + 2).append('\'');
+		for (int i = 0; i < value.length(); i++) {
+			final char c = value.charAt(i);
+			switch (c) {
+			case '\\':
+				builder.append("\\\\");
+				break;
+			case '\'':
+				builder.append("\\'");
+				break;
+			case '\n':
+				builder.append("\\n");
+				break;
+			case '\r':
+				builder.append("\\r");
+				break;
+			case '\t':
+				builder.append("\\t");
+				break;
+			default:
+				if (c < 0x20 || c == 0x7f) {
+					builder.append(String.format("\\u%04x", (int) c));
+				} else {
+					builder.append(c);
+				}
+			}
+		}
+		return builder.append('\'').toString();
+	}
 }

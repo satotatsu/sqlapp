@@ -19,6 +19,7 @@ import com.sqlapp.data.db.command.migration.bulk.BulkMigrationColumnType;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelColumn;
 import com.sqlapp.data.schemas.migration.MigrationModelPlan;
+import com.sqlapp.data.schemas.migration.MigrationModelReferences;
 import com.sqlapp.data.schemas.migration.MigrationModelSource;
 import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
 import com.sqlapp.exceptions.CommandException;
@@ -127,12 +128,8 @@ public final class MigrationModelConfigurationResolver {
 	/**
 	 * A model is embedded in CREATE ... AS, so a trailing terminator is removed.
 	 */
-	private static String stripStatementEnd(final String sql) {
-		String value = sql.strip();
-		while (value.endsWith(";")) {
-			value = value.substring(0, value.length() - 1).stripTrailing();
-		}
-		return value;
+	static String stripStatementEnd(final String sql) {
+		return MigrationModelReferences.stripStatementEnd(sql);
 	}
 
 	private static List<MigrationModelColumn> columns(final MigrationModelConfiguration.Model value) {
@@ -181,7 +178,7 @@ public final class MigrationModelConfigurationResolver {
 						"File of source " + value.getName() + " does not exist: " + file.getAbsolutePath());
 			}
 			return new MigrationModelSource(value.getName(), value.getSchema(), null,
-					file.getAbsolutePath().replace('\\', '/'), value.getFormat());
+					file.getAbsolutePath().replace('\\', '/'), value.getFormat(), value.getFile().replace('\\', '/'));
 		}
 		String schema = value.getSchema();
 		String table = value.getTable();
@@ -295,7 +292,8 @@ public final class MigrationModelConfigurationResolver {
 			min = value.getRowCount().getMin();
 			max = value.getRowCount().getMax();
 		}
-		case EXPRESSION, SQL -> {
+		case SQL -> plan.checkReferences(value.getSql(), "Data test of model " + model.name());
+		case EXPRESSION -> {
 		}
 		}
 		final String name = value.getName() != null && !value.getName().isBlank() ? value.getName()

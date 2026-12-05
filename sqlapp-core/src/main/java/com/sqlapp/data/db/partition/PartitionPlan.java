@@ -1,0 +1,48 @@
+package com.sqlapp.data.db.partition;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Result of {@link PartitionPlanner} for one policy. It applies nothing.
+ *
+ * @param policy             policy
+ * @param now                time the plan was made for
+ * @param currentPeriodStart start of the current period, in local wall time of
+ *                           the policy time zone
+ * @param keyColumn          partition key column, or {@code null}
+ * @param keyClass           value class of the key column, or {@code null}
+ * @param stopped            {@code true} when nothing is planned for the table,
+ *                           because the key is not supported or the existing
+ *                           partitions cannot be checked safely
+ * @param creates            partitions to create
+ * @param retentionBoundary  partitions whose upper bound is at or before this
+ *                           value are expired, or {@code null} without retention
+ * @param expired            partitions older than the retention
+ * @param issues             problems found
+ */
+public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, String keyColumn,
+		Class<?> keyClass, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
+		List<PlannedPartition> expired, List<PartitionPlanIssue> issues) {
+
+	public PartitionPlan {
+		creates = creates == null ? List.of() : List.copyOf(creates);
+		expired = expired == null ? List.of() : List.copyOf(expired);
+		issues = issues == null ? List.of() : List.copyOf(issues);
+	}
+
+	/**
+	 * @return {@code true} when an error stopped some operations
+	 */
+	public boolean hasErrors() {
+		return issues.stream().anyMatch(PartitionPlanIssue::isError);
+	}
+
+	/**
+	 * @return {@code true} when nothing is to be created and nothing expired
+	 */
+	public boolean isEmpty() {
+		return creates.isEmpty() && expired.isEmpty();
+	}
+}

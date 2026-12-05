@@ -430,4 +430,12 @@ public class Db2 extends Dialect {
 	public boolean supportsRowValueComparisonIn() {
 		return true;
 	}
+
+	/**
+	 * DB2は文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
 }

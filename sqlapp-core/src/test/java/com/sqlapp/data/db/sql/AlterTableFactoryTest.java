@@ -20,6 +20,8 @@
 package com.sqlapp.data.db.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.DbObjectDifference;
+import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.State;
 import com.sqlapp.data.schemas.Table;
@@ -59,6 +62,26 @@ public class AlterTableFactoryTest extends AbstractStandardFactoryTest {
 		builder.add(list);
 		String expected = FileUtils.getResource(this, "alter_table1.sql");
 		assertEquals(expected, builder.toString());
+	}
+
+	/**
+	 * The index a product reports behind a key constraint is created by the
+	 * constraint statement, not again by CREATE INDEX.
+	 */
+	@Test
+	public void constraintIndexesAreNotCreatedAgain() {
+		final Table table1 = getTable();
+		final Table table2 = getTable();
+		new Schema("schemaA").getTables().add(table1);
+		new Schema("schemaA").getTables().add(table2);
+		table2.setPrimaryKey("PK_TABLEA", table2.getColumns().get("colA"));
+		table2.getIndexes().add(new Index("PK_TABLEA", table2.getColumns().get("colA")).setUnique(true));
+		table2.getIndexes().add(new Index("IX_TABLEA", table2.getColumns().get("colC")));
+		final String sql = String.join("\n",
+				operationfactory.createDiffSql(table1.diff(table2)).stream().map(SqlOperation::getSqlText).toList());
+		assertTrue(sql.contains("PK_TABLEA"), sql);
+		assertTrue(sql.contains("IX_TABLEA"), sql);
+		assertFalse(sql.contains("INDEX PK_TABLEA"), sql);
 	}
 
 	private Table getTable() {

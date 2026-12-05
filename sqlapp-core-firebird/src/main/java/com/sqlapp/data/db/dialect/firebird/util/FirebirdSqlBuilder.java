@@ -37,6 +37,10 @@ import com.sqlapp.util.AbstractSqlBuilder;
 public class FirebirdSqlBuilder extends AbstractSqlBuilder<FirebirdSqlBuilder> {
 	public static final String ARRAY_BOUNDS = "firebird.array.bounds";
 	public static final String BLOB_SEGMENT_SIZE = "firebird.blob.segmentSize";
+	/**
+	 * BLOB subtype other than BINARY (0) and TEXT (1), such as a user-defined one.
+	 */
+	public static final String BLOB_SUB_TYPE = "firebird.blob.subType";
 
 	public FirebirdSqlBuilder(Dialect dialect) {
 		super(dialect);
@@ -145,6 +149,13 @@ public class FirebirdSqlBuilder extends AbstractSqlBuilder<FirebirdSqlBuilder> {
 				throw new IllegalArgumentException("INT128 requires Firebird 4.0 or later");
 			}
 			_add("INT128");
+		} else if (dataType == DataType.BLOB && column.getSpecifics().get(BLOB_SUB_TYPE) != null) {
+			String subType = column.getSpecifics().get(BLOB_SUB_TYPE);
+			try {
+				_add("BLOB SUB_TYPE ")._add(Integer.parseInt(subType.trim()));
+			} catch (NumberFormatException e) {
+				throw new IllegalArgumentException("Invalid Firebird BLOB subtype: " + subType, e);
+			}
 		} else {
 			super.typeDefinition(column);
 		}

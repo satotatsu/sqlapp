@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import com.sqlapp.data.schemas.Column;
 
 public interface JdbcTypeHandler {
+	/** Opts OTHER columns into column-aware bulk binding instead of Java-class binding. */
+	default boolean supportsOtherJdbcBinding() { return false; }
 	/** Configure a newly created, SQLapp-owned read statement; close restores temporary connection settings. */
 	default JdbcReadScope prepareRead(PreparedStatement statement) throws SQLException { return JdbcReadScope.NONE; }
 	/** Exact server-side projection for typed JDBC readers. The argument is already identifier-quoted. */

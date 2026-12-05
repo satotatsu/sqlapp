@@ -48,6 +48,13 @@ import com.sqlapp.util.CommonUtils;
  * @param <T>
  */
 public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> implements SqlFactory<T> {
+	/** Dialects supporting informational constraints may override this validation. */
+	protected void validateConstraintEnforcement(com.sqlapp.data.schemas.Constraint constraint) {
+		if (constraint instanceof com.sqlapp.data.schemas.ForeignKeyConstraint fk && fk.isVirtual()) return;
+		if (Boolean.FALSE.equals(constraint.getEnforced()))
+			throw new UnsupportedOperationException("Non-enforced constraints require dialect-specific SQL support: " + constraint.getName());
+	}
+
 	protected boolean hasJdbcReadExpression(Column column) {
 		String quoted = createSqlBuilder(getDialect()).name(column).toString();
 		var type = getDialect().getDbDataType(column);

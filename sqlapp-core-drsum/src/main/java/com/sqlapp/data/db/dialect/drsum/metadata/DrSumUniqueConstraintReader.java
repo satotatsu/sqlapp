@@ -35,9 +35,10 @@ import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 /**
  * Reads Dr.Sum single-column UNIQUE constraints from
  * {@code __all_tables__.column_unique}. Dr.Sum column constraints are unnamed,
- * so the constraint is named {@code <table>_<column>_UK}. COMPOUND KEY
- * definitions are not exposed by the documented system tables and are not
- * read.
+ * so the constraint is named {@code 
+ * <table>
+ * _<column>_UK}. COMPOUND KEY definitions are not exposed by the documented
+ * system tables and are not read.
  */
 public class DrSumUniqueConstraintReader extends UniqueConstraintReader {
 
@@ -49,26 +50,23 @@ public class DrSumUniqueConstraintReader extends UniqueConstraintReader {
 	protected List<UniqueConstraint> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		final List<UniqueConstraint> result = list();
-		execute(connection, getSqlNodeCache().getString("uniqueConstraints.sql"), context,
-				new ResultSetNextHandler() {
-					@Override
-					public void handleResultSetNext(final ExResultSet rs) throws SQLException {
-						final String table = getString(rs, "table_name");
-						final String column = getString(rs, "column_name");
-						if (getReaderOptions().isExcludeSystemObjects()
-								&& DrSumMetadataSupport.isSystemTable(table)) {
-							return;
-						}
-						if (!DrSumMetadataSupport.flag(getString(rs, "column_unique"), "column_unique", table,
-								column)) {
-							return;
-						}
-						final UniqueConstraint constraint = new UniqueConstraint(table + "_" + column + "_UK", false);
-						constraint.setTableName(table);
-						constraint.getColumns().add(column);
-						result.add(constraint);
-					}
-				});
+		execute(connection, getSqlNodeCache().getString("uniqueConstraints.sql"), context, new ResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
+				final String table = getString(rs, "table_name");
+				final String column = getString(rs, "column_name");
+				if (getReaderOptions().isExcludeSystemObjects() && DrSumMetadataSupport.isSystemTable(table)) {
+					return;
+				}
+				if (!DrSumMetadataSupport.flag(getString(rs, "column_unique"), "column_unique", table, column)) {
+					return;
+				}
+				final UniqueConstraint constraint = new UniqueConstraint(table + "_" + column + "_UK", false);
+				constraint.setTableName(table);
+				constraint.getColumns().add(column);
+				result.add(constraint);
+			}
+		});
 		return result;
 	}
 }

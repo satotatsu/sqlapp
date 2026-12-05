@@ -532,4 +532,11 @@ public class DuckDb extends Dialect {
 		return super.getSqlValueDefinition(column, value);
 	}
 
+	/**
+	 * DuckDBは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
 }

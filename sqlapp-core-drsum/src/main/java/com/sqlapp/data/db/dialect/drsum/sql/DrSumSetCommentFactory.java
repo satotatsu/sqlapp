@@ -32,8 +32,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
 import com.sqlapp.util.CommonUtils;
 
 /**
- * Dr.Sum table and column comments:
- * {@code ALTER TABLE t MODIFY COMMENT '...'},
+ * Dr.Sum table and column comments: {@code ALTER TABLE t MODIFY COMMENT '...'},
  * {@code ALTER TABLE t MODIFY c COMMENT '...'} and the DROP COMMENT forms when
  * the comment is empty.
  */

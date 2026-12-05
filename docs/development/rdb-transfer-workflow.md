@@ -338,8 +338,9 @@ ordering, JDBC keyset iterator and CSV writer. The initial implementation theref
 requires source tables with modeled NOT NULL unique keys; it is not an arbitrary
 query or keyless-table exporter.
 
-Source reads use one read-only SERIALIZABLE transaction and roll it back before
-closing the borrowed connection. A driver that cannot provide that isolation is
+Source reads use one read-only SERIALIZABLE transaction, or REPEATABLE READ
+where the dialect reports it as snapshot isolation (DuckDB), and roll it back
+before closing the borrowed connection. A driver that cannot provide that isolation is
 rejected rather than silently weakening it. The application streams rows without
 collecting the whole dataset; driver-side buffering still depends on the JDBC
 driver and runtime connection settings. Caller-owned DataSources remain open.

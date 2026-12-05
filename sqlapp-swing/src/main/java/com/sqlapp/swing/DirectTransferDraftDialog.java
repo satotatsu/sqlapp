@@ -29,6 +29,8 @@ final class DirectTransferDraftDialog {
 		generatedKeyRow.add(generatedKeyColumn);
 		generatedKeyRow.setVisible(false);
 		generatedKey.setVisible(false);
+		final var incremental = new JCheckBox(
+				"Incremental load — propose a cursor column per table and copy only the newer window on later runs");
 		final var targetSchema = new JTextField(20);
 		final var schemaOnly = new JCheckBox("Schema only — create tables, constraints and indexes; do not copy rows");
 		final var applyDifferences = new JCheckBox("Apply differences to existing selected tables (review ALTER SQL)");
@@ -55,6 +57,12 @@ final class DirectTransferDraftDialog {
 						.saveSchemaOnly(snapshot, tables, policy, schema, schemaMode, destructive,
 								prepared.directory().resolve("transfer.yaml"), keyColumn)
 						.file().toString();
+			if (incremental.isSelected())
+				return (snapshot, tables, chunk,
+						verify) -> new TransferJobDraftBuilder()
+								.withConnectionNames(names.source(), names.target()).saveIncremental(snapshot, tables,
+										chunk, schema, mode, prepared.directory().resolve("transfer.yaml"))
+								.file().toString();
 			return (snapshot, tables, chunk, verify) -> new TransferJobDraftBuilder()
 					.withConnectionNames(names.source(), names.target()).saveDirect(snapshot, tables, chunk, verify,
 							policy, schema, mode, prepared.directory().resolve("transfer.yaml"), keyColumn)
@@ -95,6 +103,12 @@ final class DirectTransferDraftDialog {
 		picker.status.setText(
 				"Select tables. The job requires empty targets by default. Job settings can enable staged replacement after saving.");
 		strict.addActionListener(event -> picker.draftOptionsChanged());
+		incremental.addActionListener(event -> {
+			picker.draftOptionsChanged();
+			picker.status.setText(incremental.isSelected()
+					? "Incremental: each table gets a proposed cursor (see the comments in the saved job). Tables need a primary key."
+					: "Select tables to copy. Job settings can enable staged replacement after saving.");
+		});
 		createMissing.addActionListener(event -> picker.draftOptionsChanged());
 		applyDifferences.addActionListener(event -> {
 			if (applyDifferences.isSelected())
@@ -112,8 +126,11 @@ final class DirectTransferDraftDialog {
 		});
 		allowDestructive.addActionListener(event -> picker.draftOptionsChanged());
 		schemaOnly.addActionListener(event -> {
-			if (schemaOnly.isSelected())
+			if (schemaOnly.isSelected()) {
 				createMissing.setSelected(true);
+				incremental.setSelected(false);
+			}
+			incremental.setEnabled(!schemaOnly.isSelected());
 			picker.schemaOnly(schemaOnly.isSelected());
 			generatedKey.setVisible(
 					createMissing.isSelected() && !(schemaOnly.isSelected() && applyDifferences.isSelected()));
@@ -142,6 +159,7 @@ final class DirectTransferDraftDialog {
 		});
 		picker.inspect.addPropertyChangeListener("enabled", event -> {
 			strict.setEnabled(!picker.isBusy());
+			incremental.setEnabled(!picker.isBusy() && !schemaOnly.isSelected());
 			targetSchema.setEnabled(!picker.isBusy());
 			createMissing.setEnabled(!picker.isBusy() && !schemaOnly.isSelected());
 			generatedKey.setEnabled(!picker.isBusy());
@@ -166,6 +184,7 @@ final class DirectTransferDraftDialog {
 		heading.add(generatedKey);
 		heading.add(generatedKeyRow);
 		heading.add(strict);
+		heading.add(incremental);
 		final var path = new JTextField(prepared.directory().resolve("transfer.yaml").toString());
 		path.setEditable(false);
 		heading.add(path);

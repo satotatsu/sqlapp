@@ -55,7 +55,10 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.data.schemas.Schema;
 
-/** Dr.Sum has no schemas; one unnamed schema holds the database's tables and views. */
+/**
+ * Dr.Sum has no schemas; one unnamed schema holds the database's tables and
+ * views.
+ */
 public class DrSumSchemaReader extends SchemaReader {
 
 	protected DrSumSchemaReader(final Dialect dialect) {

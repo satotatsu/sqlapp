@@ -1,0 +1,16 @@
+/.gradle/
+/build/
+/bin/
+/.settings/
+/.classpath
+/.project
+/hsqltestdb/
+/html/
+/html.zip
+/libs/
+/pluginlibs/
+/extlib/
+/src/main/config/local/
+/src/main/export/
+/src/main/sql/generated/
+/schemas/latest/

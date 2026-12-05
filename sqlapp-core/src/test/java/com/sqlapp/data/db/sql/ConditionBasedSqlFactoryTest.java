@@ -28,8 +28,8 @@ class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
 		Table table = table("items");
 		for (SqlType type : List.of(SqlType.UPDATE_TABLE, SqlType.UPDATE_FOR_APP, SqlType.DELETE_FOR_APP)) {
 			SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, type);
-			factory.getTableOptions().setUpdateAllCondition((t, builder) ->
-					builder.lineBreak().and().name("id").eq().space()._add(7));
+			factory.getTableOptions()
+					.setUpdateAllCondition((t, builder) -> builder.lineBreak().and().name("id").eq().space()._add(7));
 			String sql = factory.createSql(table).get(0).getSqlText();
 			assertTrue(sql.contains("WHERE 1=1"), sql);
 			if (type == SqlType.UPDATE_TABLE) {
@@ -72,8 +72,8 @@ class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
 				Table current = table("t" + i);
 				current.setPrimaryKey(current.getColumns().get("id"));
 				if (i > 0) {
-					current.getConstraints().addForeignKeyConstraint("fk" + i,
-							current.getColumns().get("value"), tables.get(i - 1).getColumns().get("id"));
+					current.getConstraints().addForeignKeyConstraint("fk" + i, current.getColumns().get("value"),
+							tables.get(i - 1).getColumns().get("id"));
 				}
 				tables.add(current);
 			}
@@ -94,7 +94,8 @@ class ConditionBasedSqlFactoryTest extends AbstractStandardFactoryTest {
 					delete.setInt(1, 1);
 					assertEquals(1, delete.executeUpdate(), "depth=" + depth);
 				}
-				try (var remaining = statement.executeQuery("SELECT \"id\" FROM \"" + tables.getLast().getName() + "\"")) {
+				try (var remaining = statement
+						.executeQuery("SELECT \"id\" FROM \"" + tables.getLast().getName() + "\"")) {
 					assertTrue(remaining.next());
 					assertEquals(2, remaining.getInt(1));
 					assertFalse(remaining.next());

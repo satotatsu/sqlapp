@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -113,6 +114,58 @@ class MdbSqlIntegrationTest {
 			assertTrue(text.isNotNull());
 			assertNotNull(loaded.getIndexes().get("IDX_ORDER_DETAIL_NAME"), loaded.getIndexes().toString());
 		}
+	}
+
+	/**
+	 * A CURRENCY column created through UCanAccess DDL keeps the full Access
+	 * Currency range (DECIMAL(19,4)) in both the SQL mirror and the file. Fixed in
+	 * UCanAccess 5.3.0.
+	 */
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(strings = { "V2000", "V2010" })
+	void currencyColumnCreatedBySqlHoldsTheFullRange(final String format) throws Exception {
+		final Path database = tempDirectory
+				.resolve("currency-" + format + ("V2000".equals(format) ? ".mdb" : ".accdb"));
+		final Dialect dialect = DialectHolder.defaultDialect;
+		final Table table = new Table("通貨 Table");
+		table.setDialect(dialect);
+		final Column id = new Column("ID").setDataType(DataType.INT).setNotNull(true);
+		table.getColumns().add(id);
+		table.getColumns().add(new Column("金額").setDataType(DataType.MONEY));
+		table.setPrimaryKey("PK_CURRENCY", id);
+		final List<BigDecimal> values = List.of(new BigDecimal("922337203685477.5807"),
+				new BigDecimal("-922337203685477.5808"), new BigDecimal("0.0001"));
+		final String url = "jdbc:ucanaccess://" + database.toAbsolutePath() + ";newDatabaseVersion=" + format;
+		try (Connection connection = DriverManager.getConnection(url)) {
+			execute(connection, dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE));
+			try (PreparedStatement statement = connection
+					.prepareStatement("INSERT INTO [通貨 Table] ([ID], [金額]) VALUES (?, ?)")) {
+				for (int i = 0; i < values.size(); i++) {
+					statement.setInt(1, i + 1);
+					statement.setBigDecimal(2, values.get(i));
+					assertEquals(1, statement.executeUpdate());
+				}
+			}
+			assertEquals(values, readCurrency(connection));
+			final var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setObjectName(table.getName());
+			assertEquals(DataType.MONEY, reader.getAllFull(connection).getFirst().getColumns().get("金額").getDataType());
+		}
+		final var reloaded = MdbFileLoader.load(database).getTables().get("通貨 Table");
+		final var fromFile = new java.util.ArrayList<BigDecimal>();
+		reloaded.getRows().forEach(row -> fromFile.add(((BigDecimal) row.get("金額")).stripTrailingZeros()));
+		assertEquals(values.stream().map(BigDecimal::stripTrailingZeros).toList(), fromFile);
+	}
+
+	private static List<BigDecimal> readCurrency(final Connection connection) throws Exception {
+		final var result = new java.util.ArrayList<BigDecimal>();
+		try (Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery("SELECT [金額] FROM [通貨 Table] ORDER BY [ID]")) {
+			while (rs.next()) {
+				result.add(rs.getBigDecimal(1).setScale(4));
+			}
+		}
+		return result;
 	}
 
 	@Test

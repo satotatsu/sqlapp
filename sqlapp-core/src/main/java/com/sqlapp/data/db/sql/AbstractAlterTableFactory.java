@@ -45,6 +45,7 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		final Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		final Table originalTable = difference.getOriginal(Table.class);
 		final Table table = difference.getTarget(Table.class);
+		validateSchemaExtensionChanges(originalTable, table, allDiff);
 		Difference<?> tableProp = allDiff.get(SchemaProperties.NAME.getLabel());
 		if (tableProp != null) {
 			addRenameTable(originalTable, table, result);
@@ -78,6 +79,26 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		}
 		addOtherDefinitions(allDiff, originalTable, table, result);
 		return result;
+	}
+
+	/** Shared rejection of schema extensions whose ALTER semantics are not implemented. */
+	protected void validateSchemaExtensionChanges(final Table originalTable, final Table table,
+			final Map<String, Difference<?>> allDiff) {
+		for (SchemaObjectProperties property : new SchemaObjectProperties[] { SchemaObjectProperties.CLUSTERING, SchemaObjectProperties.DISTRIBUTION }) {
+			if (allDiff.containsKey(property.getLabel()))
+				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+		}
+		if (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
+				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null) {
+			if (!java.util.Objects.equals(originalTable.getPartitioning(), table.getPartitioning()))
+				throw new UnsupportedOperationException("Changing partition expressions requires explicit reviewed DDL");
+		}
+
+		for (SchemaProperties property : new SchemaProperties[] { SchemaProperties.STORAGE_MANAGEMENT,
+				SchemaProperties.TABLE_FORMAT, SchemaProperties.FILE_FORMAT, SchemaProperties.STORAGE_LOCATION }) {
+			if (allDiff.containsKey(property.getLabel()))
+				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+		}
 	}
 
 	/** Emits a table rename; dialects may require an unqualified destination name. */
@@ -204,8 +225,36 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		for (final DbObjectDifference diff : indexesDiff) {
 			final Index index = diff.getTarget(Index.class);
 			final Index originalIndex = diff.getOriginal(Index.class);
+			if (isConstraintIndexOnly(originalTable, table, originalIndex, index)) {
+				continue;
+			}
 			addIndexDefinition(originalTable, table, originalIndex, index, diff, result);
 		}
+	}
+
+	/**
+	 * Some products (PostgreSQL, for example) also report the index behind a
+	 * primary key or unique constraint. The constraint statements already
+	 * create, change or drop that index, so a separate index statement would
+	 * repeat it or clash with its name.
+	 *
+	 * @param originalTable the table as it is now
+	 * @param table         the table as it should be
+	 * @param originalIndex the index as it is now, or {@code null}
+	 * @param index         the index as it should be, or {@code null}
+	 * @return {@code true} when every side present is a constraint index of its
+	 *         table
+	 */
+	protected static boolean isConstraintIndexOnly(final Table originalTable, final Table table,
+			final Index originalIndex, final Index index) {
+		if (originalIndex == null && index == null) {
+			return false;
+		}
+		if (originalIndex != null
+				&& (originalTable == null || !AbstractCreateTableFactory.isConstraintIndex(originalTable, originalIndex))) {
+			return false;
+		}
+		return index == null || table != null && AbstractCreateTableFactory.isConstraintIndex(table, index);
 	}
 
 	/**

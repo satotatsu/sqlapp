@@ -35,8 +35,8 @@ import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 /**
  * Reads Dr.Sum search indexes from {@code __all_indexes__} (one column each).
  * The documented status ({@code 0} disabled, {@code 1} enabled) is kept in the
- * {@value #STATUS} specific. Join indexes ({@code __all_join_indexes__}) are not
- * modeled by this dialect.
+ * {@value #STATUS} specific. Join indexes ({@code __all_join_indexes__}) are
+ * not modeled by this dialect.
  */
 public class DrSumIndexReader extends IndexReader {
 

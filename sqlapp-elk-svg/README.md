@@ -17,6 +17,12 @@ renderer escapes XML text and attributes. This also applies to custom column
 builders and `setUrlFunction` results: embedded markup is rendered as text.
 Numeric SVG output is independent of the default formatting locale.
 
+Element ids are prefixed with `sqlapp-elk-` (markers such as `sqlapp-elk-many`,
+schema groups such as `sqlapp-elk-schema-0-PUBLIC`), so schema names never collide
+with marker ids. Schema group ids are unique by position; the original schema name
+is in the `data-schema` attribute. Use `setIdPrefix` to give diagrams that are
+embedded inline into one HTML page distinct ids.
+
 `setColumnFilterEnabled(false)` disables the column filter for rendering, table
 height and relationship attachment positions. Schema canvas bounds include empty
 schema backgrounds and respect `setPadding`; canvas dimensions may consequently

@@ -65,4 +65,39 @@ public class OracleGeneratedKeyCounterProvider implements GeneratedKeyCounterPro
 			}
 		}
 	}
+
+	/** {@code ALTER SEQUENCE ... RESTART} needs Oracle 18c. */
+	@Override
+	public boolean supportsSequences(final Dialect dialect) {
+		return dialect instanceof com.sqlapp.data.db.dialect.oracle.Oracle18c;
+	}
+
+	/**
+	 * {@code LAST_NUMBER} is a cache allocation boundary at or above the next
+	 * value.
+	 */
+	@Override
+	public BigInteger sequenceNext(final Connection connection, final Dialect dialect, final String schema,
+			final String name) throws SQLException {
+		try (var statement = connection.prepareStatement("SELECT LAST_NUMBER FROM ALL_SEQUENCES"
+				+ " WHERE SEQUENCE_OWNER = COALESCE(?, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'))"
+				+ " AND SEQUENCE_NAME = ?")) {
+			statement.setString(1, schema);
+			statement.setString(2, name);
+			try (var rows = statement.executeQuery()) {
+				return rows.next() ? new BigInteger(rows.getString(1)) : null;
+			}
+		}
+	}
+
+	@Override
+	public List<String> restartSequence(final Connection connection, final Dialect dialect, final String schema,
+			final String name, final BigInteger next) throws SQLException {
+		final String sql = "ALTER SEQUENCE " + (schema == null ? "" : dialect.quoteIdentifier(schema) + ".")
+				+ dialect.quoteIdentifier(name) + " RESTART START WITH " + next;
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+		return List.of(sql);
+	}
 }

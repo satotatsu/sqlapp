@@ -55,7 +55,7 @@ class GenerateDataConfigInsertCommandTest2 extends AbstractGeneratorCommandTest 
 		final int iterate = 110;
 		int[] handleCount = new int[1];
 		test(command -> {
-			command.setQueryCommitInterval(3);
+			command.setBatchesPerCommit(3);
 			command.setDmlBatchSize(dmlBatchSize);
 			command.setGeneratorConfigConsumer(config -> {
 				config.setDataSourceExpression("iterator(" + iterate + ")");
@@ -135,7 +135,7 @@ class GenerateDataConfigInsertCommandTest2 extends AbstractGeneratorCommandTest 
 			});
 			command.setAfter((com, files) -> {
 				command.setDmlBatchSize(dmlBatchSize);
-				com.setQueryCommitInterval(3);
+				com.setBatchesPerCommit(3);
 				command.setDmlBatchSize(dmlBatchSize);
 				com.getTableConfigs().clear();
 				com.setRowMonitor(createRowMonitor());

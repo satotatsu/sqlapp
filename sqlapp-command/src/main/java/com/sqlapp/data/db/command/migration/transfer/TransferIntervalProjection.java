@@ -313,6 +313,11 @@ final class TransferIntervalProjection {
 				}
 
 				@Override
+				public com.sqlapp.jdbc.bulk.BulkMigrationRowFilter getRowFilter() {
+					return task.getKeysetSource().getRowFilter();
+				}
+
+				@Override
 				public String getConfigurationFingerprint() {
 					return task.getKeysetSource().getConfigurationFingerprint() + ":interval-projection-v1";
 				}

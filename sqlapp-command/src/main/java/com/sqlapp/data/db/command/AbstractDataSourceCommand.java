@@ -134,6 +134,33 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	}
 
 	/**
+	 * Reads within a transaction when supported by the source. Nontransactional
+	 * sources provide their native per-query consistency, without a snapshot
+	 * promise.
+	 */
+	protected void executeSourceRead(DataSource dataSource, ExceptionConsumer<Connection> cons) {
+		executeNoTranAndClose(dataSource, connection -> {
+			if (!connection.getMetaData().supportsTransactions()) {
+				cons.accept(connection);
+				return;
+			}
+			connection.setAutoCommit(false);
+			try {
+				cons.accept(connection);
+				commit(connection, lastCommitHandler);
+			} catch (Exception failure) {
+				try {
+					rollback(connection);
+				} catch (RuntimeException rollbackFailure) {
+					if (failure != rollbackFailure)
+						failure.addSuppressed(rollbackFailure);
+				}
+				throw failure;
+			}
+		});
+	}
+
+	/**
 	 * Executes without an outer transaction while retaining the command's normal
 	 * connection and data-source release policy.
 	 */
@@ -245,6 +272,20 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	public void setReleaseConnectionAndCloseDataSourceHandler(
 			ReleaseConnectionHandler releaseConnectionAndCloseDataSourceHandler) {
 		this.releaseConnectionAndCloseDataSourceHandler = releaseConnectionAndCloseDataSourceHandler;
+	}
+
+	/**
+	 * @return the handler that releases a connection and closes the DataSource
+	 */
+	protected ReleaseConnectionHandler getReleaseConnectionAndCloseDataSourceHandler() {
+		return releaseConnectionAndCloseDataSourceHandler;
+	}
+
+	/**
+	 * @return the handler that releases a connection
+	 */
+	protected ReleaseConnectionHandler getReleaseConnectionHandler() {
+		return releaseConnectionHandler;
 	}
 
 	/**

@@ -75,8 +75,7 @@ class UtilReviewRegressionTest {
 
 	@Test
 	void mapViewsKeepLookupConsistent() {
-		List<Supplier<Map<String, String>>> factories = List.of(CaseInsensitiveMap::new,
-				CaseInsensitiveGetMap::new);
+		List<Supplier<Map<String, String>>> factories = List.of(CaseInsensitiveMap::new, CaseInsensitiveGetMap::new);
 		for (var factory : factories) {
 			var map = factory.get();
 			var keys = map.keySet();
@@ -138,7 +137,6 @@ class UtilReviewRegressionTest {
 		assertThrows(IllegalArgumentException.class, () -> BinaryUtils.toBinaryFromHex("1"));
 		assertThrows(IllegalArgumentException.class, () -> BinaryUtils.toBinaryFromHex("zz"));
 		assertArrayEquals(new byte[0], BinaryUtils.toBinaryFromHex(""));
-		assertArrayEquals(new byte[] { 0, 18, (byte) 171, (byte) 255 },
-				BinaryUtils.toBinaryFromHex("0012aBFF"));
+		assertArrayEquals(new byte[] { 0, 18, (byte) 171, (byte) 255 }, BinaryUtils.toBinaryFromHex("0012aBFF"));
 	}
 }

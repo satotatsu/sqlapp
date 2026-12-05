@@ -51,7 +51,11 @@ public class ColumnGeneratorConfig {
 	/** 開始値 */
 	@JsonProperty(index = 3)
 	private String minValue;
-	/** 最大値 */
+	/**
+	 * 最大値（この値を含まない）。Exclusive upper bound. A generated value that reaches it wraps
+	 * around to minValue (or to the first generated value when minValue is not
+	 * set).
+	 */
 	@JsonProperty(index = 4)
 	private String maxValue;
 	/** 次の値の式 */

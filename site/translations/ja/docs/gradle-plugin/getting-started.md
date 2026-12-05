@@ -2,7 +2,7 @@
 
 [タスクガイド](README.md) · [Schema・SQL・HTMLリファレンス](schema-sql-and-html.md)
 
-これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](https://github.com/satotatsu/sqlapp-gradle-example)と[プロジェクト対応表](example-project.md)を参照してください。
+これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](../../examples/gradle/README.md)と[プロジェクト対応表](example-project.md)を参照してください。
 
 `com.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
 一般的な流れは、一度読み取ったDBメタデータをSchema XMLに保存し、そのファイルからHTMLやSQLを生成する方法です。

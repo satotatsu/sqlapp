@@ -70,8 +70,10 @@ public class MvelUtilsTest {
 	@Test
 	void rejectsFloatIntervalsWithoutRepresentableValuesOrValidBounds() {
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(0.99999999d, 1d));
-		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(Double.MIN_VALUE, (double) Float.MIN_VALUE));
-		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(Double.MAX_VALUE / 2d, Double.MAX_VALUE));
+		assertThrows(IllegalArgumentException.class,
+				() -> MvelUtils.nextFloat(Double.MIN_VALUE, (double) Float.MIN_VALUE));
+		assertThrows(IllegalArgumentException.class,
+				() -> MvelUtils.nextFloat(Double.MAX_VALUE / 2d, Double.MAX_VALUE));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(0d));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(-1d));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(1d, 1d));
@@ -112,8 +114,8 @@ public class MvelUtilsTest {
 	void preservesExistingZipWhenInputIsMissing() throws Exception {
 		Path output = temporaryDirectory.resolve("archive.zip");
 		Files.writeString(output, "original");
-		assertThrows(IOException.class, () -> MvelUtils.writeZip(
-				temporaryDirectory.resolve("missing").toString(), output.toString()));
+		assertThrows(IOException.class,
+				() -> MvelUtils.writeZip(temporaryDirectory.resolve("missing").toString(), output.toString()));
 		assertEquals("original", Files.readString(output));
 		try (var files = Files.list(temporaryDirectory)) {
 			assertEquals(1, files.count());

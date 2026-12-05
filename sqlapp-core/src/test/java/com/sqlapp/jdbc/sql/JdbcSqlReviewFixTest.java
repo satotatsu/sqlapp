@@ -24,20 +24,27 @@ import com.sqlapp.util.CaseInsensitiveGetMap;
 class JdbcSqlReviewFixTest {
 	private static final String ROWS = "SELECT v FROM (VALUES(1),(2),(3),(4),(5)) t(v) ORDER BY v ";
 
-	private SqlNode parse(String sql) { return SqlParser.getInstance().parse(null, sql); }
+	private SqlNode parse(String sql) {
+		return SqlParser.getInstance().parse(null, sql);
+	}
+
 	private Connection database() throws SQLException {
 		return DriverManager.getConnection("jdbc:hsqldb:mem:" + UUID.randomUUID(), "sa", "");
 	}
+
 	private ResultSetNextHandler collect(List<Integer> rows) {
 		return new ResultSetNextHandler() {
 			@Override
-			public void handleResultSetNext(ExResultSet resultSet) throws SQLException { rows.add(resultSet.getInt(1)); }
+			public void handleResultSetNext(ExResultSet resultSet) throws SQLException {
+				rows.add(resultSet.getInt(1));
+			}
 		};
 	}
 
 	@Test
 	void inactiveNativeClauseRetainsClientPaging() throws Exception {
-		SqlNode node = parse(ROWS + "/*if nativePaging*/ OFFSET /*_offset*/0 ROWS FETCH NEXT /*_row*/10 ROWS ONLY /*end*/");
+		SqlNode node = parse(
+				ROWS + "/*if nativePaging*/ OFFSET /*_offset*/0 ROWS FETCH NEXT /*_row*/10 ROWS ONLY /*end*/");
 		try (Connection connection = database()) {
 			for (boolean enabled : new boolean[] { false, true }) {
 				ParametersContext context = new ParametersContext();
@@ -94,9 +101,10 @@ class JdbcSqlReviewFixTest {
 				normal.incrementAndGet();
 				return super.createStatement(connection, actual, limit);
 			}
+
 			@Override
-			protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection, ParametersContext actual)
-					throws SQLException {
+			protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection,
+					ParametersContext actual) throws SQLException {
 				assertSame(context, actual);
 				scroll.incrementAndGet();
 				return super.createStatementScrollInsensitive(connection, actual);
@@ -142,12 +150,16 @@ class JdbcSqlReviewFixTest {
 		AtomicInteger closes = new AtomicInteger();
 		ByteArrayInputStream value = new ByteArrayInputStream(new byte[] { 1 }) {
 			@Override
-			public void close() { closes.incrementAndGet(); }
+			public void close() {
+				closes.incrementAndGet();
+			}
 		};
 		java.sql.ResultSet result = (java.sql.ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { java.sql.ResultSet.class }, (proxy, method, args) -> method.getName().equals("next") ? false : null);
+				new Class<?>[] { java.sql.ResultSet.class },
+				(proxy, method, args) -> method.getName().equals("next") ? false : null);
 		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> method.getName().equals("executeQuery") ? result : null);
+				new Class<?>[] { PreparedStatement.class },
+				(proxy, method, args) -> method.getName().equals("executeQuery") ? result : null);
 		Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> statement);
 		JdbcQueryHandler handler = new JdbcQueryHandler(parse("VALUES(/*payload*/0)"), collect(new ArrayList<>())) {
@@ -199,8 +211,10 @@ class JdbcSqlReviewFixTest {
 			SQLException injected = new SQLException(failingMethod);
 			PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
-						if (method.getName().equals("close")) closes.incrementAndGet();
-						if (method.getName().equals(failingMethod)) throw injected;
+						if (method.getName().equals("close"))
+							closes.incrementAndGet();
+						if (method.getName().equals(failingMethod))
+							throw injected;
 						return null;
 					});
 			Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -215,7 +229,8 @@ class JdbcSqlReviewFixTest {
 	@Test
 	void ordinaryAndLimitedFetchStatisticsAccumulateOnlyHandledRows() throws Exception {
 		AtomicInteger handled = new AtomicInteger();
-		JdbcHandler handler = new JdbcHandler(parse("VALUES(1),(2)"), (ResultSetNext) resultSet -> handled.incrementAndGet());
+		JdbcHandler handler = new JdbcHandler(parse("VALUES(1),(2)"),
+				(ResultSetNext) resultSet -> handled.incrementAndGet());
 		try (Connection connection = database()) {
 			handler.execute(connection, new ParametersContext());
 			handler.execute(connection, new ParametersContext());

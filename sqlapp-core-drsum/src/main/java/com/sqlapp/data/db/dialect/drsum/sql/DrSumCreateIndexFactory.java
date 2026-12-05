@@ -28,7 +28,11 @@ import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.util.AbstractSqlBuilder;
 
-/** Dr.Sum {@code CREATE INDEX <index> ON <table>(<column>)} (one column). */
+/**
+ * Dr.Sum {@code CREATE INDEX <index> ON 
+ * <table>
+ * (<column>)} (one column).
+ */
 public class DrSumCreateIndexFactory extends SimpleSqlFactory<Index, AbstractSqlBuilder<?>> {
 
 	@Override

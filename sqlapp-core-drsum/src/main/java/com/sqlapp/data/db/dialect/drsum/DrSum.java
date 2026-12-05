@@ -36,10 +36,10 @@ import com.sqlapp.data.db.sql.SqlFactoryRegistry;
  * <li>One database per connection and no schema hierarchy.</li>
  * <li>Identifiers are case-sensitive and quoted with {@code []} (or back
  * quotes).</li>
- * <li>Every numeric type except REAL is stored as NUMERIC; INTEGER, SMALLINT and
- * TINYINT become NUMERIC(33,0). CHAR is stored as VARCHAR.</li>
- * <li>Table VARCHAR columns accept 1 to 255 characters; an unsized VARCHAR holds
- * up to 65,535 characters.</li>
+ * <li>Every numeric type except REAL is stored as NUMERIC; INTEGER, SMALLINT
+ * and TINYINT become NUMERIC(33,0). CHAR is stored as VARCHAR.</li>
+ * <li>Table VARCHAR columns accept 1 to 255 characters; an unsized VARCHAR
+ * holds up to 65,535 characters.</li>
  * <li>Constraints are NOT NULL, UNIQUE, DEFAULT (literal only) and the named
  * multi-column COMPOUND KEY. PRIMARY KEY, FOREIGN KEY and CHECK do not
  * exist.</li>
@@ -213,6 +213,7 @@ public class DrSum extends Dialect {
 	public int hashCode() {
 		return super.hashCode();
 	}
+
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
 		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND)

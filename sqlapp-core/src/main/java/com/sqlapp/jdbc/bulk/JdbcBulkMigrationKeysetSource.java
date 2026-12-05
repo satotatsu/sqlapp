@@ -33,6 +33,7 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 	private final List<Column> keyColumns;
 	private final BulkMigrationKeysetCodec codec;
 	private final int fetchSize;
+	private BulkMigrationRowFilter rowFilter;
 
 	/**
 	 * Override value extraction for a projection while retaining shared SQL,
@@ -137,6 +138,30 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 		return table;
 	}
 
+	/**
+	 * Limits the rows to {@code column >= lowerBound}. Set it before the first
+	 * read; it is part of the configuration fingerprint.
+	 *
+	 * @param filter the filter, or null for every row
+	 * @return this source
+	 */
+	public JdbcBulkMigrationKeysetSource rowFilter(final BulkMigrationRowFilter filter) {
+		if (filter != null) {
+			final Column column = table.getColumns().get(filter.columnName());
+			if (column == null)
+				throw new IllegalArgumentException("Unknown row filter column: " + filter.columnName());
+			if (!column.isNotNull())
+				throw new IllegalArgumentException("Row filter column must be NOT NULL: " + column.getName());
+		}
+		this.rowFilter = filter;
+		return this;
+	}
+
+	@Override
+	public BulkMigrationRowFilter getRowFilter() {
+		return rowFilter;
+	}
+
 	/** Ordered unique columns used by this source. */
 	public List<String> getKeyColumnNames() {
 		return keyColumns.stream().map(Column::getName).toList();
@@ -148,8 +173,10 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 		if (codecFingerprint == null || codecFingerprint.isBlank()) {
 			throw new IllegalStateException("Keyset codec configuration fingerprint must not be blank");
 		}
-		return JsonUtils
-				.toJsonString(List.of(keyColumns.stream().map(Column::getName).toList(), codecFingerprint, fetchSize));
+		final List<String> keys = keyColumns.stream().map(Column::getName).toList();
+		return rowFilter == null ? JsonUtils.toJsonString(List.of(keys, codecFingerprint, fetchSize))
+				: JsonUtils.toJsonString(List.of(keys, codecFingerprint, fetchSize,
+						List.of(rowFilter.columnName(), rowFilter.lowerBound())));
 	}
 
 	@Override
@@ -161,10 +188,27 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 		final SqlNode node = selectNode(dialect, relation);
 		final var parameters = values.isEmpty() ? node.eval(relation)
 				: node.eval(relation, resumeRow(queryTable, values));
+		final Column filterColumn = rowFilter == null ? null : table.getColumns().get(rowFilter.columnName());
+		if (filterColumn != null) {
+			final String condition = "AND " + dialect.createSqlBuilder().name("a.", filterColumn) + " >= ?";
+			parameters.setSqlHandler((t, type, sql) -> withCondition(sql, condition));
+		}
 		final PreparedStatement statement = parameters.createStatement(connection);
 		try {
 			statement.setFetchSize(fetchSize);
 			parameters.setBind(statement);
+			if (filterColumn != null) {
+				final int index = (int) parameters.getBindParameters().stream().mapToLong(h -> h.stream().count())
+						.sum() + 1;
+				final DbDataType<?> type = dialect.getDbDataType(filterColumn);
+				if (type == null || type.getConverter() == null)
+					throw new IllegalArgumentException("No JDBC type is available for column: " + filterColumn.getName());
+				final Object bound = type.getConverter().convertObject(rowFilter.lowerBound());
+				if (bound == null)
+					throw new IllegalArgumentException("Row filter bound cannot be converted for column: "
+							+ filterColumn.getName());
+				type.getJdbcTypeHandler().setObject(statement, index, bound);
+			}
 			try (var scope = com.sqlapp.data.db.datatype.JdbcReadScope.prepare(statement, table, dialect)) {
 				return new KeysetIterator(statement, statement.executeQuery(), dialect);
 			}
@@ -172,6 +216,17 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 			DbUtils.close(statement);
 			throw e;
 		}
+	}
+
+	/** Adds the filter after the keyset condition, before ORDER BY. */
+	private static String withCondition(final String sql, final String condition) {
+		final java.util.regex.Matcher order = java.util.regex.Pattern.compile("(?is)\\border\\s+by\\b").matcher(sql);
+		int at = -1;
+		while (order.find())
+			at = order.start();
+		if (at < 0)
+			throw new IllegalStateException("The keyset query has no ORDER BY for the row filter.");
+		return sql.substring(0, at) + condition + "\n" + sql.substring(at);
 	}
 
 	private List<Object> decode(final String resumeToken) {

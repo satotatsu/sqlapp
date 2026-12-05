@@ -32,7 +32,13 @@ import com.sqlapp.jdbc.bulk.ChunkedBulkMigrationProgress;
 public final class TransferJobExecutionService {
 	public record Review(Path definitionFile, TransferJobPreparationService.Prepared prepared,
 			DatabaseIdentity sourceIdentity, DatabaseIdentity targetIdentity, TransferStagedReplacement.Plan staging,
-			boolean stagingBuffer) {
+			boolean stagingBuffer, TransferTableReplacement.Plan tableReplacement) {
+		public Review(Path definitionFile, TransferJobPreparationService.Prepared prepared,
+				DatabaseIdentity sourceIdentity, DatabaseIdentity targetIdentity,
+				TransferStagedReplacement.Plan staging, boolean stagingBuffer) {
+			this(definitionFile, prepared, sourceIdentity, targetIdentity, staging, stagingBuffer, null);
+		}
+
 		public Review(Path definitionFile, TransferJobPreparationService.Prepared prepared,
 				DatabaseIdentity sourceIdentity, DatabaseIdentity targetIdentity) {
 			this(definitionFile, prepared, sourceIdentity, targetIdentity, null, false);
@@ -59,7 +65,18 @@ public final class TransferJobExecutionService {
 			List<String> completedTasks, Map<String, ChunkedBulkMigrationProgress> committedProgress,
 			String stoppedTaskId, TransferSchemaPreparation.Progress schemaPreparation,
 			TransferFailureDiagnostic failureDiagnostic, TransferStagedReplacement.Status staging,
-			List<com.sqlapp.jdbc.bulk.GeneratedKeyCounters.Result> generatedKeyCounters) {
+			List<com.sqlapp.jdbc.bulk.GeneratedKeyCounters.Result> generatedKeyCounters,
+			TransferTableReplacement.Status tableReplacement) {
+		public Outcome(TransferJobPreparationService.Prepared prepared, Phase phase, BulkMigrationJobResult copyResult,
+				BulkMigrationJobVerificationResult verificationResult, List<String> completedTasks,
+				Map<String, ChunkedBulkMigrationProgress> committedProgress, String stoppedTaskId,
+				TransferSchemaPreparation.Progress schemaPreparation, TransferFailureDiagnostic failureDiagnostic,
+				TransferStagedReplacement.Status staging,
+				List<com.sqlapp.jdbc.bulk.GeneratedKeyCounters.Result> generatedKeyCounters) {
+			this(prepared, phase, copyResult, verificationResult, completedTasks, committedProgress, stoppedTaskId,
+					schemaPreparation, failureDiagnostic, staging, generatedKeyCounters, null);
+		}
+
 		public Outcome(TransferJobPreparationService.Prepared prepared, Phase phase, BulkMigrationJobResult copyResult,
 				BulkMigrationJobVerificationResult verificationResult, List<String> completedTasks,
 				Map<String, ChunkedBulkMigrationProgress> committedProgress, String stoppedTaskId,
@@ -108,11 +125,15 @@ public final class TransferJobExecutionService {
 					+ (outcome.failureDiagnostic() == null ? ""
 							: outcome.failureDiagnostic().reason() + " "
 									+ outcome.failureDiagnostic().technicalDetails() + ". ")
-					+ (outcome.staging() != null ? outcome.staging().state().summary() + " "
-							: "Inspect the outcome before retrying; " + (outcome.prepared().job().configuration()
-									.dataMode() == TransferJobConfiguration.DataMode.SCHEMA_ONLY
-											? "created objects may remain. "
-											: "committed copy work may remain. "))
+					+ (outcome.tableReplacement() != null
+							? "Per-table publications may remain; inspect table states and UUIDs before retry. "
+									+ (outcome.tableReplacement().journalCurrent() ? ""
+											: "Publication journal is unavailable or stale; inspect the retained outcome. ")
+							: outcome.staging() != null ? outcome.staging().state().summary() + " "
+									: "Inspect the outcome before retrying; " + (outcome.prepared().job()
+											.configuration().dataMode() == TransferJobConfiguration.DataMode.SCHEMA_ONLY
+													? "created objects may remain. "
+													: "committed copy work may remain. "))
 					+ "Raw driver exceptions are omitted from this exception.");
 			this.outcome = outcome;
 		}
@@ -162,7 +183,15 @@ public final class TransferJobExecutionService {
 		var review = new Review(jobFile, prepared, bindings.source().identity, bindings.target().identity, null,
 				stagingBuffer);
 		if (definition.configuration()
-				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE) {
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE) {
+			var plan = TransferTableReplacement.prepare(review, bindings.connections());
+			return new Review(jobFile, prepared, review.sourceIdentity(), review.targetIdentity(), null, false, plan);
+		}
+		// INCREMENTAL replaces the window of each table the same way.
+		if (definition.configuration()
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+				|| definition.configuration()
+						.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL) {
 			var staging = TransferStagedReplacement.prepare(review, bindings.connections());
 			if (draft != null)
 				draft.accept(TransferStagedReplacement.sqlDraft(review, staging));
@@ -179,10 +208,18 @@ public final class TransferJobExecutionService {
 	 */
 	public Outcome execute(Review review, Map<String, ? extends DataSource> connections) {
 		Objects.requireNonNull(review, "review");
+		if (review.prepared().job().configuration()
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE) {
+			if (review.tableReplacement() == null)
+				throw failed(new Outcome(review.prepared(), Phase.REVALIDATION, null, null, List.of(), Map.of(), null));
+			return TransferTableReplacement.execute(review, connections);
+		}
 		if (review.staging() != null)
 			return TransferStagedReplacement.execute(review, connections);
 		if (review.prepared().job().configuration()
-				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE)
+				.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+				|| review.prepared().job().configuration()
+						.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL)
 			throw failed(new Outcome(review.prepared(), Phase.REVALIDATION, null, null, List.of(), Map.of(), null));
 		final com.sqlapp.jdbc.bulk.BulkMigrationJobPlan[] executedPlan = { null };
 		final var command = new ExecuteBulkMigrationJobCommand() {
@@ -190,11 +227,11 @@ public final class TransferJobExecutionService {
 			protected com.sqlapp.jdbc.bulk.BulkMigrationJobPlan prepareExecutionPlan(Connection source,
 					Connection target, com.sqlapp.jdbc.bulk.BulkMigrationJobPlan plan) throws SQLException {
 				try {
-					if (TransferIntervalProjection.captured(plan))
-						return executedPlan[0] = TransferIntervalProjection.restoreChecked(plan, target);
-					return executedPlan[0] = TransferIntervalProjection.prepare(target, plan,
-							TransferJobPreparationService.dialect(source),
-							review.prepared().job().configuration().schemaMode(), false);
+					return executedPlan[0] = TransferIntervalProjection.captured(plan)
+							? TransferIntervalProjection.restoreChecked(plan, target)
+							: TransferIntervalProjection.prepare(target, plan,
+									TransferJobPreparationService.dialect(source),
+									review.prepared().job().configuration().schemaMode(), false);
 				} catch (SQLException failure) {
 					throw failure;
 				} catch (Exception failure) {
@@ -221,11 +258,14 @@ public final class TransferJobExecutionService {
 						"Schema changes may affect existing data. Review the SQL and explicitly set allowDestructiveSchemaChanges: true before execution.");
 			if (!current.schemaPreparation().statements().isEmpty()) {
 				try (var target = bindings.target().getConnection()) {
+					final boolean nonTransactional = TransferConnections.nonTransactionalCopy(target);
 					if (current.job().configuration().dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY
+							&& !nonTransactional
 							&& (!target.getMetaData().supportsTransactions() || current.job().configuration().verify()
 									&& TransferConnections.stableReadIsolation(target) == null))
 						throw new IllegalArgumentException("Target transaction/verification support is insufficient.");
-					target.setReadOnly(false);
+					if (!nonTransactional)
+						target.setReadOnly(false);
 					target.setAutoCommit(true);
 					checkArtifacts(review);
 					phase[0] = Phase.SCHEMA_PREPARATION;
@@ -290,7 +330,7 @@ public final class TransferJobExecutionService {
 			// Raise generators only after a verified copy; a failure here reports
 			// FINALIZATION.
 			final var counters = TransferGeneratedKeySynchronization.synchronize(current.job().configuration(),
-					executedPlan[0], bindings.target());
+					executedPlan[0], current.schemaPreparation().sequences(), bindings.target());
 			return new Outcome(current, Phase.COMPLETE, command.getResult(), command.getVerificationResult(), completed,
 					progress, null, schemaProgress[0], null, null, counters);
 		} catch (Exception failure) {

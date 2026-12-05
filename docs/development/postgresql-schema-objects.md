@@ -195,6 +195,31 @@ privileges. Extension configuration-table data is not part of metadata export.
 Dedicated HTML object pages and a portable shared object model remain separate
 work; the payload remains accessible through the Schema specifics.
 
+## Native partitions
+
+A partition (a table with a `PartitionParent`) is created with
+`CREATE TABLE child PARTITION OF parent [ ( ... ) ] FOR VALUES ...`
+on PostgreSQL 10 or later.
+
+- The bound is the expression the reader kept in `postgres.partitionBound`
+  (`DEFAULT`, HASH), or else `FOR VALUES FROM (lowValue) TO (highValue)`, or
+  `FOR VALUES IN (highValue)` when only the high value is set. `DEFAULT` and HASH
+  bounds need PostgreSQL 11 or later.
+- The reader marks columns, constraints and indexes that come from the parent
+  with the specifics value `postgres.inherited=true` (from `attinhcount`,
+  `coninhcount`/`conparentid` and partition indexes in `pg_inherits`). They are
+  not written again. Columns are always left to the parent; a NOT NULL or default
+  of the partition alone (`postgres.partitionLocalNotNull`,
+  `postgres.partitionLocalDefault`) is written as `column WITH OPTIONS ...`.
+  Constraints of the partition alone go inside the parentheses, and its own
+  indexes are separate statements.
+- A sub-partitioned partition keeps `PARTITION BY`; `WITH (fillfactor = ...)` and
+  `TABLESPACE` follow it.
+- Tables are created parent first, also over several levels, and dropped in the
+  reverse order.
+- Changing a bound in a schema comparison produces no SQL. DETACH and ATTACH are
+  not generated.
+
 ## Verification
 
 Unit tests cover XML/clone retention, identifier identity, external values,

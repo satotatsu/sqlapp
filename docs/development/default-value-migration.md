@@ -393,9 +393,234 @@ Fixed along the way: the MySQL reader doubled the quoting of BIT defaults
 dialect now applies target type rules to a copy detached from the source
 table, so type names are not resolved with the source dialect.
 
-Not yet implemented: broader sequence conversion, UUID and user functions,
-function mappings in transfer jobs, difference-specific policies, GUI display
-or editing of the conversion report, and a REQUIRES_DEFAULT impact for paths
-that omit columns (none exist in transfer today).
+GUI (2026-11-28): sqlapp-swing shows `Plan.defaults()` for direct and file
+reviews and direct results in a read-only **Column defaults** tab
+(`TransferDefaultConversionTabs`). Each row is Open (blocking finding), Review
+(approximate, override or differences) or OK, with source and target text,
+differences, transfer impact and findings, and a status filter. Warnings
+classify the two coded prefixes with next actions, and the summary counts them
+(`TransferDefaultConversionNotice`). File import outcomes carry only the coded
+warnings, so they get the classification and counts but not the table.
+
+Generated UUIDs (2026-11-29): `DefaultExpression.GeneratedUuid` carries
+`UuidSemantics` (version: RANDOM, TIME_BASED, TIME_ORDERED, PRODUCT_SPECIFIC;
+form: NATIVE, TEXT, HEX, BINARY; letter case for text forms). Dialects name
+their generator functions; `UuidExpressions` understands representation
+wrappers for all dialects (LOWER/UPPER, REPLACE(x,'-',''), HEX/RAWTOHEX,
+UNHEX/HEXTORAW, UUID_TO_BIN with the swap flag, UUID_SEND, CAST, CONVERT and
+`::type`), and expressions built in other ways are recognized by matching the
+dialect's own candidates token for token.
+
+- The stored form comes from `storedUuidForm(Column)`: the shared UUID type is
+  NATIVE, except MySQL/MariaDB (BINARY(16)), Oracle (RAW(16)) and SQLite (BLOB),
+  which store it as BINARY. Character columns of 36 or more characters are TEXT,
+  of 32 to 35 HEX; binary columns of 16 or more bytes are BINARY.
+- A native value stored in a character column becomes text in the source
+  product's case (SQL Server upper, others lower). Hexadecimal text in a wide
+  character column stays hexadecimal on the target.
+- Candidates are ranked by generation method, then letter case, then list
+  order. Product-specific layouts of different products never match.
+  Differences: UUID_VERSION (WARNING), UUID_TEXT_CASE (INFO),
+  UUID_TEXT_FORMAT (WARNING, only when a narrower target forces 32 digits).
+  Compound expressions add FUNCTION_SEMANTICS (WARNING); see the implementation
+  status.
+- Candidates: SQL Server `newid()`/`newsequentialid()` and CONVERT forms;
+  PostgreSQL 13+ `gen_random_uuid()`, 18+ `uuidv7()`, with `::text`, `replace`
+  and `uuid_send`; MySQL 8.0.13+ `uuid()` (version 1) and `uuid_to_bin(uuid()[,1])`;
+  MariaDB 10.2+ `uuid()` with `unhex(replace(...))`, 11.8+ `uuid_v4()`/`uuid_v7()`;
+  Oracle `SYS_GUID()`, `RAWTOHEX` and a REGEXP_REPLACE text form; SQLite
+  `randomblob(16)`, `hex` and a version 4 text expression.
+- No candidate (PostgreSQL before 13, MySQL before 8.0.13, a column that cannot
+  hold a UUID) leaves the DEFAULT unresolved with DEFAULT_NO_CANDIDATE or
+  DEFAULT_TARGET_TYPE.
+- Verified on real databases (dockerTest): SQL Server → PostgreSQL, MySQL,
+  MariaDB, SQLite; PostgreSQL → SQL Server; Oracle → PostgreSQL; SQL Server
+  definitions → Oracle. Inserted values are checked for format, case and
+  version digit.
+
+Mappings (2026-11-29): `DefaultValueMigration.Options` carries `Mapping`
+entries. `Mapping.Expression(source, target)` replaces a whole DEFAULT that
+matches token for token (`DefaultExpressionTokens.sameTokens`);
+`Mapping.Function(source, target)` renames a single call, matching qualified
+names by trailing parts and copying the arguments. Order of precedence: column
+`Override`, same-product preservation, mappings (first match), automatic
+conversion. A mapping also applies when the source dialect is unknown. The
+outcome is `MAPPED` with `UNCHECKED` verification and an INFO
+`DEFAULT_MAPPED` finding, so strict mode accepts it. Transfer jobs read them from
+`defaultConversion.expressions` and `defaultConversion.functions`
+(`TransferJobConfiguration.DefaultMapping`); invalid or duplicate sources are
+rejected when the job is read, and unmatched mappings are ignored. The GUI shows
+mapped defaults with status Review.
+
+Difference policies (2026-11-29): `Options.severities` maps a `Difference` to a
+severity and takes precedence over `strict` and the default severity
+(`Options.severity(Difference)`). Whenever a converted result carries an
+unresolved finding, whether from `strict` or from a policy,
+`DefaultValueMigration.convert` withholds the target expression: the outcome
+becomes REQUIRES_ACTION, the differences stay, and an UNRESOLVED
+`DEFAULT_CANDIDATE_WITHHELD` finding names the candidate. This changes strict
+mode, which previously kept the candidate text while reporting it as
+unresolved, so "open" consistently means "not in the target SQL". Transfer jobs
+read `defaultConversion.differences`; an empty map is the same as none.
+
+GUI decisions (2026-11-29): `Result.candidateExpression` and
+`TransferDefaultConversion.candidateExpression` keep the withheld translation.
+The Column defaults tab shows it and, for direct transfer reviews, saves
+**Use candidate**, **Replace…** or **Remove DEFAULT** for the selected column
+through `TransferJobConfiguration.withColumnDefault`, which replaces an existing
+decision for the same column and keeps the other settings. The write uses the
+job's fingerprint, so a concurrent change is rejected rather than overwritten.
+File import reviews stay read-only because packages cannot be edited.
+
+Sequences (2026-11-29): `DefaultExpression.SequenceNextValue(schema, name)`
+is recognized by SQL Server/MariaDB (`NEXT VALUE FOR`), PostgreSQL
+(`nextval('...'::regclass)`), Oracle (`[schema.]name.NEXTVAL`) and MariaDB
+(`nextval(...)`); unquoted names fold to the product's case. Targets render it
+with `DefaultExpressionSupport.sequenceNextValue` (SQL Server 2012+, Oracle 12c+,
+MariaDB 10.3+, PostgreSQL); others return null and the DEFAULT is
+DEFAULT_SEQUENCE_UNSUPPORTED. `Options.sequenceSchema` makes the reference use the
+target schema; same-product preservation is skipped when that changes the schema.
+Conversion is CONVERTED_EXACT with UNCHECKED verification and an INFO
+DEFAULT_SEQUENCE finding.
+
+In transfer, `TransferSequences` reads only the sequences that selected tables'
+DEFAULTs reference in the source schema into the captured Schema, checks which
+exist in the target schema, and plans `CREATE SEQUENCE` (start = the source's
+next value, taken from the reader's `lastValue`) before the table statements.
+References elsewhere are DEFAULT_SEQUENCE_UNAVAILABLE. `Plan.sequences()`
+(`TransferSequence`) records action, increment, source next value and the using
+columns; existing target sequences are `[SCHEMA_SEQUENCE_EXISTING]` warnings, and
+`TransferSequences.differences` compares their increment, limit in the direction of
+travel (clamped to the BIGINT range) and CYCLE with the source (2026-11-30).
+After the copy, `TransferGeneratedKeySynchronization` calls
+`GeneratedKeyCounters.synchronizeSequence`, which raises the sequence to the
+later of the source's next value and the largest copied key plus the increment,
+never back, through `GeneratedKeyCounterProvider.sequenceNext`/`restartSequence`
+(PostgreSQL setval, SQL Server/MariaDB `ALTER SEQUENCE ... RESTART WITH`,
+Oracle 18c+ `RESTART START WITH`). Verified on real databases: SQL Server →
+PostgreSQL, PostgreSQL → SQL Server and SQL Server → MariaDB end to end
+(including copied NULLs staying NULL under a DEFAULT), SQL Server → MySQL with
+the sequence DEFAULT left unresolved, and Oracle for creation, DEFAULT and
+restart.
+
+GUI and related fixes (2026-11-29): a read-only **Sequences** tab
+(`TransferSequenceTabs`) joins `Plan.sequences()` with the synchronization
+results, and the Summary notes the sequences to create. Between products,
+`APPLY_DIFFERENCES` no longer re-creates constraint indexes
+(`AbstractAlterTableFactory.isConstraintIndexOnly`) and keeps target-only details
+(vendor options, ids, table spaces, index types, NOT DEFERRABLE, natural NULLS
+order) so unchanged keys are not dropped and added again. NULLS FIRST/LAST is
+dropped for targets without `Dialect.supportsIndexNullsOrder()` (PostgreSQL → MySQL
+CREATE TABLE previously failed). MySQL/MariaDB `insertMethod: AUTO` falls back to
+JDBC batches when `LOAD DATA LOCAL INFILE` is refused; NATIVE reports
+`LOCAL_FILE_LOAD_DISABLED`.
+
+Compound expressions, phase 1 (2026-11-30): a DEFAULT that no single rule
+recognizes goes to `DefaultExpressionRewriter`, a recursive-descent parser over
+`DefaultExpressionTokens` (`+ - ||`, then `* / %`, unary signs, `::` casts,
+primaries). Each part becomes target SQL or stops the conversion with the part
+named in DEFAULT_UNRECOGNIZED ("no translation for dateadd()").
+
+- Operands carry a kind (TEXT, NUMBER, UNKNOWN), whether they can be NULL and
+  whether they are integers. `+ - * / %` need NUMBER on both sides; `||` and
+  SQL Server text `+` need TEXT; mixing them without parentheses stops.
+- Product traits are `DefaultExpressionSupport` methods: `currentUser`,
+  `concatenate(operands, ignoreNull)` (returns whether the target really ignores
+  NULL), `pipesConcatenate`, `pipesIgnoreNull`, `plusConcatenatesText`,
+  `concatFunctionIgnoresNull`, `emptyStringIsNull`, `characterLengthFunction`,
+  `lengthCountsBytes`, `substringFunction`, `ceilingFunction`,
+  `roundNeedsDigits`, `modulo`, `integerDivisionTruncates`, `expressionDefault`
+  (MySQL and SQLite wrap the expression in parentheses).
+- Function catalog: the current user (`suser_sname`, `current_user`, `user`, …),
+  UPPER, LOWER, TRIM, LTRIM, RTRIM, REPLACE, SUBSTRING/SUBSTR, LEN/LENGTH/
+  CHAR_LENGTH, COALESCE (ISNULL, IFNULL, NVL), ABS, FLOOR, CEILING/CEIL, ROUND,
+  MOD and CONCAT. Job function mappings rename calls anywhere and make the
+  outcome MAPPED (UNCHECKED).
+- Differences in behavior are the new kind FUNCTION_SEMANTICS (WARNING,
+  translation): user names, NULL operands of concatenation, LEN trailing
+  spaces, MySQL LENGTH bytes, integer division, ISNULL result type, Oracle `''`.
+  Without one the outcome is CONVERTED_EXACT, otherwise
+  CONVERTED_APPROXIMATE; strict and `differences` apply as elsewhere.
+- MySQL 8 COLUMN_DEFAULT escapes quotes and backslashes in expression defaults;
+  `MySqlColumn800Reader` now unescapes them, so same-product DDL is also valid.
+  The `_utf8mb4'…'` introducer is read as a string literal.
+
+Phase 2, date arithmetic (2026-12-01):
+
+- A term that is not a catalog function or keyword is offered to
+  `sourceSupport.parse`; a CurrentTime is converted by the same `temporal()` as
+  a whole DEFAULT, for the target column, and its differences and diagnostics
+  join the compound result. A term without a candidate stops the conversion
+  with the temporal finding's message.
+- New operand kinds TEMPORAL (with the target column's TemporalKind) and
+  INTERVAL (a list of unit/amount parts). Readers: `DATEADD(unit, n, t)` (in
+  DATEADD `m` is months; in interval text it is minutes), `INTERVAL '30 days'`,
+  `INTERVAL '30' DAY(3)`, `INTERVAL 30 DAY`, PostgreSQL `'1 day 02:30:00'::interval`,
+  `DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`, `ADD_MONTHS`, and `t ± n` when
+  `numberAddsDays()` (SQL Server, PostgreSQL, Oracle; MySQL `now() + 1` is
+  numeric and stops). Quarters are 3 months, weeks 7 days; milliseconds and
+  compound MySQL units stop.
+- Writer: `DefaultExpressionSupport.dateAdd(sql, kind, unit, amount)` per part.
+  Default `t ± INTERVAL 'n' UNIT`; SQL Server `DATEADD`; PostgreSQL whole days on
+  DATE as a number, other units on DATE cast back to date; MySQL
+  `INTERVAL n UNIT`; Oracle `INTERVAL 'n' UNIT(p)` with p ≥ digits and
+  `ADD_MONTHS` for months/years; SQLite none.
+- `addMonthsKeepsMonthEnd()` (Oracle) against the source's ADD_MONTHS gives a
+  FUNCTION_SEMANTICS note.
+- Verified on real databases: SQL Server → PostgreSQL, MySQL → PostgreSQL,
+  Oracle → PostgreSQL, SQL Server definitions → MySQL 8.4 and Oracle 23.
+
+Still open: DATEDIFF, the difference of two dates/times, CAST/CONVERT to other
+types, CASE, and date arithmetic whose current date is stored in a date/time
+column (DEFAULT_DATE_IN_DATETIME applies to the term).
+
+CHECK conditions (2026-12-04): CREATE_MISSING between products copied CHECK
+conditions verbatim, so SQL Server → PostgreSQL/MySQL (`len()`) and PostgreSQL →
+SQL Server (`= ANY (ARRAY[...])`, `~~`, `::bpchar`) failed at CREATE TABLE
+without a review finding.
+
+- `DefaultExpressionRewriter.rewriteCondition` adds a condition grammar on top
+  of the expression grammar: OR, AND, NOT, comparisons (`= <> != < > <= >=`),
+  IS [NOT] NULL, [NOT] IN, [NOT] BETWEEN, [NOT] LIKE [ESCAPE], PostgreSQL `~~`
+  / `!~~`, `= ANY` / `<> ALL (ARRAY[...])` (the array is one bracketed token,
+  re-tokenized). Parentheses parse a condition. Column names resolve against
+  the target columns and are written with `Dialect.quote`; their kind comes
+  from the data type. Literals use a VARCHAR column. A boolean column compared
+  with 0/1 or TRUE/FALSE gets `booleanLiteral`, and a bare boolean column in
+  AND/OR becomes `column = TRUE`.
+- Notes: text comparison collation (once per condition), LIKE `[...]`
+  (`likeCharacterClasses()`, SQL Server), plus the expression notes.
+- `CheckConditionMigration.convert` (same product: unchanged) and
+  `equivalent` (comparable form: IN as sorted OR equalities, BETWEEN as two
+  comparisons, OR terms sorted, then parentheses, spacing and case dropped).
+- Transfer: `TransferCheckConversions.apply` after the DEFAULT conversion, on the
+  remapped tables (table constraints and column checks). Unresolved → removed
+  from the DDL and `[SCHEMA_CHECK_UNRESOLVED]`; differences →
+  `[SCHEMA_CHECK_CONVERTED]`; both through the compatibility policy.
+  APPLY_DIFFERENCES between products calls `keepEquivalentChecks` so a
+  re-review plans no CHECK change.
+- Verified on real databases: SQL Server → PostgreSQL and MySQL 8.4 (converted
+  constraints reject violating rows), PostgreSQL → SQL Server, and a second
+  APPLY_DIFFERENCES review with no CHECK statements.
+
+Not yet implemented: expressions in other objects such as triggers, and a
+REQUIRES_DEFAULT impact for paths that omit columns (none exist in transfer
+today).
 PostgreSQL DATE candidates use `CURRENT_DATE` rather than the existing
 `getCurrentDateFunction()` text, whose semantics are the same.
+
+Mapped column names and index predicates (2026-12-05):
+
+- `ExpressionIdentifiers.rename(sql, renames, quote)` renames identifier tokens
+  that name a renamed column (not before `(` or `.`), keeps everything else as
+  written, and returns `null` for unreadable text. `TransferNameMappingProjection`
+  applies it to CHECK conditions (table and column level), column formulas and
+  index WHERE predicates, quoting with the source dialect.
+- `CheckConditionMigration.convertIndexPredicate` converts index predicates; the
+  rewriter's `computed` flag (a call, operator, current user/time) makes it fail
+  where `indexPredicateAllowsExpressions()` is false (SQL Server).
+- `Dialect.supportsPartialIndexes()` (PostgreSQL, SQL Server 2008+, SQLite by
+  version). Without it, `TransferCheckConversions` removes a unique filtered
+  index (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`) and drops the predicate of a
+  non-unique one (`[SCHEMA_INDEX_PREDICATE_DROPPED]`); previously MySQL and
+  others silently created the index without the predicate.

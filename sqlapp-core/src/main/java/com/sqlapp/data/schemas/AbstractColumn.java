@@ -48,6 +48,7 @@ import com.sqlapp.data.schemas.properties.NotNullProperty;
 import com.sqlapp.data.schemas.properties.StringUnitsProperty;
 import com.sqlapp.data.schemas.properties.ValuesProperty;
 import com.sqlapp.data.schemas.properties.VectorDimensionProperty;
+import com.sqlapp.data.schemas.properties.TypeStructureProperty;
 import com.sqlapp.data.schemas.properties.VectorElementDataTypeProperty;
 import com.sqlapp.data.schemas.properties.complex.SequenceProperty;
 import com.sqlapp.util.CommonUtils;
@@ -65,7 +66,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		IdentityMinValueProperty<T>, IdentityStepProperty<T>, IdentityLastValueProperty<T>, IdentityCacheProperty<T>,
 		IdentityCacheSizeProperty<T>, IdentityCycleProperty<T>, IdentityOrderProperty<T>,
 		IdentityGenerationTypeProperty<T>, StringUnitsProperty<T>, FormulaProperty<T>, FormulaPersistedProperty<T>,
-		VectorElementDataTypeProperty<T>, VectorDimensionProperty<T> {
+		VectorElementDataTypeProperty<T>, VectorDimensionProperty<T>, TypeStructureProperty<T> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 8775419796577781694L;
 
@@ -129,6 +130,18 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	private DataType vectorElementDataType;
 	/** VECTOR型の次元数 */
 	private Integer vectorDimension;
+
+	private TypeStructure typeStructure;
+
+	@Override
+	public TypeStructure getTypeStructure() { return typeStructure; }
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public T setTypeStructure(TypeStructure value) {
+		this.typeStructure = value;
+		return (T) this;
+	}
 	/** ENUM、SET型の値のセット */
 	private Set<String> values = linkedSet();
 	/** DB2 String unit(eg. CODEUNITS16) */
@@ -311,6 +324,9 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 			return false;
 		}
 		if (!equals(SchemaProperties.VECTOR_ELEMENT_DATA_TYPE, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.TYPE_STRUCTURE, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.VECTOR_DIMENSION, val, equalsHandler)) {
@@ -740,6 +756,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		}
 		builder.add(SchemaProperties.VECTOR_ELEMENT_DATA_TYPE, this.vectorElementDataType);
 		builder.add(SchemaProperties.VECTOR_DIMENSION, this.vectorDimension);
+		builder.add(SchemaProperties.TYPE_STRUCTURE, this.typeStructure);
 		builder.add(SchemaProperties.VALUES, this.getValues());
 		builder.add(SchemaProperties.FORMULA, this.formula);
 		if (!isEmpty(formula)) {
@@ -814,6 +831,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		}
 		stax.writeAttribute(SchemaProperties.VECTOR_ELEMENT_DATA_TYPE.getLabel(), this.getVectorElementDataType());
 		stax.writeAttribute(SchemaProperties.VECTOR_DIMENSION.getLabel(), this.getVectorDimension());
+		stax.writeAttribute(SchemaProperties.TYPE_STRUCTURE.getLabel(), this.getTypeStructure() == null ? null : this.getTypeStructure().toString());
 		stax.writeAttribute(SchemaProperties.FORMULA.getLabel(), this.getFormula());
 		if (!isEmpty(this.getFormula())) {
 			if (this.isFormulaPersisted()) {

@@ -20,6 +20,10 @@
 package com.sqlapp.data.db.command.generator;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -27,10 +31,11 @@ import java.util.function.Consumer;
 
 import com.sqlapp.data.db.command.generator.GenerateDataInsertCommand.RowMonitor;
 import com.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
-import com.sqlapp.data.db.command.properties.QueryCommitIntervalProperty;
-import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.sql.node.SqlNode;
+import com.sqlapp.data.db.command.properties.BatchesPerCommitProperty;
+import com.sqlapp.jdbc.ReleaseConnectionHandler;
+import com.sqlapp.jdbc.bulk.BulkInsertMethod;
 import com.sqlapp.util.CommonUtils;
+import com.sqlapp.util.FileUtils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -40,10 +45,9 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigCommand
-		implements QueryCommitIntervalProperty {
+public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigCommand implements BatchesPerCommitProperty {
 	/** query commit interval */
-	private long queryCommitInterval = Long.MAX_VALUE;
+	private long batchesPerCommit = Long.MAX_VALUE;
 	private boolean countRowsBeforeInsert = true;
 	private boolean preview = false;
 	private int previewLimit = 10;
@@ -54,20 +58,34 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	private Long randomSeed;
 	private java.time.LocalDateTime baseTime;
 	private boolean isCloseDataSourceInternal;
-	private int dmlBatchSize;
+	/** Whether the insert step, which closes the DataSource, has been started. */
+	@lombok.Getter(lombok.AccessLevel.NONE)
+	@lombok.Setter(lombok.AccessLevel.NONE)
+	private boolean insertStepStarted;
+	/** Temporary directory for configuration files written during a preview. */
+	@lombok.Getter(lombok.AccessLevel.NONE)
+	@lombok.Setter(lombok.AccessLevel.NONE)
+	private File previewDirectory;
+	/** JDBC batch size. Defaults to the same value as GenerateDataInsertCommand. */
+	private int dmlBatchSize = 500;
+	/** How rows are written; see GenerateDataInsertCommand#setInsertMethod. */
+	private BulkInsertMethod insertMethod = BulkInsertMethod.JDBC_BATCH;
+
+	public void setInsertMethod(BulkInsertMethod insertMethod) {
+		this.insertMethod = insertMethod == null ? BulkInsertMethod.JDBC_BATCH : insertMethod;
+	}
+
+	public void setInsertMethod(String insertMethod) {
+		final GenerateDataInsertCommand parser = new GenerateDataInsertCommand();
+		parser.setInsertMethod(insertMethod);
+		this.insertMethod = parser.getInsertMethod();
+	}
+
+	/** JDBC fetch size for startValueSql and lookup queries. */
+	private int fetchSize = 10000;
 	private Consumer<TableGeneratorConfig> generatorConfigConsumer = t -> {
 	};
-	private RowMonitor rowMonitor = new RowMonitor() {
-		@Override
-		public void handle(final TableGeneratorConfig tableConfig, final Map<String, Object> resultSetValueMap,
-				long readRowCount, long dataSourceRowNumber, long generatedCount, long updatedRowCount,
-				Map<String, Object> covertedColumnMapping, Map<String, Object> generatedValue, final Table startTable,
-				final Table table, final List<SqlNode> insertSqlNodes) {
-			System.out.println("readRowCount=" + readRowCount + ", dataSourceRowNumber=" + dataSourceRowNumber);
-			System.out.println("resultSetValueMap=" + resultSetValueMap);
-			System.out.println("generatedValue=" + generatedValue);
-		}
-	};
+	private RowMonitor rowMonitor = new RowMonitor();
 	private BiConsumer<GenerateDataInsertCommand, List<File>> after = (command, files) -> {
 	};
 
@@ -86,13 +104,18 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	@Override
 	protected void doRunAfter(List<File> files) {
 		GenerateDataInsertCommand command = new GenerateDataInsertCommand();
-		command.setCloseDataSource(isCloseDataSource());
+		// The configuration step keeps the DataSource open; the insert step is the last
+		// step and applies the caller's closeDataSource setting.
+		insertStepStarted = true;
+		command.setReleaseConnectionHandler(getReleaseConnectionHandler());
+		command.setReleaseConnectionAndCloseDataSourceHandler(getReleaseConnectionAndCloseDataSourceHandler());
+		command.setCloseDataSource(isCloseDataSourceInternal);
 		final Map<String, List<TableGeneratorConfig>> map = CommonUtils.map();
 		for (File file : files) {
-			final TableGeneratorConfig config = this.getGeneratorConfigFactory().fromFile(file);
 			if (!command.getFileFilter().test(file)) {
-				return;
+				continue;
 			}
+			final TableGeneratorConfig config = this.getGeneratorConfigFactory().fromFile(file);
 			generatorConfigConsumer.accept(config);
 			command.addTableGeneratorConfig(config, map);
 		}
@@ -103,9 +126,15 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		command.setPreviewLimit(previewLimit);
 		command.setRandomSeed(randomSeed);
 		command.setBaseTime(baseTime);
-		command.setQueryCommitInterval(this.getQueryCommitInterval());
+		command.setBatchesPerCommit(this.getBatchesPerCommit());
 		command.setDmlBatchSize(dmlBatchSize);
 		command.setCommitLogEnabled(this.isCommitLogEnabled());
+		// Messages of the insert step go to the same destination as this command's.
+		command.setOut(this.getOut());
+		command.setErr(this.getErr());
+		command.setConsoleOutputLevel(this.getConsoleOutputLevel());
+		command.setFetchSize(this.getFetchSize());
+		command.setInsertMethod(this.getInsertMethod());
 		command.setRowMonitor(this.getRowMonitor());
 		try {
 			command.run();
@@ -114,7 +143,61 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 			previewDiagnostics = command.getPreviewDiagnostics();
 		}
 		after.accept(command, files);
-		this.setCloseDataSource(isCloseDataSourceInternal);
+	}
+
+	@Override
+	protected void doRun() {
+		insertStepStarted = false;
+		previewDirectory = null;
+		Throwable failure = null;
+		try {
+			if (preview) {
+				// Preview must not change configuration files in outputDirectory. Existing
+				// files are still read when overwriteMode is SKIP.
+				previewDirectory = Files.createTempDirectory("sqlapp-generator-preview").toFile();
+			}
+			super.doRun();
+		} catch (IOException e) {
+			failure = e;
+			throw new UncheckedIOException(e);
+		} catch (RuntimeException | Error e) {
+			failure = e;
+			throw e;
+		} finally {
+			if (previewDirectory != null) {
+				FileUtils.remove(previewDirectory);
+				previewDirectory = null;
+			}
+			this.setCloseDataSource(isCloseDataSourceInternal);
+			if (!insertStepStarted && isCloseDataSourceInternal) {
+				closeDataSourceQuietly(failure);
+			}
+		}
+	}
+
+	@Override
+	protected File getWriteDirectory(File outputDirectory) {
+		return previewDirectory != null ? previewDirectory : outputDirectory;
+	}
+
+	/**
+	 * Closes the DataSource when the configuration step failed before the insert
+	 * step, which would otherwise have closed it.
+	 */
+	private void closeDataSourceQuietly(Throwable failure) {
+		final ReleaseConnectionHandler handler = getReleaseConnectionAndCloseDataSourceHandler();
+		if (handler == null || getDataSource() == null) {
+			return;
+		}
+		try {
+			handler.accept(getDataSource(), null);
+		} catch (SQLException | RuntimeException e) {
+			if (failure != null) {
+				failure.addSuppressed(e);
+			} else {
+				logger.warn("Failed to close DataSource", e);
+			}
+		}
 	}
 
 	/**

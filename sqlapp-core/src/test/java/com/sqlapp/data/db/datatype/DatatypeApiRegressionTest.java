@@ -39,7 +39,7 @@ class DatatypeApiRegressionTest {
 	void expandedUnitsAreNotCappedByDefaultLength() {
 		var info = new TypeInformation();
 		info.setDbDataType(new VarcharType().setDefaultLength(10L));
-		for (String unit : new String[] {"K", "m", "G"}) {
+		for (String unit : new String[] { "K", "m", "G" }) {
 			info.setLength("2", unit);
 			long multiplier = unit.equals("K") ? 1024L : unit.equals("m") ? 1024L * 1024 : 1024L * 1024 * 1024;
 			assertEquals(2 * multiplier, info.getLength().orElseThrow());
@@ -57,8 +57,10 @@ class DatatypeApiRegressionTest {
 		type.setColumnTypeMatcher(new RegexColumnTypeMatcher("MY_DECIMAL"));
 		assertEquals("MY_DECIMAL", type.matchDataTypeName("MY_DECIMAL").orElseThrow().getDataTypeName().orElseThrow());
 		var types = new DbDataTypeCollection();
-		types.addDecimal("NUMBER", t -> {});
-		types.addNumeric("CUSTOM_NUMERIC", t -> {});
+		types.addDecimal("NUMBER", t -> {
+		});
+		types.addNumeric("CUSTOM_NUMERIC", t -> {
+		});
 		assertEquals("NUMBER", types.getDbType(DataType.DECIMAL).getTypeName());
 		assertEquals("CUSTOM_NUMERIC", types.getDbType(DataType.NUMERIC).getTypeName());
 	}
@@ -66,8 +68,8 @@ class DatatypeApiRegressionTest {
 	@Test
 	void varcharXmlBindsValuesAndNullAsVarchar() throws Exception {
 		var calls = new ArrayList<List<Object>>();
-		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] {PreparedStatement.class}, (proxy, method, args) -> {
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
 					if (method.getName().equals("setObject") || method.getName().equals("setNull")) {
 						calls.add(List.of(method.getName(), List.of(args)));
 					}

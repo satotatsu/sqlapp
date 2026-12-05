@@ -30,6 +30,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		setTargetDataSource(getProject().getObjects().newInstance(DataSourceExtension.class));
 		getAllowExecution().convention(false);
 		getFullRefresh().convention(false);
+		getPreviewLoad().convention(false);
 		getWorkspaceDirectory()
 				.convention(getProject().getLayout().getBuildDirectory().dir("sqlapp-migration/pipeline"));
 		getOutputs().upToDateWhen(task -> false);
@@ -49,6 +50,21 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	/** Rebuild incremental models from all rows. */
 	@Input
 	public abstract Property<Boolean> getFullRefresh();
+
+	/**
+	 * ID of the latest, failed run to resume: its leading steps that succeeded with
+	 * unchanged definitions are carried over, the others run again.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getResumeRun();
+
+	/**
+	 * In review only, also review the load jobs against the source and the engine
+	 * (no rows copied) and log the incremental windows and warnings.
+	 */
+	@Input
+	public abstract Property<Boolean> getPreviewLoad();
 
 	/** One directory per run, holding the run report and the transfer reports. */
 	@OutputDirectory
@@ -79,6 +95,8 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		command.setWorkspaceDirectory(getWorkspaceDirectory().get().getAsFile());
 		command.setAllowExecution(getAllowExecution().get());
 		command.setFullRefresh(getFullRefresh().get());
+		command.setResumeRun(getResumeRun().getOrNull());
+		command.setPreviewLoad(getPreviewLoad().getOrElse(false));
 		command.setExpectedConfigurationFingerprint(getExpectedConfigurationFingerprint().getOrNull());
 	}
 
@@ -96,14 +114,18 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	@Override
 	protected void beforeRun(final RunMigrationPipelineCommand command) {
 		inputs(command);
-		if (!getAllowExecution().get()) {
+		final boolean preview = !getAllowExecution().get() && getPreviewLoad().getOrElse(false);
+		if (!getAllowExecution().get() && !preview) {
 			return;
 		}
 		try {
 			if (getSourceDataSource().isConfigured()) {
 				command.setSourceDataSource(getSourceDataSource().createDataSource());
 			}
-			command.setTargetDataSource(getTargetDataSource().createDataSource());
+			// A preview reads the source and the engine only.
+			if (!preview) {
+				command.setTargetDataSource(getTargetDataSource().createDataSource());
+			}
 		} catch (final RuntimeException failure) {
 			// Only the failure type: the message may contain connection details.
 			throw new IllegalArgumentException("Unable to configure the source or target connection ("

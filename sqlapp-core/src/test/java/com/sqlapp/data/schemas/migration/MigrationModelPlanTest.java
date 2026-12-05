@@ -132,4 +132,54 @@ class MigrationModelPlanTest {
 						.of(List.of(new MigrationModel("a", null, "SELECT 1", Materialization.VIEW, null)), List.of())
 						.fingerprint());
 	}
+
+	@Test
+	void resolvesShortReferences() {
+		final var plan = MigrationModelPlan.of(List.of(
+				new MigrationModel("stg_customer", "staging", "SELECT * FROM /*$source*/main.customer",
+						Materialization.VIEW, null),
+				model("orders", "SELECT * FROM /*$source*/raw_orders"),
+				model("report", "SELECT * FROM /*$ref*/staging.stg_customer c JOIN /*$ref*/\"ORDERS\" o USING (id)")),
+				List.of(RAW, MigrationModelSource.table("raw_orders", "erp", "orders_v2")));
+
+		assertEquals(List.of("stg_customer", "orders"), plan.dependencies("report"));
+		assertEquals(List.of("raw_customer"), plan.sourceDependencies("stg_customer"));
+		assertEquals(List.of("raw_orders"), plan.sourceDependencies("orders"));
+		plan.checkReferences("SELECT * FROM /*$ref*/report WHERE id NOT IN (SELECT id FROM /*$source*/customer)", "test");
+		assertThrows(IllegalArgumentException.class,
+				() -> plan.checkReferences("SELECT * FROM /*$ref*/missing", "test"));
+	}
+
+	@Test
+	void rejectsShortReferencesThatDoNotIdentifyOneRelation() {
+		final var wrongSchema = assertThrows(IllegalArgumentException.class,
+				() -> MigrationModelPlan.of(List.of(
+						new MigrationModel("stg", "staging", "SELECT 1 AS id", Materialization.VIEW, null),
+						model("report", "SELECT * FROM /*$ref*/main.stg")), List.of()));
+		assertTrue(wrongSchema.getMessage().contains("schema staging"), wrongSchema.getMessage());
+
+		final var ambiguous = assertThrows(IllegalArgumentException.class,
+				() -> MigrationModelPlan.of(List.of(model("report", "SELECT * FROM /*$source*/customer")),
+						List.of(RAW, MigrationModelSource.table("crm_customer", "crm", "customer"))));
+		assertTrue(ambiguous.getMessage().contains("several sources"), ambiguous.getMessage());
+
+		final var undeclared = assertThrows(IllegalArgumentException.class,
+				() -> MigrationModelPlan.of(List.of(model("report", "SELECT * FROM /*$source*/erp.customer")),
+						List.of(RAW)));
+		assertTrue(undeclared.getMessage().contains("undeclared source"), undeclared.getMessage());
+
+		assertThrows(IllegalArgumentException.class,
+				() -> new MigrationModel("m", null, "SELECT 1", Materialization.VIEW, java.util.Map.of("ref", 1)));
+	}
+
+	@Test
+	void fingerprintsFileSourcesByTheirConfiguredPath() {
+		final java.util.function.Function<String, MigrationModelPlan> plan = directory -> MigrationModelPlan.of(
+				List.of(model("report", "SELECT * FROM /*$source('raw')*/raw")),
+				List.of(new MigrationModelSource("raw", null, null, directory + "/data/raw.csv", null, "data/raw.csv")));
+
+		assertEquals(plan.apply("/home/a/project").lineageFingerprint("report"),
+				plan.apply("C:/work/project").lineageFingerprint("report"));
+		assertEquals(plan.apply("/home/a/project").nodeManifest(), plan.apply("/ci/checkout").nodeManifest());
+	}
 }

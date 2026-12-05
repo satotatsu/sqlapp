@@ -89,6 +89,11 @@ class SqlServerToPostgresDefaultMigrationTest {
 						negative int DEFAULT -5,
 						null_text varchar(10) DEFAULT 'NULL',
 						computed int DEFAULT 1+2,
+						elapsed int DEFAULT datediff(day, '2000-01-01', getdate()),
+						due datetime2(0) DEFAULT dateadd(day, 30, getdate()),
+						due_date date DEFAULT dateadd(month, 1, CONVERT(date, getdate())),
+						created_by nvarchar(128) DEFAULT upper(suser_sname()),
+						code varchar(20) DEFAULT 'C-' + right('000' + 'x', 3),
 						guid uniqueidentifier DEFAULT newid()
 					)
 					""");
@@ -150,14 +155,20 @@ class SqlServerToPostgresDefaultMigrationTest {
 		assertEquals("1.50", results.get("amount").candidate().getDefaultValue());
 		assertEquals("-5", results.get("negative").candidate().getDefaultValue());
 		assertEquals("'NULL'", results.get("null_text").candidate().getDefaultValue());
-		for (final String name : List.of("computed", "guid")) {
+		assertEquals("gen_random_uuid()", results.get("guid").candidate().getDefaultValue());
+		assertEquals(Outcome.CONVERTED_EXACT, results.get("guid").defaultValue().outcome());
+		assertEquals("(1) + (2)", results.get("computed").candidate().getDefaultValue());
+		assertEquals(Outcome.CONVERTED_EXACT, results.get("computed").defaultValue().outcome());
+		assertEquals("UPPER(CURRENT_USER)", results.get("created_by").candidate().getDefaultValue());
+		assertEquals(Outcome.CONVERTED_APPROXIMATE, results.get("created_by").defaultValue().outcome());
+		for (final String name : List.of("elapsed", "code")) {
 			final var result = results.get(name);
 			assertEquals(Outcome.REQUIRES_ACTION, result.defaultValue().outcome(), name);
 			assertNull(result.candidate().getDefaultValue(), name);
 			assertFalse(result.blockingDiagnostics().isEmpty(), name);
 		}
 		for (final String name : List.of("id", "local_ts", "legacy_ts", "utc_ts", "instant_ts", "today", "flag",
-				"label", "amount", "negative", "null_text")) {
+				"label", "amount", "negative", "null_text", "guid", "computed", "created_by", "due", "due_date")) {
 			results.get(name).requireComplete();
 		}
 	}
@@ -168,7 +179,7 @@ class SqlServerToPostgresDefaultMigrationTest {
 			statement.executeUpdate("INSERT INTO public.defaults(id) VALUES (1)");
 			try (var rows = statement.executeQuery(
 					"""
-							SELECT d.*, now() AT TIME ZONE 'UTC' AS utc_now, LOCALTIMESTAMP AS local_now, CURRENT_DATE AS today_now
+							SELECT d.*, upper(CURRENT_USER) AS who_now, now() AT TIME ZONE 'UTC' AS utc_now, LOCALTIMESTAMP AS local_now, CURRENT_DATE AS today_now
 							FROM public.defaults d WHERE id = 1""")) {
 				assertTrue(rows.next());
 				final LocalDateTime localNow = rows.getObject("local_now", LocalDateTime.class);
@@ -186,8 +197,16 @@ class SqlServerToPostgresDefaultMigrationTest {
 				assertEquals(new BigDecimal("1.50"), rows.getBigDecimal("amount"));
 				assertEquals(-5, rows.getInt("negative"));
 				assertEquals("NULL", rows.getString("null_text"));
-				assertNull(rows.getObject("computed"));
-				assertNull(rows.getObject("guid"));
+				assertEquals(3, rows.getInt("computed"));
+				assertEquals(rows.getString("who_now"), rows.getString("created_by"));
+				assertNull(rows.getObject("elapsed"));
+				// Date arithmetic: dateadd(day, 30, getdate()) and a month after today.
+				assertClose(localNow.plusDays(30), rows.getObject("due", LocalDateTime.class));
+				assertEquals(rows.getObject("today_now", LocalDate.class).plusMonths(1),
+						rows.getObject("due_date", LocalDate.class));
+				assertNull(rows.getObject("code"));
+				assertTrue(rows.getString("guid")
+						.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}"));
 			}
 		}
 	}

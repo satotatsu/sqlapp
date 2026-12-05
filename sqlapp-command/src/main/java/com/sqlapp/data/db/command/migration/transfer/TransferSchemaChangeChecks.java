@@ -24,6 +24,35 @@ public final class TransferSchemaChangeChecks {
 	 * corrected or accepted.
 	 */
 	public static final String DEFAULT_UNRESOLVED = "[SCHEMA_DEFAULT_UNRESOLVED]";
+	/**
+	 * A sequence that column DEFAULTs reference already exists in the target and is
+	 * used without comparing its definition.
+	 */
+	public static final String SEQUENCE_EXISTING = "[SCHEMA_SEQUENCE_EXISTING]";
+	/**
+	 * Index types of the source product that the target does not use were dropped.
+	 */
+	public static final String INDEX_TYPE = "[SCHEMA_INDEX_TYPE]";
+	/**
+	 * A CHECK condition was translated for the target, with a reported difference
+	 * in behavior.
+	 */
+	public static final String CHECK_CONVERTED = "[SCHEMA_CHECK_CONVERTED]";
+	/**
+	 * A CHECK condition could not be translated and is not created on the target
+	 * until it is created by hand or accepted as absent.
+	 */
+	public static final String CHECK_UNRESOLVED = "[SCHEMA_CHECK_UNRESOLVED]";
+	/**
+	 * The predicate of a filtered index could not be translated, so the index is
+	 * not created on the target.
+	 */
+	public static final String INDEX_PREDICATE_UNRESOLVED = "[SCHEMA_INDEX_PREDICATE_UNRESOLVED]";
+	/**
+	 * The target has no filtered indexes; a non-unique index is created without its
+	 * predicate and covers every row.
+	 */
+	public static final String INDEX_PREDICATE_DROPPED = "[SCHEMA_INDEX_PREDICATE_DROPPED]";
 
 	private TransferSchemaChangeChecks() {
 	}

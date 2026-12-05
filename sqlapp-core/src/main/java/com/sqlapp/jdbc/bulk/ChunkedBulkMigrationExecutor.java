@@ -311,7 +311,7 @@ public final class ChunkedBulkMigrationExecutor {
 				try (var transaction = BulkUpsertTransaction.begin(connection, true)) {
 					try {
 						checkpointStore.save(complete);
-						listener.beforeCheckpointCommit(complete.getMigrationId());
+						listener.beforeCheckpointCommit(complete.getMigrationId(), connection);
 						transaction.commit();
 					} catch (SQLException | RuntimeException | Error failure) {
 						transaction.rollback(failure);
@@ -384,7 +384,7 @@ public final class ChunkedBulkMigrationExecutor {
 				try {
 					if (!chunk.getRows().isEmpty()) write(connection, chunk, source, options, true);
 					checkpointStore.save(checkpoint);
-					listener.beforeCheckpointCommit(checkpoint.getMigrationId());
+					listener.beforeCheckpointCommit(checkpoint.getMigrationId(), connection);
 					transaction.commit();
 				} catch (SQLException | RuntimeException | Error failure) {
 					transaction.rollback(failure);

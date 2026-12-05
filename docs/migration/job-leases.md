@@ -121,6 +121,17 @@ Heartbeat renewal and health inspection are serialized with each other. A job
 completion check therefore waits for an already-running renewal attempt to
 finish and cannot race past the small window between a store rejecting renewal
 and the heartbeat recording that rejection.
+SQLite admits only one writer at a time, so a `DATABASE` lease on a SQLite
+target cannot be renewed through the lease connection while the job's own
+chunk transaction holds the write lock. For SQLite the commit-time fence
+therefore reads the lease row through the chunk transaction itself and checks
+that this exact acquisition (owner, acquisition ID and plan fingerprint) still
+holds the job; no other connection can take the lease over while that write
+lock is held, so the read is a sufficient fence. Background renewals that only
+waited on this lock are skipped instead of being recorded as a lost lease, so a
+lease may expire during a long chunk without failing it; a competing worker
+still cannot acquire it until the chunk commits or rolls back. Other databases
+keep the renewing fence.
 `GenerateBulkMigrationOperationalReportCommand` exposes the same operation to
 command integrations. The Gradle plugin registers
 `generateBulkMigrationOperationalReport` for builds that assemble the plan and

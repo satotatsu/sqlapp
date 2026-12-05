@@ -60,7 +60,11 @@ class PostgresDefaultExpressionSupportTest {
 		assertEquals(new DefaultExpression.NumericLiteral("1.5"), parse("1.5"));
 		assertEquals(new DefaultExpression.BooleanLiteral(true), parse("true"));
 		assertInstanceOf(DefaultExpression.Unrecognized.class, parse("'2000-01-01'::date"));
-		assertInstanceOf(DefaultExpression.Unrecognized.class, parse("gen_random_uuid()"));
+		assertEquals(
+				new DefaultExpression.GeneratedUuid(com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.of(
+						com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version.RANDOM,
+						com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form.NATIVE)),
+				support.parse("gen_random_uuid()", new Column("c").setDataType(DataType.UUID)));
 	}
 
 	@Test

@@ -47,6 +47,7 @@ public abstract class AbstractCreateTemporaryTableFactory<S extends AbstractSqlB
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
+		validateTableDefinition(table);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -128,6 +129,9 @@ public abstract class AbstractCreateTemporaryTableFactory<S extends AbstractSqlB
 	 */
 	protected void addIndexDefinitions(final Table table, final List<SqlOperation> result) {
 		for (final Index index : table.getIndexes()) {
+			if (AbstractCreateTableFactory.isConstraintIndex(table, index)) {
+				continue;
+			}
 			addCreateIndexDefinition(table, index, result);
 		}
 	}

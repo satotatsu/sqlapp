@@ -1,0 +1,40 @@
+plugins { id 'com.sqlapp.maven-deploy' }
+dependencies {
+ implementation project(':sqlapp-core')
+ testImplementation project(':sqlapp-core-test')
+}
+javadoc { include '**/databricks/**' }
+
+// Live tests are opt-in, isolated, and never dependencies of test/check.
+sourceSets {
+ integrationTest {
+  compileClasspath += sourceSets.main.output
+  runtimeClasspath += sourceSets.main.output
+ }
+}
+configurations {
+ integrationTestImplementation.extendsFrom testImplementation
+ integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+dependencies {
+ // Consumers continue to supply their driver; this is only for authorized live tests.
+ integrationTestRuntimeOnly 'com.databricks:databricks-jdbc:3.3.3'
+}
+tasks.register('integrationTest', Test) {
+ group = 'verification'
+ description = 'Validates Databricks in a new disposable schema (explicit DDL opt-in required).'
+ testClassesDirs = sourceSets.integrationTest.output.classesDirs
+ classpath = sourceSets.integrationTest.runtimeClasspath
+ useJUnitPlatform()
+ outputs.upToDateWhen { false }
+ jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-opens=java.base/java.nio=ALL-UNNAMED'
+ doFirst {
+  if (providers.gradleProperty('databricksAllowDdl').orNull != 'true')
+   throw new GradleException('Explicit authorization required: -PdatabricksAllowDdl=true (creates and drops one new schema)')
+  for (String key : ['HOST', 'HTTP_PATH', 'TOKEN', 'CATALOG']) {
+   String value = providers.environmentVariable('SQLAPP_DATABRICKS_' + key).orNull
+   if (!value) throw new GradleException('Set SQLAPP_DATABRICKS_' + key)
+   environment 'SQLAPP_DATABRICKS_' + key, value
+  }
+ }
+}

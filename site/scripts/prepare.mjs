@@ -37,7 +37,7 @@ function renderSource(text, relative) {
         if (repositoryPath.startsWith('docs/examples/') && !pathname.endsWith('.md')) {
           return staticLink(`/sqlapp/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
-        if (!pathname.endsWith('.md') || !fs.existsSync(target) || repositoryPath.startsWith('site/')) {
+        if (!pathname.endsWith('.md') || !fs.existsSync(target) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
           const url = `https://github.com/satotatsu/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
           return `${start}${url}${end}`;
         }

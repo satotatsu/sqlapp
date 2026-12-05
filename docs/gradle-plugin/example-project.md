@@ -2,18 +2,19 @@
 
 [Task guide](README.md) · [Getting started](getting-started.md)
 
-The companion
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+The in-repository
+[`sqlapp-gradle-example`](../../examples/gradle/README.md)
 is the runnable configuration for this plugin. Its
-[`build.gradle`](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/build.gradle)
+[`build.gradle.kts`](../../examples/gradle/build.gradle.kts)
 contains both the tasks registered by `com.sqlapp.db` and custom task-type
 registrations. Use it as a working catalog; copy only the blocks needed by
-your project. This page reflects the local `develop` checkout, which tracks
-the repository's `origin/develop` branch.
+your project. The project lives in `examples/gradle/` and remains an independent build.
+Both the plugin and dialect use the pinned `sqlappVersion` property.
+See its README for local artifact development and the local sample database.
 
 ## Project configuration
 
-[`gradle.properties`](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/gradle.properties)
+[`gradle.properties`](../../examples/gradle/gradle.properties)
 selects the database family, JDBC driver, schema export level, default encoding,
 and the path to the local data-source properties file:
 
@@ -40,17 +41,17 @@ data generation.
 
 | Goal | Example tasks | Detailed guide |
 |---|---|---|
-| Export database metadata | `exportSchemaXml` | [Schema model](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/schema-model.md) |
-| Compare snapshots and create migration SQL | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema diff](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/schema-diff.md) |
-| Apply versioned SQL | `migration`, custom `migrationDown` | [Migration](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/migration.md) |
+| Export database metadata | `exportSchemaXml` | [Schema model](../schema-model.md) |
+| Compare snapshots and create migration SQL | `diffSchemaXml`, `generateDiffSql`, `generateSql` | [Schema diff](schema-sql-and-html.md) |
+| Apply versioned SQL | `migration`, custom `migrationDown` | [Migration](versioned-migrations.md) |
 | Assess an Access migration and verify generated DDL | `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` | [Database migration assessment](database-migration-assessment.md) |
-| Generate database documentation | `generateHtmlDocs`, custom `zipHtml` | [HTML documentation](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/html-documentation.md) |
-| Maintain display-name dictionaries | custom `updateDictionaries`, `dictionariesToCsv` | [Dictionary](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/dictionary.md) |
-| Add relationships absent from the database | `foreignKeyDefinitionDirectory` on relevant tasks | [Logical foreign keys](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/logical-foreign-keys.md) |
-| Export and import rows | custom `exportData`, `importData` | [Data import/export](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/data-import-export.md) |
-| Convert data formats | custom `toExcel`, `toJson`, `toYaml`, `toToml`, `toCsv` | [Format conversion](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/format-conversion.md) |
-| Generate relational test data | custom `generateDataConfig`, `generateData` | [Data generation](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/data-generation.md) |
-| Customize expressions and Java functions | generator and converter tasks | [MVEL and Java extensions](https://github.com/satotatsu/sqlapp-gradle-example/blob/develop/docs/mvel.md) |
+| Generate database documentation | `generateHtmlDocs`, custom `zipHtml` | [HTML documentation](../html-documentation.md) |
+| Maintain display-name dictionaries | custom `updateDictionaries`, `dictionariesToCsv` | [Dictionary](schema-sql-and-html.md) |
+| Add relationships absent from the database | `foreignKeyDefinitionDirectory` on relevant tasks | [Logical foreign keys](schema-sql-and-html.md) |
+| Export and import rows | custom `exportData`, `importData` | [Data import/export](file-transfer.md) |
+| Convert data formats | custom `toExcel`, `toJson`, `toYaml`, `toCsv` | [Format conversion](file-transfer.md) |
+| Generate relational test data | custom `generateDataConfig`, `generateData` | [Data generation](../data/test-data-generation.md) |
+| Customize expressions and Java functions | generator and converter tasks | [MVEL and Java extensions](custom-tasks-and-migrations.md) |
 
 ## Schema lifecycle used by the example
 

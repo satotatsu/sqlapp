@@ -34,7 +34,7 @@ import com.sqlapp.util.ToStringBuilder;
  * テーブルに相当するオブジェクト
  * 
  */
-class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNameProperty<DummyTable>
+class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNameProperty<DummyTable>, com.sqlapp.data.schemas.properties.CatalogNameProperty<DummyTable>
 	, NameProperty<DummyTable>{
 	/**
 	 * serialVersionUID
@@ -45,6 +45,10 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 	private DummyColumnCollection columns = new DummyColumnCollection(this);
 	
 	private String schemaName=null;
+	private String catalogName;
+
+	@Override public String getCatalogName() { return catalogName; }
+	@Override public DummyTable setCatalogName(String value) { catalogName = value; return this; }
 	
 	private String name=null;
 	

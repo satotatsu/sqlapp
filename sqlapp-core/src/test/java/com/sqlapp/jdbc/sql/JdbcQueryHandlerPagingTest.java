@@ -21,19 +21,22 @@ class JdbcQueryHandlerPagingTest {
 
 		// Capture actual statement selection, after the context hook evaluates SQL.
 		@Override
-		protected PreparedStatement getStatement(Connection connection, SqlParameterCollection parameters, Integer limit) {
+		protected PreparedStatement getStatement(Connection connection, SqlParameterCollection parameters,
+				Integer limit) {
 			return null;
 		}
 
 		@Override
 		protected List<BindParameter> setBind(PreparedStatement statement, SqlParameterCollection parameters) {
-			List<BindParameter> values = parameters.getBindParameters().stream().flatMap(BindParameterHolder::stream).toList();
+			List<BindParameter> values = parameters.getBindParameters().stream().flatMap(BindParameterHolder::stream)
+					.toList();
 			bindings = values.stream().map(BindParameter::getValue).toList();
 			return values;
 		}
 
 		@Override
-		protected PreparedStatement createStatementScrollInsensitive(Connection connection, SqlParameterCollection parameters) {
+		protected PreparedStatement createStatementScrollInsensitive(Connection connection,
+				SqlParameterCollection parameters) {
 			scroll = true;
 			setBind(null, parameters);
 			return null;

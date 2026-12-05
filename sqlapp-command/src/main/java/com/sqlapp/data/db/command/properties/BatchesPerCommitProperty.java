@@ -19,8 +19,13 @@
 
 package com.sqlapp.data.db.command.properties;
 
-public interface QueryCommitIntervalProperty {
-	long getQueryCommitInterval();
+/**
+ * Number of JDBC batch executions between commits. Rows per commit are
+ * {@code dmlBatchSize * batchesPerCommit}; when dmlBatchSize is 1, each INSERT
+ * counts as one batch. {@link Long#MAX_VALUE} commits only at the end.
+ */
+public interface BatchesPerCommitProperty {
+	long getBatchesPerCommit();
 
-	void setQueryCommitInterval(long obj);
+	void setBatchesPerCommit(long obj);
 }

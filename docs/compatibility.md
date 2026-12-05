@@ -22,7 +22,7 @@ documentation change.
 | Published Java artifacts | Java 25 | Sources are compiled with a Java 25 toolchain. Consumers should use a Java 25 or later runtime compatible with the published bytecode. |
 | Repository build | Gradle Wrapper 9.8.1 | This is the checked-in, supported build path for release verification. |
 | Gradle plugin | Java 25; tested by this repository with Gradle 9.8.1 | A lower or upper Gradle compatibility range has not yet been established. Do not infer one from Gradle API compilation alone. |
-| Companion example | Java 25; Gradle Wrapper 9.8.1 | The `develop` branch of `sqlapp-gradle-example` uses the same current baseline. |
+| Companion example | Java 25; Gradle Wrapper 9.8.1 | `examples/gradle/` is an independent build using the same current baseline. |
 
 Before publishing, the release build should run with the checked-in wrapper.
 If compatibility with older Gradle releases is promised, add a TestKit matrix
@@ -43,13 +43,15 @@ release checklist must record which integration suites were actually run.
 
 | Database family | Artifact | Version-aware implementation in source | Current real-engine evidence | Current confidence boundary |
 |---|---|---|---|---|
+| ClickHouse | `sqlapp-core-clickhouse` | 24.8 LTS baseline; later versions resolve to it; older versions rejected | Opt-in `:sqlapp-core-dialect-test:clickhouseCompatibilityTest` on disposable 24.8.14.39 and 25.8.33.6 servers with JDBC 0.9.8: metadata/DDL, exact native transfer in both directions, VIEW/TABLE/INCREMENTAL model publication, initial-load/model/verified-publish pipeline and resume | Model publication requires Atomic databases and is independent per model; no run-wide rollback. LOAD supports empty-target initial copies and verified per-table TABLE_REPLACE. See [scope](../sqlapp-core-clickhouse/README.md). |
 | IBM Db2 | `sqlapp-core-db2` | 9.5, 9.7, 9.8, 10.1, 10.5, 11.1, 11.5, 12.1.0, 12.1.2, 12.1.5 | Db2 Community 11.5.8.0 and 12.1.5.0 test images | Older resolver branches are retained but are not all represented by current container runs. |
+| Databricks | `sqlapp-core-databricks` | Runtime 10.4, 11.3, 13.3 and 14.1 capability profiles; SQL Warehouse versions resolved separately | Opt-in `:sqlapp-core-databricks:integrationTest` against Free Edition SQL Warehouse 2026.46 with JDBC 3.3.3: metadata/XML/DDL recreation, SQL scalar/table functions, View/Function ALTER, typed transfer, CRUD, paging, constraints and bulk/table MERGE | Unity Catalog only; older Runtime boundaries use fixtures. No multi-statement transaction guarantee, automatic cross-catalog FK recreation or non-SQL routine support. See [scope](../sqlapp-core-databricks/README.md). |
 | DuckDB | `sqlapp-core-duckdb` | 1.0 (resolution only), 1.1, 1.2, 1.4 (also 1.5 / 2.x) | `duckdbCompatibilityTest` (in-process, no container): metadata round trip with DuckDB JDBC 1.1.3, 1.2.2.0, 1.4.4.0, 1.5.6.0 and 2.0.0.1; 1.0.0 fails clearly as designed | Constraint metadata requires 1.1+; DuckDB does not keep constraint names, index order or named ENUM types. See [scope and limits](../sqlapp-core-duckdb/README.md). |
 | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 and 5.0 test images | Firebird 2.x compatibility is code-level/module coverage in the current suite. |
 | H2 | `sqlapp-core-h2` | Pre-2.x and 2.x split | Module-level H2 tests | The 1.x reader is preserved; current real-engine version evidence is not recorded here. |
 | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | Module/in-process tests; JDBC dependency 2.7.4 | Version branches older than the current driver remain compatibility code. HSQLDB 1.x is not supported: the resolver rejects it with an explicit error. |
 | Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
-| Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess | Access 2010 database creation and metadata tests are documented | Japanese index collation in the supplied sample is read-only with the current Jackcess path. |
+| Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess 5.3.0 | Access 2000/2010 database creation and metadata tests are documented | Japanese index collation in the supplied sample is read-only with the current Jackcess path. |
 | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. |
 | MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images | MySQL 9.0 is resolver/module coverage without a current listed container run. |
 | Oracle Database | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle Database Free 23ai image; optional pinned 26ai image | Oracle 26ai reports product version `23.26.x`; older branches are not all container-tested. Dialect support does not imply that the current test JDBC driver is certified for every server version; verify the exact driver/JDK/database combination for legacy sources. |
@@ -101,6 +103,8 @@ are not a declaration that applications must use exactly these versions.
 
 | Database | JDBC dependency used by current build/test configuration |
 |---|---|
+| ClickHouse | `com.clickhouse:clickhouse-jdbc:0.9.8:all` for opt-in integration tests only; applications supply their driver |
+| Databricks | `com.databricks:databricks-jdbc:3.3.3` for opt-in integration tests only; applications supply their driver |
 | DuckDB | `org.duckdb:duckdb_jdbc:2.0.0.1` |
 | Firebird | Jaybird `6.0.5` in dialect integration tests; dialect artifact currently uses `5.0.6.java11` |
 | HSQLDB | `org.hsqldb:hsqldb:2.7.4` |

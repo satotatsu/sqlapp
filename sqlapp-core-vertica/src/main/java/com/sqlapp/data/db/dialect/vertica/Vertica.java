@@ -275,36 +275,70 @@ public class Vertica extends Dialect {
 	private void configureInterval(com.sqlapp.data.db.datatype.DbDataType<?> type) {
 		String name = type.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL ? "INTERVAL"
 				: type.getDataType().name().replace('_', ' ');
-		boolean seconds = type.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL || name.endsWith("SECOND");
+		boolean seconds = type.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL
+				|| name.endsWith("SECOND");
 		if (type instanceof com.sqlapp.data.db.datatype.PrecisionProperties<?> precision) {
 			precision.setDefaultPrecision(seconds ? 6 : 0);
 			precision.setMaxPrecision(6);
 		}
-		type.setCreateFormat(name + (seconds ? "(" + com.sqlapp.data.db.datatype.DbDataType.PRECISION_REPLACE + ")" : ""));
+		type.setCreateFormat(
+				name + (seconds ? "(" + com.sqlapp.data.db.datatype.DbDataType.PRECISION_REPLACE + ")" : ""));
 		type.setColumnTypeMatcher(new com.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher(
 				name.replace(" ", "\\s+") + "(?:\\((?<fraction>[0-6])\\))?", (match, info) -> {
-			info.setLength(match.group("fraction") == null ? 6 : Integer.parseInt(match.group("fraction")));
-			info.setDataTypeName(name);
-		}));
+					info.setLength(match.group("fraction") == null ? 6 : Integer.parseInt(match.group("fraction")));
+					info.setDataTypeName(name);
+				}));
 		var handler = new VerticaIntervalJdbcTypeHandler(type.getDataType());
 		type.setJdbcTypeHandler(handler);
 		var converter = new com.sqlapp.data.converter.AbstractConverter<com.sqlapp.data.interval.IntervalValue>() {
 			private static final long serialVersionUID = 1L;
-			@Override public com.sqlapp.data.interval.IntervalValue convertObject(Object value) { return value == null || "".equals(value) ? getDefaultValue() : handler.decode(value); }
-			@Override public com.sqlapp.data.interval.IntervalValue copy(Object value) { return convertObject(value); }
-			@Override public String format(com.sqlapp.data.interval.IntervalValue value) {
-				return value == null ? null : new com.sqlapp.data.db.datatype.StandardIntervalCodec(
-						type.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL ? com.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND : type.getDataType(), 18, 6).convert(value).text();
+
+			@Override
+			public com.sqlapp.data.interval.IntervalValue convertObject(Object value) {
+				return value == null || "".equals(value) ? getDefaultValue() : handler.decode(value);
+			}
+
+			@Override
+			public com.sqlapp.data.interval.IntervalValue copy(Object value) {
+				return convertObject(value);
+			}
+
+			@Override
+			public String format(com.sqlapp.data.interval.IntervalValue value) {
+				return value == null ? null
+						: new com.sqlapp.data.db.datatype.StandardIntervalCodec(
+								type.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL
+										? com.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND
+										: type.getDataType(),
+								18, 6).convert(value).text();
 			}
 		};
-		type.setConverter(converter).setFormatter(converter).setLiteral("INTERVAL '", "' " + name.substring("INTERVAL".length()).strip());
+		type.setConverter(converter).setFormatter(converter).setLiteral("INTERVAL '",
+				"' " + name.substring("INTERVAL".length()).strip());
 	}
 
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
-		if (column.getDataType() != null && column.getDataType().getMetaTtype() == com.sqlapp.data.db.datatype.MetaType.INTERVAL)
-			return value == null ? "NULL" : new VerticaIntervalJdbcTypeHandler(column.getDataType()).literal(value, column);
+		if (column.getDataType() != null
+				&& column.getDataType().getMetaTtype() == com.sqlapp.data.db.datatype.MetaType.INTERVAL)
+			return value == null ? "NULL"
+					: new VerticaIntervalJdbcTypeHandler(column.getDataType()).literal(value, column);
 		return super.getSqlValueDefinition(column, value);
 	}
 
+	/**
+	 * バックスラッシュを含む値は、{@code StandardConformingStrings} の設定に依存しない拡張文字列リテラル
+	 * {@code E'...'} として出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		if (value == null) {
+			return null;
+		}
+		checkStringLiteral(value);
+		if (value.indexOf('\\') >= 0) {
+			return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
+		}
+		return toStandardStringLiteral(value);
+	}
 }

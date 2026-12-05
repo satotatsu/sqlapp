@@ -106,6 +106,11 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 		return (Table) super.getParent();
 	}
 
+	/**
+	 * Returns the schema of the parent table. The XML leaves it out when it is
+	 * the schema of the partition, so without one the schema of the partition is
+	 * used.
+	 */
 	@Override
 	public String getSchemaName() {
 		if (this.table==null) {
@@ -114,8 +119,8 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 		if (this.table.getSchemaName()!=null) {
 			return this.table.getSchemaName();
 		}
-		if (this.table!=null) {
-			return this.table.getSchemaName();
+		if (this.getParent()!=null) {
+			return this.getParent().getSchemaName();
 		}
 		return null;
 	}

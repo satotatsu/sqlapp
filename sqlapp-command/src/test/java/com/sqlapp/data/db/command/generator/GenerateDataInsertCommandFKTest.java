@@ -38,7 +38,7 @@ public class GenerateDataInsertCommandFKTest extends AbstractGeneratorCommandTes
 			command.setOutputDirectory(testProjectDir);
 			command.setIncludeTables("PRODUCTS", "PRODUCT_PRICES");
 			command.setDmlBatchSize(1000);
-			command.setQueryCommitInterval(4);
+			command.setBatchesPerCommit(4);
 			command.setCloseDataSource(false);
 			dropTables(command, "PRODUCTS", "PRODUCT_PRICES");
 			String sql = this.getResource("create_table_products.sql");

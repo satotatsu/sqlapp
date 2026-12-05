@@ -47,6 +47,21 @@ public class SqlParserTest extends AbstractTest {
 	private Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
 
 	@Test
+	void emptyStringDefaultsDoNotConsumeFollowingQuotedSql() {
+		for (String fallback : List.of("''", "N''")) {
+			String sql = "SELECT /*payload*/" + fallback + " AS payload, '?' AS question, /*later*/'default' AS later";
+			ParametersContext context = new ParametersContext();
+			context.put("payload", "a'\\b");
+			context.put("later", "last");
+			var evaluated = parser.parse(dialect, sql).eval(context);
+			assertEquals("SELECT ? AS payload, '?' AS question, ? AS later",
+					evaluated.getSql().replaceAll("\\s+", " ").replaceAll(",\\s*", ", ").strip());
+			assertEquals(List.of("a'\\b", "last"), evaluated.getBindParameters().stream()
+					.flatMap(holder -> holder.stream()).map(BindParameter::getValue).toList());
+		}
+	}
+
+	@Test
 	public void testParse() {
 		String sqlText = """
 				select * from test

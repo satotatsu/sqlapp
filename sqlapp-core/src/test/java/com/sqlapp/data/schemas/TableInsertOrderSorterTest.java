@@ -92,6 +92,40 @@ class TableInsertOrderSorterTest {
 		assertTrue(sorted.indexOf(secondParent) < sorted.indexOf(child));
 	}
 
+	@Test
+	void createsPartitionParentsFirst() {
+		final Table parent = partitionTable("events", null);
+		final Table year = partitionTable("a_events_2024", "events");
+		final Table month = partitionTable("a_events_2024_01", "a_events_2024");
+		final Table other = partitionTable("b_other", null);
+		final List<Table> created = TableOrder.CREATE.sort(List.of(month, year, other, parent));
+		assertTrue(created.indexOf(parent) < created.indexOf(year), created::toString);
+		assertTrue(created.indexOf(year) < created.indexOf(month), created::toString);
+		final List<Table> dropped = TableOrder.DROP.sort(List.of(parent, other, year, month));
+		assertTrue(dropped.indexOf(month) < dropped.indexOf(year), dropped::toString);
+		assertTrue(dropped.indexOf(year) < dropped.indexOf(parent), dropped::toString);
+	}
+
+	@Test
+	void matchesAPartitionParentKeptByName() {
+		final Table parent = partitionTable("events", null);
+		parent.setCatalogName("db");
+		final Table child = partitionTable("a_events_2024", "events");
+		final Table otherSchema = partitionTable("events", null);
+		otherSchema.setSchemaName("archive");
+		final List<Table> created = TableOrder.CREATE.sort(List.of(child, otherSchema, parent));
+		assertTrue(created.indexOf(parent) < created.indexOf(child), created::toString);
+	}
+
+	private static Table partitionTable(final String name, final String parentName) {
+		final Table table = table(name);
+		table.setSchemaName("public");
+		if (parentName != null) {
+			table.setPartitionParent(new Table(parentName).setSchemaName("public"), "1", "2");
+		}
+		return table;
+	}
+
 	private static Table table(final String name) {
 		final Table table = new Table(name);
 		table.getColumns().add(new Column("ID"));

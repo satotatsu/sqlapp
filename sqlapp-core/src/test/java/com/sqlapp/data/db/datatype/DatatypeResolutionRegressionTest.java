@@ -9,7 +9,9 @@ import com.sqlapp.data.db.datatype.util.*;
 
 class DatatypeResolutionRegressionTest {
 	private static class TestDialect extends Dialect {
-		TestDialect() { super(() -> null); }
+		TestDialect() {
+			super(() -> null);
+		}
 	}
 
 	@Test
@@ -43,28 +45,34 @@ class DatatypeResolutionRegressionTest {
 			var info = types.matchTypeInformation("VARCHAR(20)", null).orElseThrow();
 			assertEquals(20L, info.getLength().orElseThrow());
 			assertEquals(100L, ((LengthProperties<?>) info.getDbDataType()).getMaxLength());
-			assertEquals("VARCHAR(20)", info.getDbDataType().getColumCreateDefinition(info.getLength().orElseThrow(), null));
+			assertEquals("VARCHAR(20)",
+					info.getDbDataType().getColumCreateDefinition(info.getLength().orElseThrow(), null));
 		}
 	}
 
 	@Test
 	void copiesPreserveSubclassOverridesForEverySizedMatcher() {
-		var matchers = new ColumnTypeMatcher[] {
-			new LengthColumnTypeMatcher("VARCHAR") {
-				@Override public Optional<TypeInformation> match(String text) { return Optional.empty(); }
-			},
-			new PrecisionColumnTypeMatcher("FLOAT") {
-				@Override public Optional<TypeInformation> match(String text) { return Optional.empty(); }
-			},
-			new PrecisionScaleColumnTypeMatcher("DECIMAL") {
-				@Override public Optional<TypeInformation> match(String text) { return Optional.empty(); }
+		var matchers = new ColumnTypeMatcher[] { new LengthColumnTypeMatcher("VARCHAR") {
+			@Override
+			public Optional<TypeInformation> match(String text) {
+				return Optional.empty();
 			}
-		};
+		}, new PrecisionColumnTypeMatcher("FLOAT") {
+			@Override
+			public Optional<TypeInformation> match(String text) {
+				return Optional.empty();
+			}
+		}, new PrecisionScaleColumnTypeMatcher("DECIMAL") {
+			@Override
+			public Optional<TypeInformation> match(String text) {
+				return Optional.empty();
+			}
+		} };
 		for (var matcher : matchers) {
 			var copy = matcher.copy();
 			assertNotSame(matcher, copy);
 			assertEquals(matcher.getClass(), copy.getClass());
-			for (String name : new String[] {"VARCHAR", "FLOAT", "DECIMAL"}) {
+			for (String name : new String[] { "VARCHAR", "FLOAT", "DECIMAL" }) {
 				assertTrue(copy.match(name).isEmpty());
 			}
 		}
@@ -74,8 +82,12 @@ class DatatypeResolutionRegressionTest {
 	void clonedSubclassSuperMatchUsesCloneDefaults() {
 		var original = new DecimalType().setDefaultPrecision(10).setDefaultScale(2);
 		original.setColumnTypeMatcher(new PrecisionScaleColumnTypeMatcher("DECIMAL", "", "") {
-			@Override public Optional<TypeInformation> match(String text) {
-				return super.match(text).map(info -> { info.setDataTypeName("CUSTOM"); return info; });
+			@Override
+			public Optional<TypeInformation> match(String text) {
+				return super.match(text).map(info -> {
+					info.setDataTypeName("CUSTOM");
+					return info;
+				});
 			}
 		});
 		var copy = original.clone().setDefaultPrecision(20).setDefaultScale(4);
@@ -90,13 +102,13 @@ class DatatypeResolutionRegressionTest {
 	void prefixMatchersRebindDefaultsOnCloning() {
 		var text = new VarcharType().setDefaultLength(10L);
 		text.setColumnTypeMatcher(new LengthColumnTypeMatcher("VARCHAR", "SUFFIX"));
-		assertEquals(20L, text.clone().setDefaultLength(20L)
-				.matchDataTypeName("VARCHAR SUFFIX").orElseThrow().getLength().orElseThrow());
+		assertEquals(20L, text.clone().setDefaultLength(20L).matchDataTypeName("VARCHAR SUFFIX").orElseThrow()
+				.getLength().orElseThrow());
 		assertEquals(10L, text.matchDataTypeName("VARCHAR SUFFIX").orElseThrow().getLength().orElseThrow());
 		var number = new FloatType().setDefaultPrecision(10);
 		number.setColumnTypeMatcher(new PrecisionColumnTypeMatcher("FLOAT", "SUFFIX"));
-		assertEquals(20L, number.clone().setDefaultPrecision(20)
-				.matchDataTypeName("FLOAT SUFFIX").orElseThrow().getLength().orElseThrow());
+		assertEquals(20L, number.clone().setDefaultPrecision(20).matchDataTypeName("FLOAT SUFFIX").orElseThrow()
+				.getLength().orElseThrow());
 		assertEquals(10L, number.matchDataTypeName("FLOAT SUFFIX").orElseThrow().getLength().orElseThrow());
 	}
 

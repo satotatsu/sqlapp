@@ -407,7 +407,7 @@ public final class TransferFileImportService {
 			// Raise generators only after a verified copy; a failure here reports
 			// FINALIZATION.
 			final var counters = TransferGeneratedKeySynchronization.synchronize(loaded.configuration(), copied,
-					binding(loaded, connections));
+					review.schemaPreparation().sequences(), binding(loaded, connections));
 			final var outcome = new Outcome(review.manifestFingerprint(), review.planFingerprint(),
 					TransferJobExecutionService.Phase.COMPLETE, result, verificationRequested, verified, progress, null,
 					directory.resolve("import-result.json"),
@@ -524,7 +524,7 @@ public final class TransferFileImportService {
 				stageResult = copyFileRows(stable, stage.copy(), active, progress);
 				execution.phase = TransferJobExecutionService.Phase.VERIFICATION;
 				TransferConnections.requestReadOnly(stable);
-				stable.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+				TransferConnections.useStableReadIsolation(stable);
 				stable.setAutoCommit(false);
 				Throwable primary = null;
 				try {
@@ -566,7 +566,7 @@ public final class TransferFileImportService {
 			// staging-cleanup problem.
 			try {
 				counters = TransferGeneratedKeySynchronization.synchronize(loaded.configuration(), originalPlan,
-						targetSource);
+						review.schemaPreparation().sequences(), targetSource);
 			} catch (Exception failure) {
 				failed = true;
 				counterFailure = true;
@@ -807,10 +807,10 @@ public final class TransferFileImportService {
 						"[FILE_FULL_SCAN_INSERT] Table " + task.getEffectiveSourceTable().getName()
 								+ " uses non-resumable INSERT without portable numeric-key ordering. Duplicates are preserved; verification compares unordered row hashes including multiplicity. Hash-sort chunk positions are not file row positions. MERGE, resume and key-based repair are unavailable.");
 		return warnings.equals(schema.warnings()) ? schema
-				: TransferSchemaPreparation.withDefaults(
+				: TransferSchemaPreparation.withResults(
 						TransferSchemaPreparation.withTables(TransferSchemaPreparation.result(schema.fingerprint(),
 								schema.statements(), warnings, loaded.configuration().schemaMode()), schema.tables()),
-						schema.defaults());
+						schema);
 	}
 
 	private static void writeAudit(Outcome outcome) throws java.io.IOException {

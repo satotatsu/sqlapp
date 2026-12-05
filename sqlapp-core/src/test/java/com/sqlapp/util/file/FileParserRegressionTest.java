@@ -21,13 +21,15 @@ class FileParserRegressionTest {
 
 	@Test
 	void directReadStartsParsingAndContinuesAfterExplicitBegin() throws IOException {
-		try (CsvParser parser = new CsvParser(new StringReader("a,b\nc,d\n"), s -> {})) {
+		try (CsvParser parser = new CsvParser(new StringReader("a,b\nc,d\n"), s -> {
+		})) {
 			assertArrayEquals(new String[] { "a", "b" }, parser.read());
 			parser.beginParsing();
 			assertArrayEquals(new String[] { "c", "d" }, parser.read());
 			assertNull(parser.read());
 		}
-		try (TsvParser parser = new TsvParser(new StringReader("a\tb\nc\td\n"), s -> {})) {
+		try (TsvParser parser = new TsvParser(new StringReader("a\tb\nc\td\n"), s -> {
+		})) {
 			assertArrayEquals(new String[] { "a", "b" }, parser.read());
 			assertArrayEquals(new String[] { "c", "d" }, parser.read());
 			assertNull(parser.read());
@@ -76,13 +78,15 @@ class FileParserRegressionTest {
 				public synchronized int read(final byte[] bytes, final int offset, final int length) {
 					return super.read(bytes, offset, Math.min(length, 1));
 				}
+
 				@Override
 				public synchronized int available() {
 					return 0;
 				}
 			};
 			final List<String> records = new ArrayList<>();
-			try (FixedByteLengthParser parser = new FixedByteLengthParser(input, StandardCharsets.UTF_8, table(), s -> {})) {
+			try (FixedByteLengthParser parser = new FixedByteLengthParser(input, StandardCharsets.UTF_8, table(), s -> {
+			})) {
 				if (rows) {
 					parser.readAllRecord((row, index) -> records.add((String) row.get("value")));
 				} else {
@@ -115,8 +119,10 @@ class FileParserRegressionTest {
 			row.put("value", numeric ? "XYZ" : "あい");
 			row.put("number", numeric ? Integer.MIN_VALUE : 1);
 			final ByteArrayOutputStream output = new ByteArrayOutputStream();
-			try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {})) {
-				final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> writer.writeRow(row));
+			try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {
+			})) {
+				final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+						() -> writer.writeRow(row));
 				assertTrue(failure.getMessage().contains(numeric ? "number" : "value"));
 				assertTrue(failure.getMessage().contains(numeric ? "11 bytes" : "6 bytes"));
 				row.put("value", "XYZ");

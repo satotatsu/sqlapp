@@ -125,6 +125,43 @@ public final class TransferJobDraftBuilder {
 		return io.write(file, io.format(job), null);
 	}
 
+	/**
+	 * Saves an {@link TransferJobConfiguration.TargetPreparation#INCREMENTAL} job,
+	 * such as the load job of a pipeline, with a proposed cursor for each table;
+	 * see {@link TransferIncrementalDefaults}. The proposals are written as
+	 * settings, with their reasons as comments, to be reviewed before the first
+	 * run. Tables created by the job get no foreign keys, so that windows can be
+	 * deleted in any order.
+	 */
+	public TransferJobConfigurationIO.Snapshot saveIncremental(BulkMigrationJobDraftBuilder.SchemaSnapshot schema,
+			List<String> selected, int chunkSize, String targetSchema, TransferJobConfiguration.SchemaMode schemaMode,
+			Path file) throws Exception {
+		final var draft = new BulkMigrationJobConfigurationEditorIO()
+				.validate(new BulkMigrationJobDraftBuilder().draftInsert(schema, selected, "", chunkSize, true));
+		final var canonical = TransferFileJobDraftBuilder.schema(schema);
+		final List<String> tables = draft.getTasks().stream().map(task -> task.getTable()).toList();
+		final var incremental = new java.util.LinkedHashMap<String, TransferJobConfiguration.Incremental>();
+		final var notes = new StringBuilder();
+		for (final String table : tables) {
+			final var proposal = TransferIncrementalDefaults
+					.propose(com.sqlapp.data.db.command.migration.bulk.BulkMigrationJobConfigurationResolver
+							.resolveTable(List.copyOf(canonical.getTables()), table));
+			if (proposal.incremental() != null)
+				incremental.put(table, proposal.incremental());
+			notes.append("# ").append(table).append(": ").append(proposal.note()).append('\n');
+		}
+		final boolean creates = schemaMode != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
+				&& schemaMode != TransferJobConfiguration.SchemaMode.APPLY_DIFFERENCES;
+		final var job = new TransferJobConfiguration(1, sourceConnection, targetConnection, tables, schemaMode,
+				sourceSchema(canonical.getName()), targetSchema, null, chunkSize, true,
+				TransferJobConfiguration.DataMode.JDBC_DIRECT, null, null, false, null, null,
+				TransferJobConfiguration.TargetPreparation.INCREMENTAL, null, null, creates ? Boolean.FALSE : null,
+				incremental);
+		final var io = new TransferJobConfigurationIO();
+		return io.write(file,
+				"# Proposed incremental cursors; review them before the first run.\n" + notes + io.format(job), null);
+	}
+
 	private static String sourceSchema(String name) {
 		return name == null || name.isBlank() ? null : name;
 	}

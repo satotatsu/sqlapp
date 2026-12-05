@@ -38,6 +38,7 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 
 	@Override
 	public List<SqlOperation> createSql(final CheckConstraint obj) {
+		validateConstraintEnforcement(obj);
 		List<SqlOperation> sqlList = list();
 		S builder = createSqlBuilder();
 		addCreateObject(obj, builder);
@@ -48,6 +49,7 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 
 	@Override
 	public void addCreateObject(final CheckConstraint obj, S builder) {
+		validateConstraintEnforcement(obj);
 		builder.alter().table().name(obj.getTable(), this.getOptions().isDecorateSchemaName());
 		builder.add();
 		addObjectDetail(obj, obj.getTable(), builder);
@@ -62,6 +64,7 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 	 */
 	@Override
 	public void addObjectDetail(final CheckConstraint obj, Table table, S builder) {
+		validateConstraintEnforcement(obj);
 		builder.constraint().space();
 		if (table!=null){
 			builder.name(obj, false);

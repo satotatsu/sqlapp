@@ -37,6 +37,7 @@ class VerticaProjectionReaderTest {
 							case "TABLE_SCHEMA_NAME" -> "source";
 							case "TABLE_NAME" -> "t" + projection;
 							case "PROJECTION_COLUMN_NAME" -> "col" + column;
+							case "SEGMENT_EXPRESSION" -> projection == 1 ? "hash(col0)" : null;
 							default -> null;
 							};
 						}
@@ -56,7 +57,8 @@ class VerticaProjectionReaderTest {
 						public Object getObject(String name) {
 							return switch (name) {
 							case "PROJECTION_BASENAME" -> "base" + projection;
-							case "IS_SEGMENTED" -> false;
+							case "IS_SEGMENTED" -> projection == 1;
+							case "SEGMENT_EXPRESSION" -> projection == 1 ? "hash(col0)" : null;
 							case "IS_SUPER_PROJECTION" -> true;
 							case "DATA_TYPE" -> "BIGINT";
 							case "ENCODING_TYPE" -> "AUTO";
@@ -78,6 +80,10 @@ class VerticaProjectionReaderTest {
 		var projections = reader.doGetAll(null, new ParametersContext(), null);
 		assertEquals(1, reader.queries);
 		assertEquals(2, projections.size());
+		assertNull(projections.get(0).getDistribution(),
+				"Unsegmented metadata does not establish replication or node placement");
+		assertEquals(DistributionType.EXPRESSION, projections.get(1).getDistribution().getDistributionType());
+		assertEquals("hash(col0)", projections.get(1).getDistribution().getExpression());
 		assertEquals(2, projections.get(0).getSortColumns().size(), projections.get(0).asXml());
 		Schema schema = new Schema("physical");
 		projections.forEach(p -> schema.getProjections().add(p));

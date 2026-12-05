@@ -634,3 +634,39 @@ References: [external tables](https://docs.oracle.com/en/database/oracle/oracle-
 [DBMS_METADATA](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_METADATA.html).
 Partition-location references: [ALL_XTERNAL_LOC_PARTITIONS](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/refrn/ALL_XTERNAL_LOC_PARTITIONS.html),
 [ALL_XTERNAL_LOC_SUBPARTITIONS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_XTERNAL_LOC_SUBPARTITIONS.html).
+
+## Explicit constraint validation
+
+For the existing Oracle version chain through 26ai, generate validation of existing rows using
+`dialect.createSqlFactoryRegistry().createSqlRequired(constraint, SqlType.VALIDATE_CONSTRAINT)`.
+Supported constraints: CHECK, foreign key, unique/primary key and named NOT NULL.
+The generated SQL is `ALTER TABLE ... ENABLE VALIDATE CONSTRAINT ...` and carries the `VALIDATE_CONSTRAINT` tag.
+
+The constraint must be named, enabled, enforced (or enforcement unspecified),
+and attached to a named Schema table. Disabled or explicitly unenforced
+constraints are rejected; enable enforcement explicitly first. Table schema
+qualification follows the registry's `decorateSchemaName` option, and names
+use the dialect's identifier quoting. SQL generation does not mutate constraint
+state, trust/validation metadata or the Schema model.
+
+The caller executes the SQL. The model is not a live-state check: enabled and
+enforced flags must reflect the target database. Validation may scan rows,
+take locks and fail on violating data; native transaction semantics and
+privileges apply. No extra transaction statements are generated.
+See the [constraint documentation](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/constraint.html).
+
+Executing validation uses Oracle DDL semantics, including implicit commits.
+A later rollback cannot undo DML committed by the validation statement. SQL
+generation alone does not commit anything. The disposable-container test
+verifies this behavior explicitly.
+
+The opt-in `OracleExplicitSqlOperationTest` uses a disposable local Oracle
+container. It checks validation failure on existing bad rows, successful
+validation after repair, catalog validation flags, disabled-constraint guards,
+and Oracle's native DDL transaction behavior. SQL generation tests cover the
+older version chain; live tests require the corresponding Oracle image.
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleExplicitSqlOperationTest' -PtestcontainersReuse=false
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleExplicitSqlOperationTest' -PtestcontainersReuse=false -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai
+```
