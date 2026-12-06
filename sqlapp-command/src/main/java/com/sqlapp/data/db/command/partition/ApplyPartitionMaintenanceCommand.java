@@ -1,0 +1,160 @@
+package com.sqlapp.data.db.command.partition;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import javax.sql.DataSource;
+
+import com.sqlapp.data.db.command.AbstractDataSourceCommand;
+import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.partition.PartitionApplier;
+import com.sqlapp.data.db.partition.PartitionApplyOptions;
+import com.sqlapp.data.db.partition.PartitionApplyResult;
+import com.sqlapp.data.db.partition.PartitionApprovedPlan;
+import com.sqlapp.data.db.partition.PartitionParentApplyResult;
+import com.sqlapp.data.db.partition.PartitionPolicy;
+import com.sqlapp.exceptions.CommandException;
+
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * Applies partition maintenance from a policy file: it creates the missing
+ * partitions of the current and the coming periods. Expired partitions are only
+ * reported.
+ * <p>
+ * The run is recorded under {@link #getRunDirectory()}, by default
+ * {@code <directory of the policy file>/partition-maintenance/runs}. When the
+ * record cannot be written, nothing is applied. The command fails unless every
+ * table is APPLIED, NO_CHANGE or VERIFIED_APPLIED and every record is written.
+ * </p>
+ */
+@Getter
+@Setter
+public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand {
+
+	/** Default directory of the records, under the directory of the policy file. */
+	public static final String DEFAULT_RUN_DIRECTORY = "partition-maintenance/runs";
+
+	/** YAML policy file. */
+	private File policyFile;
+	/** Approved plan, written by the plan command, or {@code null}. */
+	private File approvedPlanFile;
+	/** Directory of the records, or {@code null} for the default. */
+	private File runDirectory;
+	/** Longest wait for one lock. */
+	private Duration lockTimeout = PartitionApplyOptions.DEFAULT_LOCK_TIMEOUT;
+	/** Longest time of one statement. */
+	private Duration statementTimeout = PartitionApplyOptions.DEFAULT_STATEMENT_TIMEOUT;
+
+	private Clock clock = Clock.systemUTC();
+
+	private PartitionApplyResult result;
+
+	private Path runRecordDirectory;
+
+	@Override
+	protected void doRun() {
+		if (policyFile == null) {
+			throw new CommandException("policyFile is required");
+		}
+		final List<PartitionPolicy> policies = PartitionPolicyFile.read(policyFile);
+		final PartitionApprovedPlan approved = approvedPlanFile == null ? null : ApprovedPlanFile.read(approvedPlanFile);
+		final PartitionApplyOptions options = new PartitionApplyOptions(null, lockTimeout, statementTimeout, null,
+				approved);
+		final FileRunRecorder recorder = new FileRunRecorder(runDirectory().toPath());
+		final DataSource dataSource = getDataSource();
+		Connection connection = null;
+		try {
+			connection = dataSource.getConnection();
+			final Dialect dialect = this.getDialect(connection);
+			this.result = new PartitionApplier(clock).apply(connection, dataSource::getConnection, dialect, policies,
+					options, (c, p) -> PartitionCatalogReader.read(c, dialect, p), recorder);
+		} catch (final SQLException e) {
+			throw new CommandException("Partition maintenance could not be applied: " + e.getMessage(), e);
+		} finally {
+			this.runRecordDirectory = recorder.getRunDirectory();
+			release(dataSource, connection);
+		}
+		info(summary(result));
+		if (!result.isSuccessful()) {
+			final Map<PartitionParentApplyResult.Status, Integer> summary = result.summary();
+			throw new CommandException("Partition maintenance was not fully applied: " + summary
+					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
+					+ runRecordDirectory);
+		}
+	}
+
+	/**
+	 * Gives the connection back and closes the data source when asked. A
+	 * connection the apply discarded is not touched: it is closed already, or it
+	 * may hold an open transaction that closing could commit. A failure to give
+	 * the connection back is a warning; it does not hide the result.
+	 */
+	private void release(final DataSource dataSource, final Connection connection) {
+		final boolean discarded = result != null
+				&& result.connectionState() != PartitionApplyResult.ConnectionState.OPEN;
+		if (connection != null && !discarded) {
+			try {
+				connection.close();
+			} catch (final SQLException | RuntimeException e) {
+				warn("The connection could not be closed: " + e.getMessage());
+			}
+		}
+		if (result != null && result.connectionState() == PartitionApplyResult.ConnectionState.DISCARDED) {
+			warn("The connection was discarded but could not be shown to be closed; it was left as it is");
+		}
+		if (isCloseDataSource()) {
+			try {
+				getReleaseConnectionAndCloseDataSourceHandler().accept(dataSource, null);
+			} catch (final SQLException | RuntimeException e) {
+				warn("The data source could not be closed: " + e.getMessage());
+			}
+		}
+	}
+
+	/**
+	 * @return directory of the records: the one set, or the default under the
+	 *         directory of the policy file
+	 */
+	public File runDirectory() {
+		if (runDirectory != null) {
+			return runDirectory;
+		}
+		final File parent = policyFile.getAbsoluteFile().getParentFile();
+		return new File(parent, DEFAULT_RUN_DIRECTORY);
+	}
+
+	private static String summary(final PartitionApplyResult result) {
+		final StringBuilder builder = new StringBuilder();
+		builder.append("Partition maintenance run ").append(result.run().runId()).append(" at ")
+				.append(result.run().baseTime()).append('\n');
+		for (final PartitionParentApplyResult table : result.results()) {
+			builder.append('[').append(table.status()).append("] ").append(table.policyId());
+			if (table.tableName() != null) {
+				builder.append(" (").append(table.schemaName()).append('.').append(table.tableName()).append(')');
+			}
+			if (table.failureKind() != null) {
+				builder.append(' ').append(table.failureKind());
+			}
+			if (table.sqlState() != null) {
+				builder.append(" SQLSTATE ").append(table.sqlState());
+			}
+			if (table.message() != null) {
+				builder.append(": ").append(table.message());
+			}
+			if (table.recordFailed()) {
+				builder.append(" (the result could not be recorded)");
+			}
+			builder.append('\n');
+			table.executedSql().forEach(sql -> builder.append("  ").append(sql).append('\n'));
+		}
+		return builder.toString();
+	}
+}

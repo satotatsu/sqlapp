@@ -14,8 +14,14 @@ public record PartitionPrecondition(String description, Status status) {
 	public enum Status {
 		/** Checked against the database and holds. */
 		CONFIRMED,
-		/** Not checked yet; it must be checked before the operation is applied. */
-		UNCONFIRMED
+		/** Not checked yet; the operation is not applied until it is checked. */
+		UNCONFIRMED,
+		/**
+		 * Checked by the database when the DDL runs, under the lock of the DDL, so
+		 * that no change between a check and the DDL can break it. The DDL fails
+		 * when it does not hold.
+		 */
+		ENFORCED_BY_DDL
 	}
 
 	public PartitionPrecondition {
@@ -25,5 +31,16 @@ public record PartitionPrecondition(String description, Status status) {
 
 	public static PartitionPrecondition unconfirmed(String description) {
 		return new PartitionPrecondition(description, Status.UNCONFIRMED);
+	}
+
+	public static PartitionPrecondition enforcedByDdl(String description) {
+		return new PartitionPrecondition(description, Status.ENFORCED_BY_DDL);
+	}
+
+	/**
+	 * @return {@code true} when the operation may be applied with this condition
+	 */
+	public boolean allowsApply() {
+		return status != Status.UNCONFIRMED;
 	}
 }

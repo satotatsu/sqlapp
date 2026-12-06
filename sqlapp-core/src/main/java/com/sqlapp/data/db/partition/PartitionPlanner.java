@@ -195,9 +195,10 @@ public class PartitionPlanner {
 		List<PartitionPrecondition> preconditions = new ArrayList<>();
 		if (hasDefault) {
 			issues.add(new PartitionPlanIssue(Severity.WARNING, Code.DEFAULT_PARTITION_PRESENT, null, null,
-					"A default partition exists: adding a partition scans it and fails when it has rows of the new range."));
+					"A default partition exists: adding a partition scans the default partition while it holds the lock on the parent, "
+							+ "and fails when the default partition has rows of the new range. A large default partition keeps the lock long."));
 			preconditions.add(PartitionPrecondition
-					.unconfirmed("The default partition has no rows in the range of the new partition."));
+					.enforcedByDdl("The default partition has no rows in the range of the new partition."));
 		}
 		boolean limitKnown = identifierLimit != null;
 		boolean lengthUnknown = false;

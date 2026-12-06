@@ -36,6 +36,16 @@ public class SqlServerUtilsTest extends AbstractTest {
 		assertEquals(IndexType.Json, SqlServerUtils.getIndexType(9));
 	}
 
+	@Test
+	public void testGetTriggerStatement() {
+		assertEquals("INSERT INTO dbo.audit SELECT id FROM inserted",
+				SqlServerUtils.getTriggerStatement("CREATE TRIGGER dbo.trg_ascii ON dbo.items AFTER INSERT AS"
+						+ " INSERT INTO dbo.audit SELECT id FROM inserted"));
+		// CREATE in the body does not move the start.
+		assertEquals("BEGIN CREATE TABLE #t (id int); END", SqlServerUtils.getTriggerStatement(
+				"CREATE TRIGGER t ON dbo.items AFTER INSERT AS BEGIN CREATE TABLE #t (id int); END"));
+	}
+
 	/**
 	 * プロシージャのステートメント部分抜き出しテスト1
 	 */

@@ -310,8 +310,8 @@ class SqlServerTemporalTableTest {
 		Table target = original.clone();
 		target.getColumns().get("note").setLength(80);
 		String sql = alter(original, target).get(0).getSqlText();
-		assertTrue(sql.contains("NOT NULL"), sql);
-		assertTrue(sql.contains("COLLATE"), sql);
+		// COLLATE before the nullability, each once.
+		assertTrue(sql.endsWith("ALTER COLUMN note NVARCHAR(80) COLLATE Latin1_General_100_CI_AS NOT NULL"), sql);
 		assertFalse(sql.contains("DEFAULT"), sql);
 		assertFalse(sql.contains("CHECK"), sql);
 	}
@@ -369,7 +369,7 @@ class SqlServerTemporalTableTest {
 		original.getColumns().add(new Column("value").setDataType(DataType.INT).setNotNull(true));
 		Table target = original.clone();
 		target.getColumns().get("value").setNotNull(false);
-		assertTrue(alter(original, target).get(0).getSqlText().contains("ALTER COLUMN value INT NULL"));
+		assertTrue(alter(original, target).get(0).getSqlText().endsWith("ALTER COLUMN value INT NULL"));
 		assertThrows(IllegalArgumentException.class, () -> alter(target, original));
 		Table key = original.clone();
 		key.getColumns().get("id").setNotNull(false);

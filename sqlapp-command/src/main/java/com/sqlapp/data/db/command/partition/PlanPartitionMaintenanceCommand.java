@@ -8,33 +8,25 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import com.sqlapp.data.db.command.AbstractDataSourceCommand;
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.metadata.SchemaReader;
-import com.sqlapp.data.db.metadata.TableReader;
+import com.sqlapp.data.db.partition.ParentTableIdentity;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
 import com.sqlapp.data.db.partition.PartitionEnvironment;
 import com.sqlapp.data.db.partition.PartitionInspector;
 import com.sqlapp.data.db.partition.PartitionMaintenance;
 import com.sqlapp.data.db.partition.PartitionMaintenanceResult;
 import com.sqlapp.data.db.partition.PartitionPlanOptions;
 import com.sqlapp.data.db.partition.PartitionPlanReport;
+import com.sqlapp.data.db.partition.PartitionPlanTargets;
 import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
-import com.sqlapp.data.parameter.ParametersContext;
-import com.sqlapp.data.parameter.ParametersContextBuilder;
 import com.sqlapp.data.schemas.Catalog;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
 import com.sqlapp.exceptions.CommandException;
-import com.sqlapp.jdbc.sql.SqlComparisonOperator;
-import com.sqlapp.util.CommonUtils;
-import com.sqlapp.util.DoubleKeyMap;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -64,6 +56,8 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 
 	private PartitionMaintenanceResult result;
 
+	private PartitionPlanTargets targets = PartitionPlanTargets.UNKNOWN;
+
 	@Override
 	protected void doRun() {
 		if (policyFile == null) {
@@ -78,9 +72,10 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 			final Catalog catalog = readCatalog(connection, dialect, policies);
 			this.result = PartitionMaintenance.plan(catalog, policies,
 					new PartitionPlanOptions(dialect, environment, baseTime));
+			this.targets = targets(connection, dialect, result);
 		});
 		if (outputFile != null) {
-			write(outputFile, PartitionPlanReport.toJson(result));
+			write(outputFile, PartitionPlanReport.toJson(result, targets));
 		}
 		info(PartitionPlanReport.toText(result));
 		if (failOnProblems && !result.isSuccessful()) {
@@ -91,57 +86,41 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 		}
 	}
 
+	/**
+	 * Reads the database identity and the OID of each resolved table, so that the
+	 * plan can be approved. A part that cannot be read is left out.
+	 */
+	private static PartitionPlanTargets targets(final Connection connection, final Dialect dialect,
+			final PartitionMaintenanceResult result) throws SQLException {
+		final PartitionApplySupport support = dialect.createPartitionApplySupport();
+		if (support == null) {
+			return PartitionPlanTargets.UNKNOWN;
+		}
+		final Map<String, ParentTableIdentity> parents = new LinkedHashMap<>();
+		for (final PartitionPolicyResult policyResult : result.results()) {
+			if (policyResult.tableName() == null) {
+				continue;
+			}
+			final ParentTableIdentity parent = support.resolveParent(connection, policyResult.schemaName(),
+					policyResult.tableName());
+			if (parent != null) {
+				parents.put(policyResult.policy().id(), parent);
+			}
+		}
+		return new PartitionPlanTargets(support.identify(connection), parents);
+	}
+
 	private static PartitionEnvironment observe(Connection connection) throws SQLException {
 		final DatabaseMetaData metaData = connection.getMetaData();
 		return new PartitionEnvironment(metaData.getDatabaseProductName(), metaData.getDatabaseProductVersion(), null);
 	}
 
 	/**
-	 * Reads the tables to plan with. The table list is read from every schema,
-	 * without details, in one read: partitions can be in another schema than
-	 * their parent, and a partition that is missed would be planned again. Only
-	 * the tables of the policies are read with their columns and constraints.
+	 * Reads the tables to plan with; see {@link PartitionCatalogReader}.
 	 */
 	protected Catalog readCatalog(final Connection connection, final Dialect dialect,
 			final List<PartitionPolicy> policies) {
-		final SchemaReader schemaReader = dialect.getCatalogReader().getSchemaReader();
-		final Catalog catalog = new Catalog();
-		catalog.setDialect(dialect);
-		final List<String> schemaNames = new ArrayList<>();
-		for (final Schema schema : schemaReader.getAll(connection)) {
-			catalog.getSchemas().add(schema);
-			schemaNames.add(schema.getName());
-		}
-		if (schemaNames.isEmpty()) {
-			return catalog;
-		}
-		final TableReader tableReader = schemaReader.getTableReader();
-		final ParametersContext context = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0])).build();
-		final List<Table> tables = tableReader.getAll(connection, context);
-		final boolean allSchemas = policies.stream().anyMatch(p -> p.schemaName() == null);
-		final Set<String> detailSchemas = new LinkedHashSet<>();
-		if (allSchemas) {
-			detailSchemas.addAll(schemaNames);
-		} else {
-			policies.forEach(p -> detailSchemas.add(p.schemaName()));
-		}
-		final Set<String> policyTables = new LinkedHashSet<>();
-		policies.forEach(p -> policyTables.add(p.tableName()));
-		final ParametersContext detailContext = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, detailSchemas.toArray(new String[0]))
-				.tableName(SqlComparisonOperator.IN, policyTables.toArray(new String[0])).build();
-		final DoubleKeyMap<String, String, Table> details = CommonUtils.doubleKeyMap();
-		tableReader.getAllFull(connection, detailContext).forEach(t -> details.put(t.getSchemaName(), t.getName(), t));
-		for (final Table table : tables) {
-			final Schema schema = catalog.getSchemas().get(table.getSchemaName());
-			if (schema == null) {
-				continue;
-			}
-			final Table detail = details.get(table.getSchemaName(), table.getName());
-			schema.getTables().add(detail != null ? detail : table);
-		}
-		return catalog;
+		return PartitionCatalogReader.read(connection, dialect, policies);
 	}
 
 	private static void write(final File file, final String text) {

@@ -299,4 +299,20 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 		}
 		return "SIGNED";
 	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		return switch (unit) {
+		case DAY -> "DATEDIFF(" + end + ", " + start + ")";
+		case MONTH -> "((YEAR(" + end + ") - YEAR(" + start + ")) * 12 + MONTH(" + end + ") - MONTH(" + start + "))";
+		case YEAR -> "(YEAR(" + end + ") - YEAR(" + start + "))";
+		default -> null;
+		};
+	}
+
+	/** MySQL has no FULL [OUTER] JOIN. */
+	@Override
+	public boolean supportsFullJoin() {
+		return false;
+	}
 }

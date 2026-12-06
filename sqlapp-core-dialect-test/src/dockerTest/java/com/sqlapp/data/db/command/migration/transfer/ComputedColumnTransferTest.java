@@ -10,14 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.util.List;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,8 +30,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 
 /**
- * CHECK constraints between products: converted, enforced, and stable under
- * APPLY_DIFFERENCES.
+ * Computed (generated) columns between products: converted expressions,
+ * unresolved expressions kept as copied values, and date differences.
  */
 class ComputedColumnTransferTest {
 	private static final MSSQLServerContainer SQL_SERVER = ReusableTestcontainers
@@ -205,5 +200,175 @@ class ComputedColumnTransferTest {
 		assertTrue(ddl(toMysql).contains("amount NUMERIC(65,30)"), ddl(toMysql));
 		computed(mysql, "INSERT INTO items(id, qty, price, code) VALUES (2, 3, 1.25, 'cd')",
 				"SELECT total, code_upper, amount FROM items ORDER BY id", "7|AB|12345.6789", "3.75|CD|null");
+	}
+
+	@Test
+	void sqlServerDateDifferences() throws Exception {
+		final String database = "CC_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource source = sqlServer(database);
+		sql(source, "CREATE TABLE dbo.items (id int NOT NULL PRIMARY KEY, start_date date, end_date datetime2,"
+				+ " days AS DATEDIFF(day, start_date, end_date), months AS DATEDIFF(month, start_date, end_date),"
+				+ " years AS DATEDIFF(year, start_date, end_date),"
+				+ " since int DEFAULT DATEDIFF(day, '2000-01-01', GETDATE()),"
+				+ " CONSTRAINT ck_period CHECK (DATEDIFF(day, start_date, end_date) <= 400))",
+				"INSERT INTO dbo.items(id, start_date, end_date) VALUES (1, '2024-01-31', '2024-03-01 23:59:00')");
+		final DataSource postgres = postgres();
+		final var toPostgres = run(source, "dbo", postgres, "public");
+		assertTrue(warnings(toPostgres, TransferSchemaChangeChecks.COMPUTED_UNRESOLVED).isEmpty(),
+				toPostgres.prepared().warnings().toString());
+		// Day, month and year boundaries, ignoring the time of day.
+		computed(postgres, "INSERT INTO items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01 00:00:01')",
+				"SELECT days, months, years, since > 9000 FROM items ORDER BY id", "30|2|0|true", "1|1|1|true");
+		assertThrows(java.sql.SQLException.class, () -> sql(postgres,
+				"INSERT INTO items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
+		final String mysqlDatabase = "cc_" + id();
+		final DataSource mysql = mysql(mysqlDatabase);
+		run(source, "dbo", mysql, mysqlDatabase);
+		computed(mysql, "INSERT INTO items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01 00:00:01')",
+				"SELECT days, months, years, since > 9000 FROM items ORDER BY id", "30|2|0|1", "1|1|1|1");
+		assertThrows(java.sql.SQLException.class, () -> sql(mysql,
+				"INSERT INTO items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
+	}
+
+	@Test
+	void postgresDateSubtraction() throws Exception {
+		final DataSource source = postgres();
+		sql(source, "CREATE TABLE items (id int NOT NULL PRIMARY KEY, start_date date, end_date date,"
+				+ " days int GENERATED ALWAYS AS (end_date - start_date) STORED,"
+				+ " CONSTRAINT ck_period CHECK (end_date - start_date <= 400))",
+				"INSERT INTO items(id, start_date, end_date) VALUES (1, '2024-01-31', '2024-03-01')");
+		final String database = "CC_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource sqlServer = sqlServer(database);
+		final var toSqlServer = run(source, "public", sqlServer, "dbo");
+		assertTrue(ddl(toSqlServer).contains("DATEDIFF(day, start_date, end_date)"), ddl(toSqlServer));
+		computed(sqlServer, "INSERT INTO dbo.items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01')",
+				"SELECT days FROM dbo.items ORDER BY id", "30", "1");
+		assertThrows(java.sql.SQLException.class, () -> sql(sqlServer,
+				"INSERT INTO dbo.items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
+	}
+
+	@Test
+	void sqlServerCaseExpressions() throws Exception {
+		final String database = "CC_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource source = sqlServer(database);
+		sql(source, "CREATE TABLE dbo.items (id int NOT NULL PRIMARY KEY, qty int, code varchar(10),"
+				+ " tier AS (CASE WHEN qty > 10 THEN 'bulk' WHEN qty > 0 THEN 'some' ELSE 'none' END),"
+				+ " amount AS IIF(qty > 5, 'many', 'few'), mixed AS (CASE WHEN qty > 0 THEN qty ELSE 'none' END),"
+				+ " CONSTRAINT ck_code CHECK (CASE code WHEN 'x' THEN 1 ELSE 0 END = 0))",
+				"INSERT INTO dbo.items(id, qty, code) VALUES (1, 12, 'a')");
+		final DataSource postgres = postgres();
+		final var toPostgres = run(source, "dbo", postgres, "public");
+		// Results of different types: each product picks the type its own way.
+		final var unresolved = warnings(toPostgres, TransferSchemaChangeChecks.COMPUTED_UNRESOLVED);
+		assertEquals(1, unresolved.size(), unresolved.toString());
+		assertTrue(unresolved.getFirst().contains("CASE with results of different types"), unresolved.toString());
+		computed(postgres, "INSERT INTO items(id, qty, code) VALUES (2, 0, 'b')",
+				"SELECT tier, amount FROM items ORDER BY id", "bulk|many", "none|few");
+		assertThrows(java.sql.SQLException.class,
+				() -> sql(postgres, "INSERT INTO items(id, qty, code) VALUES (3, 1, 'x')"));
+		final String mysqlDatabase = "cc_" + id();
+		final DataSource mysql = mysql(mysqlDatabase);
+		run(source, "dbo", mysql, mysqlDatabase);
+		computed(mysql, "INSERT INTO items(id, qty, code) VALUES (2, 0, 'b')",
+				"SELECT tier, amount FROM items ORDER BY id", "bulk|many", "none|few");
+		assertThrows(java.sql.SQLException.class,
+				() -> sql(mysql, "INSERT INTO items(id, qty, code) VALUES (3, 1, 'x')"));
+	}
+
+	/** Views and triggers are not transferred; the review names those that use the tables. */
+	@Test
+	void sourceViewsAndTriggersAreNamed() throws Exception {
+		final String database = "CC_" + id();
+		sql(sqlServer(null), "CREATE DATABASE " + database);
+		final DataSource source = sqlServer(database);
+		sql(source, "CREATE TABLE dbo.items (id int NOT NULL PRIMARY KEY, qty int, code varchar(10))",
+				"CREATE TABLE dbo.others (id int NOT NULL PRIMARY KEY)", "CREATE TABLE dbo.audit (id int)",
+				"CREATE VIEW dbo.big_items AS SELECT id, qty FROM dbo.items WHERE qty > 10",
+				"CREATE VIEW dbo.big_item_count AS SELECT COUNT(*) AS n, SUM(b.qty) total FROM dbo.big_items b",
+				"CREATE VIEW dbo.other_ids AS SELECT id FROM dbo.others",
+				"CREATE VIEW dbo.item_codes AS SELECT ISNULL(i.code, 'none') AS code, size = CASE WHEN MAX(i.qty) > 10"
+						+ " THEN 'big' ELSE 'small' END FROM dbo.items AS i GROUP BY ISNULL(i.code, 'none')",
+				"CREATE VIEW dbo.item_pairs AS SELECT a.id, o.id AS other FROM dbo.items a JOIN dbo.others o ON o.id = a.id",
+				"CREATE TRIGGER dbo.items_audit ON dbo.items AFTER INSERT AS INSERT INTO dbo.audit SELECT id FROM inserted",
+				"INSERT INTO dbo.items(id, qty, code) VALUES (1, 12, 'a'), (2, 3, NULL), (3, 20, 'a')");
+		final DataSource postgres = postgres();
+		final var review = run(source, "dbo", postgres, "public");
+		final var named = warnings(review, "[SCHEMA_DEPENDENT_OBJECT]");
+		assertEquals(5, named.size(), named.toString());
+		final String all = String.join("\n", named);
+		assertTrue(all.contains("View big_items reads transferred table items"), all);
+		assertTrue(all.contains("View big_item_count reads transferred table items"), all);
+		assertTrue(all.contains("Trigger items_audit on table items"), all);
+		// What a rewrite needs: when it fires, the tables it writes and SQL Server's inserted rows.
+		assertTrue(all.contains("It fires AFTER INSERT; once per statement; writes audit (not transferred: audit);"
+				+ " it reads the inserted/deleted tables of SQL Server"), all);
+		// A view joining a table that is not transferred cannot be proposed.
+		assertTrue(all.contains("View item_pairs reads transferred table items") && all.contains("not a transferred table"),
+				all);
+		// The proposed views work on the target.
+		createProposedViews(named, postgres);
+		try (var connection = postgres.getConnection(); var statement = connection.createStatement()) {
+			assertEquals("2|32", one(statement, "SELECT n || '|' || total FROM big_item_count"));
+			assertEquals("a:big,none:small",
+					one(statement, "SELECT string_agg(code || ':' || size, ',' ORDER BY code) FROM item_codes"));
+		}
+	}
+
+	/** Runs each proposed CREATE VIEW, in the order of the review. */
+	private static void createProposedViews(final List<String> warnings, final DataSource target) throws Exception {
+		for (final String warning : warnings) {
+			final int at = warning.indexOf("CREATE VIEW ");
+			if (at >= 0) {
+				final String create = warning.substring(at);
+				sql(target, create.substring(0, create.indexOf(". ") < 0 ? create.length() - 1 : create.indexOf(". ")));
+			}
+		}
+	}
+
+	private static String one(final java.sql.Statement statement, final String query) throws Exception {
+		try (var rows = statement.executeQuery(query)) {
+			assertTrue(rows.next(), query);
+			return rows.getString(1);
+		}
+	}
+
+	@Test
+	void postgresAndMysqlViewsAndTriggersAreNamed() throws Exception {
+		final DataSource source = postgres();
+		sql(source, "CREATE TABLE items (id int NOT NULL PRIMARY KEY, qty int, code varchar(10))",
+				"CREATE VIEW big_items AS SELECT id, COALESCE(code, 'none') AS code FROM items WHERE qty > 10",
+				"CREATE VIEW item_sizes AS SELECT CASE WHEN i.qty > 10 THEN 'big' ELSE 'small' END AS size,"
+						+ " COUNT(*) AS n FROM items i GROUP BY CASE WHEN i.qty > 10 THEN 'big' ELSE 'small' END",
+				"CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+				"CREATE TRIGGER items_touch BEFORE INSERT ON items FOR EACH ROW EXECUTE FUNCTION touch()",
+				"INSERT INTO items(id, qty, code) VALUES (1, 12, NULL), (2, 3, 'b'), (3, 20, 'c')");
+		final String database = "cc_" + id();
+		final DataSource mysql = mysql(database);
+		final var fromPostgres = warnings(run(source, "public", mysql, database), "[SCHEMA_DEPENDENT_OBJECT]");
+		assertEquals(3, fromPostgres.size(), fromPostgres.toString());
+		final String all = String.join("\n", fromPostgres);
+		assertTrue(all.contains("View big_items reads transferred table items"), all);
+		assertTrue(all.contains("Trigger items_touch on table items"), all);
+		assertTrue(all.contains("It fires BEFORE INSERT; for each row; its body is in function touch()."), all);
+		assertEquals(2, all.split("CREATE VIEW ").length - 1, all);
+		createProposedViews(fromPostgres, mysql);
+		try (var connection = mysql.getConnection(); var statement = connection.createStatement()) {
+			assertEquals("none,c", one(statement, "SELECT GROUP_CONCAT(code ORDER BY id) FROM big_items"));
+			assertEquals("big:2,small:1",
+					one(statement, "SELECT GROUP_CONCAT(CONCAT(size, ':', n) ORDER BY size) FROM item_sizes"));
+		}
+		sql(mysql, "CREATE TRIGGER items_touch BEFORE INSERT ON items FOR EACH ROW SET NEW.qty = NEW.qty");
+		final DataSource postgresTarget = postgres();
+		final var fromMysql = warnings(run(mysql, database, postgresTarget, "public"), "[SCHEMA_DEPENDENT_OBJECT]");
+		assertEquals(3, fromMysql.size(), fromMysql.toString());
+		assertEquals(2, String.join("\n", fromMysql).split("CREATE VIEW ").length - 1, fromMysql.toString());
+		createProposedViews(fromMysql, postgresTarget);
+		try (var connection = postgresTarget.getConnection(); var statement = connection.createStatement()) {
+			assertEquals("none,c", one(statement, "SELECT string_agg(code, ',' ORDER BY code DESC) FROM big_items"));
+			assertEquals("2", one(statement, "SELECT n FROM item_sizes WHERE size = 'big'"));
+		}
 	}
 }

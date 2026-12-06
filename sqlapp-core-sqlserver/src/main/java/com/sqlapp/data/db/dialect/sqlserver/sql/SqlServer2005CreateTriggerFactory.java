@@ -77,9 +77,13 @@ public class SqlServer2005CreateTriggerFactory extends AbstractCreateTriggerFact
 		}
 	}
 
+	/**
+	 * {@code AS} and the body. SQL Server has no {@code FOR EACH ROW}: triggers
+	 * fire once per statement.
+	 */
 	protected void addCreateTriggerBody(final Trigger obj, SqlServerSqlBuilder builder) {
 		builder.lineBreak();
-		builder.forEach().row();
+		builder.as();
 		builder.lineBreak();
 		builder._add(toString(obj.getStatement()));
 	}

@@ -1,0 +1,256 @@
+package com.sqlapp.data.db.dialect.postgres.partition;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.time.Duration;
+
+import com.sqlapp.data.db.partition.DatabaseIdentity;
+import com.sqlapp.data.db.partition.ParentTableIdentity;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
+
+/**
+ * PostgreSQL operations of applying partition maintenance.
+ * <ul>
+ * <li>Run lock: {@code pg_try_advisory_xact_lock(int, int)} with
+ * {@link #LOCK_KEY} and the OID of the partitioned table. It only keeps sqlapp
+ * runs apart; it does not stop other programs.</li>
+ * <li>Timeouts: {@code lock_timeout} and {@code statement_timeout} set for the
+ * transaction.</li>
+ * <li>Permissions: {@code pg_has_role(current_user, relowner, 'USAGE')} for the
+ * owner of the table, which needs the privileges of the owner without
+ * {@code SET ROLE}, and {@code has_schema_privilege(schema OID, 'CREATE')}.</li>
+ * <li>Identity: {@code system_identifier} of {@code pg_control_system()}, the
+ * database OID and the database name.</li>
+ * </ul>
+ * A read that may fail, such as {@code pg_control_system()} without the
+ * privilege, runs in a savepoint so that it does not end the transaction.
+ */
+public class PostgresPartitionApplySupport implements PartitionApplySupport {
+
+	/** First key of the run lock, reserved for sqlapp partition maintenance ("SQLP"). */
+	public static final int LOCK_KEY = 0x53514C50;
+
+	private static final long MAX_OID = 0xFFFFFFFFL;
+
+	/**
+	 * Converts an OID, an unsigned 32 bit number, to the signed key of an advisory
+	 * lock, one to one.
+	 *
+	 * @param oid OID
+	 * @return the key
+	 * @throws IllegalArgumentException when the value is not an OID
+	 */
+	public static int lockKey(long oid) {
+		if (oid < 0 || oid > MAX_OID) {
+			throw new IllegalArgumentException("Not an OID: " + oid);
+		}
+		return (int) oid;
+	}
+
+	@Override
+	public DatabaseIdentity identify(Connection connection) {
+		String systemIdentifier = queryQuietly(connection, "SELECT system_identifier::text FROM pg_control_system()");
+		String databaseId = queryQuietly(connection,
+				"SELECT oid::text FROM pg_database WHERE datname = current_database()");
+		String databaseName = queryQuietly(connection, "SELECT current_database()");
+		return new DatabaseIdentity(systemIdentifier, databaseId, databaseName);
+	}
+
+	@Override
+	public ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		if (schemaName == null || tableName == null) {
+			return null;
+		}
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT c.oid FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+						+ "WHERE n.nspname = ? AND c.relname = ? AND c.relkind = 'p'")) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					return null;
+				}
+				return new ParentTableIdentity(rs.getLong(1), schemaName, tableName);
+			}
+		}
+	}
+
+	@Override
+	public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout)
+			throws SQLException {
+		setLocal(connection, "lock_timeout", lockTimeout);
+		setLocal(connection, "statement_timeout", statementTimeout);
+	}
+
+	/**
+	 * @param value positive time
+	 * @return the time in whole milliseconds, rounded up, so that a positive time
+	 *         never becomes 0, which PostgreSQL reads as no limit
+	 */
+	static long millis(Duration value) {
+		if (value.isNegative() || value.isZero()) {
+			throw new IllegalArgumentException("A time limit must be positive: " + value);
+		}
+		long millis = value.toMillis();
+		return value.minusMillis(millis).isZero() ? millis : millis + 1;
+	}
+
+	private static void setLocal(Connection connection, String name, Duration value) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT set_config(?, ?, true)")) {
+			statement.setString(1, name);
+			statement.setString(2, millis(value) + "ms");
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+			}
+		}
+	}
+
+	@Override
+	public boolean tryLock(Connection connection, ParentTableIdentity parent) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_try_advisory_xact_lock(?, ?)")) {
+			statement.setInt(1, LOCK_KEY);
+			statement.setInt(2, lockKey(parent.id()));
+			try (ResultSet rs = statement.executeQuery()) {
+				return rs.next() && rs.getBoolean(1);
+			}
+		}
+	}
+
+	/**
+	 * Waits for the run lock with {@code lock_timeout} set to {@code wait}, then
+	 * puts {@code lock_timeout} back. The wait setting is made inside a savepoint,
+	 * so that rolling back to it after a timeout also puts {@code lock_timeout}
+	 * back.
+	 */
+	@Override
+	public boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException {
+		String previous = query(connection, "SELECT current_setting('lock_timeout')");
+		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
+		setLocal(connection, "lock_timeout", wait);
+		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(?, ?)")) {
+			statement.setInt(1, LOCK_KEY);
+			statement.setInt(2, lockKey(parent.id()));
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+			}
+			if (savepoint != null) {
+				connection.releaseSavepoint(savepoint);
+			}
+		} catch (SQLException e) {
+			if ("55P03".equals(e.getSQLState()) && savepoint != null) {
+				connection.rollback(savepoint);
+				return false;
+			}
+			throw e;
+		}
+		try (PreparedStatement statement = connection.prepareStatement("SELECT set_config('lock_timeout', ?, true)")) {
+			statement.setString(1, previous);
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+			}
+		}
+		return true;
+	}
+
+	@Override
+	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName) throws SQLException {
+		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
+		PermissionCheck result;
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
+						+ "(SELECT pg_catalog.has_schema_privilege(n.oid, 'CREATE') FROM pg_catalog.pg_namespace n "
+						+ "WHERE n.nspname = ?) FROM pg_catalog.pg_class c WHERE c.oid = ?")) {
+			statement.setString(1, partitionSchemaName);
+			statement.setLong(2, parent.id());
+			try (ResultSet rs = statement.executeQuery()) {
+				result = permission(rs, parent, partitionSchemaName);
+			}
+		} catch (SQLException e) {
+			if (savepoint != null) {
+				connection.rollback(savepoint);
+			}
+			return new PermissionCheck(PermissionCheck.Result.UNKNOWN,
+					"Permissions cannot be checked: " + e.getMessage());
+		}
+		if (savepoint != null) {
+			connection.releaseSavepoint(savepoint);
+		}
+		return result;
+	}
+
+	private static PermissionCheck permission(ResultSet rs, ParentTableIdentity parent, String partitionSchemaName)
+			throws SQLException {
+		if (!rs.next()) {
+			return new PermissionCheck(PermissionCheck.Result.UNKNOWN,
+					"The table is not found: " + parent.schemaName() + "." + parent.tableName());
+		}
+		boolean owner = rs.getBoolean(1);
+		boolean ownerKnown = !rs.wasNull();
+		boolean create = rs.getBoolean(2);
+		boolean createKnown = !rs.wasNull();
+		if (!ownerKnown || !owner) {
+			return new PermissionCheck(PermissionCheck.Result.DENIED, "The user does not have the privileges of the owner of "
+					+ parent.schemaName() + "." + parent.tableName() + " without SET ROLE");
+		}
+		if (!createKnown) {
+			return new PermissionCheck(PermissionCheck.Result.DENIED, "The schema is not found: " + partitionSchemaName);
+		}
+		if (!create) {
+			return new PermissionCheck(PermissionCheck.Result.DENIED,
+					"The user cannot create tables in the schema " + partitionSchemaName);
+		}
+		return PermissionCheck.granted();
+	}
+
+	@Override
+	public FailureKind classify(SQLException e) {
+		String state = e.getSQLState();
+		if (state == null) {
+			return FailureKind.OTHER;
+		}
+		if (state.equals("55P03")) {
+			return FailureKind.LOCK_TIMEOUT;
+		}
+		if (state.equals("57014")) {
+			return FailureKind.STATEMENT_TIMEOUT;
+		}
+		if (state.startsWith("08") || state.startsWith("57P")) {
+			return FailureKind.CONNECTION;
+		}
+		return FailureKind.DDL_ERROR;
+	}
+
+	private static String query(Connection connection, String sql) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement(sql);
+				ResultSet rs = statement.executeQuery()) {
+			return rs.next() ? rs.getString(1) : null;
+		}
+	}
+
+	/** Reads one value, or {@code null} when it cannot be read; the transaction stays usable. */
+	private static String queryQuietly(Connection connection, String sql) {
+		Savepoint savepoint = null;
+		try {
+			savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
+			String value = query(connection, sql);
+			if (savepoint != null) {
+				connection.releaseSavepoint(savepoint);
+			}
+			return value;
+		} catch (SQLException e) {
+			if (savepoint != null) {
+				try {
+					connection.rollback(savepoint);
+				} catch (SQLException ignore) {
+					// the connection is lost
+				}
+			}
+			return null;
+		}
+	}
+}

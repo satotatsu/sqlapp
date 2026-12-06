@@ -167,4 +167,9 @@ public class CockroachDB extends Postgres110 {
 	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
 		return null;
 	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return null;
+	}
 }

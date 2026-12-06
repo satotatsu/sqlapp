@@ -326,6 +326,37 @@ public interface DefaultExpressionSupport {
 		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL '" + Math.abs(amount) + "' " + unit.name();
 	}
 
+	/**
+	 * The number of day, month or year boundaries from {@code start} to
+	 * {@code end}, as SQL Server {@code DATEDIFF} counts them: the time of day is
+	 * ignored, and months and years count calendar changes.
+	 *
+	 * @return target SQL, or {@code null} when the target has no translation
+	 */
+	default String dateDiff(final DateUnit unit, final String start, final String end) {
+		return null;
+	}
+
+	/** Whether the target has FULL [OUTER] JOIN (MySQL does not). */
+	default boolean supportsFullJoin() {
+		return true;
+	}
+
+	/** The date part of a date/time value. */
+	default String castToDate(final String sql) {
+		return "CAST(" + sql + " AS DATE)";
+	}
+
+	/** A date literal, for an ISO date {@code yyyy-MM-dd}. */
+	default String dateLiteral(final String iso) {
+		return "DATE '" + iso + "'";
+	}
+
+	/** Whether {@code date - date} is the number of days (PostgreSQL DATE). */
+	default boolean subtractsDatesToDays() {
+		return false;
+	}
+
 	/** Whether {@code date + 1} adds one day (SQL Server, PostgreSQL DATE, Oracle). */
 	default boolean numberAddsDays() {
 		return false;

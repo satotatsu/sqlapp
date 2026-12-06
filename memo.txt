@@ -57,3 +57,81 @@ gradlew :sqlapp-core-phoenix:publish -x test
     (lower inclusive, upper exclusive). Handle when SQL Server is supported.
   - Partition maintenance next steps: YAML policy file and report output in
     sqlapp-command, Gradle task, then apply (re-check under lock).
+
+Partition maintenance verification (2026-12-05 / 2026-12-06, Asia/Tokyo)
+- Disposable PostgreSQL 10.23, 11.22 and 18.4: command YAML/JSON, four monthly creates,
+  generated DDL/routing, zero creates on replan, normal DETACH, ISO DateStyle/UTC
+  metadata normalization and settings restoration (success/injected exception),
+  product/version and 63-byte UTF-8 identifier limit: passed (3 parameterized cases).
+- Existing command/Gradle property tests: 9 passed on 2026-12-05.
+- Cross-schema reproducer initially failed (42P17); after readCatalog fix, the
+  unchanged PostgreSQL 18.4 test passed on 2026-12-06 (NO_CHANGE, zero creates).
+- Independent sample build.gradle using current plugin classes and repository
+  Gradle Wrapper, PostgreSQL 18.4: planPartitionMaintenance wrote JSON, recognized
+  children.december, planned January-March and reported children.old as expired.
+  Repeat execution was not UP-TO-DATE. Missing target wrote VALIDATION_FAILED JSON
+  and failed Gradle with exit 1. Fixture partition count stayed at two.
+- Temporary harness setup initially needed an init-script guard for build-logic;
+  PowerShell -P arguments needed quoting. Neither was a product failure.
+- JDBC rejects non-ISO DateStyle; restoration was tested with ISO, DMY.
+- No external/production database used; disposable containers removed.
+- Temporary .tmp-partition-verification directory removed after review; no credentials
+  or personal classpaths retained. No implementation changes for verification.
+- Still unverified: DETACH CONCURRENTLY and the future apply executor, archive,
+  concurrency/fault recovery. Gradle real-engine check covered PostgreSQL 18.4 only.
+Partition apply real-engine review (2026-12-06, Asia/Tokyo)
+- 26 cases: 18 passed, 8 failed (seven defects). Detailed cases: PostgreSQL 18.4;
+  ordinary create/reapply also passed on PostgreSQL 10.23 and 11.22.
+- Blockers: uncertain-commit cleanup can implicitly commit pending DDL;
+  initial metadata read has no configured timeout; existing caller transaction is
+  rolled back; sub-millisecond timeout becomes unlimited (0ms).
+- Additional defects: timestamptz verification compares offsets as strings;
+  NO_CHANGE approval skips parent OID; failed verification lock leaves timeout changed.
+- Passed: ordinary/core/command/file recording, concurrent defer, DDL-time 55P03/57014,
+  DEFAULT conflict 23514 with full rollback, three permission-denial cases,
+  approval/policy/state rejection, record failure before DDL, date commit reconciliation.
+- PostgreSQL 18.4 general role could read pg_control_system by default. Revoking
+  PUBLIC EXECUTE made identity incomplete without aborting the transaction; grant restored it.
+- Commit-failure tests used live DB with JDBC boundary injection, not TCP/failover.
+- Initial pre-timeout lock wait required canceling the owned test backend; subsequent
+  cases had a test-only database 3s guard. Implementation sources were not modified.
+- Reproducer, Gradle init script, XML results and evidence retained outside the repo:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-apply-20261206-8c2ebbcf/
+- Workspace .tmp-partition-apply-verification removed; owned containers stopped.
+- Full older-version safety matrix and real Gradle apply task execution remain unverified.
+Partition apply fix recheck (2026-12-06, Asia/Tokyo)
+- Focused PostgreSQL 18.4 tests, Java 25 / repository Gradle Wrapper; no implementation edits.
+- Fixed: abort before reconciliation ends the server backend and prevents implicit commit;
+  caller transaction preserved by rejection; sub-ms timeout rejected/rounded safely;
+  timestamptz bound verification, NO_CHANGE parent OID check, lock timeout restoration.
+- Old pending-commit test now returns VERIFIED_NOT_APPLIED instead of COMMIT_UNCERTAIN;
+  this is expected after successful abort and is not a defect.
+- Remaining #2: initial read timeout fires and returns FAILED, but wrapped SQLExceptions
+  are classified OTHER with null SQLSTATE (expected 55P03/LOCK_TIMEOUT or 57014/STATEMENT_TIMEOUT).
+- HikariCP 7.0.2 command: inner-driver 08006 injection passed pending/after-commit
+  cases with pool size 1; old backend ended before reconnect and was not reused.
+- Conditional pool issues, when failure is raised outside Hikari's own commit handler:
+  abort ends physical backend but pool slot remains borrowed until command cleanup;
+  size 1 cannot reconnect (active=1, acquisition timeout), leaving COMMIT_UNCERTAIN.
+  Cleanup close throws 08003 and masks the main outcome. Size 2 can reconcile and
+  replacement connections are usable, active=0 after cleanup, but still throws.
+- Live JDBC-boundary injections only, no TCP/failover tests. Containers stopped.
+- Reproducers / XML / evidence outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-recheck-20261206-8b3e8144/
+- Workspace .tmp-partition-apply-recheck removed after verification.
+Partition apply final recheck (2026-12-06, Asia/Tokyo)
+- PostgreSQL 18.4 / HikariCP 7.0.2 / Java 25 / repository Gradle Wrapper:
+  9 focused real-engine cases passed, zero failures.
+- Initial and post-advisory-lock metadata reads preserve LOCK_TIMEOUT/55P03 and
+  STATEMENT_TIMEOUT/57014 through RuntimeException wrapping.
+- Hikari outer-wrapper commit faults, maximum pool sizes 1 and 2: abort/close
+  releases borrowed slot before reconnect (active=0); old backend gone;
+  replacement connection usable; no active connection leak.
+- Committed case: VERIFIED_APPLIED and command success. Pending case:
+  VERIFIED_NOT_APPLIED and expected CommandException. Cleanup does not mask result.
+- Raw abort test verifies backend gone before reconnect and no autoCommit restore.
+- Physical close can emit Hikari 08003 warnings, but command outcome remains correct.
+- JDBC boundary fault injection, not TCP/failover. No implementation changes.
+- Reproducer/XML/commands outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-final-20261206-2413e701/
+- Workspace temporary directory removed; owned containers stopped.

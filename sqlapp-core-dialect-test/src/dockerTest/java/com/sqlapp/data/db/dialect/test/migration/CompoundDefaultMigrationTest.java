@@ -100,10 +100,10 @@ class CompoundDefaultMigrationTest {
 
 	@Test
 	void partsWithoutTranslationAreNamed() {
-		final var datediff = convert(SQL_SERVER, "(datediff(day,'2000-01-01',getdate()))", DataType.INT, POSTGRES);
+		final var datediff = convert(SQL_SERVER, "(datediff(week,'2000-01-01',getdate()))", DataType.INT, POSTGRES);
 		assertEquals(Outcome.REQUIRES_ACTION, datediff.outcome());
 		assertNull(datediff.targetExpression());
-		assertTrue(datediff.diagnostics().getFirst().message().contains("no translation for datediff()"),
+		assertTrue(datediff.diagnostics().getFirst().message().contains("no translation for datediff() with unit week"),
 				datediff.diagnostics().toString());
 		final var pipes = convert(MYSQL, "('a' || 'b')", DataType.VARCHAR, POSTGRES);
 		assertTrue(pipes.diagnostics().getFirst().message().contains("||"), pipes.diagnostics().toString());
@@ -141,6 +141,52 @@ class CompoundDefaultMigrationTest {
 				List.of(Difference.FUNCTION_SEMANTICS));
 		assertResult(convert(SQL_SERVER, "(dateadd(month,(1),getdate()))", DataType.DATETIME, ORACLE),
 				"ADD_MONTHS(SYSTIMESTAMP, 1)", Outcome.CONVERTED_APPROXIMATE, List.of(Difference.FUNCTION_SEMANTICS));
+	}
+
+	@Test
+	void dateDifferencesBetweenProducts() {
+		// SQL Server DATEDIFF counts day, month and year boundaries.
+		assertResult(convert(SQL_SERVER, "(datediff(day,'2000-01-01',getdate()))", DataType.INT, ORACLE),
+				"(TRUNC(SYSTIMESTAMP) - TRUNC(DATE '2000-01-01'))", Outcome.CONVERTED_EXACT, List.of());
+		assertResult(convert(SQL_SERVER, "(datediff(month,'2000-01-01',getdate()))", DataType.INT, MYSQL),
+				"(((YEAR(CURRENT_TIMESTAMP) - YEAR(DATE '2000-01-01')) * 12 + MONTH(CURRENT_TIMESTAMP) - MONTH(DATE '2000-01-01')))",
+				Outcome.CONVERTED_APPROXIMATE, List.of(Difference.TIME_BASIS, Difference.PRECISION));
+		assertResult(convert(SQL_SERVER, "(datediff(year,'2000-01-01',getdate()))", DataType.INT, POSTGRES),
+				"CAST(EXTRACT(YEAR FROM CAST(statement_timestamp() AS timestamp)) - EXTRACT(YEAR FROM DATE '2000-01-01') AS integer)",
+				Outcome.CONVERTED_APPROXIMATE, List.of(Difference.TIME_BASIS));
+		// MySQL DATEDIFF(end, start) and PostgreSQL date - date are day differences.
+		assertResult(convert(MYSQL, "(datediff(curdate(),_utf8mb4'2000-01-01'))", DataType.INT, SQL_SERVER),
+				"DATEDIFF(day, CAST('2000-01-01' AS date), CONVERT (date, SYSDATETIME()))",
+				Outcome.CONVERTED_APPROXIMATE, List.of(Difference.TIME_BASIS));
+		assertResult(convert(POSTGRES, "(CURRENT_DATE - '2000-01-01'::date)", DataType.INT, MYSQL),
+				"(DATEDIFF((CURRENT_DATE), DATE '2000-01-01'))", Outcome.CONVERTED_APPROXIMATE,
+				List.of(Difference.EVALUATION_POINT));
+		assertResult(convert(POSTGRES, "(now()::date - DATE '2000-01-01')", DataType.INT, ORACLE),
+				"(TRUNC(TRUNC(LOCALTIMESTAMP)) - TRUNC(DATE '2000-01-01'))", Outcome.CONVERTED_APPROXIMATE,
+				List.of(Difference.EVALUATION_POINT));
+	}
+
+	@Test
+	void castsBetweenProducts() {
+		assertResult(convert(SQL_SERVER, "(CONVERT([varchar](10),(12)))", DataType.VARCHAR, MYSQL),
+				"(CAST((12) AS CHAR(10)))", Outcome.CONVERTED_EXACT, List.of());
+		assertResult(convert(SQL_SERVER, "(CONVERT([int],'7'))", DataType.INT, ORACLE), "CAST('7' AS NUMBER(10,0))",
+				Outcome.CONVERTED_EXACT, List.of());
+		assertResult(convert(SQL_SERVER, "(CAST((1.5) AS [decimal](5,2)))", DataType.INT, POSTGRES),
+				"CAST((1.5) AS DECIMAL(5,2))", Outcome.CONVERTED_EXACT, List.of());
+		assertResult(convert(ORACLE, "CAST(12 AS VARCHAR2(10))", DataType.VARCHAR, SQL_SERVER),
+				"CAST(12 AS VARCHAR(10))", Outcome.CONVERTED_EXACT, List.of());
+		// CASE and SQL Server IIF.
+		assertResult(convert(SQL_SERVER, "(case when datediff(day,'2000-01-01',getdate())>(0) then 'a' else 'b' end)",
+				DataType.VARCHAR, ORACLE),
+				"CASE WHEN (TRUNC(SYSTIMESTAMP) - TRUNC(DATE '2000-01-01')) > (0) THEN 'a' ELSE 'b' END",
+				Outcome.CONVERTED_EXACT, List.of());
+		assertResult(convert(SQL_SERVER, "(iif((1)=(1),(2),NULL))", DataType.INT, POSTGRES),
+				"CASE WHEN (1) = (1) THEN (2) ELSE NULL END", Outcome.CONVERTED_EXACT, List.of());
+		final var mixed = convert(SQL_SERVER, "(case when (1)=(1) then (2) else 'x' end)", DataType.INT, POSTGRES);
+		assertEquals(Outcome.REQUIRES_ACTION, mixed.outcome());
+		assertTrue(mixed.diagnostics().getFirst().message().contains("CASE with results of different types"),
+				mixed.diagnostics().toString());
 	}
 
 	@Test

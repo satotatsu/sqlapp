@@ -285,9 +285,12 @@ the differences it has on its own (time basis, evaluation point, precision). Beh
 parts), NULL operands of concatenation, `LEN` ignoring trailing spaces, MySQL
 `LENGTH` counting bytes, integer division, `ISNULL` result types, Oracle's
 empty string, and Oracle `ADD_MONTHS` moving the last day of a month to the
-last day (and returning a DATE). Anything else in the expression, such as
-`DATEDIFF`, `CAST`/`CONVERT` to other types, `CASE`, or the difference of two
-dates/times, leaves the DEFAULT unresolved, and the finding names the part.
+last day (and returning a DATE). `DATEDIFF` by day, month or year and
+`CAST`/`CONVERT` to text, number and date types are converted (see computed
+columns below), and so are `CASE` and SQL Server `IIF`. Anything else in the
+expression, such as other `DATEDIFF` units, a `CASE` whose results have
+different types, or the difference of two date/times with a time of day,
+leaves the DEFAULT unresolved, and the finding names the part.
 
 Approximate translations proceed with `[SCHEMA_DEFAULT_CONVERTED]` warnings
 that name the difference (time basis, evaluation point, precision). Expressions
@@ -457,6 +460,55 @@ length of 30.
   job lists it under `writeComputedColumns`), so the copied rows keep them, but
   new and updated rows are not recomputed; define the expression on the target
   before cutover. With `REQUIRE_EXISTING` the target table is used as it is.
+
+Date differences convert in DEFAULTs, CHECKs and computed columns: SQL Server
+`DATEDIFF(day|month|year, start, end)`, MySQL `DATEDIFF(end, start)` and
+PostgreSQL `date - date`. They count day, month and year boundaries as SQL
+Server does, ignoring the time of day: `DATEDIFF` on SQL Server, `DATEDIFF` and
+`YEAR()`/`MONTH()` on MySQL, `CAST(... AS date)` differences and `EXTRACT` on
+PostgreSQL, `TRUNC` differences and `EXTRACT` on Oracle. Other units (`week`,
+`quarter`, `hour`, ...) and MySQL `TIMESTAMPDIFF` are reported as unresolved.
+A date literal such as `'2000-01-01'` inside them becomes a date literal of the
+target.
+
+`CASE` (searched and simple), SQL Server `IIF(condition, then, else)` and
+Oracle `NVL2(value, not null, null)` and `DECODE(value, search, result, ...,
+default)` are written as searched `CASE WHEN ... THEN ... END` on every target;
+`NULLIF` and `COALESCE` (also from `ISNULL`, `IFNULL`, `NVL`) stay as they are.
+`DECODE` matches two NULLs, so a `NULL` search becomes `IS NULL`, and a search
+value that is a column or may be NULL is reported as unresolved. A `CASE` or
+`COALESCE` whose results have different types (a number and a text) stays
+unresolved, because SQL Server converts them by type precedence while
+PostgreSQL rejects them.
+
+Views and triggers are not transferred. The review names each source view
+that reads a transferred table (also through another view) and each trigger
+on one, as `[SCHEMA_DEPENDENT_OBJECT]`, so they can be created on the target
+before applications use it. View definitions are matched by whole table
+names, so a view may be listed for a column or alias of the same name. If the
+source views or triggers cannot be read, the review says so instead.
+
+Between products, each listed view also gets a proposed `CREATE VIEW` for the
+target, or the reason its query could not be converted. The query is converted
+when it is a single `SELECT [DISTINCT]` of named columns and expressions (as
+for computed columns, plus `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`), `FROM`
+transferred tables and listed views with aliases and `[INNER|LEFT|RIGHT|FULL|
+CROSS] JOIN ... ON`, `WHERE`, `GROUP BY` and `HAVING`; renamed tables keep
+their source name as alias. Subqueries, `UNION`, window functions (`OVER`),
+`WITH`, `TOP`/`LIMIT`, `ORDER BY`, a view column list, tables that are not
+transferred and `FULL JOIN` on MySQL are not converted. The proposal is not
+run: check it and create the views after the copy, views that read other
+views after those.
+
+Triggers are not converted, because their bodies are written in each
+product's procedural language. Each listed trigger says what a rewrite needs:
+when it fires (`BEFORE`/`AFTER`/`INSTEAD OF` and the events), once per row or
+per statement (SQL Server table triggers always fire per statement), the
+function a PostgreSQL trigger calls, the tables its body writes (naming those
+that are not transferred, which the trigger would need on the target), and,
+between products, that a SQL Server body reads the `inserted`/`deleted`
+tables (OLD and NEW rows elsewhere) or that MySQL has no statement-level
+triggers.
 
 Decimal columns without a declared precision (PostgreSQL `numeric`, Oracle
 `NUMBER`) are created with the widest precision the target allows and half of

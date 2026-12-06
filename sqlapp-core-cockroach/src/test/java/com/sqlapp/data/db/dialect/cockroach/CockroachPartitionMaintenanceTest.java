@@ -10,5 +10,6 @@ class CockroachPartitionMaintenanceTest {
 	void doesNotInheritPostgresPartitionMaintenance() {
 		assertNull(new CockroachDB().createPartitionDdlFactory());
 		assertNull(new CockroachDB().createPartitionInspector());
+		assertNull(new CockroachDB().createPartitionApplySupport());
 	}
 }

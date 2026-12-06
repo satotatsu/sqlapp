@@ -173,6 +173,9 @@ final class TransferWarningTabs {
 					|| warning.startsWith(TransferSchemaChangeChecks.INDEX_PREDICATE_DROPPED)) {
 				category = "Target / Filtered indexes";
 				action = "The target cannot write this filtered-index predicate. A unique index without it would reject rows the source accepts, so it is not created; a non-unique one covers every row. Create an equivalent index or enforce the rule another way before cutover.";
+			} else if (warning.startsWith("[SCHEMA_DEPENDENT_OBJECT]")) {
+				category = "Source / Views and triggers";
+				action = "The view or trigger uses transferred tables but is not transferred. Create it on the target before applications read or write there: a view between products comes with a proposed CREATE VIEW when its query could be converted; check it, then run it after the copy.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_UNRESOLVED)) {
 				category = "Target / Computed columns";
 				action = "The computed column is created as a regular column because part of its expression has no translation. Copied rows keep their values, but new and updated rows are not recomputed. Define the expression on the target before cutover, or map the function under defaultConversion.functions and review again.";

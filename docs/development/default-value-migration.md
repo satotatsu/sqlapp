@@ -570,8 +570,9 @@ Phase 2, date arithmetic (2026-12-01):
 - Verified on real databases: SQL Server → PostgreSQL, MySQL → PostgreSQL,
   Oracle → PostgreSQL, SQL Server definitions → MySQL 8.4 and Oracle 23.
 
-Still open: DATEDIFF, the difference of two dates/times, CAST/CONVERT to other
-types, CASE, and date arithmetic whose current date is stored in a date/time
+Still open (DATEDIFF and casts followed on 2026-12-06): DATEDIFF units other
+than day, month and year, the difference of two date/times other than
+PostgreSQL dates, CASE with results of different types, and date arithmetic whose current date is stored in a date/time
 column (DEFAULT_DATE_IN_DATETIME applies to the term).
 
 CHECK conditions (2026-12-04): CREATE_MISSING between products copied CHECK
@@ -602,6 +603,97 @@ without a review finding.
 - Verified on real databases: SQL Server → PostgreSQL and MySQL 8.4 (converted
   constraints reject violating rows), PostgreSQL → SQL Server, and a second
   APPLY_DIFFERENCES review with no CHECK statements.
+
+Triggers (2026-12-06): not converted. `TransferDependentObjects.describe`
+adds timing and events, row or statement level (SQL Server table triggers
+are statement level; schema files from before the reader fix below may record
+ROW), the
+function a PostgreSQL trigger executes, the tables the body writes (INSERT
+INTO, UPDATE, DELETE FROM, MERGE INTO; those not transferred are named), and
+between products the use of SQL Server's inserted/deleted tables and MySQL's
+lack of statement-level triggers.
+
+SQL Server triggers (2026-12-06): `SqlServer2005TriggerReader` recorded table
+triggers as ROW; they fire once per statement and now read as STATEMENT.
+`SqlServer2005CreateTriggerFactory` wrote `FOR EACH ROW` and no `AS` before
+the body, which SQL Server rejects; it now writes `AS`. `SqlServerUtils
+.getTriggerStatement` started the body after the last `CREATE` and at an `AS`
+inside a name (`trg_ascii`); it now takes the first `AS` word after `CREATE
+... TRIGGER`. Verified on SQL Server 2022 (`SqlServer2022MetadataReaderTest
+.triggerRoundTrip`): a trigger read, dropped, created from the generated SQL,
+and run by one INSERT of two rows writes both. `TriggerRoundTripTest` does
+the same on PostgreSQL 17, MySQL 8.4, MariaDB 11.8, SQL Server 2022 and Oracle
+23: row and statement triggers, BEFORE/AFTER/INSTEAD OF, INSERT/UPDATE/DELETE,
+bodies of several statements and WHEN conditions are read, dropped, created
+from the generated SQL and run. Those products needed no change.
+
+View queries (2026-12-06):
+
+- `ViewQueryMigration.convert` splits a view's SELECT into clauses and FROM
+  references and converts each expression and condition with
+  `DefaultExpressionRewriter.rewriteQueryPart`, which reads `alias.column` and
+  `schema.table.column` (the schema is dropped) and, in queries only,
+  COUNT/SUM/AVG/MIN/MAX (AVG of integers is noted). `::type` casts read only
+  known multi-word type names, so `'big'::text ELSE` parses.
+- `TransferDependentObjects` appends the proposal to each
+  `[SCHEMA_DEPENDENT_OBJECT]` view; views are read with their columns
+  (`getAllFull`) so a view on a view can be converted.
+- `ReaderUtils.getViewStatement` (SQL Server, Sybase) cut a definition at the
+  last `AS`, so `COUNT(*) AS n` or `FROM t AS a` lost most of the query; it now
+  cuts at the first `AS` after the view name.
+- Verified on real databases: SQL Server views (WHERE, GROUP BY with ISNULL and
+  CASE, a view on a view) proposed for and created on PostgreSQL 17;
+  PostgreSQL views proposed for MySQL 8.4 and MySQL views for PostgreSQL, with
+  the created views returning the source results. Oracle 23
+  (`OracleExpressionMigrationTest`): SQL Server views (ISNULL, CASE, LEN,
+  GROUP BY/HAVING) created on Oracle, and an Oracle view read from Oracle (NVL,
+  DECODE, NVL2) created on PostgreSQL. Names keep the case the transfer
+  creates them with: SQL Server's lower-case names quoted on Oracle, Oracle's
+  upper-case names quoted on PostgreSQL.
+
+NULL functions (2026-12-06):
+
+- `nullif` is kept; Oracle `nvl2` and `decode` become CASE (`decode` with a
+  NULL search writes `IS NULL`; a column or nullable search value is
+  unsupported, since DECODE matches two NULLs). COALESCE/ISNULL/IFNULL/NVL now
+  share `resultType` with CASE: arguments of different kinds are unsupported,
+  and the integer and date/time kinds carry over.
+- Verified on real databases (`NullFunctionMigrationTest`): Oracle NVL2,
+  DECODE and NULLIF on PostgreSQL 17, MySQL 8.4 and SQL Server 2022; SQL Server
+  ISNULL, COALESCE and NULLIF on PostgreSQL and MySQL.
+
+CASE and IIF (2026-12-06):
+
+- `DefaultExpressionRewriter.caseExpression` reads searched and simple `CASE`
+  (the simple form is written as searched conditions through `compare`, so
+  boolean columns and literals convert like other comparisons), and `iif` is
+  `CASE WHEN c THEN a ELSE b END`. `caseNode` takes the results' common kind;
+  results of different kinds (NULL and untyped results aside) are unsupported.
+- Verified on real databases: SQL Server computed columns and CHECK with
+  `CASE`/`IIF` → PostgreSQL 17 and MySQL 8.4, and SQL Server `DATEDIFF`, `CASE`
+  and `IIF` in virtual columns, CHECKs and a DEFAULT on Oracle 23
+  (`OracleExpressionMigrationTest`).
+
+Date differences and casts (2026-12-06):
+
+- `DefaultExpressionRewriter.datediff` reads SQL Server `DATEDIFF(unit, start,
+  end)` (day, month, year) and MySQL `DATEDIFF(end, start)`; PostgreSQL
+  `date - date` (`subtractsDatesToDays`) is a day difference. Targets write it
+  with `DefaultExpressionSupport.dateDiff` as a count of boundaries; a target
+  without one (default) leaves it unresolved. An ISO text literal operand
+  becomes `dateLiteral` (SQL Server `CAST('...' AS date)`, others
+  `DATE '...'`), and `DATE '...'` is read as a date.
+- Casts to `date` (`::date`, `CAST`/`CONVERT`) of a date/time become
+  `castToDate` (Oracle `TRUNC`); a cast of the current date/time is still read
+  as one date/time term (`CONVERT(date, GETDATE())`), which the cast support of
+  2026-12-05 had broken.
+- DEFAULT casts use the target's type names (`CheckConditionMigration.typeWriter`).
+  The current date/time inside a DEFAULT of a column that is not a date/time
+  (`DATEDIFF(day, '2000-01-01', GETDATE())` on an int column) converts as a
+  value of its own kind.
+- Verified on real databases: SQL Server computed columns, CHECK and DEFAULT
+  with `DATEDIFF` → PostgreSQL 17 and MySQL 8.4; PostgreSQL `date - date` →
+  SQL Server.
 
 Computed columns between products (2026-12-05):
 

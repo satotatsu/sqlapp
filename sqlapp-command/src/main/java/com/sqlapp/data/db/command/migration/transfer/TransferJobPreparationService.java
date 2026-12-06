@@ -308,6 +308,16 @@ public final class TransferJobPreparationService {
 					configuration.targetConversion());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
 			copyWarnings.addAll(TransferSourceOptions.warnings(schema, configuration));
+			phase = "listing source views and triggers that use the transferred tables";
+			final var renamedTables = new java.util.HashMap<String, String>();
+			for (var task : resolved.plan().getTasks())
+				renamedTables.put(task.getEffectiveSourceTable().getName().toLowerCase(java.util.Locale.ROOT),
+						task.getEffectiveTargetTable().getName());
+			copyWarnings.addAll(TransferDependentObjects.warnings(from, sourceDialect, schema, resolved.plan()
+					.getTasks().stream().map(task -> task.getEffectiveSourceTable().getName()).toList(),
+					targetDialect,
+					renamedTables, configuration.defaultConversion() == null ? List.of()
+							: configuration.defaultConversion().mappings()));
 			if (nonTransactional && configuration
 					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
 				copyWarnings.add(

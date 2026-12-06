@@ -1514,6 +1514,16 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the database operations of applying partition maintenance.
+	 *
+	 * @return the operations, or {@code null} when applying is not supported by
+	 *         this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return null;
+	}
+
+	/**
 	 * サポートされた型のセットを返します
 	 * 
 	 */

@@ -305,4 +305,14 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 	public boolean convertTypeFirst() {
 		return true;
 	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		return "DATEDIFF(" + unit.name().toLowerCase(java.util.Locale.ROOT) + ", " + start + ", " + end + ")";
+	}
+
+	@Override
+	public String dateLiteral(final String iso) {
+		return "CAST('" + iso + "' AS date)";
+	}
 }

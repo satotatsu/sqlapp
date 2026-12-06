@@ -488,13 +488,25 @@ public final class DefaultValueMigration {
 		final String name = source.getName();
 		// The current date/time inside the expression converts as if it were the
 		// whole DEFAULT of the column.
-		final java.util.function.Function<String, Result> temporal = term -> sourceSupport.parse(term,
-				source) instanceof DefaultExpression.CurrentTime current
-						? temporal(term, current.semantics(), source, sourceSupport, target, targetSupport,
-								targetDialect, options)
-						: null;
+		final java.util.function.Function<String, Result> temporal = term -> {
+			if (!(sourceSupport.parse(term, source) instanceof DefaultExpression.CurrentTime current)) {
+				return null;
+			}
+			if (targetSupport.storedKind(target) != null) {
+				return temporal(term, current.semantics(), source, sourceSupport, target, targetSupport,
+						targetDialect, options);
+			}
+			// Inside a function of a column that is not a date/time (DATEDIFF): convert as
+			// a value of the term's own kind.
+			final var type = current.semantics().kind() == TemporalSemantics.TemporalKind.DATE
+					? com.sqlapp.data.db.datatype.DataType.DATE
+					: com.sqlapp.data.db.datatype.DataType.TIMESTAMP;
+			return temporal(term, current.semantics(), new Column(source.getName()).setDataType(type),
+					sourceSupport, new Column(target.getName()).setDataType(type), targetSupport, targetDialect,
+					options);
+		};
 		final var rewrite = DefaultExpressionRewriter.rewrite(sql, sourceSupport, targetSupport, target,
-				options.mappings(), temporal);
+				options.mappings(), temporal, CheckConditionMigration.typeWriter(targetDialect));
 		if (rewrite.sql() == null) {
 			return requiresAction(sql, "unrecognized", "DEFAULT_UNRECOGNIZED",
 					"Column " + name + ": DEFAULT " + sql + " is not recognized for " + targetDialect.getProductName()

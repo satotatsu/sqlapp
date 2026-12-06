@@ -79,8 +79,12 @@ public class ReaderUtils {
 		return ret;
 	}
 
+	/*
+	 * Up to the first AS after CREATE ... VIEW name: a greedy match stopped at
+	 * the last AS, inside the query (COUNT(*) AS n, FROM t AS a).
+	 */
 	private static final Pattern VIEW_PATTERN = Pattern.compile(
-			".*create.*\\s+view\\s+.*as\\s+(.*)", Pattern.CASE_INSENSITIVE
+			".*?\\bcreate\\b.*?\\bview\\s+.*?\\bas\\s+(.*)", Pattern.CASE_INSENSITIVE
 					+ Pattern.MULTILINE + Pattern.DOTALL);
 
 	/**

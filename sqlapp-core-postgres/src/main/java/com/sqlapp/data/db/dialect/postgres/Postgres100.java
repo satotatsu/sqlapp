@@ -100,4 +100,12 @@ public class Postgres100 extends Postgres96 {
 		}
 		return new com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionInspector();
 	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		if (!supportsPartitionMaintenance()) {
+			return null;
+		}
+		return new com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionApplySupport();
+	}
 }

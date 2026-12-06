@@ -2244,9 +2244,10 @@ write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`
 appear as **Target / Filtered indexes**. Computed columns appear as
 **Target / Converted computed columns** (`[SCHEMA_COMPUTED_CONVERTED]`) and
 **Target / Computed columns** (`[SCHEMA_COMPUTED_UNRESOLVED]`, created as a
-regular column that keeps the copied values), and decimal columns without a
-declared precision as **Target / Decimal precision**
-(`[SCHEMA_NUMERIC_PRECISION]`).
+regular column that keeps the copied values), source views and triggers that
+use the transferred tables (`[SCHEMA_DEPENDENT_OBJECT]`) as **Source / Views
+and triggers**, and decimal columns without a declared precision as
+**Target / Decimal precision** (`[SCHEMA_NUMERIC_PRECISION]`).
 
 ## Filter warnings and retain package context after import
 

@@ -132,12 +132,18 @@ public final class CheckConditionMigration {
 					"expressions of " + (source == null ? sourceDialect : targetDialect).getProductName());
 		}
 		final var rewrite = DefaultExpressionRewriter.rewriteValue(expression, source, target, columns,
-				targetDialect::quote, mappings, spec -> {
-					final var builder = targetDialect.createSqlBuilder();
-					builder.typeDefinition(spec.type(), null, spec.length(), spec.scale());
-					return builder.toString().trim();
-				});
+				targetDialect::quote, mappings, typeWriter(targetDialect));
 		return new Result(expression, rewrite.sql(), rewrite.notes(), rewrite.mappings(), rewrite.unsupported());
+	}
+
+	/** Writes a cast type with the target's own type names. */
+	static java.util.function.Function<DefaultExpressionRewriter.TypeSpec, String> typeWriter(
+			final com.sqlapp.data.db.dialect.Dialect targetDialect) {
+		return spec -> {
+			final var builder = targetDialect.createSqlBuilder();
+			builder.typeDefinition(spec.type(), null, spec.length(), spec.scale());
+			return builder.toString().trim();
+		};
 	}
 
 	/**

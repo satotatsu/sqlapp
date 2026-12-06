@@ -105,4 +105,36 @@ class SqlServer2022MetadataReaderTest {
 			throw new IllegalStateException(e);
 		}
 	}
+
+	/** A trigger read from SQL Server is created again from the generated SQL and works. */
+	@Test
+	void triggerRoundTrip() throws Exception {
+		try (Connection connection = DriverManager.getConnection(
+				SQL_SERVER.getJdbcUrl() + ";databaseName=" + DATABASE_NAME, SQL_SERVER.getUsername(),
+				SQL_SERVER.getPassword()); Statement statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE dbo.trg_items (id int NOT NULL PRIMARY KEY)");
+			statement.execute("CREATE TABLE dbo.trg_audit (id int)");
+			statement.execute("CREATE TRIGGER dbo.trg_items_audit ON dbo.trg_items AFTER INSERT, UPDATE AS"
+					+ " INSERT INTO dbo.trg_audit SELECT id FROM inserted");
+			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			final var reader = dialect.getCatalogReader().getSchemaReader().getTriggerReader();
+			reader.setSchemaName("dbo");
+			reader.setObjectName("trg_items_audit");
+			final var trigger = reader.getAll(connection).getFirst();
+			assertEquals("STATEMENT", trigger.getActionOrientation());
+			final com.sqlapp.data.db.sql.SqlFactory<com.sqlapp.data.schemas.Trigger> factory = dialect
+					.createSqlFactoryRegistry().getSqlFactory(trigger,
+					com.sqlapp.data.db.sql.SqlType.CREATE);
+			final String create = factory.createSql(trigger).getFirst().getSqlText();
+			assertTrue(!create.toUpperCase(Locale.ROOT).contains("FOR EACH ROW"), create);
+			statement.execute("DROP TRIGGER dbo.trg_items_audit");
+			statement.execute(create);
+			// One statement inserting two rows: the trigger runs once and sees both.
+			statement.execute("INSERT INTO dbo.trg_items VALUES (1), (2)");
+			try (var rows = statement.executeQuery("SELECT COUNT(*) FROM dbo.trg_audit")) {
+				rows.next();
+				assertEquals(2, rows.getInt(1), create);
+			}
+		}
+	}
 }

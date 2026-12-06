@@ -32,10 +32,29 @@ public final class PartitionPlanReport {
 	}
 
 	/**
+	 * @param result  result
+	 * @param targets database and tables the plan was made for, so that the plan
+	 *                can be approved and checked by an apply
+	 * @return the result as JSON
+	 */
+	public static String toJson(PartitionMaintenanceResult result, PartitionPlanTargets targets) {
+		return MAPPER.writeValueAsString(toMap(result, targets));
+	}
+
+	/**
 	 * @param result result
 	 * @return the result as maps, lists and strings, in a stable order
 	 */
 	public static Map<String, Object> toMap(PartitionMaintenanceResult result) {
+		return toMap(result, PartitionPlanTargets.UNKNOWN);
+	}
+
+	/**
+	 * @param result  result
+	 * @param targets database and tables the plan was made for
+	 * @return the result as maps, lists and strings, in a stable order
+	 */
+	public static Map<String, Object> toMap(PartitionMaintenanceResult result, PartitionPlanTargets targets) {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("formatVersion", FORMAT_VERSION);
 		map.put("baseTime", result.baseTime().toString());
@@ -45,18 +64,24 @@ public final class PartitionPlanReport {
 		environment.put("identifierLimit", result.environment().identifierLimit() == null ? null
 				: result.environment().identifierLimit().describe());
 		map.put("environment", environment);
+		DatabaseIdentity identity = targets.identity();
+		Map<String, Object> database = new LinkedHashMap<>();
+		database.put("systemIdentifier", identity.systemIdentifier());
+		database.put("databaseId", identity.databaseId());
+		database.put("databaseName", identity.databaseName());
+		map.put("database", database);
 		Map<String, Object> summary = new LinkedHashMap<>();
 		result.summary().forEach((k, v) -> summary.put(k.name(), v));
 		map.put("summary", summary);
 		List<Object> policies = new ArrayList<>();
 		for (PartitionPolicyResult policyResult : result.results()) {
-			policies.add(toMap(policyResult));
+			policies.add(toMap(policyResult, targets.parents().get(policyResult.policy().id())));
 		}
 		map.put("policies", policies);
 		return map;
 	}
 
-	private static Map<String, Object> toMap(PartitionPolicyResult result) {
+	private static Map<String, Object> toMap(PartitionPolicyResult result, ParentTableIdentity parent) {
 		PartitionPolicy policy = result.policy();
 		PartitionPlan plan = result.plan();
 		Map<String, Object> map = new LinkedHashMap<>();
@@ -80,6 +105,13 @@ public final class PartitionPlanReport {
 		target.put("keyType", plan == null || plan.keyClass() == null ? null : plan.keyClass().getSimpleName());
 		target.put("currentPeriodStart", plan == null ? null : plan.currentPeriodStart().toString());
 		target.put("stopped", plan == null || plan.stopped());
+		if (parent != null) {
+			Map<String, Object> parentMap = new LinkedHashMap<>();
+			parentMap.put("id", parent.id());
+			parentMap.put("schemaName", parent.schemaName());
+			parentMap.put("tableName", parent.tableName());
+			target.put("parent", parentMap);
+		}
 		map.put("target", target);
 		List<Object> operations = new ArrayList<>();
 		if (plan != null) {
@@ -89,9 +121,13 @@ public final class PartitionPlanReport {
 				operation.put("order", order++);
 				operation.put("operation", "CREATE_PARTITION");
 				operation.put("partition", PartitionMaintenance.qualified(create.schemaName(), create.name()));
+				operation.put("schemaName", create.schemaName());
+				operation.put("name", create.name());
 				operation.put("periodStart", create.periodStart().toString());
 				operation.put("lower", create.bound().lower().toString());
 				operation.put("upper", create.bound().upper().toString());
+				operation.put("lowerTyped", PartitionApprovedPlan.canonical(create.bound().lower()));
+				operation.put("upperTyped", PartitionApprovedPlan.canonical(create.bound().upper()));
 				operation.put("sql", create.sql().stream().map(s -> s.getSqlText()).toList());
 				operation.put("transactional", create.transactional());
 				operation.put("preconditions", create.preconditions().stream().map(p -> {

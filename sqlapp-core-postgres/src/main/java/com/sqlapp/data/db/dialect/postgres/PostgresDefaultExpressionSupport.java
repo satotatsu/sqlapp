@@ -438,4 +438,22 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 	public boolean numberAddsDays() {
 		return true;
 	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		final String years = "EXTRACT(YEAR FROM " + end + ") - EXTRACT(YEAR FROM " + start + ")";
+		return switch (unit) {
+		case DAY -> "(CAST(" + end + " AS date) - CAST(" + start + " AS date))";
+		case MONTH -> "CAST((" + years + ") * 12 + EXTRACT(MONTH FROM " + end + ") - EXTRACT(MONTH FROM " + start
+				+ ") AS integer)";
+		case YEAR -> "CAST(" + years + " AS integer)";
+		default -> null;
+		};
+	}
+
+	/** {@code date - date} is the number of days. */
+	@Override
+	public boolean subtractsDatesToDays() {
+		return true;
+	}
 }

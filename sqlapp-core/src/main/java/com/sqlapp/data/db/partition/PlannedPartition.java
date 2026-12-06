@@ -27,12 +27,13 @@ public record PlannedPartition(String schemaName, String name, PartitionBound bo
 	}
 
 	/**
-	 * @return {@code true} when there is SQL and every precondition is confirmed.
-	 *         A plan does not confirm preconditions, so this is {@code false} for
-	 *         an operation with a precondition until it is checked.
+	 * @return {@code true} when there is SQL and every precondition is
+	 *         {@link PartitionPrecondition.Status#CONFIRMED CONFIRMED} or
+	 *         {@link PartitionPrecondition.Status#ENFORCED_BY_DDL ENFORCED_BY_DDL}.
+	 *         It does not promise success: permissions, the connection and
+	 *         timeouts are checked when the operation is applied.
 	 */
 	public boolean isReady() {
-		return !sql.isEmpty()
-				&& preconditions.stream().allMatch(p -> p.status() == PartitionPrecondition.Status.CONFIRMED);
+		return !sql.isEmpty() && preconditions.stream().allMatch(PartitionPrecondition::allowsApply);
 	}
 }

@@ -31,7 +31,7 @@ class TransferDefaultConversionTest {
 		table.getColumns().add("CREATED",
 				column -> column.setDataType(DataType.TIMESTAMP).setLength(6L).setDefaultValue("getdate()"));
 		table.getColumns().add("COMPUTED",
-				column -> column.setDataType(DataType.INT).setDefaultValue("datediff(day,'2000-01-01',getdate())"));
+				column -> column.setDataType(DataType.INT).setDefaultValue("datediff(week,'2000-01-01',getdate())"));
 		table.setPrimaryKey("PK_DEFAULTS", table.getColumns().get("ID"));
 		return table;
 	}
@@ -81,7 +81,7 @@ class TransferDefaultConversionTest {
 			assertTrue(ddl.contains("DEFAULT 'A''B'"), ddl);
 			assertTrue(ddl.contains("DEFAULT TRUE"), ddl);
 			assertFalse(ddl.contains("GETDATE"), ddl);
-			assertFalse(ddl.contains("datediff(day,'2000-01-01',getdate())"), ddl);
+			assertFalse(ddl.contains("DATEDIFF"), ddl);
 			assertEquals("getdate()", table.getColumns().get("CREATED").getDefaultValue());
 
 			TransferSchemaPreparation.execute(connection, plan, progress -> {

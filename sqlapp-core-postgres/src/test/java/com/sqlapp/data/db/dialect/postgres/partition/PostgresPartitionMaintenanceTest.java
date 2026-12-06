@@ -34,6 +34,7 @@ import com.sqlapp.data.db.partition.PartitionPlanReport;
 import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 import com.sqlapp.data.db.partition.PartitionPolicyResult.Status;
+import com.sqlapp.data.db.partition.PartitionPrecondition;
 import com.sqlapp.data.db.partition.PlannedPartition;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.Column;
@@ -136,11 +137,22 @@ class PostgresPartitionMaintenanceTest {
 	}
 
 	@Test
-	void leavesOperationsNotReadyWhileADefaultPartitionIsUnchecked() {
+	void leavesTheDefaultPartitionCheckToTheDdl() {
 		Table fallback = child("events_default", null, null);
 		fallback.getSpecifics().put(Postgres100TableReader.PARTITION_BOUND_SPECIFIC, "DEFAULT");
 		PartitionPolicyResult policyResult = plan(catalog(fallback)).results().getFirst();
 		assertEquals(Status.CHANGES, policyResult.status());
+		PlannedPartition create = policyResult.plan().creates().getFirst();
+		assertEquals(PartitionPrecondition.Status.ENFORCED_BY_DDL, create.preconditions().getFirst().status());
+		assertTrue(create.isReady());
+		assertTrue(policyResult.issues().stream().anyMatch(i -> i.code() == Code.DEFAULT_PARTITION_PRESENT));
+	}
+
+	@Test
+	void leavesOperationsNotReadyWhileTheIdentifierLimitIsUnknown() {
+		PartitionPolicyResult policyResult = PartitionMaintenance.plan(catalog(), List.of(policy()),
+				new PartitionPlanOptions(DialectHolder.postgreSQL170, PartitionEnvironment.UNKNOWN, NOW)).results()
+				.getFirst();
 		assertFalse(policyResult.plan().creates().getFirst().isReady());
 	}
 

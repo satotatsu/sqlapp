@@ -161,14 +161,15 @@ class SqlServerToPostgresDefaultMigrationTest {
 		assertEquals(Outcome.CONVERTED_EXACT, results.get("computed").defaultValue().outcome());
 		assertEquals("UPPER(CURRENT_USER)", results.get("created_by").candidate().getDefaultValue());
 		assertEquals(Outcome.CONVERTED_APPROXIMATE, results.get("created_by").defaultValue().outcome());
-		for (final String name : List.of("elapsed", "code")) {
+		for (final String name : List.of("code")) {
 			final var result = results.get(name);
 			assertEquals(Outcome.REQUIRES_ACTION, result.defaultValue().outcome(), name);
 			assertNull(result.candidate().getDefaultValue(), name);
 			assertFalse(result.blockingDiagnostics().isEmpty(), name);
 		}
 		for (final String name : List.of("id", "local_ts", "legacy_ts", "utc_ts", "instant_ts", "today", "flag",
-				"label", "amount", "negative", "null_text", "guid", "computed", "created_by", "due", "due_date")) {
+				"label", "amount", "negative", "null_text", "guid", "computed", "created_by", "due", "due_date",
+				"elapsed")) {
 			results.get(name).requireComplete();
 		}
 	}
@@ -199,7 +200,9 @@ class SqlServerToPostgresDefaultMigrationTest {
 				assertEquals("NULL", rows.getString("null_text"));
 				assertEquals(3, rows.getInt("computed"));
 				assertEquals(rows.getString("who_now"), rows.getString("created_by"));
-				assertNull(rows.getObject("elapsed"));
+				// datediff(day, '2000-01-01', getdate()): days since 2000-01-01.
+				assertEquals(java.time.temporal.ChronoUnit.DAYS.between(LocalDate.of(2000, 1, 1),
+						rows.getObject("today_now", LocalDate.class)), rows.getLong("elapsed"));
 				// Date arithmetic: dateadd(day, 30, getdate()) and a month after today.
 				assertClose(localNow.plusDays(30), rows.getObject("due", LocalDateTime.class));
 				assertEquals(rows.getObject("today_now", LocalDate.class).plusMonths(1),

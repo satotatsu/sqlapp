@@ -275,4 +275,21 @@ public class OracleDefaultExpressionSupport extends StandardDefaultExpressionSup
 	public boolean addMonthsKeepsMonthEnd() {
 		return true;
 	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		final String years = "EXTRACT(YEAR FROM " + end + ") - EXTRACT(YEAR FROM " + start + ")";
+		return switch (unit) {
+		case DAY -> "(TRUNC(" + end + ") - TRUNC(" + start + "))";
+		case MONTH -> "((" + years + ") * 12 + EXTRACT(MONTH FROM " + end + ") - EXTRACT(MONTH FROM " + start + "))";
+		case YEAR -> "(" + years + ")";
+		default -> null;
+		};
+	}
+
+	/** An Oracle DATE keeps the time of day; TRUNC drops it. */
+	@Override
+	public String castToDate(final String sql) {
+		return "TRUNC(" + sql + ")";
+	}
 }
