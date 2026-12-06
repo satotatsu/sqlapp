@@ -441,6 +441,30 @@ predicate with a function or an operator has no translation for it.
   says the same is kept, like a CHECK constraint (SQL Server stores
   `([code] IS NOT NULL AND [id]>(0))`, PostgreSQL `((code IS NOT NULL) AND (id > 0))`).
 
+Computed (generated) columns are converted the same way, as value expressions:
+`CAST`/`CONVERT` (SQL Server's type-first form and MySQL's `CONVERT(x, type)`),
+`::` casts, text concatenation, `UPPER`/`LOWER`, `LEN`/`CHAR_LENGTH`, `SUBSTRING`
+and arithmetic. A cast to text without a length gets SQL Server's implied
+length of 30.
+
+- A converted expression with a difference is reported as
+  `[SCHEMA_COMPUTED_CONVERTED]`. A virtual (not persisted) SQL Server computed
+  column is created `STORED` on PostgreSQL before 18, which computes generated
+  columns only on write.
+- An expression with a part that has no translation (for example `isnumeric()`)
+  is created as a **regular column** and reported as
+  `[SCHEMA_COMPUTED_UNRESOLVED]`. The copy writes its source values (the data
+  job lists it under `writeComputedColumns`), so the copied rows keep them, but
+  new and updated rows are not recomputed; define the expression on the target
+  before cutover. With `REQUIRE_EXISTING` the target table is used as it is.
+
+Decimal columns without a declared precision (PostgreSQL `numeric`, Oracle
+`NUMBER`) are created with the widest precision the target allows and half of
+it as scale, `[SCHEMA_NUMERIC_PRECISION]`: `NUMERIC(65,30)` on MySQL,
+`NUMERIC(38,19)` on SQL Server. Without this the target's default precision,
+such as MySQL `DECIMAL(10,0)` or SQL Server `DECIMAL(18,0)`, would round every
+fraction away. Check the largest source values against the shown precision.
+
 With a mapping file, renamed columns are also renamed in CHECK conditions
 (table and column level), computed-column expressions and index predicates,
 token by token: a name followed by `(` or `.` is kept, the last part of a

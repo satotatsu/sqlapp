@@ -173,6 +173,15 @@ final class TransferWarningTabs {
 					|| warning.startsWith(TransferSchemaChangeChecks.INDEX_PREDICATE_DROPPED)) {
 				category = "Target / Filtered indexes";
 				action = "The target cannot write this filtered-index predicate. A unique index without it would reject rows the source accepts, so it is not created; a non-unique one covers every row. Create an equivalent index or enforce the rule another way before cutover.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_UNRESOLVED)) {
+				category = "Target / Computed columns";
+				action = "The computed column is created as a regular column because part of its expression has no translation. Copied rows keep their values, but new and updated rows are not recomputed. Define the expression on the target before cutover, or map the function under defaultConversion.functions and review again.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_CONVERTED)) {
+				category = "Target / Converted computed columns";
+				action = "The computed-column expression was translated for the target, or is stored because the target computes generated columns only on write. Check the reported difference against the application.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.NUMERIC_PRECISION)) {
+				category = "Target / Decimal precision";
+				action = "The source column has no declared precision, which the target requires. It is created with the shown precision and scale; check the largest and most precise source values, and change the target type before copying if they do not fit.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_CONVERTED)) {
 				category = "Target / Converted checks";
 				action = "The CHECK condition was translated for the target. Check the reported difference, such as text collation or NULL handling, against the data and the application.";

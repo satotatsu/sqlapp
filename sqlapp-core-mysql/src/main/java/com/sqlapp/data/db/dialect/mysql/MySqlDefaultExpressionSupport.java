@@ -287,4 +287,16 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
 		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL " + Math.abs(amount) + " " + unit.name();
 	}
+
+	/** MySQL casts to CHAR(n), SIGNED and DECIMAL(p, s). */
+	@Override
+	public String castType(final com.sqlapp.data.db.datatype.DataType type, final Long length, final Integer scale) {
+		if (type.isCharacter()) {
+			return length == null ? "CHAR" : "CHAR(" + length + ")";
+		}
+		if (type == com.sqlapp.data.db.datatype.DataType.DECIMAL) {
+			return "DECIMAL(" + length + (scale == null ? "" : ", " + scale) + ")";
+		}
+		return "SIGNED";
+	}
 }

@@ -2241,7 +2241,12 @@ such as text collation) and **Target / Check constraints**
 (`[SCHEMA_CHECK_UNRESOLVED]`, a condition that is not created on the target and
 must be created by hand before cutover). Filtered indexes that the target cannot
 write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`)
-appear as **Target / Filtered indexes**.
+appear as **Target / Filtered indexes**. Computed columns appear as
+**Target / Converted computed columns** (`[SCHEMA_COMPUTED_CONVERTED]`) and
+**Target / Computed columns** (`[SCHEMA_COMPUTED_UNRESOLVED]`, created as a
+regular column that keeps the copied values), and decimal columns without a
+declared precision as **Target / Decimal precision**
+(`[SCHEMA_NUMERIC_PRECISION]`).
 
 ## Filter warnings and retain package context after import
 

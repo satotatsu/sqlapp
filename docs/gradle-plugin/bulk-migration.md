@@ -257,6 +257,15 @@ source rows are read, so the copy, checkpoint chunk hashes, verification and rep
 planning all use the converted values. Expressions must be deterministic;
 non-deterministic results appear as verification mismatches.
 
+Computed (generated) source columns are not written by default: the target is
+expected to compute them. When the target column is a regular column instead,
+list the source column under `writeComputedColumns`; its source values are then
+copied and verified like any other column.
+
+```yaml
+    writeComputedColumns: [numeric_code]
+```
+
 A task can limit the rows that it copies and verifies with `rowFilter`: the rows
 whose NOT NULL `column` is at or above `lowerBound`, on the source and, with
 the mapped target column, on the target. The bound is text that the column's

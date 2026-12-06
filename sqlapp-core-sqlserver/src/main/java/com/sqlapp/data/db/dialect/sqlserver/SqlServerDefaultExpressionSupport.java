@@ -294,4 +294,15 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 	public boolean indexPredicateAllowsExpressions() {
 		return false;
 	}
+
+	/** CONVERT(varchar, x) and CAST(x AS varchar) are 30 characters long. */
+	@Override
+	public Long defaultCastLength() {
+		return 30L;
+	}
+
+	@Override
+	public boolean convertTypeFirst() {
+		return true;
+	}
 }

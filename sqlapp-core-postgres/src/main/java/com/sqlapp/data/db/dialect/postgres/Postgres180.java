@@ -24,4 +24,10 @@ public class Postgres180 extends Postgres170 {
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Postgres180SqlFactoryRegistry(this);
 	}
+
+	/** VIRTUAL generated columns since PostgreSQL 18. */
+	@Override
+	public boolean supportsVirtualGeneratedColumns() {
+		return true;
+	}
 }

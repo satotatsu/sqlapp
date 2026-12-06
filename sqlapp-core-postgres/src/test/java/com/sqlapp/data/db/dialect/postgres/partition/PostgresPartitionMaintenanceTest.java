@@ -122,6 +122,20 @@ class PostgresPartitionMaintenanceTest {
 	}
 
 	@Test
+	void findsPartitionsInAnotherSchema() {
+		Table december = child("december", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'");
+		december.setSchemaName("children");
+		Catalog catalog = catalog();
+		Schema children = new Schema("children");
+		children.getTables().add(december);
+		catalog.getSchemas().add(children);
+		PartitionPolicyResult policyResult = PartitionMaintenance.plan(catalog, List.of(policy()),
+				new PartitionPlanOptions(DialectHolder.postgreSQL170, ENVIRONMENT, NOW)).results().getFirst();
+		assertEquals(List.of("events_p202701", "events_p202702"),
+				policyResult.plan().creates().stream().map(PlannedPartition::name).toList());
+	}
+
+	@Test
 	void leavesOperationsNotReadyWhileADefaultPartitionIsUnchecked() {
 		Table fallback = child("events_default", null, null);
 		fallback.getSpecifics().put(Postgres100TableReader.PARTITION_BOUND_SPECIFIC, "DEFAULT");

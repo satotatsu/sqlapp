@@ -112,6 +112,35 @@ public final class CheckConditionMigration {
 	}
 
 	/**
+	 * Converts the expression of a computed column, like a condition but
+	 * yielding a value; {@code CAST} and {@code CONVERT} to text and number types
+	 * are written with the target's types.
+	 *
+	 * @see #convert(String, List, Dialect, Dialect, List)
+	 */
+	public static Result convertValue(final String expression, final List<Column> columns,
+			final Dialect sourceDialect, final Dialect targetDialect,
+			final List<DefaultValueMigration.Mapping> mappings) {
+		if (expression == null || expression.isBlank() || sourceDialect == null
+				|| sameProduct(sourceDialect, targetDialect)) {
+			return new Result(expression, expression, List.of(), List.of(), null);
+		}
+		final DefaultExpressionSupport source = sourceDialect.getDefaultExpressionSupport();
+		final DefaultExpressionSupport target = targetDialect.getDefaultExpressionSupport();
+		if (source == null || target == null) {
+			return new Result(expression, null, List.of(), List.of(),
+					"expressions of " + (source == null ? sourceDialect : targetDialect).getProductName());
+		}
+		final var rewrite = DefaultExpressionRewriter.rewriteValue(expression, source, target, columns,
+				targetDialect::quote, mappings, spec -> {
+					final var builder = targetDialect.createSqlBuilder();
+					builder.typeDefinition(spec.type(), null, spec.length(), spec.scale());
+					return builder.toString().trim();
+				});
+		return new Result(expression, rewrite.sql(), rewrite.notes(), rewrite.mappings(), rewrite.unsupported());
+	}
+
+	/**
 	 * Whether two conditions written for one product say the same, ignoring
 	 * parentheses, spacing, case, casts to text and the order of OR terms, with
 	 * IN and BETWEEN expanded: PostgreSQL stores {@code IN} as

@@ -603,6 +603,32 @@ without a review finding.
   constraints reject violating rows), PostgreSQL → SQL Server, and a second
   APPLY_DIFFERENCES review with no CHECK statements.
 
+Computed columns between products (2026-12-05):
+
+- `DefaultExpressionRewriter` has a value mode (`rewriteValue`, used by
+  `CheckConditionMigration.convertValue`) and reads `CAST(x AS type)`,
+  `CONVERT(type, x)` (SQL Server; a style argument is unsupported),
+  `CONVERT(x, type)` (MySQL; `USING` is unsupported) and `::` casts. Casts are
+  written with `DefaultExpressionSupport.castType` (MySQL: `CHAR(n)`,
+  `DECIMAL(p, s)`, `SIGNED`) or else the target's type definition; a text cast
+  without a length uses the source's `defaultCastLength` (SQL Server 30).
+- `TransferCheckConversions.apply` converts formulas. Without a translation the
+  formula is removed (regular column, `[SCHEMA_COMPUTED_UNRESOLVED]`) and
+  `TransferJobPreparationService` / `TransferFileImportService` list the column
+  under the bulk task's new `writeComputedColumns`, so the copy writes and
+  verifies its values; before, the copy skipped it and left it NULL.
+  `Dialect.supportsVirtualGeneratedColumns()` (PostgreSQL before 18: false)
+  makes a virtual column STORED.
+- `unboundedDecimals` gives DECIMAL/NUMERIC columns without a precision the
+  target's maximum (MySQL 65,30; SQL Server 38,19) when the target would
+  render a fixed default (`NUMERIC(0,0)` on MySQL, `(18,0)` on SQL Server),
+  `[SCHEMA_NUMERIC_PRECISION]`; `Dialect.declaresComputedColumnType()` (SQL
+  Server: false) skips computed columns whose type follows the expression. The
+  SQL Server bulk copy sends such values with precision 38 and scale 19 instead
+  of the rejected precision 0.
+- Verified on real databases: SQL Server → PostgreSQL 17 and MySQL 8.4, and
+  PostgreSQL → SQL Server and MySQL, with copied and newly inserted rows.
+
 Not yet implemented: expressions in other objects such as triggers, and a
 REQUIRES_DEFAULT impact for paths that omit columns (none exist in transfer
 today).

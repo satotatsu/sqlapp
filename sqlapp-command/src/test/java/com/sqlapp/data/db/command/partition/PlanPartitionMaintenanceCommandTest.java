@@ -1,6 +1,7 @@
 package com.sqlapp.data.db.command.partition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,13 +9,21 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.command.test.AbstractDbCommandTest;
+import com.sqlapp.data.db.dialect.DialectResolver;
+import com.sqlapp.data.db.partition.PartitionInterval;
+import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.data.db.partition.PartitionPolicyResult.Status;
+import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Table;
 import com.sqlapp.exceptions.CommandException;
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -71,6 +80,31 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 			assertTrue(json.contains("\"code\" : \"TABLE_NOT_FOUND\""), json);
 			assertTrue(json.contains("\"productName\" : \"HSQL Database Engine\""), json);
 		} finally {
+			this.dropTables(ds, "PART_EVENTS");
+			ds.close();
+		}
+	}
+
+	/** Partitions can be in another schema than their parent. */
+	@Test
+	void readsTablesOfEverySchemaAndDetailsOfThePolicyTablesOnly() throws Exception {
+		HikariDataSource ds = newInternalDataSource();
+		try (Connection connection = ds.getConnection()) {
+			this.executeSql(ds, "CREATE SCHEMA PART_CHILDREN");
+			this.executeSql(ds, "CREATE TABLE PART_CHILDREN.PART_CHILD (ID INT, CREATED DATE)");
+			this.executeSql(ds, "CREATE TABLE PART_EVENTS (ID INT PRIMARY KEY, CREATED DATE)");
+			PartitionPolicy policy = new PartitionPolicy("events", "PUBLIC", "PART_EVENTS", PartitionInterval.MONTH,
+					ZoneId.of("UTC"), null, null, null);
+			Catalog catalog = new PlanPartitionMaintenanceCommand().readCatalog(connection,
+					DialectResolver.getInstance().getDialect(connection), List.of(policy));
+			Table child = catalog.getSchemas().get("PART_CHILDREN").getTables().get("PART_CHILD");
+			assertNotNull(child);
+			assertTrue(child.getColumns().isEmpty());
+			Table parent = catalog.getSchemas().get("PUBLIC").getTables().get("PART_EVENTS");
+			assertEquals(2, parent.getColumns().size());
+		} finally {
+			this.executeSql(ds, "DROP TABLE PART_CHILDREN.PART_CHILD IF EXISTS");
+			this.executeSql(ds, "DROP SCHEMA PART_CHILDREN IF EXISTS");
 			this.dropTables(ds, "PART_EVENTS");
 			ds.close();
 		}

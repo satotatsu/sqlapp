@@ -97,25 +97,20 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 	}
 
 	/**
-	 * Reads the tables of the schemas the policies name, or of every schema when a
-	 * policy has no schema. Only the tables of the policies are read with their
-	 * columns and constraints; the other tables, which include the partitions, are
-	 * read without details.
+	 * Reads the tables to plan with. The table list is read from every schema,
+	 * without details, in one read: partitions can be in another schema than
+	 * their parent, and a partition that is missed would be planned again. Only
+	 * the tables of the policies are read with their columns and constraints.
 	 */
 	protected Catalog readCatalog(final Connection connection, final Dialect dialect,
 			final List<PartitionPolicy> policies) {
 		final SchemaReader schemaReader = dialect.getCatalogReader().getSchemaReader();
-		final boolean allSchemas = policies.stream().anyMatch(p -> p.schemaName() == null);
-		final Set<String> policySchemas = new LinkedHashSet<>();
-		policies.stream().filter(p -> p.schemaName() != null).forEach(p -> policySchemas.add(p.schemaName()));
 		final Catalog catalog = new Catalog();
 		catalog.setDialect(dialect);
 		final List<String> schemaNames = new ArrayList<>();
 		for (final Schema schema : schemaReader.getAll(connection)) {
-			if (allSchemas || policySchemas.contains(schema.getName())) {
-				catalog.getSchemas().add(schema);
-				schemaNames.add(schema.getName());
-			}
+			catalog.getSchemas().add(schema);
+			schemaNames.add(schema.getName());
 		}
 		if (schemaNames.isEmpty()) {
 			return catalog;
@@ -124,10 +119,17 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 		final ParametersContext context = ParametersContextBuilder.create()
 				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0])).build();
 		final List<Table> tables = tableReader.getAll(connection, context);
+		final boolean allSchemas = policies.stream().anyMatch(p -> p.schemaName() == null);
+		final Set<String> detailSchemas = new LinkedHashSet<>();
+		if (allSchemas) {
+			detailSchemas.addAll(schemaNames);
+		} else {
+			policies.forEach(p -> detailSchemas.add(p.schemaName()));
+		}
 		final Set<String> policyTables = new LinkedHashSet<>();
 		policies.forEach(p -> policyTables.add(p.tableName()));
 		final ParametersContext detailContext = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0]))
+				.schemaName(SqlComparisonOperator.IN, detailSchemas.toArray(new String[0]))
 				.tableName(SqlComparisonOperator.IN, policyTables.toArray(new String[0])).build();
 		final DoubleKeyMap<String, String, Table> details = CommonUtils.doubleKeyMap();
 		tableReader.getAllFull(connection, detailContext).forEach(t -> details.put(t.getSchemaName(), t.getName(), t));

@@ -493,4 +493,10 @@ public class SqlServer2000 extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	/** A computed column is {@code name AS (expression)}; its type follows the expression. */
+	@Override
+	public boolean declaresComputedColumnType() {
+		return false;
+	}
 }

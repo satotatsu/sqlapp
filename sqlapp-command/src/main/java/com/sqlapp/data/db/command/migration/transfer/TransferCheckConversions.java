@@ -105,6 +105,41 @@ final class TransferCheckConversions {
 				}
 			}
 			for (final Column column : columns) {
+				if (column.getFormula() == null || column.getFormula().isBlank()) {
+					continue;
+				}
+				final var result = CheckConditionMigration.convertValue(column.getFormula(), columns, sourceDialect,
+						targetDialect, mappings);
+				final String label = "Table " + table.getName() + ", column " + column.getName() + " AS ("
+						+ result.sourceExpression() + ")";
+				if (!result.converted()) {
+					// A regular column keeps the copied values; they are no longer computed.
+					column.setFormula(null);
+					column.setFormulaPersisted(false);
+					TransferSchemaPreparation.compatibility(policy, warnings,
+							TransferSchemaChangeChecks.COMPUTED_UNRESOLVED + " " + label
+									+ " is created as a regular column: no translation for " + result.unsupported()
+									+ ". Copied values are kept but not recomputed; define the expression on the target before cutover.");
+					continue;
+				}
+				column.setFormula(result.targetExpression());
+				for (final String difference : result.differences()) {
+					TransferSchemaPreparation.compatibility(policy, warnings, TransferSchemaChangeChecks.COMPUTED_CONVERTED
+							+ " " + label + " becomes (" + result.targetExpression() + "): " + difference + ".");
+				}
+				if (!result.mappings().isEmpty()) {
+					warnings.add(TransferSchemaChangeChecks.COMPUTED_CONVERTED + " " + label + " becomes ("
+							+ result.targetExpression() + ") by " + String.join(", ", result.mappings())
+							+ "; the mapped functions are not verified.");
+				}
+				if (!column.isFormulaPersisted() && !targetDialect.supportsVirtualGeneratedColumns()) {
+					column.setFormulaPersisted(true);
+					warnings.add(TransferSchemaChangeChecks.COMPUTED_CONVERTED + " " + label + " is STORED: "
+							+ targetDialect.getProductName()
+							+ " computes generated columns only when rows are written, so the value takes space but reads the same.");
+				}
+			}
+			for (final Column column : columns) {
 				final CheckConstraint check = column.getCheckConstraint();
 				if (check == null || check.getExpression() == null) {
 					continue;
@@ -178,5 +213,77 @@ final class TransferCheckConversions {
 				column.setCheck(before.getCheck());
 			}
 		}
+	}
+
+	/**
+	 * Gives decimal columns without a declared precision (PostgreSQL
+	 * {@code numeric}, Oracle {@code NUMBER}) the widest precision the target
+	 * allows. Targets that require a precision would otherwise create them with a
+	 * default one, such as MySQL {@code DECIMAL(10,0)} or SQL Server
+	 * {@code DECIMAL(18,0)}, and round every fraction away.
+	 */
+	static void unboundedDecimals(final Dialect targetDialect, final Map<String, Table> targets,
+			final TransferJobConfiguration.CompatibilityPolicy policy, final List<String> warnings) {
+		for (final Table table : targets.values()) {
+			for (final Column column : table.getColumns()) {
+				if (column.getLength() != null || column.getDataType() != com.sqlapp.data.db.datatype.DataType.DECIMAL
+						&& column.getDataType() != com.sqlapp.data.db.datatype.DataType.NUMERIC
+						|| column.getFormula() != null && !targetDialect.declaresComputedColumnType()) {
+					continue;
+				}
+				final String natural = targetDialect.createSqlBuilder()
+						.typeDefinition(column.getDataType(), null, null, null).toString();
+				if (!natural.contains("(")) {
+					continue; // The target has an unconstrained decimal too.
+				}
+				final var type = targetDialect.getDbDataTypes().getDbType(column.getDataType());
+				final Integer precision = type instanceof com.sqlapp.data.db.datatype.PrecisionProperties<?> p
+						? p.getMaxPrecision()
+						: null;
+				final String label = "Table " + table.getName() + ", column " + column.getName() + " "
+						+ column.getDataType() + " without precision";
+				if (precision == null) {
+					TransferSchemaPreparation.compatibility(policy, warnings, TransferSchemaChangeChecks.NUMERIC_PRECISION
+							+ " " + label + " is created as " + natural.trim() + " on " + targetDialect.getProductName()
+							+ ": fractions and larger values may not fit. Declare a precision before copying.");
+					continue;
+				}
+				final Integer maxScale = type instanceof com.sqlapp.data.db.datatype.ScaleProperties<?> s
+						? s.getMaxScale()
+						: null;
+				final int scale = Math.min(maxScale == null ? precision / 2 : maxScale, precision / 2);
+				column.setLength(precision);
+				column.setScale(scale);
+				TransferSchemaPreparation.compatibility(policy, warnings, TransferSchemaChangeChecks.NUMERIC_PRECISION
+						+ " " + label + " is created as " + column.getDataType() + "(" + precision + "," + scale
+						+ ") on " + targetDialect.getProductName() + " instead of " + natural.trim() + ": values keep "
+						+ scale + " decimal places and up to " + (precision - scale)
+						+ " integer digits. Check the largest source values and change the precision if needed.");
+			}
+		}
+	}
+
+	/**
+	 * Source computed columns of {@code table} that {@link #apply} creates as
+	 * regular columns, by source name. The copy writes their source values.
+	 */
+	static List<String> unresolvedComputed(final Table table, final Dialect sourceDialect,
+			final Dialect targetDialect, final TransferJobConfiguration.DefaultConversion settings) {
+		final var names = new ArrayList<String>();
+		if (sourceDialect == null || sourceDialect.getProductName() == null
+				|| sourceDialect.getProductName().equals(targetDialect.getProductName())) {
+			return names;
+		}
+		final var mappings = settings == null
+				? List.<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping>of()
+				: settings.mappings();
+		final List<Column> columns = new ArrayList<>(table.getColumns());
+		for (final Column column : columns) {
+			if (column.getFormula() != null && !column.getFormula().isBlank() && !CheckConditionMigration
+					.convertValue(column.getFormula(), columns, sourceDialect, targetDialect, mappings).converted()) {
+				names.add(column.getName());
+			}
+		}
+		return names;
 	}
 }

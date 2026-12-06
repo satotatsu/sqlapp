@@ -885,4 +885,10 @@ public class Postgres extends Dialect {
 	public boolean supportsPartialIndexes() {
 		return true;
 	}
+
+	/** Before PostgreSQL 18, generated columns are always STORED. */
+	@Override
+	public boolean supportsVirtualGeneratedColumns() {
+		return false;
+	}
 }

@@ -151,8 +151,8 @@ public class BulkMigrationJobConfigurationResolver {
 			final BulkMigrationColumnConversions conversions = conversions(table, task);
 			// Copy types: target model, chunk hashes and verification use the logical
 			// table.
-			final Table targetTable = targetTable(conversions.getTable(), task.getTargetTable(),
-					task.getColumnMappings());
+			final Table targetTable = writeComputed(targetTable(conversions.getTable(), task.getTargetTable(),
+					task.getColumnMappings()), conversions.getTable(), task);
 			final BulkOption bulk = bulk(task.getBulk());
 			final BulkMigrationRetryOption retry = retry(task.getRetry());
 			final var upsert = BulkUpsertOption.builder()
@@ -320,6 +320,29 @@ public class BulkMigrationJobConfigurationResolver {
 		}
 		return mappings.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(sourceName))
 				.map(Map.Entry::getValue).findFirst().orElse(sourceName);
+	}
+
+	/**
+	 * Turns the listed source computed columns into regular target columns, so the
+	 * copy writes their source values.
+	 */
+	private static Table writeComputed(final Table target, final Table source,
+			final BulkMigrationJobConfiguration.Task task) {
+		if (task.getWriteComputedColumns() == null || task.getWriteComputedColumns().isEmpty())
+			return target;
+		final Table result = target != null ? target : targetTable(source, source.getName(), Map.of());
+		final var seen = new HashSet<String>();
+		for (final String name : task.getWriteComputedColumns()) {
+			final var column = name == null ? null : source.getColumns().get(name);
+			if (column == null || column.getFormula() == null || column.getFormula().isBlank()
+					|| !seen.add(column.getName()))
+				throw new CommandException("writeComputedColumns must name distinct computed source columns: "
+						+ name + " Task: " + task.getId());
+			final var written = result.getColumns().get(mappedName(task.getColumnMappings(), column.getName()));
+			written.setFormula(null);
+			written.setFormulaPersisted(false);
+		}
+		return result;
 	}
 
 	private static Table targetTable(final Table source, final String qualifiedName,

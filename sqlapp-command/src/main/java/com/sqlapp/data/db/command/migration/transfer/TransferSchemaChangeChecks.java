@@ -53,6 +53,18 @@ public final class TransferSchemaChangeChecks {
 	 * predicate and covers every row.
 	 */
 	public static final String INDEX_PREDICATE_DROPPED = "[SCHEMA_INDEX_PREDICATE_DROPPED]";
+	/** The expression of a computed column was translated for the target. */
+	public static final String COMPUTED_CONVERTED = "[SCHEMA_COMPUTED_CONVERTED]";
+	/**
+	 * The expression of a computed column could not be translated; the column is
+	 * a regular column holding the copied values.
+	 */
+	public static final String COMPUTED_UNRESOLVED = "[SCHEMA_COMPUTED_UNRESOLVED]";
+	/**
+	 * A decimal column without a declared precision is created with an explicit
+	 * precision and scale, because the target would otherwise round its values.
+	 */
+	public static final String NUMERIC_PRECISION = "[SCHEMA_NUMERIC_PRECISION]";
 
 	private TransferSchemaChangeChecks() {
 	}

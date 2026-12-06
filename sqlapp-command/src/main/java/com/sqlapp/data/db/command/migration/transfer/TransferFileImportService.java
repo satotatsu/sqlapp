@@ -753,6 +753,18 @@ public final class TransferFileImportService {
 			final var target = new Table(mapped.getName()).setCatalogName(connection.getCatalog())
 					.setSchemaName(schema);
 			mapped.getColumns().forEach(column -> target.getColumns().add(column.clone()));
+			// A computed column without a target translation is created as a regular
+			// column; import its packaged values.
+			if (loaded.configuration().schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING)
+				for (String name : TransferCheckConversions.unresolvedComputed(source.getTable(),
+						TransferDefaultConversions.sourceDialect(loaded.schema(),
+								loaded.configuration().defaultConversion()),
+						dialect, loaded.configuration().defaultConversion())) {
+					var written = target.getColumns().get(source.getTable().getColumns().indexOf(
+							source.getTable().getColumns().get(name)));
+					written.setFormula(null);
+					written.setFormulaPersisted(false);
+				}
 			if (mapped.getPrimaryKeyConstraint() != null)
 				target.setPrimaryKey(mapped.getPrimaryKeyConstraint().getName(),
 						mapped.getPrimaryKeyConstraint().getColumns().stream()

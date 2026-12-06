@@ -116,7 +116,7 @@ final class DefaultExpressionRewriter {
 			Set.of("upper", "lower", "ltrim", "rtrim", "trim", "replace", "substring", "substr", "len", "length",
 					"char_length", "character_length", "coalesce", "isnull", "ifnull", "nvl", "abs", "floor", "ceiling",
 					"ceil", "round", "mod", "concat", "dateadd", "date_add", "date_sub", "adddate", "subdate",
-					"add_months").stream())
+					"add_months", "cast", "convert").stream())
 			.collect(java.util.stream.Collectors.toUnmodifiableSet());
 
 	private static final Set<String> TEXT_TYPES = Set.of("text", "character varying", "varchar", "character", "char",
@@ -224,6 +224,27 @@ final class DefaultExpressionRewriter {
 			final DefaultExpressionSupport target, final List<Column> columns,
 			final java.util.function.UnaryOperator<String> quote, final List<DefaultValueMigration.Mapping> mappings,
 			final boolean canonical) {
+		return rewriteColumns(sql, source, target, columns, quote, mappings, canonical, true, null);
+	}
+
+	/**
+	 * Converts the expression of a computed column, whose names refer to the
+	 * table's columns.
+	 *
+	 * @param typeWriter writes a cast type for the target
+	 */
+	static Rewrite rewriteValue(final String sql, final DefaultExpressionSupport source,
+			final DefaultExpressionSupport target, final List<Column> columns,
+			final java.util.function.UnaryOperator<String> quote, final List<DefaultValueMigration.Mapping> mappings,
+			final java.util.function.Function<TypeSpec, String> typeWriter) {
+		return rewriteColumns(sql, source, target, columns, quote, mappings, false, false, typeWriter);
+	}
+
+	private static Rewrite rewriteColumns(final String sql, final DefaultExpressionSupport source,
+			final DefaultExpressionSupport target, final List<Column> columns,
+			final java.util.function.UnaryOperator<String> quote, final List<DefaultValueMigration.Mapping> mappings,
+			final boolean canonical, final boolean condition,
+			final java.util.function.Function<TypeSpec, String> typeWriter) {
 		final List<Token> all = DefaultExpressionTokens.tokenize(sql);
 		if (all == null || DefaultExpressionTokens.unwrap(all).isEmpty()) {
 			return new Rewrite(null, List.of(), List.of(), "unreadable SQL", List.of());
@@ -237,13 +258,17 @@ final class DefaultExpressionRewriter {
 		rewriter.columns = byName;
 		rewriter.quote = quote;
 		rewriter.canonical = canonical;
+		rewriter.typeWriter = typeWriter;
 		try {
 			final Node node = rewriter.condition();
 			if (rewriter.position < rewriter.tokens.size()) {
 				throw rewriter.unsupportedHere();
 			}
-			if (node.kind() != Kind.BOOLEAN && !isBooleanColumn(node)) {
+			if (condition && node.kind() != Kind.BOOLEAN && !isBooleanColumn(node)) {
 				throw new Unsupported(node.sql() + ", which is not a condition");
+			}
+			if (!condition && node.kind() == Kind.INTERVAL) {
+				throw new Unsupported("an interval without a date/time");
 			}
 			if (rewriter.textCompared) {
 				rewriter.notes.add("text comparisons follow the target's collation (case and trailing spaces)");
@@ -685,9 +710,135 @@ final class DefaultExpressionRewriter {
 			if (NUMBER_TYPES.contains(type) && node.kind() == Kind.NUMBER) {
 				continue;
 			}
-			throw new Unsupported("::" + type);
+			final int end = position;
+			position = start + 1;
+			final TypeSpec spec = typeSpec("::");
+			if (position != end) {
+				throw new Unsupported("::" + type);
+			}
+			node = castTo(node, spec, "::" + type);
 		}
 		return node;
+	}
+
+	/**
+	 * A type written in a cast.
+	 *
+	 * @param type    data type
+	 * @param length  length or precision, or {@code null}
+	 * @param scale   scale, or {@code null}
+	 * @param written as written
+	 */
+	record TypeSpec(com.sqlapp.data.db.datatype.DataType type, Long length, Integer scale, String written) {
+	}
+
+	/** Writes a cast type for the target, or returns {@code null} when it cannot. */
+	private java.util.function.Function<TypeSpec, String> typeWriter;
+
+	/** Text and number types of a cast: {@code varchar(10)}, {@code [varchar](10)}, {@code numeric(10,2)}. */
+	private TypeSpec typeSpec(final String context) {
+		final int start = position;
+		final var words = new ArrayList<String>();
+		while (peek(0) != null && (peek(0).type() == Type.IDENTIFIER || peek(0).type() == Type.QUOTED_IDENTIFIER)) {
+			words.add(peek(0).lower());
+			position++;
+		}
+		Long length = null;
+		Integer scale = null;
+		if (symbol("(")) {
+			position++;
+			if (peek(0) == null || peek(0).type() != Type.NUMBER) {
+				throw new Unsupported(context + " " + String.join(" ", words) + "(" + (peek(0) == null ? "" : peek(0).text())
+						+ ")");
+			}
+			length = Long.valueOf(peek(0).text());
+			position++;
+			if (symbol(",")) {
+				position++;
+				if (peek(0) == null || peek(0).type() != Type.NUMBER) {
+					throw unsupportedHere();
+				}
+				scale = Integer.valueOf(peek(0).text());
+				position++;
+			}
+			expect(")");
+		}
+		final String name = String.join(" ", words);
+		final var type = switch (name) {
+		case "varchar", "character varying", "varchar2" -> com.sqlapp.data.db.datatype.DataType.VARCHAR;
+		case "nvarchar", "nvarchar2", "national character varying" -> com.sqlapp.data.db.datatype.DataType.NVARCHAR;
+		case "char", "character", "bpchar" -> com.sqlapp.data.db.datatype.DataType.CHAR;
+		case "nchar", "national character" -> com.sqlapp.data.db.datatype.DataType.NCHAR;
+		case "int", "integer", "int4", "signed", "signed integer" -> com.sqlapp.data.db.datatype.DataType.INT;
+		case "bigint", "int8" -> com.sqlapp.data.db.datatype.DataType.BIGINT;
+		case "smallint", "int2" -> com.sqlapp.data.db.datatype.DataType.SMALLINT;
+		case "numeric", "decimal", "number" -> com.sqlapp.data.db.datatype.DataType.DECIMAL;
+		default -> null;
+		};
+		if (type == null || words.isEmpty()) {
+			throw new Unsupported(context + " " + sql.substring(tokens.get(start).start(),
+					tokens.get(Math.max(start, position - 1)).end()));
+		}
+		return new TypeSpec(type, length, scale, sql.substring(tokens.get(start).start(), tokens.get(position - 1).end()));
+	}
+
+	/** {@code CAST(operand AS type)} for the target. */
+	private Node castTo(final Node operand, final TypeSpec spec, final String written) {
+		computed = true;
+		final boolean text = spec.type().isCharacter();
+		Long length = spec.length();
+		if (text && length == null) {
+			length = source.defaultCastLength();
+			if (length == null) {
+				throw new Unsupported(written + " without a length");
+			}
+		}
+		if (!text && spec.type() == com.sqlapp.data.db.datatype.DataType.DECIMAL && length == null) {
+			throw new Unsupported(written + " without a precision");
+		}
+		final var resolved = new TypeSpec(spec.type(), length, spec.scale(), spec.written());
+		String type = target.castType(resolved.type(), resolved.length(), resolved.scale());
+		if (type == null && typeWriter != null) {
+			type = typeWriter.apply(resolved);
+		}
+		if (type == null) {
+			throw new Unsupported(written + " (no cast type for the target)");
+		}
+		return new Node("CAST(" + operand.sql() + " AS " + type + ")", text ? Kind.TEXT : Kind.NUMBER,
+				!text && spec.type() != com.sqlapp.data.db.datatype.DataType.DECIMAL, operand.nullable());
+	}
+
+	/** {@code CAST(x AS type)}, SQL Server {@code CONVERT(type, x)}, MySQL {@code CONVERT(x, type)}. */
+	private Node castCall(final String name, final String written) {
+		position++;
+		if ("cast".equals(name)) {
+			final Node operand = expression();
+			if (peek(0) == null || !peek(0).isKeyword("AS")) {
+				throw unsupportedHere();
+			}
+			position++;
+			final TypeSpec spec = typeSpec(written + "()");
+			expect(")");
+			return castTo(operand, spec, written + "()");
+		}
+		if (source.convertTypeFirst()) {
+			final TypeSpec spec = typeSpec(written + "()");
+			expect(",");
+			final Node operand = expression();
+			if (symbol(",")) {
+				throw new Unsupported(written + "() with a style");
+			}
+			expect(")");
+			return castTo(operand, spec, written + "()");
+		}
+		final Node operand = expression();
+		if (!symbol(",")) {
+			throw new Unsupported(written + "() with USING");
+		}
+		position++;
+		final TypeSpec spec = typeSpec(written + "()");
+		expect(")");
+		return castTo(operand, spec, written + "()");
 	}
 
 	private Node primary() {
@@ -1032,6 +1183,9 @@ final class DefaultExpressionRewriter {
 		}
 		if (!mapped && "dateadd".equals(names.getFirst())) {
 			return dateadd(written);
+		}
+		if (!mapped && ("cast".equals(names.getFirst()) || "convert".equals(names.getFirst()))) {
+			return castCall(names.getFirst(), written);
 		}
 		position++;
 		final var arguments = new ArrayList<Node>();

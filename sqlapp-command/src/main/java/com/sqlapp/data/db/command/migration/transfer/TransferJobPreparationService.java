@@ -246,6 +246,15 @@ public final class TransferJobPreparationService {
 				task.put("table", identity);
 				final var mapped = projection == null ? table : projection.bySourceName().get(table.getName());
 				task.put("targetTable", identity(targetCatalog, targetSchema, mapped.getName()));
+				// A computed column without a target translation is created as a regular
+				// column; copy its source values instead of leaving it empty.
+				if (configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING) {
+					final var written = TransferCheckConversions.unresolvedComputed(table,
+							TransferDefaultConversions.sourceDialect(schema, configuration.defaultConversion()),
+							targetDialect, configuration.defaultConversion());
+					if (!written.isEmpty())
+						task.put("writeComputedColumns", written);
+				}
 				if (projection != null) {
 					final var columns = new LinkedHashMap<String, String>();
 					for (int column = 0; column < table.getColumns().size(); column++) {

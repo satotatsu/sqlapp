@@ -221,6 +221,28 @@ public interface DefaultExpressionSupport {
 		return true;
 	}
 
+	/**
+	 * The type a cast writes, or {@code null} to write the dialect's column type.
+	 * MySQL casts only to CHAR, SIGNED, DECIMAL and a few others.
+	 *
+	 * @param type   text or number type
+	 * @param length length or precision, or {@code null}
+	 * @param scale  scale, or {@code null}
+	 */
+	default String castType(final com.sqlapp.data.db.datatype.DataType type, final Long length, final Integer scale) {
+		return null;
+	}
+
+	/** Length of a text cast written without one (SQL Server: 30), or {@code null}. */
+	default Long defaultCastLength() {
+		return null;
+	}
+
+	/** Whether CONVERT takes the type first: SQL Server {@code CONVERT(type, x)}. */
+	default boolean convertTypeFirst() {
+		return false;
+	}
+
 	/** Whether {@code [...]} in a LIKE pattern is a character class (SQL Server). */
 	default boolean likeCharacterClasses() {
 		return false;

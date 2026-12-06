@@ -1811,4 +1811,20 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	public boolean supportsPartialIndexes() {
 		return false;
 	}
+
+	/**
+	 * Whether a generated column can be computed on read (not stored). When it
+	 * cannot, a computed column of another product is created as stored.
+	 */
+	public boolean supportsVirtualGeneratedColumns() {
+		return true;
+	}
+
+	/**
+	 * Whether a computed column is created with a declared type. When it is not,
+	 * the expression decides the type.
+	 */
+	public boolean declaresComputedColumnType() {
+		return true;
+	}
 }
