@@ -75,6 +75,12 @@ public abstract class AbstractGenerateHtmlDocsCommandTest {
 	}
 
 	protected void setValue(DbCommonObject<?> obj, ISchemaProperty prop) {
+		// Vendor storage metadata requires a matching dialect; this fixture uses
+		// the generic SQL factory.
+		if (prop == SchemaProperties.STORAGE_MANAGEMENT || prop == SchemaProperties.TABLE_FORMAT
+				|| prop == SchemaProperties.FILE_FORMAT || prop == SchemaProperties.STORAGE_LOCATION) {
+			return;
+		}
 		if (String.class.equals(prop.getValueClass())) {
 			prop.setValue(obj, prop.getLabel());
 		} else if (boolean.class.equals(prop.getValueClass())) {

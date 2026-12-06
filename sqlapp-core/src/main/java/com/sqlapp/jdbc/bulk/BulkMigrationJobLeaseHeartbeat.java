@@ -33,7 +33,14 @@ public final class BulkMigrationJobLeaseHeartbeat implements AutoCloseable {
 				}
 				try {
 					handle.renew();
-				} catch (SQLException | RuntimeException e) {
+				} catch (SQLException e) {
+					// A single-writer database (SQLite) cannot renew while this job's own
+					// chunk transaction holds the write lock; the commit is fenced by
+					// fenceWithin instead, so skip this beat rather than fail the job.
+					if (!handle.isWriterLockConflict(e)) {
+						failure.compareAndSet(null, e);
+					}
+				} catch (RuntimeException e) {
 					failure.compareAndSet(null, e);
 				}
 			}
@@ -62,6 +69,22 @@ public final class BulkMigrationJobLeaseHeartbeat implements AutoCloseable {
 			}
 			throwIfFailed();
 		}
+	}
+
+	/**
+	 * Commit-time fence for a transaction that has already written. On a
+	 * single-writer database the transaction's write lock excludes any takeover,
+	 * so the lease row is only read through the transaction itself; renewing from
+	 * the lease connection would wait on that lock forever. Elsewhere this is
+	 * {@link #renewAndCheck()}.
+	 */
+	public void fenceWithin(final java.sql.Connection transaction) throws SQLException {
+		throwIfFailed();
+		if (handle.fenceWithin(transaction)) {
+			throwIfFailed();
+			return;
+		}
+		renewAndCheck();
 	}
 
 	private void throwIfFailed() {

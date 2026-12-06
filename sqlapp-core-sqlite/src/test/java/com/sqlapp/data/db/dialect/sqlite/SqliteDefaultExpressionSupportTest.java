@@ -23,8 +23,8 @@ import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.TimeBasis;
 import com.sqlapp.data.schemas.Column;
 
 class SqliteDefaultExpressionSupportTest {
-	private final com.sqlapp.data.db.dialect.Dialect dialect = DialectResolver.getInstance().getDialect("SQLite", 3,
-			45, 0);
+	private final com.sqlapp.data.db.dialect.Dialect dialect = DialectResolver.getInstance().getDialect("SQLite", 3, 45,
+			0);
 	private final DefaultExpressionSupport support = dialect.getDefaultExpressionSupport();
 
 	private static final DateTimeFormatter LOCAL = new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd HH:mm:ss")
@@ -34,8 +34,8 @@ class SqliteDefaultExpressionSupportTest {
 	void recognizesItsForms() {
 		assertInstanceOf(SqliteDefaultExpressionSupport.class, support);
 		final var column = new Column("c").setDataType(DataType.TIMESTAMP);
-		assertEquals(TimeBasis.UTC, ((DefaultExpression.CurrentTime) support.parse("CURRENT_TIMESTAMP", column))
-				.semantics().basis());
+		assertEquals(TimeBasis.UTC,
+				((DefaultExpression.CurrentTime) support.parse("CURRENT_TIMESTAMP", column)).semantics().basis());
 		assertEquals(TimeBasis.SERVER_CLOCK,
 				((DefaultExpression.CurrentTime) support.parse("(datetime('now','localtime'))", column)).semantics()
 						.basis());
@@ -48,7 +48,10 @@ class SqliteDefaultExpressionSupportTest {
 						candidate.sql());
 	}
 
-	/** Values produced by the candidates are read back by sqlapp's ISO-8601 handlers. */
+	/**
+	 * Values produced by the candidates are read back by sqlapp's ISO-8601
+	 * handlers.
+	 */
 	@Test
 	void candidateValuesUseTheStoredTextFormat() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
@@ -71,9 +74,9 @@ class SqliteDefaultExpressionSupportTest {
 					case DATETIME -> assertNotNull(LocalDateTime.parse(text, LOCAL), text);
 					case DATE -> assertNotNull(LocalDate.parse(text), text);
 					case TIME -> assertNotNull(LocalTime.parse(text), text);
-					case DATETIME_WITH_TIME_ZONE -> assertNotNull(OffsetDateTime.parse(text,
-							new DateTimeFormatterBuilder().append(LOCAL).appendOffset("+HH:MM", "+00:00").toFormatter()),
-							text);
+					case DATETIME_WITH_TIME_ZONE ->
+						assertNotNull(OffsetDateTime.parse(text, new DateTimeFormatterBuilder().append(LOCAL)
+								.appendOffset("+HH:MM", "+00:00").toFormatter()), text);
 					default -> fail(kinds.get(i).name());
 					}
 					final var type = dialect.getDbDataTypes().getDbType(switch (kinds.get(i)) {

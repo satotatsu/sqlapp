@@ -190,10 +190,15 @@ class GeneratorStreamingProgressTest extends AbstractGeneratorCommandTest {
 				}
 			}
 			var queries = new AtomicInteger();
+			var countQueries = new AtomicInteger();
 			Connection observed = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] { Connection.class }, (proxy, method, args) -> {
 						try {
 							Object result = method.invoke(connection, args);
+							if (method.getName().equals("prepareStatement") && args[0] instanceof String sql
+									&& sql.startsWith("SELECT COUNT(*) FROM (" + START_SQL)) {
+								countQueries.incrementAndGet();
+							}
 							if (method.getName().equals("prepareStatement") && START_SQL.equals(args[0])) {
 								PreparedStatement statement = (PreparedStatement) result;
 								return Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -268,11 +273,15 @@ class GeneratorStreamingProgressTest extends AbstractGeneratorCommandTest {
 			assertTrue(command.isCountRowsBeforeInsert());
 			command.setCountRowsBeforeInsert(countFirst);
 			command.setDmlBatchSize(batch);
-			command.setQueryCommitInterval(2);
+			command.setBatchesPerCommit(2);
 			command.generate(observed, DialectResolver.getInstance().getDialect(connection), table, config);
 			connection.commit();
 			assertEquals(countFirst ? 1 : 0, counts.get());
-			assertEquals(countFirst && size == 0 ? 1 : countFirst ? 2 : 1, queries.get());
+			// Counting uses SELECT COUNT(*) over START_SQL, so START_SQL itself is read
+			// only
+			// by the insert pass (which is skipped when the data source is empty).
+			assertEquals(countFirst ? 1 : 0, countQueries.get());
+			assertEquals(countFirst && size == 0 ? 0 : 1, queries.get());
 			assertEquals(countFirst && size == 0 ? 0 : startRows, sources.get());
 			int expected = sizes == null ? startRows * size : sizes.stream().mapToInt(Integer::intValue).sum();
 			assertTrue(command.messages.stream()

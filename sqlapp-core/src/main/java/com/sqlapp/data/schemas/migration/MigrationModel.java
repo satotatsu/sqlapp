@@ -68,6 +68,10 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 			throw new IllegalArgumentException(
 					"Parameter " + INCREMENTAL_PARAMETER + " is set by the runner and cannot be defined: " + name);
 		}
+		if (parameters.keySet().stream().anyMatch(key -> key.equalsIgnoreCase("ref") || key.equalsIgnoreCase("source"))) {
+			throw new IllegalArgumentException(
+					"Parameters ref and source are reserved: /*$ref*/ and /*$source*/ are model references: " + name);
+		}
 		if (!primaryKey.isEmpty() && columns.isEmpty()) {
 			throw new IllegalArgumentException("A primary key requires declared columns: " + name);
 		}

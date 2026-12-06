@@ -16,9 +16,10 @@ class SqlConditionalBranchesTest {
 	void evaluatesOnlyTheSelectedBranchIncludingNestedConditionsAndBinds() {
 		SqlNode node = SqlParser.getInstance().parse(DialectResolver.getInstance().getDefaultDialect(),
 				"SELECT /*if mode == 1*/ /*a*/0\n-- else if mode == 2 && fallback\n"
-				+ "/*if nested*/ /*b*/0 /*end*/\n-- else\n /*c*/0\n/*end*/");
+						+ "/*if nested*/ /*b*/0 /*end*/\n-- else\n /*c*/0\n/*end*/");
 		for (int mode = 1; mode <= 3; mode++) {
-			SqlParameterCollection result = node.eval(Map.of("mode", mode, "fallback", true, "nested", true, "a", 11, "b", 22, "c", 33));
+			SqlParameterCollection result = node
+					.eval(Map.of("mode", mode, "fallback", true, "nested", true, "a", 11, "b", 22, "c", 33));
 			assertEquals("SELECT ?", result.getSql().trim().replaceAll("\\s+", " "));
 			assertEquals(1, result.getParameterSize());
 			assertEquals(mode * 11, result.getBindParameters().get(0).getBindParameter().getValue());
@@ -26,9 +27,11 @@ class SqlConditionalBranchesTest {
 		assertNotNull(node.getParameterByName("b"));
 		assertNotNull(node.getParameterByName("c"));
 		assertNotNull(node.getParameterByName("fallback"));
-		IfNode original = (IfNode) node.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst().orElseThrow();
+		IfNode original = (IfNode) node.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst()
+				.orElseThrow();
 		SqlNode copy = node.clone();
-		IfNode cloned = (IfNode) copy.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst().orElseThrow();
+		IfNode cloned = (IfNode) copy.getChildNodes().stream().filter(IfNode.class::isInstance).findFirst()
+				.orElseThrow();
 		assertNotSame(original.getElseIfNodes(), cloned.getElseIfNodes());
 		assertSame(cloned, cloned.getElseIfNodes().get(0).getParent());
 		assertSame(cloned, cloned.getElseNode().getParent());

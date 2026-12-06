@@ -242,4 +242,107 @@ class ExecuteMigrationModelsCommandTest {
 
 		assertEquals(List.of(List.of("raw_order")), query("SELECT table_name FROM information_schema.tables"));
 	}
+
+	@Test
+	void buildsShortReferencesAndTerminatedDeclaredModels() throws Exception {
+		write("short.yaml",
+				"""
+						sources:
+						  - name: raw_order
+						    table: main.raw_order
+						models:
+						  - name: stg_order
+						    query: |
+						      -- FROM /*$ref('retired_model')*/retired_model
+						      SELECT customer_id, amount FROM /*$source*/main.raw_order;
+						  - name: order_total
+						    materialized: table
+						    columns:
+						      - {name: customer_id, type: INT}
+						      - {name: total, type: BIGINT}
+						    query: |
+						      SELECT customer_id, sum(amount) AS total
+						      FROM /*$ref*/stg_order
+						      GROUP BY customer_id; -- one row per customer
+						    dataTests:
+						      - name: totals-match-orders
+						        sql: |
+						          SELECT * FROM /*$ref*/order_total t
+						          WHERE total <> (SELECT sum(amount) FROM /*$source*/raw_order o WHERE o.customer_id = t.customer_id);
+						""");
+		final ExecuteMigrationModelsCommand command = command();
+		command.setConfigurationFile(directory.resolve("short.yaml").toFile());
+
+		command.run();
+
+		assertTrue(command.getResult().isSuccess());
+		assertTrue(command.getDataTestResults().isSuccess());
+		assertEquals(List.of(List.of("1", "400"), List.of("2", "219")),
+				query("SELECT customer_id, total FROM order_total ORDER BY customer_id"));
+	}
+
+	@Test
+	void rejectsUnknownReferencesOfDataTestQueriesBeforeBuilding() throws Exception {
+		write("bad-test.yaml", """
+				models:
+				  - name: one
+				    query: SELECT 1 AS id
+				    dataTests:
+				      - sql: SELECT * FROM /*$ref*/missing_model
+				""");
+		final ExecuteMigrationModelsCommand command = command();
+		command.setConfigurationFile(directory.resolve("bad-test.yaml").toFile());
+
+		final var error = assertThrows(com.sqlapp.exceptions.CommandException.class, command::run);
+
+		assertTrue(error.getMessage().contains("missing_model"), error.getMessage());
+		assertNull(command.getResult());
+		assertTrue(query("SELECT table_name FROM information_schema.tables WHERE table_name = 'one'").isEmpty());
+	}
+
+	@Test
+	void warnsAboutModelsReadWithoutReferencesButStillBuilds() throws Exception {
+		write("raw-read.yaml", """
+				models:
+				  - name: base
+				    query: SELECT 1 AS id
+				  - name: report
+				    query: SELECT * FROM base
+				""");
+		final ExecuteMigrationModelsCommand command = command();
+		command.setConfigurationFile(directory.resolve("raw-read.yaml").toFile());
+
+		command.run();
+
+		assertTrue(command.getResult().isSuccess());
+		assertEquals(1, command.getWarnings().size());
+		assertTrue(command.getWarnings().getFirst().contains("Write /*$ref*/base"), command.getWarnings().toString());
+	}
+
+	@Test
+	void strictReferencesRejectsReadsWithoutReferencesBeforeBuilding() throws Exception {
+		final String models = """
+				models:
+				  - name: base
+				    query: SELECT 1 AS id
+				  - name: report
+				    query: SELECT * FROM base
+				""";
+		write("strict-yaml.yaml", "strictReferences: true\n" + models);
+		write("strict-option.yaml", models);
+		final ExecuteMigrationModelsCommand byYaml = command();
+		byYaml.setConfigurationFile(directory.resolve("strict-yaml.yaml").toFile());
+		final ExecuteMigrationModelsCommand byOption = command();
+		byOption.setConfigurationFile(directory.resolve("strict-option.yaml").toFile());
+		byOption.setStrictReferences(true);
+
+		for (final ExecuteMigrationModelsCommand command : List.of(byYaml, byOption)) {
+			final var error = assertThrows(com.sqlapp.exceptions.CommandException.class, command::run);
+			assertTrue(error.getMessage().contains("strictReferences") && error.getMessage().contains("/*$ref*/base"),
+					error.getMessage());
+			assertNull(command.getResult());
+		}
+		assertTrue(query("SELECT table_name FROM information_schema.tables WHERE table_name IN ('base', 'report')")
+				.isEmpty());
+	}
 }

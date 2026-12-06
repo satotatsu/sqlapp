@@ -151,8 +151,8 @@ public class BulkMigrationJobConfigurationResolver {
 			final BulkMigrationColumnConversions conversions = conversions(table, task);
 			// Copy types: target model, chunk hashes and verification use the logical
 			// table.
-			final Table targetTable = targetTable(conversions.getTable(), task.getTargetTable(),
-					task.getColumnMappings());
+			final Table targetTable = writeComputed(targetTable(conversions.getTable(), task.getTargetTable(),
+					task.getColumnMappings()), conversions.getTable(), task);
 			final BulkOption bulk = bulk(task.getBulk());
 			final BulkMigrationRetryOption retry = retry(task.getRetry());
 			final var upsert = BulkUpsertOption.builder()
@@ -174,6 +174,13 @@ public class BulkMigrationJobConfigurationResolver {
 			final var builder = BulkMigrationJobTask.builder().taskId(task.getId()).fullScan(task.isFullScan())
 					.targetTable(targetTable).columnMappings(task.getColumnMappings())
 					.requireEmptyTarget(task.isRequireEmptyTarget()).options(options);
+			final com.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter = rowFilter(task);
+			if (rowFilter != null && (task.isFullScan()
+					|| task.getColumnConversions() != null
+							&& task.getColumnConversions().containsKey(rowFilter.columnName())
+					|| task.getColumnTypes() != null && task.getColumnTypes().containsKey(rowFilter.columnName())))
+				throw new CommandException(
+						"rowFilter requires a keyset task and a column without conversion: " + task.getId());
 			if (task.isFullScan()) {
 				if (options.getMode() != com.sqlapp.jdbc.bulk.BulkMigrationMode.INSERT || options.isResume()
 						|| !task.isRequireEmptyTarget() || task.getIncrementalStrategy() != null
@@ -186,16 +193,21 @@ public class BulkMigrationJobConfigurationResolver {
 						new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(sourceConnection)));
 				builder.sourceTable(conversions.getTable());
 			} else if (conversions.isEmpty()) {
-				builder.keysetSource(task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
-						? new JdbcBulkMigrationKeysetSource(sourceConnection, table)
-						: new JdbcBulkMigrationKeysetSource(sourceConnection, table, task.getKeysetColumns()));
+				try {
+					builder.keysetSource((task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
+							? new JdbcBulkMigrationKeysetSource(sourceConnection, table)
+							: new JdbcBulkMigrationKeysetSource(sourceConnection, table, task.getKeysetColumns()))
+							.rowFilter(rowFilter));
+				} catch (IllegalArgumentException e) {
+					throw new CommandException(e.getMessage() + " Task: " + task.getId(), e);
+				}
 			} else {
 				try {
 					builder.keysetSource(new ConvertingJdbcBulkMigrationKeysetSource(sourceConnection,
 							task.getKeysetColumns() == null || task.getKeysetColumns().isEmpty()
 									? new JdbcBulkMigrationKeysetSource(sourceConnection, table).getKeyColumnNames()
 									: task.getKeysetColumns(),
-							conversions));
+							conversions).rowFilter(rowFilter));
 				} catch (IllegalArgumentException e) {
 					throw new CommandException(e.getMessage() + " Task: " + task.getId(), e);
 				}
@@ -308,6 +320,29 @@ public class BulkMigrationJobConfigurationResolver {
 		}
 		return mappings.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(sourceName))
 				.map(Map.Entry::getValue).findFirst().orElse(sourceName);
+	}
+
+	/**
+	 * Turns the listed source computed columns into regular target columns, so the
+	 * copy writes their source values.
+	 */
+	private static Table writeComputed(final Table target, final Table source,
+			final BulkMigrationJobConfiguration.Task task) {
+		if (task.getWriteComputedColumns() == null || task.getWriteComputedColumns().isEmpty())
+			return target;
+		final Table result = target != null ? target : targetTable(source, source.getName(), Map.of());
+		final var seen = new HashSet<String>();
+		for (final String name : task.getWriteComputedColumns()) {
+			final var column = name == null ? null : source.getColumns().get(name);
+			if (column == null || column.getFormula() == null || column.getFormula().isBlank()
+					|| !seen.add(column.getName()))
+				throw new CommandException("writeComputedColumns must name distinct computed source columns: "
+						+ name + " Task: " + task.getId());
+			final var written = result.getColumns().get(mappedName(task.getColumnMappings(), column.getName()));
+			written.setFormula(null);
+			written.setFormulaPersisted(false);
+		}
+		return result;
 	}
 
 	private static Table targetTable(final Table source, final String qualifiedName,
@@ -627,4 +662,17 @@ public class BulkMigrationJobConfigurationResolver {
 	private static boolean equalsName(final String actual, final String expected) {
 		return actual != null && actual.equalsIgnoreCase(expected);
 	}
+
+	private static com.sqlapp.jdbc.bulk.BulkMigrationRowFilter rowFilter(
+			final BulkMigrationJobConfiguration.Task task) {
+		final var filter = task.getRowFilter();
+		if (filter == null)
+			return null;
+		try {
+			return new com.sqlapp.jdbc.bulk.BulkMigrationRowFilter(filter.getColumn(), filter.getLowerBound());
+		} catch (IllegalArgumentException | NullPointerException e) {
+			throw new CommandException("rowFilter needs column and lowerBound: " + task.getId(), e);
+		}
+	}
+
 }

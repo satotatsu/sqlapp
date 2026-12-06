@@ -159,4 +159,10 @@ public class SqlServer2008 extends SqlServer2005 {
 	public String getCurrentTimestampWithTimeZoneFunction() {
 		return "SYSDATETIMEOFFSET()";
 	}
+
+	/** Filtered indexes since SQL Server 2008. */
+	@Override
+	public boolean supportsPartialIndexes() {
+		return true;
+	}
 }

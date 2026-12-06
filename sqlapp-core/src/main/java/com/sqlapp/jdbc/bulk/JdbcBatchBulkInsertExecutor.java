@@ -139,8 +139,9 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 	/**
 	 * Binds one value with the JDBC type handler of the column's data type, the
 	 * same binding used for typed parameters elsewhere. Values of columns without
-	 * a concrete dialect type (no data type, OTHER or DOMAIN, or no registered
-	 * handler) are bound by their Java class.
+	 * a concrete dialect type (no data type, DOMAIN, no registered handler, or
+	 * OTHER whose handler has not opted into column binding) are bound by their
+	 * Java class.
 	 *
 	 * @param statement statement
 	 * @param index     one-based parameter index
@@ -160,10 +161,12 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 
 	private DbDataType<?> typedDbDataType(final Column column) {
 		final DataType type = column.getDataType();
-		if (type == null || type.isOther() || type.isDomain()) {
+		if (type == null || type.isDomain()) {
 			return null;
 		}
 		final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
+		if (type.isOther() && (dbDataType == null || dbDataType.getJdbcTypeHandler() == null
+				|| !dbDataType.getJdbcTypeHandler().supportsOtherJdbcBinding())) return null;
 		if (column.getArrayDimension() > 0 && dbDataType != null
 				&& !(dbDataType.getJdbcTypeHandler() instanceof com.sqlapp.data.db.datatype.IntervalTypeHandler))
 			return null;

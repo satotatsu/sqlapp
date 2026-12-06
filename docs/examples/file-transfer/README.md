@@ -6,8 +6,8 @@ Use Java 25 and a Gradle distribution supported by the plugin. Supply
 `-PsqlappDialect=com.sqlapp:sqlapp-core-<db>:<sqlapp-version>` on each invocation.
 Keep the dialect and plugin versions aligned. The required plugin
 build and driver must be available in the configured repositories; no release or
-driver version is assumed here. This example lives in this repository because
-the separate `sqlapp-gradle-example` checkout is not present in this workspace.
+driver version is assumed here. This focused example complements the
+[general Gradle example](../../../examples/gradle/README.md).
 
 Prepare disposable/authorized source and target tables with the same product and
 matching numeric NOT NULL keys. Adjust `transfer.yaml` for their actual schema and

@@ -92,6 +92,9 @@ tasks.named('test') {
 
 dependencies {
 	implementation project(':sqlapp-core')
+	// ClickHouse real-engine tests share the existing Docker-only test harness.
+	dockerTestImplementation project(':sqlapp-core-clickhouse')
+	dockerTestRuntimeOnly 'com.clickhouse:clickhouse-jdbc:0.9.8:all'
 	implementation project(':sqlapp-command')
 	implementation project(':sqlapp-core-test')
 	implementation project(':sqlapp-core-db2')
@@ -423,4 +426,32 @@ tasks.register('auroraMySqlCompatibilityTest') {
 	group = 'verification'
 	description = 'Runs upstream MySQL 8.0/8.4 checks for Aurora MySQL. Does not connect to AWS.'
 	dependsOn tasks.named('auroraMySql80CompatibilityTest'), tasks.named('auroraMySql84CompatibilityTest')
+}
+
+// Fixed ClickHouse matrix; each class owns its disposable servers and cleanup.
+['248': ['24.8.14.39', '25.8.33.6'], '258': ['25.8.33.6', '24.8.14.39']].each { baseline, versions ->
+    tasks.register("clickhouse${baseline}CompatibilityTest", Test) {
+        group = 'verification'
+        description = "Runs ClickHouse ${versions[0]} metadata/DDL, native transfer and migration-model tests."
+        testClassesDirs = sourceSets.dockerTest.output.classesDirs
+        classpath = sourceSets.dockerTest.runtimeClasspath
+        useJUnitPlatform()
+        filter.includeTestsMatching 'com.sqlapp.data.db.dialect.test.clickhouse.*'
+        systemProperty 'sqlapp.test.clickhouse.image', "clickhouse/clickhouse-server:${versions[0]}"
+		systemProperty 'sqlapp.test.clickhouse.postgresSource', providers.gradleProperty('clickhousePostgresSource')
+				.map { it.toBoolean() }.orElse(false).get()
+        systemProperty 'sqlapp.test.clickhouse.peerImage', "clickhouse/clickhouse-server:${versions[1]}"
+        outputs.upToDateWhen { false }
+        if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {
+            environment 'DOCKER_HOST', 'npipe:////./pipe/docker_engine'
+        }
+        jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED', '--add-opens', 'java.base/java.util=ALL-UNNAMED'
+        testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
+    }
+}
+tasks.named('clickhouse258CompatibilityTest') { mustRunAfter tasks.named('clickhouse248CompatibilityTest') }
+tasks.register('clickhouseCompatibilityTest') {
+    group = 'verification'
+    description = 'Runs the fixed ClickHouse 24.8/25.8 Testcontainers compatibility matrix, including transfer in both directions.'
+    dependsOn tasks.named('clickhouse248CompatibilityTest'), tasks.named('clickhouse258CompatibilityTest')
 }

@@ -6,6 +6,6 @@ https://central.sonatype.com/
 gradle publishAggregationToCentralPortal
 
 
-gradlew wrapper --gradle-version=9.6.1
+gradlew wrapper --gradle-version=9.9.3
 
-gradle wrapper --gradle-version=9.6.1
+gradle wrapper --gradle-version=9.9.3

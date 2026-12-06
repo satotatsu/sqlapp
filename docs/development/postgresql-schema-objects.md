@@ -195,6 +195,39 @@ privileges. Extension configuration-table data is not part of metadata export.
 Dedicated HTML object pages and a portable shared object model remain separate
 work; the payload remains accessible through the Schema specifics.
 
+## Native partitions
+
+A partition (a table with a `PartitionParent`) is created with
+`CREATE TABLE child PARTITION OF parent [ ( ... ) ] FOR VALUES ...`
+on PostgreSQL 10 or later.
+
+- The bound is the expression the reader kept in `postgres.partitionBound`
+  (`DEFAULT`, HASH), or else `FOR VALUES FROM (lowValue) TO (highValue)`, or
+  `FOR VALUES IN (highValue)` when only the high value is set. `DEFAULT` and HASH
+  bounds need PostgreSQL 11 or later.
+- The reader marks columns, constraints and indexes that come from the parent
+  with the specifics value `postgres.inherited=true` (from `attinhcount`,
+  `coninhcount`/`conparentid` and partition indexes in `pg_inherits`). They are
+  not written again. Columns are always left to the parent; a NOT NULL or default
+  of the partition alone (`postgres.partitionLocalNotNull`,
+  `postgres.partitionLocalDefault`) is written as `column WITH OPTIONS ...`.
+  Constraints of the partition alone go inside the parentheses, and its own
+  indexes are separate statements.
+- A sub-partitioned partition keeps `PARTITION BY`; `WITH (fillfactor = ...)` and
+  `TABLESPACE` follow it.
+- Tables are created parent first, also over several levels, and dropped in the
+  reverse order.
+- A changed bound or parent of a partition, a table that became or stopped being
+  a partition, and a changed partition key stop the SQL generation of a schema
+  comparison with an `IllegalArgumentException` that lists every such change.
+  DETACH and ATTACH are not generated. Bounds are compared by meaning: they are
+  parsed with `PostgresPartitionBoundParser` and read with the key column types,
+  so the same instant read with `+09` or `+00` is not a change; expression keys,
+  unreadable bounds and unknown types are compared as normalized text. Set
+  `skipPartitionChanges` on `DefaultSchemaEqualsHandler` to leave the changes out;
+  each is then written as a `-- WARNING: not applied, ...` comment
+  (`SqlType.COMMENT`) before the generated SQL.
+
 ## Verification
 
 Unit tests cover XML/clone retention, identifier identity, external values,

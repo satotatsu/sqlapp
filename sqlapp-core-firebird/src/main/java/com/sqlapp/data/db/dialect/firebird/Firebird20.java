@@ -70,6 +70,15 @@ public class Firebird20 extends Firebird {
 		return new Firebird20SqlFactoryRegistry(this);
 	}
 
+	/**
+	 * NEXT VALUE FOR honors the sequence increment (3.0+); GEN_ID(g, 1) always adds
+	 * 1. The name is used as given, like the other dialects.
+	 */
+	@Override
+	public String getSequenceNextValString(final String sequenceName) {
+		return "SELECT NEXT VALUE FOR " + sequenceName + " FROM RDB$DATABASE";
+	}
+
 	@Override
 	public boolean isTemporaryTableSessionDrop() {
 		return false;

@@ -67,4 +67,37 @@ public class Postgres100 extends Postgres96 {
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Postgres100SqlFactoryRegistry(this);
 	}
+
+	/**
+	 * Dialects where partition maintenance is supported. Products built on
+	 * PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB, CockroachDB) are not enabled
+	 * by inheritance; each product and version is added here once it is checked.
+	 */
+	private static final java.util.Set<Class<?>> PARTITION_MAINTENANCE_DIALECTS = java.util.Set.of(Postgres100.class,
+			Postgres110.class, Postgres120.class, Postgres130.class, Postgres140.class, Postgres150.class,
+			Postgres160.class, Postgres170.class, Postgres180.class, Postgres190.class);
+
+	/**
+	 * @return {@code true} when partition maintenance is supported by this
+	 *         product and version
+	 */
+	protected boolean supportsPartitionMaintenance() {
+		return PARTITION_MAINTENANCE_DIALECTS.contains(getClass());
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		if (!supportsPartitionMaintenance()) {
+			return null;
+		}
+		return new com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		if (!supportsPartitionMaintenance()) {
+			return null;
+		}
+		return new com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionInspector();
+	}
 }

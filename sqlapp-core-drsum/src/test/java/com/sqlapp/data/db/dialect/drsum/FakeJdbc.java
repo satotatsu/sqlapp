@@ -78,8 +78,7 @@ final class FakeJdbc {
 	static ResultSet rows(final List<Map<String, Object>> values) throws Exception {
 		final CachedRowSet rs = RowSetProvider.newFactory().createCachedRowSet();
 		final RowSetMetaDataImpl md = new RowSetMetaDataImpl();
-		final List<String> names = new ArrayList<>(
-				values.isEmpty() ? List.of("EMPTY") : values.get(0).keySet());
+		final List<String> names = new ArrayList<>(values.isEmpty() ? List.of("EMPTY") : values.get(0).keySet());
 		md.setColumnCount(names.size());
 		for (int i = 0; i < names.size(); i++) {
 			md.setColumnName(i + 1, names.get(i));

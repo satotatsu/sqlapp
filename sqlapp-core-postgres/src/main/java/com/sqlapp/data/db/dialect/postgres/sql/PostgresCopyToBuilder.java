@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Objects;
 
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.postgres.DialectHolder;
+import com.sqlapp.data.db.dialect.postgres.Postgres180;
+import com.sqlapp.data.db.dialect.postgres.Postgres190;
 import com.sqlapp.util.CommonUtils;
 
 /**
@@ -23,6 +24,9 @@ public class PostgresCopyToBuilder {
 	private final List<String> columns = new ArrayList<>();
 	private final List<String> options = new ArrayList<>();
 	private boolean materializedView;
+	private boolean partitionedTable;
+	private String format;
+	private Boolean forceArray;
 
 	public PostgresCopyToBuilder(Dialect dialect, String relationName) {
 		this(dialect, null, relationName);
@@ -44,6 +48,21 @@ public class PostgresCopyToBuilder {
 		return this;
 	}
 
+	/**
+	 * PostgreSQL 19 supports exporting a partitioned table and its partitions
+	 * directly.
+	 */
+	public PostgresCopyToBuilder partitionedTable(boolean value) {
+		partitionedTable = value;
+		return this;
+	}
+
+	/** PostgreSQL 19 JSON output as one array instead of one object per line. */
+	public PostgresCopyToBuilder forceArray(boolean value) {
+		forceArray = value;
+		return this;
+	}
+
 	public PostgresCopyToBuilder column(String name) {
 		require(name, "column");
 		columns.add(name);
@@ -52,6 +71,10 @@ public class PostgresCopyToBuilder {
 
 	public PostgresCopyToBuilder format(String value) {
 		require(value, "format");
+		if (!List.of("text", "csv", "binary", "json").contains(value.toLowerCase(java.util.Locale.ROOT)))
+			throw new IllegalArgumentException("COPY TO format must be text, csv, binary or json.");
+		format = value;
+		options.removeIf(option -> option.startsWith("FORMAT "));
 		return option("FORMAT", value);
 	}
 
@@ -85,7 +108,16 @@ public class PostgresCopyToBuilder {
 	}
 
 	public String build() {
-		if (materializedView && dialect.compareTo(DialectHolder.postgreSQL180) < 0) {
+		if ((partitionedTable || "json".equalsIgnoreCase(format) || forceArray != null)
+				&& !(dialect instanceof Postgres190))
+			throw new IllegalArgumentException(
+					"COPY TO partitioned tables, JSON and FORCE_ARRAY require PostgreSQL 19 or later.");
+		if (forceArray != null && !"json".equalsIgnoreCase(format))
+			throw new IllegalArgumentException("COPY FORCE_ARRAY requires FORMAT json.");
+		if ("json".equalsIgnoreCase(format) && options.stream().anyMatch(option -> option.startsWith("HEADER ")
+				|| option.startsWith("DELIMITER ") || option.startsWith("NULL ") || option.startsWith("FORCE_QUOTE ")))
+			throw new IllegalArgumentException("COPY FORMAT json cannot use HEADER, DELIMITER, NULL or FORCE_QUOTE.");
+		if (materializedView && !(dialect instanceof Postgres180)) {
 			throw new IllegalArgumentException("COPY TO from a materialized view requires PostgreSQL 18 or later.");
 		}
 		StringBuilder builder = new StringBuilder("COPY ");
@@ -104,8 +136,11 @@ public class PostgresCopyToBuilder {
 			builder.append(")");
 		}
 		builder.append(" TO STDOUT");
-		if (!options.isEmpty()) {
-			builder.append(" WITH (").append(String.join(", ", options)).append(")");
+		List<String> allOptions = new ArrayList<>(options);
+		if (forceArray != null)
+			allOptions.add("FORCE_ARRAY " + forceArray);
+		if (!allOptions.isEmpty()) {
+			builder.append(" WITH (").append(String.join(", ", allOptions)).append(")");
 		}
 		return builder.toString();
 	}

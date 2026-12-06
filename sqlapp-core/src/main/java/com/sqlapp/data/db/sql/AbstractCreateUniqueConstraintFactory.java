@@ -41,6 +41,7 @@ public abstract class AbstractCreateUniqueConstraintFactory<S extends AbstractSq
 
 	@Override
 	public List<SqlOperation> createSql(final UniqueConstraint obj) {
+		validateConstraintEnforcement(obj);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(obj, builder);
@@ -51,6 +52,7 @@ public abstract class AbstractCreateUniqueConstraintFactory<S extends AbstractSq
 
 	@Override
 	public void addCreateObject(final UniqueConstraint obj, final S builder) {
+		validateConstraintEnforcement(obj);
 		builder.alter().table().name(obj.getTable(), this.getOptions().isDecorateSchemaName());
 		builder.add();
 		addObjectDetail(obj, obj.getParent()!=null?obj.getParent().getTable():null, builder);
@@ -65,6 +67,7 @@ public abstract class AbstractCreateUniqueConstraintFactory<S extends AbstractSq
 	 */
 	@Override
 	public void addObjectDetail(final UniqueConstraint obj, final Table table, final S builder) {
+		validateConstraintEnforcement(obj);
 		builder.constraint().space();
 		if (table!=null){
 			builder.name(obj, false);

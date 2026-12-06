@@ -18,6 +18,17 @@ final class TransferConnections {
 	}
 
 	/**
+	 * An explicitly nontransactional insert provider on a nontransactional
+	 * database.
+	 */
+	static boolean nonTransactionalCopy(final Connection connection) throws SQLException {
+		return !connection.getMetaData().supportsTransactions() && !com.sqlapp.jdbc.bulk.BulkInsertResolver
+				.resolve(DialectResolver.getInstance().getDialect(connection),
+						com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO)
+				.supportsCallerTransactionAtomicity();
+	}
+
+	/**
 	 * Requests read-only mode for a phase that only reads.
 	 * <p>
 	 * JDBC defines read-only mode as a hint to the driver. Some drivers fix it when

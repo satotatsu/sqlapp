@@ -49,11 +49,67 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 		statement.unwrap(JdbcStatement.class).setLocalInfileInputStream(input);
 	}
 
+	/**
+	 * Connections on which LOAD DATA LOCAL INFILE was refused. AUTO inserts on them
+	 * use JDBC batches without trying again.
+	 */
+	private static final java.util.List<java.lang.ref.WeakReference<Connection>> LOCAL_INFILE_DISABLED = new java.util.ArrayList<>();
+
+	/** Compares by identity: connections and their proxies need not hash. */
+	private static boolean localInfileDisabled(final Connection connection) {
+		synchronized (LOCAL_INFILE_DISABLED) {
+			LOCAL_INFILE_DISABLED.removeIf(reference -> reference.get() == null);
+			return LOCAL_INFILE_DISABLED.stream().anyMatch(reference -> reference.get() == connection);
+		}
+	}
+
+	private static void disableLocalInfile(final Connection connection) {
+		synchronized (LOCAL_INFILE_DISABLED) {
+			if (!localInfileDisabled(connection))
+				LOCAL_INFILE_DISABLED.add(new java.lang.ref.WeakReference<>(connection));
+		}
+	}
+
+	/**
+	 * Whether the server or the driver refused LOAD DATA LOCAL INFILE: MySQL 3948,
+	 * MariaDB 4166 and 1148.
+	 *
+	 * @param failure the failure of the statement
+	 */
+	static boolean isLocalInfileDisabled(final Throwable failure) {
+		for (Throwable current = failure; current != null; current = current.getCause())
+			if (current instanceof SQLException sql
+					&& (sql.getErrorCode() == 3948 || sql.getErrorCode() == 4166 || sql.getErrorCode() == 1148))
+				return true;
+		return false;
+	}
+
+	private static boolean auto(final BulkOption options) {
+		return options == null || options.getInsertMethod() == com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO;
+	}
+
+	/**
+	 * Inserts with LOAD DATA LOCAL INFILE. With insertMethod AUTO, a server or
+	 * connection that has local files disabled (local_infile is OFF by default
+	 * since MySQL 8.0) is served by JDBC batches instead; NATIVE reports it.
+	 */
 	@Override
 	public long execute(final Connection connection, final Table table, final BulkOption options) throws SQLException {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(table, "table");
 		validateOptions(options);
+		if (auto(options) && localInfileDisabled(connection))
+			return new com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, options);
+		try {
+			return load(connection, table, options);
+		} catch (final LocalInfileRefused refused) {
+			// Refused before any row was read; nothing was inserted.
+			disableLocalInfile(connection);
+			return new com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor(dialect).execute(connection, table, options);
+		}
+	}
+
+	private long load(final Connection connection, final Table table, final BulkOption options) throws SQLException {
 		final boolean own = options != null && options.isUseTransaction() && connection.getAutoCommit();
 		if (options != null && options.isUseTransaction())
 			verifyEngine(connection, table);
@@ -203,7 +259,26 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 				failure.addSuppressed(e);
 			for (Throwable suppressed : e.getSuppressed())
 				failure.addSuppressed(suppressed);
-			throw failure;
+			if (auto(options) && input.getRowCount() == 0 && isLocalInfileDisabled(e) && !state.startsWith("COMMIT")
+					&& !state.startsWith("ROLLBACK_FAILED"))
+				throw new LocalInfileRefused(failure);
+			if (!isLocalInfileDisabled(e))
+				throw failure;
+			final SQLException disabled = new SQLException(failure.getMessage()
+					+ " LOAD DATA LOCAL INFILE is disabled: enable local_infile on the server and allowLoadLocalInfile=true (MySQL Connector/J) or allowLocalInfile=true (MariaDB Connector/J) on the connection, or use insertMethod AUTO or JDBC_BATCH.",
+					failure.getSQLState(), failure.getErrorCode(), failure.getCause());
+			for (Throwable suppressed : failure.getSuppressed())
+				disabled.addSuppressed(suppressed);
+			throw disabled;
+		}
+	}
+
+	/** LOAD DATA LOCAL INFILE refused before any row: safe to insert otherwise. */
+	private static final class LocalInfileRefused extends SQLException {
+		private static final long serialVersionUID = 1L;
+
+		LocalInfileRefused(final SQLException failure) {
+			super(failure.getMessage(), failure.getSQLState(), failure.getErrorCode(), failure);
 		}
 	}
 
@@ -220,11 +295,31 @@ public class MySqlBulkInsertExecutor implements BulkInsertExecutor {
 		}
 	}
 
+	/**
+	 * Rejects options LOAD DATA cannot honor. {@code keepNulls} is accepted: NULL
+	 * values are sent as {@code \N}, which LOAD DATA stores as NULL rather than the
+	 * column DEFAULT.
+	 */
 	private void validateOptions(final BulkOption options) {
-		if (options != null && (options.getBatchSize() != null || options.getBulkCopyTimeout() != null
-				|| options.isAllowEncryptedValueModifications() || options.isCheckConstraints()
-				|| options.isFireTriggers() || options.isKeepNulls() || options.isTableLock())) {
-			throw new IllegalArgumentException("MySQL LOAD DATA does not support the requested bulk options");
+		if (options == null) {
+			return;
+		}
+		final java.util.List<String> unsupported = new java.util.ArrayList<>();
+		if (options.getBatchSize() != null)
+			unsupported.add("batchSize");
+		if (options.getBulkCopyTimeout() != null)
+			unsupported.add("bulkCopyTimeout");
+		if (options.isAllowEncryptedValueModifications())
+			unsupported.add("allowEncryptedValueModifications");
+		if (options.isCheckConstraints())
+			unsupported.add("checkConstraints");
+		if (options.isFireTriggers())
+			unsupported.add("fireTriggers");
+		if (options.isTableLock())
+			unsupported.add("tableLock");
+		if (!unsupported.isEmpty()) {
+			throw new IllegalArgumentException(
+					"MySQL LOAD DATA does not support the requested bulk options: " + String.join(", ", unsupported));
 		}
 	}
 

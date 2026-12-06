@@ -35,8 +35,7 @@ class BulkMigrationJobExecutorTest {
 	void rejectsChunkDependentDuplicateSelectionWhenUpdatesAreDisabled() {
 		for (final var strategy : List.of(BulkUpsertDuplicateKeyStrategy.KEEP_LAST,
 				BulkUpsertDuplicateKeyStrategy.CUSTOM)) {
-			final var builder = BulkUpsertOption.builder().updateWhenMatched(false)
-					.duplicateKeyStrategy(strategy);
+			final var builder = BulkUpsertOption.builder().updateWhenMatched(false).duplicateKeyStrategy(strategy);
 			if (strategy == BulkUpsertDuplicateKeyStrategy.CUSTOM) {
 				builder.duplicateRowSelector((retained, candidate) -> candidate)
 						.duplicateRowSelectorFingerprint("last-v1");
@@ -45,9 +44,9 @@ class BulkMigrationJobExecutorTest {
 			assertThrows(IllegalArgumentException.class, () -> ChunkedBulkMigrationOption.builder()
 					.migrationId("duplicates").bulkUpsertOption(upsert).build());
 		}
-		ChunkedBulkMigrationOption.builder().migrationId("first")
-				.bulkUpsertOption(BulkUpsertOption.builder().updateWhenMatched(false)
-						.duplicateKeyStrategy(BulkUpsertDuplicateKeyStrategy.KEEP_FIRST).build()).build();
+		ChunkedBulkMigrationOption.builder().migrationId("first").bulkUpsertOption(BulkUpsertOption.builder()
+				.updateWhenMatched(false).duplicateKeyStrategy(BulkUpsertDuplicateKeyStrategy.KEEP_FIRST).build())
+				.build();
 	}
 
 	@Test

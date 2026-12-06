@@ -24,20 +24,19 @@ class BulkMigrationPreflightRegressionTest extends AbstractDbTest {
 	void mappedOverloadsRejectCallerTransactionsBeforeAccessingMetadata() {
 		final Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, arguments) -> {
-					if (method.getName().equals("getAutoCommit")) return false;
+					if (method.getName().equals("getAutoCommit"))
+						return false;
 					throw new AssertionError("Unexpected JDBC call before rejection: " + method.getName());
 				});
 		final var options = ChunkedBulkMigrationOption.builder().migrationId("preflight").build();
-		assertThrows(IllegalStateException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(
-				connection, (BulkMigrationKeysetSource) null, (Table) null, options, ChunkedBulkMigrationListener.NO_OP));
-		assertThrows(IllegalStateException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(
-				connection, (BulkMigrationKeysetSource) null, (Table) null, Map.of(), options,
-				ChunkedBulkMigrationListener.NO_OP));
+		assertThrows(IllegalStateException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(connection,
+				(BulkMigrationKeysetSource) null, (Table) null, options, ChunkedBulkMigrationListener.NO_OP));
+		assertThrows(IllegalStateException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(connection,
+				(BulkMigrationKeysetSource) null, (Table) null, Map.of(), options, ChunkedBulkMigrationListener.NO_OP));
 		final var file = ChunkedBulkMigrationOption.builder().migrationId("file")
 				.checkpointMode(BulkMigrationCheckpointMode.FILE).build();
-		assertThrows(IllegalArgumentException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(
-				connection, (BulkMigrationKeysetSource) null, (Table) null, Map.of(), file,
-				ChunkedBulkMigrationListener.NO_OP));
+		assertThrows(IllegalArgumentException.class, () -> ChunkedBulkMigrationExecutor.executeWithListener(connection,
+				(BulkMigrationKeysetSource) null, (Table) null, Map.of(), file, ChunkedBulkMigrationListener.NO_OP));
 	}
 
 	@Test
@@ -48,9 +47,9 @@ class BulkMigrationPreflightRegressionTest extends AbstractDbTest {
 			final Table source = table("PREFLIGHT_SOURCE");
 			final Table target = table("PREFLIGHT_TARGET");
 			final var task = BulkMigrationJobTask.builder().taskId("copy").sourceTable(source).targetTable(target)
-					.fullScan(true).requireEmptyTarget(true)
-					.options(ChunkedBulkMigrationOption.builder().migrationId("copy").mode(BulkMigrationMode.INSERT)
-							.resume(false).build()).build();
+					.fullScan(true).requireEmptyTarget(true).options(ChunkedBulkMigrationOption.builder()
+							.migrationId("copy").mode(BulkMigrationMode.INSERT).resume(false).build())
+					.build();
 			assertThrows(SQLException.class, () -> BulkMigrationJobExecutor.execute(connection, List.of(task)));
 			assertThrows(SQLException.class, () -> BulkMigrationJobExecutor.executePlan(connection,
 					BulkMigrationJobPlanner.plan(List.of(task))));
@@ -116,7 +115,8 @@ class BulkMigrationPreflightRegressionTest extends AbstractDbTest {
 			final var task = BulkMigrationJobTask.builder().taskId("copy").sourceTable(source)
 					.targetTable(table("EMPTY_TARGET")).fullScan(true).requireEmptyTarget(true)
 					.options(ChunkedBulkMigrationOption.builder().migrationId("empty-copy")
-							.mode(BulkMigrationMode.INSERT).resume(false).build()).build();
+							.mode(BulkMigrationMode.INSERT).resume(false).build())
+					.build();
 			BulkMigrationJobExecutor.execute(connection, List.of(task));
 			try (var statement = connection.createStatement();
 					var rows = statement.executeQuery("SELECT TXT FROM EMPTY_TARGET")) {

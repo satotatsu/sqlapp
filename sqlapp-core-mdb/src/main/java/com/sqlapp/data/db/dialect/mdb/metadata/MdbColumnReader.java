@@ -51,7 +51,7 @@ public class MdbColumnReader extends JdbcColumnReader {
 			if (database == null) {
 				return;
 			}
-			final io.github.spannm.jackcess.Table table = database.getTable(column.getTableName());
+			final io.github.spannm.jackcess.Table table = MdbMetadataSupport.table(database, column.getTableName());
 			final var source = table == null ? null : table.getColumn(column.getName());
 			if (source != null) {
 				// UCanAccess reports its HSQLDB mirror type; preserve the physical Access type.

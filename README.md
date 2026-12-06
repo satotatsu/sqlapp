@@ -213,7 +213,7 @@ file, or another secret provider; do not commit them to the build script.
 Continue with the [Gradle plugin getting-started guide](docs/gradle-plugin/getting-started.md)
 to generate HTML documentation and SQL from the saved XML. A complete runnable
 configuration is available in
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example).
+[`sqlapp-gradle-example`](examples/gradle/README.md).
 
 ## Java library dependency
 
@@ -301,7 +301,7 @@ Gradle baselines, dialect version boundaries, and real-engine test evidence.
 - [Building and testing](docs/development/build-and-test.md): contributor setup and validation.
 
 The companion
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+[`sqlapp-gradle-example`](examples/gradle/README.md)
 contains runnable configurations for schema export, schema comparison, SQL
 generation, migrations, HTML documentation, dictionaries, logical foreign
 keys, data import/export, format conversion, and test-data generation.

@@ -44,8 +44,8 @@ class FixedByteLengthValidationTest {
 		final Path file = directory.resolve("empty-padding");
 		Files.writeString(file, "original");
 		final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table(),
-						s -> {}, f -> f.setPadding("")));
+				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table(), s -> {
+				}, f -> f.setPadding("")));
 		assertTrue(failure.getMessage().contains("value"));
 		assertEquals("original", Files.readString(file));
 	}
@@ -57,12 +57,16 @@ class FixedByteLengthValidationTest {
 		final Path file = directory.resolve("decimal");
 		Files.writeString(file, "original");
 		assertThrows(IllegalArgumentException.class,
-				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table, s -> {}));
+				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table, s -> {
+				}));
 		assertThrows(IllegalArgumentException.class,
-				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table, s -> {}, f -> {}));
+				() -> new FixedByteLengthWriter(file.toFile(), StandardCharsets.UTF_8, table, s -> {
+				}, f -> {
+				}));
 		assertEquals("original", Files.readString(file));
 		try (FixedByteLengthParser parser = new FixedByteLengthParser(new ByteArrayInputStream(new byte[0]),
-				StandardCharsets.UTF_8, table, s -> {})) {
+				StandardCharsets.UTF_8, table, s -> {
+				})) {
 			assertThrows(IllegalArgumentException.class, () -> parser.readAllRecord((row, index) -> fail()));
 		}
 	}
@@ -72,12 +76,13 @@ class FixedByteLengthValidationTest {
 		final Table table = table();
 		final var row = table.newRow();
 		final ByteArrayOutputStream output = new ByteArrayOutputStream();
-		try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table,
-				s -> {}, f -> f.setPaddingType(PaddingType.NO_PADDING))) {
+		try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {
+		}, f -> f.setPaddingType(PaddingType.NO_PADDING))) {
 			row.put("value", "abc");
 			writer.writeRow(row);
 			row.put("value", "x");
-			final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> writer.writeRow(row));
+			final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+					() -> writer.writeRow(row));
 			assertTrue(failure.getMessage().contains("value"));
 			row.put("value", "あ");
 			writer.writeRow(row);
@@ -91,10 +96,15 @@ class FixedByteLengthValidationTest {
 			final Table table = table();
 			final var row = table.newRow();
 			final ByteArrayOutputStream output = new ByteArrayOutputStream();
-			try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table,
-					s -> {}, f -> { f.setLength(4); f.setPaddingType(type); f.setPadding("あ"); })) {
+			try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {
+			}, f -> {
+				f.setLength(4);
+				f.setPaddingType(type);
+				f.setPadding("あ");
+			})) {
 				row.put("value", "ab");
-				final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> writer.writeRow(row));
+				final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+						() -> writer.writeRow(row));
 				assertTrue(failure.getMessage().contains("value"));
 				row.put("value", "b");
 				writer.writeRow(row);
@@ -111,8 +121,10 @@ class FixedByteLengthValidationTest {
 		final Table table = table();
 		final var row = table.newRow();
 		final ByteArrayOutputStream output = new ByteArrayOutputStream();
-		try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {})) {
-			final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> writer.writeRow(row));
+		try (FixedByteLengthWriter writer = new FixedByteLengthWriter(output, StandardCharsets.UTF_8, table, s -> {
+		})) {
+			final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+					() -> writer.writeRow(row));
 			assertTrue(failure.getMessage().contains("value"));
 			assertTrue(failure.getMessage().contains("NULL"));
 			row.put("value", "abc");

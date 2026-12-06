@@ -275,8 +275,18 @@ final class PostgresSchemaObjectDiff {
 			PostgresSchemaObject object) {
 		String a = old.clause("FOR", "WITH"), b = next.clause("FOR", "WITH");
 		if (!a.equals(b)) {
-			if (a.equalsIgnoreCase("ALL TABLES") || b.equalsIgnoreCase("ALL TABLES"))
+			boolean allBefore = new PostgresObjectSql(a).find("ALL TABLES") >= 0
+					|| new PostgresObjectSql(a).find("ALL SEQUENCES") >= 0;
+			boolean allAfter = new PostgresObjectSql(b).find("ALL TABLES") >= 0
+					|| new PostgresObjectSql(b).find("ALL SEQUENCES") >= 0;
+			if ((allBefore || allAfter)
+					&& dialect.compareTo(com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL190) < 0)
 				fail(object, "FOR ALL TABLES cannot be switched by ALTER PUBLICATION");
+			if (allBefore && !allAfter)
+				fail(object,
+						"ALL TABLES/SEQUENCES requires an explicit migration to individual tables or an empty publication");
+			if (allAfter && !allBefore && !a.isEmpty())
+				fail(object, "switching individual tables to ALL TABLES/SEQUENCES requires an explicit migration");
 			if (!b.isEmpty())
 				sql.add(alter + " SET " + b);
 			else if (!a.isEmpty()) {
@@ -301,8 +311,12 @@ final class PostgresSchemaObjectDiff {
 
 	private void subscription(List<String> sql, String alter, PostgresObjectSql old, PostgresObjectSql next,
 			PostgresSchemaObject object) {
-		if (!old.clause("CONNECTION", "PUBLICATION").equals(next.clause("CONNECTION", "PUBLICATION"))) {
-			sql.add(resolve(object, alter + " CONNECTION " + next.clause("CONNECTION", "PUBLICATION")));
+		String a = subscriptionConnection(old), b = subscriptionConnection(next);
+		if (!a.equals(b)) {
+			if (b.startsWith("SERVER ")
+					&& dialect.compareTo(com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL190) < 0)
+				fail(object, "subscription SERVER requires PostgreSQL 19 or later");
+			sql.add(resolve(object, alter + " " + b));
 		}
 		String publications = next.clause("PUBLICATION", "WITH");
 		if (!old.clause("PUBLICATION", "WITH").equals(publications))
@@ -319,7 +333,11 @@ final class PostgresSchemaObjectDiff {
 						&& dialect.compareTo(com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL180) < 0) {
 					fail(object, "ALTER two_phase requires PostgreSQL 18 or later");
 				}
-				if (List.of("two_phase", "failover", "slot_name").contains(entry.getKey())
+				if (List.of("retain_dead_tuples", "max_retention_duration", "wal_receiver_timeout")
+						.contains(entry.getKey())
+						&& dialect.compareTo(com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL190) < 0)
+					fail(object, entry.getKey() + " requires PostgreSQL 19 or later");
+				if (List.of("two_phase", "failover", "slot_name", "retain_dead_tuples").contains(entry.getKey())
 						&& !List.of("false", "f").contains(object.attributes().getOrDefault("enabled", "false"))) {
 					fail(object, "disable the subscription before changing " + entry.getKey());
 				}
@@ -330,6 +348,12 @@ final class PostgresSchemaObjectDiff {
 				fail(object, "subscription option " + key + " requires an explicit target value");
 		if (!changes.isEmpty())
 			sql.add(alter + " SET (" + String.join(", ", changes) + ")");
+	}
+
+	private String subscriptionConnection(PostgresObjectSql sql) {
+		if (sql.find("SERVER") >= 0)
+			return "SERVER " + sql.clause("SERVER", "PUBLICATION");
+		return "CONNECTION " + sql.clause("CONNECTION", "PUBLICATION");
 	}
 
 	private void foreignTable(List<String> sql, String alter, PostgresObjectSql old, PostgresObjectSql next,

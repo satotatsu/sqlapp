@@ -91,7 +91,8 @@ class JdbcUtilitiesTest {
 
 	private Node node() {
 		return new Node() {
-			@Override public boolean eval(Object context, SqlParameterCollection parameters) {
+			@Override
+			public boolean eval(Object context, SqlParameterCollection parameters) {
 				parameters.addSql("select");
 				BindParameter parameter = new BindParameter();
 				parameter.setDataType(DataType.VARCHAR);
@@ -128,26 +129,37 @@ class JdbcUtilitiesTest {
 		final ResultSet result = proxy(ResultSet.class, (object, method, args) -> switch (method.getName()) {
 		case "next" -> !empty;
 		case "getObject" -> {
-			if (readFailure != null) { throw readFailure; }
+			if (readFailure != null) {
+				throw readFailure;
+			}
 			yield value;
 		}
-		case "close" -> { closed.add("result.close"); yield null; }
+		case "close" -> {
+			closed.add("result.close");
+			yield null;
+		}
 		default -> throw new UnsupportedOperationException(method.getName());
 		});
 		final CallableStatement statement = proxy(CallableStatement.class, (object, method, args) -> {
 			if (method.getName().startsWith("set")) {
-				if (bindFailure != null) { throw bindFailure; }
+				if (bindFailure != null) {
+					throw bindFailure;
+				}
 				bindings.put((Integer) args[0], args[1]);
 				return null;
 			}
 			return switch (method.getName()) {
 			case "executeQuery" -> {
-				if (queryFailure != null) { throw queryFailure; }
+				if (queryFailure != null) {
+					throw queryFailure;
+				}
 				yield result;
 			}
 			case "close" -> {
 				closed.add("statement.close");
-				if (closeFailure != null) { throw closeFailure; }
+				if (closeFailure != null) {
+					throw closeFailure;
+				}
 				yield null;
 			}
 			default -> throw new UnsupportedOperationException(method.getName());

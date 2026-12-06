@@ -76,15 +76,8 @@ public class QueryGeneratorConfig {
 
 	@JsonIgnore
 	public String getConditionKey() {
-		StringBuilder builder = new StringBuilder();
-		builder.append(selectSql.trim().hashCode());
-		builder.append(":");
-		builder.append(limit);
-		builder.append(":");
-		builder.append(offset);
-		builder.append(":");
-		builder.append(this.getClass().hashCode());
-		return builder.toString();
+		// Numbers first and the text itself last, so keys cannot collide.
+		return limit + ":" + offset + ":" + selectSql.trim();
 	}
 
 	/**
@@ -94,9 +87,26 @@ public class QueryGeneratorConfig {
 	 * @throws SQLException
 	 */
 	public void loadData(final Connection conn) throws SQLException {
+		loadData(conn, 10000);
+	}
+
+	/**
+	 * Loads lookup rows.
+	 *
+	 * @param conn      connection
+	 * @param fetchSize JDBC fetch size
+	 */
+	public void loadData(final Connection conn, final int fetchSize) throws SQLException {
 		this.values = CommonUtils.list();
 		try (final Statement stmt = conn.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
-			stmt.setFetchSize(10000);
+			if (fetchSize > 0) {
+				stmt.setFetchSize(fetchSize);
+			}
+			// Let the driver stop after offset + limit rows without rewriting selectSql.
+			final long maxRows = (long) offset + limit;
+			if (limit < Integer.MAX_VALUE && maxRows <= Integer.MAX_VALUE) {
+				stmt.setMaxRows((int) maxRows);
+			}
 			try (final ResultSet rs = stmt.executeQuery(selectSql)) {
 				final Map<Integer, String> indexNamelMap = CommonUtils.map();
 				final ResultSetMetaData resultSetMetaData = rs.getMetaData();
@@ -113,7 +123,8 @@ public class QueryGeneratorConfig {
 					} else {
 						cnt++;
 					}
-					final Map<String, Object> map = CommonUtils.map();
+					// Case-insensitive once at load time instead of copying for every row.
+					final Map<String, Object> map = CommonUtils.caseInsensitiveMap();
 					for (int i = 0; i < colCount; i++) {
 						final String name = indexNamelMap.get(i);
 						final Object value = rs.getObject(i + 1);
@@ -126,7 +137,9 @@ public class QueryGeneratorConfig {
 				}
 			}
 			valueSelectionFunction = selectionStrategy.createValueSelectionFunction(this.values,
-					selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+					// Weights are evaluated like other expressions, with _baseTime available.
+					selectionStrategyWeightExpression,
+					(expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 					this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 		}
 	}
@@ -139,7 +152,8 @@ public class QueryGeneratorConfig {
 	public void copyData(QueryGeneratorConfig original) throws SQLException {
 		this.values = original.values;
 		valueSelectionFunction = selectionStrategy.createValueSelectionFunction(original.values,
-				selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+				// Weights are evaluated like other expressions, with _baseTime available.
+				selectionStrategyWeightExpression, (expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 				this.tableGeneratorConfig.createSelectionRandom("QueryGeneratorConfig:" + generationGroup));
 	}
 
@@ -152,6 +166,10 @@ public class QueryGeneratorConfig {
 	public Map<String, Object> getValueMap(int i) {
 		final Map<String, Object> map = valueSelectionFunction.get(i);
 		if (map == null) {
+			return map;
+		}
+		if (CommonUtils.isEmpty(columnMappingExpression)) {
+			// Loaded values are already case-insensitive and are only read.
 			return map;
 		}
 		return CommonUtils.caseInsensitiveMap(convertValue(map));

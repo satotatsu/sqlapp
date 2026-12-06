@@ -3,6 +3,7 @@ package com.sqlapp.data.db.dialect.mdb;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -101,12 +102,41 @@ public final class MdbMigrationAssessmentSourceProvider implements MigrationAsse
 					"Use a stable source copy. Profile NULL/empty strings, encoded lengths, numeric/date ranges, duplicate keys and orphans; reconcile rows, values and totals after loading.");
 		} else {
 			findings.addAll(scan.findings());
+			findings.addAll(unresolvedTableFindings(file, snapshot.schema()));
 			manual(findings, "access.data-scan-coverage",
 					"Local scalar values were profiled; this is not a full integrity or migration verification.",
 					"Review integrityChecks for completed and omitted key checks. Inspect nullable uniqueness, excluded columns and linked sources separately. Validate target encoding, precision, collation and post-load reconciliation.");
 		}
 		return new MigrationAssessmentSource(List.of(snapshot.schema()), new MigrationAssessment(findings, inventory),
 				scanData, snapshot.relationshipsCollected(), scan == null ? null : scan.profile());
+	}
+
+	/**
+	 * Reports local tables that UCanAccess does not load into its SQL mirror. A
+	 * JDBC (UCanAccess) migration cannot read them; since UCanAccess 5.3.0 the
+	 * connection opens anyway instead of failing.
+	 */
+	static List<Finding> unresolvedTableFindings(final Path file, final com.sqlapp.data.schemas.Schema schema) {
+		final var findings = new ArrayList<Finding>();
+		final List<String> unresolved;
+		try {
+			unresolved = MdbUnresolvedTables.probe(file);
+		} catch (final SQLException | RuntimeException e) {
+			findings.add(new Finding("access.ucanaccess-open-failed", Severity.BLOCKER, Evidence.DATABASE,
+					new ObjectId(null, "", "databaseFile", file.getFileName().toString()),
+					"UCanAccess could not open the file: " + e.getMessage(),
+					"Resolve the cause before a JDBC (UCanAccess) migration, or read the data with the Jackcess-based loader.",
+					null));
+			return findings;
+		}
+		for (final String name : unresolved) {
+			findings.add(new Finding("access.ucanaccess-unresolved-table", Severity.BLOCKER, Evidence.DATABASE,
+					new ObjectId(schema.getCatalogName(), schema.getName(), "table", name),
+					"UCanAccess skipped the table: it could not create it or read its data, so SQL through UCanAccess cannot reach it.",
+					"Check the UCanAccess loading warning for the cause, repair the table (e.g. Compact and Repair) or read it with the Jackcess-based loader; reconcile its rows separately.",
+					null));
+		}
+		return findings;
 	}
 
 	static List<Inventory> savedQueryInventory(final List<MdbAssessmentSnapshot.SavedQuery> queries) {

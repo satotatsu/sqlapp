@@ -65,10 +65,21 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 	@Optional
 	public abstract Property<String> getFileType();
 
+	/**
+	 * What to do when a configuration file already exists: OVERWRITE (default),
+	 * SKIP, BACKUP or FAIL.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getOverwriteMode();
+
 	@Override
 	protected void beforeRun(GenerateDataConfigCommand command) {
 		if (getFileType().isPresent()) {
 			command.setFileType(ConfigFileType.parse(getFileType().get()));
+		}
+		if (getOverwriteMode().isPresent()) {
+			command.setOverwriteMode(getOverwriteMode().get());
 		}
 	}
 

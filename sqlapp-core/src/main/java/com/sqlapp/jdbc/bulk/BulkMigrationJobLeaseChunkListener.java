@@ -41,6 +41,16 @@ public final class BulkMigrationJobLeaseChunkListener
 		}
 	}
 
+	@Override
+	public void beforeCheckpointCommit(final String migrationId,
+			final java.sql.Connection transaction) throws SQLException {
+		if (heartbeat != null) {
+			heartbeat.fenceWithin(transaction);
+		} else if (!handle.fenceWithin(transaction)) {
+			handle.renew();
+		}
+	}
+
 	private void renew() {
 		if (heartbeat != null) {
 			heartbeat.check();

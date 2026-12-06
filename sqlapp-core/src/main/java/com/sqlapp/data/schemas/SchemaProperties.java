@@ -870,6 +870,16 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
+	RELATED_TABLE_CATALOG_NAME() {
+		@Override public Class<?> getPropertyClass() { return RelatedTableCatalogNameProperty.class; }
+		@Override public Class<?> getGetterPropertyClass() { return RelatedTableCatalogNameGetter.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof RelatedTableCatalogNameProperty; }
+		@Override public boolean isGetterInstanceof(Object obj) { return obj instanceof RelatedTableCatalogNameGetter; }
+		@Override protected boolean setValueInternal(Object obj, Object value) { return false; }
+		@Override public String getValue(Object obj) {
+			return isGetterInstanceof(obj) ? ((RelatedTableCatalogNameGetter) obj).getRelatedTableCatalogName() : null;
+		}
+	},
 	RELATED_TABLE_SCHEMA_NAME() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -1143,6 +1153,102 @@ public enum SchemaProperties implements ISchemaProperty {
 				return ((TableTypeProperty<?>) obj).getTableType();
 			}
 			return null;
+		}
+	},
+	CLUSTERING_MODE() {
+		@Override public Class<?> getPropertyClass() { return ClusteringModeProperty.class; }
+		@Override public Class<?> getValueClass() { return ClusteringMode.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof ClusteringModeProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			((ClusteringModeProperty<?>) obj).setClusteringMode(value == null ? null : value instanceof ClusteringMode typed ? typed : ClusteringMode.valueOf(value.toString())); return true;
+		}
+		@Override public ClusteringMode getValue(Object obj) { return obj instanceof ClusteringModeProperty<?> property ? property.getClusteringMode() : null; }
+	},
+	CLUSTERING_METHOD() {
+		@Override public Class<?> getPropertyClass() { return ClusteringMethodProperty.class; }
+		@Override public Class<?> getValueClass() { return ClusteringMethod.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof ClusteringMethodProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			((ClusteringMethodProperty<?>) obj).setClusteringMethod(value == null ? null : value instanceof ClusteringMethod typed ? typed : ClusteringMethod.valueOf(value.toString())); return true;
+		}
+		@Override public ClusteringMethod getValue(Object obj) { return obj instanceof ClusteringMethodProperty<?> property ? property.getClusteringMethod() : null; }
+	},
+	DISTRIBUTION_TYPE() {
+		@Override public Class<?> getPropertyClass() { return DistributionTypeProperty.class; }
+		@Override public Class<?> getValueClass() { return DistributionType.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof DistributionTypeProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			((DistributionTypeProperty<?>) obj).setDistributionType(value == null ? null : value instanceof DistributionType typed ? typed : DistributionType.valueOf(value.toString())); return true;
+		}
+		@Override public DistributionType getValue(Object obj) { return obj instanceof DistributionTypeProperty<?> property ? property.getDistributionType() : null; }
+	},
+	BUCKET_COUNT() {
+		@Override public Class<?> getPropertyClass() { return BucketCountProperty.class; }
+		@Override public Class<?> getValueClass() { return Integer.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof BucketCountProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			((BucketCountProperty<?>) obj).setBucketCount(value == null ? null : Integer.valueOf(value.toString())); return true;
+		}
+		@Override public Integer getValue(Object obj) { return obj instanceof BucketCountProperty<?> property ? property.getBucketCount() : null; }
+	},
+	STORAGE_MANAGEMENT() {
+		@Override
+		public Class<?> getPropertyClass() { return StorageManagementProperty.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof StorageManagementProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			((StorageManagementProperty<?>) obj).setStorageManagement(toString(value));
+			return true;
+		}
+		@Override
+		public String getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((StorageManagementProperty<?>) obj).getStorageManagement() : null;
+		}
+	},
+	TABLE_FORMAT() {
+		@Override
+		public Class<?> getPropertyClass() { return TableFormatProperty.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof TableFormatProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			((TableFormatProperty<?>) obj).setTableFormat(toString(value));
+			return true;
+		}
+		@Override
+		public String getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((TableFormatProperty<?>) obj).getTableFormat() : null;
+		}
+	},
+	FILE_FORMAT() {
+		@Override
+		public Class<?> getPropertyClass() { return FileFormatProperty.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof FileFormatProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			((FileFormatProperty<?>) obj).setFileFormat(toString(value));
+			return true;
+		}
+		@Override
+		public String getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((FileFormatProperty<?>) obj).getFileFormat() : null;
+		}
+	},
+	STORAGE_LOCATION() {
+		@Override
+		public Class<?> getPropertyClass() { return StorageLocationProperty.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof StorageLocationProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			((StorageLocationProperty<?>) obj).setStorageLocation(toString(value));
+			return true;
+		}
+		@Override
+		public String getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((StorageLocationProperty<?>) obj).getStorageLocation() : null;
 		}
 	},
 	TABLE_DATA_STORE_TYPE() {
@@ -2478,6 +2584,24 @@ public enum SchemaProperties implements ISchemaProperty {
 			return null;
 		}
 	},
+	TYPE_STRUCTURE() {
+		@Override
+		public Class<?> getPropertyClass() { return TypeStructureProperty.class; }
+		@Override
+		public Class<?> getValueClass() { return TypeStructure.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof TypeStructureProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			((TypeStructureProperty<?>) obj).setTypeStructure(value == null ? null
+					: value instanceof TypeStructure type ? type : TypeStructure.parse(value.toString()));
+			return true;
+		}
+		@Override
+		public TypeStructure getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((TypeStructureProperty<?>) obj).getTypeStructure() : null;
+		}
+	},
 	VECTOR_DIMENSION() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -3684,6 +3808,27 @@ public enum SchemaProperties implements ISchemaProperty {
 				return ((OnUpdateProperty<?>) obj).getOnUpdate();
 			}
 			return null;
+		}
+	},
+	ENFORCED() {
+		@Override
+		public Class<?> getPropertyClass() { return EnforcedProperty.class; }
+		@Override
+		public Class<?> getValueClass() { return Boolean.class; }
+		@Override
+		public boolean isInstanceof(final Object obj) { return obj instanceof EnforcedProperty; }
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			if (value != null && !(value instanceof Boolean)
+					&& !"true".equalsIgnoreCase(value.toString()) && !"false".equalsIgnoreCase(value.toString())
+					&& !"t".equalsIgnoreCase(value.toString()) && !"f".equalsIgnoreCase(value.toString()))
+				throw new IllegalArgumentException("enforced must be true or false: " + value);
+			((EnforcedProperty<?>) obj).setEnforced(value == null ? null : ("true".equalsIgnoreCase(value.toString()) || "t".equalsIgnoreCase(value.toString())));
+			return true;
+		}
+		@Override
+		public Boolean getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((EnforcedProperty<?>) obj).getEnforced() : null;
 		}
 	},
 	DEFERRABILITY() {

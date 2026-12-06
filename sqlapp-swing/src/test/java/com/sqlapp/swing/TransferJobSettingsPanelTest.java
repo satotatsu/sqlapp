@@ -363,6 +363,64 @@ class TransferJobSettingsPanelTest {
 	}
 
 	@Test
+	void editsIncrementalCursorsAndForeignKeys() throws Exception {
+		var file = Files.writeString(directory.resolve("incremental.yaml"), """
+				formatVersion: 1
+				source: from
+				target: to
+				tables: [ORDERS, CODES]
+				schemaMode: CREATE_MISSING
+				targetPreparation: INCREMENTAL
+				createForeignKeys: false
+				incremental:
+				  ORDERS: {cursor: UPDATED_AT, lookback: PT10M}
+				""");
+		var saved = new AtomicReference<TransferJobConfigurationIO.Snapshot>();
+		var panel = load(file, saved);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.incremental.isSelected());
+			assertFalse(panel.createForeignKeys.isSelected());
+			assertEquals(2, panel.cursors.getRowCount());
+			assertEquals("UPDATED_AT", panel.cursors.getValueAt(0, 1));
+			assertEquals("", panel.cursors.getValueAt(1, 1));
+			assertFalse(panel.verify.isEnabled());
+			// A lookback that is neither a duration nor a number is not saved.
+			panel.cursors.setValueAt("ten minutes", 0, 2);
+			panel.save.doClick(0);
+			assertTrue(panel.status.getText().contains("lookbacks"), panel.status.getText());
+		});
+		assertNull(saved.get());
+		var done = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.cursors.setValueAt("PT1H", 0, 2);
+			panel.cursors.setValueAt("ID", 1, 1);
+			onIdle(panel, done);
+			panel.save.doClick(0);
+		});
+		assertTrue(done.await(5, TimeUnit.SECONDS));
+		var job = io.read(file).configuration();
+		assertEquals(TransferJobConfiguration.TargetPreparation.INCREMENTAL, job.targetPreparation());
+		assertEquals(new TransferJobConfiguration.Incremental("UPDATED_AT", "PT1H"), job.incrementalFor("ORDERS"));
+		assertEquals(new TransferJobConfiguration.Incremental("ID", null), job.incrementalFor("CODES"));
+		assertFalse(job.effectiveCreateForeignKeys());
+
+		// Switching to staged replacement drops the cursors; foreign keys come back.
+		var replaced = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.stagedReplace.doClick(0);
+			assertFalse(panel.incremental.isSelected());
+			panel.createForeignKeys.setSelected(true);
+			onIdle(panel, replaced);
+			panel.save.doClick(0);
+		});
+		assertTrue(replaced.await(5, TimeUnit.SECONDS));
+		job = io.read(file).configuration();
+		assertEquals(TransferJobConfiguration.TargetPreparation.STAGED_REPLACE, job.targetPreparation());
+		assertNull(job.incremental());
+		assertNull(job.createForeignKeys());
+	}
+
+	@Test
 	void invalidChunkInputCannotWriteOrPublishSettings() throws Exception {
 		final var file = job();
 		final String original = Files.readString(file);

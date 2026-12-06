@@ -2187,6 +2187,67 @@ execution, retry, resume, rollback or target cleanup. Inspect the retained
 uncertainty and target state before correcting settings and reviewing again.
 Existing job YAML, result formats, public APIs and Gradle properties are unchanged.
 
+## Review converted column defaults
+
+When a review converts column DEFAULT expressions for another product, a
+**Column defaults** tab lists each converted column with its source and target
+DEFAULT, outcome, differences (time basis, evaluation point, precision), copy
+impact and findings. **Open** rows were omitted from the target SQL and remain to
+be corrected or accepted before cutover; **Review** rows were translated with
+differences or set by an override; **OK** rows were converted without known
+differences. The tab title shows the open count, and the **Status** filter narrows
+the list without changing the plan. Summary adds the open and converted counts,
+and Warnings classifies `[SCHEMA_DEFAULT_UNRESOLVED]` as **Target / Column
+defaults** and `[SCHEMA_DEFAULT_CONVERTED]` as **Target / Converted defaults**.
+To act on a finding, map the expression or function under
+`defaultConversion.expressions` or `defaultConversion.functions` (applies to every
+matching column), or set `replace` or `remove: true` under
+`defaultConversion.columns`, in the job YAML and review again. Mapped defaults
+appear as **Review** with the outcome `Mapped by job setting`. Import results show
+the coded warnings only, because the structured report belongs to the review.
+
+After a direct transfer review, the tab can also save a decision for the selected
+column to the job's `defaultConversion.columns`:
+
+- **Use candidate** saves the **Withheld candidate**, the translation that was
+  found but not applied because a difference is unresolved under `strict` or
+  `defaultConversion.differences`, as `replace`.
+- **Replace…** asks for target DEFAULT SQL, starting from the candidate, the
+  target DEFAULT or the source DEFAULT, and saves it as `replace`.
+- **Remove DEFAULT** saves `remove: true`.
+
+A decision replaces an earlier one for the same column; other settings in the job
+are kept. The SQL is used as written and not verified. Saving clears the review,
+so review again to apply the decision. File imports keep the tab read-only;
+change the original job and export a new package instead.
+
+When column DEFAULTs use sequences, a read-only **Sequences** tab lists each of
+them: **Plan** (Create, Use existing, or Use existing (differs)), increment, the
+source's next value and the columns that use it. **Differences** lists where an
+existing target sequence's increment, limit or CYCLE differs from the source; alter
+or drop such a sequence before cutover. The title counts the differing sequences
+and the sequences to create. After a direct
+transfer or file import, **After copy** shows how each was synchronized (raised
+past the copied keys, already past them, not found, or not synchronized because
+the target cannot raise it) with the resulting **Next value**. Summary notes how
+many sequences are created and used. Warnings classifies
+`[SCHEMA_SEQUENCE_EXISTING]` as **Target / Sequences** and `[SCHEMA_INDEX_TYPE]`
+(index types or NULLS FIRST/LAST the target cannot state) as
+**Target / Index types**.
+
+CHECK constraints converted for another product appear in Warnings as
+**Target / Converted checks** (`[SCHEMA_CHECK_CONVERTED]`, with the difference
+such as text collation) and **Target / Check constraints**
+(`[SCHEMA_CHECK_UNRESOLVED]`, a condition that is not created on the target and
+must be created by hand before cutover). Filtered indexes that the target cannot
+write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`)
+appear as **Target / Filtered indexes**. Computed columns appear as
+**Target / Converted computed columns** (`[SCHEMA_COMPUTED_CONVERTED]`) and
+**Target / Computed columns** (`[SCHEMA_COMPUTED_UNRESOLVED]`, created as a
+regular column that keeps the copied values), and decimal columns without a
+declared precision as **Target / Decimal precision**
+(`[SCHEMA_NUMERIC_PRECISION]`).
+
 ## Filter warnings and retain package context after import
 
 Warnings now has **Category** and **Task** filters in addition to the literal

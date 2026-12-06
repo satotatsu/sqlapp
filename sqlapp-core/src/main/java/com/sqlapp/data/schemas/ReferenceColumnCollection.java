@@ -145,6 +145,17 @@ public final class ReferenceColumnCollection extends
 	 * @see com.sqlapp.dataset.AbstractNamedObjectList#equals(java.lang.Object)
 	 */
 	@Override
+	protected boolean equalsElements(final AbstractNamedObjectCollection<ReferenceColumn> other, final EqualsHandler handler) {
+		if (!(getParent() instanceof OrderedReferenceColumns) && !(other.getParent() instanceof OrderedReferenceColumns))
+			return super.equalsElements(other, handler);
+		if (size() != other.size()) return super.equalsElements(other, handler);
+		for (int i = 0; i < size(); i++) {
+			if (!equalsElement(get(i), other.get(i), handler)) return false;
+		}
+		return true;
+	}
+
+	@Override
 	public boolean equals(final Object obj, final EqualsHandler equalsHandler) {
 		if (!(obj instanceof ReferenceColumnCollection)) {
 			return false;

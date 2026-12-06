@@ -19,10 +19,9 @@
 
 package com.sqlapp.data.db.command.generator.config;
 
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-
-import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -30,6 +29,7 @@ import com.sqlapp.data.db.command.generator.config.strategy.AbstractValueSelecti
 import com.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.util.CommonUtils;
+import com.sqlapp.util.iterator.IteratorCloseUtils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -73,15 +73,8 @@ public class FileGeneratorConfig {
 
 	@JsonIgnore
 	public String getConditionKey() {
-		StringBuilder builder = new StringBuilder();
-		builder.append(dataSourceExpression.trim().hashCode());
-		builder.append(":");
-		builder.append(limit);
-		builder.append(":");
-		builder.append(offset);
-		builder.append(":");
-		builder.append(this.getClass().hashCode());
-		return builder.toString();
+		// Numbers first and the text itself last, so keys cannot collide.
+		return limit + ":" + offset + ":" + dataSourceExpression.trim();
 	}
 
 	/**
@@ -92,32 +85,40 @@ public class FileGeneratorConfig {
 		this.values = CommonUtils.list();
 		long i = 0;
 		final Object objTmp = tableGeneratorConfig.eval(dataSourceExpression);
-		if (objTmp instanceof Iterable) {
-			@SuppressWarnings("unchecked")
-			final Iterable<Map<String, Object>> itr = (Iterable<Map<String, Object>>) objTmp;
-			for (Map<String, Object> obj : itr) {
+		if (!(objTmp instanceof Iterable)) {
+			throw new IllegalArgumentException(
+					"File lookup " + lookupGroup + ": dataSourceExpression must return Iterable");
+		}
+		@SuppressWarnings("unchecked")
+		final Iterable<Map<String, Object>> itr = (Iterable<Map<String, Object>>) objTmp;
+		final Iterator<Map<String, Object>> iterator = itr.iterator();
+		Throwable failure = null;
+		try {
+			while (values.size() < limit && iterator.hasNext()) {
+				final Map<String, Object> obj = iterator.next();
 				if (i < offset) {
 					i++;
 					continue;
 				}
 				values.add(internKeyMap(obj));
-				if (values.size() == limit) {
-					break;
-				}
 				i++;
 			}
-		} else {
-			throw new IllegalArgumentException(
-					"File lookup " + lookupGroup + ": dataSourceExpression must return Iterable");
+		} catch (RuntimeException | Error e) {
+			failure = e;
+			throw e;
+		} finally {
+			// Close file-backed iterators even when limit stops reading early.
+			IteratorCloseUtils.close(failure, iterator);
 		}
 		valueSelectionFunction = selectionStrategy.createValueSelectionFunction(this.values,
-				selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+				// Weights are evaluated like other expressions, with _baseTime available.
+				selectionStrategyWeightExpression, (expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 				this.tableGeneratorConfig.createSelectionRandom("FileGeneratorConfig:" + lookupGroup));
 	}
 
 	private Map<String, Object> internKeyMap(Map<String, Object> map) {
-		Map<String, Object> result = CommonUtils.linkedMapInternKey(map);
-		return result;
+		// Case-insensitive once at load time instead of copying for every row.
+		return CommonUtils.caseInsensitiveMap(map);
 	}
 
 	/**
@@ -128,7 +129,8 @@ public class FileGeneratorConfig {
 	public void copyData(FileGeneratorConfig original) {
 		this.values = original.values;
 		valueSelectionFunction = selectionStrategy.createValueSelectionFunction(original.values,
-				selectionStrategyWeightExpression, this.tableGeneratorConfig.getEvaluator(),
+				// Weights are evaluated like other expressions, with _baseTime available.
+				selectionStrategyWeightExpression, (expression, row) -> this.tableGeneratorConfig.eval(expression, row),
 				this.tableGeneratorConfig.createSelectionRandom("FileGeneratorConfig:" + lookupGroup));
 	}
 
@@ -143,6 +145,10 @@ public class FileGeneratorConfig {
 		if (map == null) {
 			return map;
 		}
+		if (CommonUtils.isEmpty(columnMappingExpression)) {
+			// Loaded values are already case-insensitive and are only read.
+			return map;
+		}
 		return CommonUtils.caseInsensitiveMap(convertValue(map));
 	}
 
@@ -151,16 +157,6 @@ public class FileGeneratorConfig {
 			return obj;
 		}
 		return tableGeneratorConfig.eval(columnMappingExpression, obj);
-	}
-
-	@Override
-	public int hashCode() {
-		HashCodeBuilder builder = new HashCodeBuilder();
-		builder.append(this.getLookupGroup());
-		builder.append(this.getClass());
-		builder.append(this.getLimit());
-		builder.append(this.getOffset());
-		return builder.toHashCode();
 	}
 
 }

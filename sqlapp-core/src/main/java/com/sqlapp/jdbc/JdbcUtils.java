@@ -61,4 +61,14 @@ public class JdbcUtils {
 		return null;
 	}
 
+
+	/**
+	 * Whether the driver has catalogs but no schemas, as MySQL and MariaDB
+	 * drivers report databases. sqlapp models those databases as schemas, so
+	 * metadata lookups pass the schema name as the catalog and read
+	 * {@code TABLE_CAT} where other drivers report {@code TABLE_SCHEM}.
+	 */
+	public static boolean catalogsAreSchemas(final java.sql.DatabaseMetaData metadata) throws java.sql.SQLException {
+		return !metadata.supportsSchemasInTableDefinitions() && metadata.supportsCatalogsInTableDefinitions();
+	}
 }

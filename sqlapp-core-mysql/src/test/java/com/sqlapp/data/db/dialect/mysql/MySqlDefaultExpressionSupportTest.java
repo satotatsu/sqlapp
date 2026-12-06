@@ -55,8 +55,9 @@ class MySqlDefaultExpressionSupportTest {
 
 	@Test
 	void currentTimestampUsesTheColumnPrecision() {
-		final List<String> sql = support.temporalCandidates(new Column("c").setDataType(DataType.TIMESTAMP).setLength(3L))
-				.stream().map(TemporalCandidate::sql).toList();
+		final List<String> sql = support
+				.temporalCandidates(new Column("c").setDataType(DataType.TIMESTAMP).setLength(3L)).stream()
+				.map(TemporalCandidate::sql).toList();
 		assertEquals(List.of("CURRENT_TIMESTAMP(3)", "(UTC_TIMESTAMP(3))", "(SYSDATE(3))"), sql);
 		assertEquals("CURRENT_TIMESTAMP",
 				support.temporalCandidates(new Column("c").setDataType(DataType.DATETIME)).getFirst().sql());
@@ -75,8 +76,9 @@ class MySqlDefaultExpressionSupportTest {
 	@Test
 	void olderVersionsOnlyOfferCurrentTimestamp() {
 		final var old = DialectResolver.getInstance().getDialect("mysql", 5, 7, 0).getDefaultExpressionSupport();
-		assertEquals(List.of("CURRENT_TIMESTAMP"), old.temporalCandidates(new Column("c").setDataType(DataType.DATETIME))
-				.stream().map(TemporalCandidate::sql).toList());
+		assertEquals(List.of("CURRENT_TIMESTAMP"),
+				old.temporalCandidates(new Column("c").setDataType(DataType.DATETIME)).stream()
+						.map(TemporalCandidate::sql).toList());
 		assertTrue(old.temporalCandidates(new Column("c").setDataType(DataType.DATE)).isEmpty());
 	}
 

@@ -24,6 +24,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		getTestOnly().convention(false);
 		getDataTestsEnabled().convention(true);
 		getFullRefresh().convention(false);
+		getStrictReferences().convention(false);
 	}
 
 	public void call(final Action<ExecuteMigrationModelsTask> action) {
@@ -64,6 +65,13 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	@Input
 	public abstract Property<Boolean> getFullRefresh();
 
+	/**
+	 * Fail before building when model SQL reads a model or source table by name
+	 * without a reference. The YAML key {@code strictReferences} also enables it.
+	 */
+	@Input
+	public abstract Property<Boolean> getStrictReferences();
+
 	@Override
 	protected void beforeRun(final ExecuteMigrationModelsCommand command) {
 		command.setConfigurationFile(getConfigurationFile().get().getAsFile());
@@ -75,6 +83,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		command.setTestOnly(getTestOnly().get());
 		command.setDataTestsEnabled(getDataTestsEnabled().get());
 		command.setFullRefresh(getFullRefresh().get());
+		command.setStrictReferences(getStrictReferences().get());
 	}
 
 	@Override

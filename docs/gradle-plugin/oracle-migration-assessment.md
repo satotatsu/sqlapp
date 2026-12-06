@@ -134,9 +134,8 @@ rules live in `sqlapp-core-oracle`; XML/file handling and reporting live in
 dependency and makes no changes to existing Schema serialization. A test-only
 Oracle runtime dependency exercises provider discovery in the Gradle plugin.
 
-The separate `sqlapp-gradle-example` repository is outside this change. The
-minimal task configuration above is the proposed addition to its Oracle
-workflow; no files in that repository were changed.
+Use the minimal task configuration above when adding an Oracle workflow to
+[the Gradle example](../../examples/gradle/README.md).
 
 ## Oracle 10g source validation runbook
 

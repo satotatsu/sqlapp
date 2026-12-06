@@ -214,12 +214,18 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 			return dialect;
 		}
 		final DbCommonObject<?> dbCommonObject = this.getParent();
+		final Dialect inherited;
 		if (dbCommonObject instanceof AbstractBaseDbObject) {
-			return ((AbstractBaseDbObject<?>) dbCommonObject).getDialect();
+			inherited = ((AbstractBaseDbObject<?>) dbCommonObject).getDialect();
 		} else if (dbCommonObject instanceof AbstractDbObjectCollection) {
-			return getDialect((AbstractDbObjectCollection<?>) dbCommonObject);
+			inherited = getDialect((AbstractDbObjectCollection<?>) dbCommonObject);
+		} else {
+			inherited = null;
 		}
-		return dialect;
+		// A detached cloned collection has no owning dialect yet. Its elements
+		// already carry their original effective dialect; retain it until a new
+		// owner supplies one, so validation cannot corrupt native type expressions.
+		return inherited == null ? dialect : inherited;
 	}
 
 	protected Dialect getDialect(final AbstractBaseDbObject<?> abstractDbObject) {

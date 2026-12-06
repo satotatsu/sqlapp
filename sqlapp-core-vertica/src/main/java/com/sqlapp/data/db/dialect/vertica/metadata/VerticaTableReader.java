@@ -93,6 +93,9 @@ public class VerticaTableReader extends TableReader {
 		setSpecifics(rs, "RECOVER_PRIORITY", obj);
 		setSpecifics(rs, "IMMUTABLE_ROWS_SINCE_EPOCH", obj);
 		setSpecifics(rs, "PARTITION_EXPRESSION", obj);
+		String partitionExpression = obj.getSpecifics().get("PARTITION_EXPRESSION");
+		if (partitionExpression != null && !partitionExpression.isBlank())
+			obj.setPartitioning(new com.sqlapp.data.schemas.Partitioning().setExpression(partitionExpression));
 		setSpecifics(rs, "TABLE_DEFINITION", obj);
 		return obj;
 	}

@@ -94,8 +94,8 @@ public class FirebirdForeignKeyConstraintReader extends ForeignKeyConstraintRead
 					String indexComment = getString(rs, "INDEX_DESCRIPTION");
 					if (indexComment != null)
 						c.getSpecifics().put("firebird.indexComment", indexComment);
-					c.setUpdateRule(CascadeRule.parse(trim(getString(rs, "UPDATE_RULE"))));
-					c.setDeleteRule(CascadeRule.parse(trim(getString(rs, "DELETE_RULE"))));
+					c.setUpdateRule(rule(getString(rs, "UPDATE_RULE")));
+					c.setDeleteRule(rule(getString(rs, "DELETE_RULE")));
 					c.setDeferrability(
 							Deferrability.getDeferrability(!"NO".equalsIgnoreCase(trim(getString(rs, "DEFERRABLE"))),
 									!"NO".equalsIgnoreCase(trim(getString(rs, "INITIALLY_DEFERRED")))));
@@ -119,5 +119,14 @@ public class FirebirdForeignKeyConstraintReader extends ForeignKeyConstraintRead
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
 		return getSqlNodeCache().getString("foreignKeyConstraints.sql");
+	}
+
+	/**
+	 * Firebird has no RESTRICT action: the catalog stores {@code RESTRICT} for the
+	 * default NO ACTION.
+	 */
+	static CascadeRule rule(String value) {
+		CascadeRule rule = CascadeRule.parse(trim(value));
+		return rule == CascadeRule.Restrict ? CascadeRule.None : rule;
 	}
 }

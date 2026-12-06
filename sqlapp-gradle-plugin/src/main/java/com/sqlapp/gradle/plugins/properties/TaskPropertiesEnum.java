@@ -54,7 +54,7 @@ import com.sqlapp.data.db.command.properties.OutputDirectoryProperty;
 import com.sqlapp.data.db.command.properties.OutputFileTypeProperty;
 import com.sqlapp.data.db.command.properties.OutputFormatTypeProperty;
 import com.sqlapp.data.db.command.properties.PlaceholderProperty;
-import com.sqlapp.data.db.command.properties.QueryCommitIntervalProperty;
+import com.sqlapp.data.db.command.properties.BatchesPerCommitProperty;
 import com.sqlapp.data.db.command.properties.RecursiveProperty;
 import com.sqlapp.data.db.command.properties.RemoveOriginalFileProperty;
 import com.sqlapp.data.db.command.properties.DialectOptionsProperty;
@@ -748,10 +748,10 @@ public enum TaskPropertiesEnum {
 			}
 		}
 	},
-	QUERY_COMMIT_INTERVAL() {
+	BATCHES_PER_COMMIT() {
 		@Override
 		public boolean isInstanceof(Object obj) {
-			return obj instanceof QueryCommitIntervalTaskProperty;
+			return obj instanceof BatchesPerCommitTaskProperty;
 		}
 
 		@Override
@@ -759,13 +759,13 @@ public enum TaskPropertiesEnum {
 			if (!isInstanceof(taskProps)) {
 				return;
 			}
-			if (!(obj instanceof QueryCommitIntervalProperty)) {
+			if (!(obj instanceof BatchesPerCommitProperty)) {
 				return;
 			}
-			final QueryCommitIntervalTaskProperty extension = cast(taskProps);
-			final QueryCommitIntervalProperty prop = cast(obj);
-			if (extension.getQueryCommitInterval().isPresent()) {
-				prop.setQueryCommitInterval(extension.getQueryCommitInterval().get());
+			final BatchesPerCommitTaskProperty extension = cast(taskProps);
+			final BatchesPerCommitProperty prop = cast(obj);
+			if (extension.getBatchesPerCommit().isPresent()) {
+				prop.setBatchesPerCommit(extension.getBatchesPerCommit().get());
 			}
 		}
 	},

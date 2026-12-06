@@ -48,6 +48,16 @@ public abstract class AbstractCachedEvaluator implements CachedEvaluator {
 
 	protected abstract Evaluator createEvalExecutor(String expression);
 
+	/**
+	 * Compiles the expression without evaluating it, so that syntax errors are
+	 * reported before any data is processed.
+	 *
+	 * @param expression expression
+	 */
+	public void compile(String expression) {
+		createEvalExecutor(expression);
+	}
+
 	@Override
 	public <T> T eval(String expression, ParametersContext context) {
 		final String key = getCacheKey(expression, context);

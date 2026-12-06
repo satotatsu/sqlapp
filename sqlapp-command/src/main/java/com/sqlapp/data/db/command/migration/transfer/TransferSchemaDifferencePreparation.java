@@ -27,16 +27,35 @@ final class TransferSchemaDifferencePreparation {
 	static TransferSchemaPreparation.Plan plan(Connection connection, List<TransferSchemaPreparation.Selection> tasks,
 			Map<String, Table> desired, SqlFactoryRegistry registry, String jobFingerprint,
 			List<String> inheritedWarnings, TransferJobConfiguration.CompatibilityPolicy policy) throws Exception {
+		return plan(connection, tasks, desired, registry, jobFingerprint, inheritedWarnings, policy, false);
+	}
+
+	/**
+	 * @param crossProduct {@code true} when the source is another product: its
+	 *                     vendor details that the target cannot express are not
+	 *                     differences
+	 */
+	static TransferSchemaPreparation.Plan plan(Connection connection, List<TransferSchemaPreparation.Selection> tasks,
+			Map<String, Table> desired, SqlFactoryRegistry registry, String jobFingerprint,
+			List<String> inheritedWarnings, TransferJobConfiguration.CompatibilityPolicy policy, boolean crossProduct)
+			throws Exception {
 		final var first = tasks.getFirst().getEffectiveTargetTable();
 		// One bulk Schema metadata capture, never one query per selected table.
 		final var actual = TransferJobPreparationService.readSchema(connection, registry.getDialect(),
 				first.getSchemaName());
-		return compare(actual, tasks, desired, registry, jobFingerprint, inheritedWarnings, policy);
+		return compare(actual, tasks, desired, registry, jobFingerprint, inheritedWarnings, policy, crossProduct);
 	}
 
 	static TransferSchemaPreparation.Plan compare(Schema actual, List<TransferSchemaPreparation.Selection> tasks,
 			Map<String, Table> desired, SqlFactoryRegistry registry, String jobFingerprint,
 			List<String> inheritedWarnings, TransferJobConfiguration.CompatibilityPolicy policy) throws Exception {
+		return compare(actual, tasks, desired, registry, jobFingerprint, inheritedWarnings, policy, false);
+	}
+
+	static TransferSchemaPreparation.Plan compare(Schema actual, List<TransferSchemaPreparation.Selection> tasks,
+			Map<String, Table> desired, SqlFactoryRegistry registry, String jobFingerprint,
+			List<String> inheritedWarnings, TransferJobConfiguration.CompatibilityPolicy policy, boolean crossProduct)
+			throws Exception {
 		final var first = tasks.getFirst().getEffectiveTargetTable();
 		final var before = new Schema(first.getSchemaName()).setProductName(actual.getProductName());
 		final var after = new Schema(first.getSchemaName()).setProductName(actual.getProductName());
@@ -49,8 +68,14 @@ final class TransferSchemaDifferencePreparation {
 					.orElse(null);
 			final var target = desired.get(task.getEffectiveSourceTable().getName()).clone();
 			target.setDialect(registry.getDialect());
+			if (crossProduct)
+				TransferSchemaPreparation.dropForeignIndexTypes(target, registry.getDialect(), policy, warnings);
 			after.getTables().add(target);
 			if (old != null) {
+				if (crossProduct) {
+					keepTargetDetails(old, target);
+					TransferCheckConversions.keepEquivalentChecks(old, target, registry.getDialect());
+				}
 				TransferDefaultConversions.keepEquivalentDefaults(old, target, registry.getDialect());
 				final var captured = old.clone();
 				captured.setDialect(registry.getDialect());
@@ -200,6 +225,73 @@ final class TransferSchemaDifferencePreparation {
 							.isChanged())
 				impact(warnings, policy,
 						"Table " + original.getName() + ": removal or replacement of index " + index.getName() + ".");
+	}
+
+	/**
+	 * Cross-product only: keeps the existing target's vendor details where the
+	 * source has nothing the target can express. Vendor options (specifics), object
+	 * ids and table spaces of another product mean nothing here, a dropped index
+	 * type is the target default, and NOT DEFERRABLE or the natural NULLS order of
+	 * a key column is what a target without these attributes already does.
+	 */
+	static void keepTargetDetails(Table old, Table target) {
+		replaceSpecifics(old.getSpecifics(), target.getSpecifics());
+		// Internal object ids and storage names belong to each database.
+		target.setId(old.getId());
+		target.setTableSpaceName(old.getTableSpaceName());
+		for (var column : target.getColumns()) {
+			final var existing = old.getColumns().get(column.getName());
+			if (existing != null)
+				replaceSpecifics(existing.getSpecifics(), column.getSpecifics());
+		}
+		for (var constraint : target.getConstraints()) {
+			final var existing = old.getConstraints().get(constraint.getName());
+			if (existing == null || existing.getClass() != constraint.getClass())
+				continue;
+			replaceSpecifics(existing.getSpecifics(), constraint.getSpecifics());
+			// NOT DEFERRABLE is the default: one product reports it, the other does not.
+			if (existing.getDeferrability() == null && constraint.getDeferrability() == Deferrability.NotDeferrable)
+				constraint.setDeferrability((Deferrability) null);
+			else if (existing.getDeferrability() == Deferrability.NotDeferrable
+					&& constraint.getDeferrability() == null)
+				constraint.setDeferrability(Deferrability.NotDeferrable);
+			if (constraint instanceof UniqueConstraint unique && existing instanceof UniqueConstraint before) {
+				if (unique.getIndexType() == null)
+					unique.setIndexType(before.getIndexType());
+				keepNullsOrder(before.getColumns(), unique.getColumns());
+			}
+		}
+		for (var index : target.getIndexes()) {
+			final var existing = old.getIndexes().get(index.getName());
+			if (existing == null)
+				continue;
+			replaceSpecifics(existing.getSpecifics(), index.getSpecifics());
+			if (index.getIndexType() == null)
+				index.setIndexType(existing.getIndexType());
+			keepNullsOrder(existing.getColumns(), index.getColumns());
+		}
+	}
+
+	private static void replaceSpecifics(DbInfo old, DbInfo target) {
+		target.clear();
+		target.putAll(old);
+	}
+
+	/**
+	 * The natural NULLS order (ASC NULLS LAST, DESC NULLS FIRST) is a default:
+	 * PostgreSQL reports it, other products do not. Whichever side reports it, the
+	 * planned column takes the existing one.
+	 */
+	private static void keepNullsOrder(ReferenceColumnCollection old, ReferenceColumnCollection target) {
+		for (var column : target) {
+			final var existing = old.get(column.getName());
+			if (existing == null || existing.getNullsOrder() == column.getNullsOrder())
+				continue;
+			final var natural = column.getOrder() == Order.Desc ? NullsOrder.NullsFirst : NullsOrder.NullsLast;
+			final var reported = existing.getNullsOrder() != null ? existing.getNullsOrder() : column.getNullsOrder();
+			if (reported == natural && (existing.getNullsOrder() == null || column.getNullsOrder() == null))
+				column.setNullsOrder(existing.getNullsOrder());
+		}
 	}
 
 	private static void impact(List<String> warnings, TransferJobConfiguration.CompatibilityPolicy policy,

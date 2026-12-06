@@ -407,7 +407,7 @@ public final class TransferFileImportService {
 			// Raise generators only after a verified copy; a failure here reports
 			// FINALIZATION.
 			final var counters = TransferGeneratedKeySynchronization.synchronize(loaded.configuration(), copied,
-					binding(loaded, connections));
+					review.schemaPreparation().sequences(), binding(loaded, connections));
 			final var outcome = new Outcome(review.manifestFingerprint(), review.planFingerprint(),
 					TransferJobExecutionService.Phase.COMPLETE, result, verificationRequested, verified, progress, null,
 					directory.resolve("import-result.json"),
@@ -477,7 +477,8 @@ public final class TransferFileImportService {
 		var stageCopy = BulkMigrationJobPlanner.plan(stageTasks, original.getLifecycle());
 		var stageSchema = TransferSchemaPreparation.plan(target, schema, stageCopy,
 				TransferJobConfiguration.SchemaMode.CREATE_MISSING, loaded.configuration().compatibilityPolicy(),
-				projection, null, false, true, loaded.configuration().defaultConversion());
+				projection, null, false, true, loaded.configuration().defaultConversion(),
+				loaded.configuration().effectiveCreateForeignKeys(), loaded.configuration().targetConversion());
 		if (stageSchema.tables().stream()
 				.anyMatch(table -> table.action() != TransferSchemaPreparation.TableAction.CREATE))
 			throw new TransferSchemaPreparation.ValidationException(
@@ -524,7 +525,7 @@ public final class TransferFileImportService {
 				stageResult = copyFileRows(stable, stage.copy(), active, progress);
 				execution.phase = TransferJobExecutionService.Phase.VERIFICATION;
 				TransferConnections.requestReadOnly(stable);
-				stable.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+				TransferConnections.useStableReadIsolation(stable);
 				stable.setAutoCommit(false);
 				Throwable primary = null;
 				try {
@@ -566,7 +567,7 @@ public final class TransferFileImportService {
 			// staging-cleanup problem.
 			try {
 				counters = TransferGeneratedKeySynchronization.synchronize(loaded.configuration(), originalPlan,
-						targetSource);
+						review.schemaPreparation().sequences(), targetSource);
 			} catch (Exception failure) {
 				failed = true;
 				counterFailure = true;
@@ -752,6 +753,18 @@ public final class TransferFileImportService {
 			final var target = new Table(mapped.getName()).setCatalogName(connection.getCatalog())
 					.setSchemaName(schema);
 			mapped.getColumns().forEach(column -> target.getColumns().add(column.clone()));
+			// A computed column without a target translation is created as a regular
+			// column; import its packaged values.
+			if (loaded.configuration().schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING)
+				for (String name : TransferCheckConversions.unresolvedComputed(source.getTable(),
+						TransferDefaultConversions.sourceDialect(loaded.schema(),
+								loaded.configuration().defaultConversion()),
+						dialect, loaded.configuration().defaultConversion())) {
+					var written = target.getColumns().get(source.getTable().getColumns().indexOf(
+							source.getTable().getColumns().get(name)));
+					written.setFormula(null);
+					written.setFormulaPersisted(false);
+				}
 			if (mapped.getPrimaryKeyConstraint() != null)
 				target.setPrimaryKey(mapped.getPrimaryKeyConstraint().getName(),
 						mapped.getPrimaryKeyConstraint().getColumns().stream()
@@ -793,7 +806,8 @@ public final class TransferFileImportService {
 		var schema = TransferSchemaPreparation.plan(target, loaded.schema(), plan, loaded.configuration().schemaMode(),
 				loaded.configuration().compatibilityPolicy(), loaded.projection(),
 				loaded.configuration().effectiveGeneratedKeyColumn(), staged(loaded), false,
-				loaded.configuration().defaultConversion());
+				loaded.configuration().defaultConversion(), loaded.configuration().effectiveCreateForeignKeys(),
+				loaded.configuration().targetConversion());
 		var warnings = new ArrayList<>(schema.warnings());
 		// Counter state is independent of table creation and row-copy verification.
 		for (String check : TransferGeneratedKeyChecks.required(plan, TransferJobPreparationService.dialect(target),
@@ -807,10 +821,10 @@ public final class TransferFileImportService {
 						"[FILE_FULL_SCAN_INSERT] Table " + task.getEffectiveSourceTable().getName()
 								+ " uses non-resumable INSERT without portable numeric-key ordering. Duplicates are preserved; verification compares unordered row hashes including multiplicity. Hash-sort chunk positions are not file row positions. MERGE, resume and key-based repair are unavailable.");
 		return warnings.equals(schema.warnings()) ? schema
-				: TransferSchemaPreparation.withDefaults(
+				: TransferSchemaPreparation.withResults(
 						TransferSchemaPreparation.withTables(TransferSchemaPreparation.result(schema.fingerprint(),
 								schema.statements(), warnings, loaded.configuration().schemaMode()), schema.tables()),
-						schema.defaults());
+						schema);
 	}
 
 	private static void writeAudit(Outcome outcome) throws java.io.IOException {

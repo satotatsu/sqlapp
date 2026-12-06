@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 class AbstractStringMapTest {
 	@Test
 	void removalNormalizesKeysRegardlessOfDeclaredType() {
-		for (AbstractStringMap<String> concrete : java.util.List.of(
-				new UpperMap<String>(), new LowerMap<String>(), new LowerUnderScoreISMap<String>())) {
+		for (AbstractStringMap<String> concrete : java.util.List.of(new UpperMap<String>(), new LowerMap<String>(),
+				new LowerUnderScoreISMap<String>())) {
 			Map<String, String> map = concrete;
 			map.put("AbC", "value");
 			assertEquals("value", map.remove("aBc"));

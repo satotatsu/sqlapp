@@ -13,7 +13,6 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelSource;
 import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import com.sqlapp.jdbc.sql.JdbcHandler;
 import com.sqlapp.jdbc.sql.SqlParser;
 
 /**
@@ -106,6 +105,11 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 			throws SQLException {
 		final ParametersContext context = new ParametersContext();
 		context.putAll(parameters);
-		new JdbcHandler(SqlParser.getInstance().parse(dialect, sql)).execute(connection, context);
+		try (var evaluated = SqlParser.getInstance().parse(dialect, sql).eval(context)) {
+			prepareParameters(evaluated);
+			try (var statement = evaluated.createStatement(connection)) {
+				evaluated.setBind(statement); statement.execute();
+			}
+		} catch (java.io.IOException e) { throw new SQLException("Could not close evaluated model parameters", e); }
 	}
 }

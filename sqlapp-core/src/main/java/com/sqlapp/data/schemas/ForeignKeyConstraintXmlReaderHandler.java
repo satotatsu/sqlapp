@@ -54,6 +54,11 @@ class ForeignKeyConstraintXmlReaderHandler extends AbstractNamedObjectXmlReaderH
 							throws XMLStreamException {
 						ForeignKeyConstraint target=(ForeignKeyConstraint)constraint;
 						Table relatedTable = setValue.toTable();
+						if (relatedTable.getCatalogName() != null
+								&& (target.getTable() == null || target.getTable().getCatalogName() == null))
+							throw new XMLStreamException("Cross-catalog foreign-key XML requires owner catalog identity; use Schema/Catalog XML");
+						if (relatedTable.getCatalogName() == null && target.getTable() != null)
+							relatedTable.setCatalogName(target.getTable().getCatalogName());
 						if (relatedTable.getSchemaName() == null && target.getTable() != null) {
 							relatedTable.setSchemaName(target.getTable().getSchemaName());
 						}
@@ -62,6 +67,7 @@ class ForeignKeyConstraintXmlReaderHandler extends AbstractNamedObjectXmlReaderH
 						Column[] relatedColumns = relatedTable.getColumns().toArray();
 						Table localTable = target.getTable();
 						if (localTable != null && java.util.Objects.equals(localTable.getName(), relatedTable.getName())
+								&& java.util.Objects.equals(localTable.getCatalogName(), relatedTable.getCatalogName())
 								&& java.util.Objects.equals(localTable.getSchemaName(), relatedTable.getSchemaName())) {
 							for (int i = 0; i < relatedColumns.length; i++) {
 								Column localColumn = localTable.getColumns().get(relatedColumns[i].getName());

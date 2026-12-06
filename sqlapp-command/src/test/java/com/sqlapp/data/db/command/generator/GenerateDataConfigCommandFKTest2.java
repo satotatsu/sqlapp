@@ -71,7 +71,7 @@ public class GenerateDataConfigCommandFKTest2 extends AbstractGeneratorCommandTe
 		assertEquals(resultSql, queryGeneratorConfig.getSelectSql());
 		String columnMappingExpressionj = """
 				[
-					["PRODUCT_ID":ID]
+					"PRODUCT_ID":ID
 				]""";
 		assertEquals(columnMappingExpressionj, queryGeneratorConfig.getColumnMappingExpression());
 	}

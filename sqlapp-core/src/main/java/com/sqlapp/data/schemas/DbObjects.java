@@ -2139,6 +2139,14 @@ public enum DbObjects {
 			return new Partitioning();
 		}
 	},
+	CLUSTERING(Clustering.class) {
+		@Override public DbObjects[] getDepends() { return array(TABLE, COLUMN); }
+		@Override public Clustering newInstance() { return new Clustering(); }
+	},
+	DISTRIBUTION(Distribution.class) {
+		@Override public DbObjects[] getDepends() { return array(TABLE, COLUMN); }
+		@Override public Distribution newInstance() { return new Distribution(); }
+	},
 	SYSTEM_VERSIONING(SystemVersioning.class) {
 		@Override
 		public DbObjects[] getDepends() {

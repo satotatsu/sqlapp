@@ -53,6 +53,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Logs the differences between two Schema XML files.");
 		registerTask(project, "generateDiffSql", GenerateDiffSqlTask.class, GROUP_SCHEMA,
 				"Generates SQL for the differences between two Schema XML files.");
+		registerTask(project, "planPartitionMaintenance", PlanPartitionMaintenanceTask.class, GROUP_SCHEMA,
+				"Plans partition maintenance from a policy file without changing the database.");
 		registerTask(project, "generateSql", GenerateSqlTask.class, GROUP_SCHEMA, "Generates SQL from Schema XML.");
 		registerTask(project, "generateHtmlDocs", GenerateHtmlDocsTask.class, GROUP_SCHEMA,
 				"Generates HTML documentation and ER diagrams from Schema XML.");

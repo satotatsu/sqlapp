@@ -23,8 +23,8 @@ class JdbcExecutionRegressionTest {
 		List<Object> results = List.of(4L, "rows", 3_000_000_000L, "rows", 2L);
 		AtomicInteger position = new AtomicInteger(-1);
 		AtomicInteger closed = new AtomicInteger();
-		ResultSet rows = (ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { ResultSet.class },
-				(proxy, method, args) -> {
+		ResultSet rows = (ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { ResultSet.class }, (proxy, method, args) -> {
 					if (method.getName().equals("close")) {
 						closed.incrementAndGet();
 						return null;
@@ -52,6 +52,7 @@ class JdbcExecutionRegressionTest {
 			protected void handleResultSet(ExResultSet resultSet) {
 				handled.incrementAndGet();
 			}
+
 			@Override
 			protected void handleGeneratedKeys(PreparedStatement ignored) {
 			}

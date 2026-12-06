@@ -140,6 +140,22 @@ unknown instead of failing the read. MySQL 8.0.3+ reads `AUTO_INCREMENT` with
 `information_schema_stats_expiry` set to 0 for the read, so the cached table
 statistics do not hide recent inserts.
 
+PostgreSQL partition changes that no SQL is generated for (a changed bound or
+parent of a partition, a table that became or stopped being a partition, or a
+changed partition key) stop the SQL generation with an error that lists every
+such change. DETACH and ATTACH are not generated. Bounds are compared by meaning,
+so a bound read in another time zone (`+09` and `+00` for the same instant) is not
+a change. To leave the changes out and generate the rest, set:
+
+```groovy
+tasks.named('generateDiffSql') {
+    equalsHandler { skipPartitionChanges = true }
+}
+```
+
+Each skipped change is then written as a `-- WARNING: not applied, ...` comment
+(`SqlType.COMMENT`) at the start of the generated SQL.
+
 ## Generate CREATE SQL
 
 ```groovy

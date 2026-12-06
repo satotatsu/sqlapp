@@ -44,7 +44,7 @@ class GenerateDataConfigAndInsertCommandTest3 extends AbstractGeneratorCommandTe
 		final int dmlBatchSize = 2;
 		final int iterate = 100;
 		test(command -> {
-			command.setQueryCommitInterval(3);
+			command.setBatchesPerCommit(3);
 			command.setDmlBatchSize(dmlBatchSize);
 			command.setCommitHandler(conn -> {
 				System.out.println("==========COMMIT==========");

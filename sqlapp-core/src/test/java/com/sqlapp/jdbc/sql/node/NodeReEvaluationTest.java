@@ -33,7 +33,8 @@ class NodeReEvaluationTest {
 	@Test
 	void loopArrayBindingsUseEachIterationsValuesAndSize() {
 		Node node = parse("/*for ids:groups*/ id IN /*ids*/(0) /*end*/");
-		Map<String, Object> context = new HashMap<>(Map.of("groups", List.of(List.of(1, 2), List.of(3), List.of(4, 5, 6))));
+		Map<String, Object> context = new HashMap<>(
+				Map.of("groups", List.of(List.of(1, 2), List.of(3), List.of(4, 5, 6))));
 		SqlParameterCollection parameters = node.eval(context);
 		assertEquals(List.of(1, 2, 3, 4, 5, 6), values(parameters));
 		assertEquals(6, parameters.getParameterSize());
@@ -58,8 +59,8 @@ class NodeReEvaluationTest {
 		assertTrue(node.reEval(Map.of("tenant", 2, "ids", List.of(4, 3)), parameters));
 		assertEquals(sql, parameters.getSql());
 		assertEquals(List.of(2, 3, 4), values(parameters));
-		assertEquals(List.of(0, 1, 2), parameters.getBindParameters().stream()
-				.map(holder -> holder.getBindParameter().getOrdinal()).toList());
+		assertEquals(List.of(0, 1, 2),
+				parameters.getBindParameters().stream().map(holder -> holder.getBindParameter().getOrdinal()).toList());
 	}
 
 	@Test

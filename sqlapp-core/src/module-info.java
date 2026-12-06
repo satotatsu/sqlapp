@@ -78,6 +78,7 @@ module com.sqlapp.core {
 	exports com.sqlapp.util.iterator;
 	exports com.sqlapp.util.xml;
 	uses com.sqlapp.jdbc.bulk.BulkInsertProvider;
+	uses com.sqlapp.jdbc.bulk.TablePublicationProvider;
 	uses com.sqlapp.data.schemas.migration.assessment.MigrationAssessmentProvider;
 	uses com.sqlapp.jdbc.bulk.BulkUpsertProvider;
 	uses com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider;

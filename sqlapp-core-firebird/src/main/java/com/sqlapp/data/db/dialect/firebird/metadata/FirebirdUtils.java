@@ -79,6 +79,59 @@ public class FirebirdUtils {
 		return val;
 	}
 
+	/**
+	 * Replaces the domain keyword {@code VALUE} with a column reference. Only the
+	 * whole word is replaced, outside string literals and quoted identifiers, so
+	 * {@code MAX_VALUE}, {@code 'VALUE'} and {@code "VALUE"} are kept. The
+	 * replacement is inserted literally ({@code $} in Firebird names is allowed).
+	 *
+	 * @param condition domain check condition
+	 * @param column    column reference to insert
+	 * @return the condition for the column
+	 */
+	public static String replaceValueKeyword(String condition, String column) {
+		if (condition == null) {
+			return null;
+		}
+		final StringBuilder result = new StringBuilder(condition.length() + column.length());
+		final int length = condition.length();
+		int i = 0;
+		while (i < length) {
+			final char c = condition.charAt(i);
+			if (c == '\'' || c == '"') {
+				int end = i + 1;
+				while (end < length) {
+					if (condition.charAt(end) == c) {
+						if (end + 1 < length && condition.charAt(end + 1) == c) {
+							end += 2;
+							continue;
+						}
+						break;
+					}
+					end++;
+				}
+				end = Math.min(end + 1, length);
+				result.append(condition, i, end);
+				i = end;
+			} else if (isIdentifierPart(c)) {
+				int end = i + 1;
+				while (end < length && isIdentifierPart(condition.charAt(end)))
+					end++;
+				final String word = condition.substring(i, end);
+				result.append("VALUE".equalsIgnoreCase(word) ? column : word);
+				i = end;
+			} else {
+				result.append(c);
+				i++;
+			}
+		}
+		return result.toString();
+	}
+
+	private static boolean isIdentifierPart(char c) {
+		return Character.isLetterOrDigit(c) || c == '_' || c == '$';
+	}
+
 	private static final Pattern CHECK_PATTERN = Pattern.compile("\\s*CHECK\\s*[(](.*)[)]\\s*",
 			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE + Pattern.DOTALL);
 
@@ -270,12 +323,31 @@ public class FirebirdUtils {
 				column.setOctetLength((Long) null);
 				break;
 			default:
+				// Other subtypes (BLR, ACL, user-defined filters, ...) hold bytes; the
+				// subtype is kept so the column is recreated with it.
+				column.setDataTypeName("BLOB SUB_TYPE " + subType);
+				column.setDataType(BLOB);
+				column.setLength((Long) null);
+				column.setOctetLength((Long) null);
+				column.getSpecifics().put(com.sqlapp.data.db.dialect.firebird.util.FirebirdSqlBuilder.BLOB_SUB_TYPE,
+						Integer.toString(subType));
 				break;
 			}
 			break;
-		case 9:// QUAD
-		case 40:// CSTRING
+		case 40:// CSTRING (legacy UDF arguments)
+			column.setDataTypeName("CSTRING");
+			column.setDataType(VARCHAR);
+			column.setLength(length);
+			column.setOctetLength(length);
+			break;
+		case 9:// QUAD: reserved, never creatable
+			column.setDataTypeName("QUAD");
+			column.setDataType(com.sqlapp.data.db.datatype.DataType.OTHER);
+			break;
 		default:
+			// Keep the catalog code visible instead of leaving the type unset.
+			column.setDataTypeName("UNKNOWN FIELD_TYPE " + type);
+			column.setDataType(com.sqlapp.data.db.datatype.DataType.OTHER);
 		}
 		// column.setDataType(Dialect.getClassByJdbc(column.getSqlType()));
 	}

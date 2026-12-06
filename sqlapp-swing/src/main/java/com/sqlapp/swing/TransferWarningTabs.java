@@ -54,7 +54,7 @@ final class TransferWarningTabs {
 		}
 		categorySelector = choices(rows, 0, "All categories");
 		taskSelector = choices(rows, 1, "All tasks");
-		categorySelector.setPrototypeDisplayValue(new Choice(null, "Target / Name mapping", 9999));
+		categorySelector.setPrototypeDisplayValue(new Choice(null, "Target / Converted defaults", 9999));
 		taskSelector.setPrototypeDisplayValue(new Choice(null, "export-table-123456", 9999));
 		var controls = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
 		var categoryLabel = new javax.swing.JLabel("Category");
@@ -154,6 +154,37 @@ final class TransferWarningTabs {
 			if (warning.startsWith(TransferSchemaChangeChecks.DATA_IMPACT)) {
 				category = "Target / Data impact";
 				action = "Review Schema SQL. If execution is blocked and the changes are intended, enable data-impacting changes in Job settings, save and review again before executing.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_UNRESOLVED)) {
+				category = "Target / Column defaults";
+				action = "The DEFAULT was omitted from the target definition. Copied rows supply the column, so the transfer is unaffected. Before cutover, map the expression or function under defaultConversion.expressions or functions, or set replace or remove under defaultConversion.columns, in Job settings and review again, or correct the target manually. See Column defaults.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.DEFAULT_CONVERTED)) {
+				category = "Target / Converted defaults";
+				action = "The DEFAULT was translated for the target product. Check the reported difference (time zone, evaluation point or precision) against application expectations; use defaultConversion.columns to replace it if needed. See Column defaults.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.SEQUENCE_EXISTING)) {
+				category = "Target / Sequences";
+				action = "Column DEFAULTs use an existing target sequence as is. When its increment, limit or CYCLE differs from the source (see Differences in Sequences), alter or drop it before cutover; after the copy it is raised past the copied keys.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.INDEX_TYPE)) {
+				category = "Target / Index types";
+				action = "The listed source index types are not used by the target, which creates these indexes with its default type. Columns, ordering and uniqueness are kept; recreate a specific index type after the transfer if the application needs it.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_UNRESOLVED)) {
+				category = "Target / Check constraints";
+				action = "The CHECK constraint is not created on the target because part of its condition has no translation. Copied rows are not checked against it. Create an equivalent constraint on the target before cutover, or map the function under defaultConversion.functions and review again.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.INDEX_PREDICATE_UNRESOLVED)
+					|| warning.startsWith(TransferSchemaChangeChecks.INDEX_PREDICATE_DROPPED)) {
+				category = "Target / Filtered indexes";
+				action = "The target cannot write this filtered-index predicate. A unique index without it would reject rows the source accepts, so it is not created; a non-unique one covers every row. Create an equivalent index or enforce the rule another way before cutover.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_UNRESOLVED)) {
+				category = "Target / Computed columns";
+				action = "The computed column is created as a regular column because part of its expression has no translation. Copied rows keep their values, but new and updated rows are not recomputed. Define the expression on the target before cutover, or map the function under defaultConversion.functions and review again.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_CONVERTED)) {
+				category = "Target / Converted computed columns";
+				action = "The computed-column expression was translated for the target, or is stored because the target computes generated columns only on write. Check the reported difference against the application.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.NUMERIC_PRECISION)) {
+				category = "Target / Decimal precision";
+				action = "The source column has no declared precision, which the target requires. It is created with the shown precision and scale; check the largest and most precise source values, and change the target type before copying if they do not fit.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_CONVERTED)) {
+				category = "Target / Converted checks";
+				action = "The CHECK condition was translated for the target. Check the reported difference, such as text collation or NULL handling, against the data and the application.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.UNRESOLVED)) {
 				category = "Target / Manual work";
 				action = "Inspect the affected definition and apply remaining changes manually. Generated SQL does not resolve this warning.";

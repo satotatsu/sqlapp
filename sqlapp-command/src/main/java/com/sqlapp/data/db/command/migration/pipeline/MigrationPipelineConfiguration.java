@@ -15,23 +15,30 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
 
 /**
- * Migration pipeline definition: an optional transfer job that loads the
- * engine, the model YAML, and the transfer job that publishes model tables.
- * Paths are relative to the pipeline file. Connections are runtime inputs.
+ * Migration pipeline definition: optional transfer jobs that load the engine,
+ * the model YAML, and the transfer job that publishes model tables. Paths are
+ * relative to the pipeline file. Connections are runtime inputs.
  *
  * @param formatVersion 1
- * @param load          transfer job from the source database to the engine, or
- *                      null when the engine is loaded otherwise
+ * @param load          transfer jobs from the source database to the engine,
+ *                      run in order, such as an INCREMENTAL job and a
+ *                      STAGED_REPLACE job; one path or a list; empty when the
+ *                      engine is loaded otherwise
  * @param models        model YAML built inside the engine
  * @param publish       transfer job from the engine to the target database
  */
-public record MigrationPipelineConfiguration(int formatVersion, String load, String models, String publish) {
+public record MigrationPipelineConfiguration(int formatVersion,
+		@com.fasterxml.jackson.annotation.JsonFormat(with = com.fasterxml.jackson.annotation.JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) java.util.List<String> load,
+		String models, String publish) {
 	private static final long MAX_BYTES = 1_048_576;
 
 	public MigrationPipelineConfiguration {
-		if (formatVersion != 1 || blank(models) || blank(publish) || load != null && blank(load))
-			throw new IllegalArgumentException(
-					"Invalid migration pipeline. Require formatVersion: 1, models and publish; load is optional.");
+		load = load == null ? java.util.List.of() : java.util.List.copyOf(load);
+		if (formatVersion != 1 || blank(models) || blank(publish)
+				|| load.stream().anyMatch(MigrationPipelineConfiguration::blank)
+				|| new java.util.HashSet<>(load).size() != load.size())
+			throw new IllegalArgumentException("Invalid migration pipeline. Require formatVersion: 1, models and"
+					+ " publish; load is optional: one job or a list of different jobs.");
 	}
 
 	/** Pipeline file text, its fingerprint and the parsed definition. */
@@ -43,8 +50,9 @@ public record MigrationPipelineConfiguration(int formatVersion, String load, Str
 			Objects.requireNonNull(configuration, "configuration");
 		}
 
-		public Path load() {
-			return configuration.load() == null ? null : resolve(configuration.load());
+		/** The load jobs in order; empty without a load. */
+		public java.util.List<Path> load() {
+			return configuration.load().stream().map(this::resolve).toList();
 		}
 
 		public Path models() {
@@ -74,8 +82,8 @@ public record MigrationPipelineConfiguration(int formatVersion, String load, Str
 					.disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).build()
 					.readValue(text, MigrationPipelineConfiguration.class);
 		} catch (RuntimeException e) {
-			throw new IllegalArgumentException(
-					"Invalid migration pipeline. Require formatVersion: 1, models and publish; load is optional.");
+			throw new IllegalArgumentException("Invalid migration pipeline. Require formatVersion: 1, models and"
+					+ " publish; load is optional: one job or a list of different jobs.");
 		}
 		if (configuration == null)
 			throw new IllegalArgumentException("Migration pipeline is empty.");

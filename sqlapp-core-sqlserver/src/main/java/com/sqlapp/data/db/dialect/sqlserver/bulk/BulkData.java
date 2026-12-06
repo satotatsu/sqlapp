@@ -101,6 +101,24 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		return column.getDataType().getJdbcType().getVendorTypeNumber();
 	}
 
+	/** SQL Server's widest decimal precision. */
+	static final int MAX_DECIMAL_PRECISION = 38;
+	/**
+	 * Scale sent for a decimal without a declared precision: bulk copy rounds
+	 * values to the scale it is given, and a transfer creates such columns as
+	 * DECIMAL(38,19).
+	 */
+	static final int UNBOUNDED_DECIMAL_SCALE = 19;
+
+	/**
+	 * A decimal without a declared precision, such as PostgreSQL {@code numeric}
+	 * or Oracle {@code NUMBER}. Bulk copy rejects precision 0 and rounds values to
+	 * the scale it is given.
+	 */
+	private static boolean unboundedDecimal(final Column column) {
+		return column.getDataType() == DataType.DECIMAL || column.getDataType() == DataType.NUMERIC;
+	}
+
 	@Override
 	public int getPrecision(final int ordinal) {
 		Column column = getColumn(ordinal);
@@ -111,6 +129,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			return dimension;
 		}
 		final Long length = column.getLength();
+		if (length == null && unboundedDecimal(column))
+			return MAX_DECIMAL_PRECISION;
 		return length == null ? 0 : Math.toIntExact(length);
 	}
 
@@ -119,6 +139,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		Column column = getColumn(ordinal);
 		if (column.getDataType() == DataType.VECTOR)
 			return 4;
+		if (column.getLength() == null && unboundedDecimal(column))
+			return UNBOUNDED_DECIMAL_SCALE;
 		final Integer scale = column.getScale();
 		return scale == null ? 0 : scale;
 	}

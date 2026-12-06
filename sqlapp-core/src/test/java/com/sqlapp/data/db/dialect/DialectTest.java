@@ -146,9 +146,14 @@ public class DialectTest {
 		for (char open : new char[] { '[', '`' }) {
 			Dialect custom = new Dialect(null) {
 				@Override
-				public char getOpenQuote() { return open; }
+				public char getOpenQuote() {
+					return open;
+				}
+
 				@Override
-				public char getCloseQuote() { return open == '[' ? ']' : open; }
+				public char getCloseQuote() {
+					return open == '[' ? ']' : open;
+				}
 			};
 			for (String name : new String[] { "A B", "A]B", "A`B", "1ABC" }) {
 				assertEquals(name, custom.unQuote(custom.quote(name)));

@@ -1,5 +1,18 @@
 # DuckDB
 
+## Explicit checkpoints
+
+Use `dialect.createSqlFactoryRegistry().createSqlRequired(SqlType.CHECKPOINT)`
+to generate an ordinary checkpoint of the default database. To checkpoint a
+named attached database, pass its Schema `Catalog` as the first argument.
+Identifiers are quoted through the dialect. No `FORCE` or implicit transaction
+changes are generated. The historical `Catalog + SqlType.DEFRAG` registration
+retains its SQL and `DEFRAG` operation tag for compatibility.
+An active transaction may prevent a checkpoint; execution errors propagate.
+The new shared `COPY_FROM` / `COPY_TO` stream executor is currently implemented
+by PostgreSQL. DuckDB's existing Appender/bulk APIs are unchanged, and
+`getCopyExecutor()` explicitly reports unsupported stream transfer.
+
 `com.sqlapp:sqlapp-core-duckdb` adds a DuckDB dialect: schema metadata reading,
 DDL recreation and SQL generation for **DuckDB 1.1 or later** (1.1, 1.2–1.3,
 1.4–1.5 and 2.0+). DuckDB 2.0 has a separate capability subclass. Supply the

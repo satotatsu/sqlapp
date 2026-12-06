@@ -3,7 +3,7 @@
 [Task guide](README.md) · [Schema, SQL and HTML reference](schema-sql-and-html.md)
 
 For a complete build containing these workflows, see the
-[`sqlapp-gradle-example` project](https://github.com/satotatsu/sqlapp-gradle-example)
+[`sqlapp-gradle-example` project](../../examples/gradle/README.md)
 and the [project map](example-project.md).
 
 The `com.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common

@@ -1791,6 +1791,26 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 			return null;
 		}
 	},
+	CLUSTERING() {
+		@Override public Class<?> getPropertyClass() { return ClusteringProperty.class; }
+		@Override public Class<Clustering> getValueClass() { return Clustering.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof ClusteringProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			if (value != null && !(value instanceof Clustering)) return false;
+			((ClusteringProperty<?>) obj).setClustering((Clustering) value); return true;
+		}
+		@Override public Clustering getValue(Object obj) { return obj instanceof ClusteringProperty<?> property ? property.getClustering() : null; }
+	},
+	DISTRIBUTION() {
+		@Override public Class<?> getPropertyClass() { return DistributionProperty.class; }
+		@Override public Class<Distribution> getValueClass() { return Distribution.class; }
+		@Override public boolean isInstanceof(Object obj) { return obj instanceof DistributionProperty; }
+		@Override protected boolean setValueInternal(Object obj, Object value) {
+			if (value != null && !(value instanceof Distribution)) return false;
+			((DistributionProperty<?>) obj).setDistribution((Distribution) value); return true;
+		}
+		@Override public Distribution getValue(Object obj) { return obj instanceof DistributionProperty<?> property ? property.getDistribution() : null; }
+	},
 	SYSTEM_VERSIONING() {
 		@Override
 		public final Class<?> getPropertyClass() {

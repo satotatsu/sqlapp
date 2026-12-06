@@ -30,7 +30,11 @@ public class DuckDbCheckpointFactory extends AbstractSqlFactory<Catalog, DuckDbS
 		final DuckDbSqlBuilder builder = createSqlBuilder(getDialect());
 		builder._add("CHECKPOINT").space().name(catalog.getName());
 		final List<SqlOperation> result = new ArrayList<>();
-		addSql(result, builder, SqlType.DEFRAG, catalog);
+		addSql(result, builder, getSqlType(), catalog);
 		return result;
+	}
+
+	protected SqlType getSqlType() {
+		return SqlType.DEFRAG;
 	}
 }

@@ -14,6 +14,15 @@ import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
  */
 public interface MigrationModelExecutor {
 
+	/** Whether the caller must wrap a complete run in one transaction. */
+	default boolean supportsTransactions() { return true; }
+
+	/** Validates the selected build before any model is changed. */
+	default void validateModels(Connection connection, java.util.List<MigrationModel> models) throws SQLException { }
+
+	/** Called once per evaluated statement before JDBC prepare, for builds and model unit tests. */
+	default void prepareParameters(com.sqlapp.jdbc.sql.SqlParameterCollection parameters) { }
+
 	/** Quoted identifier for a model, source or column name. */
 	String identifier(String name);
 
@@ -28,7 +37,8 @@ public interface MigrationModelExecutor {
 
 	/**
 	 * Creates or replaces the model relation from its resolved SELECT. The
-	 * caller owns the transaction.
+	 * caller owns the transaction when {@link #supportsTransactions()} is true;
+	 * otherwise it must use auto-commit and publications remain after later failures.
 	 *
 	 * @param selectSql model SQL whose references are already resolved; it may
 	 *                  still contain sqlapp comment-template parameters
@@ -46,6 +56,16 @@ public interface MigrationModelExecutor {
 	record IncrementalState(boolean exists, String fingerprint) {
 	}
 
+	/**
+	 * Describes a failed statement without the parts of the driver message that can
+	 * quote row values, such as a string that cannot be cast or a duplicated key.
+	 * The default keeps only the exception type, SQLSTATE and error code; an engine
+	 * may keep messages that only describe the SQL, such as syntax errors.
+	 */
+	default String describeFailure(final java.sql.SQLException failure) {
+		return MigrationModelFailures.category(failure, null);
+	}
+
 	/** Reads the state of the table of an incremental model. */
 	default IncrementalState incrementalState(final Connection connection, final MigrationModel model)
 			throws SQLException {
@@ -54,7 +74,8 @@ public interface MigrationModelExecutor {
 
 	/**
 	 * Builds or adds to the table of an incremental model and records the lineage
-	 * fingerprint with it, in the caller's transaction.
+	 * fingerprint with it. Transaction ownership follows {@link #materialize}:
+	 * nontransactional executors publish rows and lineage together per model.
 	 *
 	 * @param selectSql   resolved model SQL
 	 * @param incremental true to merge the rows into the existing table by

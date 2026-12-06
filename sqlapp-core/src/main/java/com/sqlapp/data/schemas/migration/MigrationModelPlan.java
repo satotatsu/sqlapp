@@ -89,15 +89,9 @@ public final class MigrationModelPlan {
 			final List<String> refs = new ArrayList<>();
 			final List<String> sourceRefs = new ArrayList<>();
 			for (final Reference reference : MigrationModelReferences.find(model.sql())) {
+				final String name = target(reference, "Model " + model.name(), modelMap, sourceMap);
 				if (reference.kind() == Kind.REF) {
-					final MigrationModel target = modelMap.get(key(reference.name()));
-					if (target == null) {
-						throw new IllegalArgumentException(
-								"Model " + model.name() + " references an unknown model: " + reference.name()
-										+ (sourceMap.containsKey(key(reference.name()))
-												? " (it is a source; use source('" + reference.name() + "'))"
-												: ""));
-					}
+					final MigrationModel target = modelMap.get(key(name));
 					if (target == model) {
 						if (!model.isIncremental()) {
 							throw new IllegalArgumentException("Model references itself: " + model.name()
@@ -109,18 +103,8 @@ public final class MigrationModelPlan {
 					if (!refs.contains(target.name())) {
 						refs.add(target.name());
 					}
-				} else {
-					final MigrationModelSource target = sourceMap.get(key(reference.name()));
-					if (target == null) {
-						throw new IllegalArgumentException(
-								"Model " + model.name() + " references an unknown source: " + reference.name()
-										+ (modelMap.containsKey(key(reference.name()))
-												? " (it is a model; use ref('" + reference.name() + "'))"
-												: ""));
-					}
-					if (!sourceRefs.contains(target.name())) {
-						sourceRefs.add(target.name());
-					}
+				} else if (!sourceRefs.contains(name)) {
+					sourceRefs.add(name);
 				}
 			}
 			dependencies.put(model.name(), List.copyOf(refs));
@@ -130,6 +114,135 @@ public final class MigrationModelPlan {
 		sourceMap.values().forEach(source -> sourcesByName.put(source.name(), source));
 		return new MigrationModelPlan(order(modelMap.values(), dependencies), sourcesByName, dependencies,
 				sourceDependencies);
+	}
+
+	/**
+	 * Warnings for relations that model SQL reads by name without a reference:
+	 * another model, its own table, or the table of a declared source. Such a
+	 * read is not a dependency, so the build order and the lineage miss it. The
+	 * check is lexical (names after {@code FROM}, {@code JOIN} and commas of a
+	 * {@code FROM} list), so it can miss reads and never fails the plan.
+	 */
+	public List<String> warnings() {
+		final Map<String, MigrationModel> models = modelsByKey();
+		final List<String> warnings = new ArrayList<>();
+		for (final MigrationModel model : this.models) {
+			final java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+			for (final List<String> relation : MigrationModelReferences.directRelations(model.sql())) {
+				final String text = String.join(".", relation);
+				if (!seen.add(text.toLowerCase(java.util.Locale.ROOT))) {
+					continue;
+				}
+				final String table = relation.getLast();
+				final String schema = relation.size() > 1 ? relation.get(relation.size() - 2) : null;
+				final MigrationModel target = models.get(key(table));
+				if (target != null && (schema == null || target.schemaName() == null
+						|| schema.equalsIgnoreCase(target.schemaName()))) {
+					warnings.add("Model " + model.name() + " reads " + (target == model ? "its own table" : "model " + target.name())
+							+ " as " + text + " without a reference, so " + (target == model ? "the read is not checked"
+									: "it is not a dependency and may be built later")
+							+ ". Write /*$ref*/" + text + ".");
+					continue;
+				}
+				for (final MigrationModelSource source : sources.values()) {
+					if (source.tableName() != null && source.tableName().equalsIgnoreCase(table)
+							&& (schema == null || schema.equalsIgnoreCase(source.schemaName()))) {
+						warnings.add("Model " + model.name() + " reads the table of source " + source.name() + " as "
+								+ text + " without a reference, so the lineage misses it. Write /*$source*/" + text
+								+ ".");
+						break;
+					}
+				}
+			}
+		}
+		return List.copyOf(warnings);
+	}
+
+	/**
+	 * Name of the model or source a reference reads. Short references take the
+	 * model name from the last placeholder part, or match a source by its name or
+	 * its declared table; a schema in the placeholder must match the model schema.
+	 *
+	 * @throws IllegalArgumentException when nothing or more than one source matches
+	 */
+	public String target(final Reference reference) {
+		return target(reference, "SQL", modelsByKey(), sourcesByKey());
+	}
+
+	/**
+	 * Validates the references of SQL that is not a model, such as a data test
+	 * query, against this plan.
+	 */
+	public void checkReferences(final String sql, final String owner) {
+		for (final Reference reference : MigrationModelReferences.find(sql)) {
+			target(reference, owner, modelsByKey(), sourcesByKey());
+		}
+	}
+
+	private Map<String, MigrationModel> modelsByKey() {
+		final Map<String, MigrationModel> map = new LinkedHashMap<>();
+		models.forEach(model -> map.put(key(model.name()), model));
+		return map;
+	}
+
+	private Map<String, MigrationModelSource> sourcesByKey() {
+		final Map<String, MigrationModelSource> map = new LinkedHashMap<>();
+		sources.values().forEach(source -> map.put(key(source.name()), source));
+		return map;
+	}
+
+	private static String target(final Reference reference, final String owner,
+			final Map<String, MigrationModel> models, final Map<String, MigrationModelSource> sources) {
+		if (reference.kind() == Kind.REF) {
+			final String name = reference.isShort() ? reference.placeholder().getLast() : reference.name();
+			final MigrationModel target = models.get(key(name));
+			if (target == null) {
+				throw new IllegalArgumentException(owner + " references an unknown model: " + name
+						+ (sources.containsKey(key(name)) ? " (it is a source; use /*$source('" + name + "')*/)" : ""));
+			}
+			if (reference.isShort() && reference.placeholder().size() > 1 && target.schemaName() != null
+					&& !reference.placeholder().get(reference.placeholder().size() - 2)
+							.equalsIgnoreCase(target.schemaName())) {
+				throw new IllegalArgumentException(owner + " reads model " + target.name() + " through placeholder "
+						+ reference.placeholderText() + ", but the model is built in schema " + target.schemaName()
+						+ ". Correct the placeholder, or name the model with /*$ref('" + target.name() + "')*/.");
+			}
+			return target.name();
+		}
+		if (!reference.isShort()) {
+			final MigrationModelSource target = sources.get(key(reference.name()));
+			if (target == null) {
+				throw new IllegalArgumentException(owner + " references an unknown source: " + reference.name()
+						+ (models.containsKey(key(reference.name())) ? " (it is a model; use /*$ref('" + reference.name() + "')*/)"
+								: ""));
+			}
+			return target.name();
+		}
+		final List<String> placeholder = reference.placeholder();
+		if (placeholder.size() == 1) {
+			final MigrationModelSource named = sources.get(key(placeholder.getFirst()));
+			if (named != null) {
+				return named.name();
+			}
+		}
+		final String table = placeholder.getLast();
+		final String schema = placeholder.size() > 1 ? placeholder.get(placeholder.size() - 2) : null;
+		final List<MigrationModelSource> matches = sources.values().stream()
+				.filter(source -> source.tableName() != null && source.tableName().equalsIgnoreCase(table)
+						&& (schema == null || schema.equalsIgnoreCase(source.schemaName())))
+				.toList();
+		if (matches.size() == 1) {
+			return matches.getFirst().name();
+		}
+		if (matches.isEmpty()) {
+			throw new IllegalArgumentException(owner + " reads an undeclared source through placeholder "
+					+ reference.placeholderText() + ". Declare a source with that name or table, or name it with"
+					+ " /*$source('name')*/." + (models.containsKey(key(table)) ? " It is a model; use /*$ref*/." : ""));
+		}
+		throw new IllegalArgumentException(owner + " reads placeholder " + reference.placeholderText()
+				+ ", which matches several sources: "
+				+ String.join(", ", matches.stream().map(MigrationModelSource::name).toList())
+				+ ". Qualify the placeholder with the schema or name the source with /*$source('name')*/.");
 	}
 
 	private static List<MigrationModel> order(final Collection<MigrationModel> models,
@@ -280,7 +393,7 @@ public final class MigrationModelPlan {
 			value.append("primaryKey=").append(model.primaryKey()).append('\n');
 		}
 		for (final String name : sourceNames) {
-			value.append("source=").append(sources.get(name)).append('\n');
+			value.append("source=").append(sources.get(name).definition()).append('\n');
 		}
 		value.append("sql=").append(model.sql().replace("\r\n", "\n"));
 		return sha256(value.toString());

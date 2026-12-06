@@ -27,15 +27,24 @@ class SVGTextBuilderTest {
 
 	@Test
 	void test() {
-		String text = "FK_NAME\nCASCADE=(UPD,DEL)\nVIRTURL";
+		String text = "FK_NAME\nCASCADE=(UPD,DEL)\nVIRTUAL";
 		String[] args = text.split("\n");
 		SVGTextBuilder builder = new SVGTextBuilder(args);
-		String expect = """
-				FK_NAME
-				<tspan dx="-4em" dy="1.2em">CASCADE=(UPD,DEL)</tspan>
-				<tspan dx="-4em" dy="2.4em">VIRTURL</tspan>""";
 		assertEquals(122.0, builder.getMaxLength());
-		assertEquals(expect, builder.getText());
+		assertEquals(3, builder.getCount());
+		assertEquals(text, builder.getText());
+		// Every following line restarts at the same x with a constant advance.
+		String expect = "FK_NAME<tspan x='5.500000' dy='1.2em'>CASCADE=(UPD,DEL)</tspan>"
+				+ "<tspan x='5.500000' dy='1.2em'>VIRTUAL</tspan>";
+		assertEquals(expect, builder.toSvgText(5.5));
+	}
+
+	@Test
+	void skipsEmptyLinesAndEscapesText() {
+		SVGTextBuilder builder = new SVGTextBuilder(new String[] { "", "A<B", null, "C&D" });
+		assertEquals(2, builder.getCount());
+		assertEquals("A<B\nC&D", builder.getText());
+		assertEquals("A&lt;B<tspan x='0.000000' dy='1.2em'>C&amp;D</tspan>", builder.toSvgText(0));
 	}
 
 }

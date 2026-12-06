@@ -95,7 +95,7 @@ class ColumnMinValueTest {
 	void testUUID() {
 		Column column = new Column();
 		column.setDataType(DataType.UUID);
-		assertEquals("java.util.UUID.randomUUID()", func.apply(column));
+		assertEquals("nextUUID()", func.apply(column));
 	}
 
 	@Test

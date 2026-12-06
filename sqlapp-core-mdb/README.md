@@ -39,9 +39,44 @@ The Access-specific SQL generator supports:
 - truncate semantics through `DELETE FROM`, because Access has no `TRUNCATE`
 - Access cascade-rule capability reporting and mixed-case identifiers
 
-Generated SQL is intended for UCanAccess 5.2.0 and Access `.mdb`/`.accdb`
+Generated SQL is intended for UCanAccess 5.3.0 and Access `.mdb`/`.accdb`
 files. UCanAccess accepts multi-row `VALUES` even though older native Access
 interfaces do not expose all of the same syntax.
+
+## UCanAccess 5.3.0
+
+The module uses UCanAccess 5.3.0 (Jackcess 5.2.0 and HSQLDB 2.7.4, unchanged
+from 5.2.0). The module's regression tests pass unchanged, so the UCanAccess
+5.2.0 behavior described below still applies unless stated here.
+
+- **Tables missing from the SQL mirror.** UCanAccess opens a file even when it
+  cannot create a table (for example a linked table whose source is missing)
+  and, since 5.3.0, when it cannot read a table's data; it drops such a table
+  from its SQL mirror instead of failing the connection. JDBC metadata reading
+  no longer omits these tables silently: the table reader adds them with the
+  `access.unresolved` specific, physical columns, keys and indexes read from the
+  file. Local tables get a row iterator that reads directly from the file;
+  linked tables carry `access.linkedDatabase` and `access.linkedTable`. SQL
+  through the UCanAccess connection still cannot reach them.
+  `MdbUnresolvedTables.find(connection)` lists them. A data-scanning migration
+  assessment opens the file through UCanAccess (mirror on disk) and reports
+  local tables it skipped as `access.ucanaccess-unresolved-table`.
+- **Linked tables during metadata reads.** Jackcess 5.2.0 does not resolve
+  linked databases by default. Key, index and column readers now skip a linked
+  table they cannot open instead of failing the whole metadata read.
+- **CURRENCY range.** A `CURRENCY` column created through UCanAccess DDL now
+  holds the full Access Currency range (±922337203685477.5807). UCanAccess 5.2.0
+  rejected values beyond eight integer digits in `.accdb` files.
+- **JDBC update/delete speed.** UCanAccess finds rows for UPDATE and DELETE by
+  index instead of scanning the table. In a local measurement, deleting 500 rows
+  by primary key from a 10,000-row table through a JDBC batch took about 52 s
+  with 5.2.0 and about 0.1 to 0.2 s with 5.3.0; 5,000 of 50,000 rows took 0.4 to
+  1.4 s. The direct Jackcess writer remains two to three times faster, but JDBC
+  is now practical where transactions are needed.
+- **Access expression semantics.** `Mod`, `\` (integer division), `$` string
+  functions, Access-style division and banker's rounding in `CInt`, `CLng`,
+  `CCur` and `Round` follow Access more closely, so saved queries executed
+  through UCanAccess are closer to the results Access itself returns.
 
 ## Current limitation
 

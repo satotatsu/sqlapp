@@ -19,3 +19,41 @@ gradlew :sqlapp-core-sqlserver:publish -x test
 gradlew :sqlapp-core-sybase:publish -x test
 gradlew :sqlapp-core-virtica:publish -x test
 gradlew :sqlapp-core-phoenix:publish -x test
+
+2026-12-04: EXPLAIN API follow-up
+- Keep EXPLAIN out of SqlType for now. It wraps arbitrary SQL rather than a Schema operation.
+- Continue using dialect builders (e.g. PostgresExplainBuilder); keep ANALYZE opt-in.
+- Revisit a shared API only when several dialects need common plan retrieval and result handling.
+- Preserve bind parameters and separate result-set production from read-only/side-effect semantics.
+- Do not introduce ExplainRequest or change isSelect() merely for this feature.
+
+2026-12-05: Partition maintenance follow-up
+- Check DETACH PARTITION ... CONCURRENTLY preconditions in the plan layer when
+  expiry operations are added: it fails while the parent has a default partition
+  and must run outside a transaction (PartitionDdlFactory#requiresNoTransaction).
+- Existing issue (handed to a separate task): creating a schema that holds
+  PostgreSQL child partitions writes each child as a standalone table, not
+  PARTITION OF. Read children also hold columns, keys and indexes inherited from
+  the parent, and the model cannot tell them apart (attislocal, conislocal,
+  inherited indexes).
+- Not yet checked on a real database: PostgreSQL partition DDL, the table reader
+  with fixed DateStyle/TimeZone (PostgresMetadataSession), and
+  PostgresPartitionInspector#observe. Running PostgreSQL binaries was not
+  available in the work environment.
+- Products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) are not
+  enabled for partition maintenance; add each to
+  Postgres100#PARTITION_MAINTENANCE_DIALECTS once checked.
+- PostgresMetadataSession fixes DateStyle/TimeZone only around the table query
+  (partition bounds). Column defaults and other pg_get_expr text read later
+  still use the connection settings.
+- Pending decisions from the partition work:
+  - Partition keys that mix columns and expressions: expression elements are kept
+    as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
+  - Date converters still drop unread trailing text in the lenient prefix
+    fallback of AbstractJava8DateConverter#parseDate. Partition bounds no longer
+    use the converters (StrictPartitionValueParser), but other uses still do.
+    Decide whether to fail there (conflicts with "convert as much as possible").
+  - SQL Server RANGE LEFT/RIGHT does not match the PartitionBound RANGE rule
+    (lower inclusive, upper exclusive). Handle when SQL Server is supported.
+  - Partition maintenance next steps: YAML policy file and report output in
+    sqlapp-command, Gradle task, then apply (re-check under lock).

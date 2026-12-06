@@ -102,7 +102,11 @@ public class TableNode {
 				+ TableSvgCreator.COLUMN_SUFFIX_WIDTH;
 
 		// テーブル自体の名前が長すぎる場合の考慮 (ヘッダー幅の概算)
-		double tableNameWidth = TextWidthUtils.estimateTextWidth(table.getName(), TableSvgCreator.FONT_SIZE)
+		// The header shows the name selected by the name mode, for example a logical
+		// name.
+		String headerName = getName();
+		double tableNameWidth = (CommonUtils.isEmpty(headerName) ? 0.0
+				: TextWidthUtils.estimateTextWidth(headerName, TableSvgCreator.FONT_SIZE))
 				+ TableSvgCreator.TABLE_NAME_PADDING;
 		if (totalColumnsWidth < tableNameWidth) {
 			// テーブル名の方が長い場合、差分をカラム名列に上乗せして調整

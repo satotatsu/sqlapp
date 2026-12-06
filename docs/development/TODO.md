@@ -1,6 +1,31 @@
 # Migration TODO
 
-Updated: 2026-10-26.
+Updated: 2026-12-02.
+
+## Partition Policy and existing ALTER behavior
+
+- [ ] Define a separate `PartitionPolicy` for maintenance intent. Keep the Schema
+  model as the current database structure; do not store retention schedules or
+  execution state in partition metadata.
+- [ ] Provide one high-level plan/apply entry point: resolve the target from
+  catalog/schema/table identity, compare the policy with freshly read Schema,
+  and retain the resolved identifiers, policy fingerprint, fixed planning time,
+  proposed DDL, status and verification details.
+- [ ] Specify partition units, calendar boundaries/timezone where needed,
+  advance-creation window, retention window and expired-partition action.
+  Require explicit authorization in configuration for detach/drop; no implicit
+  deletion or guessed transaction guarantees.
+- [ ] Reconcile existing column/range partition ALTER with policy-driven
+  maintenance. The current expression-change rejection does not disable legacy
+  partition ALTER paths. Decide compatibility and opt-in behavior before changing
+  those APIs, and reuse dialect SQL factories rather than duplicate DDL generation.
+- [ ] Revalidate actual state before applying a plan; make repeated application
+  idempotent and report unsupported operations, partial execution and database
+  transaction limits explicitly.
+- [ ] Test ambiguous/missing targets, date and timezone boundaries, unchanged
+  policies, stale plans and destructive-action opt-ins. Keep real-database tests
+  separate and explicitly authorized. Policy planning/execution is not implemented
+  by the analytical Schema metadata extensions.
 
 ## Session quoting policy
 

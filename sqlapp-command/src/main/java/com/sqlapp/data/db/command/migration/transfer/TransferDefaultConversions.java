@@ -100,9 +100,29 @@ final class TransferDefaultConversions {
 			final List<TransferSchemaPreparation.Selection> prepared, final Map<String, Table> targets,
 			final boolean copiesRows, final TransferJobConfiguration.CompatibilityPolicy policy,
 			final TransferJobConfiguration.DefaultConversion settings, final List<String> warnings) {
+		return apply(sourceDialect, targetDialect, selected, prepared, targets, copiesRows, policy, settings, null,
+				warnings);
+	}
+
+	/**
+	 * As
+	 * {@link #apply(Dialect, Dialect, List, List, Map, boolean, TransferJobConfiguration.CompatibilityPolicy, TransferJobConfiguration.DefaultConversion, List)},
+	 * also planning the sequences that defaults reference.
+	 *
+	 * @param sequences sequence planning for the target schema, or {@code null} to
+	 *                  convert sequence references without checking them
+	 */
+	static List<TransferDefaultConversion> apply(final Dialect sourceDialect, final Dialect targetDialect,
+			final List<TransferSchemaPreparation.Selection> selected,
+			final List<TransferSchemaPreparation.Selection> prepared, final Map<String, Table> targets,
+			final boolean copiesRows, final TransferJobConfiguration.CompatibilityPolicy policy,
+			final TransferJobConfiguration.DefaultConversion settings, final TransferSequences sequences,
+			final List<String> warnings) {
 		final Map<List<String>, DefaultValueMigration.Override> overrides = overrides(settings, selected);
 		final boolean strict = settings != null && settings.strictConversion();
-		final var options = strict ? DefaultValueMigration.Options.STRICT : DefaultValueMigration.Options.DEFAULT;
+		final var options = (strict ? DefaultValueMigration.Options.STRICT : DefaultValueMigration.Options.DEFAULT)
+				.withMappings(settings == null ? List.of() : settings.mappings())
+				.withSeverities(settings == null ? null : settings.differences());
 		final List<TransferDefaultConversion> conversions = new ArrayList<>();
 		for (final var task : prepared) {
 			final Table source = task.getEffectiveSourceTable();
@@ -119,14 +139,36 @@ final class TransferDefaultConversions {
 				if (targetColumn == null) {
 					continue;
 				}
-				final var result = DefaultValueMigration.convert(sourceColumn, sourceDialect,
-						targetColumn.clone().setDefaultValue(null), targetDialect, options, override);
+				final var reference = override == null ? TransferSequences.reference(sourceDialect, sourceColumn)
+						: null;
+				final String unavailable = reference == null || sequences == null ? null
+						: sequences.unavailable(reference);
+				final DefaultValueMigration.Result result;
+				if (unavailable != null) {
+					result = new DefaultValueMigration.Result(DefaultValueMigration.Outcome.REQUIRES_ACTION,
+							sourceColumn.getDefaultValue(), null, "sequence", List.of(),
+							DefaultValueMigration.Verification.UNCHECKED,
+							List.of(new MigrationDiagnostic(Severity.UNRESOLVED, "DEFAULT_SEQUENCE_UNAVAILABLE",
+									"Column " + sourceColumn.getName() + ": DEFAULT " + sourceColumn.getDefaultValue()
+											+ " is not converted because " + unavailable
+											+ ". Create the sequence in the target and set a column replace decision.")));
+				} else {
+					result = DefaultValueMigration.convert(sourceColumn, sourceDialect,
+							targetColumn.clone().setDefaultValue(null), targetDialect,
+							sequences == null ? options : options.withSequenceSchema(sequences.targetSchema()),
+							override);
+					if (reference != null && sequences != null && result.targetExpression() != null
+							&& ("sequence".equals(result.rule())
+									|| result.outcome() == DefaultValueMigration.Outcome.PRESERVED))
+						sequences.use(reference, task.getTaskId(), target.getName(), targetColumn.getName());
+				}
 				targetColumn.setDefaultValue(result.targetExpression());
 				final var impact = copiesRows ? TransferDefaultConversion.TransferImpact.INDEPENDENT
 						: TransferDefaultConversion.TransferImpact.NOT_APPLICABLE;
 				final var conversion = new TransferDefaultConversion(task.getTaskId(), target.getName(),
 						targetColumn.getName(), result.outcome(), result.sourceExpression(), result.targetExpression(),
-						result.differences(), result.verification(), impact, result.diagnostics());
+						result.differences(), result.verification(), impact, result.diagnostics(),
+						result.candidateExpression());
 				conversions.add(conversion);
 				if (strict) {
 					continue;
@@ -151,7 +193,7 @@ final class TransferDefaultConversions {
 						+ open.size() + " open finding(s): "
 						+ String.join("; ", open.subList(0, Math.min(open.size(), 20)))
 						+ (open.size() > 20 ? "; ..." : "")
-						+ ". Add defaultConversion.columns replace or remove entries, or turn strict off to proceed with warnings.");
+						+ ". Add defaultConversion.expressions or functions mappings, or columns replace or remove entries, accept the difference kinds under defaultConversion.differences, or turn strict off to proceed with warnings.");
 			for (final var conversion : conversions)
 				for (final var diagnostic : conversion.diagnostics())
 					TransferSchemaPreparation.compatibility(policy, warnings, warning(conversion, diagnostic));

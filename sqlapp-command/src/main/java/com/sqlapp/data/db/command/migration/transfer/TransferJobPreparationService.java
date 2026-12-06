@@ -101,10 +101,19 @@ public final class TransferJobPreparationService {
 			phase = "checking supported database products";
 			final Dialect sourceDialect = dialect(from);
 			final Dialect targetDialect = dialect(to);
+			final boolean nonTransactional = TransferConnections.nonTransactionalCopy(to);
+			if (nonTransactional && configuration.dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY
+					&& configuration
+							.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.REQUIRE_EMPTY
+					&& configuration
+							.effectiveTargetPreparation() != TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
+				throw new PreparationException(
+						"Nontransactional targets support only REQUIRE_EMPTY initial copies or TABLE_REPLACE; STAGED_REPLACE and incremental LOAD require transactions.");
 			if (configuration.dataMode() != TransferJobConfiguration.DataMode.SCHEMA_ONLY)
 				validateInsertMethod(targetDialect, configuration);
 			phase = "resolving source Schema metadata";
-			final Schema schema = readSchema(from, sourceDialect, configuration.sourceSchema());
+			final Schema originalSchema = readSchema(from, sourceDialect, configuration.sourceSchema());
+			final Schema schema = TransferSourceOptions.project(originalSchema, sourceDialect, configuration);
 			// Preflight reads update scan counters on PostgreSQL. These are observations,
 			// not schema/data definitions, and must not invalidate the pinned transfer.
 			schema.applyAll(object -> {
@@ -119,9 +128,19 @@ public final class TransferJobPreparationService {
 			if (targetSchema == null || targetSchema.isBlank())
 				throw new PreparationException(
 						"Set targetSchema explicitly; the target current schema is unavailable.");
+			if (nonTransactional
+					&& java.util.Objects.equals(sourceDialect.getProductName(), targetDialect.getProductName())
+					&& configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
+					&& TransferSchemaOnlyPreparation.select(schema, configuration.tables()).stream()
+							.anyMatch(table -> table.getDefinition() != null && !table.getDefinition().isEmpty()))
+				throw new PreparationException(
+						"Creating nontransactional targets from complete native DDL cannot safely rebind object identities. Prepare the target tables separately and use schemaMode: REQUIRE_EXISTING.");
 			final String targetCatalog = to.getCatalog();
 			phase = "capturing source Schema and resolving selected tables";
 			final Path directory = Files.createTempDirectory(workspace.toAbsolutePath().normalize(), "transfer-");
+			if (configuration.sourceOptions() != null)
+				Files.writeString(directory.resolve("source-schema-original.xml"), originalSchema.asXml(),
+						StandardCharsets.UTF_8);
 			final Path xml = directory.resolve("source-schema.xml");
 			AtomicMigrationFile.write(xml, temporary -> {
 				try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
@@ -142,25 +161,63 @@ public final class TransferJobPreparationService {
 					BoundedMigrationFile.sha256(xml, 16_777_216L, "maxSchemaBytes", "Schema"));
 			final var tasks = new ArrayList<Map<String, Object>>();
 			final var tasksById = new LinkedHashMap<String, Map<String, Object>>();
+			final boolean incremental = configuration
+					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.INCREMENTAL;
+			phase = "reading the incremental windows of the target";
+			final Map<String, String> bounds;
+			// The staging copy of an incremental replacement copies the reviewed windows.
+			final Map<String, Map<String, String>> stagedWindows = stagingBuffer ? stagedWindows(jobFile) : Map.of();
+			try {
+				bounds = incremental ? TransferIncrementalWindow.bounds(to, targetDialect, targetSchema, configuration,
+						mapping == null ? null : mapping.configuration()) : Map.of();
+			} catch (IllegalArgumentException failure) {
+				throw new PreparationException(failure.getMessage());
+			}
 			for (int index = 0; index < configuration.tables().size(); index++) {
 				final var task = new LinkedHashMap<String, Object>();
 				task.put("id", "transfer-table-" + (index + 1));
 				task.put("table", configuration.tables().get(index));
-				task.put("mode", "INSERT");
+				task.put("mode", incremental ? "UPSERT" : "INSERT");
 				task.put("resume", false);
-				task.put("requireEmptyTarget", true);
+				if (nonTransactional) {
+					task.put("fullScan", true);
+					task.put("checkpointMode", "FILE");
+					task.put("checkpointDirectory", "checkpoints");
+				}
+				// INCREMENTAL deletes the window of the target and refills it by key.
+				task.put("requireEmptyTarget", !incremental);
 				task.put("chunkSize", configuration.chunkSize());
+				final String bound = bounds.get(configuration.tables().get(index));
+				if (bound != null)
+					task.put("rowFilter",
+							Map.of("column", configuration.incrementalFor(configuration.tables().get(index)).cursor(),
+									"lowerBound", bound));
+				else if (stagedWindows.containsKey(task.get("id")))
+					task.put("rowFilter", stagedWindows.get(task.get("id")));
 				// Initial-copy jobs preserve source values, including identity keys used by
 				// FKs.
 				task.put("bulk",
-						configuration.effectiveInsertMethod() == com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO
-								? Map.of("keepIdentity", true, "keepNulls", true)
-								: Map.of("keepIdentity", true, "keepNulls", true, "insertMethod",
-										configuration.effectiveInsertMethod().name()));
+						incremental
+								|| configuration.effectiveInsertMethod() == com.sqlapp.jdbc.bulk.BulkInsertMethod.AUTO
+										? Map.of("keepIdentity", true, "keepNulls", true)
+										: Map.of("keepIdentity", true, "keepNulls", true, "insertMethod",
+												configuration.effectiveInsertMethod().name()));
 				final var selectedTable = TransferSchemaOnlyPreparation
 						.select(schema, List.of(configuration.tables().get(index))).getFirst();
-				if (TransferKeylessChecks.requiresFullScan(selectedTable))
+				final var cursor = configuration.incrementalFor(configuration.tables().get(index));
+				if (cursor != null) {
+					final var column = selectedTable.getColumns().get(cursor.cursor());
+					if (column == null || !column.isNotNull())
+						throw new PreparationException("The cursor " + cursor.cursor() + " of table "
+								+ selectedTable.getName() + " must be a NOT NULL source column; rows with NULL"
+								+ " would never be copied again.");
+				}
+				if (TransferKeylessChecks.requiresFullScan(selectedTable)) {
+					if (incremental)
+						throw new PreparationException("targetPreparation: INCREMENTAL copies by key; table "
+								+ selectedTable.getName() + " has no usable NOT NULL primary key.");
 					task.put("fullScan", true);
+				}
 				tasks.add(task);
 				tasksById.put((String) task.get("id"), task);
 			}
@@ -189,6 +246,15 @@ public final class TransferJobPreparationService {
 				task.put("table", identity);
 				final var mapped = projection == null ? table : projection.bySourceName().get(table.getName());
 				task.put("targetTable", identity(targetCatalog, targetSchema, mapped.getName()));
+				// A computed column without a target translation is created as a regular
+				// column; copy its source values instead of leaving it empty.
+				if (configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING) {
+					final var written = TransferCheckConversions.unresolvedComputed(table,
+							TransferDefaultConversions.sourceDialect(schema, configuration.defaultConversion()),
+							targetDialect, configuration.defaultConversion());
+					if (!written.isEmpty())
+						task.put("writeComputedColumns", written);
+				}
 				if (projection != null) {
 					final var columns = new LinkedHashMap<String, String>();
 					for (int column = 0; column < table.getColumns().size(); column++) {
@@ -235,9 +301,25 @@ public final class TransferJobPreparationService {
 					configuration.schemaMode(), configuration.compatibilityPolicy(), projection,
 					configuration.effectiveGeneratedKeyColumn(),
 					configuration
-							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE,
-					stagingBuffer, configuration.defaultConversion());
+							.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.STAGED_REPLACE
+							|| configuration
+									.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE,
+					stagingBuffer, configuration.defaultConversion(), configuration.effectiveCreateForeignKeys(),
+					configuration.targetConversion());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
+			copyWarnings.addAll(TransferSourceOptions.warnings(schema, configuration));
+			if (nonTransactional && configuration
+					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_TARGET All stages are copied and verified before per-table publication. No cross-table rollback or shared snapshot; coordinate external writers. On failure inspect publication-state.json and retained table UUIDs before a fresh review.");
+			else if (nonTransactional)
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_TARGET Copy and verification have no shared target snapshot or rollback. Failed batches may remain; inspect and empty affected targets before a fresh copy. Automatic chunk resume/retry is disabled; coordinate external writers.");
+			if (TransferConnections.nonTransactionalCopy(from))
+				copyWarnings.add(
+						"NON_TRANSACTIONAL_SOURCE Source reads have no shared snapshot; coordinate external writers. Target transaction guarantees do not provide a source snapshot.");
+			if (incremental)
+				copyWarnings.addAll(TransferIncrementalWindow.describe(configuration, bounds));
 			// Counter state is independent of table creation and row-copy verification.
 			if (intervalPlan != null)
 				for (String check : TransferGeneratedKeyChecks.required(intervalPlan, targetDialect, configuration,
@@ -253,10 +335,10 @@ public final class TransferJobPreparationService {
 			final var copyPlan = copyWarnings
 					.equals(compatibility.warnings())
 							? compatibility
-							: TransferSchemaPreparation.withDefaults(TransferSchemaPreparation.withTables(
+							: TransferSchemaPreparation.withResults(TransferSchemaPreparation.withTables(
 									TransferSchemaPreparation.result(compatibility.fingerprint(),
 											compatibility.statements(), copyWarnings, configuration.schemaMode()),
-									compatibility.tables()), compatibility.defaults());
+									compatibility.tables()), compatibility);
 			phase = "checking that the transfer definition has not changed";
 			if (!io.read(jobFile).fingerprint().equals(snapshot.fingerprint()))
 				throw new PreparationException("Transfer definition changed during preparation. Prepare it again.");
@@ -286,6 +368,16 @@ public final class TransferJobPreparationService {
 		} catch (java.sql.SQLException | RuntimeException failure) {
 			throw new PreparationException(phase, failure);
 		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Map<String, String>> stagedWindows(Path jobFile) throws java.io.IOException {
+		final Path file = jobFile.resolveSibling(TransferStagedReplacement.WINDOWS_FILE);
+		if (!Files.isRegularFile(file))
+			return Map.of();
+		return new com.sqlapp.util.JsonConverter()
+				.fromJsonString(new String(BoundedMigrationFile.read(file, 1_048_576L, "maxWindowBytes", "Window"),
+						StandardCharsets.UTF_8), Map.class);
 	}
 
 	static Dialect dialect(Connection connection) {
@@ -328,6 +420,7 @@ public final class TransferJobPreparationService {
 		tables.setCatalogName(schema.getCatalogName());
 		tables.setSchemaName(schema.getName());
 		tables.loadFull(connection, schema);
+		TransferSequences.loadReferenced(connection, dialect, schema);
 		SchemaUtils.validate(schema);
 		return schema;
 	}

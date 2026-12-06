@@ -22,9 +22,13 @@ package com.sqlapp.data.db.command.generator.factory;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.Charset;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,7 +36,6 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import org.apache.commons.io.FileUtils;
 import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -144,7 +147,7 @@ public class TableGeneratorConfigFactory {
 			}
 		} else if (workbookFileType.isJson() || workbookFileType.isYaml() || workbookFileType.isToml()) {
 			try {
-				final String text = FileUtils.readFileToString(file, Charset.forName("UTF8"));
+				final String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
 				final JsonConverter jsonConverter = workbookFileType.createJsonConverter();
 				TableGeneratorConfig config = jsonConverter.fromJsonString(text, TableGeneratorConfig.class);
 				config.check();
@@ -213,30 +216,37 @@ public class TableGeneratorConfigFactory {
 	 */
 	public String createInsertSql(final Table table, final Dialect dialect, TableOptions tableOptions, SqlType sqlType,
 			boolean withSchemaName) {
-		ForeignKeyConstraint pkfk = getPKFK(table);
 		SqlFactoryRegistry sqlFactoryRegistry = dialect.createSqlFactoryRegistry();
 		if (tableOptions != null) {
 			sqlFactoryRegistry.setTableOptions(tableOptions.clone());
 		}
 		sqlFactoryRegistry.getOptions().setDecorateSchemaName(withSchemaName);
-		boolean hasMulti = hasMultiForeignKeyInPrimaryKeyColumn(table);
-		SqlFactory<Table> factory;
-		if (pkfk == null && hasMulti && sqlType == SqlType.INSERT) {
-			factory = sqlFactoryRegistry.getSqlFactory(table, SqlType.INSERT_SELECT_NOT_EXISTS);
-		} else {
-			if (sqlType == SqlType.INSERT && hasUniqueKey(table)) {
-				factory = sqlFactoryRegistry.getSqlFactory(table, SqlType.INSERT_SELECT_NOT_EXISTS);
-			} else {
-				factory = sqlFactoryRegistry.getSqlFactory(table, sqlType);
-			}
-		}
+		final SqlFactory<Table> factory = usesInsertSelectNotExists(table, sqlType)
+				? sqlFactoryRegistry.getSqlFactory(table, SqlType.INSERT_SELECT_NOT_EXISTS)
+				: sqlFactoryRegistry.getSqlFactory(table, sqlType);
 		final List<SqlOperation> operations = factory.createSql(table);
 		String sql = dialect.toTextFromSqlOperation(operations);
 		return sql;
 	}
 
+	/**
+	 * Whether the generated INSERT skips rows that already exist (INSERT ... SELECT
+	 * ... WHERE NOT EXISTS) instead of a plain INSERT. This is the case for tables
+	 * with a unique key, and for tables whose primary key is made of several
+	 * foreign keys.
+	 */
+	public boolean usesInsertSelectNotExists(final Table table, final SqlType sqlType) {
+		if (sqlType != SqlType.INSERT) {
+			return false;
+		}
+		if (getPKFK(table) == null && hasMultiForeignKeyInPrimaryKeyColumn(table)) {
+			return true;
+		}
+		return hasUniqueKey(table);
+	}
+
 	private boolean hasUniqueKey(final Table table) {
-		if (table.getConstraints().getUniqueConstraints().size() > 1) {
+		if (!table.getConstraints().getUniqueConstraints(uk -> !uk.isPrimaryKey()).isEmpty()) {
 			return true;
 		}
 		for (Index index : table.getIndexes()) {
@@ -343,26 +353,23 @@ public class TableGeneratorConfigFactory {
 		}
 	}
 
+	/**
+	 * Creates an MVEL map expression that renames related columns to the foreign
+	 * key columns. Returns null when every column name already matches.
+	 */
 	private String createColumnMappingExpression(ForeignKeyConstraint fk) {
 		final StringBuilder builder = new StringBuilder();
 		builder.append("[");
-		int columnCount = 0;
 		int nameMatchCount = 0;
 		for (int i = 0; i < fk.getColumns().size(); i++) {
-			Column column = fk.getColumns().get(i);
-			ReferenceColumn rCol = fk.getRelatedColumns().get(i);
+			final Column column = fk.getColumns().get(i);
+			final ReferenceColumn rCol = fk.getRelatedColumns().get(i);
 			if (CommonUtils.eqIgnoreCase(column.getName(), rCol.getName())) {
 				nameMatchCount++;
-			} else {
-				if (columnCount == 0) {
-					builder.append("\n\t");
-				} else {
-					builder.append("\n\t, ");
-				}
-				builder.append("[").append("\"").append(column.getName()).append("\":");
-				builder.append(rCol.getName()).append("]");
-				columnCount++;
 			}
+			builder.append(i == 0 ? "\n\t" : "\n\t, ");
+			builder.append("\"").append(column.getName()).append("\":");
+			builder.append(rCol.getName());
 		}
 		builder.append("\n]");
 		if (nameMatchCount == fk.getColumns().size()) {
@@ -408,6 +415,31 @@ public class TableGeneratorConfigFactory {
 		return null;
 	}
 
+	/**
+	 * Returns a warning when the foreign key that is treated as the primary key
+	 * (PK-FK) also contains columns outside the primary key. Such a table gets one
+	 * row per parent row, and the extra foreign key columns are copied from the
+	 * parent instead of being generated.
+	 *
+	 * @param table table
+	 * @return warning message, or null when there is nothing to warn about
+	 */
+	public static String getForeignKeyWarning(Table table) {
+		final ForeignKeyConstraint fk = getPKFK(table);
+		if (fk == null) {
+			return null;
+		}
+		final UniqueConstraint pk = table.getPrimaryKeyConstraint();
+		if (fk.getColumns().size() <= pk.getColumns().size()) {
+			return null;
+		}
+		final String extra = fk.getColumns().stream().filter(c -> !pk.getColumns().contains(c.getName()))
+				.map(Column::getName).collect(java.util.stream.Collectors.joining(", "));
+		return "Foreign key " + fk.getName() + " of table " + table.getSchemaName() + "." + table.getName()
+				+ " contains every primary key column and also [" + extra
+				+ "]; it is treated as a primary-key foreign key, so one row is generated per parent row.";
+	}
+
 	public static ForeignKeyConstraint getUKFK(Table table) {
 		final List<ForeignKeyConstraint> fks = table.getConstraints().getForeignKeyConstraints();
 		for (ForeignKeyConstraint fk : fks) {
@@ -426,6 +458,9 @@ public class TableGeneratorConfigFactory {
 	}
 
 	private static boolean matchUK(Table table, ForeignKeyConstraint fk, UniqueConstraint uk) {
+		if (uk == null) {
+			return false;
+		}
 		int i = 0;
 		for (Column column : fk.getColumns()) {
 			if (uk.getColumns().contains(column.getName())) {
@@ -435,21 +470,22 @@ public class TableGeneratorConfigFactory {
 		return uk.getColumns().size() == i;
 	}
 
+	/**
+	 * Whether the column belongs to the primary-key foreign key (see
+	 * {@link #getPKFK(Table)}). Every such column is selected from the parent row
+	 * by startValueSql and copied, including foreign key columns that are not part
+	 * of the primary key.
+	 */
 	public static boolean isPKFKColumn(Table table, ForeignKeyConstraint fk, Column column) {
 		if (fk == null) {
 			return false;
 		}
-		boolean match = false;
 		for (Column col : fk.getColumns()) {
 			if (CommonUtils.eq(col.getName(), column.getName())) {
-				match = true;
-				break;
+				return true;
 			}
 		}
-		if (!match) {
-			return false;
-		}
-		return table.isPimaryKeyColumn(column);
+		return false;
 	}
 
 	protected String getRelationQuerySql(Table table, ForeignKeyConstraint fk, Dialect dialect) {
@@ -593,45 +629,70 @@ public class TableGeneratorConfigFactory {
 
 	public File writeFile(File dir, Locale locale, TableGeneratorConfig config)
 			throws FileNotFoundException, IOException {
+		return writeFile(dir, locale, config, config.getName());
+	}
+
+	/**
+	 * Writes the configuration as {@code baseName.<extension>} in {@code dir}. The
+	 * file is written to a temporary file first and then moved into place.
+	 */
+	public File writeFile(File dir, Locale locale, TableGeneratorConfig config, String baseName)
+			throws FileNotFoundException, IOException {
+		if (CommonUtils.isBlank(baseName)) {
+			throw new IllegalArgumentException("Generator config file name is required. table=" + config.getName());
+		}
+		if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+			throw new IOException("Could not create directory: " + dir.getAbsolutePath());
+		}
+		final File file = getConfigFile(dir, config.getFileType(), baseName);
 		switch (config.getFileType()) {
 		case JSON:
 		case TOML:
 		case YAML:
-			return writeTextFile(config, dir);
+			final JsonConverter jsonConverter = config.getFileType().getWorkbookFileType().createJsonConverter();
+			jsonConverter.setIndentOutput(true);
+			final byte[] bytes = jsonConverter.toJsonString(config).getBytes(StandardCharsets.UTF_8);
+			writeAtomically(file, os -> os.write(bytes));
+			return file;
 		default:
-			return writeFileWorkbook(config, locale, dir);
-		}
-	}
-
-	private File writeTextFile(TableGeneratorConfig config, File dir) throws IOException {
-		JsonConverter jsonConverter = config.getFileType().getWorkbookFileType().createJsonConverter();
-		jsonConverter.setIndentOutput(true);
-		String text = jsonConverter.toJsonString(config);
-		if (!dir.exists()) {
-			dir.mkdirs();
-		}
-		File file = new File(dir,
-				config.getName() + "." + config.getFileType().getWorkbookFileType().getFileExtension());
-		FileUtils.write(file, text, Charset.forName("UTF-8"));
-		return file;
-	}
-
-	private File writeFileWorkbook(TableGeneratorConfig config, Locale locale, File dir) throws IOException {
-		try (Workbook wb = config.getFileType().getWorkbookFileType().createWorkbook()) {
-			GeneratorConfigWorkbook.Table.writeSheet(config, locale, wb);
-			GeneratorConfigWorkbook.Column.writeSheet(config, locale, wb);
-			GeneratorConfigWorkbook.Query.writeSheet(config, locale, wb);
-			GeneratorConfigWorkbook.File.writeSheet(config, locale, wb);
-			if (!dir.exists()) {
-				dir.mkdirs();
-			}
-			File file = new File(dir, config.getName() + ".xlsx");
-			try (FileOutputStream os = new FileOutputStream(file);
-					BufferedOutputStream bs = new BufferedOutputStream(os)) {
-				wb.write(bs);
-				bs.flush();
+			try (Workbook wb = config.getFileType().getWorkbookFileType().createWorkbook()) {
+				GeneratorConfigWorkbook.Table.writeSheet(config, locale, wb);
+				GeneratorConfigWorkbook.Column.writeSheet(config, locale, wb);
+				GeneratorConfigWorkbook.Query.writeSheet(config, locale, wb);
+				GeneratorConfigWorkbook.File.writeSheet(config, locale, wb);
+				writeAtomically(file, wb::write);
 			}
 			return file;
+		}
+	}
+
+	/**
+	 * @return the file that
+	 *         {@link #writeFile(File, Locale, TableGeneratorConfig, String)} writes
+	 */
+	public File getConfigFile(File dir, ConfigFileType fileType, String baseName) {
+		return new File(dir, baseName + "." + fileType.getWorkbookFileType().getFileExtension());
+	}
+
+	@FunctionalInterface
+	private interface OutputWriter {
+		void write(OutputStream os) throws IOException;
+	}
+
+	private static void writeAtomically(final File file, final OutputWriter writer) throws IOException {
+		final Path target = file.toPath();
+		final Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), "." + file.getName() + ".", ".tmp");
+		try {
+			try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(temp))) {
+				writer.write(os);
+			}
+			try {
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(temp);
 		}
 	}
 }

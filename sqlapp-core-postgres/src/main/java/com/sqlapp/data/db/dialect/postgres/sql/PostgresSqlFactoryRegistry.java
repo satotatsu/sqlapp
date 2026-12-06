@@ -64,6 +64,9 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(SqlType.CHECKPOINT, PostgresCheckpointFactory.class);
+		registerSqlFactory(Table.class, SqlType.COPY_FROM, PostgresCopyFromFactory.class);
+		registerSqlFactory(Table.class, SqlType.COPY_TO, PostgresCopyToFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.CREATE, PostgresCreateCatalogFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, PostgresCreateSchemaFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.ALTER, PostgresAlterCatalogFactory.class);
