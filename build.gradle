@@ -102,6 +102,12 @@ subprojects {
 	//			, "--module-path", classpath.asPath
 		]
 	}
+	tasks.withType(Jar).configureEach {
+		from(rootProject.file('LICENSE.txt')) {
+			into 'META-INF'
+		}
+	}
+
 	compileTestJava {
 		options.encoding = defaultEncoding 
 	}
