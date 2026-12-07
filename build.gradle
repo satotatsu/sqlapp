@@ -11,6 +11,20 @@ plugins {
 }
 def defaultEncoding = 'UTF-8'
 
+def licenseFiles = files('LICENSE.txt', 'COPYING', 'COPYING.LESSER')
+def verifyLicenseFiles = tasks.register('verifyLicenseFiles') {
+	group = 'verification'
+	description = 'Checks the sqlapp license files required by all distributions.'
+	inputs.files(licenseFiles)
+	doLast {
+		licenseFiles.each { source ->
+			if (!source.isFile() || source.length() == 0) {
+				throw new GradleException("Missing or empty sqlapp license file: ${source.name}")
+			}
+		}
+	}
+}
+
 apply plugin: 'eclipse'
 
 group = 'com.sqlapp'
@@ -103,10 +117,32 @@ subprojects {
 		]
 	}
 	tasks.withType(Jar).configureEach {
-		from(rootProject.file('LICENSE.txt')) {
+		dependsOn verifyLicenseFiles
+		from(licenseFiles) {
 			into 'META-INF'
 		}
 	}
+
+	def verifyJarLicenses = tasks.register('verifyJarLicenses') {
+		group = 'verification'
+		description = 'Checks license notices and texts in binary, source and Javadoc JARs.'
+		dependsOn tasks.withType(Jar)
+		doLast {
+			tasks.withType(Jar).each { jarTask ->
+				def archive = jarTask.archiveFile.get().asFile
+				new java.util.zip.ZipFile(archive).withCloseable { zip ->
+					licenseFiles.each { source ->
+						def entry = zip.getEntry("META-INF/${source.name}")
+						if (entry == null || !java.util.Arrays.equals(
+								zip.getInputStream(entry).withCloseable { it.bytes }, source.bytes)) {
+							throw new GradleException("Missing or changed ${source.name} in ${archive.name}")
+						}
+					}
+				}
+			}
+		}
+	}
+	tasks.matching { it.name == 'check' }.configureEach { dependsOn verifyJarLicenses }
 
 	compileTestJava {
 		options.encoding = defaultEncoding 

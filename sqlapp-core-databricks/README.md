@@ -511,7 +511,7 @@ or DDL rejection was added.
 Final isolated `databricks-map-key-restrictions` verification passed **116 offline
 tests and four live scenarios**, with zero failures/errors/skips. The new live
 regression verifies native expression rejection for VARIANT, GEOMETRY(3857),
-GEOGRAPHY(4326), ARRAY<VARIANT> and STRUCT<g:GEOMETRY(3857)> keys, checking the
+GEOGRAPHY(4326), `ARRAY<VARIANT>` and `STRUCT<g:GEOMETRY(3857)>` keys, checking the
 specific SQLSTATE/error class. It creates all five empty tables, fetches their
 metadata as one requested table set, round-trips Schema XML, clears native
 CREATE definitions and successfully drops/recreates each table from its model.
@@ -563,7 +563,7 @@ read-only envelope-string decoding from public write validation, the complete
 113-test offline suite and the affected SQL nested VARIANT scenario passed
 again. The other three scenarios do not use that newly separated branch.
 
-The new live case covers ARRAY<VARIANT>, STRUCT/ARRAY/MAP nesting, SQL NULL versus
+The new live case covers `ARRAY<VARIANT>`, STRUCT/ARRAY/MAP nesting, SQL NULL versus
 VARIANT null in array elements/map values, DATE/BINARY and complex typed trees,
 TIME/INTERVAL keys, exact DECIMAL(38,12), field case, typed batch INSERT,
 INSERT_ROWS, prepared MERGE, UTC/Tokyo reads, Schema XML/model-only DDL recreation
@@ -1210,7 +1210,7 @@ settings applied separately, since they are not database properties.
 Isolated `databricks-variant-limits` verification passed **121 offline tests and
 three live scenarios**, with no failures, errors or skips. The new live scenario
 round-trips depth-33 trees and 1025-node arrays through prepared write/read
-projections for both VARIANT and ARRAY<VARIANT>, using limits of 40/2048. A tighter
+projections for both VARIANT and `ARRAY<VARIANT>`, using limits of 40/2048. A tighter
 node limit fails explicitly on native reads. Existing typed-tree and SQL-nested
 VARIANT batch/MERGE/recreation scenarios also passed with default limits.
 All three disposable schemas were removed. The module JAR and Javadoc tasks
@@ -1370,7 +1370,7 @@ not run; no command/task configuration or website content changed.
 
 Read-only probes on SQL Warehouse 2026.46 with JDBC 3.3.3 reproduced silent
 `1.25 -> 1.3` rounding in ARRAY, MAP values and STRUCT fields declared as
-DECIMAL(3,1), and `1.25 -> 1` for ARRAY<DECIMAL>. Nested JSON preparation now
+DECIMAL(3,1), and `1.25 -> 1` for `ARRAY<DECIMAL>`. Nested JSON preparation now
 reuses the scalar DECIMAL exact-value handler before JDBC binding, Bulk Insert
 or literal rendering. DECIMAL and NUMERIC defaults, precision/scale bounds,
 NULLs and arbitrarily nested supported containers share this validation.

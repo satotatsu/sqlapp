@@ -279,8 +279,9 @@ tasks.register<GenerateDataTask>("generateData") {
     }
     foreignKeyDefinitionDirectory.set(layout.projectDirectory.dir("src/main/foreignkey"))
     dataSource { properties.from(dataSourceFile) }
-    evaluator { addPackageImports("functions") }
-    batchesPerCommit.set(500)
+    evaluator { addPackageImport("functions") }
+    // This standalone example targets the published 0.90.0 plugin API.
+    queryCommitInterval.set(500L)
     onlyCurrentSchema.set(true)
 }
 

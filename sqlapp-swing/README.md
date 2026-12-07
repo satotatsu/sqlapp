@@ -45,7 +45,9 @@ with all modules and service bindings from the Java 25 JDK, deliberately keeping
 optional JDBC-driver functionality instead of inferring a minimal runtime from
 the bundled drivers. Native access uses the same JVM options as Gradle `run`.
 Dependency JARs, their service descriptors, native libraries and embedded license
-notices remain intact. sqlapp license texts are included under `app/legal/sqlapp`;
+notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
+complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
+`app/legal/sqlapp` and verified by `verifyDesktopImage`;
 the runtime retains its own legal notices. Before publishing, review the chosen
 JDK and dependency redistribution terms and provide any additional required
 source/notice material. Rebuild packages when the bundled Java needs updating.
@@ -57,6 +59,14 @@ do not use the installation folder for working data. No database is contacted
 by the packaging tasks. Existing `run`, `installDist` and `distZip` remain
 available; the latter distributions require Java 25 on the recipient's machine.
 Single-JAR packaging is not part of these native distribution tasks.
+
+The Java-required `installDist`, `distZip` and `distTar` distributions also
+include these three files under `legal/sqlapp`. Run
+`./gradlew.bat :sqlapp-swing:verifyDistributionLicenses` to check the installed
+distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
+Both checks run as part of `check`. Missing root license files fail packaging
+instead of being silently omitted. These checks verify sqlapp's files; they
+do not certify third-party redistribution or source-provision obligations.
 
 Run on a Java 25 graphical desktop from the repository root:
 

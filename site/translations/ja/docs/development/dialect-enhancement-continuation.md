@@ -136,3 +136,5 @@ Codex が Gradle を実行する場合は、リポジトリ ローカルの `.gr
 - SAP HANA 2.0、DB2 12.1.5、Oracle データベースFree 23ai、Vertica CE 25.1、SAP ASE 16、および Informix 14.10 のセットベースの SCD2 プロバイダー実エンジン統合をカバーしています。 `SetBasedMigrationSnapshotResolver.find` は、サポートされていないDialectとバージョンの組み合わせに対して空の結果を返すため、呼び出し元は準備済みステートメントのストリーミング フォールバックを保持できます。プロバイダー マトリックスと一時テーブルの制限については、`docs/data/bulk-insert.md` を参照してください。
 - Vertica は、値が生成された後は元の IDENTITY 開始値を公開しません。現在の分散値のみが利用可能です。
 - 新しい共有オブジェクトを必要とする機能は `docs/development/roadmap.md` にリストされており、DDL を出力するためだけに無関係な文字列として表すべきではありません。
+
+MDB/Access は UCanAccess 5.3.0 に更新しました（Jackcess と HSQLDB は変更なし）。作成失敗、または 5.3.0 以降の読み取り不能データにより SQL ミラーから除外されたテーブルも、省略せず `access.unresolved` を付けて JDBC メタデータに追加します。壊れたリンクテーブルでもメタデータ読み取り全体を中止しません。`sqlapp-core-mdb/README.md` の「UCanAccess 5.3.0」を参照してください。

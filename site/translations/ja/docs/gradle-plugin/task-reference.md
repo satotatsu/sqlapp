@@ -65,8 +65,8 @@
  | `executeMigrationSnapshot` | `ExecuteMigrationSnapshotTask` | `configurationFile`、ソース データ ソースとターゲット データ ソース | アトミック SCD2 スナップショットとオプションのレポート | ターゲットを変異させます | 
  | `verifyMigrationSnapshotReport` | `VerifyMigrationSnapshotReportTask` | `reportFile`、`approvalFile`、オプションの`configurationFile` | オフライン検証 | データベースアクセスなし | 
  | `verifyMigrationSnapshotFailureReport` | `VerifyMigrationSnapshotFailureReportTask` | `reportFile`、`approvalFile`、オプションの`configurationFile` | オフライン障害成果物検証 | データベースアクセスなし | 
- | `executeMigrationModels` | `ExecuteMigrationModelsTask` | `configurationFile` およびDuckDBまたはClickHouseの `dataSource`。オプションの`stateFile`、`modifiedOnly`、`unitTestsEnabled`、`testOnly`、`dataTestsEnabled`、`fullRefresh`、`targetMappingFile` | 単体テストが行われ、依存関係が順序付けされたテーブルとビューがデータ テストによってチェックされます。オプションの状態成果物 | 接続されたエンジンを変更します。 [移行モデル](migration-models.md)を参照 |
- | `runMigrationPipeline` | `RunMigrationPipelineTask` | パイプライン `configurationFile`、エンジン `dataSource`、ロード ジョブ付き `sourceDataSource`、`targetDataSource`。実行する `expectedConfigurationFingerprint` および `allowExecution`。任意の `resumeRun`、`previewLoad` | レビュー: 承認するフィンガープリント。実行: ロードされたエンジン、構築されたモデル、公開されたテーブル、実行ごとのレポート | デフォルトでのみレビューします。実行するとエンジンとターゲットが変化します。 [移行モデル](migration-models.md#one-job-runmigrationpipeline)を参照 |
+ | `executeMigrationModels` | `ExecuteMigrationModelsTask` | `configurationFile` およびDuckDBまたはClickHouseの `dataSource`。オプションの`stateFile`、`modifiedOnly`、`unitTestsEnabled`、`testOnly`、`dataTestsEnabled`、`fullRefresh`、`strictReferences`、`targetMappingFile` | 単体テストが行われ、依存関係が順序付けされたテーブルとビューがデータ テストによってチェックされます。オプションの状態成果物 | 接続されたエンジンを変更します。 [移行モデル](migration-models.md)を参照 |
+ | `runMigrationPipeline` | `RunMigrationPipelineTask` | パイプライン `configurationFile`、エンジン `dataSource`、ロード ジョブ付き `sourceDataSource`、`targetDataSource`。実行する `expectedConfigurationFingerprint` および `allowExecution`。任意の `resumeRun`、`previewLoad`, `strictReferences` | レビュー: 承認するフィンガープリント。実行: ロードされたエンジン、構築されたモデル、公開されたテーブル、実行ごとのレポート | デフォルトでのみレビューします。実行するとエンジンとターゲットが変化します。 [移行モデル](migration-models.md#one-job-runmigrationpipeline)を参照 |
  | `exportSchemaXml` | `ExportSchemaXmlTask` | `dataSource`、`outputDirectory`、オプションのターゲットとフィルター | Schema XML | ベンダー メタデータ アクセスに副作用がある場合を除き、読み取り専用 | 
  | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | アクセスファイルの読み取り | 
  | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | SQLite ファイルを読み取ります | 
@@ -328,7 +328,7 @@ tasks.register('exportCustomerData', ExportDataTask) {
 `preview` (`Property<Boolean>`、`@Input`、慣例 `false`) は、INSERT またはライフサイクル SQL を実行せずに、生成されたサンプル値とランタイム Java タイプを表示します。 `previewLimit` (`Property<Integer>`、`@Input`、従来の `10`) はジェネレーター構成ごとにサンプルを制限しており、プレビュー モードではプラスである必要があります。プレビューは、`countRowsBeforeInsert` に関係なくカウントオンリー スキャンをスキップします。 StartValueSQL および使用されたクエリ/ファイル ルックアップは引き続き実行されます。行モニターとコミットコールバックは実行されません。プレビューには、明示的な NOT NULL/null の不一致、既知の文字長、および正確な DECIMAL/NUMERIC 精度/スケールに関するアドバイス列診断も表示されます。診断ではサンプルが拒否されたり、通常の挿入が変更されたりすることはありません。 [実行可能ファイルのプレビューの例](../examples/generator-preview/preview.init.gradle) および [プレビューの動作と制限](../data/generator-reproducibility.md#preview-generated-values) を参照してください。
 
 
-`randomSeed` は、加重選択を含む RANDOM ルックアップ選択を制御します。 `baseTime` は、ジェネレーター式では `_baseTime` として公開されます。 [ジェネレーターの検証と再現性](../data/generator-reproducibility.md)を参照してください。
+`randomSeed` は、加重選択を含む RANDOM ルックアップ選択と、`nextAlphaNumeric` や `nextUUID` などの乱数ヘルパーを制御します。 `baseTime` は、ジェネレーター式では `_baseTime` として公開されます。 [ジェネレーターの検証と再現性](../data/generator-reproducibility.md)を参照してください。
 
 
 ## 安全性とキャッシュ {#safety-and-caching}

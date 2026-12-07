@@ -1,4 +1,39 @@
 // Keep dependency JARs intact: JDBC services, native resources and notices are preserved.
+def sqlappLicenseFiles = rootProject.files('LICENSE.txt', 'COPYING', 'COPYING.LESSER')
+
+distributions {
+    main {
+        contents {
+            from(sqlappLicenseFiles) { into 'legal/sqlapp' }
+        }
+    }
+}
+
+// Copy tasks otherwise silently omit missing source files.
+['installDist', 'distZip', 'distTar'].each { name ->
+    tasks.named(name) { dependsOn rootProject.tasks.named('verifyLicenseFiles') }
+}
+
+def verifySqlappLicenses = { File directory ->
+    sqlappLicenseFiles.each { source ->
+        def packaged = new File(directory, "legal/sqlapp/${source.name}")
+        if (!packaged.isFile()
+                || java.nio.file.Files.mismatch(source.toPath(), packaged.toPath()) != -1L) {
+            throw new GradleException("Missing or changed packaged sqlapp license: ${source.name}")
+        }
+    }
+}
+
+tasks.register('verifyDistributionLicenses') {
+    group = 'verification'
+    description = 'Checks sqlapp license notices and texts in the Java-required distribution.'
+    dependsOn tasks.named('installDist')
+    doLast {
+        verifySqlappLicenses(tasks.named('installDist', Sync).get().destinationDir)
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyDistributionLicenses') }
+
 def packagingJdk = javaToolchains.launcherFor {
     languageVersion = JavaLanguageVersion.of(25)
 }
@@ -50,14 +85,14 @@ tasks.register('desktopRuntime', Exec) {
 }
 
 tasks.register('desktopInput', Sync) {
-    dependsOn tasks.named('installDist')
+    dependsOn tasks.named('verifyDistributionLicenses')
     into(inputDirectory)
     from(tasks.named('installDist', Sync).map { new File(it.destinationDir, 'lib') })
     from('README.md')
-    from(rootProject.file('build-logic/license')) {
-        include 'COPYING', 'COPYING.LESSER'
-        into 'legal/sqlapp'
+    from(tasks.named('installDist', Sync).map { new File(it.destinationDir, 'legal') }) {
+        into 'legal'
     }
+    doLast { verifySqlappLicenses(inputDirectory.get().asFile) }
 }
 
 tasks.register('desktopImage', Exec) {
@@ -100,6 +135,7 @@ tasks.register('verifyDesktopImage') {
     doLast {
         def image = applicationImage.get().asFile
         def app = new File(image, 'app')
+        verifySqlappLicenses(app)
         def config = new File(app, 'sqlapp-swing.cfg').getText('UTF-8')
         if (!new File(image, 'sqlapp-swing.exe').isFile()
                 || !config.contains(application.mainClass.get())

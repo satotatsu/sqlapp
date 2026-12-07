@@ -210,6 +210,65 @@ GUIと関連する修正（2026-11-29）：読み取り専用の **Sequences** �
 - Oracleの `addMonthsKeepsMonthEnd()` と移行元のADD_MONTHSの違いはFUNCTION_SEMANTICSとして記録します。
 - 実DBで検証済み：SQL Server → PostgreSQL、MySQL → PostgreSQL、Oracle → PostgreSQL、SQL Serverの定義 → MySQL 8.4およびOracle 23。
 
-未対応：DATEDIFF、日付・時刻同士の差、ほかの型へのCAST/CONVERT、CASE、および現在の日付を日時列に保存する日付演算（項にDEFAULT_DATE_IN_DATETIMEが適用されます）。
+未対応（DATEDIFF とキャストは 2026-12-06 に追加）：日・月・年以外の DATEDIFF 単位、PostgreSQL の日付以外の日付・時刻同士の差、結果型の異なる CASE、および現在の日付を日時列に保存する日付演算（項に DEFAULT_DATE_IN_DATETIME を適用）。
+
+CHECK 条件（2026-12-04）：異種製品間の CREATE_MISSING は条件をそのままコピーしていたため、SQL Server → PostgreSQL/MySQL（`len()`）、PostgreSQL → SQL Server（`= ANY (ARRAY[...])`、`~~`、`::bpchar`）はレビュー指摘なしに CREATE TABLE で失敗していました。
+
+- `DefaultExpressionRewriter.rewriteCondition` は式文法に条件文法を追加します。OR、AND、NOT、比較（`= <> != < > <= >=`）、IS [NOT] NULL、[NOT] IN、[NOT] BETWEEN、[NOT] LIKE [ESCAPE]、PostgreSQL の `~~` / `!~~`、`= ANY` / `<> ALL (ARRAY[...])` を扱います。配列は一つの角括弧トークンとして再トークン化し、括弧は条件として解析します。列を移行先の列に解決して `Dialect.quote` で引用し、型から種類を取得します。リテラルは VARCHAR 列を使います。boolean と 0/1・TRUE/FALSE の比較は `booleanLiteral` を使い、AND/OR の裸の boolean 列は `column = TRUE` にします。
+- 差分の記録：条件ごとのテキスト照合、SQL Server の LIKE `[...]`（`likeCharacterClasses()`）、および式の差分。
+- `CheckConditionMigration.convert` は同一製品なら変更しません。`equivalent` は IN をソート済み OR 等価比較、BETWEEN を二つの比較、OR 項をソートした比較形にし、括弧・空白・大文字小文字を除去します。
+- transfer は DEFAULT 変換後、再マッピングしたテーブルの表・列 CHECK に `TransferCheckConversions.apply` を適用します。未解決は DDL から除去して `[SCHEMA_CHECK_UNRESOLVED]`、動作差は `[SCHEMA_CHECK_CONVERTED]` とし、互換性ポリシーに従います。異種製品の APPLY_DIFFERENCES は `keepEquivalentChecks` を呼び、再レビューで変更を計画しません。
+- 実 DB 検証：SQL Server → PostgreSQL と MySQL 8.4（違反行を制約が拒否）、PostgreSQL → SQL Server、2回目の APPLY_DIFFERENCES で CHECK 文なし。
+
+トリガー（2026-12-06）：変換しません。`TransferDependentObjects.describe` はタイミング・イベント、行単位か文単位か（SQL Server の表トリガーは文単位。下記修正前の Schema ファイルは ROW の可能性あり）、PostgreSQL が呼ぶ関数、本体の書き込み先テーブル（INSERT INTO、UPDATE、DELETE FROM、MERGE INTO。転送対象外も明示）、異種製品間での SQL Server の inserted/deleted 使用と MySQL に文単位トリガーがないことを記述します。
+
+SQL Server トリガー（2026-12-06）：`SqlServer2005TriggerReader` は表トリガーを ROW としていたため STATEMENT に修正しました。`SqlServer2005CreateTriggerFactory` は SQL Server が拒否する `FOR EACH ROW` を出力し、本体の前の `AS` がなかったため `AS` を出力します。`SqlServerUtils
+.getTriggerStatement` は最後の `CREATE` の後や名前（`trg_ascii`）中の `AS` から本体を始めていたため、`CREATE
+... TRIGGER` 後の最初の `AS` 単語を使います。SQL Server 2022 の `SqlServer2022MetadataReaderTest
+.triggerRoundTrip` で読み取り・削除・生成 SQL による再作成と2行の INSERT を検証しました。`TriggerRoundTripTest` は PostgreSQL 17、MySQL 8.4、MariaDB 11.8、SQL Server 2022、Oracle 23 で、行・文単位、BEFORE/AFTER/INSTEAD OF、INSERT/UPDATE/DELETE、複数文の本体と WHEN 条件を同様に検証します。他製品の変更は不要でした。
+
+ビューのクエリ（2026-12-06）：
+
+- `ViewQueryMigration.convert` は SELECT を句と FROM 参照に分割し、`DefaultExpressionRewriter.rewriteQueryPart` で式・条件を変換します。`alias.column` と `schema.table.column`（スキーマは除去）、クエリ専用の COUNT/SUM/AVG/MIN/MAX（整数 AVG は差分を記録）を扱います。`::type` は既知の複数語型名だけを読むため `'big'::text ELSE` を解析できます。
+- `TransferDependentObjects` は各 `[SCHEMA_DEPENDENT_OBJECT]` ビューに提案を追加します。列付きで読む（`getAllFull`）ため、ビューを読むビューも変換できます。
+- `ReaderUtils.getViewStatement`（SQL Server、Sybase）は最後の `AS` で切っていたため `COUNT(*) AS n` や `FROM t AS a` のクエリを失っていました。ビュー名後の最初の `AS` で切るようにしました。
+- 実 DB 検証：SQL Server の WHERE、ISNULL と CASE を含む GROUP BY、ビューを読むビューを PostgreSQL 17 に作成。PostgreSQL → MySQL 8.4 と MySQL → PostgreSQL でも移行元と同じ結果を確認。Oracle 23 の `OracleExpressionMigrationTest` では SQL Server の ISNULL、CASE、LEN、GROUP BY/HAVING を Oracle に、Oracle から読んだ NVL、DECODE、NVL2 を PostgreSQL に作成しました。SQL Server の小文字名は Oracle で、Oracle の大文字名は PostgreSQL で引用し、転送の名前の大文字小文字を保持します。
+
+NULL 関数（2026-12-06）：
+
+- `nullif` は保持し、Oracle の `nvl2` と `decode` は CASE にします。`decode` の NULL 検索は `IS NULL` にします。列または NULL になり得る検索値は、DECODE が NULL 同士を一致させるため未対応です。COALESCE/ISNULL/IFNULL/NVL は CASE と `resultType` を共有し、異種の引数は未対応、整数と日時の種類は保持します。
+- 実 DB の `NullFunctionMigrationTest`：Oracle の NVL2、DECODE、NULLIF を PostgreSQL 17、MySQL 8.4、SQL Server 2022 に、SQL Server の ISNULL、COALESCE、NULLIF を PostgreSQL と MySQL に変換。
+
+CASE と IIF（2026-12-06）：
+
+- `DefaultExpressionRewriter.caseExpression` は検索・単純 `CASE` を読みます。単純形式は `compare` 経由の検索条件にして boolean 比較も変換します。`iif` は `CASE WHEN c THEN a ELSE b END` にします。`caseNode` は共通の結果の種類を使い、NULL と型なし以外で異なる種類は未対応です。
+- 実 DB：SQL Server の `CASE`/`IIF` を含む計算列と CHECK を PostgreSQL 17 と MySQL 8.4 に、SQL Server の `DATEDIFF`、`CASE`、`IIF` を含む仮想列・CHECK・DEFAULT を Oracle 23 に変換（`OracleExpressionMigrationTest`）。
+
+日付差とキャスト（2026-12-06）：
+
+- `DefaultExpressionRewriter.datediff` は SQL Server の `DATEDIFF(unit, start,
+  end)`（日・月・年）と MySQL の `DATEDIFF(end, start)` を読みます。PostgreSQL の `date - date`（`subtractsDatesToDays`）は日差です。移行先では `DefaultExpressionSupport.dateDiff` で境界数を出力し、未対応なら未解決のままです。ISO 文字列オペランドは `dateLiteral`（SQL Server は `CAST('...' AS date)`、他は `DATE '...'`）にし、`DATE '...'` は日付として読みます。
+- 日時から `date` へのキャスト（`::date`、`CAST`/`CONVERT`）は `castToDate`（Oracle は `TRUNC`）にします。現在日時のキャストは引き続き一つの日時項（`CONVERT(date, GETDATE())`）として読み、2026-12-05 のキャスト対応による不具合を解消しました。
+- DEFAULT のキャストは移行先の型名（`CheckConditionMigration.typeWriter`）を使います。日時以外の列の DEFAULT 内にある現在日時（int 列の `DATEDIFF(day, '2000-01-01', GETDATE())`）も独立した種類の値として変換します。
+- 実 DB：SQL Server の `DATEDIFF` を含む計算列・CHECK・DEFAULT を PostgreSQL 17 と MySQL 8.4 に、PostgreSQL の `date - date` を SQL Server に変換。
+
+異種製品間の計算列（2026-12-05）：
+
+- `DefaultExpressionRewriter` の値モード `rewriteValue`（`CheckConditionMigration.convertValue` が使用）は `CAST(x AS type)`、SQL Server の `CONVERT(type, x)`（style 引数は未対応）、MySQL の `CONVERT(x, type)`（`USING` は未対応）、`::` キャストを読みます。`DefaultExpressionSupport.castType`（MySQL は `CHAR(n)`、`DECIMAL(p, s)`、`SIGNED`）または移行先の型定義で出力します。長さなしの文字列キャストは移行元の `defaultCastLength`（SQL Server は30）を使います。
+- `TransferCheckConversions.apply` は計算式を変換します。変換不能なら式を除去して通常列（`[SCHEMA_COMPUTED_UNRESOLVED]`）にし、`TransferJobPreparationService` / `TransferFileImportService` がバルクタスクの `writeComputedColumns` に列挙して値をコピー・検証します。以前はコピーをスキップして NULL にしていました。`Dialect.supportsVirtualGeneratedColumns()`（PostgreSQL 18 未満は false）は仮想列を STORED にします。
+- `unboundedDecimals` は精度未指定の DECIMAL/NUMERIC に、固定の既定値（MySQL の `NUMERIC(0,0)`、SQL Server の `(18,0)`）を出力する移行先の最大精度（MySQL 65,30、SQL Server 38,19）を与え、`[SCHEMA_NUMERIC_PRECISION]` を記録します。`Dialect.declaresComputedColumnType()`（SQL Server は false）は式から型が決まる計算列の型を出力しません。SQL Server のバルクコピーは拒否される精度0でなく、精度38・スケール19を送ります。
+- 実 DB：SQL Server → PostgreSQL 17 と MySQL 8.4、PostgreSQL → SQL Server と MySQL で、コピー行と新規 INSERT 行を確認。
+
 
 未実装：トリガーなど、ほかのオブジェクト内の式と、列を省略する経路のREQUIRES_DEFAULT影響判定です（現在の転送にはその経路はありません）。PostgreSQLのDATE候補には、意味が同じである既存の `getCurrentDateFunction()` のテキストではなく、`CURRENT_DATE` を使用します。
+
+マッピングされた列名と索引述語（2026-12-05）：
+
+- `ExpressionIdentifiers.rename(sql, renames, quote)` は名前変更された列の識別子を置換します（`(` または `.` の前は除外）。ほかは保持し、解析不能なら `null` を返します。`TransferNameMappingProjection` は表・列 CHECK、計算式、索引 WHERE に移行元の引用方式を適用します。
+- `CheckConditionMigration.convertIndexPredicate` は索引述語を変換します。呼び出し・演算・現在ユーザー/時刻で立つ `computed` フラグにより、`indexPredicateAllowsExpressions()` が false の移行先（SQL Server）では失敗します。
+- `Dialect.supportsPartialIndexes()`（PostgreSQL、SQL Server 2008+、バージョン別 SQLite）が false なら、`TransferCheckConversions` は一意索引を除外（`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`）、非一意索引の述語を除去（`[SCHEMA_INDEX_PREDICATE_DROPPED]`）します。以前は MySQL などで黙って述語なしに作成していました。
+
+異種製品間の APPLY_DIFFERENCES、両方向（2026-12-05）：
+
+- `keepEquivalentChecks` は計画と `equivalent` な既存索引述語も保持します。以前は SQL Server と PostgreSQL で毎回 DROP INDEX / CREATE INDEX になっていました。
+- `keepTargetDetails` は報告された既定値（NOT DEFERRABLE、ASC NULLS LAST / DESC NULLS FIRST）の移行元を PostgreSQL とだけ見なしていました。PostgreSQL が移行先で移行元が別製品でも既存値を保持し、キー・CHECK・索引の再作成を防ぎます（マッピング付き SQL Server → PostgreSQL で検証）。

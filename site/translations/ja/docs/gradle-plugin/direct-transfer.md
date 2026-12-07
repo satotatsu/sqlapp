@@ -101,7 +101,7 @@ Schema のみで、Schema バイト、ジョブ バイト、および DDL プラ
 - `functions` マッピングによる呼び出しの名前変更は、式のどの位置でも適用します。
 - 現在の日付・時刻は列全体のDEFAULTと同じ方法で変換し、それに対する日付演算も変換します。対象は `DATEADD(unit, n, ...)`、`INTERVAL` の `+`/`-`（PostgreSQLの `'30 days'::interval`、MySQLの `INTERVAL 30 DAY`、Oracleの `INTERVAL '30' DAY`）、MySQLの `DATE_ADD`/`DATE_SUB`/`ADDDATE`/`SUBDATE`、Oracleの `ADD_MONTHS`、および移行元で日数を意味する場合の整数日数の `+`/`-`（SQL Server、PostgreSQLの日付、Oracle）です。単位は年、四半期、月、週、日、時、分、秒で、量はリテラルに限ります。移行先ではSQL Serverに `DATEADD`、それ以外に `INTERVAL` 演算（PostgreSQLの日付に対する整数日は数値、それ以外の単位は `date` にキャストし直す）、Oracleの月に `ADD_MONTHS` を使います。SQLiteには変換がありません。
 
-たとえば、SQL Serverの `upper(suser_sname())` はPostgreSQLでは `UPPER(CURRENT_USER)` に、`'A-' + suser_sname()` はMySQLでは `(CONCAT('A-', CURRENT_USER()))` になります。`dateadd(day, 30, sysdatetime())` はMySQLでは `(CURRENT_TIMESTAMP + INTERVAL 30 DAY)`、Oracleでは `SYSTIMESTAMP + INTERVAL '30' DAY(2)` になります。現在の日付・時刻には、単独の場合と同じ差分（時間基準、評価時点、精度）が残ります。製品間の動作の違いは `FUNCTION_SEMANTICS` として報告します。対象はユーザー名（ログインかデータベースユーザーか、ドメイン・ホスト部分）、連結のNULLオペランド、末尾空白を無視する `LEN`、バイト数を数えるMySQLの `LENGTH`、整数除算、`ISNULL` の結果型、Oracleの空文字列、Oracleの `ADD_MONTHS` が月末を移動先の月末にする動作（およびDATEを返すこと）です。`DATEDIFF`、ほかの型への `CAST`/`CONVERT`、`CASE`、日付・時刻同士の差など、それ以外の要素がある場合はDEFAULTを未解決にし、検出事項に該当部分を記録します。
+たとえば、SQL Serverの `upper(suser_sname())` はPostgreSQLでは `UPPER(CURRENT_USER)` に、`'A-' + suser_sname()` はMySQLでは `(CONCAT('A-', CURRENT_USER()))` になります。`dateadd(day, 30, sysdatetime())` はMySQLでは `(CURRENT_TIMESTAMP + INTERVAL 30 DAY)`、Oracleでは `SYSTIMESTAMP + INTERVAL '30' DAY(2)` になります。現在の日付・時刻には、単独の場合と同じ差分（時間基準、評価時点、精度）が残ります。製品間の動作の違いは `FUNCTION_SEMANTICS` として報告します。対象はユーザー名（ログインかデータベースユーザーか、ドメイン・ホスト部分）、連結のNULLオペランド、末尾空白を無視する `LEN`、バイト数を数えるMySQLの `LENGTH`、整数除算、`ISNULL` の結果型、Oracleの空文字列、Oracleの `ADD_MONTHS` が月末を移動先の月末にする動作（およびDATEを返すこと）です。日・月・年の `DATEDIFF`、テキスト・数値・日付への `CAST`/`CONVERT`（後述の計算列を参照）、`CASE` と SQL Server の `IIF` を変換します。ほかの `DATEDIFF` 単位、結果型の異なる `CASE`、時刻部分を持つ日付時刻同士の差などは DEFAULT を未解決にし、該当部分を記録します。
 近似翻訳は、差異 (時間基準、評価点、精度) を示す `[SCHEMA_DEFAULT_CONVERTED]` 警告とともに続行されます。認識されない式はターゲット SQL から省略され、`[SCHEMA_DEFAULT_UNRESOLVED]` としてレポートされます。コピーされた行はすべての列をバインドするため、DEFAULT を省略しても転送されたデータは変更されません。これは後の挿入に影響し、カットオーバー前に修正または承認される必要があります。 Java 呼び出し元は、`Plan.defaults()` から同じ結果を読み取ります。
 
 ```yaml
@@ -140,6 +140,45 @@ SQL Serverの `NEXT VALUE FOR dbo.order_seq`、PostgreSQLの `nextval('order_seq
 - 取得した次の値は、レビューした移行元Schemaの一部です。レビューから実行までの間に移行元シーケンスが進んだ場合は、Identity列と同様に再レビューを要求します。
 
 `Plan.sequences()` は、各シーケンスのアクション（CREATEまたはUSE_EXISTING）、増分、取得した次の値、使用する列、既存シーケンスであれば移行元との `differences()` を列挙します。GUIの **Sequences** タブに同じ一覧を表示し、実行後には各シーケンスの同期方法も表示します。[GUIガイド](../../sqlapp-swing/README.md#review-converted-column-defaults)を参照してください。
+
+### 製品間の CHECK 制約 {#check-constraints-between-products}
+
+移行先が別製品の場合、表・列 CHECK の条件を複合 DEFAULT と同じように部分ごとに変換します。対象は移行先方式で引用した列参照、比較、`AND`、`OR`、`NOT`、`IN`、`BETWEEN`、`LIKE`、`IS [NOT] NULL` と DEFAULT で列挙したリテラル・演算子・関数です。SQL Server の角括弧、MySQL のバッククォートと `_utf8mb4'…'`、PostgreSQL の `IN` を表す `= ANY (ARRAY[...])`、`NOT IN` を表す `<> ALL (ARRAY[...])`、`LIKE` を表す `~~`、`::text` を読みます。SQL Server の `bit` と `0`/`1` の比較は、boolean 列を持つ移行先では boolean リテラルにします。`defaultConversion.functions` のマッピングは CHECK 内の呼び出しも変更します。
+
+例えば SQL Server の `len(code) = 3` は PostgreSQL では `LENGTH(code) = (3)`、MySQL では `CHAR_LENGTH(code) = (3)` になります。PostgreSQL の `status = ANY (ARRAY['A'::bpchar, 'B'::bpchar])` は SQL Server では `status IN ('A', 'B')` になります。
+
+- 動作差は `[SCHEMA_CHECK_CONVERTED]` です。文字列比較は移行先の照合順序に従い、SQL Server の通常の大文字小文字を区別しない照合は `'A'` に `'a'` を許しますが PostgreSQL は許しません。`LEN` は末尾空白を無視し、LIKE の `[...]` は SQL Server だけで文字クラスです。DEFAULT の関数差も含めます。
+- `isnumeric()`、`~~*`、マッピングのない関数など変換できない部分があれば、制約は**作成せず** `[SCHEMA_CHECK_UNRESOLVED]` に該当部分を記録します。コピー行はその制約で検査されないため切替前に同等の制約を作成してください。互換性ポリシー `ERROR` は両方の検出事項でレビューを停止します。
+- `APPLY_DIFFERENCES` は同名で同じ意味の CHECK を保持します。SQL Server が `IN` を `OR` 結合の等価比較として保存するなど、表現が異なっても、括弧・空白・大文字小文字・文字列キャスト・`OR` 項の順を無視します。
+
+フィルター（部分）索引の述語も同様です。PostgreSQL、SQL Server 2008 以降、SQLite 3.8 以降などだけが出力できます。SQL Server は列とリテラルの比較だけを許すため、関数や演算子を含む述語は変換できません。
+
+- 未解決の述語は索引全体を DDL から除外し `[SCHEMA_INDEX_PREDICATE_UNRESOLVED]` を報告します。切替前に同等の索引を作成してください。
+- MySQL、MariaDB、Oracle、H2 など部分索引のない移行先では、一意索引を作成しません（`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`。述語なしでは元が許す行を拒否するため）。非一意索引は全行を対象に述語なしで作成します（`[SCHEMA_INDEX_PREDICATE_DROPPED]`）。
+- `APPLY_DIFFERENCES` では同名で同じ意味の述語を保持します。SQL Server の `([code] IS NOT NULL AND [id]>(0))` と PostgreSQL の `((code IS NOT NULL) AND (id > 0))` などです。
+
+計算（生成）列も値式として同様に変換します。`CAST`/`CONVERT`（SQL Server の型先行形式と MySQL の `CONVERT(x, type)`）、`::`、文字列連結、`UPPER`/`LOWER`、`LEN`/`CHAR_LENGTH`、`SUBSTRING`、算術演算が対象です。長さなしの文字列キャストは SQL Server の暗黙の30を使います。
+
+- 動作差は `[SCHEMA_COMPUTED_CONVERTED]` です。SQL Server の仮想計算列は、書き込み時だけ計算する PostgreSQL 18 未満では `STORED` にします。
+- `isnumeric()` など変換不能な部分がある式は**通常列**にし `[SCHEMA_COMPUTED_UNRESOLVED]` を報告します。データジョブは `writeComputedColumns` に列挙して元の値をコピーします。新規・更新行は再計算しないので切替前に移行先で式を定義してください。`REQUIRE_EXISTING` は既存表をそのまま使います。
+
+DEFAULT、CHECK、計算列で SQL Server の `DATEDIFF(day|month|year, start, end)`、MySQL の `DATEDIFF(end, start)`、PostgreSQL の `date - date` を変換します。時刻部分を無視して日・月・年の境界を数え、SQL Server では `DATEDIFF`、MySQL では `DATEDIFF` と `YEAR()`/`MONTH()`、PostgreSQL では `CAST(... AS date)` の差と `EXTRACT`、Oracle では `TRUNC` の差と `EXTRACT` を使います。他の単位（`week`、`quarter`、`hour` など）と MySQL の `TIMESTAMPDIFF` は未解決です。`'2000-01-01'` などは移行先の日付リテラルにします。
+
+検索・単純 `CASE`、SQL Server の `IIF(condition, then, else)`、Oracle の `NVL2(value, not null, null)` と `DECODE(value, search, result, ...,
+default)` はすべて検索 `CASE WHEN ... THEN ... END` にします。`NULLIF` と `COALESCE`（`ISNULL`、`IFNULL`、`NVL` からも）は保持します。`DECODE` は NULL 同士を一致させるため、`NULL` 検索は `IS NULL` にし、列または NULL になり得る検索値は未解決です。結果が数値と文字列など異種の `CASE` / `COALESCE` は、SQL Server は型優先順位で変換し PostgreSQL は拒否するため未解決にします。
+
+ビューとトリガーは転送しません。転送対象表を読むビュー（別のビュー経由も含む）と表上のトリガーを `[SCHEMA_DEPENDENT_OBJECT]` で示します。利用開始前に移行先で作成してください。ビュー定義は表名全体で照合するため同名の列・別名で検出される可能性があります。読み取れなければその旨を報告します。
+
+異種製品では各ビューに `CREATE VIEW` の提案または変換不能理由を追加します。単一の `SELECT [DISTINCT]`、名前付き列・計算列同様の式と `COUNT`、`SUM`、`AVG`、`MIN`、`MAX`、`FROM` の転送対象表・列挙ビューと別名、`[INNER|LEFT|RIGHT|FULL|
+CROSS] JOIN ... ON`、`WHERE`、`GROUP BY`、`HAVING` を変換します。名前変更表は元の名前を別名として保持します。サブクエリ、`UNION`、ウィンドウ関数（`OVER`）、`WITH`、`TOP`/`LIMIT`、`ORDER BY`、ビュー列リスト、転送対象外表、MySQL の `FULL JOIN` は未対応です。提案は実行しません。コピー後に確認して依存ビューから順に作成してください。準備済みジョブの `dependent-views.sql` にも依存順の `CREATE VIEW`、差分コメント、変換不能ビューの理由を出力します。同種製品間では、表の名前変更がなければ元のクエリを使います。
+
+トリガー本体は製品固有の手続き言語なので変換しません。`BEFORE`/`AFTER`/`INSTEAD OF` とイベント、行・文単位（SQL Server の表トリガーは常に文単位）、PostgreSQL の呼び出し関数、書き込み先表（転送対象外は移行先でも必要）を記述します。異種製品では SQL Server の `inserted`/`deleted`（他製品の OLD/NEW）使用や MySQL に文単位トリガーがないことも示します。
+
+精度未宣言の小数列（PostgreSQL の `numeric`、Oracle の `NUMBER`）は移行先の最大精度とその半分のスケールで作成し `[SCHEMA_NUMERIC_PRECISION]` を記録します。MySQL は `NUMERIC(65,30)`、SQL Server は `NUMERIC(38,19)` です。既定の MySQL `DECIMAL(10,0)` や SQL Server `DECIMAL(18,0)` では小数が失われます。最大の移行元値を表示精度と照合してください。
+
+マッピングファイルでは CHECK（表・列）、計算式、索引述語の列名もトークン単位で置換します。`(` または `.` が続く名前は保持し、修飾名の最後を置換し、リテラルは保持します。その後、新しい名前で製品間変換します。
+
+GUI の Warnings タブは **Target / Converted checks** と **Target / Check constraints** に分類します。
 
 ### 製品間のキー、インデックス、インデックス型 {#keys-indexes-and-index-types-between-products}
 
@@ -203,7 +242,7 @@ tables:
 
 キーはソーステーブルとソース列を識別します。省略された名前は変更されません。ジョブ内の `targetSchema` は、ターゲットの名前空間を制御します。日本語の名前とスペースは保持されます。ソース テーブルの ID は、キャプチャされた Schema 内で一意に解決される必要があり、すべてのマッピングは選択されたテーブルを参照する必要があります。同じソース スキーマから参照されるすべての親を含めます。不明なフィールド/列、重複ルール、および大文字と小文字を区別しないターゲット名の衝突は、実行前に明示的に失敗します。
 
-共通の Schema プロジェクションは、PK/unique/FK 列とインデックス/インクルード列を更新し、複合キーの順序とインデックス オプションを保持します。元の Schema XML は変更されません。名前マッピングは、`CREATE_MISSING` と `APPLY_DIFFERENCES` の両方をサポートします。違いは、必要なマップ名とターゲットを比較し、**そうではない** が ALTER RENAME を推論します。既存の破壊的変更ガードは引き続き適用されます。 SQL 式は変換されません。タイプと値は、オプションの [列の型と変換](#column-types-and-value-conversions) を介してのみ変更されます。名前が変更されると、`[SCHEMA_MAPPING_EXPRESSIONS]` は、チェック、デフォルト、生成された式および述語がそのまま残ることを警告します。生成された SQL を検査します。 `ERROR` ポリシーはこの警告を拒否しますが、`WARN` は DDL を試して構成を調整することを許可します。
+共通の Schema プロジェクションは、PK/unique/FK 列とインデックス/インクルード列を更新し、複合キーの順序とインデックス オプションを保持します。元の Schema XML は変更されません。名前マッピングは、`CREATE_MISSING` と `APPLY_DIFFERENCES` の両方をサポートします。違いは、必要なマップ名とターゲットを比較し、**そうではない** が ALTER RENAME を推論します。既存の破壊的変更ガードは引き続き適用されます。 SQL 式は変換されません。タイプと値は、オプションの [列の型と変換](#column-types-and-value-conversions) を介してのみ変更されます。名前が変更されると、`[SCHEMA_MAPPING_EXPRESSIONS]` は、チェック、デフォルト、生成式、述語が部分的にだけ書き換わることを警告します。CHECK 条件・計算列・索引述語の変更された列名は置換しますが、ほかの SQL は保持します。生成された SQL を検査します。 `ERROR` ポリシーはこの警告を拒否しますが、`WARN` は DDL を試して構成を調整することを許可します。
 
 レビュー 成果物はマッピング バイトを `transfer-mapping.yaml` として保持します。元のマッピングとキャプチャされたコピーの両方にフィンガープリントが付けられ、実行前にチェックされます。コメント編集であっても再度のレビューが必要です。 GUI/Gradle を再利用できるように、元のジョブとマッピングを一緒に保持します。プライベートにキャプチャされたジョブは監査証拠であり、再配置されたスタンドアロン構成ではありません。既存のジョブの形式/バージョンと公開結果レコードの形式は変更されません。 `TransferNameMappingIO` は添加剤 Java API です。個別の Gradle 呼び出し全体で、構成ピンはジョブ バイトをカバーします。実行では独自の新しいレビューが実行され、以前のレポートは再生されません。マッピングを変更した後、新しいレビューを検査します。 [マップされたジョブの例](../examples/direct-transfer/schema-only-mapped.yaml)を参照してください。 `JDBC_DIRECT` の場合、同じマッピングが生成された一括ジョブの `targetTable` および `columnMappings` に解決されます。ソース クエリとキーセットの順序は元の識別子を保持します。 INSERT、空のターゲット/PK チェック、およびコピー後の検証では、マップされたターゲット識別子が使用されます。キー付き読み取りの要件、ID/NULL の保存、トランザクション チャンク、親優先の順序付け、および自動再生なしは変更されていません。移植可能な JDBC バッチは、通常の CRUD で生成された値を適用するのではなく、指定された監査タイムスタンプ (`created_at`、`updated_at`) とバージョン カウンター (`lock_version`、`version_no`) を NULL を含めてそのままバインドします。これにより、SQL プレースホルダーもバインドされたコピー列と位置合わせされます。通常の CRUD 世代はその規則を保持しています。存在しないマップされたテーブルを準備するには `CREATE_MISSING` を使用し、すでに互換性のある空のマップされたターゲットにコピーするには `REQUIRE_EXISTING` を使用します。 DDL が準備されていない場合、ソース式は使用されません。 `REQUIRE_EXISTING` モードでは、名前の変更だけでは式の警告は生成されません。データ転送にはSchemaの違いは適用されません。
 

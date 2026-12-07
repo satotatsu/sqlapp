@@ -30,6 +30,7 @@
  | SQL スプリッターの引用とセッション ポリシーを確認する | [SQL スプリッターのレビュー](sql-splitter-review.md) | 
  | 共有ユーティリティの変更と変換ルールを確認する | [共有ユーティリティの動作](utilities.md) | 
  | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 
+| ClickHouse 移行先変換の提案を確認 | [ClickHouse 移行先](clickhouse-migration-target.md) |
  | Access の複雑なカラム設計と保留中の検証を確認してください | [複雑な列にアクセスする](access-complex-columns.md) | 
  | Db2 LUW メタデータと DDL の再作成を確認します。 | [Db2 Dialectのカバレッジ](db2-dialect-parity.md) | 
  | Db2 Dialect完了ゲートを確認してください | [Db2 Dialectの完成](db2-dialect-completion.md) | 

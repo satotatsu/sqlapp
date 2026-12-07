@@ -34,6 +34,7 @@ Java プラグインを使用しないビルドでは、[はじめに](getting-s
  | `testOnly` | `Property<Boolean>` | はい | `false` | 単体テストを実行して何もビルドしない | 
  | `dataTestsEnabled` | `Property<Boolean>` | はい | `true` | 構築したモデルを検証する。ロールバックはエンジンのトランザクション対応による | 
  | `fullRefresh` | `Property<Boolean>` | はい | `false` | すべての行から [インクリメンタルモデル](#incremental-models) を再構築します | 
+| `strictReferences` | `Property<Boolean>` | はい | `false` | 参照なしでリレーションを読むと構築前に失敗。YAML の同名キーでも有効 |
  | `targetMappingFile` | `RegularFileProperty` | no | — | 完全なビルド後に書き込まれた、[宣言された列の型](#declared-columns) による名前マッピングの転送 | 
 
 ## 構成 {#configuration}
@@ -49,7 +50,7 @@ models:
   - name: stg_customer             # view is the default
     query: |
       SELECT id, upper(name) AS name
-      FROM /*$source('raw_customer')*/raw_customer
+      FROM /*$source*/raw_customer
   - name: customer_sales
     sql: models/customer_sales.sql # relative to this YAML
     materialized: table
@@ -64,6 +65,7 @@ models:
  | `models[].materialized` | `view` (デフォルト) または `table` | 
  | `models[].schema` | オプションのスキーマ。行方不明時に作成される | 
  | `models[].parameters` | SQL の sqlapp コメント テンプレート パラメーターの値 | 
+| `strictReferences` | `true` は参照なしでモデル・ソースを読むと構築前に失敗 |
  | `sources[].table` | 既存のテーブル、`table` または `schema.table`。名前にドットが含まれる場合は、`schema` を個別に使用してください | 
  | `sources[].file` | データ ファイルはその場で読み取られます。 `data/*.parquet` などのグロブがエンジンに渡されます | 
  | `sources[].format` | ファイル拡張子が識別できない場合は、`parquet`、`csv`、`tsv`、または `json` | 
@@ -72,28 +74,37 @@ models:
 
 ## モデル SQL と参考資料 {#model-sql-and-references}
 
-モデル SQL は、通常の sqlapp コメント テンプレートです。参照は、置換コメントの後にプレースホルダー識別子が続くものであるため、ファイルはエディターで通常の SQL として実行できます。
+モデル SQL は、通常の sqlapp コメント テンプレートです。参照は、置換コメントの後にプレースホルダー識別子が続くものであるため、モデル構築済みのデータベースに対して通常の SQL として実行できます。
 
 ```sql
 -- models/customer_sales.sql
 WITH big AS (
   SELECT customer_id, amount
-  FROM /*$ref('stg_order')*/stg_order
+  FROM /*$ref*/stg_order
   WHERE amount >= /*minimumAmount*/0
 )
 SELECT c.id, c.name, sum(big.amount) AS total
-FROM /*$ref('stg_customer')*/stg_customer c
+FROM /*$ref*/stg_customer c
 JOIN big ON big.customer_id = c.id
 GROUP BY c.id, c.name
 ```
 
-- `/*$ref('model')*/placeholder` は別のモデルを読み取り、それを依存関係にします。ビルド順序はこれらの参照のみから得られます。
-- `/*$source('source')*/placeholder` は宣言されたソースを読み取ります。
-- プレースホルダーは必須なので破棄されます。修飾 (`main.raw_order`) することも、二重引用符で囲むこともできます。
-- バインド パラメーター `/*minimumAmount*/0` などの他のコメント テンプレート機能は通常どおりに動作し、値を `parameters` から取得します。
-- クエリが `CREATE` ステートメントに埋め込まれているため、末尾の `;` は削除されます。
+- `/*$ref*/placeholder` は最後の部分を名前に持つモデルを読み、依存関係にします。ビルド順は参照だけで決まります。`staging.stg_order` などの修飾名は、モデルが `schema` を指定していればそのスキーマを使います。
+- `/*$source*/placeholder` は宣言ソースを読みます。ソース名かテーブル（`erp.orders`、一意なら `orders`）を指定できます。
+- 長形式 `/*$ref('model')*/placeholder` と `/*$source('source')*/placeholder` は名前を明示します。開発用テーブルなどプレースホルダーが異なる場合に使います。ファイルソースはテーブル名を持たないのでソース名を使います。
+- プレースホルダーは実際のリレーションに置換されます。修飾（`main.raw_order`）または二重引用符を使用できます。
+- 参照は SQL 内だけで認識し、コメントや文字列内では依存関係になりません。行コメントでは評価前に参照のコメント記号を除去し、コメントアウトした SQL を実行させません。
+- `/*minimumAmount*/0` などは従来どおり `parameters` の値を使います。`ref` と `source` は予約名です。
+- `CREATE` 文への埋め込みのため、コメントが続く場合も末尾の `;` は除去します。
 
-不明な参照、`ref` (またはその逆) を介したソースへの参照、自己参照、重複した名前、および循環依存関係は、接続が開かれる前に拒否されます。
+不明な参照、一致しない・複数一致するソース、`ref` でのソース参照（逆も同じ）、自己参照、重複名、循環依存は接続前に拒否します。データテストの参照も同様です。
+
+名前だけで読んだリレーションは依存関係にならず、後で構築されたり変更がリネージに伝わらなかったりします。`FROM`、`JOIN`、`FROM` リストのカンマの後に他モデル・自己・宣言ソースのテーブルがあると、`Model report reads model stg_order as stg_order without a reference ...
+Write /*$ref*/stg_order.` などを警告して続行します。パイプラインは `MODELS` ステップに警告を追加します。字句検査なので CTE 名、テーブル関数、サブクエリを無視し、動的な名前は見つけられません。
+
+CI などでは YAML 最上位の `strictReferences: true` またはタスクの `strictReferences` を指定すると、接続前に警告を一つのエラーにまとめ、何も構築しません。
+
+短形式と長形式は同じリレーションを構築しますが、フィンガープリントは SQL テキストを含みます。増分モデルまたはその参照先の書き換え後には一度 `fullRefresh` が必要です。`modifiedOnly` は書き換えたモデルを一度再構築します。ファイルソースは解決後のパスでなく YAML のパスで識別するので、移動でフィンガープリントは変わりません。
 
 ## マテリアライズとトランザクション {#materialization-and-transactions}
 
@@ -208,7 +219,7 @@ models:
 
 ```sql
 SELECT customer_id, ROUND(total, 2) AS total, CAST(ordered_at AS DATE) AS order_date
-FROM /*$ref('stg_order')*/stg_order
+FROM /*$ref*/stg_order
 ```
 
 エラーでは、モデル、列、行数、タイプの名前が示されます。データ値は含まれていません。主キー列は常に NOT NULL です。
@@ -260,7 +271,7 @@ models:
       - rowCount: {min: 1}
       - name: no-cancelled
         severity: warn
-        sql: SELECT * FROM /*$ref('ORDER_FACT')*/ORDER_FACT WHERE STATUS = 'CANCELLED'
+        sql: SELECT * FROM /*$ref*/ORDER_FACT WHERE STATUS = 'CANCELLED'
 ```
 
  | ルール | 失敗した行 | 
@@ -293,9 +304,9 @@ models:
       - {name: UPDATED_AT, type: TIMESTAMP}
     primaryKey: [ORDER_ID]
     query: |
-      SELECT ORDER_ID, AMOUNT, UPDATED_AT FROM /*$ref('stg_order')*/stg_order
+      SELECT ORDER_ID, AMOUNT, UPDATED_AT FROM /*$ref*/stg_order
       /*if isIncremental*/
-      WHERE UPDATED_AT > (SELECT max(UPDATED_AT) FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+      WHERE UPDATED_AT > (SELECT max(UPDATED_AT) FROM /*$ref*/ORDER_FACT)
       /*end*/
 ```
 
@@ -311,7 +322,7 @@ models:
 
 ```sql
 /*if isIncremental*/
-WHERE UPDATED_AT > (SELECT max(UPDATED_AT) - INTERVAL 3 DAY FROM /*$ref('ORDER_FACT')*/ORDER_FACT)
+WHERE UPDATED_AT > (SELECT max(UPDATED_AT) - INTERVAL 3 DAY FROM /*$ref*/ORDER_FACT)
 /*end*/
 ```
 
@@ -479,6 +490,7 @@ runMigrationPipeline {
  | `fullRefresh` | `Property<Boolean>` | はい | `false` | すべての行から増分モデルを再構築する | 
 | `resumeRun` | `Property<String>` | いいえ | — | 再開する失敗した実行のID。[失敗した実行の再開](#resuming-a-failed-run)を参照 |
  | `previewLoad` | `Property<Boolean>` | はい | `false` | レビュー時だけ、移行元とエンジンに対してロードジョブもレビュー。後述を参照 |
+| `strictReferences` | `Property<Boolean>` | はい | `false` | 参照なしでリレーションを読むと構築前に `MODELS` を失敗させる |
 | `workspaceDirectory` | `DirectoryProperty` | はい | `build/sqlapp-migration/pipeline` | 実行ごとに 1 つのディレクトリ |
 
 `allowExecution` がない場合、タスクは接続せずに定義を読み取り、承認するフィンガープリントをログに記録します。`previewLoad = true` では、実行時と同様に各ロードジョブを移行元とエンジンに対してレビューしますが、行のコピーや実行の記録はしません。各 `INCREMENTAL` テーブルのウィンドウ（`rows with UPDATED_AT >= …`）やロードジョブをまたぐ外部キーなど、レビューの警告をログに記録します。レビューはワークスペースの `previews` 配下に保持します。この場合は `sourceDataSource` とエンジンの `dataSource` が必要で、`targetDataSource` は使いません。フィンガープリントはパイプラインファイル、両方の転送ジョブ、モデルYAML、SQLファイルを含むすべてのモデル定義を対象とします。変更には新たな承認が必要で、各ステップで定義が引き続き承認済みのものかを確認します。

@@ -26,7 +26,7 @@ Java を直接使用するには、`GenerateDataInsertCommand` または `Genera
 
 シードは、スキーマ名、テーブル名、ルックアップの種類、およびグループ名から独立したランダム ストリームを派生します。複製には、同じアイデンティティ、構成、ソース値、およびソース順序が必要です。ルックアップクエリでは明示的な `ORDER BY` を使用します。無関係なグループを変更しても、別のグループのランダム ストリームは消費されません。シードがないと、選択はランダムのままになります。
 
-この設定は、組み込みのルックアップ選択のみを制御します。 UUID、ランダム ヘルパー、現在時刻、外部状態、または副作用を使用するカスタム MVEL 式は、個別に決定的にする必要があります。開始状態が異なるデータベースで同一の ID 値が生成されることは保証されません。
+シードは式で使う組み込みの乱数ヘルパー（`nextInt`、`nextLong`、`nextDouble`、`nextFloat`、`nextHex`、`nextAlpha`、`nextAlphaNumeric`、`nextUUID`）も制御します。文字列・浮動小数点・UUID 列の生成時の既定式も対象です。各テーブルのストリームはスキーマ名とテーブル名から生成され、値は `dmlBatchSize`、`insertMethod`、`countRowsBeforeInsert` に依存しません。旧版が生成したテンプレートでは UUID 列に `java.util.UUID.randomUUID()` を使っているため、再現するには `nextUUID()` に置き換えます。`java.util.UUID.randomUUID()`、ほかの乱数源、現在時刻、外部状態や副作用を使うカスタム MVEL 式は別途決定的にする必要があります。開始状態が異なるデータベースで同一の identity 値が生成される保証はありません。
 
 ## カスタム Java 関数と MVEL オーバーロードの制限 {#custom-java-functions-and-mvel-overload-limitations}
 
