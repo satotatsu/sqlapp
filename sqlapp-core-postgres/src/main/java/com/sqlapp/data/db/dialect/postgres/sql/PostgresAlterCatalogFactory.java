@@ -23,7 +23,8 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference, Map<String, String> externalValues) {
 		var original = (Catalog) difference.getOriginal();
 		var target = (Catalog) difference.getTarget();
-		// Checked for the whole catalog first, so that every change is reported together.
+		// Checked for the whole catalog first, so that every change is reported
+		// together.
 		var partitionWarnings = PostgresPartitionChanges.check(difference,
 				PostgresPartitionChanges.find(original, target));
 		var plan = new PostgresSchemaObjectDiff(original, target, externalValues, getDialect());

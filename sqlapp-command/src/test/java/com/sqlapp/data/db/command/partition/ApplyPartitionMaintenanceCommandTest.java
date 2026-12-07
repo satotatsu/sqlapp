@@ -72,7 +72,9 @@ class ApplyPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 		}
 	}
 
-	/** A failure to close the connection is a warning; it does not hide the result. */
+	/**
+	 * A failure to close the connection is a warning; it does not hide the result.
+	 */
 	@Test
 	void keepsTheResultWhenTheConnectionCannotBeClosed() throws Exception {
 		HikariDataSource ds = newInternalDataSource();
@@ -85,8 +87,8 @@ class ApplyPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 						Object value = invoke(method, real, args);
 						if (method.getName().equals("getConnection")) {
 							Connection connection = (Connection) value;
-							return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
-									(p, m, a) -> {
+							return Proxy.newProxyInstance(getClass().getClassLoader(),
+									new Class<?>[] { Connection.class }, (p, m, a) -> {
 										if (m.getName().equals("close")) {
 											connection.close();
 											throw new SQLException("Connection is closed", "08003");

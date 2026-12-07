@@ -166,15 +166,14 @@ class Postgres100PartitionOfTest {
 		table.getColumns().add("created_at", c -> c.setDataType(DataType.DATE).setNotNull(true));
 		table.getColumns().add("note", c -> c.setDataType(DataType.VARCHAR).setLength(10));
 		table.getColumns().forEach(c -> c.getSpecifics().put(INHERITED, "true"));
-		table.getConstraints()
-				.addUniqueConstraint("events_2024_pkey", true, table.getColumns().get("id"),
-						table.getColumns().get("created_at"))
-				.getSpecifics().put(INHERITED, "true");
+		table.getConstraints().addUniqueConstraint("events_2024_pkey", true, table.getColumns().get("id"),
+				table.getColumns().get("created_at")).getSpecifics().put(INHERITED, "true");
 		table.getConstraints().addCheckConstraint("events_note_check", "(note <> '')").getSpecifics().put(INHERITED,
 				"true");
 		table.getConstraints().addCheckConstraint("events_2024_local_check", "(id > 0)");
-		table.getIndexes().add("events_2024_pkey", true, table.getColumns().get("id"),
-				table.getColumns().get("created_at")).getSpecifics().put(INHERITED, "true");
+		table.getIndexes()
+				.add("events_2024_pkey", true, table.getColumns().get("id"), table.getColumns().get("created_at"))
+				.getSpecifics().put(INHERITED, "true");
 		table.getIndexes().add("events_2024_note_idx", table.getColumns().get("note")).getSpecifics().put(INHERITED,
 				"true");
 		table.getIndexes().add("events_2024_local_idx", table.getColumns().get("created_at"));

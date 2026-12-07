@@ -760,8 +760,8 @@ public final class TransferFileImportService {
 						TransferDefaultConversions.sourceDialect(loaded.schema(),
 								loaded.configuration().defaultConversion()),
 						dialect, loaded.configuration().defaultConversion())) {
-					var written = target.getColumns().get(source.getTable().getColumns().indexOf(
-							source.getTable().getColumns().get(name)));
+					var written = target.getColumns()
+							.get(source.getTable().getColumns().indexOf(source.getTable().getColumns().get(name)));
 					written.setFormula(null);
 					written.setFormulaPersisted(false);
 				}

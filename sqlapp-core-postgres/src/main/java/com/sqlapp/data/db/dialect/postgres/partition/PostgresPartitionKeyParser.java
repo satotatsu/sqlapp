@@ -30,8 +30,9 @@ public final class PostgresPartitionKeyParser {
 	private static final String IDENTIFIER = "(?:\"(?:[^\"]|\"\")+\"|[A-Za-z_][A-Za-z0-9_$]*)";
 	private static final String QUALIFIED = IDENTIFIER + "(?:\\." + IDENTIFIER + ")*";
 	/** A column, an optional COLLATE and an optional operator class. */
-	private static final Pattern COLUMN = Pattern.compile("(?<name>" + IDENTIFIER + ")(?:\\s+COLLATE\\s+"
-			+ QUALIFIED + ")?(?:\\s+" + QUALIFIED + ")?", Pattern.CASE_INSENSITIVE);
+	private static final Pattern COLUMN = Pattern.compile(
+			"(?<name>" + IDENTIFIER + ")(?:\\s+COLLATE\\s+" + QUALIFIED + ")?(?:\\s+" + QUALIFIED + ")?",
+			Pattern.CASE_INSENSITIVE);
 
 	/**
 	 * @param definition partition key definition

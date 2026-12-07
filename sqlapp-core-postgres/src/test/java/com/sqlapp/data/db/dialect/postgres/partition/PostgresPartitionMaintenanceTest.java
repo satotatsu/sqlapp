@@ -42,7 +42,10 @@ import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 
-/** Policy to SQL through the PostgreSQL dialect, with tables as the table reader gives them. */
+/**
+ * Policy to SQL through the PostgreSQL dialect, with tables as the table reader
+ * gives them.
+ */
 class PostgresPartitionMaintenanceTest {
 
 	private static final Instant NOW = Instant.parse("2026-12-05T01:00:00Z");
@@ -59,7 +62,9 @@ class PostgresPartitionMaintenanceTest {
 		return table;
 	}
 
-	/** A partition as read in a UTC session: low and high values keep the quotes. */
+	/**
+	 * A partition as read in a UTC session: low and high values keep the quotes.
+	 */
 	private static Table child(String name, String low, String high) {
 		Table parentRef = new Table("events");
 		parentRef.setSchemaName("public");
@@ -92,20 +97,23 @@ class PostgresPartitionMaintenanceTest {
 
 	@Test
 	void plansMissingPartitionsWithSql() {
-		PartitionMaintenanceResult result = plan(catalog(
-				child("events_p202612", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'"),
-				child("events_p202608", "'2026-07-31 15:00:00+00'", "'2026-08-31 15:00:00+00'")));
+		PartitionMaintenanceResult result = plan(
+				catalog(child("events_p202612", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'"),
+						child("events_p202608", "'2026-07-31 15:00:00+00'", "'2026-08-31 15:00:00+00'")));
 		PartitionPolicyResult policyResult = result.results().getFirst();
 		assertEquals(Status.CHANGES, policyResult.status());
 		List<PlannedPartition> creates = policyResult.plan().creates();
-		assertEquals(List.of("events_p202701", "events_p202702"), creates.stream().map(PlannedPartition::name).toList());
-		assertEquals("CREATE TABLE public.events_p202701 PARTITION OF public.events FOR VALUES FROM "
-				+ "('2027-01-01 00:00:00+09:00') TO ('2027-02-01 00:00:00+09:00')",
+		assertEquals(List.of("events_p202701", "events_p202702"),
+				creates.stream().map(PlannedPartition::name).toList());
+		assertEquals(
+				"CREATE TABLE public.events_p202701 PARTITION OF public.events FOR VALUES FROM "
+						+ "('2027-01-01 00:00:00+09:00') TO ('2027-02-01 00:00:00+09:00')",
 				creates.getFirst().sql().getFirst().getSqlText());
 		assertTrue(creates.getFirst().isReady());
 		assertTrue(creates.getFirst().transactional());
 		// retention of 3 months back from December: September 1st in Tokyo
-		assertEquals(List.of("events_p202608"), policyResult.plan().expired().stream().map(PlannedPartition::name).toList());
+		assertEquals(List.of("events_p202608"),
+				policyResult.plan().expired().stream().map(PlannedPartition::name).toList());
 		String json = PartitionPlanReport.toJson(result);
 		assertTrue(json.contains("\"CHANGES\" : 1"), json);
 		assertTrue(json.contains("\"productName\" : \"PostgreSQL\""), json);
@@ -114,10 +122,10 @@ class PostgresPartitionMaintenanceTest {
 
 	@Test
 	void reportsNoChange() {
-		PartitionMaintenanceResult result = plan(catalog(
-				child("a", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'"),
-				child("b", "'2026-12-31 15:00:00+00'", "'2027-01-31 15:00:00+00'"),
-				child("c", "'2027-01-31 15:00:00+00'", "'2027-02-28 15:00:00+00'")));
+		PartitionMaintenanceResult result = plan(
+				catalog(child("a", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'"),
+						child("b", "'2026-12-31 15:00:00+00'", "'2027-01-31 15:00:00+00'"),
+						child("c", "'2027-01-31 15:00:00+00'", "'2027-02-28 15:00:00+00'")));
 		assertEquals(Status.NO_CHANGE, result.results().getFirst().status());
 		assertTrue(result.isSuccessful());
 	}
@@ -150,9 +158,10 @@ class PostgresPartitionMaintenanceTest {
 
 	@Test
 	void leavesOperationsNotReadyWhileTheIdentifierLimitIsUnknown() {
-		PartitionPolicyResult policyResult = PartitionMaintenance.plan(catalog(), List.of(policy()),
-				new PartitionPlanOptions(DialectHolder.postgreSQL170, PartitionEnvironment.UNKNOWN, NOW)).results()
-				.getFirst();
+		PartitionPolicyResult policyResult = PartitionMaintenance
+				.plan(catalog(), List.of(policy()),
+						new PartitionPlanOptions(DialectHolder.postgreSQL170, PartitionEnvironment.UNKNOWN, NOW))
+				.results().getFirst();
 		assertFalse(policyResult.plan().creates().getFirst().isReady());
 	}
 
@@ -179,13 +188,15 @@ class PostgresPartitionMaintenanceTest {
 	void separatesStateFingerprintAndPlanId() {
 		Table december = child("events_p202612", "'2026-11-30 15:00:00+00'", "'2026-12-31 15:00:00+00'");
 		PartitionPolicyResult a = plan(catalog(december)).results().getFirst();
-		PartitionPolicyResult sameState = PartitionMaintenance.plan(catalog(december), List.of(policy()),
-				new PartitionPlanOptions(DialectHolder.postgreSQL170, ENVIRONMENT, NOW.plusSeconds(60))).results()
-				.getFirst();
+		PartitionPolicyResult sameState = PartitionMaintenance
+				.plan(catalog(december), List.of(policy()),
+						new PartitionPlanOptions(DialectHolder.postgreSQL170, ENVIRONMENT, NOW.plusSeconds(60)))
+				.results().getFirst();
 		PartitionPolicyResult otherState = plan(catalog()).results().getFirst();
-		PartitionPolicyResult otherVersion = PartitionMaintenance.plan(catalog(december), List.of(policy()),
-				new PartitionPlanOptions(DialectHolder.postgreSQL170,
-						new PartitionEnvironment("PostgreSQL", "17.3", ENVIRONMENT.identifierLimit()), NOW))
+		PartitionPolicyResult otherVersion = PartitionMaintenance
+				.plan(catalog(december), List.of(policy()),
+						new PartitionPlanOptions(DialectHolder.postgreSQL170,
+								new PartitionEnvironment("PostgreSQL", "17.3", ENVIRONMENT.identifierLimit()), NOW))
 				.results().getFirst();
 		assertEquals(a.policyFingerprint(), sameState.policyFingerprint());
 		assertEquals(a.stateFingerprint(), sameState.stateFingerprint());

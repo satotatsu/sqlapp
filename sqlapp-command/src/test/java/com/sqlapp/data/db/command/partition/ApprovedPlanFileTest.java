@@ -55,7 +55,8 @@ class ApprovedPlanFileTest {
 				ZoneId.of("Asia/Tokyo"), 1, Period.ofMonths(12), null);
 		return PartitionMaintenance.plan(catalog, List.of(policy),
 				new PartitionPlanOptions(DialectHolder.postgreSQL170,
-						new PartitionEnvironment("PostgreSQL", "18.4", IdentifierLimit.bytes(63, StandardCharsets.UTF_8)),
+						new PartitionEnvironment("PostgreSQL", "18.4",
+								IdentifierLimit.bytes(63, StandardCharsets.UTF_8)),
 						Instant.parse("2026-12-05T01:00:00Z")));
 	}
 
@@ -72,9 +73,9 @@ class ApprovedPlanFileTest {
 		assertEquals(parent, approvedParent.parent());
 		assertEquals(policyResult.policyFingerprint(), approvedParent.policyFingerprint());
 		assertEquals(policyResult.stateFingerprint(), approvedParent.stateFingerprint());
-		assertEquals(PartitionApprovedPlan.creates(policyResult.plan()), approvedParent.creates());
-		assertEquals(2, approvedParent.creates().size());
-		assertEquals("2026-12-01T00:00+09:00", approvedParent.creates().getFirst().lower());
+		assertEquals(PartitionApprovedPlan.operations(policyResult.plan()), approvedParent.operations());
+		assertEquals(2, approvedParent.operations().size());
+		assertEquals("2026-12-01T00:00+09:00", approvedParent.operations().getFirst().lower());
 	}
 
 	@Test

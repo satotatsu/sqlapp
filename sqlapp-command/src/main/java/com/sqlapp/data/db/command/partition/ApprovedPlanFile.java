@@ -10,7 +10,7 @@ import java.util.List;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApprovedPlan;
-import com.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedCreate;
+import com.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedOperation;
 import com.sqlapp.data.db.partition.PartitionApprovedPlan.ApprovedParent;
 import com.sqlapp.data.db.partition.PartitionPlanReport;
 import com.sqlapp.data.db.partition.PartitionPrecondition;
@@ -47,7 +47,8 @@ public final class ApprovedPlanFile {
 		} catch (JacksonException e) {
 			throw new CommandException("Approved plan is not valid JSON: " + e.getOriginalMessage(), e);
 		}
-		if (root == null || !root.isObject() || root.path("formatVersion").asInt(-1) != PartitionPlanReport.FORMAT_VERSION) {
+		if (root == null || !root.isObject()
+				|| root.path("formatVersion").asInt(-1) != PartitionPlanReport.FORMAT_VERSION) {
 			throw new CommandException(
 					"Not a partition maintenance plan of format version " + PartitionPlanReport.FORMAT_VERSION);
 		}
@@ -66,18 +67,25 @@ public final class ApprovedPlanFile {
 					? new ParentTableIdentity(parentNode.path("id").asLong(), text(parentNode, "schemaName"),
 							required(parentNode, "tableName"))
 					: null;
-			List<ApprovedCreate> creates = new ArrayList<>();
+			List<ApprovedOperation> operations = new ArrayList<>();
 			for (JsonNode operation : policy.path("operations")) {
 				List<PartitionPrecondition.Status> preconditions = new ArrayList<>();
 				for (JsonNode precondition : operation.path("preconditions")) {
 					preconditions.add(PartitionPrecondition.Status.valueOf(required(precondition, "status")));
 				}
-				creates.add(new ApprovedCreate(operation.path("order").asInt(), text(operation, "schemaName"),
-						required(operation, "name"), required(operation, "lowerTyped"),
+				PartitionApprovedPlan.Operation kind;
+				try {
+					kind = PartitionApprovedPlan.Operation.valueOf(required(operation, "operation"));
+				} catch (IllegalArgumentException e) {
+					throw new CommandException("The plan has an unknown operation " + text(operation, "operation")
+							+ "; it is not an approvable plan");
+				}
+				operations.add(new ApprovedOperation(kind, operation.path("order").asInt(),
+						text(operation, "schemaName"), required(operation, "name"), required(operation, "lowerTyped"),
 						required(operation, "upperTyped"), preconditions));
 			}
 			parents.add(new ApprovedParent(id, text(policy, "policyFingerprint"), text(policy, "stateFingerprint"),
-					parent, creates));
+					parent, operations));
 		}
 		return new PartitionApprovedPlan(identity, parents);
 	}

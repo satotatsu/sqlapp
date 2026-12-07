@@ -70,8 +70,8 @@ public class Postgres100TableReader extends Postgres93TableReader {
 	/**
 	 * Specific key, set to {@code true} on a column, constraint or index of a
 	 * partition that comes from the partition parent ({@code attinhcount},
-	 * {@code coninhcount}/{@code conparentid}, or an index that is a partition of
-	 * a parent index). PostgreSQL creates these with {@code PARTITION OF}, so they
+	 * {@code coninhcount}/{@code conparentid}, or an index that is a partition of a
+	 * parent index). PostgreSQL creates these with {@code PARTITION OF}, so they
 	 * are not written again.
 	 */
 	public static final String INHERITED_SPECIFIC = "postgres.inherited";
@@ -83,8 +83,8 @@ public class Postgres100TableReader extends Postgres93TableReader {
 	public static final String PARTITION_LOCAL_NOT_NULL_SPECIFIC = "postgres.partitionLocalNotNull";
 
 	/**
-	 * Specific key, set to {@code true} on an inherited column of a partition
-	 * whose default differs from the default of the parent column.
+	 * Specific key, set to {@code true} on an inherited column of a partition whose
+	 * default differs from the default of the parent column.
 	 */
 	public static final String PARTITION_LOCAL_DEFAULT_SPECIFIC = "postgres.partitionLocalDefault";
 
@@ -172,8 +172,8 @@ public class Postgres100TableReader extends Postgres93TableReader {
 	}
 
 	/**
-	 * Marks the columns, constraints and indexes that partitions inherit from
-	 * their parent, with one query for all partitions read.
+	 * Marks the columns, constraints and indexes that partitions inherit from their
+	 * parent, with one query for all partitions read.
 	 */
 	protected void setPartitionInheritance(Connection connection, ParametersContext context, List<Table> list) {
 		if (CommonUtils.isEmpty(list)) {
@@ -189,8 +189,8 @@ public class Postgres100TableReader extends Postgres93TableReader {
 			return;
 		}
 		ParametersContext clone = context.clone();
-		clone.put(SCHEMA_NAME, CommonUtils.linkedSet(partitions.values().stream().map(Table::getSchemaName)
-				.toArray(String[]::new)));
+		clone.put(SCHEMA_NAME,
+				CommonUtils.linkedSet(partitions.values().stream().map(Table::getSchemaName).toArray(String[]::new)));
 		clone.put(TABLE_NAME,
 				CommonUtils.linkedSet(partitions.values().stream().map(Table::getName).toArray(String[]::new)));
 		execute(connection, getPartitionInheritanceSqlNode(), clone, new ResultSetNextHandler() {
@@ -212,13 +212,13 @@ public class Postgres100TableReader extends Postgres93TableReader {
 		if (table == null) {
 			return;
 		}
-		setInherited(table, getString(rs, "object_type"), getString(rs, "object_name"),
-				getInt(rs, "inherit_count") > 0, Boolean.TRUE.equals(getBoolean(rs, "local_not_null")),
+		setInherited(table, getString(rs, "object_type"), getString(rs, "object_name"), getInt(rs, "inherit_count") > 0,
+				Boolean.TRUE.equals(getBoolean(rs, "local_not_null")),
 				Boolean.TRUE.equals(getBoolean(rs, "local_default")));
 	}
 
-	static void setInherited(Table table, String objectType, String objectName, boolean inherited,
-			boolean localNotNull, boolean localDefault) {
+	static void setInherited(Table table, String objectType, String objectName, boolean inherited, boolean localNotNull,
+			boolean localDefault) {
 		if ("COLUMN".equals(objectType)) {
 			Column column = table.getColumns().get(objectName);
 			if (column == null) {

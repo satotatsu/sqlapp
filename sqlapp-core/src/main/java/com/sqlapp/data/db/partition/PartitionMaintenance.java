@@ -152,7 +152,7 @@ public final class PartitionMaintenance {
 		if (unsupported) {
 			return PartitionPolicyResult.Status.UNSUPPORTED;
 		}
-		return plan.creates().isEmpty() ? PartitionPolicyResult.Status.NO_CHANGE
+		return plan.creates().isEmpty() && plan.detaches().isEmpty() ? PartitionPolicyResult.Status.NO_CHANGE
 				: PartitionPolicyResult.Status.CHANGES;
 	}
 
@@ -170,7 +170,8 @@ public final class PartitionMaintenance {
 	public static String policyFingerprint(PartitionPolicy policy) {
 		return PartitionPlanner.sha256(String.join("\n", policy.id(), String.valueOf(policy.schemaName()),
 				policy.tableName(), policy.interval().toString(), policy.timeZone().getId(),
-				String.valueOf(policy.ahead()), String.valueOf(policy.retention()), policy.nameTemplate()));
+				String.valueOf(policy.ahead()), String.valueOf(policy.retention()), policy.nameTemplate(),
+				String.valueOf(policy.expiry())));
 	}
 
 	private static String stateFingerprint(PartitionEnvironment environment, Dialect dialect, Table table,
@@ -198,6 +199,10 @@ public final class PartitionMaintenance {
 			builder.append(create.name()).append('|').append(create.bound().lower()).append('|')
 					.append(create.bound().upper()).append('\n');
 		}
+		for (PlannedPartition detach : plan.detaches()) {
+			builder.append("detach|").append(detach.schemaName()).append('.').append(detach.name()).append('\n');
+		}
+		builder.append(plan.expiryDeferred()).append('\n');
 		builder.append(plan.retentionBoundary());
 		return builder.toString();
 	}

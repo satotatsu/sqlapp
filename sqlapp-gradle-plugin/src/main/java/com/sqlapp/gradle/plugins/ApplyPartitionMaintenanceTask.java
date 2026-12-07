@@ -2,11 +2,14 @@ package com.sqlapp.gradle.plugins;
 
 import java.io.File;
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.provider.SetProperty;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
@@ -16,17 +19,20 @@ import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
 import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
+import com.sqlapp.data.db.partition.PartitionExpiry;
 
 /**
  * Applies partition maintenance from a YAML policy file: it creates the missing
- * partitions of the current and the coming periods. Expired partitions are only
- * reported.
+ * partitions of the current and the coming periods. Expired partitions are
+ * detached only when the policy has an {@code expiry} operation and
+ * {@code allowedExpiryOperations} allows it; otherwise they are reported.
  *
  * <pre>
  * applyPartitionMaintenance {
  *     dataSource { ... }
  *     policyFile = file("partition-policies.yaml")
  *     // approvedPlanFile = file("build/partition/plan.json")
+ *     // allowedExpiryOperations = ["DETACH"]
  * }
  * </pre>
  *
@@ -41,6 +47,8 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 				.dir(ApplyPartitionMaintenanceCommand.DEFAULT_RUN_DIRECTORY));
 		getLockTimeout().convention(Duration.ofSeconds(3).toString());
 		getStatementTimeout().convention(Duration.ofSeconds(30).toString());
+		getAllowedExpiryOperations().convention(Set.of());
+		getMaxClockSkew().convention(Duration.ofMinutes(5).toString());
 	}
 
 	public void call(Action<ApplyPartitionMaintenanceTask> action) {
@@ -70,6 +78,17 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 	@Input
 	public abstract Property<String> getStatementTimeout();
 
+	/** Expiry operations the apply may run, such as DETACH; none by default. */
+	@Input
+	public abstract SetProperty<String> getAllowedExpiryOperations();
+
+	/**
+	 * Largest difference of the clocks of the database and the apply for expiry
+	 * operations to run, as an ISO-8601 duration; PT5M by default.
+	 */
+	@Input
+	public abstract Property<String> getMaxClockSkew();
+
 	@Override
 	protected ApplyPartitionMaintenanceCommand createCommand() {
 		return new ApplyPartitionMaintenanceCommand();
@@ -85,5 +104,11 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 		command.setRunDirectory(runDirectory);
 		command.setLockTimeout(Duration.parse(getLockTimeout().get()));
 		command.setStatementTimeout(Duration.parse(getStatementTimeout().get()));
+		Set<PartitionExpiry.Action> allowed = new LinkedHashSet<>();
+		for (String operation : getAllowedExpiryOperations().get()) {
+			allowed.add(PartitionExpiry.Action.valueOf(operation.trim()));
+		}
+		command.setAllowedExpiryOperations(allowed);
+		command.setMaxClockSkew(Duration.parse(getMaxClockSkew().get()));
 	}
 }

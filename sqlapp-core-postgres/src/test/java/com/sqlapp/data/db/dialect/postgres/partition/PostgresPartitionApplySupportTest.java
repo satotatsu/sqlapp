@@ -25,6 +25,7 @@ import com.sqlapp.data.db.dialect.postgres.DialectHolder;
 import com.sqlapp.data.db.dialect.postgres.Postgres150;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
 import com.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import com.sqlapp.data.db.partition.PartitionApplySupport.PermissionCheck;
 
@@ -49,11 +50,15 @@ class PostgresPartitionApplySupportTest {
 		}
 	}
 
-	/** A connection that answers each query by its SQL and parameters, and logs what it did. */
+	/**
+	 * A connection that answers each query by its SQL and parameters, and logs what
+	 * it did.
+	 */
 	private static final class Scripted {
 		final List<String> log = new ArrayList<>();
 		final BiFunction<String, List<Object>, Answer> answers;
 		boolean autoCommit = false;
+		int majorVersion = 18;
 
 		Scripted(BiFunction<String, List<Object>, Answer> answers) {
 			this.answers = answers;
@@ -77,6 +82,14 @@ class PostgresPartitionApplySupportTest {
 						yield null;
 					}
 					case "prepareStatement" -> statement((String) args[0]);
+					case "getMetaData" ->
+						(java.sql.DatabaseMetaData) Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { java.sql.DatabaseMetaData.class }, (p, m, a) -> {
+									if (m.getName().equals("getDatabaseMajorVersion")) {
+										return majorVersion;
+									}
+									throw new UnsupportedOperationException(m.getName());
+								});
 					default -> throw new UnsupportedOperationException(method.getName());
 					});
 		}
@@ -213,16 +226,16 @@ class PostgresPartitionApplySupportTest {
 
 	@Test
 	void givesUpTheRunLockAfterTheWait() throws SQLException {
-		Scripted scripted = new Scripted((sql, p) -> sql.contains("pg_advisory_xact_lock") ? Answer.error("55P03")
-				: Answer.row("3s"));
+		Scripted scripted = new Scripted(
+				(sql, p) -> sql.contains("pg_advisory_xact_lock") ? Answer.error("55P03") : Answer.row("3s"));
 		assertFalse(support.lock(scripted.connection(), EVENTS, Duration.ofSeconds(30)));
 		// the wait setting is made inside the savepoint, so rolling back to it puts
 		// lock_timeout back
 		assertEquals(List.of("SELECT current_setting('lock_timeout') []", "savepoint",
 				"SELECT set_config(?, ?, true) [lock_timeout, 30000ms]",
 				"SELECT pg_advisory_xact_lock(?, ?) [1397836880, -1]", "rollback to savepoint"), scripted.log);
-		Scripted broken = new Scripted((sql, p) -> sql.contains("pg_advisory_xact_lock") ? Answer.error("08006")
-				: Answer.row("3s"));
+		Scripted broken = new Scripted(
+				(sql, p) -> sql.contains("pg_advisory_xact_lock") ? Answer.error("08006") : Answer.row("3s"));
 		assertThrows(SQLException.class, () -> support.lock(broken.connection(), EVENTS, Duration.ofSeconds(30)));
 	}
 
@@ -250,6 +263,45 @@ class PostgresPartitionApplySupportTest {
 		support.checkPermissions(query.connection(), EVENTS, "public");
 		assertTrue(query.log.get(1).contains("pg_has_role(current_user, c.relowner, 'USAGE')"));
 		assertTrue(query.log.get(1).contains("has_schema_privilege(n.oid, 'CREATE')"));
+	}
+
+	@Test
+	void checksTheSchemaUsageToDetach() throws SQLException {
+		Scripted query = new Scripted((sql, p) -> Answer.row(Boolean.TRUE, Boolean.TRUE));
+		assertEquals(PermissionCheck.Result.GRANTED,
+				support.checkDetachPermissions(query.connection(), EVENTS, "archive").result());
+		assertTrue(query.log.get(1).contains("has_schema_privilege(n.oid, 'USAGE')"), query.log.toString());
+		Scripted noUsage = new Scripted((sql, p) -> Answer.row(Boolean.TRUE, Boolean.FALSE));
+		PermissionCheck denied = support.checkDetachPermissions(noUsage.connection(), EVENTS, "archive");
+		assertEquals(PermissionCheck.Result.DENIED, denied.result());
+		assertTrue(denied.message().contains("USAGE on the schema archive"), denied.message());
+	}
+
+	private PartitionApplySupport.PartitionState state(int major, Object... row) throws SQLException {
+		Scripted query = new Scripted((sql, p) -> row.length == 0 ? Answer.none() : Answer.row(row));
+		query.majorVersion = major;
+		PartitionApplySupport.PartitionState state = support.partitionState(query.connection(), EVENTS, "public",
+				"events_p202601");
+		assertEquals(major >= 14, query.log.getFirst().contains("inhdetachpending"), query.log.toString());
+		return state;
+	}
+
+	@Test
+	void readsTheStateOfAPartition() throws SQLException {
+		long parent = EVENTS.id();
+		assertEquals(new PartitionApplySupport.PartitionState(5L, PartitionApplySupport.PartitionState.Kind.ATTACHED),
+				state(18, 5L, Boolean.TRUE, "r", parent, Boolean.FALSE));
+		assertEquals(PartitionApplySupport.PartitionState.Kind.DETACH_PENDING,
+				state(18, 5L, Boolean.TRUE, "r", parent, Boolean.TRUE).kind());
+		assertEquals(PartitionApplySupport.PartitionState.Kind.NOT_ORDINARY,
+				state(18, 5L, Boolean.TRUE, "p", parent, Boolean.FALSE).kind());
+		assertEquals(PartitionApplySupport.PartitionState.Kind.NOT_ORDINARY,
+				state(13, 5L, Boolean.TRUE, "f", parent, Boolean.FALSE).kind());
+		assertEquals(PartitionApplySupport.PartitionState.Kind.OTHER_PARENT,
+				state(18, 5L, Boolean.TRUE, "r", 7L, Boolean.FALSE).kind());
+		assertEquals(PartitionApplySupport.PartitionState.Kind.DETACHED,
+				state(10, 5L, Boolean.FALSE, "r", null, Boolean.FALSE).kind());
+		assertEquals(PartitionApplySupport.PartitionState.Kind.MISSING, state(18).kind());
 	}
 
 	@Test

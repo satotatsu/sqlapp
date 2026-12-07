@@ -31,9 +31,11 @@ import java.util.regex.Pattern;
  *                     formatted with a {@link DateTimeFormatter} pattern, for
  *                     example {@code {table}_p{start:yyyyMM}}. {@code null}
  *                     gives a default for the interval.
+ * @param expiry       what to do with expired partitions, or {@code null} to
+ *                     only report them. It needs a retention.
  */
 public record PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-		ZoneId timeZone, Integer ahead, Period retention, String nameTemplate) {
+		ZoneId timeZone, Integer ahead, Period retention, String nameTemplate, PartitionExpiry expiry) {
 
 	/** Default of {@link #ahead()}. */
 	public static final int DEFAULT_AHEAD = 1;
@@ -65,6 +67,17 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 			};
 		}
 		validateTemplate(nameTemplate);
+		if (expiry != null && retention == null) {
+			throw new IllegalArgumentException("An expiry operation needs a retention: " + id);
+		}
+	}
+
+	/**
+	 * A policy that only reports expired partitions.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
+			ZoneId timeZone, Integer ahead, Period retention, String nameTemplate) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, null);
 	}
 
 	private static void validateTemplate(String template) {

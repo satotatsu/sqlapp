@@ -325,4 +325,107 @@ class PartitionPlannerTest {
 				"p_{start:yyyy_MM_dd}_{table}");
 		assertEquals("p_2026_12_05_events", policy.partitionName(LocalDateTime.of(2026, 12, 5, 0, 0)));
 	}
+
+	private static PartitionPolicy expiring(Integer maxPerRun) {
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
+				Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, maxPerRun));
+	}
+
+	private static PartitionDdlFactory detachingFactory(boolean detach) {
+		return new PartitionDdlFactory() {
+			@Override
+			public java.util.Set<PartitionOperation> supportedOperations() {
+				return detach ? java.util.EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DETACH)
+						: java.util.EnumSet.of(PartitionOperation.CREATE_RANGE);
+			}
+
+			@Override
+			public List<com.sqlapp.data.db.sql.SqlOperation> createPartition(Table parent, Table partition,
+					PartitionBound bound) {
+				return List.of(new com.sqlapp.data.db.sql.SqlOperation("CREATE " + partition.getName(),
+						com.sqlapp.data.db.sql.SqlType.ADD_PARTITION));
+			}
+
+			@Override
+			public List<com.sqlapp.data.db.sql.SqlOperation> detachPartition(Table parent, Table partition,
+					DetachMode mode) {
+				return List.of(new com.sqlapp.data.db.sql.SqlOperation("DETACH " + partition.getName() + " " + mode,
+						com.sqlapp.data.db.sql.SqlType.ALTER));
+			}
+		};
+	}
+
+	private static List<ExistingPartition> oldPartitions() {
+		return List.of(range("events_p202609", "2026-09-01", "2026-10-01"),
+				range("events_p202607", "2026-07-01", "2026-08-01"),
+				range("events_p202608", "2026-08-01", "2026-09-01"),
+				range("events_p202610", "2026-10-01", "2026-11-01"),
+				range("events_p202611", "2026-11-01", "2026-12-01"),
+				range("events_p202612", "2026-12-01", "2027-01-01"));
+	}
+
+	@Test
+	void plansTheOldestExpiredPartitionsUpToTheLimit() {
+		PartitionPlan plan = planner.plan(expiring(2), parent(DataType.DATE), oldPartitions(), List.of(),
+				detachingFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202607", "events_p202608"), names(plan.detaches()));
+		assertEquals(1, plan.expiryDeferred());
+		assertEquals("DETACH events_p202607 NORMAL", plan.detaches().getFirst().sql().getFirst().getSqlText());
+		assertTrue(plan.detaches().getFirst().isReady());
+		assertEquals(PartitionPrecondition.Status.ENFORCED_BY_DDL,
+				plan.detaches().getFirst().preconditions().getFirst().status());
+	}
+
+	@Test
+	void detachesOnePartitionByDefault() {
+		PartitionPlan plan = planner.plan(expiring(null), parent(DataType.DATE), oldPartitions(), List.of(),
+				detachingFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202607"), names(plan.detaches()));
+		assertEquals(2, plan.expiryDeferred());
+	}
+
+	@Test
+	void doesNotDetachWithoutAnExpiryOperation() {
+		PartitionPlan plan = planner.plan(monthly(0, 2), parent(DataType.DATE), oldPartitions(), List.of(),
+				detachingFactory(true), PG, NOW);
+		assertEquals(3, plan.expired().size());
+		assertTrue(plan.detaches().isEmpty());
+		assertEquals(0, plan.expiryDeferred());
+	}
+
+	@Test
+	void aPartitionFromMinValueIsOnlyReported() {
+		List<ExistingPartition> partitions = List.of(
+				new ExistingPartition("public", "events_old",
+						PartitionBound.range(List.of(PartitionBoundValue.minValue()),
+								List.of(PartitionBoundValue.of("2026-09-01")),
+								"FOR VALUES FROM (MINVALUE) TO ('2026-09-01')")),
+				range("events_p202609", "2026-09-01", "2026-10-01"),
+				range("events_p202610", "2026-10-01", "2026-11-01"),
+				range("events_p202611", "2026-11-01", "2026-12-01"),
+				range("events_p202612", "2026-12-01", "2027-01-01"));
+		PartitionPlan plan = planner.plan(expiring(5), parent(DataType.DATE), partitions, List.of(),
+				detachingFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202609"), names(plan.detaches()));
+		assertEquals(1, count(plan, Code.EXPIRED_NOT_AUTOMATIC));
+	}
+
+	@Test
+	void aDialectThatCannotDetachIsAnError() {
+		PartitionPlan plan = planner.plan(expiring(1), parent(DataType.DATE), oldPartitions(), List.of(),
+				detachingFactory(false), PG, NOW);
+		assertEquals(1, count(plan, Code.UNSUPPORTED_OPERATION));
+	}
+
+	@Test
+	void anExpiryNeedsARetention() {
+		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
+				PartitionInterval.MONTH, TOKYO, 1, null, null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 0));
+		assertThrows(IllegalArgumentException.class,
+				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
+	}
 }

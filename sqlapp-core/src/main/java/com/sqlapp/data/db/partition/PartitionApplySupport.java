@@ -3,6 +3,7 @@ package com.sqlapp.data.db.partition;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 
 /**
  * Database operations of applying partition maintenance. Each dialect that
@@ -57,10 +58,62 @@ public interface PartitionApplySupport {
 			throws SQLException;
 
 	/**
+	 * Checks, for the user of the connection, the permissions to detach
+	 * partitions in the schema from the table.
+	 */
+	PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName) throws SQLException;
+
+	/**
+	 * @return the clock of the database when the statement runs, not when the
+	 *         transaction started
+	 */
+	Instant currentTime(Connection connection) throws SQLException;
+
+	/**
+	 * @return the state of a table as a partition of {@code parent}
+	 */
+	PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+			String tableName) throws SQLException;
+
+	/**
 	 * @param e error of an operation
 	 * @return kind of the failure
 	 */
 	FailureKind classify(SQLException e);
+
+	/**
+	 * A table as a partition of a partitioned table.
+	 *
+	 * @param id   identifier of the table (PostgreSQL OID), or {@code null} when
+	 *             it does not exist
+	 * @param kind state
+	 */
+	record PartitionState(Long id, Kind kind) {
+
+		/** State of a table as a partition. */
+		public enum Kind {
+			/** A partition of the table. */
+			ATTACHED,
+			/** A partition of the table with a detach pending. */
+			DETACH_PENDING,
+			/**
+			 * A partition of the table that is not an ordinary table, such as a
+			 * partitioned or a foreign table; it is not detached automatically.
+			 */
+			NOT_ORDINARY,
+			/** An ordinary table, not a partition. */
+			DETACHED,
+			/** A partition of another table. */
+			OTHER_PARENT,
+			/** No such table. */
+			MISSING
+		}
+
+		public static PartitionState missing() {
+			return new PartitionState(null, Kind.MISSING);
+		}
+	}
 
 	/** Result of a permission check. */
 	record PermissionCheck(Result result, String message) {

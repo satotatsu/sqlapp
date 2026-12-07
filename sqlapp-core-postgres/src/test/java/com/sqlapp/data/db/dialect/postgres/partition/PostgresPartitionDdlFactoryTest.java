@@ -52,7 +52,8 @@ class PostgresPartitionDdlFactoryTest {
 
 	@Test
 	void createsRangePartitionOfDates() {
-		PartitionBound bound = PartitionBound.range(List.of(PartitionBoundValue.of("2024-01-01", LocalDate.of(2024, 1, 1))),
+		PartitionBound bound = PartitionBound.range(
+				List.of(PartitionBoundValue.of("2024-01-01", LocalDate.of(2024, 1, 1))),
 				List.of(PartitionBoundValue.of("2024-02-01", LocalDate.of(2024, 2, 1))), null);
 		assertEquals(
 				"CREATE TABLE public.events_2024_01 PARTITION OF public.events FOR VALUES FROM ('2024-01-01') TO ('2024-02-01')",
@@ -82,7 +83,8 @@ class PostgresPartitionDdlFactoryTest {
 	@Test
 	void createsMultiColumnRangeWithMinValueAndQuotedNames() {
 		Table parent = parent("RANGE", "tenant_id", "created_on");
-		PartitionBound bound = PartitionBound.range(List.of(PartitionBoundValue.of("1"), PartitionBoundValue.minValue()),
+		PartitionBound bound = PartitionBound.range(
+				List.of(PartitionBoundValue.of("1"), PartitionBoundValue.minValue()),
 				List.of(PartitionBoundValue.of("1"), PartitionBoundValue.maxValue()), null);
 		String sql = createSql(DialectHolder.postgreSQL100, parent, "Tenant 1", bound);
 		assertTrue(sql.endsWith("FOR VALUES FROM ('1', MINVALUE) TO ('1', MAXVALUE)"), sql);
@@ -91,8 +93,8 @@ class PostgresPartitionDdlFactoryTest {
 
 	@Test
 	void createsListPartitionWithEscapedValue() {
-		PartitionBound bound = PartitionBound.list(
-				List.of(List.of(PartitionBoundValue.of("it's")), List.of(PartitionBoundValue.nullValue())), null);
+		PartitionBound bound = PartitionBound
+				.list(List.of(List.of(PartitionBoundValue.of("it's")), List.of(PartitionBoundValue.nullValue())), null);
 		assertTrue(createSql(DialectHolder.postgreSQL100, parent("LIST", "code"), "e", bound)
 				.endsWith("FOR VALUES IN ('it''s', NULL)"));
 	}
@@ -103,10 +105,10 @@ class PostgresPartitionDdlFactoryTest {
 				.endsWith("FOR VALUES WITH (MODULUS 4, REMAINDER 1)"));
 		assertTrue(createSql(DialectHolder.postgreSQL110, parent("RANGE", "id"), "e", PartitionBound.defaultBound(null))
 				.endsWith("PARTITION OF public.events DEFAULT"));
-		assertThrows(IllegalArgumentException.class,
-				() -> createSql(DialectHolder.postgreSQL100, parent("HASH", "id"), "e", PartitionBound.hash(4, 1, null)));
-		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL100,
-				parent("RANGE", "id"), "e", PartitionBound.defaultBound(null)));
+		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL100, parent("HASH", "id"),
+				"e", PartitionBound.hash(4, 1, null)));
+		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL100, parent("RANGE", "id"),
+				"e", PartitionBound.defaultBound(null)));
 		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL110, parent("HASH", "id"),
 				"e", PartitionBound.defaultBound(null)));
 	}
@@ -121,15 +123,15 @@ class PostgresPartitionDdlFactoryTest {
 				() -> createSql(DialectHolder.postgreSQL100, parent("RANGE", "a", "b"), "e", range));
 		assertThrows(IllegalArgumentException.class,
 				() -> createSql(DialectHolder.postgreSQL100, new Table("plain"), "e", range));
-		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL100,
-				parent("RANGE", "id"), "e", PartitionBound.unknown("FOR VALUES FROM ('a'::text) TO ('b')")));
+		assertThrows(IllegalArgumentException.class, () -> createSql(DialectHolder.postgreSQL100, parent("RANGE", "id"),
+				"e", PartitionBound.unknown("FOR VALUES FROM ('a'::text) TO ('b')")));
 	}
 
 	@Test
 	void detachesPartition() {
 		PartitionDdlFactory factory = factory(DialectHolder.postgreSQL100);
-		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e",
-				factory.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.NORMAL).getFirst().getSqlText());
+		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e", factory
+				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.NORMAL).getFirst().getSqlText());
 		assertFalse(factory.requiresNoTransaction(DetachMode.NORMAL));
 	}
 
@@ -138,15 +140,18 @@ class PostgresPartitionDdlFactoryTest {
 		assertThrows(IllegalArgumentException.class, () -> factory(DialectHolder.postgreSQL130)
 				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.CONCURRENTLY));
 		PartitionDdlFactory factory = factory(DialectHolder.postgreSQL140);
-		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e CONCURRENTLY", factory
-				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.CONCURRENTLY).getFirst().getSqlText());
+		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e CONCURRENTLY",
+				factory.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.CONCURRENTLY).getFirst()
+						.getSqlText());
 		assertTrue(factory.requiresNoTransaction(DetachMode.CONCURRENTLY));
 	}
 
 	@Test
 	void reportsSupportedOperationsByVersion() {
-		assertFalse(factory(DialectHolder.postgreSQL100).supportedOperations().contains(PartitionOperation.CREATE_HASH));
-		assertTrue(factory(DialectHolder.postgreSQL110).supportedOperations().contains(PartitionOperation.CREATE_DEFAULT));
+		assertFalse(
+				factory(DialectHolder.postgreSQL100).supportedOperations().contains(PartitionOperation.CREATE_HASH));
+		assertTrue(
+				factory(DialectHolder.postgreSQL110).supportedOperations().contains(PartitionOperation.CREATE_DEFAULT));
 		assertFalse(factory(DialectHolder.postgreSQL130).supportedOperations()
 				.contains(PartitionOperation.DETACH_CONCURRENTLY));
 		assertTrue(factory(DialectHolder.postgreSQL180).supportedOperations()

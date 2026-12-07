@@ -35,47 +35,72 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	 * @param policyFingerprint policy fingerprint of the plan
 	 * @param stateFingerprint  state fingerprint of the plan
 	 * @param parent            table as found when planned
-	 * @param creates           partitions to create, in order
+	 * @param operations        operations, in order: the partitions to create,
+	 *                          then the partitions to detach
 	 */
 	public record ApprovedParent(String policyId, String policyFingerprint, String stateFingerprint,
-			ParentTableIdentity parent, List<ApprovedCreate> creates) {
+			ParentTableIdentity parent, List<ApprovedOperation> operations) {
 
 		public ApprovedParent {
-			creates = creates == null ? List.of() : List.copyOf(creates);
+			operations = operations == null ? List.of() : List.copyOf(operations);
 		}
 	}
 
+	/** Operation of a plan. */
+	public enum Operation {
+		CREATE_PARTITION, DETACH_PARTITION
+	}
+
 	/**
-	 * An approved partition to create.
+	 * An approved operation.
 	 *
-	 * @param order         order of the operation, from 1
+	 * @param operation     operation
+	 * @param order         order of the operation in its kind, from 1
 	 * @param schemaName    schema of the partition
 	 * @param name          partition name
 	 * @param lower         typed lower bound, see {@link #canonical(List)}
 	 * @param upper         typed upper bound, see {@link #canonical(List)}
 	 * @param preconditions status of each precondition, in order
 	 */
-	public record ApprovedCreate(int order, String schemaName, String name, String lower, String upper,
-			List<PartitionPrecondition.Status> preconditions) {
+	public record ApprovedOperation(Operation operation, int order, String schemaName, String name, String lower,
+			String upper, List<PartitionPrecondition.Status> preconditions) {
 
-		public ApprovedCreate {
+		public ApprovedOperation {
 			preconditions = preconditions == null ? List.of() : List.copyOf(preconditions);
 		}
 	}
 
 	/**
 	 * @param plan a plan of one policy
-	 * @return the partitions to create of the plan, as approved operations
+	 * @return the operations of the plan, as approved operations: the partitions
+	 *         to create, then the partitions to detach
 	 */
-	public static List<ApprovedCreate> creates(PartitionPlan plan) {
-		List<ApprovedCreate> result = new ArrayList<>();
+	public static List<ApprovedOperation> operations(PartitionPlan plan) {
+		List<ApprovedOperation> result = new ArrayList<>(creates(plan));
 		int order = 1;
-		for (PlannedPartition create : plan.creates()) {
-			result.add(new ApprovedCreate(order++, create.schemaName(), create.name(),
-					canonical(create.bound().lower()), canonical(create.bound().upper()),
-					create.preconditions().stream().map(PartitionPrecondition::status).toList()));
+		for (PlannedPartition detach : plan.detaches()) {
+			result.add(operation(Operation.DETACH_PARTITION, order++, detach));
 		}
 		return result;
+	}
+
+	/**
+	 * @param plan a plan of one policy
+	 * @return the partitions to create of the plan, as approved operations
+	 */
+	public static List<ApprovedOperation> creates(PartitionPlan plan) {
+		List<ApprovedOperation> result = new ArrayList<>();
+		int order = 1;
+		for (PlannedPartition create : plan.creates()) {
+			result.add(operation(Operation.CREATE_PARTITION, order++, create));
+		}
+		return result;
+	}
+
+	private static ApprovedOperation operation(Operation operation, int order, PlannedPartition partition) {
+		return new ApprovedOperation(operation, order, partition.schemaName(), partition.name(),
+				canonical(partition.bound().lower()), canonical(partition.bound().upper()),
+				partition.preconditions().stream().map(PartitionPrecondition::status).toList());
 	}
 
 	/**

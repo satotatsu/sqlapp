@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
@@ -21,7 +23,9 @@ import com.sqlapp.data.db.partition.PartitionApplySupport;
  * transaction.</li>
  * <li>Permissions: {@code pg_has_role(current_user, relowner, 'USAGE')} for the
  * owner of the table, which needs the privileges of the owner without
- * {@code SET ROLE}, and {@code has_schema_privilege(schema OID, 'CREATE')}.</li>
+ * {@code SET ROLE}, and {@code has_schema_privilege(schema OID, 'CREATE')} to
+ * create partitions or {@code 'USAGE'} to detach them.</li>
+ * <li>Clock: {@code clock_timestamp()}, the time the statement runs.</li>
  * <li>Identity: {@code system_identifier} of {@code pg_control_system()}, the
  * database OID and the database name.</li>
  * </ul>
@@ -30,7 +34,10 @@ import com.sqlapp.data.db.partition.PartitionApplySupport;
  */
 public class PostgresPartitionApplySupport implements PartitionApplySupport {
 
-	/** First key of the run lock, reserved for sqlapp partition maintenance ("SQLP"). */
+	/**
+	 * First key of the run lock, reserved for sqlapp partition maintenance
+	 * ("SQLP").
+	 */
 	public static final int LOCK_KEY = 0x53514C50;
 
 	private static final long MAX_OID = 0xFFFFFFFFL;
@@ -159,16 +166,78 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	@Override
 	public PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
 			String partitionSchemaName) throws SQLException {
+		return checkPermissions(connection, parent, partitionSchemaName, "CREATE");
+	}
+
+	/**
+	 * The owner of the partitioned table may detach its partitions without owning
+	 * them; the schema of a partition needs {@code USAGE} for its name to be found.
+	 */
+	@Override
+	public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName) throws SQLException {
+		return checkPermissions(connection, parent, partitionSchemaName, "USAGE");
+	}
+
+	@Override
+	public Instant currentTime(Connection connection) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_catalog.clock_timestamp()");
+				ResultSet rs = statement.executeQuery()) {
+			rs.next();
+			return rs.getObject(1, OffsetDateTime.class).toInstant();
+		}
+	}
+
+	@Override
+	public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+			String tableName) throws SQLException {
+		boolean pending = connection.getMetaData().getDatabaseMajorVersion() >= 14;
+		try (PreparedStatement statement = connection.prepareStatement("SELECT c.oid, c.relispartition, c.relkind, "
+				+ "(SELECT i.inhparent FROM pg_catalog.pg_inherits i WHERE i.inhrelid = c.oid), "
+				+ (pending ? "(SELECT i.inhdetachpending FROM pg_catalog.pg_inherits i WHERE i.inhrelid = c.oid) "
+						: "false ")
+				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+				+ "WHERE n.nspname = ? AND c.relname = ?")) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					return PartitionState.missing();
+				}
+				long oid = rs.getLong(1);
+				boolean partition = rs.getBoolean(2);
+				String relkind = rs.getString(3);
+				long parentOid = rs.getLong(4);
+				boolean hasParent = !rs.wasNull();
+				boolean detachPending = rs.getBoolean(5);
+				if (!partition || !hasParent) {
+					return new PartitionState(oid, PartitionState.Kind.DETACHED);
+				}
+				if (parentOid != parent.id()) {
+					return new PartitionState(oid, PartitionState.Kind.OTHER_PARENT);
+				}
+				if (detachPending) {
+					return new PartitionState(oid, PartitionState.Kind.DETACH_PENDING);
+				}
+				return new PartitionState(oid,
+						"r".equals(relkind) ? PartitionState.Kind.ATTACHED : PartitionState.Kind.NOT_ORDINARY);
+			}
+		}
+	}
+
+	private PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent,
+			String partitionSchemaName, String schemaPrivilege) throws SQLException {
 		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
 		PermissionCheck result;
-		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
-						+ "(SELECT pg_catalog.has_schema_privilege(n.oid, 'CREATE') FROM pg_catalog.pg_namespace n "
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
+						+ "(SELECT pg_catalog.has_schema_privilege(n.oid, '" + schemaPrivilege
+						+ "') FROM pg_catalog.pg_namespace n "
 						+ "WHERE n.nspname = ?) FROM pg_catalog.pg_class c WHERE c.oid = ?")) {
 			statement.setString(1, partitionSchemaName);
 			statement.setLong(2, parent.id());
 			try (ResultSet rs = statement.executeQuery()) {
-				result = permission(rs, parent, partitionSchemaName);
+				result = permission(rs, parent, partitionSchemaName, schemaPrivilege);
 			}
 		} catch (SQLException e) {
 			if (savepoint != null) {
@@ -183,8 +252,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		return result;
 	}
 
-	private static PermissionCheck permission(ResultSet rs, ParentTableIdentity parent, String partitionSchemaName)
-			throws SQLException {
+	private static PermissionCheck permission(ResultSet rs, ParentTableIdentity parent, String partitionSchemaName,
+			String schemaPrivilege) throws SQLException {
 		if (!rs.next()) {
 			return new PermissionCheck(PermissionCheck.Result.UNKNOWN,
 					"The table is not found: " + parent.schemaName() + "." + parent.tableName());
@@ -194,15 +263,19 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		boolean create = rs.getBoolean(2);
 		boolean createKnown = !rs.wasNull();
 		if (!ownerKnown || !owner) {
-			return new PermissionCheck(PermissionCheck.Result.DENIED, "The user does not have the privileges of the owner of "
-					+ parent.schemaName() + "." + parent.tableName() + " without SET ROLE");
+			return new PermissionCheck(PermissionCheck.Result.DENIED,
+					"The user does not have the privileges of the owner of " + parent.schemaName() + "."
+							+ parent.tableName() + " without SET ROLE");
 		}
 		if (!createKnown) {
-			return new PermissionCheck(PermissionCheck.Result.DENIED, "The schema is not found: " + partitionSchemaName);
+			return new PermissionCheck(PermissionCheck.Result.DENIED,
+					"The schema is not found: " + partitionSchemaName);
 		}
 		if (!create) {
 			return new PermissionCheck(PermissionCheck.Result.DENIED,
-					"The user cannot create tables in the schema " + partitionSchemaName);
+					"CREATE".equals(schemaPrivilege)
+							? "The user cannot create tables in the schema " + partitionSchemaName
+							: "The user does not have USAGE on the schema " + partitionSchemaName);
 		}
 		return PermissionCheck.granted();
 	}
@@ -226,13 +299,15 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	private static String query(Connection connection, String sql) throws SQLException {
-		try (PreparedStatement statement = connection.prepareStatement(sql);
-				ResultSet rs = statement.executeQuery()) {
+		try (PreparedStatement statement = connection.prepareStatement(sql); ResultSet rs = statement.executeQuery()) {
 			return rs.next() ? rs.getString(1) : null;
 		}
 	}
 
-	/** Reads one value, or {@code null} when it cannot be read; the transaction stays usable. */
+	/**
+	 * Reads one value, or {@code null} when it cannot be read; the transaction
+	 * stays usable.
+	 */
 	private static String queryQuietly(Connection connection, String sql) {
 		Savepoint savepoint = null;
 		try {

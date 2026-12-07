@@ -97,6 +97,15 @@ public final class PartitionPlanReport {
 		resolved.put("ahead", policy.ahead());
 		resolved.put("retention", policy.retention() == null ? null : policy.retention().toString());
 		resolved.put("nameTemplate", policy.nameTemplate());
+		if (policy.expiry() != null) {
+			Map<String, Object> expiry = new LinkedHashMap<>();
+			expiry.put("action", policy.expiry().action().name());
+			expiry.put("mode", policy.expiry().mode().name());
+			expiry.put("maxPerRun", policy.expiry().maxPerRun());
+			resolved.put("expiry", expiry);
+		} else {
+			resolved.put("expiry", null);
+		}
 		map.put("policy", resolved);
 		Map<String, Object> target = new LinkedHashMap<>();
 		target.put("table", result.tableName() == null ? null
@@ -117,27 +126,11 @@ public final class PartitionPlanReport {
 		if (plan != null) {
 			int order = 1;
 			for (PlannedPartition create : plan.creates()) {
-				Map<String, Object> operation = new LinkedHashMap<>();
-				operation.put("order", order++);
-				operation.put("operation", "CREATE_PARTITION");
-				operation.put("partition", PartitionMaintenance.qualified(create.schemaName(), create.name()));
-				operation.put("schemaName", create.schemaName());
-				operation.put("name", create.name());
-				operation.put("periodStart", create.periodStart().toString());
-				operation.put("lower", create.bound().lower().toString());
-				operation.put("upper", create.bound().upper().toString());
-				operation.put("lowerTyped", PartitionApprovedPlan.canonical(create.bound().lower()));
-				operation.put("upperTyped", PartitionApprovedPlan.canonical(create.bound().upper()));
-				operation.put("sql", create.sql().stream().map(s -> s.getSqlText()).toList());
-				operation.put("transactional", create.transactional());
-				operation.put("preconditions", create.preconditions().stream().map(p -> {
-					Map<String, Object> m = new LinkedHashMap<>();
-					m.put("description", p.description());
-					m.put("status", p.status().name());
-					return m;
-				}).toList());
-				operation.put("ready", create.isReady());
-				operations.add(operation);
+				operations.add(operation("CREATE_PARTITION", order++, create));
+			}
+			order = 1;
+			for (PlannedPartition detach : plan.detaches()) {
+				operations.add(operation("DETACH_PARTITION", order++, detach));
 			}
 		}
 		map.put("operations", operations);
@@ -150,6 +143,7 @@ public final class PartitionPlanReport {
 			m.put("bound", e.bound().expression());
 			return m;
 		}).toList());
+		retention.put("deferredByLimit", plan == null ? 0 : plan.expiryDeferred());
 		map.put("retention", retention);
 		map.put("issues", result.issues().stream().map(i -> {
 			Map<String, Object> m = new LinkedHashMap<>();
@@ -161,6 +155,30 @@ public final class PartitionPlanReport {
 			return m;
 		}).toList());
 		return map;
+	}
+
+	private static Map<String, Object> operation(String kind, int order, PlannedPartition partition) {
+		Map<String, Object> operation = new LinkedHashMap<>();
+		operation.put("order", order);
+		operation.put("operation", kind);
+		operation.put("partition", PartitionMaintenance.qualified(partition.schemaName(), partition.name()));
+		operation.put("schemaName", partition.schemaName());
+		operation.put("name", partition.name());
+		operation.put("periodStart", partition.periodStart() == null ? null : partition.periodStart().toString());
+		operation.put("lower", partition.bound().lower().toString());
+		operation.put("upper", partition.bound().upper().toString());
+		operation.put("lowerTyped", PartitionApprovedPlan.canonical(partition.bound().lower()));
+		operation.put("upperTyped", PartitionApprovedPlan.canonical(partition.bound().upper()));
+		operation.put("sql", partition.sql().stream().map(s -> s.getSqlText()).toList());
+		operation.put("transactional", partition.transactional());
+		operation.put("preconditions", partition.preconditions().stream().map(p -> {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("description", p.description());
+			m.put("status", p.status().name());
+			return m;
+		}).toList());
+		operation.put("ready", partition.isReady());
+		return operation;
 	}
 
 	/**
@@ -215,6 +233,17 @@ public final class PartitionPlanReport {
 				for (PlannedPartition expired : plan.expired()) {
 					builder.append("  expired ").append(expired.name()).append(' ')
 							.append(expired.bound().expression()).append('\n');
+				}
+				for (PlannedPartition detach : plan.detaches()) {
+					builder.append("  detach ").append(detach.name());
+					if (!detach.isReady()) {
+						builder.append(" (not ready)");
+					}
+					builder.append('\n');
+				}
+				if (plan.expiryDeferred() > 0) {
+					builder.append("  expired partitions left for later runs: ").append(plan.expiryDeferred())
+							.append('\n');
 				}
 			}
 			for (PartitionPlanIssue issue : policyResult.issues()) {

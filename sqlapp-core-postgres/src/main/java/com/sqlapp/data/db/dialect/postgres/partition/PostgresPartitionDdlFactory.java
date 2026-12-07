@@ -42,8 +42,8 @@ import com.sqlapp.data.schemas.Table;
 public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 
 	private static final DateTimeFormatter LOCAL_DATE_TIME = new DateTimeFormatterBuilder()
-			.appendPattern("uuuu-MM-dd HH:mm:ss").optionalStart()
-			.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).optionalEnd().toFormatter();
+			.appendPattern("uuuu-MM-dd HH:mm:ss").optionalStart().appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+			.optionalEnd().toFormatter();
 
 	private static final DateTimeFormatter LOCAL_TIME = new DateTimeFormatterBuilder().appendPattern("HH:mm:ss")
 			.optionalStart().appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).optionalEnd().toFormatter();
@@ -88,7 +88,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 
 	@Override
 	public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-		if (mode == DetachMode.CONCURRENTLY && !supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY)) {
+		if (mode == DetachMode.CONCURRENTLY
+				&& !supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY)) {
 			throw new IllegalArgumentException("DETACH PARTITION CONCURRENTLY requires PostgreSQL 14 or later.");
 		}
 		PostgresSqlBuilder builder = createSqlBuilder();
@@ -126,8 +127,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		}
 		if (bound.type() == PartitionBound.Type.DEFAULT) {
 			if ("HASH".equals(type)) {
-				throw new IllegalArgumentException("A HASH partitioned table cannot have a default partition: "
-						+ parent.getName());
+				throw new IllegalArgumentException(
+						"A HASH partitioned table cannot have a default partition: " + parent.getName());
 			}
 			return;
 		}
@@ -160,9 +161,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	private static boolean isUnbounded(PartitionBound bound) {
-		return java.util.stream.Stream.concat(bound.lower().stream(), bound.upper().stream())
-				.anyMatch(v -> v.kind() == PartitionBoundValue.Kind.MINVALUE
-						|| v.kind() == PartitionBoundValue.Kind.MAXVALUE);
+		return java.util.stream.Stream.concat(bound.lower().stream(), bound.upper().stream()).anyMatch(
+				v -> v.kind() == PartitionBoundValue.Kind.MINVALUE || v.kind() == PartitionBoundValue.Kind.MAXVALUE);
 	}
 
 	private void appendBound(PartitionBound bound, PostgresSqlBuilder builder) {
@@ -183,7 +183,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 			}
 			builder._add(")");
 		}
-		case HASH -> builder._add("FOR VALUES WITH (MODULUS " + bound.modulus() + ", REMAINDER " + bound.remainder() + ")");
+		case HASH ->
+			builder._add("FOR VALUES WITH (MODULUS " + bound.modulus() + ", REMAINDER " + bound.remainder() + ")");
 		case DEFAULT -> builder._add("DEFAULT");
 		default -> throw new IllegalArgumentException("Unknown partition bound: " + bound.expression());
 		}
@@ -201,8 +202,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	/**
-	 * Writes a bound value. Values are quoted, which PostgreSQL converts to the
-	 * key column type.
+	 * Writes a bound value. Values are quoted, which PostgreSQL converts to the key
+	 * column type.
 	 */
 	protected String literal(PartitionBoundValue value) {
 		return switch (value.kind()) {

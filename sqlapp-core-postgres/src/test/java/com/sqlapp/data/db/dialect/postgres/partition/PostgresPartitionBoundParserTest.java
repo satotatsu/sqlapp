@@ -17,8 +17,7 @@ class PostgresPartitionBoundParserTest {
 
 	@Test
 	void readsRange() {
-		PartitionBound bound = PostgresPartitionBoundParser
-				.parse("FOR VALUES FROM ('2024-01-01') TO ('2024-02-01')");
+		PartitionBound bound = PostgresPartitionBoundParser.parse("FOR VALUES FROM ('2024-01-01') TO ('2024-02-01')");
 		assertEquals(PartitionBound.Type.RANGE, bound.type());
 		assertEquals("2024-01-01", bound.lower().get(0).literal());
 		assertEquals("2024-02-01", bound.upper().get(0).literal());
@@ -35,8 +34,7 @@ class PostgresPartitionBoundParserTest {
 
 	@Test
 	void readsMultiColumnRangeWithMinAndMaxValue() {
-		PartitionBound bound = PostgresPartitionBoundParser
-				.parse("FOR VALUES FROM (1, MINVALUE) TO (1, MAXVALUE)");
+		PartitionBound bound = PostgresPartitionBoundParser.parse("FOR VALUES FROM (1, MINVALUE) TO (1, MAXVALUE)");
 		assertEquals(List.of(PartitionBoundValue.of("1"), PartitionBoundValue.minValue()), bound.lower());
 		assertEquals(List.of(PartitionBoundValue.of("1"), PartitionBoundValue.maxValue()), bound.upper());
 	}

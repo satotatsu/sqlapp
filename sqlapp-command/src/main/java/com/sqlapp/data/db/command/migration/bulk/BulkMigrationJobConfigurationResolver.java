@@ -151,8 +151,9 @@ public class BulkMigrationJobConfigurationResolver {
 			final BulkMigrationColumnConversions conversions = conversions(table, task);
 			// Copy types: target model, chunk hashes and verification use the logical
 			// table.
-			final Table targetTable = writeComputed(targetTable(conversions.getTable(), task.getTargetTable(),
-					task.getColumnMappings()), conversions.getTable(), task);
+			final Table targetTable = writeComputed(
+					targetTable(conversions.getTable(), task.getTargetTable(), task.getColumnMappings()),
+					conversions.getTable(), task);
 			final BulkOption bulk = bulk(task.getBulk());
 			final BulkMigrationRetryOption retry = retry(task.getRetry());
 			final var upsert = BulkUpsertOption.builder()
@@ -336,8 +337,8 @@ public class BulkMigrationJobConfigurationResolver {
 			final var column = name == null ? null : source.getColumns().get(name);
 			if (column == null || column.getFormula() == null || column.getFormula().isBlank()
 					|| !seen.add(column.getName()))
-				throw new CommandException("writeComputedColumns must name distinct computed source columns: "
-						+ name + " Task: " + task.getId());
+				throw new CommandException("writeComputedColumns must name distinct computed source columns: " + name
+						+ " Task: " + task.getId());
 			final var written = result.getColumns().get(mappedName(task.getColumnMappings(), column.getName()));
 			written.setFormula(null);
 			written.setFormulaPersisted(false);

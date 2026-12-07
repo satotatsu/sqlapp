@@ -70,16 +70,16 @@ public class Postgres100 extends Postgres96 {
 
 	/**
 	 * Dialects where partition maintenance is supported. Products built on
-	 * PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB, CockroachDB) are not enabled
-	 * by inheritance; each product and version is added here once it is checked.
+	 * PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB, CockroachDB) are not enabled by
+	 * inheritance; each product and version is added here once it is checked.
 	 */
 	private static final java.util.Set<Class<?>> PARTITION_MAINTENANCE_DIALECTS = java.util.Set.of(Postgres100.class,
 			Postgres110.class, Postgres120.class, Postgres130.class, Postgres140.class, Postgres150.class,
 			Postgres160.class, Postgres170.class, Postgres180.class, Postgres190.class);
 
 	/**
-	 * @return {@code true} when partition maintenance is supported by this
-	 *         product and version
+	 * @return {@code true} when partition maintenance is supported by this product
+	 *         and version
 	 */
 	protected boolean supportsPartitionMaintenance() {
 		return PARTITION_MAINTENANCE_DIALECTS.contains(getClass());

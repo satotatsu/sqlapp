@@ -26,9 +26,9 @@ import com.sqlapp.util.CommonUtils;
  * {@code CREATE TABLE child PARTITION OF parent [ ( ... ) ] FOR VALUES ...}.
  * Columns always come from the parent. Constraints and indexes the reader
  * marked as inherited ({@value Postgres100TableReader#INHERITED_SPECIFIC}) are
- * created by PostgreSQL with the partition, so they are not written. Constraints
- * of the partition alone go inside the parentheses, and its own indexes are
- * separate statements.
+ * created by PostgreSQL with the partition, so they are not written.
+ * Constraints of the partition alone go inside the parentheses, and its own
+ * indexes are separate statements.
  * </p>
  */
 public class Postgres100CreateTableFactory extends Postgres82CreateTableFactory {
@@ -143,8 +143,8 @@ public class Postgres100CreateTableFactory extends Postgres82CreateTableFactory 
 				continue;
 			}
 			final PostgresSqlBuilder builder = createSqlBuilder();
-			builder.alter().table().space().name(table, this.getOptions().isDecorateSchemaName())
-					._add(" ALTER COLUMN ").name(column)._add(" DROP DEFAULT");
+			builder.alter().table().space().name(table, this.getOptions().isDecorateSchemaName())._add(" ALTER COLUMN ")
+					.name(column)._add(" DROP DEFAULT");
 			addSql(sqlList, builder, SqlType.ALTER, table);
 		}
 	}
@@ -166,8 +166,8 @@ public class Postgres100CreateTableFactory extends Postgres82CreateTableFactory 
 							+ table.getName());
 		}
 		final PartitionBound parsed = PostgresPartitionBoundParser.parse(bound);
-		if (parsed != null && (parsed.type() == PartitionBound.Type.DEFAULT
-				|| parsed.type() == PartitionBound.Type.HASH)
+		if (parsed != null
+				&& (parsed.type() == PartitionBound.Type.DEFAULT || parsed.type() == PartitionBound.Type.HASH)
 				&& getDialect().compareTo(DialectHolder.postgreSQL110) < 0) {
 			throw new IllegalArgumentException(
 					parsed.type() + " partitions require PostgreSQL 11 or later: " + table.getName());
@@ -207,6 +207,7 @@ public class Postgres100CreateTableFactory extends Postgres82CreateTableFactory 
 			super.addIdentityRestarts(table, result);
 		}
 	}
+
 	@Override
 	protected void addOption(Table table, PostgresSqlBuilder builder) {
 		if (table.getPartitioning() != null) {

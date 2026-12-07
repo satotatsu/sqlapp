@@ -33,8 +33,9 @@ import com.sqlapp.util.CommonUtils;
  * partitioned table whose partition key changed. DETACH and ATTACH are not
  * generated, so by default the SQL generation stops with an
  * {@link IllegalArgumentException} that lists every change. With
- * {@link DefaultSchemaEqualsHandler#setSkipPartitionChanges(boolean)} the changes
- * are left out and a warning ({@link SqlType#COMMENT}) is written for each.
+ * {@link DefaultSchemaEqualsHandler#setSkipPartitionChanges(boolean)} the
+ * changes are left out and a warning ({@link SqlType#COMMENT}) is written for
+ * each.
  * <p>
  * Bounds are compared by meaning: they are parsed with
  * {@link PostgresPartitionBoundParser}, and the values are read with the types
@@ -54,8 +55,8 @@ public final class PostgresPartitionChanges {
 	 * A change that no SQL is generated for.
 	 *
 	 * @param table  partition or partitioned table, with its schema
-	 * @param parent parent table before and after, with its schema, or
-	 *               {@code null} for a partition key change
+	 * @param parent parent table before and after, with its schema, or {@code null}
+	 *               for a partition key change
 	 * @param before bound or partition key before
 	 * @param after  bound or partition key after
 	 */
@@ -186,8 +187,8 @@ public final class PostgresPartitionChanges {
 			if (original == null) {
 				continue;
 			}
-			target.setPartitionParent(original.getPartitionParent() == null ? null
-					: original.getPartitionParent().clone());
+			target.setPartitionParent(
+					original.getPartitionParent() == null ? null : original.getPartitionParent().clone());
 			copySpecific(original, target, Postgres100TableReader.PARTITION_BOUND_SPECIFIC);
 			copySpecific(original, target, PARTITION_BY_SPECIFIC);
 			Partitioning partitioning = original.getPartitioning();
@@ -233,8 +234,9 @@ public final class PostgresPartitionChanges {
 			String targetParent = targetPartition ? parentName(target) : null;
 			if (!originalPartition || !targetPartition || !CommonUtils.eq(originalParent, targetParent)
 					|| !sameBound(original, originals, target, targets)) {
-				changes.add(new Change(qualified(target), originalPartition && targetPartition
-						&& CommonUtils.eq(originalParent, targetParent) ? originalParent
+				changes.add(new Change(qualified(target),
+						originalPartition && targetPartition && CommonUtils.eq(originalParent, targetParent)
+								? originalParent
 								: (originalParent == null ? "(none)" : originalParent) + " -> "
 										+ (targetParent == null ? "(none)" : targetParent),
 						originalPartition ? boundOrUnknown(original) : "(not a partition)",
@@ -387,8 +389,7 @@ public final class PostgresPartitionChanges {
 
 	/** Classes {@link StrictPartitionValueParser} reads. */
 	private static final java.util.Set<Class<?>> PARSED_CLASSES = java.util.Set.of(java.time.LocalDate.class,
-			java.time.LocalDateTime.class, java.time.OffsetDateTime.class, Integer.class, Long.class,
-			BigDecimal.class);
+			java.time.LocalDateTime.class, java.time.OffsetDateTime.class, Integer.class, Long.class, BigDecimal.class);
 
 	private static boolean sameBound(PartitionBound left, PartitionBound right) {
 		if (left.type() != right.type()) {
@@ -396,8 +397,8 @@ public final class PostgresPartitionChanges {
 		}
 		return switch (left.type()) {
 		case DEFAULT -> true;
-		case HASH -> CommonUtils.eq(left.modulus(), right.modulus())
-				&& CommonUtils.eq(left.remainder(), right.remainder());
+		case HASH ->
+			CommonUtils.eq(left.modulus(), right.modulus()) && CommonUtils.eq(left.remainder(), right.remainder());
 		case RANGE -> sameRow(left.lower(), right.lower()) && sameRow(left.upper(), right.upper());
 		case LIST -> sameRows(left.listValues(), right.listValues());
 		default -> false;
@@ -490,8 +491,8 @@ public final class PostgresPartitionChanges {
 			return "PARTITION BY " + partitionBy.trim();
 		}
 		StringBuilder builder = new StringBuilder("PARTITION BY ");
-		builder.append(partitioning.getPartitioningType() == null ? "?"
-				: partitioning.getPartitioningType().getSqlValue());
+		builder.append(
+				partitioning.getPartitioningType() == null ? "?" : partitioning.getPartitioningType().getSqlValue());
 		builder.append(" (");
 		for (int i = 0; i < partitioning.getPartitioningColumns().size(); i++) {
 			if (i > 0) {
@@ -503,8 +504,8 @@ public final class PostgresPartitionChanges {
 	}
 
 	/**
-	 * Normalizes SQL text outside quoted strings and quoted identifiers: case,
-	 * and white space that does not separate two words.
+	 * Normalizes SQL text outside quoted strings and quoted identifiers: case, and
+	 * white space that does not separate two words.
 	 */
 	static String normalize(String text) {
 		StringBuilder builder = new StringBuilder(text.length());

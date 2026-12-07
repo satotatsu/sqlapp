@@ -13,11 +13,11 @@ import java.util.function.Supplier;
  * back afterwards.
  * <p>
  * Catalog functions such as {@code pg_get_expr} write date and time values in
- * the session {@code DateStyle} and {@code TimeZone}. Fixing them makes the text
- * the same whatever the connection was set to. When a setting cannot be fixed,
- * the read does not run. When a setting cannot be put back, an exception is
- * thrown, so that a connection lent by the caller is not left changed without
- * notice.
+ * the session {@code DateStyle} and {@code TimeZone}. Fixing them makes the
+ * text the same whatever the connection was set to. When a setting cannot be
+ * fixed, the read does not run. When a setting cannot be put back, an exception
+ * is thrown, so that a connection lent by the caller is not left changed
+ * without notice.
  * </p>
  */
 public final class PostgresMetadataSession {
@@ -52,8 +52,8 @@ public final class PostgresMetadataSession {
 				previous.put(entry.getKey(), current);
 				String applied = set(connection, entry.getKey(), entry.getValue());
 				if (!entry.getValue().equals(applied)) {
-					throw new IllegalStateException("PostgreSQL setting " + entry.getKey() + " is " + applied
-							+ ", not " + entry.getValue());
+					throw new IllegalStateException(
+							"PostgreSQL setting " + entry.getKey() + " is " + applied + ", not " + entry.getValue());
 				}
 			}
 		} catch (SQLException | RuntimeException e) {
@@ -80,8 +80,8 @@ public final class PostgresMetadataSession {
 				set(connection, entry.getKey(), entry.getValue());
 			} catch (SQLException | RuntimeException e) {
 				if (restoreFailure == null) {
-					restoreFailure = new IllegalStateException("PostgreSQL setting " + entry.getKey()
-							+ " cannot be put back to " + entry.getValue(), e);
+					restoreFailure = new IllegalStateException(
+							"PostgreSQL setting " + entry.getKey() + " cannot be put back to " + entry.getValue(), e);
 				} else {
 					restoreFailure.addSuppressed(e);
 				}

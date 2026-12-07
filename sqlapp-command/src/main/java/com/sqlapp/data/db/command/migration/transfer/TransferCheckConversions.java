@@ -124,8 +124,9 @@ final class TransferCheckConversions {
 				}
 				column.setFormula(result.targetExpression());
 				for (final String difference : result.differences()) {
-					TransferSchemaPreparation.compatibility(policy, warnings, TransferSchemaChangeChecks.COMPUTED_CONVERTED
-							+ " " + label + " becomes (" + result.targetExpression() + "): " + difference + ".");
+					TransferSchemaPreparation.compatibility(policy, warnings,
+							TransferSchemaChangeChecks.COMPUTED_CONVERTED + " " + label + " becomes ("
+									+ result.targetExpression() + "): " + difference + ".");
 				}
 				if (!result.mappings().isEmpty()) {
 					warnings.add(TransferSchemaChangeChecks.COMPUTED_CONVERTED + " " + label + " becomes ("
@@ -226,8 +227,9 @@ final class TransferCheckConversions {
 			final TransferJobConfiguration.CompatibilityPolicy policy, final List<String> warnings) {
 		for (final Table table : targets.values()) {
 			for (final Column column : table.getColumns()) {
-				if (column.getLength() != null || column.getDataType() != com.sqlapp.data.db.datatype.DataType.DECIMAL
-						&& column.getDataType() != com.sqlapp.data.db.datatype.DataType.NUMERIC
+				if (column.getLength() != null
+						|| column.getDataType() != com.sqlapp.data.db.datatype.DataType.DECIMAL
+								&& column.getDataType() != com.sqlapp.data.db.datatype.DataType.NUMERIC
 						|| column.getFormula() != null && !targetDialect.declaresComputedColumnType()) {
 					continue;
 				}
@@ -243,9 +245,10 @@ final class TransferCheckConversions {
 				final String label = "Table " + table.getName() + ", column " + column.getName() + " "
 						+ column.getDataType() + " without precision";
 				if (precision == null) {
-					TransferSchemaPreparation.compatibility(policy, warnings, TransferSchemaChangeChecks.NUMERIC_PRECISION
-							+ " " + label + " is created as " + natural.trim() + " on " + targetDialect.getProductName()
-							+ ": fractions and larger values may not fit. Declare a precision before copying.");
+					TransferSchemaPreparation.compatibility(policy, warnings,
+							TransferSchemaChangeChecks.NUMERIC_PRECISION + " " + label + " is created as "
+									+ natural.trim() + " on " + targetDialect.getProductName()
+									+ ": fractions and larger values may not fit. Declare a precision before copying.");
 					continue;
 				}
 				final Integer maxScale = type instanceof com.sqlapp.data.db.datatype.ScaleProperties<?> s
@@ -267,8 +270,8 @@ final class TransferCheckConversions {
 	 * Source computed columns of {@code table} that {@link #apply} creates as
 	 * regular columns, by source name. The copy writes their source values.
 	 */
-	static List<String> unresolvedComputed(final Table table, final Dialect sourceDialect,
-			final Dialect targetDialect, final TransferJobConfiguration.DefaultConversion settings) {
+	static List<String> unresolvedComputed(final Table table, final Dialect sourceDialect, final Dialect targetDialect,
+			final TransferJobConfiguration.DefaultConversion settings) {
 		final var names = new ArrayList<String>();
 		if (sourceDialect == null || sourceDialect.getProductName() == null
 				|| sourceDialect.getProductName().equals(targetDialect.getProductName())) {

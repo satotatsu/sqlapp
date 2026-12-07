@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.PartitionApplyResult;
+import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionRunInfo;
 
@@ -68,5 +69,25 @@ class FileRunRecorderTest {
 		assertThrows(IOException.class, () -> new FileRunRecorder(file).start(RUN));
 		FileRunRecorder notStarted = new FileRunRecorder(directory);
 		assertThrows(IOException.class, () -> notStarted.finish(new PartitionApplyResult(RUN, List.of(), false)));
+	}
+
+	@Test
+	void recordsTheExpiryResultOfATable() throws IOException {
+		Path runs = directory.resolve("runs");
+		FileRunRecorder recorder = new FileRunRecorder(runs);
+		recorder.start(RUN);
+		PartitionParentApplyResult table = new PartitionParentApplyResult("events", "public", "events", null,
+				PartitionParentApplyResult.Status.NO_CHANGE, null, null, null, List.of(), null, false,
+				new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_ALLOWED, null, null, "not allowed",
+						List.of(), List.of(), 2));
+		recorder.parentFinished(RUN, table);
+		recorder.finish(new PartitionApplyResult(RUN, List.of(table), false));
+		Path run = recorder.getRunDirectory();
+		String json = Files.readString(run.resolve("policy-events.json"), StandardCharsets.UTF_8);
+		assertTrue(json.contains("\"status\" : \"NOT_ALLOWED\""), json);
+		assertTrue(json.contains("\"deferredByLimit\" : 2"), json);
+		String summary = Files.readString(run.resolve("run.json"), StandardCharsets.UTF_8);
+		assertTrue(summary.contains("\"expiryStatus\" : \"NOT_ALLOWED\""), summary);
+		assertTrue(summary.contains("\"successful\" : false"), summary);
 	}
 }

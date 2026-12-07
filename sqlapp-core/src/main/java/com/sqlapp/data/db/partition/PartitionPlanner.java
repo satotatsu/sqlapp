@@ -94,7 +94,8 @@ public class PartitionPlanner {
 		}
 		String keyName = keyColumn == null ? null : keyColumn.getName();
 		if (keyClass == null) {
-			return new PartitionPlan(policy, now, current, keyName, null, true, List.of(), null, List.of(), issues);
+			return new PartitionPlan(policy, now, current, keyName, null, true, List.of(), null, List.of(), List.of(), 0,
+					issues);
 		}
 		List<ExistingPartition> ranges = new ArrayList<>();
 		boolean hasDefault = false;
@@ -149,7 +150,7 @@ public class PartitionPlanner {
 		}
 		if (stopped) {
 			return new PartitionPlan(policy, now, current, keyName, keyClass, true, List.of(), null, List.of(),
-					issues);
+					List.of(), 0, issues);
 		}
 		List<PlannedPartition> creates = creates(policy, parent, periods, ranges, hasDefault, sorted, otherTableNames,
 				ddlFactory, identifierLimit, issues);
@@ -165,8 +166,58 @@ public class PartitionPlanner {
 				expired = expired(retentionBoundary, ranges);
 			}
 		}
+		List<PlannedPartition> detaches = new ArrayList<>();
+		int deferred = detaches(policy, parent, expired, ddlFactory, detaches, issues);
 		return new PartitionPlan(policy, now, current, keyName, keyClass, false, creates, retentionBoundary, expired,
-				issues);
+				detaches, deferred, issues);
+	}
+
+	/**
+	 * Chooses the expired partitions to detach in this run: oldest upper bound
+	 * first, then schema and name, at most {@link PartitionExpiry#maxPerRun()}.
+	 * A partition whose lower bound is MINVALUE is left to be handled by hand.
+	 *
+	 * @return number of partitions left for later runs by the limit
+	 */
+	private static int detaches(PartitionPolicy policy, Table parent, List<PlannedPartition> expired,
+			PartitionDdlFactory ddlFactory, List<PlannedPartition> result, List<PartitionPlanIssue> issues) {
+		PartitionExpiry expiry = policy.expiry();
+		if (expiry == null || expired.isEmpty()) {
+			return 0;
+		}
+		List<PlannedPartition> candidates = new ArrayList<>();
+		for (PlannedPartition partition : expired) {
+			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE) {
+				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
+						"The expired partition " + partition.name()
+								+ " has no lower bound (MINVALUE) and holds every older value; it is not detached automatically"));
+				continue;
+			}
+			candidates.add(partition);
+		}
+		candidates.sort(Comparator
+				.comparing((PlannedPartition p) -> p.bound().upper(), PartitionBound::compareRow)
+				.thenComparing(p -> String.valueOf(p.schemaName())).thenComparing(PlannedPartition::name));
+		boolean supported = ddlFactory != null
+				&& ddlFactory.supportedOperations().contains(PartitionOperation.DETACH);
+		int limit = Math.min(expiry.maxPerRun(), candidates.size());
+		for (PlannedPartition candidate : candidates.subList(0, limit)) {
+			List<SqlOperation> sql = List.of();
+			if (supported) {
+				Table partition = new Table(candidate.name());
+				partition.setSchemaName(candidate.schemaName());
+				sql = ddlFactory.detachPartition(parent, partition, PartitionDdlFactory.DetachMode.NORMAL);
+			}
+			result.add(new PlannedPartition(candidate.schemaName(), candidate.name(), candidate.bound(), null, sql,
+					ddlFactory == null || !ddlFactory.requiresNoTransaction(PartitionDdlFactory.DetachMode.NORMAL),
+					List.of(PartitionPrecondition.enforcedByDdl(
+							"Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables."))));
+		}
+		if (!supported && !result.isEmpty()) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+					"The dialect cannot detach partitions; the partitions are listed but cannot be applied."));
+		}
+		return candidates.size() - limit;
 	}
 
 	private record PlannedPeriod(LocalDateTime start, String name, PartitionBound bound) {

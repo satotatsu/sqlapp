@@ -45,8 +45,10 @@ class PostgresPartitionChangesTest {
 				+ " -> FOR VALUES FROM ('2024-01-01 00:00:00+09') TO ('2024-03-01 00:00:00+09')"), message);
 		assertTrue(message.contains("\n  partition public.regions_jp of public.regions:"
 				+ " FOR VALUES IN ('JP') -> FOR VALUES IN ('JP', 'KR')"), message);
-		assertTrue(message.contains("\n  partition public.regions_other of public.regions:"
-				+ " DEFAULT -> FOR VALUES IN ('CN')"), message);
+		assertTrue(
+				message.contains(
+						"\n  partition public.regions_other of public.regions:" + " DEFAULT -> FOR VALUES IN ('CN')"),
+				message);
 		assertEquals(3, message.lines().filter(line -> line.startsWith("  partition ")).count(), message);
 	}
 
@@ -62,8 +64,7 @@ class PostgresPartitionChangesTest {
 		Schema otherTarget = schema();
 		otherTarget.setName("other");
 		target.getSchemas().add(otherTarget);
-		target.getSchemas().get("public").getTables().get("regions_jp").getPartitionParent()
-				.setHighValue("'KR'");
+		target.getSchemas().get("public").getTables().get("regions_jp").getPartitionParent().setHighValue("'KR'");
 		otherTarget.getTables().get("regions_jp").getPartitionParent().setHighValue("'KR'");
 		original.setDialect(DIALECT);
 		target.setDialect(DIALECT);
@@ -117,8 +118,8 @@ class PostgresPartitionChangesTest {
 		setBound(target.getTables().get("regions_other"), null);
 		target.getTables().get("regions_other").getPartitionParent().setHighValue("'CN'");
 		// another parent, and no longer a partition
-		target.getTables().get("events_2024_01").setPartitionParent(new Table("regions").setSchemaName("public"),
-				null, "'US'");
+		target.getTables().get("events_2024_01").setPartitionParent(new Table("regions").setSchemaName("public"), null,
+				"'US'");
 		target.getTables().get("regions_jkr").setPartitionParent(null);
 		List<String> changes = PostgresPartitionChanges.find(original, target).stream().map(Object::toString)
 				.collect(Collectors.toList());
@@ -137,8 +138,9 @@ class PostgresPartitionChangesTest {
 		Schema original = schema();
 		Schema target = schema();
 		target.getTables().get("regions").getSpecifics().put("postgres.partitionBy", "LIST (lower(region))");
-		assertEquals(List.of("partitioned table public.regions: PARTITION BY LIST (region)"
-				+ " -> PARTITION BY LIST (lower(region))"),
+		assertEquals(
+				List.of("partitioned table public.regions: PARTITION BY LIST (region)"
+						+ " -> PARTITION BY LIST (lower(region))"),
 				PostgresPartitionChanges.find(original, target).stream().map(Object::toString).toList());
 		target.getTables().get("regions").getSpecifics().put("postgres.partitionBy", " list ( REGION ) ");
 		assertTrue(PostgresPartitionChanges.find(original, target).isEmpty());
@@ -164,7 +166,8 @@ class PostgresPartitionChangesTest {
 						+ " FOR VALUES IN ('JP') -> FOR VALUES IN ('JP', 'KR')"),
 				texts.subList(0, 2));
 		assertEquals(3, texts.size(), texts::toString);
-		assertTrue(texts.get(2).startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo VARCHAR(20)"), texts::toString);
+		assertTrue(texts.get(2).startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo VARCHAR(20)"),
+				texts::toString);
 		// the shared instance is not changed
 		assertFalse(DefaultSchemaEqualsHandler.DEFAULT_INSTANCE.isSkipPartitionChanges());
 	}
@@ -175,11 +178,12 @@ class PostgresPartitionChangesTest {
 		Schema target = schema();
 		target.getTables().get("events_2024_01").getPartitionParent().setLowValue("'2023-12-31 15:00:00+00'");
 		// the same instant: the parent in the schema gives the key type
-		assertTrue(DIALECT.createSqlFactoryRegistry().createSql(original.getTables().get("events_2024_01")
-				.diff(target.getTables().get("events_2024_01"))).isEmpty());
+		assertTrue(DIALECT.createSqlFactoryRegistry()
+				.createSql(original.getTables().get("events_2024_01").diff(target.getTables().get("events_2024_01")))
+				.isEmpty());
 		target.getTables().get("events_2024_01").getPartitionParent().setLowValue("'2024-01-02 00:00:00+09'");
-		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry().createSql(
-				original.getTables().get("events_2024_01").diff(target.getTables().get("events_2024_01"))));
+		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry()
+				.createSql(original.getTables().get("events_2024_01").diff(target.getTables().get("events_2024_01"))));
 	}
 
 	@Test
@@ -189,8 +193,7 @@ class PostgresPartitionChangesTest {
 		target.getTables().remove("regions_jkr");
 		Table added = partition("events_2024_02", "events", "'2024-02-01 00:00:00+09'", "'2024-03-01 00:00:00+09'");
 		target.getTables().add(added);
-		List<String> texts = sql(original, target).stream().map(o -> o.getSqlType() + ": " + o.getSqlText())
-				.toList();
+		List<String> texts = sql(original, target).stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
 		assertTrue(texts.stream().anyMatch(t -> t.startsWith("DROP: DROP TABLE") && t.contains("regions_jkr")),
 				texts::toString);
 		assertTrue(texts.stream().anyMatch(t -> t.startsWith(
@@ -225,8 +228,8 @@ class PostgresPartitionChangesTest {
 		events.getPartitioning().getPartitioningColumns().add("created_at");
 		events.getSpecifics().put("postgres.partitionBy", "RANGE (created_at)");
 		schema.getTables().add(events);
-		schema.getTables().add(partition("events_2024_01", "events", "'2024-01-01 00:00:00+09'",
-				"'2024-02-01 00:00:00+09'"));
+		schema.getTables()
+				.add(partition("events_2024_01", "events", "'2024-01-01 00:00:00+09'", "'2024-02-01 00:00:00+09'"));
 		Table regions = table("regions");
 		regions.toPartitioning();
 		regions.getPartitioning().setPartitioningType(PartitioningType.List);

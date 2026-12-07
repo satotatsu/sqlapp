@@ -43,7 +43,8 @@ class Postgres110TableReaderPartitionInheritanceTest {
 				{ "public", "events_2024", "CONSTRAINT", "events_2024_local_check", "true", "0", "false", "false" },
 				{ "public", "events_2024", "INDEX", "events_2024_note_idx", "false", "1", "false", "false" },
 				{ "public", "other", "COLUMN", "id", "false", "1", "false", "false" } });
-		assertEquals("true", table.getColumns().get("id").getSpecifics().get(Postgres100TableReader.INHERITED_SPECIFIC));
+		assertEquals("true",
+				table.getColumns().get("id").getSpecifics().get(Postgres100TableReader.INHERITED_SPECIFIC));
 		assertNull(table.getColumns().get("id").getSpecifics()
 				.get(Postgres100TableReader.PARTITION_LOCAL_NOT_NULL_SPECIFIC));
 		assertEquals("true", table.getColumns().get("note").getSpecifics()

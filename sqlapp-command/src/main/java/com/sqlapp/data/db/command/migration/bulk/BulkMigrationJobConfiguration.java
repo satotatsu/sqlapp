@@ -57,9 +57,9 @@ public class BulkMigrationJobConfiguration {
 		 */
 		private Map<String, String> columnTypes = new LinkedHashMap<>();
 		/**
-		 * Optional source computed columns, by source column name, whose target
-		 * column is a regular column: their source values are copied and verified
-		 * instead of being left to the target to compute.
+		 * Optional source computed columns, by source column name, whose target column
+		 * is a regular column: their source values are copied and verified instead of
+		 * being left to the target to compute.
 		 */
 		private List<String> writeComputedColumns = new ArrayList<>();
 		/** Reject execution when the target already contains rows. */

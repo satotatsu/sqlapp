@@ -64,6 +64,11 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 * default partition.
 		 */
 		DEFAULT_PARTITION_PRESENT,
+		/**
+		 * An expired partition is not detached automatically: its lower bound is
+		 * MINVALUE, so it holds every older value. Handle it by hand.
+		 */
+		EXPIRED_NOT_AUTOMATIC,
 		/** The dialect does not support partition maintenance or the operation. */
 		UNSUPPORTED_OPERATION
 	}

@@ -78,6 +78,18 @@ class PartitionApplierTest {
 		boolean closedAfterFailedAbort;
 		DataType keyType = DataType.DATE;
 		boolean storeUtc;
+		boolean detachSupported = true;
+		final Map<String, Long> oids = new HashMap<>();
+		final Map<String, String> detached = new HashMap<>();
+		final Map<String, PartitionApplySupport.PartitionState> stateOverride = new HashMap<>();
+		PermissionCheck detachPermission = PermissionCheck.granted();
+		Instant databaseTime = NOW;
+		boolean failDetachCommit;
+		boolean detachCommitAppliesAnyway;
+
+		long oid(String name) {
+			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
+		}
 
 		World parent(String name, long oid) {
 			parents.put(name, oid);
@@ -104,7 +116,9 @@ class PartitionApplierTest {
 				return new PartitionDdlFactory() {
 					@Override
 					public Set<PartitionOperation> supportedOperations() {
-						return EnumSet.of(PartitionOperation.CREATE_RANGE);
+						return world.detachSupported
+								? EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DETACH)
+								: EnumSet.of(PartitionOperation.CREATE_RANGE);
 					}
 
 					@Override
@@ -116,7 +130,8 @@ class PartitionApplierTest {
 
 					@Override
 					public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-						throw new UnsupportedOperationException();
+						return List.of(new SqlOperation("DETACH " + parent.getName() + " " + partition.getName(),
+								SqlType.ALTER));
 					}
 				};
 			}
@@ -202,6 +217,34 @@ class PartitionApplierTest {
 		}
 
 		@Override
+		public PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
+				String schema) {
+			world.events.add("detach permissions " + schema);
+			return world.detachPermission;
+		}
+
+		@Override
+		public Instant currentTime(Connection connection) {
+			world.events.add("clock");
+			return world.databaseTime;
+		}
+
+		@Override
+		public PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
+				String tableName) {
+			if (world.stateOverride.containsKey(tableName)) {
+				return world.stateOverride.get(tableName);
+			}
+			if (world.names(parent.tableName()).contains(tableName)) {
+				return new PartitionState(world.oid(tableName), PartitionState.Kind.ATTACHED);
+			}
+			if (world.detached.containsKey(tableName)) {
+				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACHED);
+			}
+			return PartitionState.missing();
+		}
+
+		@Override
 		public FailureKind classify(SQLException e) {
 			String state = String.valueOf(e.getSQLState());
 			if (state.equals("55P03")) {
@@ -272,6 +315,12 @@ class PartitionApplierTest {
 						world.pending.clear();
 						return null;
 					case "commit":
+						if (world.failDetachCommit && world.pending.stream().anyMatch(p -> p[0].equals("DETACH"))) {
+							if (world.detachCommitAppliesAnyway) {
+								applyPending(world);
+							}
+							throw new SQLException("connection lost during commit", "08006");
+						}
 						if (world.failCommit) {
 							if (world.commitAppliesAnyway) {
 								applyPending(world);
@@ -290,6 +339,11 @@ class PartitionApplierTest {
 
 	private static void applyPending(World world) {
 		for (String[] p : world.pending) {
+			if (p[0].equals("DETACH")) {
+				world.committed.get(p[1]).removeIf(c -> c[0].equals(p[2]));
+				world.detached.put(p[2], p[1]);
+				continue;
+			}
 			world.committed.get(p[0]).add(new String[] { p[1], stored(world, p[2]), stored(world, p[3]) });
 		}
 		world.pending.clear();
@@ -315,7 +369,11 @@ class PartitionApplierTest {
 						}
 						world.executed.add(sql);
 						String[] parts = sql.split(" ");
-						world.pending.add(new String[] { parts[1], parts[2], parts[3], parts[4] });
+						if (parts[0].equals("DETACH")) {
+							world.pending.add(new String[] { "DETACH", parts[1], parts[2] });
+						} else {
+							world.pending.add(new String[] { parts[1], parts[2], parts[3], parts[4] });
+						}
 						return false;
 					case "close":
 						return null;
@@ -396,6 +454,13 @@ class PartitionApplierTest {
 		}
 
 		@Override
+		public void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+				List<DetachTarget> targets) throws IOException {
+			event("expiry started " + plan.policy().id() + " "
+					+ targets.stream().map(t -> t.name() + "#" + t.id()).toList());
+		}
+
+		@Override
 		public void finish(PartitionApplyResult result) throws IOException {
 			event("finish");
 		}
@@ -414,6 +479,11 @@ class PartitionApplierTest {
 	private static PartitionApplyResult apply(World world, PartitionApplyOptions options, boolean reconnect,
 			String... tables) throws SQLException {
 		List<PartitionPolicy> policies = java.util.Arrays.stream(tables).map(PartitionApplierTest::policy).toList();
+		return apply(world, options, reconnect, policies);
+	}
+
+	private static PartitionApplyResult apply(World world, PartitionApplyOptions options, boolean reconnect,
+			List<PartitionPolicy> policies) throws SQLException {
 		return new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world),
 				reconnect ? () -> connection(world, "check") : null, dialect(world), policies, options, loader(world),
 				new Recorder(world));
@@ -564,7 +634,10 @@ class PartitionApplierTest {
 	}
 
 	private static PartitionApprovedPlan approve(World world) {
-		PartitionPolicy policy = policy("events");
+		return approve(world, policy("events"), false);
+	}
+
+	private static PartitionApprovedPlan approve(World world, PartitionPolicy policy, boolean withDetaches) {
 		Catalog catalog;
 		try {
 			catalog = loader(world).load(null, List.of(policy));
@@ -579,7 +652,8 @@ class PartitionApplierTest {
 		return new PartitionApprovedPlan(world.identity,
 				List.of(new ApprovedParent("events", planned.policyFingerprint(), planned.stateFingerprint(),
 						new ParentTableIdentity(world.parents.get("events"), "public", "events"),
-						PartitionApprovedPlan.creates(planned.plan()))));
+						withDetaches ? PartitionApprovedPlan.operations(planned.plan())
+								: PartitionApprovedPlan.creates(planned.plan()))));
 	}
 
 	private static PartitionApplyOptions approved(PartitionApprovedPlan plan) {
@@ -801,5 +875,246 @@ class PartitionApplierTest {
 				List.of(PartitionBoundValue.of("x", LocalDate.of(2027, 1, 1)), PartitionBoundValue.maxValue())));
 		assertThrows(IllegalArgumentException.class,
 				() -> PartitionApprovedPlan.canonical(List.of(PartitionBoundValue.of("2027-01-01"))));
+	}
+
+	// ---- expiry (NORMAL DETACH) ----
+
+	/** Keeps two months before the current one; detaches one partition a run. */
+	private static PartitionPolicy expiring(String table) {
+		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
+				java.time.Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null));
+	}
+
+	private static PartitionApplyOptions allowDetach() {
+		return new PartitionApplyOptions(null, null, null, null, null, Set.of(PartitionExpiry.Action.DETACH), null);
+	}
+
+	private static World expiredWorld() {
+		World world = world().partition("events", "events_p202608", "2026-08-01", "2026-09-01")
+				.partition("events", "events_p202609", "2026-09-01", "2026-10-01")
+				.partition("events", "events_p202610", "2026-10-01", "2026-11-01");
+		world.oid("events_p202608");
+		world.oid("events_p202609");
+		return world;
+	}
+
+	@Test
+	void detachesTheOldestExpiredPartitionAfterTheCreation() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.expiry().status());
+		assertEquals(List.of("public.events_p202608"), parent.expiry().partitions());
+		assertEquals(1, parent.expiry().deferredByLimit());
+		assertEquals(List.of("CREATE events events_p202701 2027-01-01 2027-02-01", "DETACH events events_p202608"),
+				world.executed);
+		assertFalse(world.names("events").contains("events_p202608"));
+		assertTrue(world.names("events").contains("events_p202609"));
+		assertEquals("events", world.detached.get("events_p202608"));
+		// the creation commits first; the expiry starts its own transaction, locks again and records its targets
+		List<String> events = world.events;
+		int finishedCreate = events.indexOf("tryLock events");
+		int clock = events.indexOf("clock");
+		int started = events.indexOf("expiry started events [events_p202608#1000]");
+		assertTrue(finishedCreate < clock && clock < started, events.toString());
+		assertEquals("finished events APPLIED", events.get(events.size() - 2));
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void detachesWhenNothingIsToBeCreated() throws SQLException {
+		World world = expiredWorld().partition("events", "events_p202701", "2027-01-01", "2027-02-01");
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.NO_CHANGE, parent.status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.expiry().status());
+		assertEquals(List.of("DETACH events events_p202608"), world.executed);
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void anExpiryTheApplyDoesNotAllowFails() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyResult result = apply(world, options(), true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.NOT_ALLOWED, parent.expiry().status());
+		assertEquals(List.of("CREATE events events_p202701 2027-01-01 2027-02-01"), world.executed);
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aPolicyWithoutExpiryOnlyReports() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyResult result = apply(world, allowDetach(), "events");
+		assertEquals(PartitionExpiryResult.Status.NONE, result.results().getFirst().expiry().status());
+		assertFalse(world.events.contains("clock"));
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void doesNotDetachWhenTheClocksDiffer() throws SQLException {
+		World world = expiredWorld();
+		world.databaseTime = NOW.plus(Duration.ofMinutes(6));
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, expiry.status());
+		assertTrue(expiry.message().contains("differs"), expiry.message());
+		assertFalse(world.executed.contains("DETACH events events_p202608"));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aSmallClockDifferenceIsAccepted() throws SQLException {
+		World world = expiredWorld();
+		world.databaseTime = NOW.minus(Duration.ofMinutes(4));
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		assertEquals(PartitionExpiryResult.Status.APPLIED, result.results().getFirst().expiry().status());
+	}
+
+	@Test
+	void doesNotDetachWithAFixedBaseTime() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyOptions options = new PartitionApplyOptions(NOW, null, null, null, null,
+				Set.of(PartitionExpiry.Action.DETACH), null);
+		PartitionApplyResult result = apply(world, options, true, List.of(expiring("events")));
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, result.results().getFirst().expiry().status());
+		assertFalse(world.executed.contains("DETACH events events_p202608"));
+	}
+
+	@Test
+	void doesNotDetachAfterAFailedCreation() throws SQLException {
+		World world = expiredWorld();
+		world.failExecuteContaining = "CREATE";
+		world.failExecuteState = "42P07";
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.FAILED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.expiry().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void doesNotDetachWithoutPermission() throws SQLException {
+		World world = expiredWorld();
+		world.detachPermission = new PermissionCheck(PermissionCheck.Result.DENIED, "no USAGE");
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, expiry.status());
+		assertEquals("no USAGE", expiry.message());
+		assertFalse(world.events.stream().anyMatch(e -> e.startsWith("expiry started")));
+	}
+
+	@Test
+	void doesNotDetachATableThatIsNoLongerAPartition() throws SQLException {
+		World world = expiredWorld();
+		world.stateOverride.put("events_p202608",
+				new PartitionApplySupport.PartitionState(1000L, PartitionApplySupport.PartitionState.Kind.DETACH_PENDING));
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, expiry.status());
+		assertTrue(expiry.message().contains("DETACH_PENDING"), expiry.message());
+	}
+
+	@Test
+	void aFailedDetachIsRolledBackAndKeepsTheCreation() throws SQLException {
+		World world = expiredWorld();
+		world.failExecuteContaining = "DETACH";
+		world.failExecuteState = "23503";
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.FAILED, parent.expiry().status());
+		assertEquals("23503", parent.expiry().sqlState());
+		assertTrue(world.names("events").contains("events_p202701"));
+		assertTrue(world.names("events").contains("events_p202608"));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void anUnknownDetachCommitIsVerifiedAsApplied() throws SQLException {
+		World world = expiredWorld();
+		world.failDetachCommit = true;
+		world.detachCommitAppliesAnyway = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, expiry.status());
+		assertTrue(result.isSuccessful());
+		assertFalse(world.events.contains("implicit commit"));
+	}
+
+	@Test
+	void anUnknownDetachCommitIsVerifiedAsNotApplied() throws SQLException {
+		World world = expiredWorld();
+		world.failDetachCommit = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED, expiry.status());
+		assertTrue(world.names("events").contains("events_p202608"));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aReplacedTableAfterAnUnknownCommitNeedsReview() throws SQLException {
+		World world = expiredWorld();
+		world.failDetachCommit = true;
+		world.detachCommitAppliesAnyway = true;
+		PartitionApplyResult[] holder = new PartitionApplyResult[1];
+		// a table of the same name but another identifier is found by the verification
+		world.oids.put("events_p202608", 1000L);
+		PartitionApplyResult result = new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world),
+				() -> {
+					world.stateOverride.put("events_p202608", new PartitionApplySupport.PartitionState(5000L,
+							PartitionApplySupport.PartitionState.Kind.DETACHED));
+					return connection(world, "check");
+				}, dialect(world), List.of(expiring("events")), allowDetach(), loader(world), new Recorder(world));
+		holder[0] = result;
+		assertEquals(PartitionExpiryResult.Status.NEEDS_REVIEW, holder[0].results().getFirst().expiry().status());
+	}
+
+	@Test
+	void theDetachMustMatchTheApprovedPlan() throws SQLException {
+		World world = expiredWorld();
+		PartitionApprovedPlan approved = approve(world, expiring("events"), true);
+		assertEquals(List.of(PartitionApprovedPlan.Operation.CREATE_PARTITION,
+				PartitionApprovedPlan.Operation.DETACH_PARTITION),
+				approved.parent("events").operations().stream().map(o -> o.operation()).toList());
+		PartitionApplyOptions options = new PartitionApplyOptions(null, null, null, null, approved,
+				Set.of(PartitionExpiry.Action.DETACH), null);
+		PartitionApplyResult result = apply(world, options, true, List.of(expiring("events")));
+		assertEquals(PartitionExpiryResult.Status.APPLIED, result.results().getFirst().expiry().status());
+		assertEquals("events", world.detached.get("events_p202608"));
+	}
+
+	@Test
+	void anApprovedPlanWithoutTheDetachStopsTheTable() throws SQLException {
+		World world = expiredWorld();
+		PartitionApprovedPlan approved = approve(world, expiring("events"), false);
+		PartitionApplyOptions options = new PartitionApplyOptions(null, null, null, null, approved,
+				Set.of(PartitionExpiry.Action.DETACH), null);
+		PartitionApplyResult result = apply(world, options, true, List.of(expiring("events")));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(Status.NOT_APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.expiry().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void theReportListsTheDetachesAndTheLimit() throws SQLException {
+		World world = expiredWorld();
+		PartitionPolicy policy = expiring("events");
+		PartitionMaintenanceResult planned = PartitionMaintenance.plan(loader(world).load(null, List.of(policy)),
+				List.of(policy), new PartitionPlanOptions(dialect(world),
+						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
+		String json = PartitionPlanReport.toJson(planned);
+		assertTrue(json.contains("\"operation\":\"DETACH_PARTITION\"") || json.contains("\"operation\" : \"DETACH_PARTITION\""), json);
+		assertTrue(json.contains("DETACH events events_p202608"), json);
+		assertTrue(json.contains("deferredByLimit"), json);
+		assertTrue(json.contains("\"maxPerRun\""), json);
+		String text = PartitionPlanReport.toText(planned);
+		assertTrue(text.contains("detach events_p202608"), text);
+		assertTrue(text.contains("expired partitions left for later runs: 1"), text);
 	}
 }

@@ -56,11 +56,27 @@ gradlew :sqlapp-core-phoenix:publish -x test
 - PostgresMetadataSession fixes DateStyle/TimeZone only around the table query
   (partition bounds). Column defaults and other pg_get_expr text read later
   still use the connection settings.
-- Next stage, with its own safety conditions and real-engine tests: expiry
-  operations (DETACH, DETACH CONCURRENTLY, DROP, archive). DETACH CONCURRENTLY
-  fails while the parent has a default partition and must run outside a
-  transaction (PartitionDdlFactory#requiresNoTransaction).
-- User documentation is not written yet.
+- Expiry stage 1 (NORMAL DETACH) is implemented, unit-tested only, not yet
+  verified on a real engine:
+  - policy `expiry: {action: DETACH, mode: NORMAL, maxPerRun}` (needs retention;
+    maxPerRun 1 by default, per table); executor allowedExpiryOperations (none
+    by default) and maxClockSkew (PT5M by default, cannot be turned off).
+  - Runs after a successful create, in its own transaction, under the same run
+    lock; replans, checks the approved plan (detach operations), schema USAGE
+    plus owner privileges, the child state by OID (ATTACHED, relkind r), records
+    the targets before the DDL, then commits. Unknown commit: verified by OID
+    through a new connection (VERIFIED_APPLIED / VERIFIED_NOT_APPLIED /
+    NEEDS_REVIEW).
+  - NOT_ALLOWED and every other non-success fail the run; deferredByLimit
+    does not fail it and is always shown.
+  - A fixed baseTime never runs expiry. Clock: clock_timestamp() against the
+    apply clock, round trip bounded by maxClockSkew, checked once a run.
+  - Partitions from MINVALUE are only reported (EXPIRED_NOT_AUTOMATIC).
+    Partitioned or foreign children are listed by the plan but refused at apply
+    (NOT_ORDINARY); the PG reader may not see foreign-table partitions at all.
+- Next expiry stages: DETACH CONCURRENTLY with pending-state detection
+  (inhdetachpending, PG14+), then record-based FINALIZE. DROP and archive later.
+- User documentation covers plan/apply; the expiry part is not written yet.
 - Pending decisions:
   - Partition keys that mix columns and expressions: expression elements are kept
     as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
@@ -148,3 +164,27 @@ Partition apply final recheck (2026-12-06, Asia/Tokyo)
 - Reproducer/XML/commands outside repository:
   C:/Users/satot/AppData/Local/Temp/sqlapp-partition-final-20261206-2413e701/
 - Workspace temporary directory removed; owned containers stopped.
+NORMAL DETACH real-engine verification (2026-12-07, Asia/Tokyo)
+- Main acceptance run: 26 cases, 24 passed, 2 failed (known foreign-partition visibility).
+- PostgreSQL 10.23 / 11.22 / 18.4 x HikariCP 7.0.2 pool 1/2 basic matrix passed:
+  oldest of three expired children detached per run, rows retained, deferred 2 then 1.
+- PostgreSQL 18.4 detailed checks passed: runtime permission gate, creation retained
+  after expiry failure, detach-only with/without approval, approval drift rejection,
+  parent-owner/child-owner distinction, missing child-schema USAGE, parent FK rejection
+  (23503) and rollback, child lock timeout, pending concurrent detach rejection,
+  partitioned child NOT_ORDINARY, MINVALUE report-only, start/final record contents.
+- Additional 4-case expiry commit fault matrix passed (pools 1/2, before/after commit).
+  JDBC boundary injection, not TCP/failover. Two cases repeat main-run coverage.
+- Clock skew test used a temporary server-side pg_catalog.clock_timestamp() replacement
+  (+1 hour), restored afterwards. This was not OS/libfaketime manipulation.
+- Independent Gradle applyPartitionMaintenance sample with allowedExpiryOperations
+  DETACH passed on real PostgreSQL 18.4: exit 0, expiry APPLIED, deferred=2, row retained.
+- Remaining known gap: relkind f excluded by Postgres100TableReader#setRelkind(r,p).
+  Expired foreign child absent from plan; current foreign child triggers duplicate
+  CREATE rejected with 42P17. Two reproducer failures retained. Reader completeness
+  remains unresolved; foreign auto-DETACH was not implemented by this verification.
+- Direct FK to detached child stays valid; it differs from a parent FK that would
+  lose its referenced row after detach.
+- Implementation unchanged, no commit. Owned containers stopped, workspace temporary
+  directory removed. Evidence/reproducer/XML/sample stored outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-normal-detach-20261207-3bab66e4/

@@ -22,7 +22,10 @@ import org.junit.jupiter.api.Test;
 
 class PostgresMetadataSessionTest {
 
-	/** A connection that keeps settings in a map and answers current_setting and set_config. */
+	/**
+	 * A connection that keeps settings in a map and answers current_setting and
+	 * set_config.
+	 */
 	private static final class FakeSession {
 		final Map<String, String> settings = new HashMap<>();
 		final List<String> calls = new ArrayList<>();
@@ -145,11 +148,10 @@ class PostgresMetadataSessionTest {
 	@Test
 	void putsSettingsBackWhenTheReadFails() {
 		FakeSession session = session();
-		IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-				() -> PostgresMetadataSession.with(session.connection(), PostgresMetadataSession.EXPRESSION_SETTINGS,
-						() -> {
-							throw new IllegalArgumentException("read failed");
-						}));
+		IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> PostgresMetadataSession
+				.with(session.connection(), PostgresMetadataSession.EXPRESSION_SETTINGS, () -> {
+					throw new IllegalArgumentException("read failed");
+				}));
 		assertEquals("read failed", failure.getMessage());
 		assertEquals("SQL, DMY", session.settings.get("DateStyle"));
 		assertEquals("Asia/Tokyo", session.settings.get("TimeZone"));

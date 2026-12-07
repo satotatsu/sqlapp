@@ -17,10 +17,13 @@ import java.util.List;
  * @param plan         plan the result is based on: the plan made under the run
  *                     lock when there is one
  * @param recordFailed {@code true} when the result could not be recorded
+ * @param expiry       result of the expiry operations, run after the creation
+ *                     in their own transaction
  */
 public record PartitionParentApplyResult(String policyId, String schemaName, String tableName,
 		ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
-		String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
+		String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
+		PartitionExpiryResult expiry) {
 
 	/** Result of a table. */
 	public enum Status {
@@ -49,10 +52,26 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 
 	public PartitionParentApplyResult {
 		executedSql = executedSql == null ? List.of() : List.copyOf(executedSql);
+		expiry = expiry == null ? PartitionExpiryResult.NONE : expiry;
+	}
+
+	/**
+	 * A result without expiry operations.
+	 */
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName,
+			ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
+			String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
+		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
+				recordFailed, null);
 	}
 
 	PartitionParentApplyResult withRecordFailed() {
 		return new PartitionParentApplyResult(policyId, schemaName, tableName, parent, status, failureKind, sqlState,
-				message, executedSql, plan, true);
+				message, executedSql, plan, true, expiry);
+	}
+
+	PartitionParentApplyResult withExpiry(PartitionExpiryResult expiry) {
+		return new PartitionParentApplyResult(policyId, schemaName, tableName, parent, status, failureKind, sqlState,
+				message, executedSql, plan, recordFailed, expiry);
 	}
 }

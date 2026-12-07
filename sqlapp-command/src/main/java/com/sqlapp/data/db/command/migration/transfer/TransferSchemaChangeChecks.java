@@ -56,8 +56,8 @@ public final class TransferSchemaChangeChecks {
 	/** The expression of a computed column was translated for the target. */
 	public static final String COMPUTED_CONVERTED = "[SCHEMA_COMPUTED_CONVERTED]";
 	/**
-	 * The expression of a computed column could not be translated; the column is
-	 * a regular column holding the copied values.
+	 * The expression of a computed column could not be translated; the column is a
+	 * regular column holding the copied values.
 	 */
 	public static final String COMPUTED_UNRESOLVED = "[SCHEMA_COMPUTED_UNRESOLVED]";
 	/**

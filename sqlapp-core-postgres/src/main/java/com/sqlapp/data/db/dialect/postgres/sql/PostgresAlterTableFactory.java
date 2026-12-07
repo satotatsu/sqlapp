@@ -52,8 +52,8 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 	 */
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
-		final List<SqlOperation> warnings = PostgresPartitionChanges.check(difference, PostgresPartitionChanges
-				.find(difference.getOriginal(Table.class), difference.getTarget(Table.class)));
+		final List<SqlOperation> warnings = PostgresPartitionChanges.check(difference,
+				PostgresPartitionChanges.find(difference.getOriginal(Table.class), difference.getTarget(Table.class)));
 		final List<SqlOperation> result = super.createDiffSql(difference);
 		result.addAll(0, warnings);
 		return result;

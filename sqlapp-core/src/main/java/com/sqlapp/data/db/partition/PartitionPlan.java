@@ -20,15 +20,21 @@ import java.util.List;
  * @param retentionBoundary  partitions whose upper bound is at or before this
  *                           value are expired, or {@code null} without retention
  * @param expired            partitions older than the retention
+ * @param detaches           expired partitions to detach in this run, in order,
+ *                           when the policy has an expiry operation
+ * @param expiryDeferred     expired partitions left for later runs by
+ *                           {@link PartitionExpiry#maxPerRun()}
  * @param issues             problems found
  */
 public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, String keyColumn,
 		Class<?> keyClass, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
-		List<PlannedPartition> expired, List<PartitionPlanIssue> issues) {
+		List<PlannedPartition> expired, List<PlannedPartition> detaches, int expiryDeferred,
+		List<PartitionPlanIssue> issues) {
 
 	public PartitionPlan {
 		creates = creates == null ? List.of() : List.copyOf(creates);
 		expired = expired == null ? List.of() : List.copyOf(expired);
+		detaches = detaches == null ? List.of() : List.copyOf(detaches);
 		issues = issues == null ? List.of() : List.copyOf(issues);
 	}
 
@@ -43,6 +49,6 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 	 * @return {@code true} when nothing is to be created and nothing expired
 	 */
 	public boolean isEmpty() {
-		return creates.isEmpty() && expired.isEmpty();
+		return creates.isEmpty() && expired.isEmpty() && detaches.isEmpty();
 	}
 }

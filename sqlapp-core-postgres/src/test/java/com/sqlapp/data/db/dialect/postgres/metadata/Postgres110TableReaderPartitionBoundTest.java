@@ -65,9 +65,10 @@ class Postgres110TableReaderPartitionBoundTest {
 
 	@Test
 	void readsMultiColumnPartitionKey() throws Exception {
-		Table table = new TestReader().read(new ExResultSet(rowSet(new String[][] { { "table_name", "events" },
-				{ "schema_name", "public" }, { "remarks", "" }, { "table_id", "100" }, { "partition_strategy", "RANGE" },
-				{ "partition_strategy_column", "RANGE (tenant_id, \"Created At\", (lower(code)))" } })));
+		Table table = new TestReader()
+				.read(new ExResultSet(rowSet(new String[][] { { "table_name", "events" }, { "schema_name", "public" },
+						{ "remarks", "" }, { "table_id", "100" }, { "partition_strategy", "RANGE" },
+						{ "partition_strategy_column", "RANGE (tenant_id, \"Created At\", (lower(code)))" } })));
 
 		assertEquals(3, table.getPartitioning().getPartitioningColumns().size());
 		assertEquals("tenant_id", table.getPartitioning().getPartitioningColumns().get(0).getName());

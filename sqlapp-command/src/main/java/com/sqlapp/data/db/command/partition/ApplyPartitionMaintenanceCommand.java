@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -17,6 +18,8 @@ import com.sqlapp.data.db.partition.PartitionApplier;
 import com.sqlapp.data.db.partition.PartitionApplyOptions;
 import com.sqlapp.data.db.partition.PartitionApplyResult;
 import com.sqlapp.data.db.partition.PartitionApprovedPlan;
+import com.sqlapp.data.db.partition.PartitionExpiry;
+import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.exceptions.CommandException;
@@ -26,13 +29,17 @@ import lombok.Setter;
 
 /**
  * Applies partition maintenance from a policy file: it creates the missing
- * partitions of the current and the coming periods. Expired partitions are only
- * reported.
+ * partitions of the current and the coming periods. Expired partitions are
+ * detached only when the policy has an {@code expiry} operation and
+ * {@link #getAllowedExpiryOperations()} allows it; otherwise they are reported.
+ * A policy operation that is not allowed fails the run.
  * <p>
  * The run is recorded under {@link #getRunDirectory()}, by default
  * {@code <directory of the policy file>/partition-maintenance/runs}. When the
  * record cannot be written, nothing is applied. The command fails unless every
- * table is APPLIED, NO_CHANGE or VERIFIED_APPLIED and every record is written.
+ * table, and the expiry of every table, is APPLIED, NO_CHANGE or
+ * VERIFIED_APPLIED and every record is written. Expired partitions left for
+ * later runs by {@code maxPerRun} do not fail the run; their count is shown.
  * </p>
  */
 @Getter
@@ -52,6 +59,13 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 	private Duration lockTimeout = PartitionApplyOptions.DEFAULT_LOCK_TIMEOUT;
 	/** Longest time of one statement. */
 	private Duration statementTimeout = PartitionApplyOptions.DEFAULT_STATEMENT_TIMEOUT;
+	/** Expiry operations the apply may run; none by default. */
+	private Set<PartitionExpiry.Action> allowedExpiryOperations = Set.of();
+	/**
+	 * Largest difference of the clocks of the database and the apply for expiry
+	 * operations to run.
+	 */
+	private Duration maxClockSkew = PartitionApplyOptions.DEFAULT_MAX_CLOCK_SKEW;
 
 	private Clock clock = Clock.systemUTC();
 
@@ -65,9 +79,10 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 			throw new CommandException("policyFile is required");
 		}
 		final List<PartitionPolicy> policies = PartitionPolicyFile.read(policyFile);
-		final PartitionApprovedPlan approved = approvedPlanFile == null ? null : ApprovedPlanFile.read(approvedPlanFile);
+		final PartitionApprovedPlan approved = approvedPlanFile == null ? null
+				: ApprovedPlanFile.read(approvedPlanFile);
 		final PartitionApplyOptions options = new PartitionApplyOptions(null, lockTimeout, statementTimeout, null,
-				approved);
+				approved, allowedExpiryOperations, maxClockSkew);
 		final FileRunRecorder recorder = new FileRunRecorder(runDirectory().toPath());
 		final DataSource dataSource = getDataSource();
 		Connection connection = null;
@@ -85,17 +100,18 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 		info(summary(result));
 		if (!result.isSuccessful()) {
 			final Map<PartitionParentApplyResult.Status, Integer> summary = result.summary();
-			throw new CommandException("Partition maintenance was not fully applied: " + summary
+			throw new CommandException("Partition maintenance was not fully applied: " + summary + ", expiry "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.expiry().status()).toList()
 					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
 					+ runRecordDirectory);
 		}
 	}
 
 	/**
-	 * Gives the connection back and closes the data source when asked. A
-	 * connection the apply discarded is not touched: it is closed already, or it
-	 * may hold an open transaction that closing could commit. A failure to give
-	 * the connection back is a warning; it does not hide the result.
+	 * Gives the connection back and closes the data source when asked. A connection
+	 * the apply discarded is not touched: it is closed already, or it may hold an
+	 * open transaction that closing could commit. A failure to give the connection
+	 * back is a warning; it does not hide the result.
 	 */
 	private void release(final DataSource dataSource, final Connection connection) {
 		final boolean discarded = result != null
@@ -154,6 +170,25 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 			}
 			builder.append('\n');
 			table.executedSql().forEach(sql -> builder.append("  ").append(sql).append('\n'));
+			final PartitionExpiryResult expiry = table.expiry();
+			if (expiry.status() != PartitionExpiryResult.Status.NONE) {
+				builder.append("  expiry [").append(expiry.status()).append(']');
+				if (expiry.failureKind() != null) {
+					builder.append(' ').append(expiry.failureKind());
+				}
+				if (expiry.sqlState() != null) {
+					builder.append(" SQLSTATE ").append(expiry.sqlState());
+				}
+				if (expiry.message() != null) {
+					builder.append(": ").append(expiry.message());
+				}
+				builder.append('\n');
+				expiry.executedSql().forEach(sql -> builder.append("    ").append(sql).append('\n'));
+			}
+			if (expiry.deferredByLimit() > 0) {
+				builder.append("  expired partitions left for later runs: ").append(expiry.deferredByLimit())
+						.append('\n');
+			}
 		}
 		return builder.toString();
 	}

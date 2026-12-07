@@ -62,7 +62,8 @@ public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApp
 	 *         written
 	 */
 	public boolean isSuccessful(Set<PartitionParentApplyResult.Status> success) {
-		return !recordFailed && results.stream().allMatch(r -> !r.recordFailed() && success.contains(r.status()));
+		return !recordFailed && results.stream()
+				.allMatch(r -> !r.recordFailed() && success.contains(r.status()) && r.expiry().isSuccessful());
 	}
 
 	/**

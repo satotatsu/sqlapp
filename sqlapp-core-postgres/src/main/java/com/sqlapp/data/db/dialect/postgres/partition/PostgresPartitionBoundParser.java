@@ -86,8 +86,8 @@ public final class PostgresPartitionBoundParser {
 					tokens.add(new Token(TokenType.NUMBER, number()));
 				} else if (Character.isLetter(c) || c == '_') {
 					int start = pos;
-					while (pos < text.length()
-							&& (Character.isLetterOrDigit(text.charAt(pos)) || text.charAt(pos) == '_' || text.charAt(pos) == '$')) {
+					while (pos < text.length() && (Character.isLetterOrDigit(text.charAt(pos))
+							|| text.charAt(pos) == '_' || text.charAt(pos) == '$')) {
 						pos++;
 					}
 					tokens.add(new Token(TokenType.WORD, text.substring(start, pos)));

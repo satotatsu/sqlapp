@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import com.sqlapp.data.db.partition.PartitionInterval;
+import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.exceptions.CommandException;
 
@@ -36,7 +37,15 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *     ahead: 3
  *     retention:
  *       months: 12
+ *     expiry:
+ *       action: DETACH
+ *       mode: NORMAL
+ *       maxPerRun: 1
  * </pre>
+ *
+ * {@code expiry} needs {@code retention}; without it expired partitions are
+ * only reported. {@code mode} {@code CONCURRENTLY} is not supported in this
+ * version.
  *
  * Unknown keys, values of the wrong type and missing values are errors; every
  * error is reported with its place, such as {@code policies[1].retention}.
@@ -46,7 +55,8 @@ public final class PartitionPolicyFile {
 
 	private static final Set<String> ROOT_KEYS = Set.of("policies");
 	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "timeZone", "ahead", "retention",
-			"nameTemplate");
+			"nameTemplate", "expiry");
+	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun");
 	private static final Set<String> RETENTION_KEYS = Set.of("days", "months");
 
 	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
@@ -159,15 +169,67 @@ public final class PartitionPolicyFile {
 		}
 		Period retention = retention(node.get("retention"), path + ".retention", interval, errors);
 		String nameTemplate = text(node, "nameTemplate", path, false, errors);
+		PartitionExpiry expiry = expiry(node.get("expiry"), path + ".expiry", errors);
+		if (expiry != null && retention == null && node.get("retention") == null) {
+			errors.add(path + ".expiry: an expiry operation needs a retention");
+		}
 		if (errors.size() > before || interval == null || timeZone == null) {
 			return null;
 		}
 		try {
-			return new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate);
+			return new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate,
+					expiry);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;
 		}
+	}
+
+	private static PartitionExpiry expiry(JsonNode node, String path, List<String> errors) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		if (!node.isObject()) {
+			errors.add(path + ": a map with 'action' and 'mode' is required");
+			return null;
+		}
+		int before = errors.size();
+		unknownKeys(node, EXPIRY_KEYS, path, errors);
+		PartitionExpiry.Action action = enumValue(PartitionExpiry.Action.class,
+				text(node, "action", path, true, errors), path + ".action", errors);
+		PartitionExpiry.Mode mode = enumValue(PartitionExpiry.Mode.class, text(node, "mode", path, true, errors),
+				path + ".mode", errors);
+		Integer maxPerRun = null;
+		JsonNode max = node.get("maxPerRun");
+		if (max != null && !max.isNull()) {
+			if (!max.isIntegralNumber() || !max.canConvertToInt() || max.asInt() < 1) {
+				errors.add(path + ".maxPerRun: a number of 1 or more is required: " + max);
+			} else {
+				maxPerRun = max.asInt();
+			}
+		}
+		if (errors.size() > before) {
+			return null;
+		}
+		try {
+			return new PartitionExpiry(action, mode, maxPerRun);
+		} catch (IllegalArgumentException e) {
+			errors.add(path + ": " + e.getMessage());
+			return null;
+		}
+	}
+
+	private static <E extends Enum<E>> E enumValue(Class<E> type, String text, String path, List<String> errors) {
+		if (text == null) {
+			return null;
+		}
+		for (E value : type.getEnumConstants()) {
+			if (value.name().equals(text)) {
+				return value;
+			}
+		}
+		errors.add(path + ": one of " + java.util.Arrays.toString(type.getEnumConstants()) + " is required: " + text);
+		return null;
 	}
 
 	private static Period retention(JsonNode node, String path, PartitionInterval interval, List<String> errors) {

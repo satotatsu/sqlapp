@@ -36,8 +36,8 @@ final class TransferDependentObjects {
 
 	/**
 	 * @param tables names of the transferred source tables
-	 * @return one warning per dependent object, or a warning that the objects
-	 *         could not be read
+	 * @return one warning per dependent object, or a warning that the objects could
+	 *         not be read
 	 */
 	static List<String> warnings(final Connection connection, final Dialect dialect, final Schema schema,
 			final Collection<String> tables) {
@@ -117,9 +117,8 @@ final class TransferDependentObjects {
 
 	/**
 	 * What a rewrite of the trigger needs to know: when it fires, whether per row
-	 * or per statement, the routine it calls, and the tables it writes; tables
-	 * that are not transferred are named, since the trigger would fail without
-	 * them.
+	 * or per statement, the routine it calls, and the tables it writes; tables that
+	 * are not transferred are named, since the trigger would fail without them.
 	 */
 	static String describe(final Trigger trigger, final Dialect dialect, final Dialect targetDialect,
 			final Set<String> transferred) {
@@ -138,13 +137,15 @@ final class TransferDependentObjects {
 		final boolean sqlServer = dialect != null && dialect.getProductName() != null
 				&& dialect.getProductName().contains("SQL Server");
 		final String orientation = sqlServer ? "STATEMENT" : trigger.getActionOrientation();
-		final boolean statementLevel = orientation != null && orientation.toUpperCase(Locale.ROOT).contains("STATEMENT");
+		final boolean statementLevel = orientation != null
+				&& orientation.toUpperCase(Locale.ROOT).contains("STATEMENT");
 		if (orientation != null) {
 			parts.add(statementLevel ? "once per statement" : "for each row");
 		}
 		final String body = trigger.getStatement() == null ? "" : String.join("\n", trigger.getStatement());
-		final var routine = Pattern.compile("\\bexecute\\s+(?:function|procedure)\\s+([\\w$.\"]+)\\s*\\(",
-				Pattern.CASE_INSENSITIVE).matcher(body);
+		final var routine = Pattern
+				.compile("\\bexecute\\s+(?:function|procedure)\\s+([\\w$.\"]+)\\s*\\(", Pattern.CASE_INSENSITIVE)
+				.matcher(body);
 		if (routine.find()) {
 			parts.add("its body is in function " + routine.group(1) + "()");
 		}
@@ -160,16 +161,17 @@ final class TransferDependentObjects {
 			}
 		}
 		if (!written.isEmpty()) {
-			final var missing = written.stream()
-					.filter(name -> !transferred.contains(name.toLowerCase(Locale.ROOT))).toList();
+			final var missing = written.stream().filter(name -> !transferred.contains(name.toLowerCase(Locale.ROOT)))
+					.toList();
 			parts.add("writes " + String.join(", ", written)
 					+ (missing.isEmpty() ? "" : " (not transferred: " + String.join(", ", missing) + ")"));
 		}
 		if (targetDialect != null && dialect != null && dialect.getProductName() != null
 				&& !dialect.getProductName().equals(targetDialect.getProductName())) {
 			if (body.toLowerCase(Locale.ROOT).matches("(?s).*\\b(inserted|deleted)\\b.*")) {
-				parts.add("it reads the inserted/deleted tables of SQL Server, which are OLD and NEW rows (or transition tables) on "
-						+ targetDialect.getProductName());
+				parts.add(
+						"it reads the inserted/deleted tables of SQL Server, which are OLD and NEW rows (or transition tables) on "
+								+ targetDialect.getProductName());
 			}
 			if (statementLevel && "MySQL".equalsIgnoreCase(targetDialect.getProductName())) {
 				parts.add("MySQL has only row-level triggers");
@@ -180,8 +182,8 @@ final class TransferDependentObjects {
 
 	/** The view's query converted for the target, or why it was not. */
 	private static String proposal(final List<View> views, final String name, final Set<String> reads,
-			final Set<String> dependentNames,
-			final Schema schema, final Collection<String> transferred, final Dialect dialect, final Dialect targetDialect, final Map<String, String> renames,
+			final Set<String> dependentNames, final Schema schema, final Collection<String> transferred,
+			final Dialect dialect, final Dialect targetDialect, final Map<String, String> renames,
 			final List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings,
 			final StringBuilder script) {
 		if (targetDialect == null) {
@@ -204,8 +206,8 @@ final class TransferDependentObjects {
 				tables.add(other);
 			}
 		}
-		final var result = com.sqlapp.data.db.dialect.defaultvalue.ViewQueryMigration.convert(
-				String.join("\n", view.getStatement()), tables, dialect, targetDialect, renames, mappings);
+		final var result = com.sqlapp.data.db.dialect.defaultvalue.ViewQueryMigration
+				.convert(String.join("\n", view.getStatement()), tables, dialect, targetDialect, renames, mappings);
 		if (script.isEmpty()) {
 			script.append("-- Views that read the transferred tables, for ").append(targetDialect.getProductName())
 					.append(".\n-- The transfer does not run this script: check each view, then run it after the copy.\n");
@@ -224,8 +226,8 @@ final class TransferDependentObjects {
 		script.append("CREATE VIEW ").append(targetDialect.quote(target)).append(" AS ").append(result.targetQuery())
 				.append(";\n");
 		return " Proposed for " + targetDialect.getProductName() + ": CREATE VIEW " + targetDialect.quote(target)
-				+ " AS " + result.targetQuery() + "."
-				+ (result.differences().isEmpty() ? "" : " Differences: " + String.join("; ", result.differences()) + ".");
+				+ " AS " + result.targetQuery() + "." + (result.differences().isEmpty() ? ""
+						: " Differences: " + String.join("; ", result.differences()) + ".");
 	}
 
 	private static void read(final Connection connection, final AbstractSchemaObjectReader<?> reader,

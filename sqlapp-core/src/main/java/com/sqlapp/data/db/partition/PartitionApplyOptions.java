@@ -2,6 +2,7 @@ package com.sqlapp.data.db.partition;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
 
 /**
  * Options of {@link PartitionApplier}.
@@ -16,9 +17,19 @@ import java.time.Instant;
  *                              result is checked: from 1 millisecond to one day
  * @param approvedPlan          plan approved earlier, or {@code null} to apply
  *                              the plan made at the time of the apply
+ * @param allowedExpiryOperations expiry operations the apply may run; a policy
+ *                              operation that is not allowed here is
+ *                              {@code NOT_ALLOWED}
+ * @param maxClockSkew          largest difference between the clock of the
+ *                              database and the clock of the apply for expiry
+ *                              operations to run: from 1 millisecond to one
+ *                              day; it cannot be turned off
  */
 public record PartitionApplyOptions(Instant baseTime, Duration lockTimeout, Duration statementTimeout,
-		Duration verificationLockWait, PartitionApprovedPlan approvedPlan) {
+		Duration verificationLockWait, PartitionApprovedPlan approvedPlan,
+		Set<PartitionExpiry.Action> allowedExpiryOperations, Duration maxClockSkew) {
+
+	public static final Duration DEFAULT_MAX_CLOCK_SKEW = Duration.ofMinutes(5);
 
 	public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(3);
 
@@ -31,6 +42,16 @@ public record PartitionApplyOptions(Instant baseTime, Duration lockTimeout, Dura
 		statementTimeout = positive(statementTimeout, DEFAULT_STATEMENT_TIMEOUT, "statementTimeout");
 		verificationLockWait = positive(verificationLockWait, DEFAULT_VERIFICATION_LOCK_WAIT,
 				"verificationLockWait");
+		allowedExpiryOperations = allowedExpiryOperations == null ? Set.of() : Set.copyOf(allowedExpiryOperations);
+		maxClockSkew = positive(maxClockSkew, DEFAULT_MAX_CLOCK_SKEW, "maxClockSkew");
+	}
+
+	/**
+	 * Options that allow no expiry operation.
+	 */
+	public PartitionApplyOptions(Instant baseTime, Duration lockTimeout, Duration statementTimeout,
+			Duration verificationLockWait, PartitionApprovedPlan approvedPlan) {
+		this(baseTime, lockTimeout, statementTimeout, verificationLockWait, approvedPlan, null, null);
 	}
 
 	public static PartitionApplyOptions defaults() {

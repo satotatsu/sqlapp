@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionInterval;
 import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.exceptions.CommandException;
@@ -106,5 +107,74 @@ class PartitionPolicyFileTest {
 		assertTrue(e.getMessage().contains("policies[0].id"), e.getMessage());
 		assertTrue(e.getMessage().contains("policies[0].ahead"), e.getMessage());
 		assertTrue(e.getMessage().contains("policies[0].retention"), e.getMessage());
+	}
+
+	@Test
+	void readsAnExpiryOperation() {
+		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
+				policies:
+				  - id: events
+				    table: public.events
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				    retention:
+				      months: 12
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				  - id: logs
+				    table: public.logs
+				    interval: DAY
+				    timeZone: UTC
+				    retention:
+				      days: 30
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      maxPerRun: 3
+				""");
+		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1),
+				policies.get(0).expiry());
+		assertEquals(3, policies.get(1).expiry().maxPerRun());
+	}
+
+	@Test
+	void rejectsExpiryErrors() {
+		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: a
+				    table: a
+				    interval: MONTH
+				    timeZone: UTC
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				  - id: b
+				    table: b
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DROP
+				      mode: NORMAL
+				      maxPerRun: 0
+				      when: now
+				  - id: c
+				    table: c
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: CONCURRENTLY
+				"""));
+		String message = e.getMessage();
+		assertTrue(message.contains("policies[0].expiry: an expiry operation needs a retention"), message);
+		assertTrue(message.contains("policies[1].expiry.action"), message);
+		assertTrue(message.contains("policies[1].expiry.maxPerRun"), message);
+		assertTrue(message.contains("policies[1].expiry.when: unknown key"), message);
+		assertTrue(message.contains("policies[2].expiry: DETACH CONCURRENTLY is not supported"), message);
 	}
 }

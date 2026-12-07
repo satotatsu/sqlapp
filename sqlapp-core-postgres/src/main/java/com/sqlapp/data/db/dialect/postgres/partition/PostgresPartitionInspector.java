@@ -67,8 +67,7 @@ public class PostgresPartitionInspector implements PartitionInspector {
 
 	/**
 	 * Reads the product, the version, and the identifier limit:
-	 * {@code max_identifier_length} bytes (NAMEDATALEN - 1) in the server
-	 * encoding.
+	 * {@code max_identifier_length} bytes (NAMEDATALEN - 1) in the server encoding.
 	 */
 	@Override
 	public PartitionEnvironment observe(Connection connection) throws SQLException {

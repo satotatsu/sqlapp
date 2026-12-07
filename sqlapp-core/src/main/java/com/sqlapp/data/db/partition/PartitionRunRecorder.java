@@ -1,6 +1,7 @@
 package com.sqlapp.data.db.partition;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Keeps the record of an apply. A record that cannot be written stops the apply
@@ -22,7 +23,27 @@ public interface PartitionRunRecorder {
 			throws IOException;
 
 	/**
-	 * Records the result of a table.
+	 * Records that the expiry operations of a table are about to run, with the
+	 * tables they are for as found under the run lock. The DDL does not run when
+	 * it fails.
+	 */
+	void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+			List<DetachTarget> targets) throws IOException;
+
+	/**
+	 * A partition about to be detached.
+	 *
+	 * @param schemaName schema of the partition
+	 * @param name       partition name
+	 * @param id         identifier of the partition (PostgreSQL OID)
+	 * @param lower      typed lower bound, see {@link PartitionApprovedPlan#canonical}
+	 * @param upper      typed upper bound
+	 */
+	record DetachTarget(String schemaName, String name, long id, String lower, String upper) {
+	}
+
+	/**
+	 * Records the result of a table, with its expiry operations.
 	 */
 	void parentFinished(PartitionRunInfo run, PartitionParentApplyResult result) throws IOException;
 

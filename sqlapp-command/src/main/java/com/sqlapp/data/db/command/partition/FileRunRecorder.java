@@ -15,6 +15,7 @@ import java.util.Map;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApplyResult;
+import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 import com.sqlapp.data.db.partition.PartitionRunInfo;
@@ -32,6 +33,10 @@ import tools.jackson.databind.json.JsonMapper;
  * &lt;runs&gt;/&lt;UTC start&gt;-&lt;run id&gt;/&lt;plan id or policy id&gt;.json
  * </pre>
  *
+ * The file of a table holds its expiry operations too: the partitions about to
+ * be detached, with their identifiers and bounds, are written before the DDL
+ * runs, and the result replaces them when the table finishes.
+ * <p>
  * The run directory is created new; an existing one is never written. Each file
  * is written to a temporary file and moved over the old one in one step. The
  * records hold no password or connection URL.
@@ -48,6 +53,8 @@ public class FileRunRecorder implements PartitionRunRecorder {
 	private Path runDirectory;
 
 	private final Map<String, String> fileNames = new LinkedHashMap<>();
+
+	private final Map<String, Map<String, Object>> expiryStarts = new LinkedHashMap<>();
 
 	public FileRunRecorder(Path runsDirectory) {
 		this.runsDirectory = runsDirectory;
@@ -105,7 +112,68 @@ public class FileRunRecorder implements PartitionRunRecorder {
 		map.put("executedSql", result.executedSql());
 		map.put("partitions", plan == null || plan.plan() == null ? List.of()
 				: plan.plan().creates().stream().map(PlannedPartition::name).toList());
+		map.put("expiry", expiryMap(result));
 		write(fileName(result.policyId(), plan == null ? null : plan.planId()), map);
+	}
+
+	@Override
+	public void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+			List<DetachTarget> targets) throws IOException {
+		Map<String, Object> expiry = new LinkedHashMap<>();
+		expiry.put("operation", plan.policy().expiry().action().name());
+		expiry.put("mode", plan.policy().expiry().mode().name());
+		expiry.put("maxPerRun", plan.policy().expiry().maxPerRun());
+		expiry.put("retention", String.valueOf(plan.policy().retention()));
+		expiry.put("retentionBoundary",
+				plan.plan().retentionBoundary() == null ? null : plan.plan().retentionBoundary().toString());
+		expiry.put("parentId", parent.id());
+		expiry.put("targets", targets.stream().map(t -> {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("order", targets.indexOf(t) + 1);
+			m.put("schemaName", t.schemaName());
+			m.put("name", t.name());
+			m.put("id", t.id());
+			m.put("lowerTyped", t.lower());
+			m.put("upperTyped", t.upper());
+			m.put("stateBefore", "ATTACHED");
+			return m;
+		}).toList());
+		expiryStarts.put(plan.policy().id(), expiry);
+		Map<String, Object> map = new LinkedHashMap<>();
+		map.put("runId", run.runId());
+		map.put("status", "EXPIRY_STARTED");
+		map.put("policyId", plan.policy().id());
+		map.put("table", plan.schemaName() + "." + plan.tableName());
+		map.put("parentId", parent.id());
+		map.put("planId", plan.planId());
+		map.put("policyFingerprint", plan.policyFingerprint());
+		map.put("stateFingerprint", plan.stateFingerprint());
+		Map<String, Object> started = new LinkedHashMap<>(expiry);
+		started.put("status", "STARTED");
+		started.put("sql",
+				plan.plan().detaches().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
+		map.put("expiry", started);
+		write(fileName(plan.policy().id(), plan.planId()), map);
+	}
+
+	private Map<String, Object> expiryMap(PartitionParentApplyResult result) {
+		PartitionExpiryResult expiry = result.expiry();
+		if (expiry.status() == PartitionExpiryResult.Status.NONE) {
+			return null;
+		}
+		Map<String, Object> map = new LinkedHashMap<>();
+		Map<String, Object> started = expiryStarts.get(result.policyId());
+		if (started != null) {
+			map.putAll(started);
+		}
+		map.put("status", expiry.status().name());
+		map.put("failureKind", expiry.failureKind() == null ? null : expiry.failureKind().name());
+		map.put("sqlState", expiry.sqlState());
+		map.put("message", expiry.message());
+		map.put("executedSql", expiry.executedSql());
+		map.put("partitions", expiry.partitions());
+		map.put("deferredByLimit", expiry.deferredByLimit());
+		return map;
 	}
 
 	@Override
@@ -121,6 +189,8 @@ public class FileRunRecorder implements PartitionRunRecorder {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("policyId", r.policyId());
 			m.put("status", r.status().name());
+			m.put("expiryStatus", r.expiry().status().name());
+			m.put("expiryDeferredByLimit", r.expiry().deferredByLimit());
 			m.put("recordFailed", r.recordFailed());
 			m.put("file", fileNames.get(r.policyId()));
 			return m;
@@ -142,7 +212,10 @@ public class FileRunRecorder implements PartitionRunRecorder {
 		return map;
 	}
 
-	/** The file of a table keeps the name it got first, so its later records replace it. */
+	/**
+	 * The file of a table keeps the name it got first, so its later records replace
+	 * it.
+	 */
 	private String fileName(String policyId, String planId) {
 		return fileNames.computeIfAbsent(policyId,
 				id -> (planId != null ? planId : "policy-" + id.replaceAll("[^A-Za-z0-9._-]", "_")) + ".json");
