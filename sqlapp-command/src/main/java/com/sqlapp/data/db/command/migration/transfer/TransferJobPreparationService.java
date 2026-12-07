@@ -313,11 +313,19 @@ public final class TransferJobPreparationService {
 			for (var task : resolved.plan().getTasks())
 				renamedTables.put(task.getEffectiveSourceTable().getName().toLowerCase(java.util.Locale.ROOT),
 						task.getEffectiveTargetTable().getName());
+			final var viewScript = new StringBuilder();
 			copyWarnings.addAll(TransferDependentObjects.warnings(from, sourceDialect, schema, resolved.plan()
 					.getTasks().stream().map(task -> task.getEffectiveSourceTable().getName()).toList(),
 					targetDialect,
 					renamedTables, configuration.defaultConversion() == null ? List.of()
-							: configuration.defaultConversion().mappings()));
+							: configuration.defaultConversion().mappings(), viewScript));
+			if (!viewScript.isEmpty()) {
+				// For review and for running after the copy; the transfer does not run it.
+				Files.writeString(directory.resolve(TransferDependentObjects.VIEW_SCRIPT), viewScript.toString(),
+						StandardCharsets.UTF_8);
+				copyWarnings.add(TransferDependentObjects.CODE + " The proposed views are also written to "
+						+ TransferDependentObjects.VIEW_SCRIPT + " in the prepared job directory.");
+			}
 			if (nonTransactional && configuration
 					.effectiveTargetPreparation() == TransferJobConfiguration.TargetPreparation.TABLE_REPLACE)
 				copyWarnings.add(

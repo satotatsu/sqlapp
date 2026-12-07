@@ -23,7 +23,7 @@ purpose. Use `gradlew tasks --group "sqlapp migration"` to show one group.
 
 | Group | Tasks |
 |---|---|
-| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateDiffSql`, `generateSql`, `generateHtmlDocs` |
+| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateDiffSql`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` |
 | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` |
 | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` |
 | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `assessAccessOracleMigration`, `verifyDatabaseMigrationDdlPhases` |
@@ -44,6 +44,8 @@ one.
 | `assessAccessOracleMigration` | `AssessAccessOracleMigrationTask` | Compatibility alias of `assessDatabaseMigration` with `targetDatabase=oracle` fixed; other properties unchanged | Same report and blocker policy as the generic task | Same read-only behavior |
 | `assessMigration` | `AssessMigrationTask` | Required `schemaFile`, `targetVersion`, `migrationMethod`, `outputFile`; optional `targetCharacterSet`, `dataSource`; `scanCharacterData` defaults to `false`; scan timeout defaults to 300 seconds; `failOnBlockers` defaults to `true` | [Oracle migration assessment](oracle-migration-assessment.md): inventory, database evidence and review actions as JSON; writes report before blocker failure | File-only when no DataSource; otherwise reads Oracle metadata and optionally character aggregates |
 | `countAllTables` | `CountAllTableTask` | `dataSource`, schema/table filters, `outputFormatType` | Row counts on console/output | Read-only |
+| `planPartitionMaintenance` | `PlanPartitionMaintenanceTask` | `dataSource`, required `policyFile`; optional `outputFile` and `baseTime`; `failOnProblems` defaults to `true` | [Partition maintenance](partition-maintenance.md): partitions to create, expired partitions and issues as JSON and console text; fails after writing when a policy is UNSUPPORTED or VALIDATION_FAILED | Read-only |
+| `applyPartitionMaintenance` | `ApplyPartitionMaintenanceTask` | `dataSource`, required `policyFile`; optional `approvedPlanFile`; `runDirectory` defaults to `partition-maintenance/runs`; `lockTimeout` `PT3S`, `statementTimeout` `PT30S` | [Partition maintenance](partition-maintenance.md#applying): creates missing partitions per table in its own transaction and records each run; fails unless every table is APPLIED, NO_CHANGE or VERIFIED_APPLIED | Creates partitions; never detaches or drops |
 | `migration` | `MigrationTask` | Shared `migration` extension | Applies pending versioned SQL | Mutates target |
 | `migrationValidate` | `MigrationValidateTask` | Shared `migration` extension; existing `sqlDirectory` | Checks recorded up SQL checksums; reports unverified legacy entries | Reads history only; no DDL/DML |
 | `migrationPlan` | `MigrationPlanTask` | Shared `migration` extension; existing `sqlDirectory`; optional `outputFile` and `dryRunOutputFile`; `failOnBlockers` defaults to `false` | Lists pending versions and known blockers; optionally writes versioned JSON/review SQL and fails as a CI gate | Reads history and SQL files only |

@@ -28,6 +28,8 @@ final class TransferDependentObjects {
 	static final String CODE = "[SCHEMA_DEPENDENT_OBJECT]";
 	/** Objects named one by one; the rest are counted. */
 	static final int LIMIT = 50;
+	/** File of the proposed views in the prepared job directory. */
+	static final String VIEW_SCRIPT = "dependent-views.sql";
 
 	private TransferDependentObjects() {
 	}
@@ -50,6 +52,18 @@ final class TransferDependentObjects {
 	static List<String> warnings(final Connection connection, final Dialect dialect, final Schema schema,
 			final Collection<String> tables, final Dialect targetDialect, final Map<String, String> renames,
 			final List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings) {
+		return warnings(connection, dialect, schema, tables, targetDialect, renames, mappings, new StringBuilder());
+	}
+
+	/**
+	 * @param script receives a SQL script of the proposed views, in the order of
+	 *               the warnings, with the views that could not be converted as
+	 *               comments; empty when there are no dependent views
+	 */
+	static List<String> warnings(final Connection connection, final Dialect dialect, final Schema schema,
+			final Collection<String> tables, final Dialect targetDialect, final Map<String, String> renames,
+			final List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings,
+			final StringBuilder script) {
 		if (tables.isEmpty()) {
 			return List.of();
 		}
@@ -74,8 +88,8 @@ final class TransferDependentObjects {
 			objects.add(CODE + " View " + entry.getKey() + " reads transferred "
 					+ (entry.getValue().size() == 1 ? "table " : "tables ") + String.join(", ", entry.getValue())
 					+ ". Views are not transferred: create it on the target before applications use it."
-					+ proposal(views, entry.getKey(), dependent.keySet(), schema, tables, dialect, targetDialect,
-							renames, mappings));
+					+ proposal(views, entry.getKey(), entry.getValue(), dependent.keySet(), schema, tables, dialect,
+							targetDialect, renames, mappings, script));
 		}
 		final Set<String> selected = lower(tables);
 		for (final Trigger trigger : triggers) {
@@ -165,9 +179,11 @@ final class TransferDependentObjects {
 	}
 
 	/** The view's query converted for the target, or why it was not. */
-	private static String proposal(final List<View> views, final String name, final Set<String> dependentNames,
+	private static String proposal(final List<View> views, final String name, final Set<String> reads,
+			final Set<String> dependentNames,
 			final Schema schema, final Collection<String> transferred, final Dialect dialect, final Dialect targetDialect, final Map<String, String> renames,
-			final List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings) {
+			final List<com.sqlapp.data.db.dialect.defaultvalue.DefaultValueMigration.Mapping> mappings,
+			final StringBuilder script) {
 		if (targetDialect == null) {
 			return "";
 		}
@@ -190,11 +206,23 @@ final class TransferDependentObjects {
 		}
 		final var result = com.sqlapp.data.db.dialect.defaultvalue.ViewQueryMigration.convert(
 				String.join("\n", view.getStatement()), tables, dialect, targetDialect, renames, mappings);
+		if (script.isEmpty()) {
+			script.append("-- Views that read the transferred tables, for ").append(targetDialect.getProductName())
+					.append(".\n-- The transfer does not run this script: check each view, then run it after the copy.\n");
+		}
+		script.append("\n-- View ").append(name).append(" (reads ").append(String.join(", ", reads)).append(")\n");
 		if (!result.converted()) {
+			script.append("-- Not converted: ").append(result.unsupported().replaceAll("\\s+", " "))
+					.append(". Write it by hand.\n");
 			return " Its query could not be converted (" + result.unsupported() + "); write it for "
 					+ targetDialect.getProductName() + " by hand.";
 		}
 		final String target = renames.getOrDefault(name.toLowerCase(Locale.ROOT), name);
+		for (final String difference : result.differences()) {
+			script.append("-- Difference: ").append(difference).append('\n');
+		}
+		script.append("CREATE VIEW ").append(targetDialect.quote(target)).append(" AS ").append(result.targetQuery())
+				.append(";\n");
 		return " Proposed for " + targetDialect.getProductName() + ": CREATE VIEW " + targetDialect.quote(target)
 				+ " AS " + result.targetQuery() + "."
 				+ (result.differences().isEmpty() ? "" : " Differences: " + String.join("; ", result.differences()) + ".");

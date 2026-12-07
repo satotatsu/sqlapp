@@ -498,7 +498,11 @@ their source name as alias. Subqueries, `UNION`, window functions (`OVER`),
 `WITH`, `TOP`/`LIMIT`, `ORDER BY`, a view column list, tables that are not
 transferred and `FULL JOIN` on MySQL are not converted. The proposal is not
 run: check it and create the views after the copy, views that read other
-views after those.
+views after those. The proposals are also written as a script,
+`dependent-views.sql`, in the prepared job directory: one `CREATE VIEW` per
+converted view in that order, with differences as comments and each view that
+could not be converted as a comment with the reason. Between products of the
+same kind the query is used as it is, unless transferred tables are renamed.
 
 Triggers are not converted, because their bodies are written in each
 product's procedural language. Each listed trigger says what a rewrite needs:

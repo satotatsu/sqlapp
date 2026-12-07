@@ -16,6 +16,7 @@
  | [CSV パッケージ転送](file-transfer.md) | 共有転送ジョブ、ソースのみのエクスポート、ターゲットのみのインポート、検証および監査結果 | 
  | [JDBC 直接転送](direct-transfer.md) | 共有転送ジョブ、2 つのランタイム接続、レビューのみのデフォルト、明示的なコピー/検証および監査 | 
  | [Schema、SQL、HTML](schema-sql-and-html.md) | XML エクスポート、比較、SQL 生成、ドキュメントのプロパティと出力 | 
+ | [パーティションの保守](partition-maintenance.md) | 日付パーティションのポリシー、計画、足りないパーティションの適用、実行記録、cron での利用 | 
  | [テストデータの生成](../data/test-data-generation.md) | Excel テンプレート、生成式、ルックアップ、JDBC バッチ、スケール プランニング | 
  | [カスタムタスク](custom-tasks-and-migrations.md) | データエクスポート、ファイル変換、SQL実行、タスク登録 | 
  | [バージョン付きの SQL 移行](versioned-migrations.md) | 移行の拡張、計画、同時実行、リカバリ、チェックサム、および環境の比較 | 

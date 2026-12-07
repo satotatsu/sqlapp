@@ -297,7 +297,7 @@ class ComputedColumnTransferTest {
 		final DataSource postgres = postgres();
 		final var review = run(source, "dbo", postgres, "public");
 		final var named = warnings(review, "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(5, named.size(), named.toString());
+		assertEquals(6, named.size(), named.toString());
 		final String all = String.join("\n", named);
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("View big_item_count reads transferred table items"), all);
@@ -308,8 +308,15 @@ class ComputedColumnTransferTest {
 		// A view joining a table that is not transferred cannot be proposed.
 		assertTrue(all.contains("View item_pairs reads transferred table items") && all.contains("not a transferred table"),
 				all);
-		// The proposed views work on the target.
-		createProposedViews(named, postgres);
+		// The proposed views are also a script in the prepared job directory.
+		final String script = java.nio.file.Files.readString(review.prepared().directory().resolve("dependent-views.sql"));
+		assertTrue(script.contains("-- View item_pairs (reads items)\n-- Not converted: dbo.others (not a transferred table)"),
+				script);
+		assertTrue(script.contains("\nCREATE VIEW big_items AS SELECT id, qty FROM items WHERE qty > 10;\n"), script);
+		// The proposed views work on the target: run the script.
+		for (final String statement : script.split(";\n"))
+			if (statement.contains("CREATE VIEW "))
+				sql(postgres, statement.substring(statement.indexOf("CREATE VIEW ")));
 		try (var connection = postgres.getConnection(); var statement = connection.createStatement()) {
 			assertEquals("2|32", one(statement, "SELECT n || '|' || total FROM big_item_count"));
 			assertEquals("a:big,none:small",
@@ -348,7 +355,7 @@ class ComputedColumnTransferTest {
 		final String database = "cc_" + id();
 		final DataSource mysql = mysql(database);
 		final var fromPostgres = warnings(run(source, "public", mysql, database), "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(3, fromPostgres.size(), fromPostgres.toString());
+		assertEquals(4, fromPostgres.size(), fromPostgres.toString());
 		final String all = String.join("\n", fromPostgres);
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("Trigger items_touch on table items"), all);
@@ -363,7 +370,7 @@ class ComputedColumnTransferTest {
 		sql(mysql, "CREATE TRIGGER items_touch BEFORE INSERT ON items FOR EACH ROW SET NEW.qty = NEW.qty");
 		final DataSource postgresTarget = postgres();
 		final var fromMysql = warnings(run(mysql, database, postgresTarget, "public"), "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(3, fromMysql.size(), fromMysql.toString());
+		assertEquals(4, fromMysql.size(), fromMysql.toString());
 		assertEquals(2, String.join("\n", fromMysql).split("CREATE VIEW ").length - 1, fromMysql.toString());
 		createProposedViews(fromMysql, postgresTarget);
 		try (var connection = postgresTarget.getConnection(); var statement = connection.createStatement()) {

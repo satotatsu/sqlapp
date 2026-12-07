@@ -61,6 +61,17 @@ class ViewQueryMigrationTest {
 	}
 
 	@Test
+	void sameProductKeepsTheQueryUnlessTablesAreRenamed() {
+		final String query = "SELECT TOP 1 id FROM dbo.items";
+		assertEquals(query, ViewQueryMigration.convert(query, tables(), SQL_SERVER, SQL_SERVER, Map.of(), List.of())
+				.targetQuery());
+		assertEquals("SELECT items.id FROM goods items", ViewQueryMigration
+				.convert("SELECT items.id FROM items", tables(), SQL_SERVER, SQL_SERVER, Map.of("items", "goods"),
+						List.of())
+				.targetQuery());
+	}
+
+	@Test
 	void unconvertedQueries() {
 		for (final var entry : Map.of( //
 				"SELECT id FROM items UNION SELECT id FROM others", "UNION", //

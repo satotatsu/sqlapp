@@ -14,7 +14,7 @@
 
  | グループ | タスク | 
 |---|---|
- | `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateDiffSql`, `generateSql`, `generateHtmlDocs` | 
+ | `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateDiffSql`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` | 
  | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` | 
  | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` | 
  | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `assessAccessOracleMigration`, `verifyDatabaseMigrationDdlPhases` | 
@@ -34,6 +34,8 @@
  | `assessAccessOracleMigration` | `AssessAccessOracleMigrationTask` | `assessDatabaseMigration` と `targetDatabase=oracle` の互換性エイリアスが修正されました。他のプロパティは変更されません | 一般的なタスクと同じレポートおよびブロッカー ポリシー | 同じ読み取り専用動作 | 
  | `assessMigration` | `AssessMigrationTask` | 必須 `schemaFile`、`targetVersion`、`migrationMethod`、`outputFile`。オプションの`targetCharacterSet`、`dataSource`; `scanCharacterData` のデフォルトは `false` です。スキャン タイムアウトのデフォルトは 300 秒です。 `failOnBlockers` のデフォルトは `true` | [Oracle 移行評価](oracle-migration-assessment.md): JSON としてのインベントリ、データベース証拠、レビュー アクション。ブロッカーが失敗する前にレポートを書き込みます | DataSource がない場合はファイルのみ。それ以外の場合は、Oracle メタデータとオプションで文字集合体を読み取ります。 | 
  | `countAllTables` | `CountAllTableTask` | `dataSource`、スキーマ/テーブル フィルター、`outputFormatType` | コンソール/出力の行数 | 読み取り専用 | 
+ | `planPartitionMaintenance` | `PlanPartitionMaintenanceTask` | `dataSource`、必須の `policyFile`。任意の `outputFile` と `baseTime`。`failOnProblems` の既定は `true` | [パーティションの保守](partition-maintenance.md)：作成するパーティション、期限切れのパーティション、問題を JSON とコンソールのテキストで出力。UNSUPPORTED または VALIDATION_FAILED のポリシーがあると、書き出した後に失敗 | 読み取り専用 | 
+ | `applyPartitionMaintenance` | `ApplyPartitionMaintenanceTask` | `dataSource`、必須の `policyFile`。任意の `approvedPlanFile`。`runDirectory` の既定は `partition-maintenance/runs`。`lockTimeout` は `PT3S`、`statementTimeout` は `PT30S` | [パーティションの保守](partition-maintenance.md#applying)：表ごとに個別のトランザクションで足りないパーティションを作成し、実行を記録。すべての表が APPLIED、NO_CHANGE、VERIFIED_APPLIED のいずれかでない限り失敗 | パーティションを作成。切り離しや削除はしない | 
  | `migration` | `MigrationTask` | 共有 `migration` 拡張子 | 保留中のバージョンの SQL を適用します | ターゲットを変異させます | 
  | `migrationValidate` | `MigrationValidateTask` | 共有 `migration` 拡張子。既存の`sqlDirectory` | チェックは SQL チェックサムを記録しました。未検証のレガシーエントリをレポートします | 履歴のみを読み取ります。いいえ DDL/DML | 
  | `migrationPlan` | `MigrationPlanTask` | 共有 `migration` 拡張子。既存の `sqlDirectory`;オプションの`outputFile`および`dryRunOutputFile`; `failOnBlockers` のデフォルトは `false` | 保留中のバージョンと既知のブロッカーをリストします。オプションでバージョン付き JSON/レビュー SQL を書き込み、CI ゲートとして失敗します | 履歴とSQLファイルのみを読み取ります | 

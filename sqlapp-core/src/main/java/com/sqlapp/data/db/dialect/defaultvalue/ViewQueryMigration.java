@@ -81,7 +81,7 @@ public final class ViewQueryMigration {
 	 * @param tables     source tables the query may read, by name
 	 * @param renames    target table names by source table name (lower case);
 	 *                   unlisted tables keep their names
-	 * @return the query unchanged for the same product
+	 * @return the query unchanged for the same product without renamed tables
 	 */
 	public static Result convert(final String definition, final List<Table> tables, final Dialect sourceDialect,
 			final Dialect targetDialect, final Map<String, String> renames,
@@ -97,8 +97,11 @@ public final class ViewQueryMigration {
 				end--;
 			}
 			final String query = definition.substring(all.get(select).start(), all.get(end - 1).end());
-			if (sourceDialect == null || sourceDialect.getProductName() != null
+			final boolean renamed = renames != null && renames.entrySet().stream()
+					.anyMatch(rename -> !rename.getKey().equalsIgnoreCase(rename.getValue()));
+			if (sourceDialect == null || !renamed && sourceDialect.getProductName() != null
 					&& sourceDialect.getProductName().equals(targetDialect.getProductName())) {
+				// The same product reads the query as it is, unless tables are renamed.
 				return new Result(query, List.of(), null);
 			}
 			final DefaultExpressionSupport source = sourceDialect.getDefaultExpressionSupport();

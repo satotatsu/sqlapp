@@ -25,6 +25,7 @@ use a plugin release that contains the tasks you need.
 | [CSV package transfer](file-transfer.md) | Shared transfer job, source-only export, target-only import, verification and audit results |
 | [Direct JDBC transfer](direct-transfer.md) | Shared transfer job, two runtime connections, review-only default, explicit copy/verification and audits |
 | [Schema, SQL and HTML](schema-sql-and-html.md) | XML export, comparison, SQL generation, documentation properties and outputs |
+| [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records and cron use |
 | [Test-data generation](../data/test-data-generation.md) | Excel templates, generation expressions, lookups, JDBC batches, and scale planning |
 | [Custom tasks](custom-tasks-and-migrations.md) | Data export, file conversion, SQL execution and task registration |
 | [Versioned SQL migrations](versioned-migrations.md) | Migration extension, planning, concurrency, recovery, checksums and environment comparison |

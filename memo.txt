@@ -27,26 +27,41 @@ gradlew :sqlapp-core-phoenix:publish -x test
 - Preserve bind parameters and separate result-set production from read-only/side-effect semantics.
 - Do not introduce ExplainRequest or change isSelect() merely for this feature.
 
-2026-12-05: Partition maintenance follow-up
-- Check DETACH PARTITION ... CONCURRENTLY preconditions in the plan layer when
-  expiry operations are added: it fails while the parent has a default partition
-  and must run outside a transaction (PartitionDdlFactory#requiresNoTransaction).
-- Existing issue (handed to a separate task): creating a schema that holds
-  PostgreSQL child partitions writes each child as a standalone table, not
-  PARTITION OF. Read children also hold columns, keys and indexes inherited from
-  the parent, and the model cannot tell them apart (attislocal, conislocal,
-  inherited indexes).
-- Not yet checked on a real database: PostgreSQL partition DDL, the table reader
-  with fixed DateStyle/TimeZone (PostgresMetadataSession), and
-  PostgresPartitionInspector#observe. Running PostgreSQL binaries was not
-  available in the work environment.
-- Products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) are not
-  enabled for partition maintenance; add each to
-  Postgres100#PARTITION_MAINTENANCE_DIALECTS once checked.
+2026-12-07: Partition maintenance status and open items
+- Done for PostgreSQL 10 and later (listed dialects only): plan (core, command,
+  Gradle planPartitionMaintenance) and apply of missing current/future partitions
+  (PartitionApplier, PostgresPartitionApplySupport, applyPartitionMaintenance).
+  Real-engine results are in the verification notes below. Expired partitions
+  are only reported.
+- Child partitions written as PARTITION OF and the error on changed partition
+  bounds in schema diffs were fixed in a separate task.
+- Not verified:
+  - TCP failure and failover during apply; only JDBC-boundary fault injection.
+  - Detailed apply cases ran on PostgreSQL 18.4; 10.23 and 11.22 covered
+    ordinary create and re-apply only.
+  - applyPartitionMaintenance from Gradle on a real engine (the command was).
+- Physical copies of a cluster keep the same system_identifier; do not use
+  them side by side as apply targets (DatabaseIdentity cannot tell them apart).
+- Products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) stay disabled
+  until checked; add each to Postgres100#PARTITION_MAINTENANCE_DIALECTS.
+  CockroachDB has no PARTITION OF and is not supported.
+- Approved plans need pg_control_system(). Without EXECUTE the identity is
+  incomplete and apply from a saved plan is refused. A database minor version
+  change also makes a saved plan fail the check (stateFingerprint). Document both.
+- Timeouts: 1 ms to 1 day. The 1-day upper bound is a limit of this version,
+  separate from the finiteness check. lock_timeout and statement_timeout are per
+  lock and per statement, not per table.
+- DEFERRED_CONCURRENT fails the run by default;
+  PartitionApplyResult#isSuccessful(Set) allows changing only the exit decision.
 - PostgresMetadataSession fixes DateStyle/TimeZone only around the table query
   (partition bounds). Column defaults and other pg_get_expr text read later
   still use the connection settings.
-- Pending decisions from the partition work:
+- Next stage, with its own safety conditions and real-engine tests: expiry
+  operations (DETACH, DETACH CONCURRENTLY, DROP, archive). DETACH CONCURRENTLY
+  fails while the parent has a default partition and must run outside a
+  transaction (PartitionDdlFactory#requiresNoTransaction).
+- User documentation is not written yet.
+- Pending decisions:
   - Partition keys that mix columns and expressions: expression elements are kept
     as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
   - Date converters still drop unread trailing text in the lenient prefix
@@ -55,8 +70,6 @@ gradlew :sqlapp-core-phoenix:publish -x test
     Decide whether to fail there (conflicts with "convert as much as possible").
   - SQL Server RANGE LEFT/RIGHT does not match the PartitionBound RANGE rule
     (lower inclusive, upper exclusive). Handle when SQL Server is supported.
-  - Partition maintenance next steps: YAML policy file and report output in
-    sqlapp-command, Gradle task, then apply (re-check under lock).
 
 Partition maintenance verification (2026-12-05 / 2026-12-06, Asia/Tokyo)
 - Disposable PostgreSQL 10.23, 11.22 and 18.4: command YAML/JSON, four monthly creates,
