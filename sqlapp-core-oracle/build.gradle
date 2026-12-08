@@ -5,7 +5,7 @@ plugins {
 dependencies {
 	implementation project(':sqlapp-core')
 	testImplementation project(':sqlapp-core-test')
-	testRuntimeOnly('com.oracle.database.jdbc:ojdbc11:23.26.0.0.0')
+	testRuntimeOnly("com.oracle.database.jdbc:ojdbc17:23.26.4.0.0")
 }
 
 javadoc {
