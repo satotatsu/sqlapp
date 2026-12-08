@@ -47,6 +47,11 @@ headers are retained. Distribution checks still require the repository license
 texts and verify that binary, source and Javadoc JARs contain identical copies.
 The Databricks dialect is included in the Maven Central publication aggregation.
 
+Javadoc uses Java 25's `--no-fonts` option to avoid embedding duplicate web fonts
+in every module's Javadoc JAR. Browsers use system fonts; API documentation,
+search, source artifacts and binary artifacts are retained. Publishing limits
+apply to monthly organization usage, so allow capacity for multiple releases.
+
 Use `clean` only when stale build output is relevant to the problem being
 investigated:
 

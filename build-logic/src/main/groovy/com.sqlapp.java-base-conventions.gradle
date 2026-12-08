@@ -27,6 +27,8 @@ tasks.named('javadoc', Javadoc) {
 		encoding=defaultEncoding
 		docEncoding=defaultEncoding
 		charSet=defaultEncoding
+		// Avoid bundling the same multi-megabyte web fonts in every module's Javadoc.
+		addBooleanOption('-no-fonts', true)
 	}
 	if(JavaVersion.current().isJava9Compatible()) {
 		options.addBooleanOption('html5', true)
