@@ -10,7 +10,7 @@ gradlew wrapper --gradle-version=9.9.3
 
 gradle wrapper --gradle-version=9.9.3
 
--Djavax.xml.parsers.DocumentBuilderFactory=com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl
+systemProp.javax.xml.parsers.DocumentBuilderFactory=com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl
 
 configurations.configureEach {
     exclude group: 'com.oracle.database.xml', module: 'xmlparserv2'
