@@ -22,3 +22,11 @@ tasks.register('checkXmlParser') {
         println javax.xml.parsers.DocumentBuilderFactory.newInstance().getClass().name
     }
 }
+doFirst {
+    def cl = Thread.currentThread().contextClassLoader
+    def helper = cl.loadClass('org.apache.poi.ooxml.util.DocumentHelper')
+    def builder = helper.getMethod('newDocumentBuilder').invoke(null)
+
+    println "POI JAR: ${helper.protectionDomain.codeSource?.location}"
+    println "POI parser: ${builder.class.name}"
+}
