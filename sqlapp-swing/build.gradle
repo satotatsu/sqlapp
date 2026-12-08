@@ -27,4 +27,6 @@ application {
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
 }
 
+// Applied scripts have their own classloader; pass the convention helper explicitly.
+ext.licenseBundle = com.sqlapp.build.LicenseBundle
 apply from: 'gradle/packaging.gradle'

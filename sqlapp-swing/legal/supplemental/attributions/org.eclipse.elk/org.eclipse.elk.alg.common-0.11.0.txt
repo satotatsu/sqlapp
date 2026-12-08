@@ -1,0 +1,123 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/org/eclipse/elk/org.eclipse.elk.alg.common/0.11.0/org.eclipse.elk.alg.common-0.11.0-sources.jar
+
+Source: org/eclipse/elk/alg/common/BowyerWatsonTriangulation.java
+/*******************************************************************************
+ * Copyright (c) 2017 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/NodeMicroLayout.java
+/*******************************************************************************
+ * Copyright (c) 2020 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/compaction/options/PolyominoOptions.java
+/**
+ * Copyright (c) 2017 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ * 
+ * SPDX-License-Identifier: EPL-2.0
+ */
+
+Source: org/eclipse/elk/alg/common/networksimplex/NEdge.java
+/*******************************************************************************
+ * Copyright (c) 2016 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/networksimplex/NNode.java
+/*******************************************************************************
+ * Copyright (c) 2016, 2017 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/nodespacing/NodeDimensionCalculation.java
+/*******************************************************************************
+ * Copyright (c) 2014, 2015 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/nodespacing/NodeLabelAndSizeCalculator.java
+/*******************************************************************************
+ * Copyright (c) 2017, 2019 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/nodespacing/NodeMarginCalculator.java
+/*******************************************************************************
+ * Copyright (c) 2010, 2020 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/nodespacing/cellsystem/HorizontalLabelAlignment.java
+/*******************************************************************************
+ * Copyright (c) 2015, 2017 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/nodespacing/internal/NodeContext.java
+/*******************************************************************************
+ * Copyright (c) 2017, 2020 Kiel University and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+
+Source: org/eclipse/elk/alg/common/polyomino/structures/Polyominoes.java
+/*******************************************************************************
+ * Copyright (c) 2017 University of Kiel and others.
+ * 
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *******************************************************************************/
+

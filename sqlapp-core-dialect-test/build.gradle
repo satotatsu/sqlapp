@@ -14,6 +14,14 @@ java {
 	}
 }
 
+// This opt-in test module does not apply the shared Java conventions.
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = defaultEncoding
+}
+tasks.named('compileJava', JavaCompile) {
+	options.compilerArgs = ['-Xlint:unchecked', '-Xlint:deprecation', '-parameters']
+}
+
 test {
 	enabled = false
 }

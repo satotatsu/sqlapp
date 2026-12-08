@@ -20,7 +20,7 @@ java -version
 ```
 
 On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`. The wrapper
-currently selects Gradle 9.8.1 and configures a Java 25 toolchain.
+currently selects Gradle 9.9.3 and configures a Java 25 toolchain.
 
 ## Repository build
 
@@ -34,6 +34,13 @@ The shared Java convention compiles Java and Groovy as UTF-8, creates source
 and Javadoc artifacts, runs JUnit Platform tests, and makes builds using that
 convention depend on their JaCoCo report. The normal build does not run the
 optional Docker database suites.
+
+Java 25, Java compilation, Javadoc, JUnit and Eclipse defaults are shared by the
+root and modules through `com.sqlapp.java-base-conventions` in `build-logic`.
+Module-specific conventions add Groovy, Lombok and distribution settings.
+Normal test output lists failures and skipped tests. Add `--info` to include
+successful tests and standard output/error. The `sqlapp-command:test` worker
+has a 1 GB maximum heap, configured independently of `org.gradle.jvmargs`.
 
 Use `clean` only when stale build output is relevant to the problem being
 investigated:

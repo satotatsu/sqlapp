@@ -1,0 +1,114 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/dnsjava/dnsjava/3.6.1/dnsjava-3.6.1-sources.jar
+
+Source: android/content/Context.java
+// SPDX-License-Identifier: BSD-3-Clause
+
+Source: org/xbill/DNS/A6Record.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 1999-2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/AFSDBRecord.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/DHCIDRecord.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2008 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/DLVRecord.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2002-2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/DNSSEC.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 1999-2010 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/InvalidDClassException.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2003-2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/Message.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 1999-2004 Brian Wellington (bwelling@xbill.org)
+// Copyright (c) 2007-2023 NLnet Labs
+
+Source: org/xbill/DNS/NAPTRRecord.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2000-2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/NioClient.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2005 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/SIG0.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2001-2004 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/Tokenizer.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2003-2004 Brian Wellington (bwelling@xbill.org)
+//
+// Copyright (C) 2003-2004 Nominum, Inc.
+//
+// Permission to use, copy, modify, and distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND NOMINUM DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL NOMINUM BE LIABLE FOR ANY
+// SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
+// OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+//
+
+Source: org/xbill/DNS/TypeBitmap.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2004-2009 Brian Wellington (bwelling@xbill.org)
+
+Source: org/xbill/DNS/URIRecord.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Implemented by Anthony Kirby (anthony@anthony.org)
+// based on SRVRecord.java Copyright (c) 1999-2004 Brian Wellington
+
+Source: org/xbill/DNS/ZoneTransferIn.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2003-2004 Brian Wellington (bwelling@xbill.org)
+// Parts of this are derived from lib/dns/xfrin.c from BIND 9; its copyright
+// notice follows.
+
+Source: org/xbill/DNS/ZoneTransferIn.java
+/*
+ * Copyright (C) 1999-2001  Internet Software Consortium.
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND INTERNET SOFTWARE CONSORTIUM
+ * DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL
+ * INTERNET SOFTWARE CONSORTIUM BE LIABLE FOR ANY SPECIAL, DIRECT,
+ * INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING
+ * FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+ * NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION
+ * WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+
+Source: org/xbill/DNS/dnssec/AlgorithmRequirements.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2024 Ingo Bauersachs
+// Copyright (c) 2007-2024 NLnet Labs
+
+Source: org/xbill/DNS/dnssec/ByteArrayComparator.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2005 VeriSign. All rights reserved.
+// Copyright (c) 2013-2021 Ingo Bauersachs
+
+Source: org/xbill/DNS/dnssec/DnsSecVerifier.java
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2005 VeriSign. All rights reserved.
+// Copyright (c) 2007-2024 NLnet Labs
+// Copyright (c) 2013-2024 Ingo Bauersachs
+

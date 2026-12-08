@@ -17,7 +17,7 @@ not a standalone executable. Build and run on the same Windows architecture;
 the Java 25 toolchain must match the build JVM architecture.
 
 Both ZIP and installer tasks first run `verifyDesktopImage`: it compares the
-packaged JARs with the input JARs, checks launcher settings, and uses the bundled
+packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
 Java to check JDBC service discovery, SQLite native loading with an in-memory
 query, HSQLDB and UI-library initialization. Run it separately with
 `./gradlew.bat :sqlapp-swing:verifyDesktopImage`. These headless checks do not
@@ -48,9 +48,12 @@ Dependency JARs, their service descriptors, native libraries and embedded licens
 notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
 complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
 `app/legal/sqlapp` and verified by `verifyDesktopImage`;
-the runtime retains its own legal notices. Before publishing, review the chosen
-JDK and dependency redistribution terms and provide any additional required
-source/notice material. Rebuild packages when the bundled Java needs updating.
+the runtime retains its own legal notices. Third-party notices and supplemental
+license texts are included under `app/legal/third-party`, with an offline index
+in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
+module notices are also preserved under `app/legal/java`. Before publishing,
+provide any required corresponding source and build material alongside the
+release. Rebuild packages when the bundled Java needs updating.
 
 The **JDBC drivers** screen downloads drivers such as Oracle's from Maven
 (saved under `~/.sqlapp/drivers` and loaded at every start) and still accepts
@@ -64,9 +67,12 @@ The Java-required `installDist`, `distZip` and `distTar` distributions also
 include these three files under `legal/sqlapp`. Run
 `./gradlew.bat :sqlapp-swing:verifyDistributionLicenses` to check the installed
 distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
-Both checks run as part of `check`. Missing root license files fail packaging
-instead of being silently omitted. These checks verify sqlapp's files; they
-do not certify third-party redistribution or source-provision obligations.
+Both checks run as part of `check`. Third-party notices are also included in
+these Java-required distributions under `legal/third-party`. Missing sqlapp
+license files, unreviewed runtime dependencies, or changed/missing third-party
+notices fail packaging. See [the license maintenance instructions](legal/README.md)
+for the reviewed inventory, provenance, dependency updates and source-delivery
+scope. License texts are available offline; packaging does not fetch them.
 
 Run on a Java 25 graphical desktop from the repository root:
 

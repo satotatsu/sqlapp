@@ -18,7 +18,7 @@ java -version
 ./gradlew --version
 ```
 
-Windows PowerShell では、`./gradlew` を `.\gradlew.bat` に置き換えます。ラッパーは現在、Gradle 9.8.1 を選択し、Java 25 ツールチェーンを構成します。
+Windows PowerShell では、`./gradlew` を `.\gradlew.bat` に置き換えます。ラッパーは現在、Gradle 9.9.3 を選択し、Java 25 ツールチェーンを構成します。
 
 ## リポジトリのビルド {#repository-build}
 
@@ -29,6 +29,13 @@ Windows PowerShell では、`./gradlew` を `.\gradlew.bat` に置き換えま�
 ```
 
 共有 Java 規約は、Java と Groovy を UTF-8 としてコンパイルし、ソースと Javadoc 成果物を作成し、JUnit プラットフォーム テストを実行し、その規約を使用したビルドを JaCoCo レポートに依存させます。通常のビルドでは、オプションの Docker データベース スイートは実行されません。
+
+Java 25、Java コンパイル、Javadoc、JUnit、Eclipse の既定設定は、`build-logic` の
+`com.sqlapp.java-base-conventions` を通じてルートと各モジュールで共有します。
+モジュール用の規約が Groovy、Lombok、配布設定を追加します。
+通常のテスト出力には失敗とスキップを表示します。成功したテストと標準出力・標準エラーを
+確認するには `--info` を追加してください。`sqlapp-command:test` の最大ヒープは
+1 GB で、`org.gradle.jvmargs` とは独立した設定です。
 
 `clean` は、古いビルド出力が調査対象の問題に関連する場合にのみ使用します。
 
