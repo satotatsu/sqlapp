@@ -7,7 +7,6 @@ import org.gradle.api.tasks.compile.GroovyCompile
 plugins {
 	// Apply the java Plugin to add support for Java.
 	id('com.sqlapp.java-base-conventions')
-	id("net.minecraftforge.licenser")
 	id('groovy')
 	id("io.freefair.lombok")
 }
@@ -37,34 +36,6 @@ tasks.named('eclipseJdt') {
 		f.write('eclipse.preferences.version=1\n')
 		f.append('encoding/<project>=utf-8')
 	}
-}
-
-license {
-	charset= defaultEncoding
-	properties {
-		year = project.inceptionYear
-		name = project.developerName
-		email = project.developerEmail
-		program = project.baseName
-	}
-	skipExistingHeaders = true
-	style {
-		java = "JAVADOC"
-	}
-	header = project.file("../build-logic/lgpl.template")
-	exclude ([
-		//		'**/*.properties',
-		//		'**/*.html',
-		//		'**/*.css',
-		//		'**/*.csv',
-		//		'**/*.xml',
-		//		'**/*.yaml',
-		//		'**/*.json',
-		//		'**/*.jsonl'
-		'**/*'
-	])
-	//	matching(includes: (["**/*.java", "**/*.groovy"]), excludes: (["**/*.html", "**/*.properties"])){
-	//	}
 }
 
 tasks.register('copyGradleLicense', Copy) {

@@ -2,9 +2,6 @@ plugins {
 	id ('com.sqlapp.maven-deploy')
 }
 
-apply plugin: 'java-library'
-apply plugin: "io.freefair.lombok"
-apply plugin: 'groovy'
 
 tasks.named('test', Test) {
 	// Command tests need more heap than Gradle's default test worker allocation.

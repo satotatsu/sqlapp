@@ -2,7 +2,7 @@ plugins {
 	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
 	id 'java-gradle-plugin'
 	id ('com.sqlapp.maven-deploy')
-	id ("com.gradle.plugin-publish") version "2.1.1"
+	id ("com.gradle.plugin-publish") version "2.2.1"
 }
 
 group = project.group

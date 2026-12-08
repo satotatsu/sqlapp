@@ -15,14 +15,9 @@ class Db2Zos13BinaryTypeTest {
 	private final Db2Zos13 dialect = new Db2Zos13();
 
 	@ParameterizedTest(name = "{0}({1}) -> {2}")
-	@CsvSource(value = {
-			"BINARY, NULL, BINARY(1)",
-			"BINARY, 16, BINARY(16)",
-			"VARBINARY, NULL, VARBINARY(32704)",
-			"VARBINARY, 1000, VARBINARY(1000)",
-			"LONGVARBINARY, NULL, VARBINARY(32704)",
-			"LONGVARBINARY, 32704, VARBINARY(32704)",
-			"LONGVARBINARY, 40000, BLOB" }, nullValues = "NULL")
+	@CsvSource(value = { "BINARY, NULL, BINARY(1)", "BINARY, 16, BINARY(16)", "VARBINARY, NULL, VARBINARY(32704)",
+			"VARBINARY, 1000, VARBINARY(1000)", "LONGVARBINARY, NULL, VARBINARY(32704)",
+			"LONGVARBINARY, 32704, VARBINARY(32704)", "LONGVARBINARY, 40000, BLOB" }, nullValues = "NULL")
 	void binaryStringsUseNativeTypes(DataType type, Long length, String expectedSql) {
 		var column = new Column("C").setDataType(type);
 		if (length != null)

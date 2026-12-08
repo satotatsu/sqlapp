@@ -37,6 +37,11 @@ Java 25、Java コンパイル、Javadoc、JUnit、Eclipse の既定設定は、
 確認するには `--info` を追加してください。`sqlapp-command:test` の最大ヒープは
 1 GB で、`org.gradle.jvmargs` とは独立した設定です。
 
+ビルドではソースのライセンスヘッダーを生成・検査しません。既存のヘッダーは保持します。
+配布物の検査では引き続きリポジトリのライセンス文書の存在と、バイナリ・ソース・Javadoc の
+各 JAR に同じ内容が同梱されていることを確認します。
+Databricks Dialect も Maven Central 公開の集約対象に含まれます。
+
 `clean` は、古いビルド出力が調査対象の問題に関連する場合にのみ使用します。
 
 ```shell
@@ -52,7 +57,7 @@ Java 25、Java コンパイル、Javadoc、JUnit、Eclipse の既定設定は、
 パブリケーションの変更については、ローカルで POM を生成し、アップロードしたり署名資格情報を要求したりせずに、セントラル メタデータとプラグイン マーカーの依存関係を確認します。
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
 python -m unittest discover -s docs/development -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
 ```

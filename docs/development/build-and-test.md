@@ -42,6 +42,11 @@ Normal test output lists failures and skipped tests. Add `--info` to include
 successful tests and standard output/error. The `sqlapp-command:test` worker
 has a 1 GB maximum heap, configured independently of `org.gradle.jvmargs`.
 
+Source license headers are not generated or checked by the build. Existing
+headers are retained. Distribution checks still require the repository license
+texts and verify that binary, source and Javadoc JARs contain identical copies.
+The Databricks dialect is included in the Maven Central publication aggregation.
+
 Use `clean` only when stale build output is relevant to the problem being
 investigated:
 
@@ -60,7 +65,7 @@ For publication changes, generate POMs locally and check their Central metadata
 and plugin marker dependency without uploading or requiring signing credentials:
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
 python -m unittest discover -s docs/development -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
 ```
