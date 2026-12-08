@@ -1119,9 +1119,16 @@ Select **Before Schema XML** (current structure) and **After Schema XML**
 (desired structure), then click **Compare**. The target Schema's database
 product/version selects the existing sqlapp SQL factory. Both files must have
 a single `schema` root, use the same database product, and contain no row data.
-The initial runtime includes HSQLDB, PostgreSQL, MySQL, Oracle, SQL Server and
-SQLite dialects. Additional dialects can be added to the module's runtime
-dependencies without introducing GUI-specific SQL generation.
+The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
+MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
+Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
+Aurora PostgreSQL, Aurora MySQL, EDB Postgres Advanced Server, AlloyDB,
+YugabyteDB, CockroachDB, SAP HANA, Spanner, Databricks, Sybase, Vertica
+and Phoenix. These use the shared SQL generators without GUI-specific SQL
+generation. Dialect availability does not install a JDBC driver: use
+**JDBC drivers** for drivers not bundled with the application. Adding dialects
+does not imply that every migration feature is supported by every database;
+the shared planners retain their dialect-specific capability checks.
 
 Comparison runs in the background without opening database connections.
 **Save review** writes the displayed text in UTF-8. This is a review artifact,

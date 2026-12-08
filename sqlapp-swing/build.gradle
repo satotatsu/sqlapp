@@ -8,7 +8,34 @@ dependencies {
     // Desktop-only appearance and syntax editing; do not leak into command/core APIs.
     implementation 'com.formdev:flatlaf:3.7.2'
     implementation 'com.fifesoft:rsyntaxtextarea:4.0.1'
-    // Dialects used by comparison and planning; HSQLDB also supplies an embedded JDBC driver.
+    // Bundle every production dialect for metadata, comparison and planning.
+    // Keep the existing bundled drivers; additional JDBC drivers are installed through the UI.
+    runtimeOnly project(':sqlapp-core-db2')
+    runtimeOnly project(':sqlapp-core-db2-zos')
+    runtimeOnly project(':sqlapp-core-db2-i')
+    runtimeOnly project(':sqlapp-core-drsum')
+    runtimeOnly(project(':sqlapp-core-firebird')) {
+        exclude group: 'org.firebirdsql.jdbc', module: 'jaybird'
+    }
+    runtimeOnly project(':sqlapp-core-h2')
+    runtimeOnly project(':sqlapp-core-informix')
+    runtimeOnly(project(':sqlapp-core-mariadb')) {
+        exclude group: 'org.mariadb.jdbc', module: 'mariadb-java-client'
+    }
+    runtimeOnly project(':sqlapp-core-aurora-postgres')
+    runtimeOnly project(':sqlapp-core-aurora-mysql')
+    runtimeOnly project(':sqlapp-core-edb-oracle')
+    runtimeOnly project(':sqlapp-core-alloydb')
+    runtimeOnly project(':sqlapp-core-yugabyte')
+    runtimeOnly project(':sqlapp-core-cockroach')
+    runtimeOnly project(':sqlapp-core-saphana')
+    runtimeOnly project(':sqlapp-core-spanner')
+    runtimeOnly project(':sqlapp-core-databricks')
+    runtimeOnly project(':sqlapp-core-sybase')
+    runtimeOnly(project(':sqlapp-core-vertica')) {
+        exclude group: 'com.vertica.jdbc', module: 'vertica-jdbc'
+    }
+    runtimeOnly project(':sqlapp-core-phoenix')
     runtimeOnly project(':sqlapp-core-hsql')
     runtimeOnly project(':sqlapp-core-postgres')
     runtimeOnly project(':sqlapp-core-mysql')
