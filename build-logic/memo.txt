@@ -15,3 +15,10 @@ systemProp.javax.xml.parsers.DocumentBuilderFactory=com.sun.org.apache.xerces.in
 configurations.configureEach {
     exclude group: 'com.oracle.database.xml', module: 'xmlparserv2'
 }
+
+tasks.register('checkXmlParser') {
+    doLast {
+        println System.getProperty('javax.xml.parsers.DocumentBuilderFactory')
+        println javax.xml.parsers.DocumentBuilderFactory.newInstance().getClass().name
+    }
+}
