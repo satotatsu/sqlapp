@@ -59,8 +59,10 @@ data-handling rules as its source file.
 
 The relationship page contains SVG diagrams for the catalog and configured
 viewpoints. Schema detail pages can also contain their schema-level diagrams.
-When available, compact and detailed diagrams and physical-name and logical-name
-variants are presented separately.
+The catalog diagram offers **Compact** and **Full** tabs even when no foreign
+keys exist. Compact shows primary-key and foreign-key columns plus columns with
+an ordinal below 5; Full shows all columns. Logical-name variants are available
+when table or column display names exist.
 
 Click a table heading in an embedded SVG to open that table's detail page. The
 diagrams include modeled foreign keys and can also include logical foreign keys

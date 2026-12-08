@@ -510,11 +510,6 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 				return null;
 			}
 		}
-		Optional<Table> optional = list.stream().filter(t -> t.getConstraints().getForeignKeyConstraints().size() > 0)
-				.findFirst();
-		if (!optional.isPresent()) {
-			return null;
-		}
 		if (logical) {
 			TableSvgCreator svgCreator = createCreateSvgCreator(SVGDrawMode.SIMPLE, NameMode.LOGICAL, "../tables/",
 					t -> {
