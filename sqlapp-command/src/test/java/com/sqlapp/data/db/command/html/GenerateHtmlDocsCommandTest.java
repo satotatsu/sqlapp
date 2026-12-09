@@ -34,7 +34,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.command.viewpoint.SchemaViewpointsIO;
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.CharacterSemantics;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.NotNullConstraint;
 import com.sqlapp.data.schemas.Index;
@@ -250,6 +252,40 @@ public class GenerateHtmlDocsCommandTest {
 				assertTrue(full.contains("COL7"));
 			}
 		}
+	}
+
+	@Test
+	void preservesOracleVarcharLengthsAndCharacterSemanticsInDdl() {
+		Catalog catalog = new Catalog("CAT");
+		catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+		Schema schema = new Schema("APP");
+		Table table = new Table("SAMPLE");
+		catalog.getSchemas().add(schema);
+		schema.getTables().add(table);
+		table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(2048));
+		table.getColumns().add(new Column("BYTE_TEXT").setDataType(DataType.VARCHAR).setLength(4000)
+				.setCharacterSemantics(CharacterSemantics.Byte));
+		table.getColumns().add(new Column("CHAR_TEXT").setDataType(DataType.VARCHAR).setLength(2048)
+				.setCharacterSemantics(CharacterSemantics.Char));
+
+		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+		assertTrue(ddl.contains("VARCHAR2(2048)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(4000 Byte)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(2048 Char)"), ddl);
+		assertFalse(ddl.contains("CLOB"), ddl);
+	}
+
+	@Test
+	void usesExplicitDialectForDetachedTableDdl() {
+		Table table = new Table("SAMPLE");
+		table.setDialect(DialectResolver.getInstance().getDialect("Oracle", 19, 0));
+		table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(2048));
+
+		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+		assertTrue(ddl.contains("VARCHAR2(2048)"), ddl);
+		assertFalse(ddl.contains("CLOB"), ddl);
 	}
 
 	@Test
