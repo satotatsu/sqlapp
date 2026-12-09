@@ -56,6 +56,39 @@ class OracleMaxStringSizeTest {
 	}
 
 	@Test
+	void schemaOptionsOverrideCatalogModeAfterXmlRoundTrip() throws Exception {
+		var catalog = new com.sqlapp.data.schemas.Catalog("CAT");
+		catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+		catalog.setDialect(DialectHolder.oracle19cExtendedDialect);
+		var schema = new com.sqlapp.data.schemas.Schema("APP");
+		schema.setDialect(DialectHolder.oracle19cDialect);
+		catalog.getSchemas().add(schema);
+		var restored = (com.sqlapp.data.schemas.Catalog) com.sqlapp.data.schemas.SchemaUtils
+				.readXml(new java.io.StringReader(catalog.asXml()));
+		assertSame(DialectHolder.oracle19cExtendedDialect, restored.getDialect());
+		var detachedSchema = (com.sqlapp.data.schemas.Schema) com.sqlapp.data.schemas.SchemaUtils
+				.readXml(new java.io.StringReader(catalog.getSchemas().get("APP").clone().asXml()));
+		assertSame(DialectHolder.oracle19cDialect, detachedSchema.getDialect());
+		assertSame(DialectHolder.oracle19cDialect, restored.getSchemas().get("APP").getDialect());
+	}
+
+	@Test
+	void schemaXmlRetainsMaxStringSizeAndRejectsInvalidOptions() throws Exception {
+		for (Dialect dialect : List.of(DialectHolder.oracle19cDialect, DialectHolder.oracle19cExtendedDialect)) {
+			var schema = new com.sqlapp.data.schemas.Schema("APP");
+			schema.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+			schema.setDialect(dialect);
+			var restored = (com.sqlapp.data.schemas.Schema) com.sqlapp.data.schemas.SchemaUtils
+					.readXml(new java.io.StringReader(schema.asXml()));
+			assertSame(dialect, restored.getDialect());
+			assertSame(dialect, com.sqlapp.data.schemas.SchemaUtils.getDialect(
+					(com.sqlapp.data.schemas.properties.ProductProperties<?>) restored));
+			restored.getSpecifics().put("sqlapp.dialect.option.oracle.maxStringSize", "INVALID");
+			assertThrows(IllegalArgumentException.class, restored::getDialect);
+		}
+	}
+
+	@Test
 	void standardIsTheDefaultAndExtendedRaisesTheLimits() {
 		for (int i = 0; i < STANDARD.size(); i++) {
 			Oracle standard = (Oracle) STANDARD.get(i);

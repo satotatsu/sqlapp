@@ -277,6 +277,33 @@ public class GenerateHtmlDocsCommandTest {
 	}
 
 	@Test
+	void retainsOracleMaxStringSizeForTableDdl() throws Exception {
+		for (String mode : new String[] { "STANDARD", "EXTENDED" }) {
+			Catalog catalog = new Catalog("CAT");
+			catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+			var dialect = DialectResolver.getInstance().getDialect("Oracle", 19, 0, null,
+					java.util.Map.of("oracle.maxStringSize", mode));
+			catalog.setDialect(dialect);
+			Schema schema = new Schema("APP");
+			Table table = new Table("SAMPLE");
+			catalog.getSchemas().add(schema);
+			schema.getTables().add(table);
+			table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(5000));
+
+			String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+			assertSame(dialect, table.getDialect());
+			assertEquals("EXTENDED".equals(mode), ddl.contains("VARCHAR2(5000)"), ddl);
+			assertEquals("STANDARD".equals(mode), ddl.contains("CLOB"), ddl);
+			Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(schema.clone().asXml()));
+			assertEquals(ddl, new GenerateHtmlDocsCommand().createTableDdl(restoredSchema.getTables().get("SAMPLE")));
+			Catalog restored = SchemaUtils.readXml(new java.io.StringReader(catalog.asXml()));
+			Table restoredTable = restored.getSchemas().get("APP").getTables().get("SAMPLE");
+			assertEquals(ddl, new GenerateHtmlDocsCommand().createTableDdl(restoredTable));
+		}
+	}
+
+	@Test
 	void usesExplicitDialectForDetachedTableDdl() {
 		Table table = new Table("SAMPLE");
 		table.setDialect(DialectResolver.getInstance().getDialect("Oracle", 19, 0));

@@ -710,6 +710,7 @@ public final class Schema extends AbstractNamedObject<Schema>
 
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
+		storeDialectOptions(getDialect());
 		super.writeXmlOptionalAttributes(stax);
 		if (!CommonUtils.eqIgnoreCase(this.getParentProductName(), this.getProductName())) {
 			stax.writeAttribute(SchemaProperties.PRODUCT_NAME, this);
@@ -1133,16 +1134,19 @@ public final class Schema extends AbstractNamedObject<Schema>
 	public Dialect getDialect() {
 		Dialect dialect = SimpleBeanUtils.getField(this, "dialect");
 		if (dialect == null) {
+			if (getCatalog() != null) {
+				return resolveDialect(getCatalog().getDialect());
+			}
 			if (getProductVersionInfo() != null) {
-				dialect = getProductVersionInfo().toDialect();
-				this.setDialect(dialect);
+				dialect = resolveDialect(getProductVersionInfo());
 			}
 		}
-		return dialect;
+		return dialect == null ? null : resolveDialect(dialect);
 	}
 
 	@Override
 	public Schema setDialect(Dialect dialect) {
+		storeDialectOptions(dialect);
 		SimpleBeanUtils.setField(this, "dialect", dialect);
 		return this;
 	}

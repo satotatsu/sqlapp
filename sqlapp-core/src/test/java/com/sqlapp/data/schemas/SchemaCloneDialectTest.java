@@ -7,6 +7,19 @@ import com.sqlapp.data.db.dialect.Dialect;
 
 class SchemaCloneDialectTest {
 	@Test
+	void schemaInheritsCatalogDialectUnlessExplicitlyOverridden() {
+		var inherited = new Dialect(() -> null) { };
+		var explicit = new Dialect(() -> null) { };
+		var catalog = new Catalog("c").setDialect(inherited);
+		var schema = new Schema("s");
+		schema.getDialect();
+		catalog.getSchemas().add(schema);
+		assertSame(inherited, schema.getDialect());
+		schema.setDialect(explicit);
+		assertSame(explicit, schema.getDialect());
+	}
+
+	@Test
 	void schemaCloneUsesSourceDialectBeforeNativeColumnValidation() {
 		var dialect = new Dialect(() -> null) {
 			@Override public String normalizeDataTypeName(String name) { return name; }

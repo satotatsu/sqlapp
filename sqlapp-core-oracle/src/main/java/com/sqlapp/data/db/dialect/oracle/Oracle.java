@@ -121,6 +121,11 @@ public class Oracle extends Dialect {
 		return maxStringSize;
 	}
 
+	@Override
+	public java.util.Map<String, String> getDialectOptions() {
+		return java.util.Map.of(OracleMaxStringSize.OPTION_NAME, maxStringSize.name());
+	}
+
 	/**
 	 * 同じバージョンで指定したMAX_STRING_SIZEのDialectを返します。
 	 * 

@@ -819,6 +819,9 @@ public class SchemaUtils {
 		if (obj == null) {
 			return null;
 		}
+		if (obj instanceof AbstractBaseDbObject<?>) {
+			return ((AbstractBaseDbObject<?>) obj).getDialect();
+		}
 		if (obj.getProductName() != null) {
 			return DialectResolver.getInstance().getDialect(obj.getProductName(), obj.getProductMajorVersion(),
 					obj.getProductMinorVersion());

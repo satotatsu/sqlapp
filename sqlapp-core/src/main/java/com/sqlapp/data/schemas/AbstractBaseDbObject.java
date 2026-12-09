@@ -232,6 +232,33 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 		return abstractDbObject.getDialect();
 	}
 
+	private static final String DIALECT_OPTION_PREFIX = "sqlapp.dialect.option.";
+
+	/** Resolve persisted dialect options without depending on a vendor module. */
+	protected Dialect resolveDialect(final ProductVersionInfo version) {
+		return resolveDialect(version.toDialect());
+	}
+
+	protected Dialect resolveDialect(final Dialect baseDialect) {
+		final Map<String, String> options = new java.util.LinkedHashMap<>();
+		getSpecifics().forEach((key, value) -> {
+			if (key.startsWith(DIALECT_OPTION_PREFIX)) {
+				options.put(key.substring(DIALECT_OPTION_PREFIX.length()), value);
+			}
+		});
+		return com.sqlapp.data.db.dialect.DialectResolver.getInstance()
+				.applyDialectOptions(baseDialect, options);
+	}
+
+	/** Store only options needed to reconstruct this dialect from Schema XML. */
+	protected void storeDialectOptions(final Dialect dialect) {
+		if (dialect != null) {
+			getSpecifics().keySet().removeIf(key -> key.startsWith(DIALECT_OPTION_PREFIX));
+			dialect.getDialectOptions().forEach((key, value) ->
+					getSpecifics().put(DIALECT_OPTION_PREFIX + key, value));
+		}
+	}
+
 	protected Dialect getDialect(final AbstractDbObjectCollection<?> abstractDbObjectCollection) {
 		final DbCommonObject<?> dbCommonObject = abstractDbObjectCollection.getParent();
 		if (dbCommonObject instanceof AbstractBaseDbObject) {

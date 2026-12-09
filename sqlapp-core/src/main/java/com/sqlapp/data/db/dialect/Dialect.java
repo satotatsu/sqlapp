@@ -181,8 +181,14 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * データ型の登録
+	 * Options required to recreate this dialect from a persisted Schema model.
+	 * The default dialect has no options.
 	 */
+	public Map<String, String> getDialectOptions() {
+		return Map.of();
+	}
+
+	/** Register the supported data types. */
 	protected void registerDataType() {
 		// CHAR
 		getDbDataTypes().addChar(254);

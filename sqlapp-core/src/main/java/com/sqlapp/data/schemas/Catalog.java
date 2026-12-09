@@ -251,6 +251,7 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
+		storeDialectOptions(getDialect());
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.NAME.getLabel(), this.getName());
 		stax.writeAttribute(SchemaProperties.DISPLAY_NAME.getLabel(), getDisplayName());
@@ -858,15 +859,16 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 		Dialect dialect = SimpleBeanUtils.getField(this, "dialect");
 		if (dialect == null) {
 			if (getProductVersionInfo() != null) {
-				dialect = getProductVersionInfo().toDialect();
-				this.setDialect(dialect);
+				dialect = resolveDialect(getProductVersionInfo());
+				SimpleBeanUtils.setField(this, "dialect", dialect);
 			}
 		}
-		return dialect;
+		return dialect == null ? null : resolveDialect(dialect);
 	}
 
 	@Override
 	public Catalog setDialect(Dialect dialect) {
+		storeDialectOptions(dialect);
 		SimpleBeanUtils.setField(this, "dialect", dialect);
 		return this;
 	}

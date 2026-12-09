@@ -191,7 +191,11 @@ Without the option sqlapp detects `MAX_STRING_SIZE` on Oracle 12c or later by
 running `SELECT CAST(NULL AS VARCHAR2(32767)) FROM DUAL`, which needs no extra
 privilege. The result is cached per JDBC URL for the life of the JVM (the Gradle
 daemon). When no connection is available, for example when SQL is generated
-from a schema XML file, `STANDARD` is used. The tasks that generate SQL without
+from a schema XML file, the saved Oracle mode is restored. New exports retain
+`oracle.maxStringSize` in the existing `specifics` entries using the key
+`sqlapp.dialect.option.oracle.maxStringSize`. Older XML without this entry uses
+`STANDARD`; re-export it from the source to retain the detected mode. HTML DDL
+uses the saved mode as well. The tasks that generate SQL without
 a connection (`generateSql`, `generateDiffSql` and `generateLegacyRdbLoader`)
 accept the same options as a task property:
 
