@@ -38,13 +38,13 @@ public class SchemaObjectNameHolder {
 	public SchemaObjectNameHolder(String name) {
 		String[] splits = name.split("\\.");
 		if (splits.length == 1) {
-			schemaName = null;
+			setSchemaName(null);
 		} else if (splits.length == 2) {
-			schemaName = CommonUtils.first(splits);
+			setSchemaName(CommonUtils.first(splits));
 		} else {
 			throw new IllegalArgumentException("name=" + name);
 		}
-		objectName = CommonUtils.last(splits);
+		setObjectName(CommonUtils.last(splits));
 	}
 
 	public boolean match(String catalogName, String schemaName, String name) {

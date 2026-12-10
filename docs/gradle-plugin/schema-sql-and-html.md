@@ -44,6 +44,12 @@ tasks.named('exportSchemaXml') {
 | `dumpRows` | `Property<Boolean>` | Command default `true`; use `false` to export metadata only |
 | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | Additional selection for row dumping, separate from metadata selection |
 
+Row-dump selections accept case-sensitive table names (`CUSTOMER`) or
+schema-qualified names (`PUBLIC.CUSTOMER`). Use `*` to match any sequence of
+characters, for example `CUSTOMER*`, `PUBLIC.*`, or `APP*.CUSTOMER*`.
+Exclusions take precedence over inclusions. An unset or empty task inclusion
+list does not restrict row dumping; use `dumpRows = false` to disable it.
+
 ### Choose the metadata target
 
 `target` selects a `MetadataReader`; it is not an arbitrary XML element name.

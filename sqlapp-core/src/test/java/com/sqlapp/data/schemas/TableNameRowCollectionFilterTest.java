@@ -41,4 +41,37 @@ class TableNameRowCollectionFilterTest {
 		assertTrue(filter.test(tablec.getRows()));
 	}
 
+	@Test
+	void includesTableNameWildcard() {
+		TableNameRowCollectionFilter filter = new TableNameRowCollectionFilter();
+		filter.setIncludes("CUSTOMER*");
+		assertTrue(filter.test(new Table("CUSTOMER").getRows()));
+		assertTrue(filter.test(new Table("CUSTOMER_HISTORY").getRows()));
+		assertFalse(filter.test(new Table("ORDER").getRows()));
+		assertFalse(filter.test(new Table("customer").getRows()));
+	}
+
+	@Test
+	void includesSchemaAndTableWildcards() {
+		TableNameRowCollectionFilter filter = new TableNameRowCollectionFilter();
+		filter.setIncludes("APP*.CUSTOMER*");
+		assertTrue(filter.test(new Table("CUSTOMER_HISTORY").setSchemaName("APP_MAIN").getRows()));
+		assertFalse(filter.test(new Table("CUSTOMER_HISTORY").setSchemaName("OTHER").getRows()));
+		assertFalse(filter.test(new Table("ORDER").setSchemaName("APP_MAIN").getRows()));
+		filter.setIncludes("APP_MAIN.*");
+		assertTrue(filter.test(new Table("ORDER").setSchemaName("APP_MAIN").getRows()));
+		assertFalse(filter.test(new Table("ORDER").setSchemaName("OTHER").getRows()));
+	}
+
+	@Test
+	void excludesWildcardsTakePrecedenceOverIncludes() {
+		TableNameRowCollectionFilter filter = new TableNameRowCollectionFilter();
+		filter.setIncludes("*");
+		filter.setExcludes("APP*.CUSTOMER*", "TEMP*");
+		assertFalse(filter.test(new Table("CUSTOMER_HISTORY").setSchemaName("APP_MAIN").getRows()));
+		assertFalse(filter.test(new Table("TEMP_DATA").getRows()));
+		assertTrue(filter.test(new Table("CUSTOMER_HISTORY").setSchemaName("OTHER").getRows()));
+		assertTrue(filter.test(new Table("ORDER").setSchemaName("APP_MAIN").getRows()));
+	}
+
 }

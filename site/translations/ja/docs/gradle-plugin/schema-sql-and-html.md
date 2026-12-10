@@ -37,6 +37,12 @@ tasks.named('exportSchemaXml') {
  | `dumpRows` | `Property<Boolean>` | コマンドのデフォルトは `true`。 `false` を使用してメタデータのみをエクスポートします | 
  | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | メタデータの選択とは別に、行ダンプのための追加の選択 | 
 
+行ダンプの選択には、大文字・小文字を区別するテーブル名 (`CUSTOMER`) または
+スキーマ修飾名 (`PUBLIC.CUSTOMER`) を指定できます。`*` は任意の文字列に一致し、
+`CUSTOMER*`、`PUBLIC.*`、`APP*.CUSTOMER*` のように指定できます。
+除外指定は包含指定より優先されます。タスクの包含リストが未設定または空の場合は
+行ダンプを制限しません。行ダンプを無効にするには `dumpRows = false` を指定します。
+
 ### メタデータターゲットの選択 {#choose-the-metadata-target}
 
 `target` は `MetadataReader` を選択します。これは任意の XML 要素名ではありません。デフォルトで最も安全な完全なスナップショットは `catalog` です。出力コントラクトに意図的にそのオブジェクト タイプのみが含まれる場合は、より狭いターゲットを使用します。
