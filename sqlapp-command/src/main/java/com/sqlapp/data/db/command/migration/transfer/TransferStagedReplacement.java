@@ -649,12 +649,18 @@ public final class TransferStagedReplacement {
 					var finalTable = task(original, id).getEffectiveTargetTable().clone();
 					var stage = stageTable(finalTable, target(plan, id), stable);
 					finalTable.setRowIteratorHandler(ignored -> stage.getRows().iterator());
-					var option = BulkOption.builder().batchSize(configuration.chunkSize()).keepIdentity(true)
-							.keepNulls(true).insertMethod(configuration.effectiveInsertMethod()).build();
-					if (!BulkInsertResolver.resolve(target, option).supportsCallerTransactionAtomicity())
+					var insert = BulkInsertResolver.resolve(dialect, configuration.effectiveInsertMethod());
+					var options = BulkOption.builder().keepIdentity(true).keepNulls(true)
+							.insertMethod(configuration.effectiveInsertMethod());
+					// Verification chunk size is a JDBC batch hint, not a native transport option.
+					// In particular PostgreSQL COPY streams rows and rejects batchSize.
+					if (insert instanceof com.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor)
+						options.batchSize(configuration.chunkSize());
+					var option = options.build();
+					if (!insert.supportsCallerTransactionAtomicity())
 						throw new IllegalArgumentException(
 								"Insert transport does not support the replacement transaction.");
-					BulkInsertResolver.execute(target, finalTable, option);
+					insert.execute(target, finalTable, option);
 				}
 				var results = new ArrayList<BulkMigrationJobTaskVerificationResult>();
 				for (var task : original.getTasks()) {

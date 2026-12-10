@@ -2,7 +2,7 @@
 
 [ドキュメント一覧](../README.md) · [Gradleプラグイン](README.md)
 
-移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。**DuckDB** はトランザクション内の構築とCSV／Parquetの直接読み取りに対応します。**ClickHouse 24.8以降** はモデルごとに独立して公開するVIEW／TABLE／INCREMENTALモデルに対応します。[ClickHouseモデル](#clickhouse-models)を参照してください。モデルSQLは選択したエンジンの構文を使います。
+移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。**DuckDB** はトランザクション内の構築とCSV／Parquetの直接読み取りに対応します。**ClickHouse 24.8以降** はモデルごとに独立して公開するVIEW／TABLE／INCREMENTALモデルに対応します。[ClickHouseモデル](#clickhouse-models)を参照してください。PostgreSQL 9.5以降はトランザクション内で構築できます。[PostgreSQLモデル](#postgresql-models)を参照してください。モデルSQLは選択したエンジンの構文を使います。
 
 これは移行の変換ステップです。生データをロードまたは公開し、そこからモデルを構築して、結果として得られたテーブルを既存の転送タスクまたはバルク移行タスクを使用してターゲットにロードします。
 
@@ -27,7 +27,7 @@ Java プラグインを使用しないビルドでは、[はじめに](getting-s
  | プロパティ | 種類 | 必須 | 大会 | 説明 | 
 |---|---|---:|---|---|
  | `configurationFile` | `RegularFileProperty` | はい | — | 型式 YAML | 
- | `dataSource` | データソースブロック | はい | — | モデルを構築するエンジン。DuckDBまたはClickHouse | 
+ | `dataSource` | データソースブロック | はい | — | モデルを構築するエンジン。DuckDB、ClickHouse、PostgreSQL |
  | `stateFile` | `RegularFileProperty` | no | — | ビルド完了後に書き込まれた状態成果物 | 
  | `modifiedOnly` | `Property<Boolean>` | はい | `false` | `stateFile` 以降に変更されたモデルとそのダウンストリーム モデルのみをビルドします | 
  | `unitTestsEnabled` | `Property<Boolean>` | はい | `true` | ビルドする前に単体テストを実行する | 
@@ -482,7 +482,7 @@ runMigrationPipeline {
  | プロパティ | 種類 | 必須 | 大会 | 説明 | 
 |---|---|---:|---|---|
  | `configurationFile` | `RegularFileProperty` | はい | — | パイプラインファイル | 
- | `dataSource` | データソースブロック | はい | — | エンジン。DuckDBまたはClickHouseデータベース |
+ | `dataSource` | データソースブロック | はい | — | エンジン。DuckDB、ClickHouse、PostgreSQLデータベース |
  | `sourceDataSource` | データソースブロック | `load`と | — | ロードジョブによって読み取られたデータベース | 
  | `targetDataSource` | データソースブロック | 実行する | — | パブリッシュジョブによって書き込まれたデータベース | 
  | `expectedConfigurationFingerprint` | `Property<String>` | 実行する | — | 承認された指紋 | 
@@ -578,3 +578,99 @@ runMigrationPipeline {
 - 宣言した長さは文字数で確認します（DuckDBの `length()`）。長さをバイト単位で測る移行先では、ロード時にマルチバイト文字列を拒否する場合があります。[既存テーブルへのパブリッシュ](#publishing-into-existing-tables)を参照してください。
 
 計画されているフォローアップ作業については、[デザインノート](../development/migration-models-design.md) を参照してください。
+
+## PostgreSQLモデル {#postgresql-models}
+
+PostgreSQL 9.5以降のVIEW、TABLE、INCREMENTALに対応します。
+`sqlapp-core-postgres` の既存JDBC依存関係を利用します。最低バージョンは
+ON CONFLICTを使うExecutorの要件であり、旧Dialect／Resolverの対応範囲は変わりません。
+
+```groovy
+dependencies {
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+}
+
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost:5432/migration' }
+}
+```
+
+YAML、SQLパラメータ、参照、単体テスト、データテストは共通です。
+ファイル直接読み込みには対応しないため、先にロードしてください。スキーマ指定は任意で、
+未作成なら作成します。省略時は接続の検索パスを使います。引用識別子の大文字・小文字を保持し、
+UTF-8で63バイト以内に制限します。SELECTの列別名は宣言列名と完全一致させてください。
+
+Runnerが一つの物理JDBC接続を使い、全モデル構築とデータテストを単一トランザクションで
+管理します。成功時のみコミットし、失敗時は出力と増分フィンガープリントコメントをまとめて
+ロールバックします。単体テストはこのトランザクションの前に実行します。Executorはコミット
+しません。CREATE VIEWなどのDDLも、既存の型付きバインドをPostgreSQL JDBCの単純クエリ
+実行で安全にリテラル化します。
+
+TABLEと全件再構築は、モデル管理下の出力をDROP RESTRICTとCREATEで作り直します。
+テーブル名交換やCASCADEは使いません。カタログの一括事前検証で、依存ビュー・FK、追加制約・
+索引、明示的なテーブル・列権限、ユーザートリガー・ルール、列のデフォルト・生成値、所有シーケンス、行ポリシー・セキュリティ、継承・パーティション、
+別ロール所有の出力を拒否します。この保守的な制限は増分実行にも適用します。
+前回の下流モデルビューも依存関係です。上流を再構築する前に明示的に削除・再構築してください。
+再構築では宣言列とPKを再作成しますが、外部オブジェクト、コメント、物理設定は保持しません。
+構築とスキーマ変更の同時実行は未対応です。任意の業務テーブルの置換用APIではありません。
+
+SELECT結果・増分差分を一意名の接続ローカルTEMPへ一度だけ固定し、同じ行を検証・反映します。
+型付きDDLはSchemaモデルとPostgreSQL SQLファクトリで生成します。宣言型へのキャストと
+逆キャストで値を保存できることを確認し、文字列長とバイナリ長も別途検査します。変換不能、桁あふれ、丸め、
+切り詰め、NOT NULL・PK違反は失敗になります。意図的な変換はモデルSQLで行ってください。
+TEMPは成功時に明示削除し、失敗時はセーブポイントへのロールバックで削除します。
+ON COMMIT DROPも設定します。実行全体のコミット・ロールバックはRunnerが管理します。
+
+増分は宣言PK（複合PKを含む）で追加・更新し、差分のNULLキー・重複キーを拒否します。
+空差分を許容し、削除を伝播しません。既存のリネージフィンガープリントと全件再構築の規則を
+維持します。反映前に既存の型・サイズ・NULL許可・PKが宣言と一致することを確認します。
+手動のスキーマ変更はレビュー後に全件再構築してください。
+
+`runMigrationPipeline` も同じSPIで解決します。既存のLOAD、検証付きPUBLISH、接続先同一性、
+再開、レポート、移送の安全性チェックを維持します。公開は別の移送トランザクションであり、
+分散トランザクションではありません。PostgreSQL専用のモデル設定は不要です。
+
+実PostgreSQLテストは `SQLAPP_TEST_POSTGRES_MODELS_URL`、`SQLAPP_TEST_POSTGRES_MODELS_USER`、
+`SQLAPP_TEST_POSTGRES_MODELS_PASSWORD` で有効化します。明示的に許可された破棄可能な隔離DB
+だけを使ってください。Executorテストは一意スキーマをロールバックし、Command／Pipelineテストは
+一意スキーマへコミットした後、RESTRICTで削除します。代替の組み込みDBではPostgreSQL SQLを
+検証できません。公式の[一時テーブル](https://www.postgresql.org/docs/9.5/sql-createtable.html)と
+[依存関係](https://www.postgresql.org/docs/9.5/ddl-depend.html)も参照してください。
+
+ローカル実DB検証（2026-12-10）: Windows上のPostgreSQL 18.7、UTF-8、ループバック限定の
+破棄可能な専用クラスタを使用しました。Executorの8件とCommand／Pipelineの2件は、
+すべてスキップなしで成功しました。ネイティブCOPYでのLOAD、検証付きPUBLISH、ロールバック、
+フィンガープリント拒否、失敗した実行の再開を含みます。この検証では旧PostgreSQLバージョンを
+実行していません。
+
+追加のローカル検証（2026-12-11）: 同じExecutorの8件とCommand／Pipelineの2件が、
+PostgreSQL 9.5.0・9.5.25・18.7の3バージョンでスキップなしで成功しました。PostgreSQL 9.5では型未指定の
+文字列・NULLがステージの `unknown` 列として残るため、Executorは検証・反映前に、その列を
+テキスト入出力関数でまとめて `text` に正規化します。固定済みの値を保持し、揮発性の式を含む
+元のSELECTの実行は一度だけです。3つの隔離ローカルクラスタで合計30件が成功し、
+9.5.0での実行に追加の実装修正は不要でした。中間系列については、次の検証結果を参照してください。公開API、モデルYAML、依存バージョンは変更していません。
+
+### PostgreSQL中間バージョンの検証 {#intermediate-postgresql-verification}
+
+2026-12-11に、Windows／UTF-8の追加ローカル検証を実施しました。
+各回で新しいループバック限定クラスタを作成し、同じExecutorの8件とCommand／Pipelineの2件を、
+Java 25とGradle Wrapperで強制再実行しました。終了後にクラスタと取得バイナリを削除しました。
+
+| PostgreSQLリリース | Executorテスト | Command／Pipelineテスト | 結果 |
+|---|---:|---:|---|
+| 9.6.24 | 8 | 2 | 成功 |
+| 10.23 | 8 | 2 | 成功 |
+| 11.21 | 8 | 2 | 成功 |
+| 12.22 | 8 | 2 | 成功 |
+| 13.23 | 8 | 2 | 成功 |
+| 14.25 | 8 | 2 | 成功 |
+| 15.20 | 8 | 2 | 成功 |
+| 16.16 | 8 | 2 | 成功 |
+| 17.12 | 8 | 2 | 成功 |
+
+追加の実DBテストは合計90件すべて成功し、失敗・スキップは0件でした。
+9回とも同じExecutorソースを使用し、追加の実装修正や設定変更は不要でした。
+上記の9.5.0・9.5.25・18.7と合わせ、PostgreSQL 9.5〜18の各メジャー系列について
+実DB検証済みのリリースがそろいました。すべてのパッチ版や、考えられるすべてのSQLモデルを
+検証したという意味ではありません。外部DB・本番DBは使用していません。

@@ -36,7 +36,7 @@ passes, and then runs the [data tests](#data-tests) of the built models.
 | Property | Type | Required | Convention | Description |
 |---|---|---:|---|---|
 | `configurationFile` | `RegularFileProperty` | yes | — | Model YAML |
-| `dataSource` | data source block | yes | — | Engine in which models are built; DuckDB or ClickHouse |
+| `dataSource` | data source block | yes | — | Engine in which models are built; DuckDB, ClickHouse or PostgreSQL |
 | `stateFile` | `RegularFileProperty` | no | — | State artifact written after a complete build |
 | `modifiedOnly` | `Property<Boolean>` | yes | `false` | Build only models changed since `stateFile` and their downstream models |
 | `unitTestsEnabled` | `Property<Boolean>` | yes | `true` | Run unit tests before building |
@@ -685,7 +685,7 @@ runMigrationPipeline {
 | Property | Type | Required | Convention | Description |
 |---|---|---:|---|---|
 | `configurationFile` | `RegularFileProperty` | yes | — | Pipeline file |
-| `dataSource` | data source block | yes | — | Engine; a DuckDB or ClickHouse database |
+| `dataSource` | data source block | yes | — | Engine; a DuckDB, ClickHouse or PostgreSQL database |
 | `sourceDataSource` | data source block | with `load` | — | Database read by the load job |
 | `targetDataSource` | data source block | to execute | — | Database written by the publish job |
 | `expectedConfigurationFingerprint` | `Property<String>` | to execute | — | Approved fingerprint |
@@ -891,3 +891,113 @@ not treated as done.
 
 See the [design notes](../development/migration-models-design.md) for the
 planned follow-up work.
+
+## PostgreSQL models
+
+PostgreSQL 9.5+ supports VIEW, TABLE and INCREMENTAL through
+`sqlapp-core-postgres`, including its existing JDBC dependency. ON CONFLICT sets
+this executor's minimum version; older Dialect/Resolver support is unchanged.
+
+```groovy
+dependencies {
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+}
+
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost:5432/migration' }
+}
+```
+
+The same YAML, SQL parameters, references, unit tests and data tests apply.
+Load file sources first; direct file readers are unsupported. Model schemas are
+optional and created if missing. Without a schema the connection search path
+applies. Quoted names preserve case, must fit 63 UTF-8 bytes, and SELECT aliases
+must match declared column names exactly.
+
+The Runner owns one physical JDBC connection and one transaction covering all
+model builds and data tests. Only success commits; failure rolls back outputs
+and incremental fingerprint comments together. Unit tests run before this
+transaction. The executor never commits. PostgreSQL JDBC simple-query execution
+renders existing typed binds safely for utility SQL, including CREATE VIEW.
+
+TABLE and full refresh rebuild model-owned outputs using DROP RESTRICT and
+CREATE, never table-name exchange or CASCADE. A batched catalog preflight rejects
+existing dependent views/FKs, extra constraints/indexes, explicit table/column
+grants, user triggers/rules, column defaults/generated values, owned sequences, row policies/security, inheritance/partitioning and outputs
+owned by another role. This conservative policy also applies to incremental
+runs. Downstream model views left by a previous run count as dependencies:
+explicitly remove/rebuild them before rebuilding an upstream model. Rebuilds
+retain declared columns and PK, not external objects, comments or physical
+settings. Coordinate builds and schema alterations; concurrent changes are not
+supported. This is not an arbitrary business-table replacement API.
+
+SELECT results/deltas are fixed once in a uniquely named connection-local TEMP
+table and the same rows are checked and applied. Typed DDL uses the Schema model
+and PostgreSQL SQL factory. Cast-to-declared-type and cast-back must preserve
+values; character and binary lengths are checked separately. Invalid casts, overflow,
+rounding, truncation, NOT NULL and PK violations fail the build. Intentional
+conversion belongs in model SQL. TEMP is explicitly dropped on success, removed
+by savepoint rollback on failure, and also uses ON COMMIT DROP. Commit/rollback
+of the full run remains the Runner's responsibility.
+
+Incremental models add/update by declared (possibly composite) PK, reject
+NULL/duplicate delta keys, accept empty deltas and never propagate deletion.
+Existing lineage fingerprint and full-refresh rules apply. Existing target types,
+sizes, nullability and PK must match declarations before merge; manual schema
+edits require review and full refresh.
+
+`runMigrationPipeline` resolves the same SPI. Existing LOAD, verified PUBLISH,
+connection identity, resume, reporting and transfer safety checks are retained.
+Publication is a separate transfer transaction, not a distributed transaction.
+No PostgreSQL-specific model option is needed.
+
+Real-PostgreSQL tests opt in via `SQLAPP_TEST_POSTGRES_MODELS_URL`,
+`SQLAPP_TEST_POSTGRES_MODELS_USER` and `SQLAPP_TEST_POSTGRES_MODELS_PASSWORD`.
+Use only an explicitly authorized disposable database. Executor tests roll back
+unique schemas; command/pipeline tests commit into unique schemas and remove
+them with RESTRICT. Embedded substitutes do not verify PostgreSQL SQL. See
+[temporary tables](https://www.postgresql.org/docs/9.5/sql-createtable.html) and
+[dependencies](https://www.postgresql.org/docs/9.5/ddl-depend.html).
+
+Local real-engine verification (2026-12-10): PostgreSQL 18.7 on Windows,
+UTF-8, a disposable cluster listening only on loopback. All eight executor tests
+and both command/pipeline tests passed without skips, including native COPY LOAD,
+verified PUBLISH, rollback, fingerprint rejection and failed-run resume.
+Older PostgreSQL versions were not executed in this verification.
+
+Additional local verification (2026-12-11): the same eight executor and two
+command/pipeline tests passed without skips on PostgreSQL 9.5.0, 9.5.25 and 18.7.
+PostgreSQL 9.5 can retain untyped strings/NULLs as `unknown` staging columns.
+The executor normalizes those columns together to `text` using their text I/O
+functions before validating/applying rows. This preserves the frozen values;
+the original SELECT, including volatile expressions, still runs only once.
+These are 30 successful real-engine test executions across three isolated local
+clusters, with no implementation changes required for the 9.5.0 run. The intermediate-series results below extend this verification. Public APIs, model YAML
+and dependency versions are unchanged.
+
+### Intermediate PostgreSQL verification
+
+The following additional local Windows/UTF-8 runs completed on 2026-12-11.
+Each used a fresh, loopback-only cluster and the same eight executor and two
+command/pipeline integration tests, forced to rerun through the Gradle Wrapper
+on Java 25. The clusters and downloaded binaries were removed after testing.
+
+| PostgreSQL release | Executor tests | Command/pipeline tests | Result |
+|---|---:|---:|---|
+| 9.6.24 | 8 | 2 | Pass |
+| 10.23 | 8 | 2 | Pass |
+| 11.21 | 8 | 2 | Pass |
+| 12.22 | 8 | 2 | Pass |
+| 13.23 | 8 | 2 | Pass |
+| 14.25 | 8 | 2 | Pass |
+| 15.20 | 8 | 2 | Pass |
+| 16.16 | 8 | 2 | Pass |
+| 17.12 | 8 | 2 | Pass |
+
+All 90 additional real-engine test executions passed, with no failures or skips.
+The same executor source was used across all nine runs; no further implementation
+or configuration changes were necessary. Together with 9.5.0, 9.5.25 and 18.7
+above, this covers a tested release of each major series from PostgreSQL 9.5
+through 18. It does not mean that every patch release or every possible SQL
+model has been exercised. External and production databases were not used.

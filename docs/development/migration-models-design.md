@@ -214,3 +214,23 @@ file in `sqlapp-command`. No external database is involved.
 - A run report artifact (per-model status, timings, fingerprints) is not written
   yet; results are available from the command object and the task log.
 - Row counts are not collected, to avoid an extra scan per model.
+
+## PostgreSQL implementation status
+
+`PostgresMigrationModelExecutor` and its SPI provider in `sqlapp-core-postgres`
+support PostgreSQL 9.5+. They reuse the shared Runner, model plan, fingerprints,
+unit/data tests and pipeline. Typed DDL uses the shared Schema model and SQL
+factory; staging, catalog preflight, lossless cast checks and UPSERT remain in
+the PostgreSQL module. The Runner owns commits. Savepoint rollback removes
+TEMP on model failure; run-wide rollback also restores output and lineage.
+Selected output metadata (kind, fingerprint, columns, PK and unsafe features)
+is fetched in one catalog query and cached for this executor/run/connection.
+Incremental merge verifies both staged rows and existing target declarations.
+Rebuild uses DROP RESTRICT, not renames. See [PostgreSQL models](../gradle-plugin/migration-models.md#postgresql-models)
+for dependencies, restrictions and opt-in real-engine tests. One run still uses
+one engine; selecting an engine per model is not implemented.
+
+Some older extension items above are historical: YAML data tests, incremental
+UPSERT, pipeline reports and resume are already implemented. Standalone model
+execution exposes command results and state. Compilation or skipped integration
+tests are not evidence of a successful PostgreSQL run.
