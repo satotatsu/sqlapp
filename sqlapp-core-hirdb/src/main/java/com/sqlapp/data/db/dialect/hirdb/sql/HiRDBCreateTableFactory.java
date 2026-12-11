@@ -24,6 +24,7 @@ import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Index;
+import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.ForeignKeyConstraint;
 import com.sqlapp.util.AbstractSqlBuilder;
@@ -52,6 +53,12 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			throw new UnsupportedOperationException("HiRDB EXCLUDE constraints are not supported");
 		for (Column column : table.getColumns())
 			HiRDBSqlSupport.validateColumn(column);
+		long clusters = table.getIndexes().stream()
+				.filter(i -> i.getIndexType() == IndexType.Clustered && !isConstraintIndex(table, i)).count()
+				+ table.getConstraints().getUniqueConstraints().stream()
+						.filter(k -> k.getIndexType() == IndexType.Clustered).count();
+		if (clusters > 1)
+			throw new IllegalArgumentException("HiRDB permits only one CLUSTER KEY per table");
 		return super.createSql(table);
 	}
 
@@ -85,7 +92,32 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	protected void addCreateIndexDefinition(Table table, Index index, List<SqlOperation> result) {
-		result.addAll(getSqlFactoryRegistry().createSql(index, SqlType.CREATE));
+		if (index.getIndexType() != IndexType.Clustered)
+			result.addAll(getSqlFactoryRegistry().createSql(index, SqlType.CREATE));
+	}
+
+	@Override
+	protected void addIndexDefinitions(Table table, AbstractSqlBuilder<?> builder) {
+		for (Index index : table.getIndexes()) {
+			if (index.getIndexType() != IndexType.Clustered || isConstraintIndex(table, index))
+				continue;
+			if (index.getColumns().isEmpty() || index.getWhere() != null || !index.getIncludes().isEmpty())
+				throw new IllegalArgumentException(
+						"HiRDB CLUSTER KEY requires plain key columns without INCLUDE/WHERE");
+			builder.lineBreak().comma()._add(index.isUnique() ? "UNIQUE CLUSTER KEY (" : "CLUSTER KEY (");
+			var names = new java.util.HashSet<String>();
+			for (int i = 0; i < index.getColumns().size(); i++) {
+				var column = index.getColumns().get(i);
+				if (!names.add(column.getName()) || !table.getColumns().contains(column.getName()))
+					throw new IllegalArgumentException("Invalid HiRDB cluster column: " + column.getName());
+				builder.comma(i > 0).name(column);
+				if (column.getOrder() == com.sqlapp.data.schemas.Order.Desc)
+					builder._add(" DESC");
+			}
+			builder._add(")");
+			if (index.getTableSpaceName() != null)
+				builder._add(" IN ").name(index.getTableSpaceName());
+		}
 	}
 
 	@Override

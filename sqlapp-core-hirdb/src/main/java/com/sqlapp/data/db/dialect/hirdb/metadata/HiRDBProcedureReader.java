@@ -28,14 +28,17 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.Procedure;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * Fetches complete routine source for the requested set without per-routine
  * argument queries.
  */
 public class HiRDBProcedureReader extends ProcedureReader {
-	/** Creates the reader. @param dialect configured HiRDB dialect */
+	/**
+	 * Creates the reader.
+	 * 
+	 * @param dialect configured HiRDB dialect
+	 */
 	public HiRDBProcedureReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -44,7 +47,7 @@ public class HiRDBProcedureReader extends ProcedureReader {
 	protected List<Procedure> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Procedure> result = new ArrayList<>();
 		var seen = new HashSet<List<String>>();
-		execute(connection, getSqlNodeCache().getString("procedures.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("procedures.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "ROUTINE_SCHEMA"), name = getString(rs, "ROUTINE_NAME"),

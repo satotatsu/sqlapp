@@ -1,3 +1,21 @@
+/*
+ * Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-hirdb.
+ *
+ * sqlapp-core-hirdb is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core-hirdb is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package com.sqlapp.data.db.dialect.hirdb.sql;
 
 import java.util.List;
@@ -109,7 +127,36 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 	}
 
 	@Override
-	protected void addCreateIndexDefinition(Table original, Table target, Index index, List<SqlOperation> result) {
+	protected void addIndexDefinition(Table original, Table target, Index oldIndex, Index index,
+			DbObjectDifference diff, List<SqlOperation> result) {
+		if (oldIndex != null && index != null
+				&& (oldIndex.getIndexType() == IndexType.Clustered || index.getIndexType() == IndexType.Clustered)) {
+			if (oldIndex.getIndexType() != IndexType.Clustered || index.getIndexType() != IndexType.Clustered)
+				throw new UnsupportedOperationException("HiRDB cannot convert a regular index to/from CLUSTER KEY");
+			var changes = diff.toDifference().getChangedProperties(getDialect()).keySet();
+			if (changes.stream().anyMatch(p -> !p.equals("unique")))
+				throw new UnsupportedOperationException(
+						"HiRDB CLUSTER KEY ALTER only changes uniqueness on an empty table: " + changes);
+			if (oldIndex.isUnique() != index.isUnique()) {
+				var builder = createSqlBuilder();
+				builder._add("ALTER TABLE ").name(target, getOptions().isDecorateSchemaName())
+						._add(index.isUnique() ? " CHANGE CLUSTER KEY UNIQUE" : " CHANGE CLUSTER KEY");
+				add(result, createOperation(builder.toString(), SqlType.ALTER, oldIndex, index));
+			}
+			return;
+		}
+		super.addIndexDefinition(original, target, oldIndex, index, diff, result);
+	}
+
+	@Override
+	protected void addDropIndexDefinition(Table original, Table target, Index oldIndex, Index index,
+			DbObjectDifference diff, List<SqlOperation> result) {
+		result.addAll(getSqlFactoryRegistry().createSql(oldIndex, SqlType.DROP));
+	}
+
+	@Override
+	protected void addCreateIndexDefinition(Table original, Table target, Index oldIndex, Index index,
+			DbObjectDifference diff, List<SqlOperation> result) {
 		result.addAll(getSqlFactoryRegistry().createSql(index, SqlType.CREATE));
 	}
 

@@ -99,6 +99,8 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_YEAR_TO_DAY
 				|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_HOUR_TO_SECOND)
 			column.setLength((Long) null).setScale((Integer) null);
+		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML)
+			column.setLength((Long) null).setScale((Integer) null);
 		return column;
 	}
 }

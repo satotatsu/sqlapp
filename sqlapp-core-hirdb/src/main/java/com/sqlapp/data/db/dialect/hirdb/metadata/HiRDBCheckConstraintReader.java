@@ -33,7 +33,6 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.CheckConstraint;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * Reads all requested binary CHECK expressions in one query using an explicit
@@ -54,7 +53,7 @@ public class HiRDBCheckConstraintReader extends CheckConstraintReader {
 			ProductVersionInfo version) {
 		List<CheckConstraint> result = new ArrayList<>();
 		var identities = new HashSet<List<String>>();
-		execute(connection, getSqlNodeCache().getString("checks.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("checks.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "TABLE_SCHEMA"), table = getString(rs, "TABLE_NAME"),

@@ -33,7 +33,6 @@ import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.View;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * Concatenates source fragments without trimming whitespace or adding
@@ -54,7 +53,7 @@ public class HiRDBViewReader extends ViewReader {
 		Map<List<String>, View> views = new LinkedHashMap<>();
 		Map<List<String>, StringBuilder> sources = new LinkedHashMap<>();
 		Map<List<String>, Integer> orders = new HashMap<>();
-		execute(connection, getSqlNodeCache().getString("views.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("views.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "VIEW_SCHEMA"), name = getString(rs, "VIEW_NAME");

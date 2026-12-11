@@ -34,6 +34,8 @@ public class HiRDBDropPrimaryKeyFactory extends SimpleSqlFactory<UniqueConstrain
 
 	@Override
 	public List<SqlOperation> createSql(UniqueConstraint key) {
+		if (key.getIndexType() == com.sqlapp.data.schemas.IndexType.Clustered)
+			throw new UnsupportedOperationException("HiRDB PRIMARY CLUSTER KEY cannot be dropped independently");
 		if (!key.isPrimaryKey())
 			throw new UnsupportedOperationException("HiRDB DROP UNIQUE CONSTRAINT is not supported");
 		if (key.getTable() == null)

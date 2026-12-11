@@ -27,14 +27,17 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.*;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * Reads sequence definitions only; SQL_SEQUENCES has no current/next value
  * column.
  */
 public class HiRDBSequenceReader extends SequenceReader {
-	/** Creates the reader. @param dialect owning dialect */
+	/**
+	 * Creates the reader.
+	 * 
+	 * @param dialect owning dialect
+	 */
 	public HiRDBSequenceReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -42,7 +45,7 @@ public class HiRDBSequenceReader extends SequenceReader {
 	@Override
 	protected List<Sequence> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Sequence> result = new ArrayList<>();
-		execute(connection, getSqlNodeCache().getString("sequences.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("sequences.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "SEQUENCE_SCHEMA"), name = getString(rs, "SEQUENCE_NAME");
@@ -57,10 +60,14 @@ public class HiRDBSequenceReader extends SequenceReader {
 					sequence.setDataType(DataType.SMALLINT);
 				else if ("DECIMAL".equals(type)) {
 					String length = getString(rs, "DATA_LENGTH");
+					if (length != null && length.startsWith("(") && length.endsWith(")"))
+						length = length.substring(1, length.length() - 1).strip();
 					if (length == null || !length.strip().matches("[0-9]{1,2}(?:\\s*,\\s*0)?"))
 						throw new SQLException("Cannot resolve HiRDB sequence DECIMAL precision: " + length);
-					sequence.setDataType(DataType.DECIMAL)
-							.setPrecision(Integer.parseInt(length.strip().split(",")[0].strip())).setScale(0);
+					int precision = Integer.parseInt(length.strip().split(",")[0].strip());
+					if (precision < 1 || precision > 38)
+						throw new SQLException("Invalid HiRDB sequence DECIMAL precision: " + precision);
+					sequence.setDataType(DataType.DECIMAL).setPrecision(precision).setScale(0);
 				} else
 					throw new SQLException("Unsupported HiRDB sequence type: " + type);
 				sequence.setStartValue(number(getString(rs, "START_VALUE"), ""));

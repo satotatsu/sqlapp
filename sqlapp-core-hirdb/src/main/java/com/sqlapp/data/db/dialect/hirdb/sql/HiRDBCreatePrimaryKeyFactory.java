@@ -21,6 +21,7 @@ package com.sqlapp.data.db.dialect.hirdb.sql;
 import java.util.HashSet;
 import com.sqlapp.data.db.sql.CreateUniqueConstraintFactory;
 import com.sqlapp.data.schemas.Order;
+import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.UniqueConstraint;
 import com.sqlapp.util.AbstractSqlBuilder;
@@ -35,6 +36,8 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 
 	@Override
 	public void addCreateObject(UniqueConstraint key, AbstractSqlBuilder<?> builder) {
+		if (key.getIndexType() == IndexType.Clustered)
+			throw new UnsupportedOperationException("HiRDB PRIMARY CLUSTER KEY must be defined inside CREATE TABLE");
 		if (key.getTable() == null)
 			throw new IllegalArgumentException("HiRDB ADD PRIMARY KEY requires an owning table");
 		super.addCreateObject(key, builder);
@@ -47,10 +50,10 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 			throw new UnsupportedOperationException("Use a unique Index for HiRDB uniqueness");
 		if (table == null || key.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB PRIMARY KEY requires an owning table and columns");
-		if (key.getIndexType() != null || !key.getIncludes().isEmpty())
+		if (key.getIndexType() != null && key.getIndexType() != IndexType.Clustered || !key.getIncludes().isEmpty())
 			throw new UnsupportedOperationException("HiRDB primary-key index options are not implemented");
 		var names = new HashSet<String>();
-		builder.space()._add("PRIMARY KEY (");
+		builder.space()._add(key.getIndexType() == IndexType.Clustered ? "PRIMARY CLUSTER KEY (" : "PRIMARY KEY (");
 		for (int i = 0; i < key.getColumns().size(); i++) {
 			var column = key.getColumns().get(i);
 			if (!names.add(column.getName()) || !table.getColumns().contains(column.getName()))

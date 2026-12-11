@@ -43,6 +43,8 @@ final class HiRDBSqlSupport {
 					"HiRDB structured/domain/character-semantics columns are not implemented: " + column.getName());
 		DataType type = column.getDataType();
 		Long length = column.getLength();
+		if (type == DataType.SQLXML && (length != null || column.getScale() != null))
+			throw new IllegalArgumentException("HiRDB XML is an abstract type without length/scale");
 		if ((type == DataType.INTERVAL_YEAR_TO_DAY || type == DataType.INTERVAL_HOUR_TO_SECOND)
 				&& (length != null || column.getScale() != null))
 			throw new IllegalArgumentException("HiRDB intervals have fixed precision; omit length and scale");
@@ -57,7 +59,8 @@ final class HiRDBSqlSupport {
 		case BINARY, VARBINARY, BLOB -> Integer.MAX_VALUE;
 		case DECIMAL, NUMERIC -> 38;
 		case TIMESTAMP -> 6;
-		case SMALLINT, INT, REAL, DOUBLE, FLOAT, DATE, TIME, INTERVAL_YEAR_TO_DAY, INTERVAL_HOUR_TO_SECOND -> -1;
+		case SMALLINT, INT, REAL, DOUBLE, FLOAT, DATE, TIME, SQLXML, INTERVAL_YEAR_TO_DAY, INTERVAL_HOUR_TO_SECOND ->
+			-1;
 		default -> throw new UnsupportedOperationException("Unsupported HiRDB column type: " + type);
 		};
 		if (length != null && max > 0 && (length < (type == DataType.TIMESTAMP ? 0 : 1) || length > max))
@@ -74,7 +77,9 @@ final class HiRDBSqlSupport {
 
 	static void addType(Column column, AbstractSqlBuilder<?> builder) {
 		DataType type = column.getDataType();
-		if (type == DataType.INTERVAL_YEAR_TO_DAY || type == DataType.INTERVAL_HOUR_TO_SECOND) {
+		if (type == DataType.SQLXML) {
+			builder._add("MASTER.XML");
+		} else if (type == DataType.INTERVAL_YEAR_TO_DAY || type == DataType.INTERVAL_HOUR_TO_SECOND) {
 			builder._add(type == DataType.INTERVAL_YEAR_TO_DAY ? "INTERVAL YEAR TO DAY" : "INTERVAL HOUR TO SECOND");
 		} else if ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName())) {
 			builder._add(column.getDataTypeName())._add("(")

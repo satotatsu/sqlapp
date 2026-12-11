@@ -35,9 +35,47 @@ public class HiRDBDropObjectFactory extends SimpleSqlFactory<AbstractSchemaObjec
 	@Override
 	public List<SqlOperation> createSql(AbstractSchemaObject<?> object) {
 		String kind = object.getClass().getSimpleName().toUpperCase(java.util.Locale.ROOT);
-		if ("FUNCTION".equals(kind))
-			throw new UnsupportedOperationException(
-					"HiRDB DROP FUNCTION requires an argument-type signature; full-source metadata does not imply a safe signature");
+		if (object instanceof com.sqlapp.data.schemas.Function function) {
+			if (function.getArguments().isEmpty() && !function.getDefinition().isEmpty()
+					&& !"0".equals(function.getSpecifics().get("hirdb.parameterCount")))
+				throw new IllegalArgumentException(
+						"HiRDB function DROP needs modeled arguments or a verified zero parameterCount");
+			String count = function.getSpecifics().get("hirdb.parameterCount");
+			if (count != null && Integer.parseInt(count) != function.getArguments().size())
+				throw new IllegalArgumentException("Incomplete HiRDB function signature");
+			var builder = createSqlBuilder();
+			boolean publicFunction = "PUBLIC".equals(function.getSchemaName());
+			builder._add(publicFunction ? "DROP PUBLIC FUNCTION " : "DROP FUNCTION ")
+					.name(function, !publicFunction && getOptions().isDecorateSchemaName())._add("(");
+			for (int i = 0; i < function.getArguments().size(); i++) {
+				var argument = function.getArguments().get(i);
+				builder.comma(i > 0);
+				if (argument.getArrayDimension() > 0)
+					throw new UnsupportedOperationException("HiRDB array function signatures are not implemented");
+				String udt = argument.getSpecifics().get("hirdb.UDT_NAME");
+				if (udt != null) {
+					String owner = argument.getSpecifics().get("hirdb.UDT_OWNER");
+					if (owner == null)
+						throw new IllegalArgumentException("UDT signature needs its owner");
+					builder.name(owner)._add(".").name(udt);
+				} else {
+					var column = new com.sqlapp.data.schemas.Column(argument.getName())
+							.setDataType(argument.getDataType()).setDataTypeName(argument.getDataTypeName())
+							.setLength(argument.getLength()).setScale(argument.getScale());
+					HiRDBSqlSupport.validateColumn(column);
+					HiRDBSqlSupport.addType(column, builder);
+				}
+				if (argument.getCharacterSet() != null) {
+					builder._add(" CHARACTER SET ")
+							.name(argument.getSpecifics().getOrDefault("hirdb.PARMCSET_SCHEMA", "MASTER"))._add(".")
+							.name(argument.getCharacterSet());
+				}
+			}
+			builder._add(")");
+			List<SqlOperation> result = new ArrayList<>();
+			addSql(result, builder, SqlType.DROP, function);
+			return result;
+		}
 		boolean publicProcedure = "PROCEDURE".equals(kind) && "PUBLIC".equals(object.getSchemaName());
 		var builder = createSqlBuilder();
 		builder._add("DROP ")._add(publicProcedure ? "PUBLIC PROCEDURE" : "TYPE".equals(kind) ? "DATA TYPE" : kind)

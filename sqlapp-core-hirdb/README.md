@@ -1,7 +1,9 @@
 # HiRDB dialect (experimental)
 
 `sqlapp-core-hirdb` is a document-based implementation for **HiRDB Version 10**.
-No HiRDB server or proprietary JDBC driver has been used to verify it yet.
+The local HiRDB 10-00 evaluation server and its 10-00 Type4 JDBC driver have
+verified a limited dedicated-table scenario on Java 25. This is not complete
+server compatibility coverage.
 The source baselines are the 10-00 and 10-09 SQL references and the 10-00 and
 10-08 UAP guides. The implemented type limits and queried dictionary fields
 were cross-checked with the 10-00 documents for the evaluation version.
@@ -43,12 +45,15 @@ No existing public API or configuration format is changed.
 | --- | --- |
 | Identification | `HiRDB` product name, case-insensitive; major version 10 (or unknown version 0 for explicit resolution) |
 | Identifiers | Unquoted identifiers use uppercase; double quotes preserve case; schema qualification |
-| Types | SMALLINT, INTEGER, DECIMAL/NUMERIC (up to 38 digits), SMALLFLT/REAL, FLOAT/DOUBLE PRECISION, CHAR/VARCHAR, NCHAR/NVARCHAR, MCHAR/MVARCHAR, DATE, TIME, TIMESTAMP, BINARY and BLOB |
+| Types | SMALLINT, INTEGER, DECIMAL/NUMERIC (up to 38 digits), SMALLFLT/REAL, FLOAT/DOUBLE PRECISION, CHAR/VARCHAR, NCHAR/NVARCHAR, MCHAR/MVARCHAR, DATE, TIME, TIMESTAMP, BINARY, BLOB, INTERVAL YEAR TO DAY and HOUR TO SECOND |
 | Limits | CHAR/MCHAR 30000 bytes; VARCHAR/MVARCHAR 32000 bytes; NCHAR 15000 and NVARCHAR 16000 national characters; BINARY/BLOB up to 2147483647 bytes |
 | Temporal precision | TIME has no fractional seconds; TIMESTAMP accepts only 0, 2, 4 and 6 |
 | Table DDL | Basic permanent tables, defaults, NOT NULL, unnamed PRIMARY KEY, column/table CHECK, FOREIGN KEY, separate basic indexes and comments |
-| Primary-key changes | `ALTER TABLE ... ADD PRIMARY KEY` / `DROP PRIMARY KEY` (without a constraint name); other ALTER TABLE changes remain unimplemented |
-| Index DDL | Basic B-tree indexes, unique indexes and column order |
+| Table changes | Diff-based ADD/DROP columns, rename table/column, widening supported character/binary lengths, SET/DROP DEFAULT, indexes, comments and unnamed primary-key ADD/DROP; unsupported differences fail explicitly |
+| Sequences | CREATE/DROP and set-based dictionary reading; native LOG INTERVAL, public usage and RD area; current value/restart is unavailable |
+| Stored definitions | Procedure/function/trigger readers retain complete executable CREATE definitions; CREATE requires that definition; function DROP requires an unimplemented argument signature |
+| Other DDL | CREATE/DROP SCHEMA AUTHORIZATION and PURGE TABLE; DROP SCHEMA intrinsically removes schema contents |
+| Index DDL | Basic B-tree indexes; normal, UNIQUE and PRIMARY CLUSTER KEY inside CREATE TABLE; column order and RD area |
 | View DDL | Full `definition` source, or `statement` with optional modeled column aliases |
 | RD areas | Optional `Table.tableSpaceName` and `Index.tableSpaceName` generate `IN <area>`; primary-key area is retained in the `hirdb.RDAREA_NAME` constraint specific |
 | Metadata | Schemas containing tables/views, permanent tables and their remarks/RD areas, columns using JDBC, basic indexes, primary keys, foreign keys, CHECK expressions with explicit source encoding, full view source |
@@ -56,10 +61,16 @@ No existing public API or configuration format is changed.
 
 Use a unique `Index` for general uniqueness. HiRDB does not have the generic
 `UNIQUE (...)` table constraint: its UNIQUE CLUSTER KEY is a different physical
-feature and is not generated. Primary keys cannot be assigned an SQL constraint
+feature and must be modeled explicitly with `IndexType.Clustered`. Primary keys cannot be assigned an SQL constraint
 name; metadata retains the backing index name for inspection, and table creation
 emits an unnamed PRIMARY KEY. General UNIQUE constraints are rejected rather
-than translated to a cluster key.
+than translated to a cluster key. Model normal/unique cluster keys as `Index`
+with `indexType=Clustered`; model a primary cluster key as the primary
+`UniqueConstraint` with that index type. Only one cluster key is allowed per table.
+The dictionary's generated cluster index name is retained for inspection; CREATE
+does not emit it because HiRDB assigns the backing name. Standalone CREATE/DROP
+INDEX and primary-key ALTER operations reject cluster keys. They must be recreated
+with the table, rather than silently changed to ordinary indexes.
 
 VARCHAR/NVARCHAR and BINARY require an explicit length. National-character types
 depend on server character encoding and cannot be defined on every HiRDB system
@@ -108,7 +119,7 @@ HiRDB 10-00 does not offer standalone ALTER TABLE ADD/DROP CHECK or FOREIGN KEY
 operations. Generate these constraints inside CREATE TABLE. Adding foreign keys
 after table creation, including a generic cyclic-foreign-key migration strategy,
 is therefore not implemented. Primary-key ADD/DROP uses its dedicated factories;
-general ALTER TABLE generation still fails explicitly.
+other table changes use the restricted diff-based ALTER implementation above.
 
 ## Metadata query shape and fidelity
 
@@ -145,11 +156,11 @@ recovery settings still require catalog enrichment before round-trip support.
 
 ## Remaining work before claiming server support
 
-- General ALTER TABLE, standalone CHECK/FOREIGN KEY changes, schema/catalog DDL, sequences,
-  routines, triggers, synonyms, privileges, temporary tables and PURGE/TRUNCATE.
-- Cluster/plugin/partitioned indexes, advanced table storage and column attributes.
-- HiRDB-specific interval conversion (YEAR TO DAY and HOUR TO SECOND), arrays,
-  user-defined types, sequence/identity behavior, pagination and dummy-table SELECT.
+- Remaining ALTER TABLE changes, standalone CHECK/FOREIGN KEY changes, catalog DDL,
+  routine argument modeling/function DROP, synonyms, privileges and temporary tables.
+- Plugin/partitioned indexes, independent cluster-key changes, advanced table storage and column attributes.
+- Arrays, user-defined type metadata, sequence current values/identity behavior,
+  pagination and dummy-table SELECT.
 - JDBC bulk transfer behavior, transaction guarantees, DDL rollback behavior,
   datatype literals, reserved words and byte-length boundary verification.
 
@@ -174,6 +185,55 @@ for multiple full tables.
 They do not establish compatibility with a HiRDB server.
 
 ## Evaluation installation and verification
+
+### Verified local trial scope (2026-12-12)
+
+The installed trial accepts the documented Type4 URL
+`jdbc:hitachi:hirdb://DBID=22200,DBHOST=localhost` with `pdjdbc4.jar`.
+The dedicated-table integration scenario verifies CREATE, ADD column, widening
+VARCHAR, column metadata including INTERVAL HOUR TO SECOND, native interval
+literal INSERT, PURGE and DROP. DML/metadata transactions are explicitly ended
+before the next DDL operation.
+The 10-00 Type4 driver rejects direct interval parameter preparation with
+`KFPJ70003-E` (SQL type 111). A DECIMAL parameter cast also cannot be assigned
+to the interval column. The decimal interval codec is document-based; generic
+JDBC interval transfer is not verified/supported by this trial driver. Literal
+SQL generation was verified separately and does not establish binding support.
+Dedicated objects also verify normal/UNIQUE/PRIMARY cluster keys, including
+descending order, uniqueness flags and RD area preservation. INTEGER, SMALLINT
+and DECIMAL(18,0) sequences are read, dropped, recreated and issue 7 then 10.
+An argument-bearing SQL procedure and function, and a row trigger, are read,
+dropped, recreated and executed; the procedure's INSERT fires the recreated
+trigger, and the function returns its calculated value. These sources are ASCII;
+the test's explicit UTF-8 decoder does not verify the server's non-ASCII encoding.
+Dictionary CHAR padding and parenthesized sequence DECIMAL precision are handled.
+The fixture creates triggers before dependent procedures and drops procedures
+first; it does not invalidate other programs with WITH PROGRAM.
+
+USER1-wide metadata extraction passes the sample cluster keys but still fails
+explicitly on XML_TBL's IXXML plugin index SI_IDX. Generic function DROP remains
+unsupported because the reader does not model a safe argument-type signature;
+the fixture uses its known INTEGER signature for cleanup. Sequence current values
+remain unavailable. The tests do not modify existing sample tables.
+
+With explicit authorization for dedicated test objects, set `HIRDB_ALLOW_DDL=true`
+and select the dedicated-object tests:
+
+```powershell
+.\gradlew.bat :sqlapp-core-hirdb:hirdbIntegrationTest `
+  --tests '*HiRDBObjectsIntegrationTest' `
+  --tests '*createsAltersReadsAndDropsOnlyDedicatedTable' `
+  '-PhirdbDriverJar=<installed pdjdbc4.jar path>' --console=plain
+```
+
+Only `SQLAPP_HIRDB_*` test objects in `HIRDB_SCHEMA` are created and cleaned up.
+An existing object with the same name causes CREATE to fail and is never dropped.
+Without this environment flag the DDL tests are skipped. The schema-wide smoke
+test reads metadata only and is subject to the plugin-index limitation above.
+Keep credentials in environment variables. Trial tests remain outside ordinary
+`test`/`check` and need the driver supplied explicitly.
+
+### Installation reference
 
 Defer installation until the offline implementation is ready to investigate on
 the evaluation server. Obtain the evaluation package directly from Hitachi;
@@ -221,9 +281,11 @@ Japanese names, key/index order, LOBs, error propagation and transaction behavio
 
 ## 日本語での現状
 
-HiRDB Version 10向けのドキュメントベース初期実装です。実機・純正JDBCドライバでの
-動作確認はまだ行っていません。自動判定、基本型、基本表・主キー・索引・コメント・ビューの
-SQL生成、および基本メタデータ取得を追加しています。既存APIの変更はありません。
+HiRDB Version 10向けの実装です。2026-12-12にローカル体験版10-00と純正Type4 JDBC
+ドライバで接続と専用表の作成・列追加・VARCHAR拡張・メタデータ取得・PURGE・削除を
+確認しました。全面的な実機検証は未完了です。既存APIの破壊的変更はありません。
+期間型のネイティブリテラルによるINSERTも確認しました。ただし10-00のType4ドライバは
+期間型の直接パラメータバインドを拒否します。期間型の一般的なJDBC転送は未対応です。
 
 CHECK・外部キーはCREATE TABLE内で生成でき、主キーはALTER TABLEで追加・削除できます。
 外部キーの参照先表と主キーをSchemaモデルに含めてください。部分的・並べ替えた参照列は
@@ -232,10 +294,16 @@ HiRDBの構文に変換できないため拒否します。CHECK制約の取得�
 制約の欠落を許容せずエラーにします。制約名は標準の前置を既定とし、必要時に
 `hirdb.constraintNamePosition=TRAILING`で後置へ切り替えられます。
 
-一般的なALTER、CHECK・外部キーの単独追加削除、順序数生成子、ルーチン、トリガ、
-HiRDB固有の間隔型、繰返し列、物理配置・列属性の完全な往復は未対応です。
+差分ベースの限定的なALTER、スキーマDDL、順序数生成子の定義、ルーチン・トリガの
+完全なCREATE定義の取得・再生成、HiRDB固有の間隔型を追加しました。順序数生成子の現在値、
+CHECK・外部キーの単独追加削除、繰返し列、物理配置・列属性の完全な往復は未対応です。
+通常・UNIQUE・PRIMARYクラスタキーは`IndexType.Clustered`でモデル化し、表のCREATE内に
+生成します。列順・降順・一意性・RDエリアを保持した実機再生成を確認しました。クラスタキーの
+単独変更は未対応です。INTEGER・SMALLINT・DECIMALシーケンス、引数付き手続き・関数、
+行トリガも取得→削除→再生成→実行を確認しました。ソースはASCIIで検証しており、非ASCIIの
+文字コードは別途確認が必要です。関数の汎用DROPは引数型シグネチャが未モデル化のため未対応です。
+USER1全体の取得はクラスタ索引を通過しますが、XMLプラグイン索引`SI_IDX`で停止します。
 
-通常テストはDB接続なしです。体験版はオフライン実装を進めてから導入し、専用の空スキーマに
-上記SQLを手動適用し、CHECKソースの文字コードを`HIRDB_METADATA_CHARSET`に設定した後、
-分離した実機確認タスクで検証します。インストールや実DBへの
-接続・DDL実行は今回行っていません。
+通常テストはDB接続なしです。実機テストは別タスクです。専用オブジェクトの作成・変更・削除には
+追加で`HIRDB_ALLOW_DDL=true`を設定し、上記の専用テストメソッドを選択してください。
+既存の同名表があれば停止し、削除しません。CHECK取得時の文字コード指定も引き続き必要です。

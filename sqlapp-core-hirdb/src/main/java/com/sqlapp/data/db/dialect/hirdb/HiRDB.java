@@ -167,6 +167,10 @@ public class HiRDB extends Dialect {
 		getDbDataTypes().addTimestamp(t -> t.setDefaultPrecision(0).setMaxPrecision(6).setLiteral("TIMESTAMP('", "')"));
 		getDbDataTypes().addVarBinary("BINARY", Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
 		getDbDataTypes().addBlob(Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
+		getDbDataTypes().addSqlXml("XML", t -> {
+			t.addColumnTypeMatcher("MASTER\\.XML");
+			t.setCreateFormat("MASTER.XML");
+		});
 		getDbDataTypes().addIntervalYearToDay(t -> {
 			t.setCreateFormat("INTERVAL YEAR TO DAY");
 			t.setJdbcTypeHandler(

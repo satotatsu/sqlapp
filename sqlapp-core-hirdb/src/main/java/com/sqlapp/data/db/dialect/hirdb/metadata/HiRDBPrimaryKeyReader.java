@@ -28,11 +28,11 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.metadata.UniqueConstraintReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.Order;
+import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.data.schemas.UniqueConstraint;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * HiRDB primary keys have no user-specified constraint name; retain the backing
@@ -52,7 +52,7 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 	protected List<UniqueConstraint> doGetAll(Connection connection, ParametersContext context,
 			ProductVersionInfo version) {
 		Map<List<String>, UniqueConstraint> result = new LinkedHashMap<>();
-		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				if (!"Y".equals(getString(rs, "PRIMARY_KEY")))
@@ -67,7 +67,7 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 					return value;
 				});
 				if ("Y".equals(getString(rs, "CLUSTER_KEY")))
-					throw new SQLException("HiRDB PRIMARY CLUSTER KEY metadata is not implemented: " + name);
+					key.setIndexType(IndexType.Clustered);
 				String area = getString(rs, "RDAREA_NAME");
 				if (area != null)
 					key.getSpecifics().put("hirdb.RDAREA_NAME", area);

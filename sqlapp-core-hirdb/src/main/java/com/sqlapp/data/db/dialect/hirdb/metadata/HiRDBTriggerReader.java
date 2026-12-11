@@ -25,13 +25,16 @@ import com.sqlapp.data.db.metadata.TriggerReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.*;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * One ordered join retrieves every user trigger and all its source fragments.
  */
 public class HiRDBTriggerReader extends TriggerReader {
-	/** Creates the reader. @param dialect owning dialect */
+	/**
+	 * Creates the reader.
+	 * 
+	 * @param dialect owning dialect
+	 */
 	public HiRDBTriggerReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -41,7 +44,7 @@ public class HiRDBTriggerReader extends TriggerReader {
 		Map<List<String>, Trigger> result = new LinkedHashMap<>();
 		Map<List<String>, StringBuilder> text = new LinkedHashMap<>();
 		Map<List<String>, Integer> order = new HashMap<>();
-		execute(connection, getSqlNodeCache().getString("triggers.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("triggers.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "TRIGGER_SCHEMA"), name = getString(rs, "TRIGGER_NAME");

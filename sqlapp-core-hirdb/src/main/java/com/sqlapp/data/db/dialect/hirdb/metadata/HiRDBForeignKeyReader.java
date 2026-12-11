@@ -32,7 +32,6 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.ForeignKeyConstraint;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /** Reads HiRDB foreign keys in one dictionary query. */
 public class HiRDBForeignKeyReader extends ForeignKeyConstraintReader {
@@ -49,7 +48,7 @@ public class HiRDBForeignKeyReader extends ForeignKeyConstraintReader {
 	protected List<ForeignKeyConstraint> doGetAll(Connection connection, ParametersContext context,
 			ProductVersionInfo version) {
 		List<ForeignKeyConstraint> result = new ArrayList<>();
-		execute(connection, getSqlNodeCache().getString("foreignKeys.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("foreignKeys.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				ForeignKeyConstraint key = new ForeignKeyConstraint(getString(rs, "CONSTRAINT_NAME"));

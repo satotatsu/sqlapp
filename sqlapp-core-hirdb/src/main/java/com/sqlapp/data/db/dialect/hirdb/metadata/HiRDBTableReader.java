@@ -29,7 +29,6 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /**
  * One dictionary query per table set. Physical attributes are retained for
@@ -48,7 +47,7 @@ public class HiRDBTableReader extends TableReader {
 	@Override
 	protected List<Table> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Table> result = new ArrayList<>();
-		execute(connection, getSqlNodeCache().getString("tables.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("tables.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String schema = getString(rs, "TABLE_SCHEMA");

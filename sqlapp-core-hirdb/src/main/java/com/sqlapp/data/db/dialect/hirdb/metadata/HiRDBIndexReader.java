@@ -28,11 +28,11 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.metadata.IndexReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.Index;
+import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.Order;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 
 /** Joins SQL_INDEXES and SQL_INDEX_COLINF once for the entire requested set. */
 public class HiRDBIndexReader extends IndexReader {
@@ -48,7 +48,7 @@ public class HiRDBIndexReader extends IndexReader {
 	@Override
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		Map<List<String>, Index> result = new LinkedHashMap<>();
-		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new ResultSetNextHandler() {
+		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				if ("Y".equals(getString(rs, "PRIMARY_KEY")))
@@ -63,10 +63,21 @@ public class HiRDBIndexReader extends IndexReader {
 				});
 				index.setUnique("U".equals(getString(rs, "UNIQUE_TYPE")));
 				index.setTableSpaceName(getString(rs, "RDAREA_NAME"));
-				if (getString(rs, "INDEX_TYPE_NAME") != null || "Y".equals(getString(rs, "CLUSTER_KEY"))
-						|| "Y".equals(getString(rs, "EXCEPT_VALUES")))
-					throw new SQLException(
-							"HiRDB plugin, cluster or excluded-value index metadata is not implemented: " + name);
+				index.setIndexType("Y".equals(getString(rs, "CLUSTER_KEY")) ? IndexType.Clustered : null);
+				String pluginType = getString(rs, "INDEX_TYPE_NAME");
+				if (pluginType != null) {
+					if (!"IXXML".equals(pluginType) || !"MASTER".equals(getString(rs, "INDEX_TYPE_OWNER"))
+							|| rs.getInt("N_PARTIAL_STRUCTURE_PATHS") > 0)
+						throw new SQLException("Unsupported HiRDB plugin index: " + name + " / " + pluginType);
+					index.setIndexType(IndexType.Xml);
+					index.getSpecifics().put("hirdb.INDEX_TYPE_OWNER", "MASTER");
+					index.getSpecifics().put("hirdb.INDEX_TYPE_NAME", pluginType);
+					String options = rs.getString("PLUGIN_DESCRIPTION");
+					if (options != null)
+						index.getSpecifics().put("hirdb.PLUGIN_DESCRIPTION", options);
+				}
+				if ("Y".equals(getString(rs, "EXCEPT_VALUES")))
+					throw new SQLException("HiRDB plugin or excluded-value index metadata is not implemented: " + name);
 				String order = getString(rs, "ASC_DESC");
 				if (!"A".equals(order) && !"D".equals(order))
 					throw new SQLException("Unknown HiRDB index order: " + order);

@@ -22,14 +22,14 @@ dependencies {
 	}
 }
 test {
-	exclude '**/HiRDBIntegrationTest.class'
+	exclude '**/*IntegrationTest.class'
 }
 tasks.register('hirdbIntegrationTest', Test) {
 	group = 'verification'
-	description = 'Reads metadata from an explicitly configured local HiRDB evaluation database; executes no DDL/DML.'
+	description = 'Tests an explicitly configured local HiRDB; dedicated-table DDL/DML additionally requires HIRDB_ALLOW_DDL=true.'
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath + configurations.hirdbDriver
-	include '**/HiRDBIntegrationTest.class'
+	include '**/*IntegrationTest.class'
 	useJUnitPlatform()
 	doFirst {
 		if (!providers.gradleProperty('hirdbDriverJar').isPresent()

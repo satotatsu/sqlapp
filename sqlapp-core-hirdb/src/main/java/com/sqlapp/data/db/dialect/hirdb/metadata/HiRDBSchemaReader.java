@@ -73,15 +73,14 @@ public class HiRDBSchemaReader extends SchemaReader {
 	protected List<Schema> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		final List<Schema> result = list();
-		execute(connection, getSqlNodeCache().getString("schemas.sql"), context,
-				new com.sqlapp.jdbc.sql.ResultSetNextHandler() {
-					@Override
-					public void handleResultSetNext(com.sqlapp.jdbc.ExResultSet rs) throws java.sql.SQLException {
-						String name = getString(rs, "TABLE_SCHEMA");
-						if (!getReaderOptions().isExcludeSystemObjects() || !"MASTER".equals(name))
-							result.add(new Schema(name));
-					}
-				});
+		execute(connection, getSqlNodeCache().getString("schemas.sql"), context, new HiRDBResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(com.sqlapp.jdbc.ExResultSet rs) throws java.sql.SQLException {
+				String name = getString(rs, "TABLE_SCHEMA");
+				if (!getReaderOptions().isExcludeSystemObjects() || !"MASTER".equals(name))
+					result.add(new Schema(name));
+			}
+		});
 		return result;
 	}
 
