@@ -44,7 +44,7 @@ class ClickHouseModelTest {
 		assertTrue(sql.contains("CAST('18446744073709551615' AS Int256)"), sql);
 		assertTrue(sql.contains("toDecimal256('1234567890.123456789',9)"), sql);
 		assertFalse(sql.contains("VALUES"));
-		assertTrue(executor.fixtureRelation(new Fixture(List.of("s"), List.of(), null)).contains("WHERE 0"));
+		assertTrue(executor.fixtureRelation(new Fixture(List.of("s"), List.of(), null)).contains("WHERE 1=0"));
 	}
 
 	@Test

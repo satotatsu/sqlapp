@@ -428,4 +428,28 @@ class PartitionPlannerTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
 	}
+
+	@Test
+	void foreignAndPartitionedPartitionsAreOnlyReported() {
+		List<ExistingPartition> partitions = List.of(
+				new ExistingPartition("public", "events_p202607",
+						range("events_p202607", "2026-07-01", "2026-08-01").bound(),
+						ExistingPartition.Kind.FOREIGN_TABLE),
+				new ExistingPartition("public", "events_p202608",
+						range("events_p202608", "2026-08-01", "2026-09-01").bound(),
+						ExistingPartition.Kind.PARTITIONED_TABLE),
+				range("events_p202609", "2026-09-01", "2026-10-01"),
+				range("events_p202610", "2026-10-01", "2026-11-01"),
+				range("events_p202611", "2026-11-01", "2026-12-01"),
+				new ExistingPartition("public", "events_p202612",
+						range("events_p202612", "2026-12-01", "2027-01-01").bound(),
+						ExistingPartition.Kind.FOREIGN_TABLE));
+		PartitionPlan plan = planner.plan(expiring(5), parent(DataType.DATE), partitions, List.of(),
+				detachingFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202609"), names(plan.detaches()));
+		assertEquals(2, count(plan, Code.EXPIRED_NOT_AUTOMATIC));
+		assertEquals(3, plan.expired().size());
+		// a foreign table holds its period: it is not created again
+		assertTrue(plan.creates().isEmpty(), names(plan.creates()).toString());
+	}
 }

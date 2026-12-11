@@ -456,4 +456,9 @@ public class PostgresDefaultExpressionSupport extends StandardDefaultExpressionS
 	public boolean subtractsDatesToDays() {
 		return true;
 	}
+
+	@Override
+	public boolean supportsBooleanTests() {
+		return true;
+	}
 }

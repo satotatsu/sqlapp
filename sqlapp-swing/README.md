@@ -70,7 +70,7 @@ distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
 Both checks run as part of `check`. Third-party notices are also included in
 these Java-required distributions under `legal/third-party`. Missing sqlapp
 license files, unreviewed runtime dependencies, or changed/missing third-party
-notices fail packaging. See [the license maintenance instructions](legal/README.md)
+notices fail packaging. See [the license maintenance instructions](https://github.com/satotatsu/sqlapp/blob/main/sqlapp-swing/legal/README.md)
 for the reviewed inventory, provenance, dependency updates and source-delivery
 scope. License texts are available offline; packaging does not fetch them.
 
@@ -1840,6 +1840,13 @@ hard-link aliases. No database connection or SQL execution is started by saving
 or editing, and the shared transfer job is unchanged. Input changes or another
 result clear the saved-file handoff. A save failure leaves the review available.
 
+When source views use the transferred tables, the **Dependent views** tab shows
+the prepared job's `dependent-views.sql`: the proposed `CREATE VIEW` statements in
+dependency order, differences as comments and the views that could not be
+converted with the reason. It offers the same **Save SQL draft…** (proposing
+`dependent-views.sql`) and **Edit saved SQL…**. The transfer does not run the
+script; check it and run it on the target after the copy.
+
 Execution-result drafts include the full planned SQL, execution phase, completed
 statement count and uncertain attempt. Some statements may already be applied;
 inspect and repair the target before retrying. The draft is not a resume script
@@ -2267,10 +2274,12 @@ write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`
 appear as **Target / Filtered indexes**. Computed columns appear as
 **Target / Converted computed columns** (`[SCHEMA_COMPUTED_CONVERTED]`) and
 **Target / Computed columns** (`[SCHEMA_COMPUTED_UNRESOLVED]`, created as a
-regular column that keeps the copied values), source views and triggers that
-use the transferred tables (`[SCHEMA_DEPENDENT_OBJECT]`) as **Source / Views
-and triggers**, and decimal columns without a declared precision as
-**Target / Decimal precision** (`[SCHEMA_NUMERIC_PRECISION]`).
+regular column that keeps the copied values), source views, triggers, procedures and
+functions that use the transferred tables (`[SCHEMA_DEPENDENT_OBJECT]`) as
+**Source / Views and triggers**, decimal columns without a declared precision as
+**Target / Decimal precision** (`[SCHEMA_NUMERIC_PRECISION]`), and source
+collations not carried to another product as **Target / Collations**
+(`[SCHEMA_COLLATION]`).
 
 ## Filter warnings and retain package context after import
 

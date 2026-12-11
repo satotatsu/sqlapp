@@ -74,11 +74,16 @@ final class TransferDependentObjects {
 		final var schemaReader = dialect.getCatalogReader().getSchemaReader();
 		read(connection, schemaReader.getViewReader(), schema, read, "views", unreadable);
 		read(connection, schemaReader.getTriggerReader(), schema, read, "triggers", unreadable);
+		read(connection, schemaReader.getProcedureReader(), schema, read, "procedures", unreadable);
+		read(connection, schemaReader.getFunctionReader(), schema, read, "functions", unreadable);
+		final var routines = new ArrayList<com.sqlapp.data.schemas.Routine<?>>();
 		for (final Object object : read) {
 			if (object instanceof View view) {
 				views.add(view);
 			} else if (object instanceof Trigger trigger) {
 				triggers.add(trigger);
+			} else if (object instanceof com.sqlapp.data.schemas.Routine<?> routine) {
+				routines.add(routine);
 			}
 		}
 		final var warnings = new ArrayList<String>();
@@ -99,16 +104,89 @@ final class TransferDependentObjects {
 						+ describe(trigger, dialect, targetDialect, selected));
 			}
 		}
+		for (final var routine : routines) {
+			final String text = routine(routine, triggers, selected, targetDialect);
+			if (text != null) {
+				objects.add(text);
+			}
+		}
 		warnings.addAll(objects.subList(0, Math.min(LIMIT, objects.size())));
 		if (objects.size() > LIMIT) {
 			warnings.add(CODE + " " + (objects.size() - LIMIT)
-					+ " more views and triggers use the transferred tables and are not transferred.");
+					+ " more views, triggers and routines use the transferred tables and are not transferred.");
 		}
 		for (final String kind : unreadable) {
-			warnings.add(CODE + " The source " + kind
-					+ " could not be read, so views and triggers that use the transferred tables are not listed. They are not transferred; check the source for them.");
+			warnings.add(CODE + " The source " + kind + " could not be read, so " + kind
+					+ " that use the transferred tables are not listed. They are not transferred; check the source for them.");
 		}
 		return warnings;
+	}
+
+	/**
+	 * A procedure or function whose body names a transferred table: which tables
+	 * it reads and writes, its language, and the triggers that call it. Routines
+	 * are not converted; their bodies are in each product's procedural language.
+	 *
+	 * @return {@code null} when the body names no transferred table
+	 */
+	static String routine(final com.sqlapp.data.schemas.Routine<?> routine, final List<Trigger> triggers,
+			final Set<String> transferred, final Dialect targetDialect) {
+		final List<String> lines = routine.getStatement() != null && !routine.getStatement().isEmpty()
+				? routine.getStatement()
+				: routine.getDefinition();
+		if (lines == null || lines.isEmpty()) {
+			return null;
+		}
+		final String body = String.join("\n", lines);
+		final var used = new ArrayList<String>();
+		for (final String table : transferred) {
+			if (mentions(body, table)) {
+				used.add(table);
+			}
+		}
+		if (used.isEmpty()) {
+			return null;
+		}
+		final var written = new LinkedHashSet<String>();
+		final var matcher = WRITES.matcher(body);
+		while (matcher.find()) {
+			final String[] names = matcher.group(1).replaceAll("[\"`\\[\\]\\s]", "").split("\\.");
+			final String name = names[names.length - 1];
+			if (!name.isEmpty() && !Set.of("set", "as", "of", "on", "or", "for", "from", "into", "begin")
+					.contains(name.toLowerCase(Locale.ROOT))) {
+				written.add(name);
+			}
+		}
+		final String kind = routine instanceof com.sqlapp.data.schemas.Procedure ? "Procedure" : "Function";
+		final var text = new StringBuilder(CODE + " " + kind + " " + routine.getName() + " uses transferred "
+				+ (used.size() == 1 ? "table " : "tables ") + String.join(", ", used) + " and is not transferred:"
+				+ " rewrite it" + (targetDialect == null ? "" : " for " + targetDialect.getProductName())
+				+ " and create it on the target before applications call it.");
+		final var parts = new ArrayList<String>();
+		if (routine.getLanguage() != null && !routine.getLanguage().isBlank()) {
+			parts.add("is written in " + routine.getLanguage());
+		}
+		if (!written.isEmpty()) {
+			final var missing = written.stream()
+					.filter(name -> !transferred.contains(name.toLowerCase(Locale.ROOT))).toList();
+			parts.add("writes " + String.join(", ", written)
+					+ (missing.isEmpty() ? "" : " (not transferred: " + String.join(", ", missing) + ")"));
+		}
+		final var callers = new ArrayList<String>();
+		for (final Trigger trigger : triggers) {
+			final String statement = trigger.getStatement() == null ? "" : String.join("\n", trigger.getStatement());
+			if (Pattern.compile("\\bexecute\\s+(?:function|procedure)\\s+(?:[\\w$\"]+\\.)?\"?"
+					+ Pattern.quote(routine.getName()) + "\"?\\s*\\(", Pattern.CASE_INSENSITIVE).matcher(statement).find()) {
+				callers.add(trigger.getName());
+			}
+		}
+		if (!callers.isEmpty()) {
+			parts.add("is called by trigger " + String.join(", ", callers));
+		}
+		if (!parts.isEmpty()) {
+			text.append(" It ").append(String.join("; ", parts)).append('.');
+		}
+		return text.toString();
 	}
 
 	private static final Pattern WRITES = Pattern.compile(
@@ -239,7 +317,7 @@ final class TransferDependentObjects {
 			reader.setCatalogName(schema.getCatalogName());
 			reader.setSchemaName(schema.getName());
 			// Views with their columns: a view on a view reads them like a table.
-			result.addAll("views".equals(kind) ? reader.getAllFull(connection) : reader.getAll(connection));
+			result.addAll("triggers".equals(kind) ? reader.getAll(connection) : reader.getAllFull(connection));
 		} catch (final RuntimeException failure) {
 			unreadable.add(kind);
 		}

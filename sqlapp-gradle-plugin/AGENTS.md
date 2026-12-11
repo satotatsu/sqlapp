@@ -5,7 +5,8 @@ These instructions supplement the repository root `AGENTS.md`.
 ## Task design
 
 - Treat task names and properties as public user-facing APIs.
-- Do not rename or remove them without an explicit compatibility plan.
+- Before 1.0, rename or remove them when it improves the design; report the
+  change and record it in `docs/upgrading.md`.
 - Expose command properties using the appropriate Gradle lazy type, such as
   `Property<T>`, `RegularFileProperty`, `DirectoryProperty` or
   `ListProperty<T>`.

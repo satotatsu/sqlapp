@@ -51,6 +51,22 @@ public final class TransferJobPreparationService {
 			this(directory, job, sourceSchemaFile, dataJob, planFingerprint, taskIds, List.of());
 		}
 
+		/**
+		 * The proposed {@code CREATE VIEW} script for the source views that use the
+		 * transferred tables, for review and for running after the copy; the transfer
+		 * does not run it.
+		 *
+		 * @return the script in the prepared job directory, or {@code null} when none
+		 *         was written
+		 */
+		public Path dependentViewScript() {
+			if (directory == null) {
+				return null;
+			}
+			final Path file = directory.resolve(TransferDependentObjects.VIEW_SCRIPT);
+			return Files.isRegularFile(file) ? file : null;
+		}
+
 		public Prepared {
 			taskIds = List.copyOf(taskIds);
 			warnings = List.copyOf(warnings);

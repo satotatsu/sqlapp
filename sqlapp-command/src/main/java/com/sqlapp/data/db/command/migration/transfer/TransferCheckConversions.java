@@ -267,6 +267,63 @@ final class TransferCheckConversions {
 	}
 
 	/**
+	 * Removes source collations and character sets between products: their names
+	 * belong to the source product (SQL Server {@code Japanese_CI_AS}, MySQL
+	 * {@code utf8mb4_0900_ai_ci}, PostgreSQL {@code "C"}) and the target rejects
+	 * them or has no such clause. The target database default then decides
+	 * comparisons, sorting and unique checks, which is reported; columns whose
+	 * collation differs from the one most source columns use are named, since
+	 * their case or accent rules are the ones most likely lost.
+	 */
+	static void collations(final Dialect sourceDialect, final Dialect targetDialect, final Map<String, Table> targets,
+			final TransferJobConfiguration.CompatibilityPolicy policy, final List<String> warnings) {
+		if (sourceDialect == null || sourceDialect.getProductName() == null
+				|| sourceDialect.getProductName().equals(targetDialect.getProductName())) {
+			return;
+		}
+		final var counts = new java.util.LinkedHashMap<String, Integer>();
+		final var columns = new ArrayList<String[]>();
+		boolean any = false;
+		for (final Table table : targets.values()) {
+			any |= table.getCollation() != null || table.getCharacterSet() != null;
+			table.setCollation(null);
+			table.setCharacterSet(null);
+			for (final Column column : table.getColumns()) {
+				any |= column.getCharacterSet() != null;
+				column.setCharacterSet(null);
+				final String collation = column.getCollation();
+				if (collation == null || collation.isEmpty()) {
+					continue;
+				}
+				any = true;
+				counts.merge(collation, 1, Integer::sum);
+				columns.add(new String[] { table.getName() + "." + column.getName(), collation });
+				column.setCollation(null);
+			}
+		}
+		if (!any) {
+			return;
+		}
+		final String common = counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
+				.orElse(null);
+		final var others = columns.stream().filter(column -> !column[1].equals(common))
+				.map(column -> column[0] + " (" + column[1] + ")").toList();
+		final String message = TransferSchemaChangeChecks.COLLATION + " Source collations"
+				+ (common == null ? "" : " (most columns: " + common + ")")
+				+ " are not carried to " + targetDialect.getProductName()
+				+ ": the target database default decides comparisons, sorting and unique checks, such as case and accent sensitivity."
+				+ (others.isEmpty() ? " Check that the target default matches the source."
+						: " Columns with another collation: " + String.join(", ", others.subList(0, Math.min(20, others.size())))
+								+ (others.size() > 20 ? " and " + (others.size() - 20) + " more" : "")
+								+ ". Set an equivalent collation on the target for them before applications rely on it.");
+		if (others.isEmpty()) {
+			warnings.add(message);
+		} else {
+			TransferSchemaPreparation.compatibility(policy, warnings, message);
+		}
+	}
+
+	/**
 	 * Source computed columns of {@code table} that {@link #apply} creates as
 	 * regular columns, by source name. The copy writes their source values.
 	 */

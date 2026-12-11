@@ -241,9 +241,19 @@ final class TransferSchemaDifferencePreparation {
 		target.setTableSpaceName(old.getTableSpaceName());
 		for (var column : target.getColumns()) {
 			final var existing = old.getColumns().get(column.getName());
-			if (existing != null)
-				replaceSpecifics(existing.getSpecifics(), column.getSpecifics());
+			if (existing == null)
+				continue;
+			replaceSpecifics(existing.getSpecifics(), column.getSpecifics());
+			// A collation not carried from another product keeps the existing one.
+			if (column.getCollation() == null)
+				column.setCollation(existing.getCollation());
+			if (column.getCharacterSet() == null)
+				column.setCharacterSet(existing.getCharacterSet());
 		}
+		if (target.getCollation() == null)
+			target.setCollation(old.getCollation());
+		if (target.getCharacterSet() == null)
+			target.setCharacterSet(old.getCharacterSet());
 		for (var constraint : target.getConstraints()) {
 			final var existing = old.getConstraints().get(constraint.getName());
 			if (existing == null || existing.getClass() != constraint.getClass())

@@ -14,7 +14,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -107,7 +109,7 @@ public class PartitionPlanner {
 			case RANGE -> {
 				try {
 					ranges.add(new ExistingPartition(partition.schemaName(), partition.name(),
-							bound.toTyped(List.of(keyClass), parser)));
+							bound.toTyped(List.of(keyClass), parser), partition.kind()));
 				} catch (IllegalArgumentException e) {
 					stopped = true;
 					issues.add(error(Code.UNREADABLE_BOUND, partition.name(), null, e.getMessage()));
@@ -166,8 +168,12 @@ public class PartitionPlanner {
 				expired = expired(retentionBoundary, ranges);
 			}
 		}
+		Map<String, ExistingPartition.Kind> kinds = new HashMap<>();
+		for (ExistingPartition range : ranges) {
+			kinds.put(PartitionMaintenance.qualified(range.schemaName(), range.name()), range.kind());
+		}
 		List<PlannedPartition> detaches = new ArrayList<>();
-		int deferred = detaches(policy, parent, expired, ddlFactory, detaches, issues);
+		int deferred = detaches(policy, parent, expired, kinds, ddlFactory, detaches, issues);
 		return new PartitionPlan(policy, now, current, keyName, keyClass, false, creates, retentionBoundary, expired,
 				detaches, deferred, issues);
 	}
@@ -180,7 +186,8 @@ public class PartitionPlanner {
 	 * @return number of partitions left for later runs by the limit
 	 */
 	private static int detaches(PartitionPolicy policy, Table parent, List<PlannedPartition> expired,
-			PartitionDdlFactory ddlFactory, List<PlannedPartition> result, List<PartitionPlanIssue> issues) {
+			Map<String, ExistingPartition.Kind> kinds, PartitionDdlFactory ddlFactory, List<PlannedPartition> result,
+			List<PartitionPlanIssue> issues) {
 		PartitionExpiry expiry = policy.expiry();
 		if (expiry == null || expired.isEmpty()) {
 			return 0;
@@ -191,6 +198,14 @@ public class PartitionPlanner {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name()
 								+ " has no lower bound (MINVALUE) and holds every older value; it is not detached automatically"));
+				continue;
+			}
+			ExistingPartition.Kind kind = kinds.getOrDefault(
+					PartitionMaintenance.qualified(partition.schemaName(), partition.name()), ExistingPartition.Kind.TABLE);
+			if (kind != ExistingPartition.Kind.TABLE) {
+				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
+						"The expired partition " + partition.name() + " is a " + kind
+								+ ", not an ordinary table; it is not detached automatically"));
 				continue;
 			}
 			candidates.add(partition);

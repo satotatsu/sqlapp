@@ -18,7 +18,6 @@ import com.sqlapp.data.db.dialect.clickhouse.util.ClickHouseSqlSplitter;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.jdbc.sql.BindParameter;
 import com.sqlapp.data.db.sql.SqlType;
-import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.migration.MigrationModel;
@@ -256,10 +255,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 				table.setDialect(dialect);
 				if (fingerprint != null)
 					table.setRemarks(FINGERPRINT_PREFIX + fingerprint);
-				for (var column : model.columns()) {
-					table.getColumns().add(new Column(column.name()).setDataType(column.dataType())
-							.setLength(column.length()).setScale(column.scale()).setNullable(!column.notNull()));
-				}
+				com.sqlapp.jdbc.bulk.MigrationModelOutputColumns.populate(model, table);
 				if (!model.primaryKey().isEmpty())
 					table.getSpecifics().put("clickhouse.order_by", "tuple("
 							+ keyNames(model).stream().map(this::identifier).collect(Collectors.joining(",")) + ")");
@@ -461,10 +457,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 			while (rs.next())
 				sources.put(rs.getString(1), rs.getString(2));
 		}
-		if (!sources.keySet()
-				.equals(new LinkedHashSet<>(model.columns().stream().map(MigrationModelColumn::name).toList())))
-			throw new IllegalArgumentException(
-					"Model " + model.name() + " SELECT columns must exactly match the declared column names");
+		com.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(sources.keySet()), true);
 		List<Rule> rules = new ArrayList<>();
 		for (var column : model.columns()) {
 			String name = identifier(column.name()), target = type(column), source = sources.get(column.name());
@@ -588,18 +581,6 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 
 	@Override
 	public String fixtureRelation(MigrationModelUnitTest.Fixture fixture) {
-		if (fixture.sql() != null)
-			return "(" + fixture.sql().strip() + ")";
-		List<String> rows = new ArrayList<>();
-		for (var row : fixture.rows()) {
-			List<String> values = new ArrayList<>();
-			for (int i = 0; i < fixture.columns().size(); i++)
-				values.add(literal(row.get(i)) + " AS " + identifier(fixture.columns().get(i)));
-			rows.add("SELECT " + String.join(",", values));
-		}
-		if (rows.isEmpty())
-			rows.add("SELECT " + fixture.columns().stream().map(name -> "NULL AS " + identifier(name))
-					.collect(Collectors.joining(",")) + " WHERE 0");
-		return "(" + String.join(" UNION ALL ", rows) + ")";
+		return unionFixtureRelation(fixture);
 	}
 }

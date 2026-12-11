@@ -30,7 +30,8 @@ public final class PartitionCatalogReader {
 	/**
 	 * Reads the table list of every schema, without details, in one read:
 	 * partitions can be in another schema than their parent, and a partition that
-	 * is missed would be planned again. Only the tables of the policies are read
+	 * is missed would be planned again. Foreign tables are read too, for the same
+	 * reason. Only the tables of the policies are read
 	 * with their columns and constraints.
 	 */
 	public static Catalog read(final Connection connection, final Dialect dialect,
@@ -47,6 +48,8 @@ public final class PartitionCatalogReader {
 			return catalog;
 		}
 		final TableReader tableReader = schemaReader.getTableReader();
+		// a partition can be a foreign table; one that is not read would be planned again
+		tableReader.setReadForeignTables(true);
 		final ParametersContext context = ParametersContextBuilder.create()
 				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0])).build();
 		final List<Table> tables = tableReader.getAll(connection, context);

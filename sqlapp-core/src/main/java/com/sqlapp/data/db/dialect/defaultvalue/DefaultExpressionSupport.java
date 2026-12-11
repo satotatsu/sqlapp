@@ -337,6 +337,11 @@ public interface DefaultExpressionSupport {
 		return null;
 	}
 
+	/** Whether the target has {@code cond IS [NOT] TRUE/FALSE} (PostgreSQL, MySQL). */
+	default boolean supportsBooleanTests() {
+		return false;
+	}
+
 	/** Whether the target has FULL [OUTER] JOIN (MySQL does not). */
 	default boolean supportsFullJoin() {
 		return true;

@@ -160,9 +160,13 @@ class DirectTransferPanelTest {
 				new TransferJobExecutionService.Review(base.review().definitionFile(), prepared,
 						base.review().sourceIdentity(), base.review().targetIdentity()),
 				base.report(), draft);
+		java.nio.file.Files.writeString(directory.resolve("dependent-views.sql"),
+				"CREATE VIEW active_items AS SELECT id FROM items;\n");
 		var ref = new AtomicReference<DirectTransferPanel>();
 		var ready = new CountDownLatch(1);
 		var saved = new CountDownLatch(1);
+		var viewsSaved = new CountDownLatch(1);
+		var viewFile = directory.resolve("views.sql");
 		var calls = new AtomicInteger();
 		var opened = new AtomicReference<Path>();
 		var file = directory.resolve("draft.sql");
@@ -185,6 +189,20 @@ class DirectTransferPanelTest {
 		SwingUtilities.invokeAndWait(() -> {
 			var panel = ref.get();
 			assertEquals(draft, panel.schemaSql.editor.getText());
+			// The proposed views of the prepared job are shown and can be saved.
+			assertTrue(panel.results.indexOfComponent(panel.viewSql) >= 0);
+			assertTrue(panel.viewSql.editor.getText().contains("CREATE VIEW active_items AS SELECT id FROM items;"));
+			assertTrue(panel.viewSql.editor.getText().contains("The transfer does not run this script."));
+			assertFalse(panel.viewSql.editor.isEditable());
+			assertTrue(panel.viewDraft.save.isEnabled());
+			onEnabled(panel.review, viewsSaved);
+			panel.viewDraft.saveTo(viewFile);
+		});
+		assertTrue(viewsSaved.await(5, TimeUnit.SECONDS));
+		assertTrue(java.nio.file.Files.readString(viewFile).contains("CREATE VIEW active_items"));
+		SwingUtilities.invokeAndWait(() -> {
+			var panel = ref.get();
+			assertTrue(panel.viewDraft.edit.isEnabled());
 			onEnabled(panel.review, saved);
 			panel.schemaDraft.saveTo(file);
 			assertTrue(panel.isBusy());
@@ -200,6 +218,8 @@ class DirectTransferPanelTest {
 			panel.target.jdbcUrl.setText("jdbc:changed");
 			assertFalse(panel.schemaDraft.save.isEnabled());
 			assertFalse(panel.schemaDraft.edit.isEnabled());
+			assertEquals(-1, panel.results.indexOfComponent(panel.viewSql));
+			assertFalse(panel.viewDraft.save.isEnabled());
 		});
 		assertEquals(1, calls.get());
 	}
@@ -364,6 +384,7 @@ class DirectTransferPanelTest {
 			assertTrue(panel.schemaSql.editor.getText().contains("CREATE TABLE"));
 			assertFalse(panel.schemaSql.editor.isEditable());
 			assertTrue(panel.results.indexOfComponent(panel.schemaSql) >= 0);
+			assertEquals(-1, panel.results.indexOfComponent(panel.viewSql));
 			assertTrue(panel.results.indexOfComponent(panel.gradle) >= 0);
 			assertFalse(panel.gradle.editor.isEditable());
 			assertTrue(panel.gradle.editor.getText().contains("-PconfigurationFingerprint=" + HASH));

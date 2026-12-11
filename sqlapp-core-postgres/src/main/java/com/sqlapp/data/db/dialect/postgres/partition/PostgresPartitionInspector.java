@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
+import com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader;
 import com.sqlapp.data.db.partition.ExistingPartition;
 import com.sqlapp.data.db.partition.IdentifierLimit;
 import com.sqlapp.data.db.partition.PartitionBound;
@@ -42,9 +43,19 @@ public class PostgresPartitionInspector implements PartitionInspector {
 				continue;
 			}
 			result.add(new ExistingPartition(table.getSchemaName(), table.getName(),
-					PostgresPartitionBoundParser.parse(expression(table, partitionParent))));
+					PostgresPartitionBoundParser.parse(expression(table, partitionParent)), kind(table)));
 		}
 		return result;
+	}
+
+	private static ExistingPartition.Kind kind(Table table) {
+		if ("true".equals(table.getSpecifics().get(PostgresTableReader.FOREIGN_TABLE_SPECIFIC))) {
+			return ExistingPartition.Kind.FOREIGN_TABLE;
+		}
+		if (table.getPartitioning() != null) {
+			return ExistingPartition.Kind.PARTITIONED_TABLE;
+		}
+		return ExistingPartition.Kind.TABLE;
 	}
 
 	/**

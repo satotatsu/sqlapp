@@ -65,6 +65,11 @@ public final class TransferSchemaChangeChecks {
 	 * precision and scale, because the target would otherwise round its values.
 	 */
 	public static final String NUMERIC_PRECISION = "[SCHEMA_NUMERIC_PRECISION]";
+	/**
+	 * Source collations and character sets are not carried to another product:
+	 * the target database default decides comparisons, sorting and unique checks.
+	 */
+	public static final String COLLATION = "[SCHEMA_COLLATION]";
 
 	private TransferSchemaChangeChecks() {
 	}

@@ -142,7 +142,7 @@ class CheckConstraintTransferTest {
 		final DataSource source = sqlServer(database);
 		sql(source,
 				"CREATE TABLE dbo.items " + String.format(COLUMNS, "len",
-						", ref varchar(10) CONSTRAINT ck_ref CHECK (isnumeric(ref) = 1)"),
+						", ref varchar(10) COLLATE Japanese_CI_AS CONSTRAINT ck_ref CHECK (isnumeric(ref) = 1)"),
 				"INSERT INTO dbo.items VALUES (1, 5, 'A', 'abc', 1, 2, 'Nx', '12')");
 		final DataSource postgres = postgres();
 		final String mysqlDatabase = "ck_" + id();
@@ -153,6 +153,12 @@ class CheckConstraintTransferTest {
 			final String ddl = sql(review);
 			assertTrue(ddl.contains("(code) = (3)") && !ddl.contains("len("), ddl);
 			assertFalse(ddl.contains("ck_ref") || ddl.contains("isnumeric"), ddl);
+			// SQL Server collations are not written for another product; the column
+			// with its own collation is named.
+			assertFalse(ddl.toUpperCase(java.util.Locale.ROOT).contains("COLLATE"), ddl);
+			final var collations = warnings(review, TransferSchemaChangeChecks.COLLATION);
+			assertEquals(1, collations.size(), review.prepared().warnings().toString());
+			assertTrue(collations.getFirst().contains("items.ref (Japanese_CI_AS)"), collations.getFirst());
 			final var unresolved = warnings(review, TransferSchemaChangeChecks.CHECK_UNRESOLVED);
 			assertEquals(1, unresolved.size(), review.prepared().warnings().toString());
 			assertTrue(unresolved.getFirst().contains("isnumeric()"), unresolved.getFirst());

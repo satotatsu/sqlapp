@@ -433,9 +433,9 @@ The placement regression passed **64 cases per baseline** (128 real-engine
 passes), plus 10 Yugabyte module passes and one optional external skip.
 PostgreSQL, command and Gradle plugin checks retained 880 passes through
 up-to-date tasks; Yugabyte assembly succeeded. See the
-[placement command and evidence](../docs/compatibility.md#ysql-placement-metadata-and-create-ddl),
+[placement command and evidence](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl),
 [current support and version boundaries](../sqlapp-core-yugabyte/README.md),
-and the preceding [broader regression](../docs/compatibility.md#whole-schema-and-data-acceptance-on-ysql).
+and the preceding [broader regression](../docs/compatibility-history.md#whole-schema-and-data-acceptance-on-ysql).
 
 The matrix qualifies these single-node builds and scenarios. It does not
 establish historical PostgreSQL, arbitrary YugabyteDB releases, multi-node

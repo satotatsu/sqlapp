@@ -179,7 +179,7 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 				parameters);
 		try {
 			final Map<String, String> resultTypes = resultTypes(connection);
-			checkResultColumns(model, new ArrayList<>(resultTypes.keySet()));
+			com.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(resultTypes.keySet()), false);
 			checkLosslessConversion(connection, model, resultTypes);
 		} catch (final SQLException | RuntimeException e) {
 			dropStageAfter(connection, e);
@@ -352,27 +352,6 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 					+ column.name() + " in model " + model.name());
 		}
 		return definition;
-	}
-
-	private static void checkResultColumns(final MigrationModel model, final List<String> actual) {
-		final List<String> missing = new ArrayList<>();
-		for (final MigrationModelColumn column : model.columns()) {
-			if (actual.stream().noneMatch(label -> label.equalsIgnoreCase(column.name()))) {
-				missing.add(column.name());
-			}
-		}
-		final List<String> undeclared = actual.stream()
-				.filter(label -> model.columns().stream().noneMatch(column -> column.name().equalsIgnoreCase(label)))
-				.toList();
-		final List<String> duplicates = actual.stream()
-				.filter(label -> actual.stream().filter(other -> other.equalsIgnoreCase(label)).count() > 1).distinct()
-				.toList();
-		if (!missing.isEmpty() || !undeclared.isEmpty() || !duplicates.isEmpty()) {
-			throw new IllegalArgumentException("Query columns of model " + model.name()
-					+ " do not match the declared columns." + (missing.isEmpty() ? "" : " Missing: " + missing + ".")
-					+ (undeclared.isEmpty() ? "" : " Not declared: " + undeclared + ".")
-					+ (duplicates.isEmpty() ? "" : " Duplicated: " + duplicates + "."));
-		}
 	}
 
 	private static String existingType(final Connection connection, final MigrationModel model) throws SQLException {

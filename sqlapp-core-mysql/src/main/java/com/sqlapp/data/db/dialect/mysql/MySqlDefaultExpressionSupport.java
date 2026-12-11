@@ -315,4 +315,9 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 	public boolean supportsFullJoin() {
 		return false;
 	}
+
+	@Override
+	public boolean supportsBooleanTests() {
+		return true;
+	}
 }

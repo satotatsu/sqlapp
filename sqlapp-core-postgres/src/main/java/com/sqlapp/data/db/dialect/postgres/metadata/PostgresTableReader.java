@@ -61,7 +61,7 @@ public class PostgresTableReader extends TableReader {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		ParametersContext clone = context.clone();
 		if (!CommonUtils.isEmpty(this.relkind)) {
-			clone.put("relkind", this.relkind);
+			clone.put("relkind", relkinds());
 		}
 		final DoubleKeyMap<String, String, Table> result = CommonUtils.doubleKeyMap();
 		execute(connection, node, clone, new ResultSetNextHandler() {
@@ -106,6 +106,9 @@ public class PostgresTableReader extends TableReader {
 	protected Table createTable(ExResultSet rs) throws SQLException {
 		Table obj = createTable(getString(rs, TABLE_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
+		if (isReadForeignTables() && "FOREIGN TABLE".equals(getString(rs, "table_type"))) {
+			obj.getSpecifics().put(FOREIGN_TABLE_SPECIFIC, "true");
+		}
 		obj.setRemarks(getString(rs, "remarks"));
 		obj.setId(getString(rs, "table_id"));
 		this.setSpecifics(rs, "relhasoids", "oids", obj);
@@ -138,6 +141,25 @@ public class PostgresTableReader extends TableReader {
 			throws SQLException {
 		super.setMetadataDetail(connection, context, list);
 	}
+
+	/**
+	 * @return the kinds of relation read, with {@code f} (foreign table) when
+	 *         {@link #isReadForeignTables()}
+	 */
+	protected String[] relkinds() {
+		if (!isReadForeignTables() || java.util.Arrays.asList(relkind).contains("f")) {
+			return relkind;
+		}
+		String[] kinds = java.util.Arrays.copyOf(relkind, relkind.length + 1);
+		kinds[relkind.length] = "f";
+		return kinds;
+	}
+
+	/**
+	 * Specific key, set to {@code true} on a foreign table read with
+	 * {@link #setReadForeignTables(boolean)}.
+	 */
+	public static final String FOREIGN_TABLE_SPECIFIC = "postgres.foreignTable";
 
 	public void setRelkind(String... relkind) {
 		this.relkind = relkind;

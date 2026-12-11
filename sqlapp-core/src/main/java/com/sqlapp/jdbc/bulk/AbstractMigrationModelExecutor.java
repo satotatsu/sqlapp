@@ -91,6 +91,21 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 		return schemaName == null ? identifier(name) : identifier(schemaName) + "." + identifier(name);
 	}
 
+	/** Fixtures for engines without the shared VALUES table-constructor syntax. */
+	protected String unionFixtureRelation(final MigrationModelUnitTest.Fixture fixture) {
+		if (fixture.sql() != null) return "(" + fixture.sql().strip() + ")";
+		final List<String> rows = new java.util.ArrayList<>();
+		for (var row : fixture.rows()) {
+			final List<String> values = new java.util.ArrayList<>();
+			for (int i = 0; i < fixture.columns().size(); i++)
+				values.add(literal(row.get(i)) + " AS " + identifier(fixture.columns().get(i)));
+			rows.add("SELECT " + String.join(",", values));
+		}
+		if (rows.isEmpty()) rows.add("SELECT " + fixture.columns().stream().map(name -> "NULL AS " + identifier(name))
+				.collect(java.util.stream.Collectors.joining(",")) + " WHERE 1=0");
+		return "(" + String.join(" UNION ALL ", rows) + ")";
+	}
+
 	/** Always-quoted identifier, so case and reserved words are preserved. */
 	@Override
 	public String identifier(final String name) {

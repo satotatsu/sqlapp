@@ -175,7 +175,7 @@ final class TransferWarningTabs {
 				action = "The target cannot write this filtered-index predicate. A unique index without it would reject rows the source accepts, so it is not created; a non-unique one covers every row. Create an equivalent index or enforce the rule another way before cutover.";
 			} else if (warning.startsWith("[SCHEMA_DEPENDENT_OBJECT]")) {
 				category = "Source / Views and triggers";
-				action = "The view or trigger uses transferred tables but is not transferred. Create it on the target before applications read or write there: a view between products comes with a proposed CREATE VIEW when its query could be converted; check it, then run it after the copy.";
+				action = "The view, trigger, procedure or function uses transferred tables but is not transferred. Create it on the target before applications read, write or call it: a view between products comes with a proposed CREATE VIEW when its query could be converted, also shown in the Dependent views tab, which can save them as one script; check it, then run it after the copy. Triggers and routines are rewritten by hand.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.COMPUTED_UNRESOLVED)) {
 				category = "Target / Computed columns";
 				action = "The computed column is created as a regular column because part of its expression has no translation. Copied rows keep their values, but new and updated rows are not recomputed. Define the expression on the target before cutover, or map the function under defaultConversion.functions and review again.";
@@ -185,6 +185,9 @@ final class TransferWarningTabs {
 			} else if (warning.startsWith(TransferSchemaChangeChecks.NUMERIC_PRECISION)) {
 				category = "Target / Decimal precision";
 				action = "The source column has no declared precision, which the target requires. It is created with the shown precision and scale; check the largest and most precise source values, and change the target type before copying if they do not fit.";
+			} else if (warning.startsWith(TransferSchemaChangeChecks.COLLATION)) {
+				category = "Target / Collations";
+				action = "Source collations are not written for another product, so the target database default decides comparisons, sorting and unique checks. Compare its case and accent sensitivity with the source, and set an equivalent collation on the named columns before applications rely on it.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.CHECK_CONVERTED)) {
 				category = "Target / Converted checks";
 				action = "The CHECK condition was translated for the target. Check the reported difference, such as text collation or NULL handling, against the data and the application.";

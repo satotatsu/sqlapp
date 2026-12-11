@@ -72,10 +72,35 @@ class ViewQueryMigrationTest {
 	}
 
 	@Test
+	void setOperationsAndSubqueries() {
+		final var result = convert("CREATE VIEW dbo.v AS SELECT i.id, ISNULL(i.code, 'none') AS code FROM dbo.items i"
+				+ " WHERE i.id IN (SELECT o.id FROM dbo.others o) AND NOT EXISTS (SELECT 1 AS one FROM dbo.others o2"
+				+ " WHERE o2.id = i.qty) UNION ALL SELECT id, (SELECT MAX(code) FROM dbo.items) AS code FROM dbo.others",
+				POSTGRES);
+		assertEquals("SELECT i.id, COALESCE(i.code, 'none') AS code FROM goods i WHERE i.id IN (SELECT o.id FROM others o)"
+				+ " AND NOT EXISTS (SELECT 1 AS one FROM others o2 WHERE o2.id = i.qty) UNION ALL SELECT id,"
+				+ " (SELECT MAX(code) FROM goods items) AS code FROM others", result.targetQuery(), result.toString());
+		// MySQL writes NOT EXISTS as exists(...) IS FALSE; SQL Server has no IS FALSE.
+		final var mysql = ViewQueryMigration.convert(
+				"select `i`.`id` AS `id` from `db`.`items` `i` where (exists(select 1 from `db`.`others` `o`"
+						+ " where (`o`.`id` = `i`.`id`)) is false)",
+				tables(), MYSQL, SQL_SERVER, Map.of(), List.of());
+		assertEquals("SELECT i.id AS id FROM items i WHERE NOT (EXISTS (SELECT 1 FROM others o WHERE o.id = i.id))",
+				mysql.targetQuery(), mysql.toString());
+		assertTrue(mysql.differences().isEmpty(), mysql.toString());
+		// Oracle MINUS is EXCEPT elsewhere.
+		final Dialect oracle = DialectResolver.getInstance().getDialect("Oracle", 23, 0, 0);
+		assertEquals("SELECT id FROM others EXCEPT SELECT id FROM goods items", ViewQueryMigration
+				.convert("SELECT id FROM others MINUS SELECT id FROM items", tables(), oracle, POSTGRES,
+						Map.of("items", "goods"), List.of())
+				.targetQuery());
+	}
+
+	@Test
 	void unconvertedQueries() {
 		for (final var entry : Map.of( //
-				"SELECT id FROM items UNION SELECT id FROM others", "UNION", //
-				"SELECT id FROM items WHERE id IN (SELECT id FROM others)", "subquery", //
+				"SELECT x.id FROM (SELECT id FROM items) x", "subquery in FROM", //
+				"SELECT id FROM items UNION SELECT id FROM others ORDER BY id", "ORDER", //
 				"SELECT TOP 10 id FROM items", "TOP", //
 				"SELECT id FROM items ORDER BY id", "ORDER", //
 				"SELECT qty + 1 FROM items", "unnamed expression", //

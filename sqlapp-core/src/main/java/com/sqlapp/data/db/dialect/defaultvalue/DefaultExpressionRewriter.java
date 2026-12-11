@@ -391,7 +391,59 @@ final class DefaultExpressionRewriter {
 			position++;
 			return condition("NOT " + bool(negation()).sql());
 		}
+		// A query's EXISTS (subquery); the subquery is converted on its own.
+		if (qualified != null && peek(0) != null && peek(0).isKeyword("EXISTS") && peek(1) != null
+				&& peek(1).isSymbol("(") && peek(2) != null && isSubquery(peek(2)) && peek(3) != null
+				&& peek(3).isSymbol(")")) {
+			final String name = peek(2).text();
+			position += 4;
+			final Node exists = condition("EXISTS (" + name + ")");
+			// MySQL writes NOT EXISTS in views as exists(...) IS FALSE.
+			if (peek(0) != null && peek(0).isKeyword("IS")) {
+				final int at = position;
+				position++;
+				final boolean not = peek(0) != null && peek(0).isKeyword("NOT");
+				if (not) {
+					position++;
+				}
+				final Node tested = booleanTest(exists, not);
+				if (tested != null) {
+					return tested;
+				}
+				position = at;
+			}
+			return exists;
+		}
 		return predicate();
+	}
+
+	/**
+	 * {@code cond IS [NOT] TRUE/FALSE} at the current position, after IS [NOT];
+	 * {@code null} when TRUE or FALSE does not follow.
+	 */
+	private Node booleanTest(final Node left, final boolean not) {
+		if (peek(0) == null || !(peek(0).isKeyword("TRUE") || peek(0).isKeyword("FALSE"))
+				|| left.kind() != Kind.BOOLEAN) {
+			return null;
+		}
+		final boolean value = peek(0).isKeyword("TRUE");
+		position++;
+		final String test = (not ? "IS NOT " : "IS ") + (value ? "TRUE" : "FALSE");
+		if (target.supportsBooleanTests()) {
+			return condition("(" + left.sql() + ") " + test);
+		}
+		if (!left.sql().startsWith("EXISTS (")) {
+			// EXISTS is never NULL, so it is exact there.
+			notes.add(test + " is written as " + (value == !not ? "the condition" : "NOT")
+					+ "; they differ only when the condition is NULL (unknown), which WHERE treats as false");
+		}
+		return value == !not ? condition("(" + left.sql() + ")") : condition("NOT (" + left.sql() + ")");
+	}
+
+	/** A placeholder for a subquery of a view query. */
+	private boolean isSubquery(final Token token) {
+		return qualified != null && token.type() == Type.IDENTIFIER
+				&& token.text().matches("sqlapp_subquery_\\d+__");
 	}
 
 	private Node bool(final Node node) {
@@ -449,6 +501,10 @@ final class DefaultExpressionRewriter {
 			if (peek(0) != null && peek(0).isKeyword("NOT")) {
 				position++;
 				not = true;
+			}
+			final Node tested = booleanTest(left, not);
+			if (tested != null) {
+				return tested;
 			}
 			if (peek(0) == null || !peek(0).isKeyword("NULL")) {
 				throw unsupportedHere();
@@ -946,6 +1002,11 @@ final class DefaultExpressionRewriter {
 			if (token.isKeyword("NULL")) {
 				position++;
 				return new Node("NULL", Kind.UNKNOWN, false, true);
+			}
+			if (isSubquery(token) && (next == null || !next.isSymbol("."))) {
+				// (SELECT ...): a value or an IN list, converted on its own.
+				position++;
+				return new Node(token.text(), Kind.UNKNOWN, false, true);
 			}
 			final Token third = peek(2);
 			// schema.table.column (MySQL writes views so): the schema is dropped.

@@ -26,6 +26,7 @@ import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.db.dialect.sqlserver.SqlServer2022;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 
 /** Verifies the SQL Server 2022 metadata path and Ledger catalog columns. */
@@ -136,5 +137,74 @@ class SqlServer2022MetadataReaderTest {
 				assertEquals(2, rows.getInt(1), create);
 			}
 		}
+	}
+
+	/**
+	 * Widening a collated NOT NULL column and relaxing another column of a
+	 * system-versioned table, read from the database: the generated ALTER runs,
+	 * keeps the collation and nullability, and SQL Server applies it to the
+	 * history table while versioning stays on.
+	 */
+	@Test
+	void temporalColumnChangeKeepsCollationAndNullability() throws Exception {
+		try (Connection connection = DriverManager.getConnection(
+				SQL_SERVER.getJdbcUrl() + ";databaseName=" + DATABASE_NAME, SQL_SERVER.getUsername(),
+				SQL_SERVER.getPassword()); Statement statement = connection.createStatement()) {
+			statement.execute("""
+					CREATE TABLE dbo.tmp_items (
+						id int NOT NULL PRIMARY KEY,
+						name varchar(20) COLLATE Japanese_CI_AS NOT NULL,
+						note nvarchar(10) NOT NULL,
+						valid_from datetime2 GENERATED ALWAYS AS ROW START NOT NULL,
+						valid_to datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+						PERIOD FOR SYSTEM_TIME (valid_from, valid_to)
+					) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.tmp_items_history))
+					""");
+			statement.execute("INSERT INTO dbo.tmp_items (id, name, note) VALUES (1, 'a', N'x')");
+			statement.execute("UPDATE dbo.tmp_items SET name = 'b' WHERE id = 1");
+			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			final Table original = readTable(dialect, connection, "tmp_items");
+			assertEquals("Japanese_CI_AS", original.getColumns().get("name").getCollation());
+			final Table target = original.clone();
+			target.getColumns().get("name").setLength(40);
+			target.getColumns().get("note").setNotNull(false);
+			final com.sqlapp.data.db.sql.SqlFactory<Table> factory = dialect.createSqlFactoryRegistry()
+					.getSqlFactory(target, com.sqlapp.data.db.sql.SqlType.ALTER);
+			final var operations = factory.createDiffSql(original.diff(target));
+			final var sql = new StringBuilder();
+			for (final var operation : operations) {
+				sql.append(operation.getSqlText()).append('\n');
+				statement.execute(operation.getSqlText());
+			}
+			assertEquals(2, operations.size(), sql.toString());
+			final Table altered = readTable(dialect, connection, "tmp_items");
+			final Table history = readTable(dialect, connection, "tmp_items_history");
+			for (final Table table : java.util.List.of(altered, history)) {
+				final Column name = table.getColumns().get("name");
+				assertEquals(40, name.getLength().intValue(), table.getName() + "\n" + sql);
+				assertEquals("Japanese_CI_AS", name.getCollation(), table.getName() + "\n" + sql);
+				assertTrue(name.isNotNull(), table.getName() + "\n" + sql);
+				assertTrue(!table.getColumns().get("note").isNotNull(), table.getName() + "\n" + sql);
+			}
+			try (var rows = statement.executeQuery("SELECT temporal_type_desc FROM sys.tables WHERE name = 'tmp_items'")) {
+				rows.next();
+				assertEquals("SYSTEM_VERSIONED_TEMPORAL_TABLE", rows.getString(1), sql.toString());
+			}
+			statement.execute("INSERT INTO dbo.tmp_items (id, name, note) VALUES (2, REPLICATE('z', 40), NULL)");
+			try (var rows = statement.executeQuery("SELECT COUNT(*) FROM dbo.tmp_items_history")) {
+				rows.next();
+				assertEquals(1, rows.getInt(1), sql.toString());
+			}
+			// Reading again finds nothing left to change.
+			final var again = altered.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler());
+			assertTrue(!again.getState().isChanged(), again.toString());
+		}
+	}
+
+	private static Table readTable(final Dialect dialect, final Connection connection, final String name) {
+		final var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
+		reader.setSchemaName("dbo");
+		reader.setObjectName(name);
+		return reader.getAllFull(connection).getFirst();
 	}
 }

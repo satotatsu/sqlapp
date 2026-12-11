@@ -50,6 +50,12 @@ public class Hsql extends Dialect {
 		super(nextVersionDialectSupplier);
 	}
 
+	/** MySQL's fixed PK name is a reserved HSQL keyword when transferred. */
+	@Override
+	public boolean needQuote(final String target) {
+		return "PRIMARY".equalsIgnoreCase(target) || super.needQuote(target);
+	}
+
 	/**
 	 * データ型の登録
 	 */

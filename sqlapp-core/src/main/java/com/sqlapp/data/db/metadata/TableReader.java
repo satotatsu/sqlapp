@@ -49,6 +49,26 @@ import com.sqlapp.util.TripleKeyMap;
  */
 public abstract class TableReader extends AbstractSchemaObjectReader<Table> {
 
+	private boolean readForeignTables;
+
+	/**
+	 * @return {@code true} when foreign tables are read too, where the database
+	 *         has them and the reader supports it
+	 */
+	public boolean isReadForeignTables() {
+		return readForeignTables;
+	}
+
+	/**
+	 * Reads foreign tables as well as tables. Partition maintenance needs it: a
+	 * partition can be a foreign table, and a missed partition would be planned
+	 * again. Off by default; a reader that cannot read foreign tables ignores it.
+	 */
+	public void setReadForeignTables(boolean readForeignTables) {
+		this.readForeignTables = readForeignTables;
+	}
+
+
 	protected TableReader(Dialect dialect) {
 		super(dialect);
 	}

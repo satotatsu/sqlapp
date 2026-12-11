@@ -1,0 +1,39 @@
+# Excluded from ripgrep-based searches (Claude Code, Codex and rg).
+# Git does not read this file; it only keeps searches from returning noise.
+# See docs/development/ai-guide.md#files-that-are-not-current-guidance.
+
+# Redirect stubs kept so that old GitHub links keep working. The current guides
+# are linked from each stub.
+/docs/architecture.md
+/site/translations/ja/docs/architecture.md
+/docs/build-and-test.md
+/site/translations/ja/docs/build-and-test.md
+/docs/bulk-insert.md
+/site/translations/ja/docs/bulk-insert.md
+/docs/command-api-getting-started.md
+/site/translations/ja/docs/command-api-getting-started.md
+/docs/converters.md
+/site/translations/ja/docs/converters.md
+/docs/dialect-enhancement-continuation.md
+/site/translations/ja/docs/dialect-enhancement-continuation.md
+/docs/html-documentation.md
+/site/translations/ja/docs/html-documentation.md
+/docs/java-api-getting-started.md
+/site/translations/ja/docs/java-api-getting-started.md
+/docs/jdbc-tree-data-cobol-migration-example.md
+/site/translations/ja/docs/jdbc-tree-data-cobol-migration-example.md
+/docs/jdbc-tree-data-real-db-verification.md
+/site/translations/ja/docs/jdbc-tree-data-real-db-verification.md
+/docs/jdbc-tree-data-session.md
+/site/translations/ja/docs/jdbc-tree-data-session.md
+/docs/maven-getting-started.md
+/site/translations/ja/docs/maven-getting-started.md
+/docs/roadmap.md
+/site/translations/ja/docs/roadmap.md
+/docs/schema-model.md
+/site/translations/ja/docs/schema-model.md
+/docs/schema-viewpoints.md
+/site/translations/ja/docs/schema-viewpoints.md
+
+# Temporary logs in the repository root.
+/.tmp-*.log

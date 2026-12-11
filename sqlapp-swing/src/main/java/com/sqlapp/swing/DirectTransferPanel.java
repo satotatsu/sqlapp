@@ -75,6 +75,12 @@ final class DirectTransferPanel extends JPanel {
 	final GeneratedSqlDraftActions schemaDraft = new GeneratedSqlDraftActions(schemaSql, this::isBusy, this::setBusy,
 			status::setText,
 			failure -> statusPanel.setDetails("SQL draft save failed.\n" + EditorStatusPanel.failureDetails(failure)));
+	final ReadOnlyCodePanel viewSql = new ReadOnlyCodePanel(
+			CodeEditors.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_SQL, false));
+	final GeneratedSqlDraftActions viewDraft = new GeneratedSqlDraftActions(viewSql, this::isBusy, this::setBusy,
+			status::setText,
+			failure -> statusPanel.setDetails("SQL draft save failed.\n" + EditorStatusPanel.failureDetails(failure)))
+			.named("dependent-views.sql", "Dependent views SQL");
 	final ReadOnlyCodePanel gradle = new ReadOnlyCodePanel(
 			CodeEditors.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_GROOVY, false));
 	private final JPanel form = new JPanel(new BorderLayout(4, 4));
@@ -284,6 +290,7 @@ final class DirectTransferPanel extends JPanel {
 		revision++;
 		clearRecovery();
 		schemaDraft.clear();
+		clearViews();
 		warningTabs.clear(results);
 		tableTabs.clear(results);
 		defaultTabs.clear(results);
@@ -326,6 +333,7 @@ final class DirectTransferPanel extends JPanel {
 
 	private void refresh() {
 		schemaDraft.refresh();
+		viewDraft.refresh();
 		create.setEnabled(!busy);
 		jobSettings.setEnabled(!busy);
 		review.setEnabled(!busy);
@@ -500,6 +508,7 @@ final class DirectTransferPanel extends JPanel {
 		if (!testing) {
 			clearRecovery();
 			schemaDraft.clear();
+			clearViews();
 			warningTabs.clear(results);
 			tableTabs.clear(results);
 			defaultTabs.clear(results);
@@ -586,6 +595,7 @@ final class DirectTransferPanel extends JPanel {
 						return;
 					}
 					schemaDraft.clear();
+					clearViews();
 					warningTabs.clear(results);
 					tableTabs.clear(results);
 					defaultTabs.clear(results);
@@ -666,6 +676,42 @@ final class DirectTransferPanel extends JPanel {
 		results.setSelectedComponent(comparisonTab);
 	}
 
+	private void clearViews() {
+		viewDraft.clear();
+		results.remove(viewSql);
+		viewSql.showText("");
+	}
+
+	/**
+	 * Shows the proposed views of the prepared job, so they can be checked and
+	 * saved for running after the copy.
+	 */
+	private void showViews(Object value) {
+		clearViews();
+		final com.sqlapp.data.db.command.migration.transfer.TransferJobPreparationService.Prepared prepared;
+		if (value instanceof DirectTransferDesktopService.Reviewed reviewed)
+			prepared = reviewed.review().prepared();
+		else if (value instanceof DirectTransferDesktopService.Executed executed)
+			prepared = executed.outcome().prepared();
+		else
+			return;
+		final Path file = prepared == null ? null : prepared.dependentViewScript();
+		if (file == null)
+			return;
+		final String text;
+		try {
+			text = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException | RuntimeException error) {
+			statusPanel.setDetails("The proposed views could not be read: " + file + "\n"
+					+ EditorStatusPanel.failureDetails(error));
+			return;
+		}
+		viewSql.showText("-- Proposed views for the target (" + file + ").\n"
+				+ "-- The transfer does not run this script. Check it, then run it after the copy.\n" + text);
+		viewDraft.show(viewSql.editor.getText(), List.of());
+		results.addTab("Dependent views", viewSql);
+	}
+
 	private void show(Object value, Path definitionFile) {
 		schemaDraft.clear();
 		result.showJson(value);
@@ -694,6 +740,7 @@ final class DirectTransferPanel extends JPanel {
 			schemaDraft.show(sql.draft(), sql.protectedInputs());
 			results.addTab("Schema SQL", schemaSql);
 		}
+		showViews(value);
 		summary.setText(text);
 		summary.setCaretPosition(0);
 		results.setSelectedIndex(0);
@@ -701,6 +748,7 @@ final class DirectTransferPanel extends JPanel {
 
 	void setSqlEditor(java.util.function.Predicate<Path> receiver) {
 		schemaDraft.setEditor(receiver);
+		viewDraft.setEditor(receiver);
 	}
 
 	void setSourceFiles(List<Path> files) {

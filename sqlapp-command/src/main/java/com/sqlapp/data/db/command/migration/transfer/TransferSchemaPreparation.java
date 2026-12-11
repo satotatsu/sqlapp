@@ -574,6 +574,8 @@ public final class TransferSchemaPreparation {
 				}
 			}
 		}
+		TransferCheckConversions.collations(TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion),
+				dialect, remapped, policy, warnings);
 		// After apply: a computed column without a translation is a regular column.
 		TransferCheckConversions.unboundedDecimals(dialect, remapped, policy, warnings);
 		final var plannedSequences = sequences.planned();

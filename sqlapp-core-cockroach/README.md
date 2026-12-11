@@ -238,7 +238,7 @@ topology mapping and arbitrary zone configurations, ACL/owner replay, procedures
 domains, all-database enumeration, sequence high-water
 snapshots and general transactional DDL guarantees.
 These remain separate work; PostgreSQL compatibility alone does not establish
-support for them. See the [compatibility evidence and backlog](../docs/compatibility.md#cockroachdb-dedicated-dialect).
+support for them. See the [compatibility evidence and backlog](../docs/compatibility-history.md#cockroachdb-dedicated-dialect).
 
 For table renames, generate `originalTable.diff(targetTable)` explicitly. A
 Schema diff matches names; a delete/add pair retaining the same table ID is
@@ -248,7 +248,7 @@ operations explicitly: a Schema diff cannot infer rename intent.
 Metadata reads use one query per table/view/sequence definition set and one
 joined ENUM query; index definitions reuse the ordinary index query.
 Query-count regression tests cover growing object sets. See the
-[metadata audit fixes](../docs/compatibility.md#postgresql-family-metadata-audit-fixes-2026-10-11).
+[metadata audit fixes](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11).
 
 ## Materialized views
 

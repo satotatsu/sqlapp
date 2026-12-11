@@ -292,12 +292,26 @@ class ComputedColumnTransferTest {
 				"CREATE VIEW dbo.item_codes AS SELECT ISNULL(i.code, 'none') AS code, size = CASE WHEN MAX(i.qty) > 10"
 						+ " THEN 'big' ELSE 'small' END FROM dbo.items AS i GROUP BY ISNULL(i.code, 'none')",
 				"CREATE VIEW dbo.item_pairs AS SELECT a.id, o.id AS other FROM dbo.items a JOIN dbo.others o ON o.id = a.id",
+				"CREATE VIEW dbo.item_kinds AS SELECT id, 'big' AS kind FROM dbo.items WHERE qty > 10 UNION ALL"
+						+ " SELECT id, 'small' FROM dbo.items WHERE qty <= 10",
+				"CREATE VIEW dbo.common_items AS SELECT i.id FROM dbo.items i WHERE i.qty > (SELECT AVG(qty) FROM dbo.items)"
+						+ " AND EXISTS (SELECT 1 FROM dbo.items j WHERE j.code = i.code AND j.id <> i.id)",
 				"CREATE TRIGGER dbo.items_audit ON dbo.items AFTER INSERT AS INSERT INTO dbo.audit SELECT id FROM inserted",
+				"CREATE PROCEDURE dbo.restock @id int AS BEGIN UPDATE dbo.items SET qty = qty + 10 WHERE id = @id;"
+						+ " INSERT INTO dbo.audit VALUES (@id); END",
+				"CREATE FUNCTION dbo.item_count() RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM dbo.items) END",
+				"CREATE PROCEDURE dbo.unrelated AS SELECT 1",
 				"INSERT INTO dbo.items(id, qty, code) VALUES (1, 12, 'a'), (2, 3, NULL), (3, 20, 'a')");
 		final DataSource postgres = postgres();
 		final var review = run(source, "dbo", postgres, "public");
 		final var named = warnings(review, "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(6, named.size(), named.toString());
+		assertEquals(10, named.size(), named.toString());
+		// Procedures and functions that use the tables are named with what they write.
+		final String routines = String.join("\n", named);
+		assertTrue(routines.contains("Procedure restock uses transferred table items and is not transferred")
+				&& routines.contains("writes items, audit (not transferred: audit)"), routines);
+		assertTrue(routines.contains("Function item_count uses transferred table items"), routines);
+		assertTrue(!routines.contains("unrelated"), routines);
 		final String all = String.join("\n", named);
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("View big_item_count reads transferred table items"), all);
@@ -321,6 +335,10 @@ class ComputedColumnTransferTest {
 			assertEquals("2|32", one(statement, "SELECT n || '|' || total FROM big_item_count"));
 			assertEquals("a:big,none:small",
 					one(statement, "SELECT string_agg(code || ':' || size, ',' ORDER BY code) FROM item_codes"));
+			// UNION ALL, a scalar subquery and a correlated EXISTS.
+			assertEquals("1:big,2:small,3:big",
+					one(statement, "SELECT string_agg(id || ':' || kind, ',' ORDER BY id) FROM item_kinds"));
+			assertEquals("1,3", one(statement, "SELECT string_agg(id::text, ',' ORDER BY id) FROM common_items"));
 		}
 	}
 
@@ -349,33 +367,46 @@ class ComputedColumnTransferTest {
 				"CREATE VIEW big_items AS SELECT id, COALESCE(code, 'none') AS code FROM items WHERE qty > 10",
 				"CREATE VIEW item_sizes AS SELECT CASE WHEN i.qty > 10 THEN 'big' ELSE 'small' END AS size,"
 						+ " COUNT(*) AS n FROM items i GROUP BY CASE WHEN i.qty > 10 THEN 'big' ELSE 'small' END",
+				"CREATE VIEW item_kinds AS SELECT id, 'big'::text AS kind FROM items WHERE qty > 10 UNION ALL"
+						+ " SELECT id, 'small' FROM items WHERE qty <= 10",
+				"CREATE VIEW above_average AS SELECT i.id FROM items i WHERE i.qty > (SELECT avg(qty) FROM items)"
+						+ " AND NOT EXISTS (SELECT 1 FROM items j WHERE j.code = i.code AND j.id <> i.id)",
 				"CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+				"CREATE FUNCTION restock_all() RETURNS void LANGUAGE plpgsql AS $$ BEGIN UPDATE items SET qty = qty + 1; END $$",
 				"CREATE TRIGGER items_touch BEFORE INSERT ON items FOR EACH ROW EXECUTE FUNCTION touch()",
 				"INSERT INTO items(id, qty, code) VALUES (1, 12, NULL), (2, 3, 'b'), (3, 20, 'c')");
 		final String database = "cc_" + id();
 		final DataSource mysql = mysql(database);
 		final var fromPostgres = warnings(run(source, "public", mysql, database), "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(4, fromPostgres.size(), fromPostgres.toString());
+		assertEquals(7, fromPostgres.size(), fromPostgres.toString());
 		final String all = String.join("\n", fromPostgres);
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("Trigger items_touch on table items"), all);
 		assertTrue(all.contains("It fires BEFORE INSERT; for each row; its body is in function touch()."), all);
-		assertEquals(2, all.split("CREATE VIEW ").length - 1, all);
+		assertTrue(all.contains("Function restock_all uses transferred table items") && all.contains("is written in plpgsql"),
+				all);
+		assertEquals(4, all.split("CREATE VIEW ").length - 1, all);
 		createProposedViews(fromPostgres, mysql);
 		try (var connection = mysql.getConnection(); var statement = connection.createStatement()) {
 			assertEquals("none,c", one(statement, "SELECT GROUP_CONCAT(code ORDER BY id) FROM big_items"));
 			assertEquals("big:2,small:1",
 					one(statement, "SELECT GROUP_CONCAT(CONCAT(size, ':', n) ORDER BY size) FROM item_sizes"));
+			assertEquals("1:big,2:small,3:big",
+					one(statement, "SELECT GROUP_CONCAT(CONCAT(id, ':', kind) ORDER BY id) FROM item_kinds"));
+			assertEquals("1,3", one(statement, "SELECT GROUP_CONCAT(id ORDER BY id) FROM above_average"));
 		}
 		sql(mysql, "CREATE TRIGGER items_touch BEFORE INSERT ON items FOR EACH ROW SET NEW.qty = NEW.qty");
 		final DataSource postgresTarget = postgres();
 		final var fromMysql = warnings(run(mysql, database, postgresTarget, "public"), "[SCHEMA_DEPENDENT_OBJECT]");
-		assertEquals(4, fromMysql.size(), fromMysql.toString());
-		assertEquals(2, String.join("\n", fromMysql).split("CREATE VIEW ").length - 1, fromMysql.toString());
+		assertEquals(6, fromMysql.size(), fromMysql.toString());
+		assertEquals(4, String.join("\n", fromMysql).split("CREATE VIEW ").length - 1, fromMysql.toString());
 		createProposedViews(fromMysql, postgresTarget);
 		try (var connection = postgresTarget.getConnection(); var statement = connection.createStatement()) {
 			assertEquals("none,c", one(statement, "SELECT string_agg(code, ',' ORDER BY code DESC) FROM big_items"));
 			assertEquals("2", one(statement, "SELECT n FROM item_sizes WHERE size = 'big'"));
+			assertEquals("1:big,2:small,3:big",
+					one(statement, "SELECT string_agg(id || ':' || kind, ',' ORDER BY id) FROM item_kinds"));
+			assertEquals("1,3", one(statement, "SELECT string_agg(id::text, ',' ORDER BY id) FROM above_average"));
 		}
 	}
 }

@@ -71,7 +71,8 @@ public final class ViewQueryMigration {
 	}
 
 	private static final Set<String> CLAUSES = Set.of("select", "from", "where", "group", "having");
-	private static final Set<String> REJECTED = Set.of("union", "intersect", "except", "minus", "order", "limit",
+	private static final Set<String> SET_OPERATIONS = Set.of("union", "intersect", "except", "minus");
+	private static final Set<String> REJECTED = Set.of("order", "limit",
 			"offset", "fetch", "top", "into", "with", "over", "connect", "start", "pivot", "unpivot", "window",
 			"qualify", "lateral", "apply", "for");
 
@@ -171,6 +172,22 @@ public final class ViewQueryMigration {
 			this.quote = targetDialect::quote;
 		}
 
+		/**
+		 * Whether expressions need names: the view's columns. A subquery's or a later
+		 * set-operation branch's columns are not named by them.
+		 */
+		private boolean named = true;
+
+		/** A child converter for a branch or subquery, sharing the settings. */
+		private Converter child(final List<Token> part, final Map<String, Map<String, Column>> outer,
+				final boolean named) {
+			final var child = new Converter(sql, part, source, target, List.copyOf(tablesByName.values()),
+					targetDialect, renames, mappings);
+			child.scope.putAll(outer);
+			child.named = named;
+			return child;
+		}
+
 		String convert() {
 			int depth = 0;
 			for (final Token token : tokens) {
@@ -183,10 +200,18 @@ public final class ViewQueryMigration {
 						&& !(token.isKeyword("FOR") && depth > 0)) {
 					throw new Unsupported(token.text().toUpperCase(Locale.ROOT) + " in a view query");
 				}
-				if (token.isKeyword("SELECT") && token != tokens.getFirst()) {
-					throw new Unsupported("a subquery in a view query");
-				}
 			}
+			final String combined = setOperations();
+			if (combined != null) {
+				return combined;
+			}
+			if (tokens.getFirst().isSymbol("(") && DefaultExpressionTokens.closingIndex(tokens, 0) == tokens.size() - 1) {
+				return "(" + child(tokens.subList(1, tokens.size() - 1), Map.of(), named).convert() + ")";
+			}
+			if (!tokens.getFirst().isKeyword("SELECT")) {
+				throw new Unsupported(tokens.getFirst().text() + " where a SELECT is expected");
+			}
+			findSubqueries();
 			final Map<String, int[]> clauses = clauses();
 			final int[] from = clauses.get("from");
 			if (from == null) {
@@ -227,6 +252,74 @@ public final class ViewQueryMigration {
 				result.append(" HAVING ").append(part(having[0], having[1], true));
 			}
 			return result.toString();
+		}
+
+		/**
+		 * {@code UNION [ALL]}, {@code INTERSECT}, {@code EXCEPT} and Oracle
+		 * {@code MINUS} between SELECTs at the top level, each converted on its own.
+		 *
+		 * @return {@code null} without a set operation
+		 */
+		private String setOperations() {
+			final var branches = new ArrayList<int[]>();
+			final var operators = new ArrayList<String>();
+			int depth = 0;
+			int from = 0;
+			for (int i = 0; i < tokens.size(); i++) {
+				final Token token = tokens.get(i);
+				if (token.isSymbol("(")) {
+					depth++;
+				} else if (token.isSymbol(")")) {
+					depth--;
+				} else if (depth == 0 && token.type() == Type.IDENTIFIER && SET_OPERATIONS.contains(token.lower())) {
+					branches.add(new int[] { from, i });
+					String operator = "minus".equals(token.lower()) ? "EXCEPT" : token.text().toUpperCase(Locale.ROOT);
+					if (i + 1 < tokens.size() && (tokens.get(i + 1).isKeyword("ALL") || tokens.get(i + 1).isKeyword("DISTINCT"))) {
+						operator += " " + tokens.get(i + 1).text().toUpperCase(Locale.ROOT);
+						i++;
+					}
+					operators.add(operator);
+					from = i + 1;
+				}
+			}
+			if (operators.isEmpty()) {
+				return null;
+			}
+			branches.add(new int[] { from, tokens.size() });
+			final var result = new StringBuilder();
+			for (int i = 0; i < branches.size(); i++) {
+				final int[] branch = branches.get(i);
+				if (branch[0] >= branch[1]) {
+					throw new Unsupported("an empty branch of " + operators.get(Math.max(0, i - 1)));
+				}
+				if (i > 0) {
+					result.append(' ').append(operators.get(i - 1)).append(' ');
+				}
+				final var converter = child(tokens.subList(branch[0], branch[1]), Map.of(), named && i == 0);
+				result.append(converter.convert());
+				differences.addAll(converter.differences);
+			}
+			return result.toString();
+		}
+
+		/** Subqueries {@code (SELECT ...)} below the top level, by token range. */
+		private final List<int[]> subqueries = new ArrayList<>();
+
+		private void findSubqueries() {
+			for (int i = 1; i + 1 < tokens.size(); i++) {
+				if (tokens.get(i).isSymbol("(") && tokens.get(i + 1).isKeyword("SELECT")) {
+					final int close = DefaultExpressionTokens.closingIndex(tokens, i);
+					if (close < 0) {
+						throw new Unsupported("unbalanced parentheses around a subquery");
+					}
+					subqueries.add(new int[] { i + 1, close });
+					i = close;
+				}
+			}
+		}
+
+		private static String placeholder(final int index) {
+			return "sqlapp_subquery_" + index + "__";
 		}
 
 		/** Token ranges after each top-level clause keyword. */
@@ -285,15 +378,46 @@ public final class ViewQueryMigration {
 			return sql.substring(tokens.get(start).start(), tokens.get(end - 1).end());
 		}
 
+		/** The text, with each subquery inside replaced by its placeholder name. */
+		private String textWithPlaceholders(final int start, final int end) {
+			final var result = new StringBuilder();
+			int at = tokens.get(start).start();
+			final int stop = tokens.get(end - 1).end();
+			for (int index = 0; index < subqueries.size(); index++) {
+				final int[] subquery = subqueries.get(index);
+				if (subquery[0] < start || subquery[1] > end) {
+					continue;
+				}
+				result.append(sql, at, tokens.get(subquery[0]).start()).append(placeholder(index));
+				at = tokens.get(subquery[1] - 1).end();
+			}
+			return result.append(sql, at, stop).toString();
+		}
+
 		private String part(final int start, final int end, final boolean condition) {
-			final String written = text(start, end).replaceAll("\\s+", " ");
+			final String written = textWithPlaceholders(start, end).replaceAll("\\s+", " ");
 			final var rewrite = DefaultExpressionRewriter.rewriteQueryPart(written, source, target, scope, quote,
 					mappings, condition, CheckConditionMigration.typeWriter(targetDialect));
 			if (rewrite.sql() == null) {
-				throw new Unsupported(rewrite.unsupported() + " in " + written);
+				throw new Unsupported(rewrite.unsupported() + " in " + text(start, end).replaceAll("\\s+", " "));
 			}
 			differences.addAll(rewrite.notes());
-			return rewrite.sql();
+			String result = rewrite.sql();
+			for (int index = 0; index < subqueries.size(); index++) {
+				final String name = placeholder(index);
+				if (result.contains(name)) {
+					// Correlated subqueries see the names of this query.
+					final int[] subquery = subqueries.get(index);
+					final var converter = child(tokens.subList(subquery[0], subquery[1]), scope, false);
+					final String converted = converter.convert();
+					differences.addAll(converter.differences);
+					// A scalar subquery may have lost its parentheses as a lone operand.
+					result = result.replaceAll("(?<!\\(\\s{0,2})" + name + "(?!\\s{0,2}\\))",
+							java.util.regex.Matcher.quoteReplacement("(" + name + ")"));
+					result = result.replace(name, converted);
+				}
+			}
+			return result;
 		}
 
 		private static boolean name(final Token token) {
@@ -325,7 +449,7 @@ public final class ViewQueryMigration {
 			}
 			final boolean column = end - start == 1 && name(first) || end - start == 3 && name(first)
 					&& tokens.get(start + 1).isSymbol(".") && name(tokens.get(start + 2));
-			if (!column) {
+			if (!column && named) {
 				throw new Unsupported("an unnamed expression " + text(start, end)
 						+ " (products name such view columns differently)");
 			}
@@ -410,6 +534,9 @@ public final class ViewQueryMigration {
 		private void reference(final int end, final List<Object> pieces) {
 			if (position >= end) {
 				throw new Unsupported("a missing table in FROM");
+			}
+			if (tokens.get(position).isSymbol("(") && position + 1 < end && tokens.get(position + 1).isKeyword("SELECT")) {
+				throw new Unsupported("a subquery in FROM");
 			}
 			if (tokens.get(position).isSymbol("(")) {
 				final int close = DefaultExpressionTokens.closingIndex(tokens, position);
