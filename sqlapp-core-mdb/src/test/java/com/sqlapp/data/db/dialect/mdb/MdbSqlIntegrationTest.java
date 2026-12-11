@@ -117,6 +117,27 @@ class MdbSqlIntegrationTest {
 	}
 
 	/**
+	 * The MDB dialect has no dummy table, so generic SQL selects without FROM.
+	 * UCanAccess accepts this since 5.4.0, as Access does.
+	 */
+	@Test
+	void selectWithoutFromUsesTheMissingDummyTable() throws Exception {
+		final Dialect dialect = DialectHolder.defaultDialect;
+		assertNull(dialect.getSelectDummyTableName());
+		final var builder = dialect.createSqlBuilder();
+		builder.select().space()._add(dialect.getCurrentTimestampFunction()).space()._add(", 1 & 2 + 3").fromSysDummy();
+		try (Connection connection = DriverManager.getConnection("jdbc:ucanaccess://"
+				+ tempDirectory.resolve("dummy.accdb").toAbsolutePath() + ";newDatabaseVersion=V2010");
+				Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery(builder.toString())) {
+			assertTrue(rs.next());
+			assertNotNull(rs.getTimestamp(1));
+			assertEquals("15", rs.getString(2));
+			assertFalse(rs.next());
+		}
+	}
+
+	/**
 	 * A CURRENCY column created through UCanAccess DDL keeps the full Access
 	 * Currency range (DECIMAL(19,4)) in both the SQL mirror and the file. Fixed in
 	 * UCanAccess 5.3.0.
