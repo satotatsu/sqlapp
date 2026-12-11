@@ -6,7 +6,7 @@
 
 `com.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
 一般的な流れは、一度読み取ったDBメタデータをSchema XMLに保存し、そのファイルからHTMLやSQLを生成する方法です。
-以下はGroovy DSLとJava 21を使用した例です。
+以下はGroovy DSLとJava 25を使用した例です。
 
 ## 1. プラグインとDBランタイムを設定する {#1-apply-the-plugin-and-supply-the-database-runtime}
 

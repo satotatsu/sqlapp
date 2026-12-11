@@ -4,7 +4,7 @@
 
 Maven アプリケーションは、sqlapp を Java ライブラリとして使用します。 `com.sqlapp.db` プラグインは Gradle プラグインであり、Maven 目標を登録しません。 Maven ビルドでは、アプリケーション コードまたはプロジェクト固有の Java エントリ ポイントから、Schema、SQL、またはコマンド API を呼び出します。
 
-sqlapp には Java 21 が必要です。例ではバージョン `0.80.0` を使用します。成果物 リポジトリで利用可能なバージョンを使用し、すべての sqlapp モジュールを調整してください。
+sqlapp には Java 25 が必要です。例ではバージョンに`YOUR_SQLAPP_VERSION`プレースホルダーを使っています。成果物リポジトリで利用できるバージョンに置き換え、すべての sqlapp モジュールを同じバージョンに揃えてください。
 
 ## Schema モデルと PostgreSQL ランタイム {#schema-model-and-postgresql-runtime}
 
@@ -22,9 +22,9 @@ sqlapp には Java 21 が必要です。例ではバージョン `0.80.0` を使
   <version>1.0.0-SNAPSHOT</version>
 
   <properties>
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <sqlapp.version>0.80.0</sqlapp.version>
+    <sqlapp.version>YOUR_SQLAPP_VERSION</sqlapp.version>
     <postgresql.version>YOUR_JDBC_DRIVER_VERSION</postgresql.version>
   </properties>
 
@@ -130,7 +130,7 @@ Dialect リゾルバーは `META-INF/services` の下に登録され、Java `Ser
 
  | 症状 | チェックする | 
 |---|---|
- | `UnsupportedClassVersionError` | Maven とアプリケーションを Java 21 以降で実行します。 | 
+ | `UnsupportedClassVersionError` | Maven とアプリケーションを Java 25 以降で実行します。 |
  | sqlapp 成果物を解決できません | バージョン、リポジトリの可用性、ミラー、プロキシ、オフライン モード | 
  | JDBC URL には適切なドライバーがありません | JDBC ドライバーはアプリケーションの実行時に存在します | 
  | 一般的なDialectが返されます | 一致する `sqlapp-core-{db}` JAR および保存された `META-INF/services` ファイル | 

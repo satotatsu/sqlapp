@@ -40,7 +40,7 @@ plugins {
 }
 ```
 
-Gradle ラッパーおよび Java 21 を使用します。 `gradlew tasks` (Windows: `gradlew.bat tasks`) を実行して、プロジェクトで使用可能なタスクを検査します。
+Gradle ラッパーおよび Java 25 を使用します。 `gradlew tasks` (Windows: `gradlew.bat tasks`) を実行して、プロジェクトで使用可能なタスクを検査します。
 
 ## プラグインによって登録されたタスク {#tasks-registered-by-the-plugin}
 

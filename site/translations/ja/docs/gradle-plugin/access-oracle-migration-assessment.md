@@ -14,7 +14,7 @@ tasks.named('assessDatabaseMigration') {
 }
 ```
 
-Java 21 およびこの機能を含む対応する sqlapp プラグイン バージョンを使用して、`./gradlew assessDatabaseMigration` (Windows: `gradlew.bat assessDatabaseMigration`) を実行します。このタスクには、DataSource やその前の Schema XML エクスポートは必要ありません。 [一般的なタスクのセットアップ](database-migration-assessment.md) に示すように、Oracle モジュールを `runtimeClasspath` に追加します。プラグインには MDB パーサーが含まれています。スタンドアロンの Java アプリケーションには、実行時に両方のDialectモジュールが必要です。このコマンドは、Dialectに直接依存したり、Oracle JDBC ドライバーを追加したりすることはありません。既存の `assessMigration` Oracle から Oracle への動作は変更されていません。
+Java 25 およびこの機能を含む対応する sqlapp プラグイン バージョンを使用して、`./gradlew assessDatabaseMigration` (Windows: `gradlew.bat assessDatabaseMigration`) を実行します。このタスクには、DataSource やその前の Schema XML エクスポートは必要ありません。 [一般的なタスクのセットアップ](database-migration-assessment.md) に示すように、Oracle モジュールを `runtimeClasspath` に追加します。プラグインには MDB パーサーが含まれています。スタンドアロンの Java アプリケーションには、実行時に両方のDialectモジュールが必要です。このコマンドは、Dialectに直接依存したり、Oracle JDBC ドライバーを追加したりすることはありません。既存の `assessMigration` Oracle から Oracle への動作は変更されていません。
 
  | プロパティ | 種類 | 要件/デフォルト | 
 |---|---|---|

@@ -1,5 +1,7 @@
 # sqlappドキュメント {#sqlapp-documentation}
 
+AIを使う場合は、[読む順番と実装・テスト対応表](development/ai-guide.md)から必要な情報を選んでください。
+
 用途に応じて最短のガイドを選ぶためのページです。
 sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコマンドクラスとして使用できます。
 
@@ -39,7 +41,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 依存関係を更新する | [アップグレード](upgrading.md) | [Compatibility Matrix](compatibility.md) |
 | sqlappに貢献する | [アーキテクチャ](development/architecture.md) | [ビルドとテスト](development/build-and-test.md)、[CONTRIBUTING](../CONTRIBUTING.md) |
 
-現在の例はsqlapp `0.80.0`、または明示的な`<sqlapp-version>`プレースホルダーを使っています。
+例では`<sqlapp-version>`プレースホルダーを使っています。公開済みのバージョンに置き換えてください。
 プラグイン、core、command、レンダラー、Dialectを同じバージョンに揃えてください。
 
 ## Gradle Plugin {#gradle-plugin}
@@ -64,7 +66,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 
 ## Javaライブラリ {#java-libraries}
 
-- [Maven入門](getting-started/maven.md)：Java 21の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
+- [Maven入門](getting-started/maven.md)：Java 25の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
 - [Java API入門](getting-started/java-api.md)：Schema構築、XML往復、Dialect解決、SQL生成、リソース所有権。
 - [JDBCツリーデータセッション](data/jdbc-tree-data-session.md)：階層データ処理。[COBOL例](data/jdbc-tree-data-cobol-migration-example.md)と[実DB検証](development/jdbc-tree-data-real-db-verification.md)も参照。
 - [Schemaモデル](schema/model.md)：所有権、テーブル、列、制約、インデックス、関係、検索、XML、変更のルール。
@@ -105,7 +107,7 @@ DBを変更する例は、使い捨てDBか明示的に許可されたDBで先�
 ## 内部構造と貢献 {#project-internals-and-contribution}
 
 - [アーキテクチャ](development/architecture.md)：モジュール境界、Schema、Dialect検出、コマンド・Gradle層、依存方向。
-- [ビルドとテスト](development/build-and-test.md)：Java 21設定、対象を絞ったGradleコマンド、統合テスト境界、依存関係の診断。
+- [ビルドとテスト](development/build-and-test.md)：Java 25設定、対象を絞ったGradleコマンド、統合テスト境界、依存関係の診断。
 - [ロードマップ](development/roadmap.md)：現在の方向性と既知の作業領域。
 - [CONTRIBUTING](../CONTRIBUTING.md)：貢献と検証のルール。
 

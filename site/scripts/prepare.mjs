@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sourceDocuments } from './source-documents.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repo = path.resolve(site, '..');
@@ -45,13 +46,7 @@ function renderSource(text, relative) {
       });
   }).join('\n');
 }
-const sources = walk(path.join(repo, 'docs')).filter(f => f.endsWith('.md'));
-for (const entry of fs.readdirSync(repo, { withFileTypes: true })) {
-  if (entry.isDirectory() && entry.name.startsWith('sqlapp-')) {
-    for (const name of fs.readdirSync(path.join(repo, entry.name)).filter(f => f.endsWith('.md'))) sources.push(path.join(repo, entry.name, name));
-  }
-}
-for (const file of ['README.md', 'README.ja.md', 'CONTRIBUTING.md', 'LICENSE.md']) sources.push(path.join(repo, file));
+const sources = sourceDocuments(repo);
 for (const file of sources) {
   const relative = path.relative(repo, file).replaceAll('\\', '/');
   const original = fs.readFileSync(file, 'utf8');

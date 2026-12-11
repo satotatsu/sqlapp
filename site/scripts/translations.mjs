@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { sourceDocuments } from './source-documents.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repo = path.resolve(site, '..');
@@ -37,14 +38,11 @@ export function identifiers(text) {
   }
   return values.sort();
 }
-function walk(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
-}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let errors = 0;
   let missing = 0;
   const accepted = process.argv.includes('--accept');
-  for (const source of walk(path.join(repo, 'docs')).filter(f => f.endsWith('.md'))) {
+  for (const source of sourceDocuments(repo)) {
     const relative = path.relative(repo, source).replaceAll('\\', '/');
     const translation = path.join(site, 'translations/ja', relative);
     if (!fs.existsSync(translation)) { console.log(`UNTRANSLATED ${relative}`); missing++; continue; }

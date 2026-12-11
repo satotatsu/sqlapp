@@ -7,7 +7,7 @@
 
 ## デモを実行する {#run-the-demo}
 
-Java 21とリポジトリのGradle Wrapperを使用し、リポジトリのルートから実行します。
+Java 25とリポジトリのGradle Wrapperを使用し、リポジトリのルートから実行します。
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoDatabaseDocumentation
@@ -42,7 +42,7 @@ DialectはモデルからテーブルDDLを生成するために使い、HSQL DB
 
 - [catalog.xml](../examples/offline-html/catalog.xml)：2テーブル、5列、2主キー、1外部キーからなる架空のSchemaモデルです。
 - [GenerateDemo.java](../examples/offline-html/GenerateDemo.java)：XMLと出力先を渡して既存の`GenerateHtmlDocsCommand`を実行します。
-- [demo.init.gradle](../examples/offline-html/demo.init.gradle)：リポジトリのランタイムクラスパスを設定し、本番ソースセットとは別にサンプルをコンパイルしてJava 21で起動します。
+- [demo.init.gradle](../examples/offline-html/demo.init.gradle)：リポジトリのランタイムクラスパスを設定し、本番ソースセットとは別にサンプルをコンパイルしてJava 25で起動します。
 
 モデルを試すには、サンプルXMLの列名や長さを変更し、タスクを再実行してください。テーブルページとDDLは同じ入力から生成されます。
 キーの参照を含め、サンプル内の整合性を保ってください。

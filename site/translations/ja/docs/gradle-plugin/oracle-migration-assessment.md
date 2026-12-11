@@ -8,7 +8,7 @@
 
 ## 最小限の Gradle 構成 {#minimal-gradle-configuration}
 
-Java 21 と、この機能を含む sqlapp プラグインおよび Oracle モジュールの対応するバージョンを使用します。 `java` および `com.sqlapp.db` を適用するビルドの場合:
+Java 25 と、この機能を含む sqlapp プラグインおよび Oracle モジュールの対応するバージョンを使用します。 `java` および `com.sqlapp.db` を適用するビルドの場合:
 
 ```groovy
 import com.sqlapp.data.schemas.migration.assessment.MigrationAssessment

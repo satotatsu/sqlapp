@@ -17,7 +17,7 @@
 
 ## Oracleへのアクセス {#access-to-oracle}
 
-`java` および `com.sqlapp.db` を適用し、Java 21 を使用するビルドでは、次のようになります。
+`java` および `com.sqlapp.db` を適用し、Java 25 を使用するビルドでは、次のようになります。
 
 ```groovy
 dependencies {

@@ -170,9 +170,13 @@ default)` はすべて検索 `CASE WHEN ... THEN ... END` にします。`NULLIF
 ビューとトリガーは転送しません。転送対象表を読むビュー（別のビュー経由も含む）と表上のトリガーを `[SCHEMA_DEPENDENT_OBJECT]` で示します。利用開始前に移行先で作成してください。ビュー定義は表名全体で照合するため同名の列・別名で検出される可能性があります。読み取れなければその旨を報告します。
 
 異種製品では各ビューに `CREATE VIEW` の提案または変換不能理由を追加します。単一の `SELECT [DISTINCT]`、名前付き列・計算列同様の式と `COUNT`、`SUM`、`AVG`、`MIN`、`MAX`、`FROM` の転送対象表・列挙ビューと別名、`[INNER|LEFT|RIGHT|FULL|
-CROSS] JOIN ... ON`、`WHERE`、`GROUP BY`、`HAVING` を変換します。名前変更表は元の名前を別名として保持します。サブクエリ、`UNION`、ウィンドウ関数（`OVER`）、`WITH`、`TOP`/`LIMIT`、`ORDER BY`、ビュー列リスト、転送対象外表、MySQL の `FULL JOIN` は未対応です。提案は実行しません。コピー後に確認して依存ビューから順に作成してください。準備済みジョブの `dependent-views.sql` にも依存順の `CREATE VIEW`、差分コメント、変換不能ビューの理由を出力します。同種製品間では、表の名前変更がなければ元のクエリを使います。
+CROSS] JOIN ... ON`、`WHERE`、`GROUP BY`、`HAVING` を変換します。名前変更表は元の名前を別名として保持します。これらの SELECT は `UNION [ALL]`、`INTERSECT`、`EXCEPT`（Oracle の `MINUS` は `EXCEPT`）で結合でき、`WHERE`・`HAVING`・選択リストに `IN (SELECT ...)`、`[NOT] EXISTS (SELECT ...)`（MySQL の `exists(...) is false` も）、外側を参照できるスカラー `(SELECT ...)` を含められます。`FROM` 内のサブクエリ、ウィンドウ関数（`OVER`）、`WITH`、`TOP`/`LIMIT`、`ORDER BY`、ビュー列リスト、転送対象外表、MySQL の `FULL JOIN` は未対応です。提案は実行しません。コピー後に確認して依存ビューから順に作成してください。準備済みジョブの `dependent-views.sql` にも依存順の `CREATE VIEW`、差分コメント、変換不能ビューの理由を出力します。デスクトップアプリではレビューの **Dependent views** タブに表示し、保存して SQL エディターで開けます。同種製品間では、表の名前変更がなければ元のクエリを使います。
 
 トリガー本体は製品固有の手続き言語なので変換しません。`BEFORE`/`AFTER`/`INSTEAD OF` とイベント、行・文単位（SQL Server の表トリガーは常に文単位）、PostgreSQL の呼び出し関数、書き込み先表（転送対象外は移行先でも必要）を記述します。異種製品では SQL Server の `inserted`/`deleted`（他製品の OLD/NEW）使用や MySQL に文単位トリガーがないことも示します。
+
+異種製品間では、元の照合順序と文字セットを移行先に書きません。名前が製品固有で（SQL Server の `Japanese_CI_AS`、MySQL の `utf8mb4_0900_ai_ci`、PostgreSQL の `"C"`）移行先が拒否するためです。比較・並べ替え・一意性検査（大文字小文字やアクセントの区別など）は移行先データベースの既定が決めます。`[SCHEMA_COLLATION]` で、多くの列が使う照合順序と、それ以外の照合順序を持つ列を示します。これらの列には移行先で同等の照合順序を設定してください。`APPLY_DIFFERENCES` では既存の移行先の照合順序を保持します。
+
+ストアドプロシージャと関数も転送・変換しません。本体が転送対象表を参照する元のプロシージャ・関数を、使用表、言語（PostgreSQL）、書き込み先表（転送対象外を明示）、呼び出すトリガー（PostgreSQL のトリガー関数）とともに示します。移行先向けに書き直し、アプリケーションが呼ぶ前に作成してください。
 
 精度未宣言の小数列（PostgreSQL の `numeric`、Oracle の `NUMBER`）は移行先の最大精度とその半分のスケールで作成し `[SCHEMA_NUMERIC_PRECISION]` を記録します。MySQL は `NUMERIC(65,30)`、SQL Server は `NUMERIC(38,19)` です。既定の MySQL `DECIMAL(10,0)` や SQL Server `DECIMAL(18,0)` では小数が失われます。最大の移行元値を表示精度と照合してください。
 

@@ -10,7 +10,7 @@ DBのURLを入力として受け付けず、外部DBには接続しません。�
 
 ## デモを実行する {#run-the-demo}
 
-Java 21とリポジトリのGradle Wrapperを使用し、リポジトリのルートから実行します。
+Java 25とリポジトリのGradle Wrapperを使用し、リポジトリのルートから実行します。
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoVerifiedDataMigration

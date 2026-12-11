@@ -1,21 +1,26 @@
 # 開発と検証 {#development-and-verification}
 
+AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)から必要な情報を選んでください。
+
 [ドキュメント一覧](../README.md)
 
  | 目標 | ガイド | 
 |---|---|
  | モジュールと依存関係の方向を理解する | [建築](architecture.md) | 
- | Java 21 をセットアップし、重点的なチェックを実行する | [構築とテスト](build-and-test.md) | 
+| 合意済みの決定と1.0までの互換性方針を確認する | [設計方針](design-principles.md) |
+ | Java 25 をセットアップし、重点的なチェックを実行する | [構築とテスト](build-and-test.md) |
  | ドキュメントのリンクとナビゲーションをオフラインで確認する | [書類のチェック](build-and-test.md#documentation-checks) | 
  | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) | 
  | コピーされた HTML および SVG ナビゲーションを確認します | [生成されたチェック例](build-and-test.md#check-the-saved-gradle-html-example) | 
  | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
+| sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
  | Dialectの実装と検証を続ける | [Dialect強化継続](dialect-enhancement-continuation.md) | 
  | 共有 SQL 生成の修正と検証の制限を確認する | [SQL世代のレビュー](sql-generation-review.md) | 
  | データ型の解像度、範囲、および実際のエンジンの再現を検証する | [Dialect データ型](dialect-data-types.md) | 
  | タイムゾーン値の処理とZonedDateTimeメモを確認してください。 | [タイムゾーンの値](time-zone-values.md) | 
+| 分析用DBの制約・入れ子型・ストレージのメタデータを理解する | [分析用Schemaメタデータ](analytical-schema.md) |
  | PostgreSQL 専用スキーマ オブジェクトの読み取りと再作成 | [PostgreSQL スキーマ オブジェクト](postgresql-schema-objects.md) | 
  | Firebird メタデータ、バージョン境界、および DDL の再作成を確認する | [Firebird Dialectのカバレッジ](firebird-dialect-parity.md) | 
  | MySQL メタデータ、DDL/DML カバレッジ、および残りのギャップを比較します。 | [MySQL Dialectの比較](mysql-dialect-parity.md) | 

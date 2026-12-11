@@ -48,7 +48,7 @@ API は、親レコードとその子レコードが、注文と注文明細行�
 
 完全な実行可能な例については、[JdbcTreeDataSessionOrderExampleTest](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java) を参照してください。 `processOrders` メソッドにはビジネス ロジックが含まれています。データベースの作成、入力データ、結果の出力、およびアサーションは別のメソッドで保持されます。追加の依存関係や外部データベースは必要ありません。
 
-Java 21 および Gradle ラッパーを使用してリポジトリ ルートから実行します。
+Java 25 および Gradle ラッパーを使用してリポジトリ ルートから実行します。
 
 ```powershell
 .\gradlew.bat :sqlapp-core-h2:test --tests '*JdbcTreeDataSessionOrderExampleTest' --console=plain

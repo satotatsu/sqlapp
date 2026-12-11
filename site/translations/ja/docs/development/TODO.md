@@ -1,25 +1,44 @@
 # 移行 TODO {#migration-todo}
 
-更新日: 2026-12-02。
+更新日: 2026-12-11。
 
-## Partition Policyと既存ALTERの整理 {#partition-policy-and-existing-alter-behavior}
+## パーティションメンテナンス {#partition-maintenance}
 
-- [ ] 維持管理の意図を表す独立した`PartitionPolicy`を定義する。Schemaモデルは現在のDB構造として保ち、
-  保持スケジュールや実行状態をパーティションのメタデータに混在させない。
-- [ ] 計画・適用の高レベルな入口を一つ提供する。catalog・schema・tableの識別情報から対象を解決し、
-  最新のSchemaとPolicyを比較する。解決済み識別情報、Policyのフィンガープリント、固定した計画時刻、
-  提案DDL、状態、検証詳細を保持する。
-- [ ] パーティション単位、必要な場合の暦上の境界・タイムゾーン、先行作成範囲、保持範囲、
-  期限切れ時の処理を定義する。切り離し・削除は設定で明示的に許可した場合だけとし、
-  暗黙の削除やトランザクション保証の推測を避ける。
-- [ ] 既存の列・範囲パーティションALTERとPolicyによる維持管理の関係を整理する。
-  現在の式変更の拒否は従来型パーティションのALTER経路を無効化していない。
-  APIを変更する前に互換性と明示的な利用設定を決め、DDL生成を複製せずDialectのSQL Factoryを再利用する。
-- [ ] 適用直前に実際の状態を再検証し、繰り返し適用を冪等にする。未対応操作、部分実行、
-  DBのトランザクション制約を明示的に報告する。
-- [ ] 曖昧・不明な対象、日付とタイムゾーンの境界、Policy不変、古くなった計画、破壊的操作の明示許可を
-  テストする。実DBテストは分離し、明示的に承認された場合に実行する。
-  分析用Schemaメタデータの拡張は、Policyの計画・実行を実装するものではない。
+2026-12-11時点の状況です。コードと、メンテナーの日付付きメモ`memo.txt`(パーティションの
+最後の記録は2026-12-07)で確認しました。
+[パーティションメンテナンスのガイド](../gradle-plugin/partition-maintenance.md)も参照してください。
+
+PostgreSQL 10以降で完了:
+
+- [x] メンテナンスの意図は独立した`PartitionPolicy`で表す。Schemaモデルは現在のDB構造だけを持つ。
+- [x] core・コマンド・Gradleで共通のplan/applyの入口
+  (`planPartitionMaintenance`、`applyPartitionMaintenance`)。計画には解決済みの識別子、
+  ポリシーと状態のフィンガープリント、計画時刻を保持する。
+- [x] DAY・MONTHの区間、先行作成と保持の期間、期限切れ操作の明示的な許可
+  (`allowedExpiryOperations`、既定はなし)。
+- [x] apply前の再検証、繰り返し適用しても同じ結果になること、見送り・未対応・結果不明の明示的な報告。
+- [x] 期限切れの第1段階(NORMAL DETACH)。PostgreSQL 10、11、18で検証済み。
+- [x] スキーマ差分で子パーティションの境界が変わった場合、黙って捨てずにエラーとして報告する。
+
+未完了:
+
+- [ ] 2026-12-07の実行後に修正した、外部テーブルのパーティションの受け入れケース2件を再確認する。
+- [ ] 期限切れ(DETACH)をユーザーガイドに書く。保存した計画を適用するには
+  `pg_control_system()`のEXECUTE権限が必要なこと、DBのマイナーバージョンが変わると
+  保存した計画が使えなくなることも含める。
+- [ ] 期限切れの第2段階: 保留状態を検出するDETACH CONCURRENTLY(PostgreSQL 14以降)、
+  その後に記録に基づくFINALIZE。DROPとアーカイブはさらに後。
+- [ ] PostgreSQL派生製品(Aurora、AlloyDB、EDB、YugabyteDB)は、それぞれ確認してから
+  `Postgres100#PARTITION_MAINTENANCE_DIALECTS`で1つずつ有効にする。
+  CockroachDBにはPARTITION OFがないため対象外。
+- [ ] 既存の列・RANGEパーティションのALTER経路と、ポリシーによるメンテナンスの関係を決める。
+  1.0までは互換性は制約にならない。DDL生成を重複させず、DialectのSQLファクトリを再利用する。
+- [ ] 未決定事項: 列と式が混在するパーティションキー。`AbstractJava8DateConverter#parseDate`の
+  緩い解析が読み残した末尾の文字をエラーにするか(「できるだけ変換する」方針と衝突する)。
+  SQL ServerのRANGE LEFT/RIGHTと、上限を含まない`PartitionBound`の規則の関係
+  (SQL Serverに対応するとき)。
+- [ ] 未検証: apply中のTCP障害とフェイルオーバー(JDBC境界での障害注入だけを使った)、
+  PostgreSQL 10と11での詳細なapplyケース(18.4でだけ実行した)。
 
 ## セッションクォートポリシー {#session-quoting-policy}
 

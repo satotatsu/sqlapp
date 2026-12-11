@@ -31,6 +31,7 @@ test('report missing, reject drift, accept reviewed source, then detect stale pr
     fs.mkdirSync(path.join(root, 'site/translations/ja/docs'), { recursive: true });
     const script = path.join(root, 'site/scripts/translations.mjs');
     fs.copyFileSync(new URL('./translations.mjs', import.meta.url), script);
+    fs.copyFileSync(new URL('./source-documents.mjs', import.meta.url), path.join(root, 'site/scripts/source-documents.mjs'));
     const source = path.join(root, 'docs/guide.md');
     const translation = path.join(root, 'site/translations/ja/docs/guide.md');
     fs.writeFileSync(source, '# Guide\nUse `run`.\n```java\nrun();\n```\n');
@@ -39,6 +40,19 @@ test('report missing, reject drift, accept reviewed source, then detect stale pr
     fs.writeFileSync(translation, '# ガイド\n`run`を使う。\n```java\nwrong();\n```\n');
     assert.equal(run('--accept').status, 1);
     fs.writeFileSync(translation, '# ガイド\n`run`を使う。\n```java\nrun();\n```\n');
+    assert.equal(run('--accept').status, 0);
+    assert.equal(run('--strict').status, 0);
+    const module = path.join(root, 'sqlapp-example');
+    fs.mkdirSync(module);
+    fs.writeFileSync(path.join(module, 'README.md'), '# Module\nUse `run`.\n');
+    fs.writeFileSync(path.join(root, 'README.md'), '# Product\n');
+    const missingExtraPages = run('--strict');
+    assert.equal(missingExtraPages.status, 1);
+    assert.match(missingExtraPages.stdout, /UNTRANSLATED sqlapp-example\/README.md/);
+    assert.match(missingExtraPages.stdout, /UNTRANSLATED README.md/);
+    fs.mkdirSync(path.join(root, 'site/translations/ja/sqlapp-example'));
+    fs.writeFileSync(path.join(root, 'site/translations/ja/sqlapp-example/README.md'), '# モジュール\n`run`を使用。\n');
+    fs.writeFileSync(path.join(root, 'site/translations/ja/README.md'), '# 製品\n');
     assert.equal(run('--accept').status, 0);
     assert.equal(run('--strict').status, 0);
     fs.appendFileSync(source, '\nNew behavior.\n');

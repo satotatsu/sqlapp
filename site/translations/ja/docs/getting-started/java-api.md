@@ -4,7 +4,7 @@
 
 このガイドでは、最小の直接 Java API ワークフローを示します。つまり、Schema モデルを構築し、それを XML として保存してロードし、データベース言語を解決して、DDL を生成します。これは、Gradle タスクよりも細かい制御が必要なアプリケーションとビルド ツールを対象としています。
 
-sqlapp には Java 21 が必要です。例では sqlapp `0.80.0` を使用します。すべての sqlapp モジュールを同じバージョンに保ちます。
+sqlapp には Java 25 が必要です。例では`<sqlapp-version>`プレースホルダーを使っています。公開済みのバージョンに置き換えてください。すべての sqlapp モジュールを同じバージョンに保ちます。
 
 ## 依存関係を追加する {#add-the-dependencies}
 
@@ -12,7 +12,7 @@ Schema モデルおよび XML 操作の場合のみ、`sqlapp-core` を追加し
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -20,8 +20,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -125,7 +125,7 @@ SQL を生成しても実行されません。 DDL または DML をデータベ
 
 ## コマンドAPIを使用する {#use-command-apis}
 
-Java からエクスポート、ドキュメント、変換、生成、または移行コマンドを呼び出す場合は、`com.sqlapp:sqlapp-command:0.80.0` を追加します。コマンド オブジェクトは、`setDataSource(...)` などの型付きセッターやファイル/出力設定を公開し、Gradle プラグインで使用されるのと同じコマンド実装を実行します。
+Java からエクスポート、ドキュメント、変換、生成、または移行コマンドを呼び出す場合は、`com.sqlapp:sqlapp-command:<sqlapp-version>` を追加します。コマンド オブジェクトは、`setDataSource(...)` などの型付きセッターやファイル/出力設定を公開し、Gradle プラグインで使用されるのと同じコマンド実装を実行します。
 
 コマンドの構成はワークフローによって大きく異なります。 [Gradle プラグイン タスク リファレンス](../gradle-plugin/task-reference.md) を使用して対応するコマンドとプロパティを特定し、そのコマンドの Java API を調べます。通常のビルドでは、Gradle プラグインが短いエントリ ポイントのままです。
 

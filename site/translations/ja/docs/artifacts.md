@@ -4,7 +4,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 バージョンを変更する場合は、レビュー済みのベースラインを更新する前に、[sqlapp のアップグレード](upgrading.md) に従って、解決された依存関係グラフ、Schema XML、生成された SQL、およびデータベース変更ワークフローを確認してください。
 
-このページの例では、現在のプロジェクト バージョンと一致するバージョン `0.80.0` を使用します。
+このページの例では`<sqlapp-version>`プレースホルダー(Maven XMLでは`YOUR_SQLAPP_VERSION`)を使っています。公開済みのバージョンに置き換えてください。
 
 ## ユースケースで選ぶ {#choose-by-use-case}
 
@@ -17,7 +17,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
-`sqlapp-command` は、`sqlapp-core` と `sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB および SQLite のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
+`sqlapp-command` は、`sqlapp-core` と `sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
 
 ## モジュール用に公開されたファイル {#files-published-for-a-module}
 
@@ -42,7 +42,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 
@@ -62,7 +62,7 @@ plugins {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -72,8 +72,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -84,8 +84,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -97,11 +97,11 @@ dependencies {
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -112,7 +112,7 @@ sqlapp タスクは、Java プロジェクトの `runtimeClasspath` を使用し
 
 ```groovy
 dependencies {
-    testImplementation 'com.sqlapp:sqlapp-core-test:0.80.0'
+    testImplementation 'com.sqlapp:sqlapp-core-test:<sqlapp-version>'
 }
 ```
 
@@ -124,7 +124,7 @@ dependencies {
 |---|---|---|
  | `sqlapp-core` | Schema モデル、共通コンバータ、JDBC および SQL 基盤 | なし | 
  | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-elk-svg` | 
- | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB および SQLite Dialectも含まれます | 
+ | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます | 
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 
@@ -138,12 +138,17 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
 
  | データベースファミリー | 成果物 | 現在バンドルされている JDBC 実装の依存関係 | 
 |---|---|---|
+| ClickHouse | `sqlapp-core-clickhouse` | なし。アプリケーション側でClickHouse JDBCドライバーを用意。[対応範囲](../sqlapp-core-clickhouse/README.md)を参照 |
  | IBM Db2 | `sqlapp-core-db2` | なし | 
+| IBM Db2 for i(実験的) | `sqlapp-core-db2-i` | なし。`sqlapp-core-db2`にも依存。[実サーバーでは未検証](../sqlapp-core-db2-i/README.md) |
+| IBM Db2 for z/OS(実験的) | `sqlapp-core-db2-zos` | なし。`sqlapp-core-db2`にも依存。[実サーバーでは未検証](../sqlapp-core-db2-zos/README.md) |
 | Databricks | `sqlapp-core-databricks` | なし。アプリケーション側でDatabricks JDBCを用意。[対応範囲と制限](../sqlapp-core-databricks/README.md)を参照 |
- | DuckDB | `sqlapp-core-duckdb` | DuckDB JDBC (`org.duckdb:duckdb_jdbc`); [範囲と制限](../sqlapp-core-duckdb/README.md)を参照 | 
+| Dr.Sum(実験的) | `sqlapp-core-drsum` | なし。Dr.Sum Development Kitの`dwodsjd4.jar`を用意。[サーバーでは未検証](../sqlapp-core-drsum/README.md) |
+ | DuckDB | `sqlapp-core-duckdb` | なし。アプリケーション側でDuckDB JDBC (`org.duckdb:duckdb_jdbc`)を用意。[範囲と制限](../sqlapp-core-duckdb/README.md)を参照 | 
  | Firebird | `sqlapp-core-firebird` | Jaybird | 
  | H2 | `sqlapp-core-h2` | なし | 
  | HSQLDB | `sqlapp-core-hsql` | HSQLDB JDBC ドライバー | 
+| HiRDB(実験的) | `sqlapp-core-hirdb` | なし。ライセンスを持つHiRDB環境のドライバーを用意。[サーバーでは未検証](../sqlapp-core-hirdb/README.md) |
  | インフォミックス | `sqlapp-core-informix` | なし | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess | 
  | MariaDB | `sqlapp-core-mariadb` | MariaDB コネクタ/J; MySQL Dialectにも依存します | 
@@ -164,8 +169,6 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
  | Symfowareサーバ(Postgres) | `sqlapp-core-postgres` | PostgreSQL JDBC 識別。ベンダーの動作は未確認 | 
  | Vertica | `sqlapp-core-vertica` | Vertica JDBC ドライバー | 
 
-Vertica 成果物 ID は、現在 `sqlapp-core-virtica` と綴られています。データベース製品の綴りが「Vertica」であっても、その公開された識別子を使用してください。
-
 `sqlapp-core-dialect-test` は内部統合テスト プロジェクトです。これは Maven Central 集約の一部ではないため、アプリケーションの依存関係として使用しないでください。
 
 ## 依存関係スコープのガイダンス {#dependency-scope-guidance}
@@ -185,12 +188,12 @@ Maven での同じ PostgreSQL Java API セットアップは次のとおりで�
   <dependency>
     <groupId>com.sqlapp</groupId>
     <artifactId>sqlapp-core</artifactId>
-    <version>0.80.0</version>
+    <version>YOUR_SQLAPP_VERSION</version>
   </dependency>
   <dependency>
     <groupId>com.sqlapp</groupId>
     <artifactId>sqlapp-core-postgres</artifactId>
-    <version>0.80.0</version>
+    <version>YOUR_SQLAPP_VERSION</version>
     <scope>runtime</scope>
   </dependency>
   <dependency>
@@ -204,7 +207,7 @@ Maven での同じ PostgreSQL Java API セットアップは次のとおりで�
 
 Maven ランタイム スコープは、アプリケーション ソースがDialectまたはドライバー クラスを直接インポートしない場合にのみ適切です。
 
-完全な Java 21 POM、コマンド API の選択、依存関係ツリーのチェック、およびパッケージ化されたアプリケーションのサービス検出に関する考慮事項については、[Maven はじめます](getting-started/maven.md) を参照してください。
+完全な Java 25 POM、コマンド API の選択、依存関係ツリーのチェック、およびパッケージ化されたアプリケーションのサービス検出に関する考慮事項については、[Maven はじめます](getting-started/maven.md) を参照してください。
 
 ## バージョンと互換性の境界 {#version-and-compatibility-boundaries}
 

@@ -37,7 +37,8 @@ test an external database or a cross-vendor migration.
 
 - `../docs/`: canonical English guides, unchanged paths for GitHub readers.
 - `pages/`: English and Japanese landing pages and live-demo catalog.
-- `translations/ja/docs/`: Japanese counterparts with identical relative paths.
+- `translations/ja/`: Japanese counterparts with identical repository-relative
+  paths, including `docs/`, root guides and module-level Markdown pages.
 - `translations/manifest.json`: reviewed English SHA-256 hashes.
 - `config.mjs`: standard VitePress theme, locales, navigation, local search and SEO.
 - `scripts/`: staging, output verification and translation checks.
@@ -50,7 +51,7 @@ implemented capabilities, configured tests and recorded real-engine runs.
 
 ## Editing and translation
 
-Edit English in `docs/` first. Translate to the matching path under
+Edit the canonical repository document first. Translate to the matching path under
 `site/translations/ja/`. Preserve **every fenced code block and inline code
 identifier**, including their multiplicity. Preserve heading IDs used by existing
 links: append explicit `{#original-english-id}` to translated headings. Check
@@ -58,6 +59,10 @@ internal links in the output and on GitHub. Never edit `.generated/`.
 
 After reviewing the translation, run `node scripts/translations.mjs --accept`.
 This records source hashes only for translations with matching code and identifiers.
+Staging and translation validation share `scripts/source-documents.mjs`: all
+Markdown under `docs/`, module-level Markdown in `sqlapp-*`, and the root README,
+Japanese README, contribution and license pages. Keep the Japanese README's
+already-Japanese prose while preserving its code and identifiers.
 Run `npm run translations` to detect stale translations or code drift; run
 `npm run translations -- --strict` to also fail for missing translations.
 Missing translations are reported and explicitly labeled on Japanese preview routes,

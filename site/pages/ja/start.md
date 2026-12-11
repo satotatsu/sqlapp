@@ -31,8 +31,7 @@ Windows PowerShellの場合：
 [タスクリファレンス](docs/gradle-plugin/task-reference.md)で入出力とDBへの影響を確認できます。
 
 ::: warning ソースのドキュメントと公開版
-このガイドは現在のソースを説明しています。ソースのバージョン`0.80.0`は公開済みプラグインとして確認できていません。
-[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db)の掲載版は`0.30.0`です。
+このガイドは現在のソースを説明しているため、[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db)の最新リリースより新しい場合があります。
 現在のタスクAPIが旧版にあると仮定しないでください。バージョンのプレースホルダーは、
 説明された機能を実際に提供するリリースへ置換します。上のデモはチェックアウトした実装を直接実行します。
 :::

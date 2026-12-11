@@ -21,7 +21,7 @@ tasks.named('assessDatabaseMigration') {
 }
 ```
 
-Java 21 と、`java` および `com.sqlapp.db` を適用するビルドを使用して、Windows で `gradlew.bat assessDatabaseMigration` を実行します。スタンドアロン Java の場合は、同じプロパティを持つ `AssessDatabaseMigrationCommand` を使用し、実行時に MDB モジュールと SQL Server モジュールの両方を含めます。 SQL Server モジュールの既存の JDBC ドライバーの依存関係は変更されていません。評価では接続にそれを使用しません。
+Java 25 と、`java` および `com.sqlapp.db` を適用するビルドを使用して、Windows で `gradlew.bat assessDatabaseMigration` を実行します。スタンドアロン Java の場合は、同じプロパティを持つ `AssessDatabaseMigrationCommand` を使用し、実行時に MDB モジュールと SQL Server モジュールの両方を含めます。 SQL Server モジュールの既存の JDBC ドライバーの依存関係は変更されていません。評価では接続にそれを使用しません。
 
 ## 診断範囲 {#diagnostic-coverage}
 

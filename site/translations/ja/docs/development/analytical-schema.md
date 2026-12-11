@@ -207,7 +207,7 @@ unsegmentedフラグだけで複製や全ノード配置を推測しません。
 DB固有DDLを編集・確認するか、対応するモデルからのテーブル生成を求める前にクリアしてください。
 今回の変更によるモジュール依存やDB接続要件の追加はありません。
 パーティションの維持管理Policyと従来のパーティションALTERの互換性は、
-[TODO](TODO.md#partition-policy-and-existing-alter-behavior)で別途管理します。
+[TODO](TODO.md#partition-maintenance)で別途管理します。
 
 
 ## 検証 {#verification}
