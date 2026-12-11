@@ -50,6 +50,24 @@ class HiRDBMetadataTest {
 	}
 
 	@Test
+	void readsClusterAndPrimaryClusterKeysWithoutExtraQueries() {
+		var cluster = index("A", "T", "(CLUSTER1)", "C", null, "D");
+		cluster.put("CLUSTER_KEY", "Y");
+		var primary = index("A", "P", "(CLUSTER2)", "ID", "Y", "A");
+		primary.put("CLUSTER_KEY", "Y");
+		var indexes = indexReader().getAll(connection(List.of(cluster, primary)));
+		assertEquals(1, calls.get());
+		assertEquals(1, indexes.size());
+		assertEquals(IndexType.Clustered, indexes.getFirst().getIndexType());
+		assertEquals(Order.Desc, indexes.getFirst().getColumns().getFirst().getOrder());
+		var keys = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
+				.getUniqueConstraintReader().getAll(connection(List.of(cluster, primary)));
+		assertEquals(2, calls.get());
+		assertEquals(1, keys.size());
+		assertEquals(IndexType.Clustered, keys.getFirst().getIndexType());
+	}
+
+	@Test
 	void batchesIndexMetadataAcrossTablesAndSchemas() {
 		List<Map<String, Object>> rows = List.of(index("A", "T", "IX", "C", null, "A"),
 				index("A", "T", "IX", "D", null, "D"), index("B", "T", "IX", "X", null, "A"));

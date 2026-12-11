@@ -453,6 +453,27 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 		return _add(")");
 	}
 
+	/**
+	 * Writes a character column's collation unless it is the database default of
+	 * the catalog it was read from. ALTER COLUMN without COLLATE changes the column
+	 * to the database default, and CREATE TABLE without it loses a column
+	 * collation such as {@code Japanese_CI_AS}; when the database default is not
+	 * known, every collation is written.
+	 */
+	@Override
+	protected SqlServerSqlBuilder collateDefinition(final Column column) {
+		if (column.getDataType() == null || !column.getDataType().isCharacter()
+				|| CommonUtils.isEmpty(column.getCollation())) {
+			return instance();
+		}
+		final var catalog = column.getAncestor(com.sqlapp.data.schemas.Catalog.class);
+		if (catalog != null && column.getCollation().equalsIgnoreCase(catalog.getCollation())) {
+			return instance();
+		}
+		collate().space()._add(column.getCollation());
+		return instance();
+	}
+
 	@Override
 	public SqlServerSqlBuilder definitionForAlterColumn(final Column column) {
 		Column stored = column.clone().setDefaultValue(null).setIdentity(false).setCheckConstraint(null)

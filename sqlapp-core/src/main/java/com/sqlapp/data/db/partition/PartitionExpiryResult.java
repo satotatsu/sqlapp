@@ -42,7 +42,13 @@ public record PartitionExpiryResult(Status status, PartitionApplySupport.Failure
 		/** The commit result was not known; the partitions were then found attached. */
 		VERIFIED_NOT_APPLIED,
 		/** The commit result was not known, and the tables are in neither state. */
-		NEEDS_REVIEW
+		NEEDS_REVIEW,
+		/**
+		 * A detach of the table is pending: a concurrent detach was interrupted, or
+		 * one of another program is waiting. It needs {@code FINALIZE}; no new
+		 * detach is started.
+		 */
+		PENDING_DETACH
 	}
 
 	/** Results counted as success. */

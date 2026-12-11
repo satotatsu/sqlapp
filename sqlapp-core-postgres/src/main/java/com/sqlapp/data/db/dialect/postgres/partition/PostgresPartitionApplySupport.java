@@ -8,6 +8,11 @@ import java.sql.Savepoint;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
@@ -26,6 +31,10 @@ import com.sqlapp.data.db.partition.PartitionApplySupport;
  * {@code SET ROLE}, and {@code has_schema_privilege(schema OID, 'CREATE')} to
  * create partitions or {@code 'USAGE'} to detach them.</li>
  * <li>Clock: {@code clock_timestamp()}, the time the statement runs.</li>
+ * <li>Concurrent detach: the same run lock taken for the session with
+ * {@code pg_try_advisory_lock(int, int)}, the timeouts set for the session and
+ * put back afterwards, and pending detaches read from
+ * {@code pg_inherits.inhdetachpending} (PostgreSQL 14 or later).</li>
  * <li>Identity: {@code system_identifier} of {@code pg_control_system()}, the
  * database OID and the database name.</li>
  * </ul>
@@ -114,6 +123,98 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				rs.next();
 			}
 		}
+	}
+
+	@Override
+	public boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+		return lockFunction(connection, "pg_try_advisory_lock", parent);
+	}
+
+	@Override
+	public boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+		return lockFunction(connection, "pg_advisory_unlock", parent);
+	}
+
+	private static boolean lockFunction(Connection connection, String function, ParentTableIdentity parent)
+			throws SQLException {
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT pg_catalog." + function + "(?, ?)")) {
+			statement.setInt(1, LOCK_KEY);
+			statement.setInt(2, lockKey(parent.id()));
+			try (ResultSet rs = statement.executeQuery()) {
+				return rs.next() && rs.getBoolean(1);
+			}
+		}
+	}
+
+	/** Settings that {@link #setSessionTimeouts} changes. */
+	static final List<String> SESSION_SETTINGS = List.of("lock_timeout", "statement_timeout");
+
+	@Override
+	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+			Duration statementTimeout) throws SQLException {
+		Map<String, String> saved = new LinkedHashMap<>();
+		for (String name : SESSION_SETTINGS) {
+			saved.put(name, currentSetting(connection, name));
+		}
+		setConfig(connection, "lock_timeout", millis(lockTimeout) + "ms", false);
+		setConfig(connection, "statement_timeout", millis(statementTimeout) + "ms", false);
+		return saved;
+	}
+
+	@Override
+	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
+		for (Map.Entry<String, String> setting : settings.entrySet()) {
+			setConfig(connection, setting.getKey(), setting.getValue(), false);
+		}
+		for (Map.Entry<String, String> setting : settings.entrySet()) {
+			if (!Objects.equals(setting.getValue(), currentSetting(connection, setting.getKey()))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static String currentSetting(Connection connection, String name) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_catalog.current_setting(?)")) {
+			statement.setString(1, name);
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+				return rs.getString(1);
+			}
+		}
+	}
+
+	private static void setConfig(Connection connection, String name, String value, boolean local)
+			throws SQLException {
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT pg_catalog.set_config(?, ?, " + local + ")")) {
+			statement.setString(1, name);
+			statement.setString(2, value);
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+			}
+		}
+	}
+
+	@Override
+	public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+		if (connection.getMetaData().getDatabaseMajorVersion() < 14) {
+			return List.of();
+		}
+		List<String> result = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement("SELECT n.nspname, c.relname "
+				+ "FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid "
+				+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+				+ "WHERE i.inhparent = ? AND i.inhdetachpending ORDER BY n.nspname, c.relname")) {
+			statement.setLong(1, parent.id());
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					result.add(rs.getString(1) + "." + rs.getString(2));
+				}
+			}
+		}
+		return result;
 	}
 
 	@Override

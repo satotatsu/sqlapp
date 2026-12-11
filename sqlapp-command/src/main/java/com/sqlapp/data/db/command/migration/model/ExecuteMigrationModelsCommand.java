@@ -14,6 +14,7 @@ import com.sqlapp.data.db.command.migration.verification.MigrationNodeManifestIO
 import com.sqlapp.data.db.command.migration.verification.MigrationTransformationTestResult;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.exceptions.CommandException;
+import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -66,6 +67,20 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 * reference. The YAML key {@code strictReferences} turns this on as well.
 	 */
 	private boolean strictReferences;
+
+	/**
+	 * How an engine that keeps existing tables refills them when a model is rebuilt
+	 * from all rows. TRUNCATE (default) is fast but blocks reads of the table until
+	 * the run ends; DELETE lets snapshot reads continue at a higher cost. Engines
+	 * that cannot honour a non-default value reject it.
+	 */
+	private MigrationModelExecutionSettings.Replacement replacement = MigrationModelExecutionSettings.Replacement.TRUNCATE;
+
+	/**
+	 * Longest wait for one lock inside the run transaction, or null for the engine
+	 * default (3 seconds on PostgreSQL). It does not limit how long locks are held.
+	 */
+	private java.time.Duration lockTimeout;
 
 	private List<MigrationTransformationTestResult> unitTestResults = List.of();
 	/**
@@ -136,8 +151,15 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			}
 			// Every data test runs, also with modifiedOnly: a changed test must run even
 			// when its model was not rebuilt. The executor declares transaction support.
-			result = MigrationModelRunner.run(connection, plan, selected,
-					new MigrationModelRunner.Options(fullRefresh, dataTestsEnabled ? resolved.dataTests() : List.of()));
+			try {
+				result = MigrationModelRunner.run(connection, plan, selected,
+						new MigrationModelRunner.Options(fullRefresh,
+								dataTestsEnabled ? resolved.dataTests() : List.of(),
+								new MigrationModelExecutionSettings(replacement, lockTimeout), this::beforeCommit));
+			} catch (final MigrationModelTransactionException e) {
+				// No state file, target mapping or publication follows an unknown outcome.
+				throw new CommandException(e.getMessage(), e);
+			}
 			dataTestResults = dataTestsEnabled ? result.dataTests() : null;
 			for (final var model : result.models()) {
 				info("Migration model ", model.name(), " [", model.materialization(), "] ", model.status(), " ",
@@ -182,5 +204,22 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			new MigrationNodeManifestIO().write(stateFile.toPath(), plan.nodeManifest());
 			info("Migration model state: ", stateFile.getAbsolutePath());
 		}
+	}
+
+	/**
+	 * Logs the run and transaction IDs before the commit is sent, so that an
+	 * operator can look up the outcome if the acknowledgement is lost.
+	 */
+	private void beforeCommit(final MigrationModelRunner.CommitAttempt attempt) {
+		final var evidence = attempt.evidence();
+		if (evidence == null || evidence.transactionId() == null) {
+			info("Migration model run ", attempt.runId(), " attempt ", attempt.attemptId(), " committing");
+			return;
+		}
+		info("Migration model run ", attempt.runId(), " attempt ", attempt.attemptId(), " committing transaction ",
+				evidence.transactionId(), " (", evidence.transactionIdType(), ") on ", evidence.product(), " ",
+				evidence.serverVersion(), ", replacement ", evidence.replacement(), ", lock timeout ",
+				evidence.lockTimeoutMillis(), "ms",
+				evidence.statusQuery() == null ? "" : "; outcome query: " + evidence.statusQuery());
 	}
 }

@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Database operations of applying partition maintenance. Each dialect that
@@ -75,6 +77,52 @@ public interface PartitionApplySupport {
 	 */
 	PartitionState partitionState(Connection connection, ParentTableIdentity parent, String schemaName,
 			String tableName) throws SQLException;
+
+	/**
+	 * @return names of the partitions of {@code parent} with a detach pending, as
+	 *         {@code schema.name}; empty where the database has no pending
+	 *         detach
+	 */
+	default List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
+		return List.of();
+	}
+
+	/**
+	 * Takes the run lock of the table for the session, without waiting. It is
+	 * the same lock as {@link #tryLock}, held until
+	 * {@link #unlockSession(Connection, ParentTableIdentity)}, so that it lasts
+	 * over the transactions of a concurrent detach.
+	 */
+	default boolean tryLockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+		throw new UnsupportedOperationException("A session run lock is not supported");
+	}
+
+	/**
+	 * @return {@code true} when the session lock was held and is released
+	 */
+	default boolean unlockSession(Connection connection, ParentTableIdentity parent) throws SQLException {
+		throw new UnsupportedOperationException("A session run lock is not supported");
+	}
+
+	/**
+	 * Sets the timeouts for the session, outside a transaction.
+	 *
+	 * @return the settings before, to give to
+	 *         {@link #restoreSessionSettings(Connection, Map)}
+	 */
+	default Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+			Duration statementTimeout) throws SQLException {
+		throw new UnsupportedOperationException("Session timeouts are not supported");
+	}
+
+	/**
+	 * Puts session settings back and reads them again.
+	 *
+	 * @return {@code true} when every setting is back
+	 */
+	default boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
+		throw new UnsupportedOperationException("Session timeouts are not supported");
+	}
 
 	/**
 	 * @param e error of an operation

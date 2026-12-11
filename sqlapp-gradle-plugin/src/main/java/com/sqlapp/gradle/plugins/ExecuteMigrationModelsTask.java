@@ -24,6 +24,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		getTestOnly().convention(false);
 		getDataTestsEnabled().convention(true);
 		getFullRefresh().convention(false);
+		getReplacement().convention("TRUNCATE");
 		getStrictReferences().convention(false);
 	}
 
@@ -66,6 +67,24 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	public abstract Property<Boolean> getFullRefresh();
 
 	/**
+	 * How a compatible existing model table is refilled when it is rebuilt from all
+	 * rows: {@code TRUNCATE} (default; blocks reads of the table until the run
+	 * ends) or {@code DELETE} (snapshot reads continue). Engines that cannot honour
+	 * {@code DELETE} reject it.
+	 */
+	@Input
+	public abstract Property<String> getReplacement();
+
+	/**
+	 * Longest wait for one lock in the run transaction as an ISO-8601 duration,
+	 * such as {@code PT10S}; unset uses the engine default (3 seconds on
+	 * PostgreSQL).
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getLockTimeout();
+
+	/**
 	 * Fail before building when model SQL reads a model or source table by name
 	 * without a reference. The YAML key {@code strictReferences} also enables it.
 	 */
@@ -83,6 +102,9 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		command.setTestOnly(getTestOnly().get());
 		command.setDataTestsEnabled(getDataTestsEnabled().get());
 		command.setFullRefresh(getFullRefresh().get());
+		command.setReplacement(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement
+				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
+		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setStrictReferences(getStrictReferences().get());
 	}
 

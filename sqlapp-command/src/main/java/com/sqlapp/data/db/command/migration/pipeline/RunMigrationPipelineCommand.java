@@ -104,6 +104,16 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * {@link ExecuteMigrationModelsCommand#setStrictReferences(boolean)}.
 	 */
 	private boolean strictReferences;
+	/**
+	 * Replacement of existing model tables in the MODELS step; see
+	 * {@link ExecuteMigrationModelsCommand#setReplacement}.
+	 */
+	private com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement replacement = com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.TRUNCATE;
+	/**
+	 * Lock wait limit of the MODELS step, or null for the engine default; see
+	 * {@link ExecuteMigrationModelsCommand#setLockTimeout}.
+	 */
+	private java.time.Duration lockTimeout;
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -692,6 +702,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		command.setDataTestsEnabled(true);
 		command.setFullRefresh(fullRefresh);
 		command.setStrictReferences(strictReferences);
+		command.setReplacement(replacement);
+		command.setLockTimeout(lockTimeout);
 		try {
 			command.run();
 		} catch (final RuntimeException e) {

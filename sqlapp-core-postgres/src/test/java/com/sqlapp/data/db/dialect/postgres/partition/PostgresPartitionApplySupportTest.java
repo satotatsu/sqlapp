@@ -324,4 +324,51 @@ class PostgresPartitionApplySupportTest {
 		};
 		assertNull(derived.createPartitionApplySupport());
 	}
+
+	@Test
+	void takesAndReleasesTheRunLockForTheSession() throws SQLException {
+		Scripted query = new Scripted((sql, p) -> Answer.row(Boolean.TRUE));
+		assertTrue(support.tryLockSession(query.connection(), EVENTS));
+		assertTrue(support.unlockSession(query.connection(), EVENTS));
+		assertTrue(query.log.get(0).startsWith("SELECT pg_catalog.pg_try_advisory_lock(?, ?) [1397836880, -1]"),
+				query.log.toString());
+		assertTrue(query.log.get(1).startsWith("SELECT pg_catalog.pg_advisory_unlock(?, ?) [1397836880, -1]"),
+				query.log.toString());
+	}
+
+	@Test
+	void setsTheSessionTimeoutsAndPutsThemBack() throws SQLException {
+		java.util.Map<String, String> settings = new java.util.HashMap<>(
+				java.util.Map.of("lock_timeout", "0", "statement_timeout", "1min"));
+		Scripted query = new Scripted((sql, p) -> {
+			if (sql.contains("set_config")) {
+				settings.put((String) p.get(0), (String) p.get(1));
+				return Answer.row(p.get(1));
+			}
+			return Answer.row(settings.get((String) p.get(0)));
+		});
+		java.util.Map<String, String> saved = support.setSessionTimeouts(query.connection(), Duration.ofSeconds(3),
+				Duration.ofMillis(1500));
+		assertEquals(java.util.Map.of("lock_timeout", "0", "statement_timeout", "1min"), saved);
+		assertEquals("3000ms", settings.get("lock_timeout"));
+		assertEquals("1500ms", settings.get("statement_timeout"));
+		assertTrue(query.log.stream().filter(l -> l.contains("set_config")).allMatch(l -> l.contains(", false)")),
+				query.log.toString());
+		assertTrue(support.restoreSessionSettings(query.connection(), saved));
+		assertEquals("0", settings.get("lock_timeout"));
+		assertEquals("1min", settings.get("statement_timeout"));
+		Scripted ignored = new Scripted((sql, p) -> Answer.row("5s"));
+		assertFalse(support.restoreSessionSettings(ignored.connection(), saved));
+	}
+
+	@Test
+	void readsPendingDetachesFromPostgres14() throws SQLException {
+		Scripted old = new Scripted((sql, p) -> Answer.row("public", "events_p202601"));
+		old.majorVersion = 13;
+		assertTrue(support.pendingDetaches(old.connection(), EVENTS).isEmpty());
+		assertTrue(old.log.isEmpty());
+		Scripted query = new Scripted((sql, p) -> Answer.row("public", "events_p202601"));
+		assertEquals(java.util.List.of("public.events_p202601"), support.pendingDetaches(query.connection(), EVENTS));
+		assertTrue(query.log.getFirst().contains("inhdetachpending"), query.log.toString());
+	}
 }

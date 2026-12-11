@@ -3,6 +3,29 @@
 This project contains opt-in integration tests that run sqlapp dialects
 against real database engines provided by Testcontainers.
 
+## MySQL Transform
+
+MariaDB uses the same staging/publication assertions with engine-specific
+container setup and additional DEFAULT, FLOAT and system-versioning cases:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*Mariadb*TransformIntegrationTest'
+```
+
+This creates/removes disposable 10.5/11.4/11.8 MariaDB containers, including an
+11.4 case-folding run. It uses no existing database or external credentials.
+See the [MariaDB guide](../sqlapp-core-mariadb/README.md).
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*MySql*TransformIntegrationTest'
+```
+
+Starts disposable `mysql:8.0` and `mysql:8.4` containers; the latter is also run
+with `lower_case_table_names=1`. Covers VIEW/TABLE/INCREMENTAL, conversion
+validation, publication failures, YAML commands and pipeline PUBLISH to embedded
+HSQLDB. No pre-existing database is used. See the [MySQL guide](../sqlapp-core-mysql/README.md)
+for session requirements and transaction limits.
+
 ## Test separation
 
 Docker tests use the `dockerTest` source set and task. They are intentionally

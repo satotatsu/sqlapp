@@ -22,7 +22,8 @@ function theme(lang) {
     sidebar: [
       { text: lang === 'ja' ? 'リファレンス' : 'Reference', items: [
         { text: lang === 'ja' ? '対応DBと検証状況' : 'Compatibility and evidence', link: `${prefix}/docs/compatibility` },
-        { text: lang === 'ja' ? '成果物と依存関係' : 'Artifacts and dependencies', link: `${prefix}/docs/artifacts` }
+        { text: lang === 'ja' ? '成果物と依存関係' : 'Artifacts and dependencies', link: `${prefix}/docs/artifacts` },
+        { text: lang === 'ja' ? 'リリースノート' : 'Release notes', link: `${prefix}/docs/releases/README` }
       ] },
       ...sections.map((section, i) => ({ text: labels[lang][i], collapsed: true,
         items: fs.readdirSync(path.join(root, 'docs', section)).filter(f => f.endsWith('.md')).sort((a, b) => a === 'README.md' ? -1 : b === 'README.md' ? 1 : a.localeCompare(b)).map(file => {

@@ -173,7 +173,7 @@ public class PartitionPlanner {
 			kinds.put(PartitionMaintenance.qualified(range.schemaName(), range.name()), range.kind());
 		}
 		List<PlannedPartition> detaches = new ArrayList<>();
-		int deferred = detaches(policy, parent, expired, kinds, ddlFactory, detaches, issues);
+		int deferred = detaches(policy, parent, expired, kinds, hasDefault, ddlFactory, detaches, issues);
 		return new PartitionPlan(policy, now, current, keyName, keyClass, false, creates, retentionBoundary, expired,
 				detaches, deferred, issues);
 	}
@@ -186,8 +186,8 @@ public class PartitionPlanner {
 	 * @return number of partitions left for later runs by the limit
 	 */
 	private static int detaches(PartitionPolicy policy, Table parent, List<PlannedPartition> expired,
-			Map<String, ExistingPartition.Kind> kinds, PartitionDdlFactory ddlFactory, List<PlannedPartition> result,
-			List<PartitionPlanIssue> issues) {
+			Map<String, ExistingPartition.Kind> kinds, boolean hasDefault, PartitionDdlFactory ddlFactory,
+			List<PlannedPartition> result, List<PartitionPlanIssue> issues) {
 		PartitionExpiry expiry = policy.expiry();
 		if (expiry == null || expired.isEmpty()) {
 			return 0;
@@ -213,24 +213,32 @@ public class PartitionPlanner {
 		candidates.sort(Comparator
 				.comparing((PlannedPartition p) -> p.bound().upper(), PartitionBound::compareRow)
 				.thenComparing(p -> String.valueOf(p.schemaName())).thenComparing(PlannedPartition::name));
-		boolean supported = ddlFactory != null
-				&& ddlFactory.supportedOperations().contains(PartitionOperation.DETACH);
+		PartitionDdlFactory.DetachMode mode = expiry.detachMode();
+		PartitionOperation operation = mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
+				? PartitionOperation.DETACH_CONCURRENTLY
+				: PartitionOperation.DETACH;
+		boolean supported = ddlFactory != null && ddlFactory.supportedOperations().contains(operation);
 		int limit = Math.min(expiry.maxPerRun(), candidates.size());
 		for (PlannedPartition candidate : candidates.subList(0, limit)) {
 			List<SqlOperation> sql = List.of();
 			if (supported) {
 				Table partition = new Table(candidate.name());
 				partition.setSchemaName(candidate.schemaName());
-				sql = ddlFactory.detachPartition(parent, partition, PartitionDdlFactory.DetachMode.NORMAL);
+				sql = ddlFactory.detachPartition(parent, partition, mode);
 			}
 			result.add(new PlannedPartition(candidate.schemaName(), candidate.name(), candidate.bound(), null, sql,
-					ddlFactory == null || !ddlFactory.requiresNoTransaction(PartitionDdlFactory.DetachMode.NORMAL),
+					ddlFactory == null || !ddlFactory.requiresNoTransaction(mode),
 					List.of(PartitionPrecondition.enforcedByDdl(
 							"Foreign keys that reference the table allow the detach; the detach takes a SHARE lock on the referencing tables."))));
 		}
 		if (!supported && !result.isEmpty()) {
-			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
-					"The dialect cannot detach partitions; the partitions are listed but cannot be applied."));
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null, mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
+					? "The database cannot detach partitions concurrently (PostgreSQL 14 or later is needed); the partitions are listed but cannot be applied."
+					: "The dialect cannot detach partitions; the partitions are listed but cannot be applied."));
+		}
+		if (hasDefault && mode == PartitionDdlFactory.DetachMode.CONCURRENTLY && !result.isEmpty()) {
+			issues.add(error(Code.CONCURRENT_DETACH_WITH_DEFAULT, null, null,
+					"The table has a default partition, so partitions cannot be detached concurrently; this version does not fall back to a normal detach."));
 		}
 		return candidates.size() - limit;
 	}

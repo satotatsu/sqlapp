@@ -93,6 +93,13 @@
   (`/*$ref*/`と`/*$source*/`のプレースホルダー)を推奨し、明示形`/*$ref('name')*/`も
   引き続き使えます。(2026-12)
 - [sqlapp Transform仕様](sqlapp-transform-spec.md)を参照してください。
+- PostgreSQL Transformは小さな1a Executorを先に提供し、構造再構築と復旧連携を1bへ分けます。
+  新しい外部復旧基盤より、DB固有のロックとトランザクション状態を優先します。レビュー指摘は
+  今回必須、延期、非対応に分類し、完了条件の拡大には具体的な用途とメンテナーの合意を
+  必要とします。(2026-12)
+- PostgreSQL Transformはネイティブのトランザクション状態照会のため、機能単位の最低バージョンを
+  PostgreSQL 10とします。古いPostgreSQLのDialectやメタデータ／SQL対応は廃止せず、
+  機能のバージョン判定を分けて実装・報告します。(2026-12)
 
 ## 対応バージョンの境界 {#supported-version-boundaries}
 

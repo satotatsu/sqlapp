@@ -6,15 +6,15 @@
 package com.sqlapp.data.db.dialect.postgres.model;
 
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.postgres.Postgres95;
+import com.sqlapp.data.db.dialect.postgres.Postgres100;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
-/** PostgreSQL model executor provider. */
+/** PostgreSQL 10+ model executor provider (sqlapp Transform). The dialect itself still supports older servers. */
 public class PostgresMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override
 	public boolean supports(final Dialect dialect) {
-		return dialect instanceof Postgres95 && "PostgreSQL".equalsIgnoreCase(dialect.getProductName());
+		return dialect instanceof Postgres100 && "PostgreSQL".equalsIgnoreCase(dialect.getProductName());
 	}
 
 	@Override

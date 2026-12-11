@@ -4,6 +4,15 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## Transformの公開結果 {#transform-publication-outcomes}
+
+MySQLとMariaDBのTransform公開例外は、
+`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`を共有するようになりました。
+MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しますが、enumのバイナリ名と
+`outcome()`の戻り値型は`MySqlModelPublicationException.Outcome`から共通型へ移動しました。
+明示的なimportを共通enumへ変更し、更新したsqlappモジュールと一緒に再コンパイルしてください。
+既存のモデルYAMLとMySQLの所有権／lineageマーカーは変更しません。MariaDBは専用の所有権名前空間を使います。
+
 ## SQL世代 {#sql-generation}
 
 汎用 JDBC 列リーダーは、式を保存できない場合に生成された列を拒否するようになりました。生成式または完全なテーブル DDL を読み取るベンダー メタデータリーダーを使用します。派生リーダーは、`createColumn` または `completeColumn` に `Column.formula` を設定できます。後者は検証前に実行され、Access メタデータがネイティブ ファイルから計算列式を提供できるようになります。メタデータを一括で強化するリーダーは、`validateGeneratedColumn` をオーバーライドして、強化後に検証できます。

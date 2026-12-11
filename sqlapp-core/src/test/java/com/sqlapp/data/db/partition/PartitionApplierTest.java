@@ -86,6 +86,11 @@ class PartitionApplierTest {
 		Instant databaseTime = NOW;
 		boolean failDetachCommit;
 		boolean detachCommitAppliesAnyway;
+		final List<String> pendingDetaches = new ArrayList<>();
+		boolean sessionLockedByOther;
+		boolean restoreFails;
+		/** A concurrent detach that fails leaves the partition pending. */
+		boolean failLeavesPending;
 
 		long oid(String name) {
 			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
@@ -117,7 +122,8 @@ class PartitionApplierTest {
 					@Override
 					public Set<PartitionOperation> supportedOperations() {
 						return world.detachSupported
-								? EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DETACH)
+								? EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DETACH,
+										PartitionOperation.DETACH_CONCURRENTLY)
 								: EnumSet.of(PartitionOperation.CREATE_RANGE);
 					}
 
@@ -130,8 +136,13 @@ class PartitionApplierTest {
 
 					@Override
 					public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-						return List.of(new SqlOperation("DETACH " + parent.getName() + " " + partition.getName(),
-								SqlType.ALTER));
+						return List.of(new SqlOperation("DETACH " + parent.getName() + " " + partition.getName()
+								+ (mode == DetachMode.CONCURRENTLY ? " CONCURRENTLY" : ""), SqlType.ALTER));
+					}
+
+					@Override
+					public boolean requiresNoTransaction(DetachMode mode) {
+						return mode == DetachMode.CONCURRENTLY;
 					}
 				};
 			}
@@ -224,6 +235,36 @@ class PartitionApplierTest {
 		}
 
 		@Override
+		public List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) {
+			return List.copyOf(world.pendingDetaches);
+		}
+
+		@Override
+		public boolean tryLockSession(Connection connection, ParentTableIdentity parent) {
+			world.events.add("tryLockSession " + parent.tableName());
+			return !world.sessionLockedByOther;
+		}
+
+		@Override
+		public boolean unlockSession(Connection connection, ParentTableIdentity parent) {
+			world.events.add("unlockSession " + parent.tableName());
+			return true;
+		}
+
+		@Override
+		public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+				Duration statementTimeout) {
+			world.events.add("session timeouts " + lockTimeout + " " + statementTimeout);
+			return Map.of("lock_timeout", "0", "statement_timeout", "0");
+		}
+
+		@Override
+		public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) {
+			world.events.add("restore " + new java.util.TreeMap<>(settings));
+			return !world.restoreFails;
+		}
+
+		@Override
 		public Instant currentTime(Connection connection) {
 			world.events.add("clock");
 			return world.databaseTime;
@@ -234,6 +275,9 @@ class PartitionApplierTest {
 				String tableName) {
 			if (world.stateOverride.containsKey(tableName)) {
 				return world.stateOverride.get(tableName);
+			}
+			if (world.pendingDetaches.contains("public." + tableName)) {
+				return new PartitionState(world.oid(tableName), PartitionState.Kind.DETACH_PENDING);
 			}
 			if (world.names(parent.tableName()).contains(tableName)) {
 				return new PartitionState(world.oid(tableName), PartitionState.Kind.ATTACHED);
@@ -330,7 +374,7 @@ class PartitionApplierTest {
 						applyPending(world);
 						return null;
 					case "createStatement":
-						return statement(world);
+						return statement(world, autoCommit);
 					default:
 						throw new UnsupportedOperationException(method.getName());
 					}
@@ -358,19 +402,26 @@ class PartitionApplierTest {
 				.format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")) + "+00";
 	}
 
-	private static Statement statement(World world) {
+	private static Statement statement(World world, boolean[] autoCommit) {
 		return (Statement) Proxy.newProxyInstance(PartitionApplierTest.class.getClassLoader(),
 				new Class<?>[] { Statement.class }, (proxy, method, args) -> {
 					switch (method.getName()) {
 					case "execute":
 						String sql = (String) args[0];
 						if (world.failExecuteContaining != null && sql.contains(world.failExecuteContaining)) {
+							if (world.failLeavesPending) {
+								String[] parts = sql.split(" ");
+								world.pendingDetaches.add("public." + parts[2]);
+							}
 							throw new SQLException("rejected", world.failExecuteState);
 						}
 						world.executed.add(sql);
 						String[] parts = sql.split(" ");
 						if (parts[0].equals("DETACH")) {
 							world.pending.add(new String[] { "DETACH", parts[1], parts[2] });
+							if (autoCommit[0]) {
+								applyPending(world);
+							}
 						} else {
 							world.pending.add(new String[] { parts[1], parts[2], parts[3], parts[4] });
 						}
@@ -1116,5 +1167,115 @@ class PartitionApplierTest {
 		String text = PartitionPlanReport.toText(planned);
 		assertTrue(text.contains("detach events_p202608"), text);
 		assertTrue(text.contains("expired partitions left for later runs: 1"), text);
+	}
+
+	// ---- expiry (CONCURRENTLY) ----
+
+	private static PartitionPolicy concurrently(String table) {
+		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
+				java.time.Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
+	}
+
+	@Test
+	void detachesConcurrentlyOutsideATransactionUnderASessionLock() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, expiry.status(), expiry.message());
+		assertEquals(List.of("CREATE events events_p202701 2027-01-01 2027-02-01",
+				"DETACH events events_p202608 CONCURRENTLY"), world.executed);
+		assertEquals("events", world.detached.get("events_p202608"));
+		List<String> events = world.events;
+		int lock = events.indexOf("tryLockSession events");
+		int started = events.indexOf("expiry started events [events_p202608#1000]");
+		int timeouts = events.indexOf("session timeouts PT3S PT30S");
+		int unlock = events.indexOf("unlockSession events");
+		int restore = events.indexOf("restore {lock_timeout=0, statement_timeout=0}");
+		assertTrue(0 <= lock && lock < started && started < timeouts && timeouts < unlock && unlock < restore,
+				events.toString());
+		assertFalse(events.contains("implicit commit"));
+		assertTrue(result.isSuccessful());
+		assertEquals(PartitionApplyResult.ConnectionState.OPEN, result.connectionState());
+	}
+
+	@Test
+	void aPendingDetachStopsNewDetaches() throws SQLException {
+		for (PartitionPolicy policy : List.of(expiring("events"), concurrently("events"))) {
+			World world = expiredWorld();
+			world.pendingDetaches.add("public.events_p202609");
+			PartitionApplyResult result = apply(world, allowDetach(), true, List.of(policy));
+			PartitionExpiryResult expiry = result.results().getFirst().expiry();
+			assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, expiry.status());
+			assertTrue(expiry.message().contains("FINALIZE"), expiry.message());
+			assertFalse(world.executed.stream().anyMatch(sql -> sql.startsWith("DETACH")), world.executed.toString());
+			assertFalse(result.isSuccessful());
+		}
+	}
+
+	@Test
+	void anInterruptedConcurrentDetachIsPending() throws SQLException {
+		World world = expiredWorld();
+		world.failExecuteContaining = "CONCURRENTLY";
+		world.failExecuteState = "57014";
+		world.failLeavesPending = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, expiry.status());
+		assertEquals(FailureKind.STATEMENT_TIMEOUT, expiry.failureKind());
+		assertTrue(world.events.contains("unlockSession events"));
+		assertEquals(PartitionApplyResult.ConnectionState.OPEN, result.connectionState());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aRejectedConcurrentDetachLeavesThePartitionAttached() throws SQLException {
+		World world = expiredWorld();
+		world.failExecuteContaining = "CONCURRENTLY";
+		world.failExecuteState = "23503";
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.FAILED, expiry.status());
+		assertEquals("23503", expiry.sqlState());
+		assertTrue(world.names("events").contains("events_p202608"));
+	}
+
+	@Test
+	void aLostConnectionDuringAConcurrentDetachIsVerified() throws SQLException {
+		World world = expiredWorld();
+		world.failExecuteContaining = "CONCURRENTLY";
+		world.failExecuteState = "08006";
+		world.failLeavesPending = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
+		PartitionExpiryResult expiry = result.results().getFirst().expiry();
+		assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, expiry.status());
+		assertTrue(world.events.contains("abort"));
+		assertFalse(world.events.contains("unlockSession events"));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void anotherRunHoldingTheSessionLockDefers() throws SQLException {
+		World world = expiredWorld();
+		world.sessionLockedByOther = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
+		assertEquals(PartitionExpiryResult.Status.DEFERRED_CONCURRENT,
+				result.results().getFirst().expiry().status());
+		assertFalse(world.events.contains("unlockSession events"));
+		assertFalse(world.executed.stream().anyMatch(sql -> sql.startsWith("DETACH")));
+	}
+
+	@Test
+	void settingsThatCannotBePutBackDiscardTheConnection() throws SQLException {
+		World world = expiredWorld().parent("orders", 200).partition("orders", "orders_p202612", "2026-12-01",
+				"2027-01-01");
+		world.restoreFails = true;
+		PartitionApplyResult result = apply(world, allowDetach(), true,
+				List.of(concurrently("events"), policy("orders")));
+		assertEquals(PartitionExpiryResult.Status.APPLIED, result.results().getFirst().expiry().status());
+		assertTrue(world.events.contains("abort"));
+		assertEquals(Status.NOT_APPLIED, result.results().get(1).status());
+		assertFalse(result.isSuccessful());
+		assertTrue(result.connectionState() != PartitionApplyResult.ConnectionState.OPEN);
 	}
 }

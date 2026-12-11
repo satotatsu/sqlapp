@@ -26,7 +26,7 @@ final class MySqlModelCatalog {
 	}
 	private MySqlModelCatalog() { }
 
-	static Map<Name, Output> read(Connection connection, List<Name> names, boolean fold) throws SQLException {
+	static Map<Name, Output> read(Connection connection, List<Name> names, boolean fold, String columnDefaultExpression) throws SQLException {
 		Map<Name, Output> result = new LinkedHashMap<>();
 		query(connection, "SELECT t.TABLE_SCHEMA,t.TABLE_NAME,t.TABLE_TYPE,t.TABLE_COMMENT,t.ENGINE,v.VIEW_DEFINITION,v.SECURITY_TYPE,v.CHECK_OPTION "
 				+ "FROM INFORMATION_SCHEMA.TABLES t LEFT JOIN INFORMATION_SCHEMA.VIEWS v ON t.TABLE_SCHEMA=v.TABLE_SCHEMA AND t.TABLE_NAME=v.TABLE_NAME WHERE "
@@ -36,7 +36,7 @@ final class MySqlModelCatalog {
 			output.unsafe |= "VIEW".equals(output.type) && (!"INVOKER".equals(rows.getString(7)) || !"NONE".equals(rows.getString(8)));
 			result.put(new Name(rows.getString(1), rows.getString(2)).normalized(fold), output);
 		});
-		query(connection, "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,COLLATION_NAME,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,GENERATION_EXPRESSION "
+		query(connection, "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,COLLATION_NAME,IS_NULLABLE," + columnDefaultExpression + ",EXTRA,GENERATION_EXPRESSION "
 				+ "FROM INFORMATION_SCHEMA.COLUMNS WHERE " + condition(names, "TABLE_SCHEMA", "TABLE_NAME")
 				+ " ORDER BY TABLE_SCHEMA,TABLE_NAME,ORDINAL_POSITION", names, rows -> {
 			Output output = result.get(new Name(rows.getString(1), rows.getString(2)).normalized(fold));

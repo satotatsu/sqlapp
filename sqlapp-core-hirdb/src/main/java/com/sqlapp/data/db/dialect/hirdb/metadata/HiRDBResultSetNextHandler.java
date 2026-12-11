@@ -23,7 +23,9 @@ import com.sqlapp.jdbc.ExResultSet;
 import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 import com.sqlapp.util.CommonUtils;
 
-/** Trims dictionary CHAR padding. Source fragments must use ResultSet directly. */
+/**
+ * Trims dictionary CHAR padding. Source fragments must use ResultSet directly.
+ */
 abstract class HiRDBResultSetNextHandler extends ResultSetNextHandler {
 	@Override
 	public String getString(ExResultSet rs, String column) throws SQLException {

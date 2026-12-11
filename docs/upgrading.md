@@ -7,6 +7,17 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Transform publication outcomes
+
+MySQL and MariaDB Transform publication exceptions now share
+`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
+MySQL-specific exception class and the meaning of `outcome()` and `target()`
+are retained, but the enum's binary name and the return type of `outcome()`
+have moved from `MySqlModelPublicationException.Outcome` to the shared type.
+Update explicit imports to the shared enum and recompile consumers with all
+updated sqlapp modules. Existing model YAML and MySQL ownership/lineage markers
+are unchanged; MariaDB uses its own ownership namespace.
+
 ## SQL generation
 
 The generic JDBC column reader now rejects generated columns when their expression

@@ -206,8 +206,11 @@ public final class BulkMigrationTargetValidator {
 			uniqueKeys.add(primaryKey);
 		}
 		final Map<String, Set<String>> indexes = new LinkedHashMap<>();
+		// approximate: only the index definitions are needed. Exact statistics make
+		// the Oracle driver run ANALYZE with the name unquoted, which fails for a
+		// lower-case table name and rewrites the table statistics.
 		try (ResultSet values = connection.getMetaData().getIndexInfo(identity.catalog(), identity.schema(),
-				identity.name(), true, false)) {
+				identity.name(), true, true)) {
 			while (values.next()) {
 				final String name = values.getString("INDEX_NAME");
 				final String column = values.getString("COLUMN_NAME");

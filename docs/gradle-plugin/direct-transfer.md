@@ -536,6 +536,19 @@ sorting and unique checks, such as case and accent sensitivity,
 `[SCHEMA_COLLATION]`; the warning names the collation most source columns use
 and each column with another one, which needs an equivalent collation set on
 the target. With `APPLY_DIFFERENCES`, existing target collations are kept.
+Between SQL Server databases the source column collations are written with
+`COLLATE`, so they are kept even when the database defaults differ.
+
+Oracle stores an empty string as NULL. When Oracle is the target and the source
+is another product, the review counts the empty strings of each variable-length
+character column in the source, `[DATA_EMPTY_STRING]`. In a nullable column the
+copy writes them as NULL, what Oracle stores, and verification treats `''` and
+NULL as equal for that column; check that applications read NULL as empty. In a
+NOT NULL column the copy would fail, so replace them in the source (or make the
+target column nullable) before copying. Primary key columns and columns that
+already have a conversion are only reported; verification would report them as
+mismatched. An Oracle `DATE`, which has a time of day, is
+created as a timestamp on other products and keeps the time.
 
 Decimal columns without a declared precision (PostgreSQL `numeric`, Oracle
 `NUMBER`) are created with the widest precision the target allows and half of

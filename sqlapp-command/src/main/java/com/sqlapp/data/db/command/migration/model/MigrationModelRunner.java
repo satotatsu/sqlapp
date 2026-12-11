@@ -10,6 +10,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.sqlapp.data.db.command.migration.verification.MigrationTransformationTestResult;
 import com.sqlapp.data.db.command.migration.verification.MigrationTransformationTestRunner;
@@ -21,6 +23,8 @@ import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
 import com.sqlapp.data.schemas.migration.MigrationTransformationTest;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
+import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
+import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
 
 /**
  * Builds models in dependency order inside the connected engine, checks them
@@ -53,11 +57,15 @@ public final class MigrationModelRunner {
 	 * @param committed     whether the complete run succeeded, including its data
 	 *                      tests
 	 * @param transactional whether failure rolls every model of the run back
+	 * @param runId         ID of the run
+	 * @param attemptId     ID of the transaction attempt of the run
+	 * @param evidence      transaction details captured before the commit, or
+	 *                      null when the engine records none
 	 */
 	public record Result(List<ModelResult> models, MigrationModelDataTests.Results dataTests, boolean committed,
-			boolean transactional) {
+			boolean transactional, String runId, String attemptId, MigrationModelTransactionEvidence evidence) {
 		public Result(List<ModelResult> models, MigrationModelDataTests.Results dataTests, boolean committed) {
-			this(models, dataTests, committed, true);
+			this(models, dataTests, committed, true, null, null, null);
 		}
 
 		public Result {
@@ -81,15 +89,31 @@ public final class MigrationModelRunner {
 		}
 	}
 
+	/** A commit about to be sent; see {@link Options#beforeCommit()}. */
+	public record CommitAttempt(String runId, String attemptId, MigrationModelTransactionEvidence evidence) {
+	}
+
 	/**
-	 * @param fullRefresh rebuild incremental models from all rows
-	 * @param dataTests   data tests to run before committing
+	 * @param fullRefresh  rebuild incremental models from all rows
+	 * @param dataTests    data tests to run before committing
+	 * @param settings     replacement mode and lock timeout; engines that cannot
+	 *                     honour a non-default value reject it before any change
+	 * @param beforeCommit called with the run and transaction IDs just before the
+	 *                     commit is sent, so that they are recorded even when the
+	 *                     process ends before the commit is acknowledged; may be
+	 *                     null
 	 */
-	public record Options(boolean fullRefresh, List<MigrationModelDataTest> dataTests) {
+	public record Options(boolean fullRefresh, List<MigrationModelDataTest> dataTests,
+			MigrationModelExecutionSettings settings, Consumer<CommitAttempt> beforeCommit) {
 		public static final Options DEFAULT = new Options(false, List.of());
+
+		public Options(final boolean fullRefresh, final List<MigrationModelDataTest> dataTests) {
+			this(fullRefresh, dataTests, MigrationModelExecutionSettings.DEFAULT, null);
+		}
 
 		public Options {
 			dataTests = dataTests == null ? List.of() : List.copyOf(dataTests);
+			settings = settings == null ? MigrationModelExecutionSettings.DEFAULT : settings;
 		}
 	}
 
@@ -124,19 +148,31 @@ public final class MigrationModelRunner {
 			throw new IllegalArgumentException(
 					"This model executor requires auto-commit; model publications cannot be rolled back.");
 		}
+		final String runId = UUID.randomUUID().toString();
+		final String attemptId = UUID.randomUUID().toString();
 		executor.validateModels(connection, selected);
-		if (!transactional)
+		if (!transactional) {
+			executor.beginRun(connection, selected, options.settings());
 			for (var model : selected) {
 				resolveSql(plan, executor, model);
 				if (model.isIncremental())
 					incrementalBuild(connection, plan, executor, model, options.fullRefresh());
 			}
+		}
 		final List<ModelResult> results = new ArrayList<>();
 		MigrationModelDataTests.Results dataTests = null;
+		MigrationModelTransactionEvidence evidence = null;
 		boolean committed = false;
+		// A transaction that is not known to have ended must not be touched again:
+		// restoring auto-commit would commit it.
+		boolean ended = !transactional;
 		if (transactional)
 			connection.setAutoCommit(false);
 		try {
+			if (transactional) {
+				executor.beginRun(connection, selected, options.settings());
+				evidence = executor.transactionEvidence(connection);
+			}
 			String failed = null;
 			for (final MigrationModel model : selected) {
 				if (failed != null) {
@@ -163,11 +199,23 @@ public final class MigrationModelRunner {
 			final String reason = failed != null ? "model " + failed + " failed"
 					: dataTests != null && !dataTests.isSuccess() ? "data tests failed" : null;
 			if (reason == null) {
-				if (transactional)
-					connection.commit();
+				if (transactional) {
+					if (options.beforeCommit() != null)
+						options.beforeCommit().accept(new CommitAttempt(runId, attemptId, evidence));
+					try {
+						connection.commit();
+					} catch (SQLException | RuntimeException failure) {
+						rollbackQuietly(connection, failure);
+						throw new MigrationModelTransactionException(
+								MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, runId, attemptId,
+								evidence, failure);
+					}
+					ended = true;
+				}
 				committed = true;
 			} else if (transactional) {
-				connection.rollback();
+				rollback(connection, runId, attemptId, evidence, null);
+				ended = true;
 				for (int i = 0; i < results.size(); i++) {
 					final ModelResult built = results.get(i);
 					if (built.status() == Status.SUCCESS) {
@@ -176,19 +224,49 @@ public final class MigrationModelRunner {
 					}
 				}
 			}
+		} catch (MigrationModelTransactionException e) {
+			throw e;
 		} catch (SQLException | RuntimeException e) {
-			try {
-				if (transactional)
-					connection.rollback();
-			} catch (SQLException rollback) {
-				e.addSuppressed(rollback);
+			if (transactional && !ended) {
+				rollback(connection, runId, attemptId, evidence, e);
+				ended = true;
 			}
 			throw e;
 		} finally {
-			if (transactional)
+			if (transactional && ended)
 				connection.setAutoCommit(autoCommit);
 		}
-		return new Result(results, dataTests, committed, transactional);
+		return new Result(results, dataTests, committed, transactional, runId, attemptId, evidence);
+	}
+
+	/**
+	 * Rolls the run back. A rollback that is not acknowledged leaves the outcome
+	 * unknown.
+	 *
+	 * @param failure the failure that ended the run, or null
+	 */
+	private static void rollback(final Connection connection, final String runId, final String attemptId,
+			final MigrationModelTransactionEvidence evidence, final Exception failure)
+			throws MigrationModelTransactionException {
+		try {
+			connection.rollback();
+		} catch (SQLException | RuntimeException rollback) {
+			final Throwable cause = failure == null ? rollback : failure;
+			if (failure != null)
+				failure.addSuppressed(rollback);
+			throw new MigrationModelTransactionException(
+					MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, runId, attemptId, evidence,
+					cause);
+		}
+	}
+
+	/** Ends the session's transaction after a lost commit; proves nothing. */
+	private static void rollbackQuietly(final Connection connection, final Exception failure) {
+		try {
+			connection.rollback();
+		} catch (SQLException | RuntimeException rollback) {
+			failure.addSuppressed(rollback);
+		}
 	}
 
 	/** Builds one model; returns a note for an incremental model. */

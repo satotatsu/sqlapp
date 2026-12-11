@@ -24,6 +24,10 @@ settings to guess transaction or conversion guarantees. Databases and inputs
 must already exist. `schema` means a MySQL database. Database names containing
 backticks are unsupported. Identifiers must fit 64 characters.
 
+Schema metadata records `lower_case_table_names`: mode 0 preserves case-sensitive
+table identity; modes 1 and 2 resolve table aliases without case sensitivity.
+PUBLISH uses that captured policy and still rejects ambiguous selections.
+
 ```yaml
 sources:
   - name: orders
@@ -119,6 +123,12 @@ lineage and reports before a reviewed retry/resume. No automatic recovery is add
 
 ### Verification
 
+Publication outcomes now use the shared
+`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome` enum.
+`MySqlModelPublicationException` remains the MySQL-specific exception subtype,
+and `outcome()`/`target()` retain their meaning. Recompile clients using the old
+nested enum binary name together with the updated modules.
+
 Opt-in tests create and remove disposable MySQL containers; they never read
 external connection environment variables:
 
@@ -138,6 +148,8 @@ MariaDB、Aurora MySQLへの対応範囲は自動拡張しません。
 既定DBと入力を事前に用意し、接続はUTC・utf8mb4・strict SQL modeで設定してください。
 必要条件は上記のとおりで、実行側が黙って接続設定を変更することはありません。
 schemaはMySQLのDBを意味し、バッククォートを含むDB名には対応しません。
+Schemaには`lower_case_table_names`の名前解決方針も保存します。0では表名の大小文字を
+区別し、1／2では区別せずにPUBLISH対象を解決します。曖昧な選択は拒否します。
 ファイルは先にロードします。VIEWのパラメーターは未対応ですが、TABLEとINCREMENTALは
 既存のパラメーターとisIncremental分岐を使えます。fixtureはNO_BACKSLASH_ESCAPESに
 依存しないUTF-8の16進リテラルとUNION ALLで生成します。

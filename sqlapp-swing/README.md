@@ -2279,7 +2279,8 @@ functions that use the transferred tables (`[SCHEMA_DEPENDENT_OBJECT]`) as
 **Source / Views and triggers**, decimal columns without a declared precision as
 **Target / Decimal precision** (`[SCHEMA_NUMERIC_PRECISION]`), and source
 collations not carried to another product as **Target / Collations**
-(`[SCHEMA_COLLATION]`).
+(`[SCHEMA_COLLATION]`), and empty strings that an Oracle target stores as NULL
+as **Source / Empty strings** (`[DATA_EMPTY_STRING]`).
 
 ## Filter warnings and retain package context after import
 

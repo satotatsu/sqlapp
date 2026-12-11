@@ -123,9 +123,9 @@ final class TransferDependentObjects {
 	}
 
 	/**
-	 * A procedure or function whose body names a transferred table: which tables
-	 * it reads and writes, its language, and the triggers that call it. Routines
-	 * are not converted; their bodies are in each product's procedural language.
+	 * A procedure or function whose body names a transferred table: which tables it
+	 * reads and writes, its language, and the triggers that call it. Routines are
+	 * not converted; their bodies are in each product's procedural language.
 	 *
 	 * @return {@code null} when the body names no transferred table
 	 */
@@ -167,16 +167,18 @@ final class TransferDependentObjects {
 			parts.add("is written in " + routine.getLanguage());
 		}
 		if (!written.isEmpty()) {
-			final var missing = written.stream()
-					.filter(name -> !transferred.contains(name.toLowerCase(Locale.ROOT))).toList();
+			final var missing = written.stream().filter(name -> !transferred.contains(name.toLowerCase(Locale.ROOT)))
+					.toList();
 			parts.add("writes " + String.join(", ", written)
 					+ (missing.isEmpty() ? "" : " (not transferred: " + String.join(", ", missing) + ")"));
 		}
 		final var callers = new ArrayList<String>();
 		for (final Trigger trigger : triggers) {
 			final String statement = trigger.getStatement() == null ? "" : String.join("\n", trigger.getStatement());
-			if (Pattern.compile("\\bexecute\\s+(?:function|procedure)\\s+(?:[\\w$\"]+\\.)?\"?"
-					+ Pattern.quote(routine.getName()) + "\"?\\s*\\(", Pattern.CASE_INSENSITIVE).matcher(statement).find()) {
+			if (Pattern
+					.compile("\\bexecute\\s+(?:function|procedure)\\s+(?:[\\w$\"]+\\.)?\"?"
+							+ Pattern.quote(routine.getName()) + "\"?\\s*\\(", Pattern.CASE_INSENSITIVE)
+					.matcher(statement).find()) {
 				callers.add(trigger.getName());
 			}
 		}

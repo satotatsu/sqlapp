@@ -110,6 +110,15 @@ is to convert whenever a reasonable value exists rather than reject input.
   forms (`/*$ref*/` and `/*$source*/` placeholders) are recommended; the explicit
   form `/*$ref('name')*/` remains supported. (2026-12)
 - See the [sqlapp Transform specification](sqlapp-transform-spec.md).
+- Deliver PostgreSQL Transform as a small 1a executor, followed by 1b structural
+  rebuild/recovery integration. Prefer database-native locks and transaction
+  status over a new external recovery platform. Classify review findings as
+  required now, deferred or unsupported; expanding delivery gates needs a
+  concrete use case and maintainer agreement. (2026-12)
+- PostgreSQL Transform has a feature-level minimum of PostgreSQL 10 for native
+  transaction-status lookup. This does not remove older PostgreSQL Dialects or
+  their metadata/SQL support; implement and report the feature gate separately.
+  (2026-12)
 
 ## Supported version boundaries
 

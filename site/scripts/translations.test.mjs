@@ -48,8 +48,12 @@ test('report missing, reject drift, accept reviewed source, then detect stale pr
     fs.writeFileSync(path.join(root, 'README.md'), '# Product\n');
     const missingExtraPages = run('--strict');
     assert.equal(missingExtraPages.status, 1);
-    assert.match(missingExtraPages.stdout, /UNTRANSLATED sqlapp-example\/README.md/);
+    assert.match(missingExtraPages.stdout, /UNTRANSLATED \(optional\) sqlapp-example\/README.md/);
     assert.match(missingExtraPages.stdout, /UNTRANSLATED README.md/);
+    fs.writeFileSync(path.join(root, 'site/translations/ja/README.md'), '# 製品\n');
+    assert.equal(run('--accept').status, 0);
+    // A module page without a translation is an optional English fallback.
+    assert.equal(run('--strict').status, 0);
     fs.mkdirSync(path.join(root, 'site/translations/ja/sqlapp-example'));
     fs.writeFileSync(path.join(root, 'site/translations/ja/sqlapp-example/README.md'), '# モジュール\n`run`を使用。\n');
     fs.writeFileSync(path.join(root, 'site/translations/ja/README.md'), '# 製品\n');
@@ -59,6 +63,26 @@ test('report missing, reject drift, accept reviewed source, then detect stale pr
     const stale = run();
     assert.equal(stale.status, 1);
     assert.match(stale.stderr, /STALE docs\/guide.md/);
+    // An existing module translation is not optional once its source changes.
+    fs.appendFileSync(path.join(module, 'README.md'), '\nNew module behavior.\n');
+    assert.match(run().stderr, /STALE sqlapp-example\/README.md/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('publish module guides but not contributor-only pages or the internal test module', async () => {
+  const { sourceDocuments } = await import('./source-documents.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlapp-sources-'));
+  try {
+    fs.mkdirSync(path.join(root, 'docs'));
+    fs.writeFileSync(path.join(root, 'docs/guide.md'), '# Guide\n');
+    for (const [module, files] of [['sqlapp-core-example', ['README.md', 'DATA_TYPES.md', 'AGENTS.md', 'ENHANCEMENT_STATUS.md', 'INTEGRATION_TESTS.md']], ['sqlapp-core-dialect-test', ['README.md']]]) {
+      fs.mkdirSync(path.join(root, module));
+      for (const file of files) fs.writeFileSync(path.join(root, module, file), '# Page\n');
+    }
+    const published = sourceDocuments(root).map(file => path.relative(root, file).replaceAll('\\', '/')).sort();
+    assert.deepEqual(published, ['docs/guide.md', 'sqlapp-core-example/DATA_TYPES.md', 'sqlapp-core-example/README.md']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -227,6 +227,13 @@ SQL Server トリガー（2026-12-06）：`SqlServer2005TriggerReader` は表ト
 ... TRIGGER` 後の最初の `AS` 単語を使います。SQL Server 2022 の `SqlServer2022MetadataReaderTest
 .triggerRoundTrip` で読み取り・削除・生成 SQL による再作成と2行の INSERT を検証しました。`TriggerRoundTripTest` は PostgreSQL 17、MySQL 8.4、MariaDB 11.8、SQL Server 2022、Oracle 23 で、行・文単位、BEFORE/AFTER/INSTEAD OF、INSERT/UPDATE/DELETE、複数文の本体と WHEN 条件を同様に検証します。他製品の変更は不要でした。
 
+ビューの集合演算とサブクエリ（2026-12-11）：`ViewQueryMigration` は UNION/INTERSECT/EXCEPT/MINUS の各分岐を個別に変換し、句の中の各 `(SELECT ...)` を、書き換え処理が値・IN リスト・`EXISTS (...)` として読むプレースホルダに置き換えます。その後、外側の名前を見える状態でサブクエリを変換し（相関サブクエリ）、元の位置に戻します。単独の被演算子だった場合は括弧で囲みます。式に名前が必要なのはビュー自身の選択リストだけです。`cond IS [NOT] TRUE/FALSE`（MySQL は NOT EXISTS をこの形で保存します）は、移行先が対応していれば（`supportsBooleanTests`：PostgreSQL、MySQL）そのまま残し、それ以外では条件または NOT として書きます。条件が EXISTS でなければその旨を記録します。実データベースで検証済み：UNION ALL、スカラーサブクエリ、相関 EXISTS を含む SQL Server のビューを PostgreSQL 17 に作成。同じことを PostgreSQL から MySQL 8.4 へ、さらに MySQL が保存した定義から PostgreSQL へ戻す方向でも確認しました。
+
+SQL Server の列照合順序（2026-12-11）：`columns2008.sql`、`columns2016.sql`、`columns2025.sql` は `collation_name AS collation` と別名を付けていましたが、`SqlServer2000ColumnReader` は `collation_name` を読むため、SQL Server 2008 以降の列の照合順序が読まれていませんでした（2005 と型の列は正しく読まれていました）。現在は読み取ります。異種製品間では `TransferCheckConversions.collations` が計画した表から列と表の照合順序・文字セットを除き（除かないと MySQL に `COLLATE Japanese_CI_AS` が渡りエラー 1273 で失敗します）、`[SCHEMA_COLLATION]` を報告します。最も多い照合順序と異なる列を名前で示します（`compatibility` なので、ERROR ポリシーではそれらで停止します）。`keepTargetDetails` は、計画が空のままにした既存の移行先の照合順序を保持します。SQL Server 2022 で検証済み：テンポラル表の `varchar COLLATE Japanese_CI_AS
+NOT NULL` 列を生成した ALTER で拡張し、別の列を NULL 許可に変更。現行表と履歴表の照合順序と NULL 可否は保たれ、バージョン管理も有効のままでした。`SqlServerSqlBuilder.collateDefinition` は、CREATE TABLE と ALTER COLUMN で文字列列の `COLLATE` を書くようになりました（書かないと SQL Server は列をデータベース既定に戻します）。既知のカタログのデータベース既定と同じ照合順序は省きます。転送元スキーマのようにカタログがない場合はすべての照合順序を書くため、SQL Server 同士では元の照合順序をそのまま保ちます。生成した CREATE で表を削除・再作成して SQL Server 2022 で検証しました。
+
+依存ルーチン（2026-12-11）：`TransferDependentObjects` は元のプロシージャと関数も読み取り（本体のため `getAllFull`）、文または定義が転送対象表を参照するものを `[SCHEMA_DEPENDENT_OBJECT]` として列挙します。使用する表、言語、書き込み先の表（トリガーの `WRITES` パターン。転送対象外は明示）、それを `EXECUTE FUNCTION|PROCEDURE` するトリガーを示します。ルーチンは変換しません。検証済み：SQL Server のプロシージャと関数、PostgreSQL の plpgsql 関数。転送対象表を参照しないルーチンは列挙されません。
+
 ビューのクエリ（2026-12-06）：
 
 - `ViewQueryMigration.convert` は SELECT を句と FROM 参照に分割し、`DefaultExpressionRewriter.rewriteQueryPart` で式・条件を変換します。`alias.column` と `schema.table.column`（スキーマは除去）、クエリ専用の COUNT/SUM/AVG/MIN/MAX（整数 AVG は差分を記録）を扱います。`::type` は既知の複数語型名だけを読むため `'big'::text ELSE` を解析できます。

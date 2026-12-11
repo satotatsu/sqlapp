@@ -20,6 +20,32 @@ public interface MigrationModelExecutor {
 	/** Validates the selected build before any model is changed. */
 	default void validateModels(Connection connection, java.util.List<MigrationModel> models) throws SQLException { }
 
+	/**
+	 * Starts a run after {@link #validateModels} and before the first model is
+	 * built. For a transactional executor the caller has already turned
+	 * auto-commit off, so the executor may take transaction-scoped locks and
+	 * settings and check the outputs again under them; validateModels itself
+	 * must stay read-only. The default accepts only the default settings, so a
+	 * setting the engine cannot honour fails before any change.
+	 *
+	 * @param models   the selected models, in build order
+	 * @param settings execution settings of the run
+	 */
+	default void beginRun(Connection connection, java.util.List<MigrationModel> models,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		if (!settings.isDefault()) {
+			throw new IllegalArgumentException("This model engine does not support the replacement mode or lock timeout settings: " + settings);
+		}
+	}
+
+	/**
+	 * Transaction details known before commit, or null when the engine records
+	 * none. Called by the caller just before it commits.
+	 */
+	default MigrationModelTransactionEvidence transactionEvidence(Connection connection) throws SQLException {
+		return null;
+	}
+
 	/** Called once per evaluated statement before JDBC prepare, for builds and model unit tests. */
 	default void prepareParameters(com.sqlapp.jdbc.sql.SqlParameterCollection parameters) { }
 

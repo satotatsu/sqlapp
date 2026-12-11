@@ -425,8 +425,6 @@ class PartitionPlannerTest {
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null)));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 0));
-		assertThrows(IllegalArgumentException.class,
-				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
 	}
 
 	@Test
@@ -451,5 +449,70 @@ class PartitionPlannerTest {
 		assertEquals(3, plan.expired().size());
 		// a foreign table holds its period: it is not created again
 		assertTrue(plan.creates().isEmpty(), names(plan.creates()).toString());
+	}
+
+	private static PartitionPolicy concurrentPolicy() {
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
+				Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
+	}
+
+	private static PartitionDdlFactory concurrentFactory(boolean concurrent) {
+		PartitionDdlFactory base = detachingFactory(true);
+		return new PartitionDdlFactory() {
+			@Override
+			public java.util.Set<PartitionOperation> supportedOperations() {
+				java.util.Set<PartitionOperation> operations = java.util.EnumSet.copyOf(base.supportedOperations());
+				if (concurrent) {
+					operations.add(PartitionOperation.DETACH_CONCURRENTLY);
+				}
+				return operations;
+			}
+
+			@Override
+			public List<com.sqlapp.data.db.sql.SqlOperation> createPartition(Table parent, Table partition,
+					PartitionBound bound) {
+				return base.createPartition(parent, partition, bound);
+			}
+
+			@Override
+			public List<com.sqlapp.data.db.sql.SqlOperation> detachPartition(Table parent, Table partition,
+					DetachMode mode) {
+				return base.detachPartition(parent, partition, mode);
+			}
+
+			@Override
+			public boolean requiresNoTransaction(DetachMode mode) {
+				return mode == DetachMode.CONCURRENTLY;
+			}
+		};
+	}
+
+	@Test
+	void plansAConcurrentDetachOutsideATransaction() {
+		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), oldPartitions(), List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertEquals("DETACH events_p202607 CONCURRENTLY", plan.detaches().getFirst().sql().getFirst().getSqlText());
+		assertFalse(plan.detaches().getFirst().transactional());
+		assertTrue(plan.issues().stream().noneMatch(i -> i.severity() == PartitionPlanIssue.Severity.ERROR));
+	}
+
+	@Test
+	void aConcurrentDetachNeedsADatabaseThatCanDoIt() {
+		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), oldPartitions(), List.of(),
+				concurrentFactory(false), PG, NOW);
+		assertEquals(1, count(plan, Code.UNSUPPORTED_OPERATION));
+	}
+
+	@Test
+	void aConcurrentDetachIsAnErrorWithADefaultPartition() {
+		List<ExistingPartition> partitions = new java.util.ArrayList<>(oldPartitions());
+		partitions.add(new ExistingPartition("public", "events_default", PartitionBound.defaultBound("DEFAULT")));
+		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), partitions, List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertEquals(1, count(plan, Code.CONCURRENT_DETACH_WITH_DEFAULT));
+		PartitionPlan normal = planner.plan(expiring(1), parent(DataType.DATE), partitions, List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertEquals(0, count(normal, Code.CONCURRENT_DETACH_WITH_DEFAULT));
 	}
 }

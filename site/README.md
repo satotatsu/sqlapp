@@ -44,7 +44,8 @@ test an external database or a cross-vendor migration.
 - `scripts/`: staging, output verification and translation checks.
 - `.generated/`: ignored staging, public demo artifacts and VitePress output.
 
-Only the staging step rewrites repository-source links to GitHub links. English
+Only the staging step rewrites repository-source links to GitHub links, including
+links to repository pages that are not published. English
 content is never maintained in a second copy. The Compatibility Matrix remains
 the only manually maintained database support inventory. Its evidence distinguishes
 implemented capabilities, configured tests and recorded real-engine runs.
@@ -60,18 +61,23 @@ internal links in the output and on GitHub. Never edit `.generated/`.
 After reviewing the translation, run `node scripts/translations.mjs --accept`.
 This records source hashes only for translations with matching code and identifiers.
 Staging and translation validation share `scripts/source-documents.mjs`: all
-Markdown under `docs/`, module-level Markdown in `sqlapp-*`, and the root README,
+Markdown under `docs/`, module-level Markdown in `sqlapp-*` except contributor-only
+pages (`AGENTS.md`, `CLAUDE.md`, `ENHANCEMENT_STATUS.md`, `INTEGRATION_TESTS.md`) and the
+internal `sqlapp-core-dialect-test` module, and the root README,
 Japanese README, contribution and license pages. Keep the Japanese README's
 already-Japanese prose while preserving its code and identifiers.
 Run `npm run translations` to detect stale translations or code drift; run
-`npm run translations -- --strict` to also fail for missing translations.
+`npm run translations -- --strict` to also fail for missing translations of guides
+and root pages. Module pages (`sqlapp-*/`) may stay untranslated and are reported as
+`UNTRANSLATED (optional)`; a module translation that exists must still be current.
 Missing translations are reported and explicitly labeled on Japanese preview routes,
 which display the English source until a complete translation is available.
 Do not describe these fallback pages as translated. The strict report is the
 completion check for full language parity. Neither check is part of Java builds
 or library release tasks. Do not use `--accept` without reviewing semantic parity.
 The independent strict translation job gates Pages deployment so the first
-public bilingual release cannot silently ship English fallback guides.
+public bilingual release cannot silently ship English fallback guides. Module
+reference pages are published as labeled English fallbacks until translated.
 
 To add another language, add a VitePress locale in `config.mjs`, extend staging
 and translation checks for that locale, and add complete translated files and

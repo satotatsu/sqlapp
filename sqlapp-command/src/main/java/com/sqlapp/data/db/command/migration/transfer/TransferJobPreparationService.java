@@ -252,6 +252,8 @@ public final class TransferJobPreparationService {
 							selected.plan().getTasks().stream().map(task -> task.getEffectiveSourceTable()).toList(),
 							mapping.configuration());
 			final var identities = new HashSet<String>();
+			final var emptyStringWarnings = new ArrayList<String>();
+			phase = "counting empty strings that the target stores as NULL";
 			for (final var selectedTask : selected.plan().getTasks()) {
 				final Table table = selectedTask.getEffectiveSourceTable();
 				final String identity = identity(table.getCatalogName(), table.getSchemaName(), table.getName());
@@ -261,7 +263,7 @@ public final class TransferJobPreparationService {
 				final var task = Objects.requireNonNull(tasksById.get(selectedTask.getTaskId()));
 				task.put("table", identity);
 				final var mapped = projection == null ? table : projection.bySourceName().get(table.getName());
-				task.put("targetTable", identity(targetCatalog, targetSchema, mapped.getName()));
+				task.put("targetTable", targetIdentity(targetCatalog, targetSchema, mapped.getName()));
 				// A computed column without a target translation is created as a regular
 				// column; copy its source values instead of leaving it empty.
 				if (configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING) {
@@ -286,6 +288,19 @@ public final class TransferJobPreparationService {
 					var copyTypes = projection.copyTypes(table.getName());
 					if (!copyTypes.isEmpty())
 						task.put("columnTypes", new LinkedHashMap<>(copyTypes));
+				}
+				// Oracle stores '' as NULL: count them, and copy them as NULL where the
+				// column allows it, so verification compares what the target stores.
+				@SuppressWarnings("unchecked")
+				final var existing = (Map<String, String>) task.get("columnConversions");
+				final var empty = TransferEmptyStrings.review(from, sourceDialect, targetDialect, table,
+						existing == null ? List.of() : existing.keySet(), configuration.compatibilityPolicy());
+				emptyStringWarnings.addAll(empty.warnings());
+				if (!empty.conversions().isEmpty()) {
+					final var conversions = existing == null ? new LinkedHashMap<String, String>()
+							: new LinkedHashMap<>(existing);
+					conversions.putAll(empty.conversions());
+					task.put("columnConversions", conversions);
 				}
 			}
 			bulk = bulkIO.write(bulk.file(),
@@ -324,6 +339,7 @@ public final class TransferJobPreparationService {
 					configuration.targetConversion());
 			final var copyWarnings = new ArrayList<>(compatibility.warnings());
 			copyWarnings.addAll(TransferSourceOptions.warnings(schema, configuration));
+			copyWarnings.addAll(emptyStringWarnings);
 			phase = "listing source views and triggers that use the transferred tables";
 			final var renamedTables = new java.util.HashMap<String, String>();
 			for (var task : resolved.plan().getTasks())
@@ -457,6 +473,18 @@ public final class TransferJobPreparationService {
 		TransferSequences.loadReferenced(connection, dialect, schema);
 		SchemaUtils.validate(schema);
 		return schema;
+	}
+
+	/**
+	 * The target table of a task. A target connection without a catalog (Oracle)
+	 * gives {@code .schema.table}: {@code schema.table} would keep the source
+	 * table's catalog, such as a PostgreSQL database name, and the target table
+	 * was then not found.
+	 */
+	private static String targetIdentity(String catalog, String schema, String table) {
+		final String identity = identity(catalog, schema, table);
+		return (catalog == null || catalog.isBlank()) && schema != null && !schema.isBlank() ? "." + identity
+				: identity;
 	}
 
 	private static String identity(String catalog, String schema, String table) {

@@ -200,6 +200,13 @@ Both SQL generators write SQL to files or standard output; they do not apply
 the generated statements to the database. Review the output before using it
 in a migration, especially when removing or changing columns.
 
+A trigger, view, function or procedure whose definition changed is replaced:
+SQL Server 2016 SP1 and later use `CREATE OR ALTER`, which keeps its
+permissions; products without their own ALTER for the object drop it and
+create it again, so permissions granted on it must be granted again. Before
+this, such changes produced no SQL on SQL Server, MySQL, H2 and other products,
+and the target kept the old definition.
+
 ### SQL output options
 
 | Property | Type | Behavior when omitted |

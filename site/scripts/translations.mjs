@@ -38,6 +38,7 @@ export function identifiers(text) {
   }
   return values.sort();
 }
+export const isModulePage = relative => /^sqlapp-[^/]+\//.test(relative);
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let errors = 0;
   let missing = 0;
@@ -45,7 +46,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const source of sourceDocuments(repo)) {
     const relative = path.relative(repo, source).replaceAll('\\', '/');
     const translation = path.join(site, 'translations/ja', relative);
-    if (!fs.existsSync(translation)) { console.log(`UNTRANSLATED ${relative}`); missing++; continue; }
+    if (!fs.existsSync(translation)) {
+      // Module reference pages may be published as labeled English fallbacks;
+      // a module translation that exists must still be current.
+      if (isModulePage(relative)) console.log(`UNTRANSLATED (optional) ${relative}`);
+      else { console.log(`UNTRANSLATED ${relative}`); missing++; }
+      continue;
+    }
     const english = fs.readFileSync(source, 'utf8').replaceAll('\r\n', '\n');
     const japanese = fs.readFileSync(translation, 'utf8').replaceAll('\r\n', '\n');
     const codeOK = JSON.stringify(codeBlocks(english)) === JSON.stringify(codeBlocks(japanese));

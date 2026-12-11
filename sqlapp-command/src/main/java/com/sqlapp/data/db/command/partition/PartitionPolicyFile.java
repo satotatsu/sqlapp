@@ -44,8 +44,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * </pre>
  *
  * {@code expiry} needs {@code retention}; without it expired partitions are
- * only reported. {@code mode} {@code CONCURRENTLY} is not supported in this
- * version.
+ * only reported. {@code mode} is {@code NORMAL} or {@code CONCURRENTLY}
+ * (PostgreSQL 14 or later, not with a default partition).
  *
  * Unknown keys, values of the wrong type and missing values are errors; every
  * error is reported with its place, such as {@code policies[1].retention}.

@@ -7,7 +7,9 @@ Models reference each other by name, sqlapp works out the build order, and the
 whole set is built inside one database engine. **DuckDB** supports transactional
 builds and reading CSV/Parquet files in place. **ClickHouse 24.8+** supports
 VIEW/TABLE/INCREMENTAL models with independent publication of each model; see
-[ClickHouse models](#clickhouse-models). Model SQL uses the selected engine's syntax.
+[ClickHouse models](#clickhouse-models). **PostgreSQL 10+** supports transactional
+builds; see [PostgreSQL models](#postgresql-models). Model SQL uses the selected
+engine's syntax.
 
 This is the transformation step of a migration: load or expose the raw data,
 build models from it, then load the resulting tables into the target with the
@@ -892,11 +894,11 @@ not treated as done.
 See the [design notes](../development/migration-models-design.md) for the
 planned follow-up work.
 
-## PostgreSQL models
+## PostgreSQL models {#postgresql-models}
 
-PostgreSQL 9.5+ supports VIEW, TABLE and INCREMENTAL through
-`sqlapp-core-postgres`, including its existing JDBC dependency. ON CONFLICT sets
-this executor's minimum version; older Dialect/Resolver support is unchanged.
+PostgreSQL 10+ supports VIEW, TABLE and INCREMENTAL through
+`sqlapp-core-postgres` (sqlapp Transform, delivery 1a). The PostgreSQL Dialect
+itself still reads and writes older servers; only model execution needs 10+.
 
 ```groovy
 dependencies {
@@ -909,95 +911,133 @@ executeMigrationModels {
 }
 ```
 
-The same YAML, SQL parameters, references, unit tests and data tests apply.
-Load file sources first; direct file readers are unsupported. Model schemas are
-optional and created if missing. Without a schema the connection search path
-applies. Quoted names preserve case, must fit 63 UTF-8 bytes, and SELECT aliases
-must match declared column names exactly.
+The same YAML, SQL parameters, references, unit tests and data tests apply; no
+PostgreSQL-specific setting is needed. Load file sources first; direct file
+readers are unsupported. A missing model schema is created. Without a schema the
+connection's current schema applies. Quoted names preserve case, must fit 63
+UTF-8 bytes, and SELECT aliases must match declared column names exactly.
+
+### What a run changes {#what-a-run-changes}
+
+The first run creates each output and marks it with a comment such as
+`sqlapp-transform:1 model=fact schema=mart relation=fact`, plus the lineage
+fingerprint for incremental models. Later runs reuse only outputs whose marker
+matches the model, schema and relation name. They never take over an existing
+relation without the marker, or one that was renamed or moved: drop or move it
+after review, then run again.
+
+A later run keeps the relation itself. A TABLE model, and an incremental model
+rebuilt with `fullRefresh`, replaces only the rows of its table from the
+checked result, so ordinary indexes, grants, comments, extra constraints and
+views that read the table stay in place. A VIEW model uses
+`CREATE OR REPLACE VIEW`. Nothing is dropped, and CASCADE is never used.
+
+These cases are refused before the output changes, and need a manual change for
+now:
+
+- a table whose columns or primary key differ from the declaration (for a TABLE
+  model without declared columns, from the columns its query returns), also
+  with `fullRefresh`
+- a view whose column names, types or order would change
+- a model that changes between view and table
+- a table referenced by a foreign key (including a self-reference), or with
+  triggers, rules, row security or policies, inheritance or partitions, identity
+  or generated columns, or owned (serial) sequences
+
+A foreign key from the model table to another table is allowed. An extra
+constraint, such as a CHECK, stays in force: a violating row fails the run.
+
+### Replacement and locks {#replacement-and-locks}
+
+| `replacement` | Behavior |
+|---|---|
+| `TRUNCATE` (default) | Fast and reclaims space. Takes ACCESS EXCLUSIVE, so every other access to the table, including reads through dependent views, waits until the whole run commits or rolls back, not just until that model is built. Uses `RESTRICT` and `CONTINUE IDENTITY`. |
+| `DELETE` | More row work and WAL, and leaves dead rows to vacuum. Snapshot reads keep seeing the previous committed rows until the run commits. |
+
+The run sets `lock_timeout` for its transaction only, to 3 seconds by default
+(`lockTimeout`). It limits each wait for a lock, not how long locks are held. A
+long-running read can make TRUNCATE wait, and new reads queue behind that wait.
+When the limit is reached, the run fails and is rolled back, and the queued
+reads continue. A timeout is never retried automatically, and the mode is never
+switched automatically.
+
+```groovy
+executeMigrationModels {
+    replacement = 'DELETE'      // keep reads running; default TRUNCATE
+    lockTimeout = 'PT10S'       // ISO-8601; default 3 seconds
+}
+```
+
+Each run takes a transaction advisory lock for every output, in a fixed order,
+before it changes anything, and checks the outputs again under the locks. The
+lock is keyed by the resolved schema and relation name, so runs that reach the
+same output through a different JDBC URL, user or search path, or from another
+machine, still exclude each other. A run that cannot get a lock within
+`lockTimeout` fails before any change. These locks only keep sqlapp runs apart;
+they do not stop other programs from writing, and they do not give a consistent
+snapshot of the inputs.
+
+### Privileges {#privileges}
+
+Creating an output, recording a changed lineage and replacing a view need the
+privileges of the owner of the output. Later runs of an unchanged definition
+need only data privileges: SELECT on the inputs, INSERT, UPDATE for incremental
+merges, and TRUNCATE or DELETE depending on `replacement`. A missing privilege
+fails before the output changes. No comment is written while the lineage does
+not change.
+
+### Transactions and lost commits {#transactions-and-lost-commits}
 
 The Runner owns one physical JDBC connection and one transaction covering all
-model builds and data tests. Only success commits; failure rolls back outputs
-and incremental fingerprint comments together. Unit tests run before this
-transaction. The executor never commits. PostgreSQL JDBC simple-query execution
-renders existing typed binds safely for utility SQL, including CREATE VIEW.
+model builds and data tests. Only success commits; failure rolls back the
+outputs, new markers and changed lineage together. The executor never commits.
+Unit tests run before this transaction. Sequence values consumed by model SQL and
+side effects of functions are not rolled back.
 
-TABLE and full refresh rebuild model-owned outputs using DROP RESTRICT and
-CREATE, never table-name exchange or CASCADE. A batched catalog preflight rejects
-existing dependent views/FKs, extra constraints/indexes, explicit table/column
-grants, user triggers/rules, column defaults/generated values, owned sequences, row policies/security, inheritance/partitioning and outputs
-owned by another role. This conservative policy also applies to incremental
-runs. Downstream model views left by a previous run count as dependencies:
-explicitly remove/rebuild them before rebuilding an upstream model. Rebuilds
-retain declared columns and PK, not external objects, comments or physical
-settings. Coordinate builds and schema alterations; concurrent changes are not
-supported. This is not an arbitrary business-table replacement API.
+Before the commit is sent, the command logs the run ID, the attempt ID and the
+top-level transaction ID, for example:
 
-SELECT results/deltas are fixed once in a uniquely named connection-local TEMP
-table and the same rows are checked and applied. Typed DDL uses the Schema model
-and PostgreSQL SQL factory. Cast-to-declared-type and cast-back must preserve
-values; character and binary lengths are checked separately. Invalid casts, overflow,
-rounding, truncation, NOT NULL and PK violations fail the build. Intentional
-conversion belongs in model SQL. TEMP is explicitly dropped on success, removed
-by savepoint rollback on failure, and also uses ON COMMIT DROP. Commit/rollback
-of the full run remains the Runner's responsibility.
+```text
+Migration model run 4f1c... attempt 9b2e... committing transaction 123456789 (xid8) on PostgreSQL 17.2, replacement TRUNCATE, lock timeout 3000ms; outcome query: SELECT pg_xact_status('123456789'::xid8)
+```
 
-Incremental models add/update by declared (possibly composite) PK, reject
-NULL/duplicate delta keys, accept empty deltas and never propagate deletion.
-Existing lineage fingerprint and full-refresh rules apply. Existing target types,
-sizes, nullability and PK must match declarations before merge; manual schema
-edits require review and full refresh.
+If the commit acknowledgement is lost, or a rollback is not acknowledged, the
+run fails with the same IDs and does not write `stateFile` or
+`targetMappingFile`. The outcome is not known: do not retry, publish or update
+the state until you have looked it up. Open a new connection to the same primary
+and database, and run the query for the server version:
 
-`runMigrationPipeline` resolves the same SPI. Existing LOAD, verified PUBLISH,
-connection identity, resume, reporting and transfer safety checks are retained.
+| Server | Query |
+|---|---|
+| PostgreSQL 13 or later | `SELECT pg_xact_status('<id>'::xid8)` |
+| PostgreSQL 10 to 12 | `SELECT txid_status(<id>::bigint)` |
+
+`committed` means the models were committed, and `aborted` means they were
+rolled back. `in progress` means the transaction has not ended yet, so check
+again later. NULL means the server no longer keeps the status. Inspect the
+outputs in that case. A connection, privilege or query failure is not an
+`aborted` result. The ID alone does not identify the server, so query the same
+primary and database. A confirmed commit does not show that the outputs have
+not changed since. Automatic lookup and pipeline resume integration are planned
+for delivery 1b.
+
+### Pipeline {#pipeline}
+
+`runMigrationPipeline` resolves the same executor and accepts the same
+`replacement` and `lockTimeout`. Existing LOAD, verified PUBLISH, connection
+identity, resume, reporting and transfer safety checks are retained.
 Publication is a separate transfer transaction, not a distributed transaction.
-No PostgreSQL-specific model option is needed.
+
+### Real-PostgreSQL tests {#real-postgresql-tests}
 
 Real-PostgreSQL tests opt in via `SQLAPP_TEST_POSTGRES_MODELS_URL`,
 `SQLAPP_TEST_POSTGRES_MODELS_USER` and `SQLAPP_TEST_POSTGRES_MODELS_PASSWORD`.
-Use only an explicitly authorized disposable database. Executor tests roll back
-unique schemas; command/pipeline tests commit into unique schemas and remove
-them with RESTRICT. Embedded substitutes do not verify PostgreSQL SQL. See
-[temporary tables](https://www.postgresql.org/docs/9.5/sql-createtable.html) and
-[dependencies](https://www.postgresql.org/docs/9.5/ddl-depend.html).
+Use only an explicitly authorized disposable database. The tests create uniquely
+named schemas, commit into them for lock, privilege and command tests, and drop
+them afterwards. The privilege test creates and drops the role
+`sqlapp_model_writer`. Embedded substitutes do not verify PostgreSQL SQL.
 
-Local real-engine verification (2026-12-10): PostgreSQL 18.7 on Windows,
-UTF-8, a disposable cluster listening only on loopback. All eight executor tests
-and both command/pipeline tests passed without skips, including native COPY LOAD,
-verified PUBLISH, rollback, fingerprint rejection and failed-run resume.
-Older PostgreSQL versions were not executed in this verification.
-
-Additional local verification (2026-12-11): the same eight executor and two
-command/pipeline tests passed without skips on PostgreSQL 9.5.0, 9.5.25 and 18.7.
-PostgreSQL 9.5 can retain untyped strings/NULLs as `unknown` staging columns.
-The executor normalizes those columns together to `text` using their text I/O
-functions before validating/applying rows. This preserves the frozen values;
-the original SELECT, including volatile expressions, still runs only once.
-These are 30 successful real-engine test executions across three isolated local
-clusters, with no implementation changes required for the 9.5.0 run. The intermediate-series results below extend this verification. Public APIs, model YAML
-and dependency versions are unchanged.
-
-### Intermediate PostgreSQL verification
-
-The following additional local Windows/UTF-8 runs completed on 2026-12-11.
-Each used a fresh, loopback-only cluster and the same eight executor and two
-command/pipeline integration tests, forced to rerun through the Gradle Wrapper
-on Java 25. The clusters and downloaded binaries were removed after testing.
-
-| PostgreSQL release | Executor tests | Command/pipeline tests | Result |
-|---|---:|---:|---|
-| 9.6.24 | 8 | 2 | Pass |
-| 10.23 | 8 | 2 | Pass |
-| 11.21 | 8 | 2 | Pass |
-| 12.22 | 8 | 2 | Pass |
-| 13.23 | 8 | 2 | Pass |
-| 14.25 | 8 | 2 | Pass |
-| 15.20 | 8 | 2 | Pass |
-| 16.16 | 8 | 2 | Pass |
-| 17.12 | 8 | 2 | Pass |
-
-All 90 additional real-engine test executions passed, with no failures or skips.
-The same executor source was used across all nine runs; no further implementation
-or configuration changes were necessary. Together with 9.5.0, 9.5.25 and 18.7
-above, this covers a tested release of each major series from PostgreSQL 9.5
-through 18. It does not mean that every patch release or every possible SQL
-model has been exercised. External and production databases were not used.
+Verification of delivery 1a (2026-12-12): PostgreSQL 10.21 and 17.12 in Docker
+on Linux, Java 25 and the Gradle Wrapper. On each server, the 8 executor unit
+tests, the 11 executor integration tests and the 6 command/pipeline integration
+tests passed, with no skips. Other major versions were not run for 1a.

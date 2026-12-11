@@ -355,9 +355,13 @@ public class BulkMigrationJobConfigurationResolver {
 		final String effectiveName = qualifiedName == null || qualifiedName.isBlank() ? source.getName()
 				: qualifiedName;
 		final String[] parts = effectiveName.split("\\.", -1);
-		if (parts.length < 1 || parts.length > 3 || java.util.Arrays.stream(parts).anyMatch(String::isBlank)) {
-			throw new CommandException(
-					"targetTable must be table, schema.table, or catalog.schema.table: " + effectiveName);
+		// ".schema.table": a target without a catalog, such as Oracle, where
+		// schema.table would keep the source table's catalog.
+		final boolean noCatalog = parts.length == 3 && parts[0].isEmpty();
+		if (parts.length < 1 || parts.length > 3 || java.util.Arrays.stream(parts).skip(noCatalog ? 1 : 0)
+				.anyMatch(String::isBlank)) {
+			throw new CommandException("targetTable must be table, schema.table, catalog.schema.table or"
+					+ " .schema.table: " + effectiveName);
 		}
 		final Table target = new Table(source.getName()).setCatalogName(source.getCatalogName())
 				.setSchemaName(source.getSchemaName());
@@ -388,7 +392,7 @@ public class BulkMigrationJobConfigurationResolver {
 			target.setSchemaName(parts[parts.length - 2]);
 		}
 		if (parts.length == 3) {
-			target.setCatalogName(parts[0]);
+			target.setCatalogName(noCatalog ? null : parts[0]);
 		}
 		return target;
 	}

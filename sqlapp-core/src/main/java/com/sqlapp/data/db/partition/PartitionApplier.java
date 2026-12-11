@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -464,6 +465,66 @@ public class PartitionApplier {
 		if (clockProblem != null) {
 			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, clockProblem);
 		}
+		if (expiry.mode() != PartitionExpiry.Mode.CONCURRENTLY) {
+			return expire(context, policy, created, null);
+		}
+		ConcurrentSession session = new ConcurrentSession();
+		try {
+			return expire(context, policy, created, session);
+		} finally {
+			releaseSession(context, session);
+		}
+	}
+
+	/**
+	 * The run lock, the timeouts and the auto commit of a concurrent detach,
+	 * which runs outside a transaction.
+	 */
+	private static final class ConcurrentSession {
+		ParentTableIdentity lockedParent;
+		Map<String, String> savedSettings;
+		boolean autoCommit;
+	}
+
+	/**
+	 * Puts the connection back as the run uses it: the session lock released, the
+	 * session settings back and auto commit off. When that cannot be shown, the
+	 * connection is discarded.
+	 */
+	private static void releaseSession(Context context, ConcurrentSession session) {
+		if (context.discarded) {
+			return;
+		}
+		Connection connection = context.connection;
+		try {
+			boolean back = true;
+			if (session.lockedParent != null) {
+				back &= context.support.unlockSession(connection, session.lockedParent);
+			}
+			if (session.savedSettings != null) {
+				back &= context.support.restoreSessionSettings(connection, session.savedSettings);
+			}
+			if (!back) {
+				discard(context, "the session lock or settings of a concurrent detach could not be put back");
+				return;
+			}
+			if (session.autoCommit) {
+				connection.setAutoCommit(false);
+			} else {
+				endTransaction(context);
+			}
+		} catch (SQLException | RuntimeException e) {
+			discard(context, "the session lock or settings of a concurrent detach could not be put back: "
+					+ e.getMessage());
+		}
+	}
+
+	/**
+	 * Detaches in a transaction, or, with {@code session}, checks in a
+	 * transaction under a session lock and detaches concurrently outside it.
+	 */
+	private PartitionExpiryResult expire(Context context, PartitionPolicy policy, PartitionParentApplyResult created,
+			ConcurrentSession session) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		List<String> executed = new ArrayList<>();
@@ -478,7 +539,16 @@ public class PartitionApplier {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, "The table is not found");
 			}
-			if (!support.tryLock(connection, parent)) {
+			boolean locked;
+			if (session == null) {
+				locked = support.tryLock(connection, parent);
+			} else {
+				locked = support.tryLockSession(connection, parent);
+				if (locked) {
+					session.lockedParent = parent;
+				}
+			}
+			if (!locked) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.DEFERRED_CONCURRENT,
 						"Another run holds the lock of the table");
@@ -500,6 +570,12 @@ public class PartitionApplier {
 			if (mismatch != null) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, mismatch);
+			}
+			List<String> pending = support.pendingDetaches(connection, parent);
+			if (!pending.isEmpty()) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.PENDING_DETACH,
+						"A detach of " + pending + " is pending; finish it with DETACH PARTITION ... FINALIZE before new partitions are detached");
 			}
 			List<PlannedPartition> detaches = current.plan().detaches();
 			deferred = current.plan().expiryDeferred();
@@ -550,6 +626,14 @@ public class PartitionApplier {
 				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
 						context.stopReason, List.of(), names, deferred);
 			}
+			if (session != null) {
+				endTransaction(context);
+				if (context.discarded) {
+					return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+							context.stopReason, List.of(), names, deferred);
+				}
+				return detachConcurrently(context, session, parent, detaches, targets, names, deferred);
+			}
 			for (PlannedPartition detach : detaches) {
 				for (SqlOperation operation : detach.sql()) {
 					try (Statement statement = connection.createStatement()) {
@@ -574,6 +658,109 @@ public class PartitionApplier {
 		}
 		return new PartitionExpiryResult(PartitionExpiryResult.Status.APPLIED, null, null, null, executed, names,
 				deferred);
+	}
+
+	/**
+	 * Runs {@code DETACH PARTITION ... CONCURRENTLY} outside a transaction, one
+	 * partition at a time, and reads the state of each partition after it. A
+	 * detach that ends with an error may have finished its first transaction:
+	 * the partition is then pending, and no further partition is started.
+	 */
+	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session,
+			ParentTableIdentity parent, List<PlannedPartition> detaches, List<PartitionRunRecorder.DetachTarget> targets,
+			List<String> names, int deferred) {
+		Connection connection = context.connection;
+		PartitionApplySupport support = context.support;
+		List<String> executed = new ArrayList<>();
+		try {
+			connection.setAutoCommit(true);
+			session.autoCommit = true;
+			session.savedSettings = support.setSessionTimeouts(connection, context.options.lockTimeout(),
+					context.options.statementTimeout());
+		} catch (SQLException | RuntimeException e) {
+			SQLException sqlException = findSqlException(e);
+			return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED,
+					sqlException != null ? support.classify(sqlException) : FailureKind.OTHER,
+					sqlException != null ? sqlException.getSQLState() : null,
+					"The session could not be prepared for a concurrent detach: " + e.getMessage(), executed, names,
+					deferred);
+		}
+		for (int i = 0; i < detaches.size(); i++) {
+			PlannedPartition detach = detaches.get(i);
+			PartitionRunRecorder.DetachTarget target = targets.get(i);
+			try {
+				for (SqlOperation operation : detach.sql()) {
+					try (Statement statement = connection.createStatement()) {
+						statement.execute(operation.getSqlText());
+					}
+					executed.add(operation.getSqlText());
+				}
+			} catch (SQLException | RuntimeException e) {
+				SQLException sqlException = findSqlException(e);
+				FailureKind kind = sqlException != null ? support.classify(sqlException) : FailureKind.OTHER;
+				PartitionExpiryResult failed = new PartitionExpiryResult(PartitionExpiryResult.Status.FAILED, kind,
+						sqlException != null ? sqlException.getSQLState() : null,
+						"The concurrent detach of " + target.name() + " failed: "
+								+ (sqlException != null ? sqlException.getMessage() : e.toString()),
+						executed, names, deferred);
+				return afterConcurrentError(context, parent, target, failed, sqlException);
+			}
+			try {
+				PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
+						target.schemaName(), target.name());
+				if (state.id() == null || state.id() != target.id()
+						|| state.kind() != PartitionApplySupport.PartitionState.Kind.DETACHED) {
+					return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
+							"The concurrent detach of " + target.name() + " ended, but the table is " + state.kind(),
+							executed, names, deferred);
+				}
+			} catch (SQLException | RuntimeException e) {
+				discard(context, "the state after a concurrent detach could not be read");
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
+						"The concurrent detach of " + target.name() + " ended, but its result could not be read: "
+								+ e.getMessage(),
+						executed, names, deferred);
+			}
+		}
+		return new PartitionExpiryResult(PartitionExpiryResult.Status.APPLIED, null, null, null, executed, names,
+				deferred);
+	}
+
+	/**
+	 * Reads the state of a partition after its concurrent detach failed: through
+	 * the same connection when it still works, otherwise through a new one.
+	 */
+	private PartitionExpiryResult afterConcurrentError(Context context, ParentTableIdentity parent,
+			PartitionRunRecorder.DetachTarget target, PartitionExpiryResult failed, SQLException error) {
+		if (failed.failureKind() != FailureKind.CONNECTION) {
+			try {
+				PartitionApplySupport.PartitionState state = context.support.partitionState(context.connection,
+						parent, target.schemaName(), target.name());
+				if (state.id() != null && state.id() == target.id()) {
+					switch (state.kind()) {
+					case ATTACHED:
+						return failed;
+					case DETACH_PENDING:
+						return withStatus(failed, PartitionExpiryResult.Status.PENDING_DETACH,
+								"The detach is pending and needs FINALIZE");
+					case DETACHED:
+						return withStatus(failed, PartitionExpiryResult.Status.VERIFIED_APPLIED,
+								"The partition was found detached");
+					default:
+						break;
+					}
+				}
+				return withStatus(failed, PartitionExpiryResult.Status.NEEDS_REVIEW,
+						"The table " + target.name() + " is " + state.kind());
+			} catch (SQLException | RuntimeException e) {
+				// read it through a new connection
+			}
+		}
+		discard(context, "the connection failed during the concurrent detach of " + target.name());
+		SQLException cause = error != null ? error : new SQLException(failed.message());
+		PartitionExpiryResult verified = verifyExpiry(context, parent, List.of(target), failed.executedSql(),
+				failed.partitions(), failed.deferredByLimit(), cause);
+		return verified;
 	}
 
 	/**
@@ -672,6 +859,7 @@ public class PartitionApplier {
 				}
 				int detached = 0;
 				int attached = 0;
+				int pending = 0;
 				for (PartitionRunRecorder.DetachTarget target : targets) {
 					PartitionApplySupport.PartitionState state = context.support.partitionState(connection, parent,
 							target.schemaName(), target.name());
@@ -683,10 +871,16 @@ public class PartitionApplier {
 						detached++;
 					} else if (state.kind() == PartitionApplySupport.PartitionState.Kind.ATTACHED) {
 						attached++;
+					} else if (state.kind() == PartitionApplySupport.PartitionState.Kind.DETACH_PENDING) {
+						pending++;
 					} else {
 						return withStatus(uncertain, PartitionExpiryResult.Status.NEEDS_REVIEW,
 								"The table " + target.name() + " is " + state.kind());
 					}
+				}
+				if (pending > 0 && detached + pending == targets.size()) {
+					return withStatus(uncertain, PartitionExpiryResult.Status.PENDING_DETACH,
+							"The result was not known; a detach was found pending");
 				}
 				if (detached == targets.size()) {
 					return withStatus(uncertain, PartitionExpiryResult.Status.VERIFIED_APPLIED,

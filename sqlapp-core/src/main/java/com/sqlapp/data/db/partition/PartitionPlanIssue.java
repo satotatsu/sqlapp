@@ -70,7 +70,13 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		EXPIRED_NOT_AUTOMATIC,
 		/** The dialect does not support partition maintenance or the operation. */
-		UNSUPPORTED_OPERATION
+		UNSUPPORTED_OPERATION,
+		/**
+		 * The policy detaches with CONCURRENTLY, which the database does not
+		 * allow while the table has a default partition. It does not fall back to
+		 * a normal detach.
+		 */
+		CONCURRENT_DETACH_WITH_DEFAULT
 	}
 
 	public PartitionPlanIssue {

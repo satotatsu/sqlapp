@@ -114,7 +114,7 @@ class HiRDBSqlTest {
 	@Test
 	void rejectsUnsupportedOperations() {
 		Table table = table(DataType.INT, null);
-		assertThrows(UnsupportedOperationException.class, () -> sql(table, SqlType.TRUNCATE));
+		assertEquals("PURGE TABLE T", sql(table, SqlType.TRUNCATE).getFirst().trim());
 		assertThrows(UnsupportedOperationException.class, () -> sql(table, SqlType.ALTER));
 		UniqueConstraint uk = new UniqueConstraint("UK");
 		uk.getColumns().add("C");
@@ -141,7 +141,7 @@ class HiRDBSqlTest {
 
 	@Test
 	void failsForUnregisteredSqlInsteadOfReturningAnEmptyScript() {
-		assertThrows(UnsupportedOperationException.class, () -> sql(new Sequence("S"), SqlType.CREATE));
+		assertThrows(UnsupportedOperationException.class, () -> sql(new Synonym("S"), SqlType.CREATE));
 	}
 
 	@Test

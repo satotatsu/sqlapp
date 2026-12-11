@@ -30,6 +30,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		setTargetDataSource(getProject().getObjects().newInstance(DataSourceExtension.class));
 		getAllowExecution().convention(false);
 		getFullRefresh().convention(false);
+		getReplacement().convention("TRUNCATE");
 		getPreviewLoad().convention(false);
 		getStrictReferences().convention(false);
 		getWorkspaceDirectory()
@@ -51,6 +52,24 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	/** Rebuild incremental models from all rows. */
 	@Input
 	public abstract Property<Boolean> getFullRefresh();
+
+	/**
+	 * How a compatible existing model table is refilled when it is rebuilt from all
+	 * rows: {@code TRUNCATE} (default; blocks reads of the table until the run
+	 * ends) or {@code DELETE} (snapshot reads continue). Engines that cannot honour
+	 * {@code DELETE} reject it.
+	 */
+	@Input
+	public abstract Property<String> getReplacement();
+
+	/**
+	 * Longest wait for one lock in the run transaction as an ISO-8601 duration,
+	 * such as {@code PT10S}; unset uses the engine default (3 seconds on
+	 * PostgreSQL).
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getLockTimeout();
 
 	/**
 	 * ID of the latest, failed run to resume: its leading steps that succeeded with
@@ -100,6 +119,9 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		command.setWorkspaceDirectory(getWorkspaceDirectory().get().getAsFile());
 		command.setAllowExecution(getAllowExecution().get());
 		command.setFullRefresh(getFullRefresh().get());
+		command.setReplacement(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement
+				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
+		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setResumeRun(getResumeRun().getOrNull());
 		command.setPreviewLoad(getPreviewLoad().getOrElse(false));
 		command.setStrictReferences(getStrictReferences().getOrElse(false));

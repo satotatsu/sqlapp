@@ -3,6 +3,20 @@
 Updated on 2026-11-29. All 124 docs pages now have Japanese counterparts.
 Public deployment and module README translation remain separate outstanding work.
 
+## Publication scope and 1.0 notes (2026-12-12)
+
+Contributor-only module pages (`AGENTS.md`, `CLAUDE.md`, `ENHANCEMENT_STATUS.md`,
+`INTEGRATION_TESTS.md`) and the internal `sqlapp-core-dialect-test` module are no
+longer published; links to them point to GitHub. Module READMEs are optional
+translations: missing ones are published as labeled English fallbacks, existing
+ones must stay current. Five low-quality machine translations of module READMEs
+(AlloyDB, Aurora MySQL, Aurora PostgreSQL, ClickHouse, CockroachDB) were removed
+in favor of the English fallback. Draft 1.0.0 release notes with a proposed
+compatibility policy were added under `docs/releases/`. Strict translation check:
+0 missing, 0 stale. Site script tests (except `demo-tabs`, which needs the
+repository template) and a Linux VitePress build with 53,287 local references
+passed. Remote Actions and deployment were not run.
+
 ## Translation completion (2026-11-29)
 
 The user explicitly authorized Google Translate. Public prose from commit

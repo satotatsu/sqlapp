@@ -185,6 +185,9 @@ final class TransferWarningTabs {
 			} else if (warning.startsWith(TransferSchemaChangeChecks.NUMERIC_PRECISION)) {
 				category = "Target / Decimal precision";
 				action = "The source column has no declared precision, which the target requires. It is created with the shown precision and scale; check the largest and most precise source values, and change the target type before copying if they do not fit.";
+			} else if (warning.startsWith("[DATA_EMPTY_STRING]")) {
+				category = "Source / Empty strings";
+				action = "The target stores an empty string as NULL. In a nullable column the copy writes NULL and verification treats '' and NULL as equal; check that applications read NULL as empty. In a NOT NULL column the copy fails: replace the empty strings in the source, or make the target column nullable, then review again.";
 			} else if (warning.startsWith(TransferSchemaChangeChecks.COLLATION)) {
 				category = "Target / Collations";
 				action = "Source collations are not written for another product, so the target database default decides comparisons, sorting and unique checks. Compare its case and accent sensitivity with the source, and set an equivalent collation on the named columns before applications rely on it.";

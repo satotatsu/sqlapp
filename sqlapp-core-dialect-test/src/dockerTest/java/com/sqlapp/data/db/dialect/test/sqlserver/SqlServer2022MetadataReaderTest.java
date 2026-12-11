@@ -27,6 +27,7 @@ import com.sqlapp.data.db.dialect.sqlserver.SqlServer2022;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 
 /** Verifies the SQL Server 2022 metadata path and Ledger catalog columns. */
@@ -198,6 +199,49 @@ class SqlServer2022MetadataReaderTest {
 			// Reading again finds nothing left to change.
 			final var again = altered.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler());
 			assertTrue(!again.getState().isChanged(), again.toString());
+		}
+	}
+
+	/**
+	 * CREATE TABLE keeps a column collation other than the database default; with
+	 * the catalog known the default one is left out, without it every collation is
+	 * written.
+	 */
+	@Test
+	void createTableKeepsColumnCollations() throws Exception {
+		try (Connection connection = DriverManager.getConnection(
+				SQL_SERVER.getJdbcUrl() + ";databaseName=" + DATABASE_NAME, SQL_SERVER.getUsername(),
+				SQL_SERVER.getPassword()); Statement statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE dbo.coll_items (id int NOT NULL PRIMARY KEY,"
+					+ " name varchar(20) COLLATE Japanese_CI_AS NOT NULL, code varchar(10), note nvarchar(max))");
+			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+			final String databaseDefault;
+			try (var rows = statement.executeQuery("SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128))")) {
+				rows.next();
+				databaseDefault = rows.getString(1);
+			}
+			final Table read = readTable(dialect, connection, "coll_items");
+			assertEquals(databaseDefault, read.getColumns().get("code").getCollation());
+			final var catalog = new Catalog();
+			catalog.setCollation(databaseDefault);
+			final var schema = new Schema("dbo");
+			catalog.getSchemas().add(schema);
+			schema.getTables().add(read);
+			final var registry = dialect.createSqlFactoryRegistry();
+			final String create = registry.createSql(read, com.sqlapp.data.db.sql.SqlType.CREATE).getFirst()
+					.getSqlText();
+			assertTrue(create.contains("COLLATE Japanese_CI_AS") && !create.contains("COLLATE " + databaseDefault),
+					create);
+			final Table detached = readTable(dialect, connection, "coll_items");
+			final String everything = registry.createSql(detached, com.sqlapp.data.db.sql.SqlType.CREATE).getFirst()
+					.getSqlText();
+			assertTrue(everything.contains("COLLATE " + databaseDefault), everything);
+			statement.execute("DROP TABLE dbo.coll_items");
+			statement.execute(create);
+			final Table again = readTable(dialect, connection, "coll_items");
+			assertEquals("Japanese_CI_AS", again.getColumns().get("name").getCollation(), create);
+			assertEquals(databaseDefault, again.getColumns().get("code").getCollation(), create);
+			assertEquals(databaseDefault, again.getColumns().get("note").getCollation(), create);
 		}
 	}
 

@@ -38,7 +38,7 @@ function renderSource(text, relative) {
         if (repositoryPath.startsWith('docs/examples/') && !pathname.endsWith('.md')) {
           return staticLink(`/sqlapp/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
-        if (!pathname.endsWith('.md') || !fs.existsSync(target) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
+        if (!pathname.endsWith('.md') || !fs.existsSync(target) || !published.has(repositoryPath) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
           const url = `https://github.com/satotatsu/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
           return `${start}${url}${end}`;
         }
@@ -47,6 +47,8 @@ function renderSource(text, relative) {
   }).join('\n');
 }
 const sources = sourceDocuments(repo);
+// Only staged pages may stay relative links; any other repository page links to GitHub.
+const published = new Set(sources.map(file => path.relative(repo, file).replaceAll('\\', '/')));
 for (const file of sources) {
   const relative = path.relative(repo, file).replaceAll('\\', '/');
   const original = fs.readFileSync(file, 'utf8');

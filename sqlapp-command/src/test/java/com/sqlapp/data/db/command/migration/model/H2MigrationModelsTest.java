@@ -52,24 +52,35 @@ class H2MigrationModelsTest {
 			java.nio.file.Files.writeString(file, yaml, java.nio.charset.StandardCharsets.UTF_8);
 			for (int i = 0; i < 2; i++) {
 				var command = new ExecuteMigrationModelsCommand();
-				command.setDataSource(dataSource); command.setCloseDataSource(false);
-				command.setConfigurationFile(file.toFile()); command.run();
+				command.setDataSource(dataSource);
+				command.setCloseDataSource(false);
+				command.setConfigurationFile(file.toFile());
+				command.run();
 				assertTrue(command.getResult().isSuccess());
 				assertFalse(command.getResult().transactional());
-				if (i == 0) statement.execute("UPDATE EVENTS SET AMOUNT=20.25, REVISION=2; INSERT INTO EVENTS VALUES(2, 30.50, 2)");
+				if (i == 0)
+					statement.execute(
+							"UPDATE EVENTS SET AMOUNT=20.25, REVISION=2; INSERT INTO EVENTS VALUES(2, 30.50, 2)");
 			}
 			try (var rows = statement.executeQuery("SELECT AMOUNT FROM \"TOTAL\"")) {
-				assertTrue(rows.next()); assertEquals(new java.math.BigDecimal("50.75"), rows.getBigDecimal(1));
+				assertTrue(rows.next());
+				assertEquals(new java.math.BigDecimal("50.75"), rows.getBigDecimal(1));
 			}
-			java.nio.file.Files.writeString(file, yaml.replace("SELECT ID, AMOUNT, REVISION FROM /*$ref*/STAGED",
-					"SELECT ID, AMOUNT + 1 AS AMOUNT, REVISION FROM /*$ref*/STAGED"), java.nio.charset.StandardCharsets.UTF_8);
+			java.nio.file.Files.writeString(file,
+					yaml.replace("SELECT ID, AMOUNT, REVISION FROM /*$ref*/STAGED",
+							"SELECT ID, AMOUNT + 1 AS AMOUNT, REVISION FROM /*$ref*/STAGED"),
+					java.nio.charset.StandardCharsets.UTF_8);
 			var changed = new ExecuteMigrationModelsCommand();
-			changed.setDataSource(dataSource); changed.setCloseDataSource(false); changed.setConfigurationFile(file.toFile());
+			changed.setDataSource(dataSource);
+			changed.setCloseDataSource(false);
+			changed.setConfigurationFile(file.toFile());
 			assertThrows(Exception.class, changed::run);
-			changed.setFullRefresh(true); changed.run();
+			changed.setFullRefresh(true);
+			changed.run();
 			assertTrue(changed.getResult().isSuccess());
 			try (var rows = statement.executeQuery("SELECT AMOUNT FROM \"TOTAL\"")) {
-				assertTrue(rows.next()); assertEquals(new java.math.BigDecimal("52.75"), rows.getBigDecimal(1));
+				assertTrue(rows.next());
+				assertEquals(new java.math.BigDecimal("52.75"), rows.getBigDecimal(1));
 			}
 		}
 	}
@@ -77,16 +88,18 @@ class H2MigrationModelsTest {
 	@Test
 	void runnerBuildsAndRebuildsViewDependencies() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:runner-h2-views")) {
-			var plan = MigrationModelPlan.of(List.of(
-					new MigrationModel("base", "SELECT 1 AS id", Materialization.VIEW),
-					new MigrationModel("child", "SELECT id FROM /*$ref*/base", Materialization.VIEW)), List.of());
+			var plan = MigrationModelPlan.of(
+					List.of(new MigrationModel("base", "SELECT 1 AS id", Materialization.VIEW),
+							new MigrationModel("child", "SELECT id FROM /*$ref*/base", Materialization.VIEW)),
+					List.of());
 			for (int i = 0; i < 2; i++) {
 				var result = MigrationModelRunner.run(connection, plan);
 				assertTrue(result.isSuccess());
 				assertFalse(result.transactional());
 				assertTrue(result.hasPublishedModels());
 			}
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT * FROM \"child\"")) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT * FROM \"child\"")) {
 				assertTrue(rows.next());
 				assertEquals(1, rows.getInt(1));
 			}
@@ -96,18 +109,21 @@ class H2MigrationModelsTest {
 	@Test
 	void laterFailureRetainsEarlierPublicationAndSkipsRemainingModels() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:runner-h2-failure")) {
-			var plan = MigrationModelPlan.of(List.of(
-					new MigrationModel("first", "SELECT 1 AS id", Materialization.VIEW),
-					new MigrationModel("bad", "SELECT * FROM missing_input", Materialization.VIEW),
-					new MigrationModel("last", "SELECT 3 AS id", Materialization.VIEW)), List.of());
+			var plan = MigrationModelPlan
+					.of(List.of(new MigrationModel("first", "SELECT 1 AS id", Materialization.VIEW),
+							new MigrationModel("bad", "SELECT * FROM missing_input", Materialization.VIEW),
+							new MigrationModel("last", "SELECT 3 AS id", Materialization.VIEW)), List.of());
 			var result = MigrationModelRunner.run(connection, plan);
 			assertFalse(result.isSuccess());
 			assertFalse(result.transactional());
 			assertTrue(result.hasPublishedModels());
-			assertEquals(List.of(MigrationModelRunner.Status.SUCCESS, MigrationModelRunner.Status.FAILED,
-					MigrationModelRunner.Status.SKIPPED), result.models().stream().map(m -> m.status()).toList());
+			assertEquals(
+					List.of(MigrationModelRunner.Status.SUCCESS, MigrationModelRunner.Status.FAILED,
+							MigrationModelRunner.Status.SKIPPED),
+					result.models().stream().map(m -> m.status()).toList());
 			assertTrue(connection.getAutoCommit());
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT * FROM \"first\"")) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT * FROM \"first\"")) {
 				assertTrue(rows.next());
 				assertEquals(1, rows.getInt(1));
 			}
@@ -117,8 +133,8 @@ class H2MigrationModelsTest {
 	@Test
 	void failedDataTestDoesNotClaimRollbackOfPublishedView() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:runner-h2-data-test")) {
-			var plan = MigrationModelPlan.of(List.of(
-					new MigrationModel("output", "SELECT 1 AS id", Materialization.VIEW)), List.of());
+			var plan = MigrationModelPlan
+					.of(List.of(new MigrationModel("output", "SELECT 1 AS id", Materialization.VIEW)), List.of());
 			var test = new MigrationModelDataTest("positive", "output", MigrationModelDataTest.Kind.EXPRESSION,
 					List.of(), List.of(), null, List.of(), "id > 1", null, null, null,
 					MigrationModelDataTest.Severity.ERROR);
@@ -134,9 +150,10 @@ class H2MigrationModelsTest {
 	@Test
 	void unsupportedConfigurationRejectsWholeSelectionBeforePublication() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:runner-h2-unsupported")) {
-			var plan = MigrationModelPlan.of(List.of(
-					new MigrationModel("first", "SELECT 1 AS id", Materialization.VIEW),
-					new MigrationModel("param", null, "SELECT 2 AS id", Materialization.VIEW, java.util.Map.of("n", 1))), List.of());
+			var plan = MigrationModelPlan.of(
+					List.of(new MigrationModel("first", "SELECT 1 AS id", Materialization.VIEW), new MigrationModel(
+							"param", null, "SELECT 2 AS id", Materialization.VIEW, java.util.Map.of("n", 1))),
+					List.of());
 			assertThrows(IllegalArgumentException.class, () -> MigrationModelRunner.run(connection, plan));
 			try (var statement = connection.createStatement()) {
 				assertThrows(java.sql.SQLException.class, () -> statement.executeQuery("SELECT * FROM \"first\""));

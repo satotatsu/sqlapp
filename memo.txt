@@ -57,8 +57,8 @@ gradlew :sqlapp-core-phoenix:publish -x test
   (partition bounds). Column defaults and other pg_get_expr text read later
   still use the connection settings.
 - Expiry stage 1 (NORMAL DETACH) is implemented and verified on PG 10/11/18
-  (24 of 26 acceptance cases; the 2 foreign-table cases were fixed afterwards
-  and need a recheck):
+  (26 acceptance cases, including foreign-table children with file_fdw after
+  the reader fix; TCP failure and OS clock skew were not tested):
   - policy `expiry: {action: DETACH, mode: NORMAL, maxPerRun}` (needs retention;
     maxPerRun 1 by default, per table); executor allowedExpiryOperations (none
     by default) and maxClockSkew (PT5M by default, cannot be turned off).
@@ -78,8 +78,19 @@ gradlew :sqlapp-core-phoenix:publish -x test
     Partition maintenance reads foreign tables too (TableReader#setReadForeignTables,
     PostgreSQL relkind f), so a foreign partition is no longer planned again
     (the 42P17 duplicate CREATE). Other readers are unchanged (off by default).
-- Next expiry stages: DETACH CONCURRENTLY with pending-state detection
-  (inhdetachpending, PG14+), then record-based FINALIZE. DROP and archive later.
+- Expiry stage 2 (DETACH CONCURRENTLY, pending detection) is implemented and
+  unit-tested only, not yet verified on a real engine:
+  - mode CONCURRENTLY needs DETACH_CONCURRENTLY (PG14+, else UNSUPPORTED_OPERATION)
+    and no default partition (CONCURRENT_DETACH_WITH_DEFAULT, an ERROR that stops
+    the table, as other unsupported cases do); never falls back to NORMAL.
+  - Checks run in a transaction under a session advisory lock (same key as the
+    xact lock); the DDL runs with auto commit and session timeouts; afterwards
+    unlock, put the settings back and read them again, or discard the connection.
+  - Any pending detach of the table (both modes) gives PENDING_DETACH and starts
+    nothing. A failed concurrent detach is read back: DETACH_PENDING gives
+    PENDING_DETACH, ATTACHED stays FAILED; a lost connection is verified through
+    a new connection with the lock wait.
+- Next expiry stage: record-based FINALIZE. DROP and archive later.
 - User documentation covers plan/apply; the expiry part is not written yet.
 - Pending decisions:
   - Partition keys that mix columns and expressions: expression elements are kept

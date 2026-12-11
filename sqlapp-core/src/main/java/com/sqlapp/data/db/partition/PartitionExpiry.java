@@ -24,19 +24,27 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun) {
 	public enum Mode {
 		/** {@code DETACH PARTITION} in a transaction. */
 		NORMAL,
-		/** {@code DETACH PARTITION ... CONCURRENTLY}; not supported yet. */
+		/**
+		 * {@code DETACH PARTITION ... CONCURRENTLY}, outside a transaction
+		 * (PostgreSQL 14 or later). It is not used while the table has a default
+		 * partition, and it never falls back to {@link #NORMAL}. An interrupted
+		 * detach stays pending and needs {@code FINALIZE}.
+		 */
 		CONCURRENTLY
 	}
 
 	/** Default of {@link #maxPerRun()}. */
 	public static final int DEFAULT_MAX_PER_RUN = 1;
 
+	/** @return the mode of the DDL */
+	public PartitionDdlFactory.DetachMode detachMode() {
+		return mode == Mode.CONCURRENTLY ? PartitionDdlFactory.DetachMode.CONCURRENTLY
+				: PartitionDdlFactory.DetachMode.NORMAL;
+	}
+
 	public PartitionExpiry {
 		Objects.requireNonNull(action, "action");
 		Objects.requireNonNull(mode, "mode");
-		if (mode == Mode.CONCURRENTLY) {
-			throw new IllegalArgumentException("DETACH CONCURRENTLY is not supported in this version");
-		}
 		if (maxPerRun == null) {
 			maxPerRun = DEFAULT_MAX_PER_RUN;
 		}

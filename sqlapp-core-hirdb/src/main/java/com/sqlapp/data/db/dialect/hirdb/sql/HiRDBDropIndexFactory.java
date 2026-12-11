@@ -25,10 +25,15 @@ import com.sqlapp.data.schemas.AbstractNamedObject;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.IndexType;
 
-/** A cluster key belongs to its table and cannot be dropped as an ordinary index. */
+/**
+ * A cluster key belongs to its table and cannot be dropped as an ordinary
+ * index.
+ */
 public class HiRDBDropIndexFactory extends DropNamedObjectFactory {
 	/** Creates the factory. */
-	public HiRDBDropIndexFactory() { }
+	public HiRDBDropIndexFactory() {
+	}
+
 	@Override
 	public List<SqlOperation> createSql(AbstractNamedObject<?> object) {
 		if (object instanceof Index index && index.getIndexType() == IndexType.Clustered)

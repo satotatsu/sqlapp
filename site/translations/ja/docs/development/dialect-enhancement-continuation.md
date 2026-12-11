@@ -138,3 +138,5 @@ Codex が Gradle を実行する場合は、リポジトリ ローカルの `.gr
 - 新しい共有オブジェクトを必要とする機能は `docs/development/roadmap.md` にリストされており、DDL を出力するためだけに無関係な文字列として表すべきではありません。
 
 MDB/Access は UCanAccess 5.3.0 に更新しました（Jackcess と HSQLDB は変更なし）。作成失敗、または 5.3.0 以降の読み取り不能データにより SQL ミラーから除外されたテーブルも、省略せず `access.unresolved` を付けて JDBC メタデータに追加します。壊れたリンクテーブルでもメタデータ読み取り全体を中止しません。`sqlapp-core-mdb/README.md` の「UCanAccess 5.3.0」を参照してください。
+
+MDB/Access は UCanAccess 5.4.0 に移行しました（Jackcess と HSQLDB は変更なし）。MDB Dialect はダミー表を持たないため FROM なしの SELECT を生成しますが、これが動作するようになりました。JDBC メタデータはカタログを null、製品バージョンを Access のファイル形式として返します。`sqlapp-core-mdb/README.md` の「UCanAccess 5.4.0」を参照してください。

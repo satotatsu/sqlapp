@@ -20,10 +20,12 @@ final class TransferSchemaOnlyPreparation {
 	static List<Table> select(Schema schema, List<String> names) {
 		final var selected = new ArrayList<Table>();
 		for (var name : names) {
-			var matches = schema.getTables().stream()
-					.filter(table -> name.equals(table.getName())
-							|| name.equals(identity(null, schema.getName(), table.getName()))
-							|| name.equals(identity(schema.getCatalogName(), schema.getName(), table.getName())))
+			var matches = schema
+					.getTables().stream().filter(
+							table -> schema.equalsIgnoreCase(name, table.getName())
+									|| schema.equalsIgnoreCase(name, identity(null, schema.getName(), table.getName()))
+									|| schema.equalsIgnoreCase(name,
+											identity(schema.getCatalogName(), schema.getName(), table.getName())))
 					.toList();
 			if (matches.size() != 1)
 				throw new IllegalArgumentException("Source table must resolve uniquely: " + name);

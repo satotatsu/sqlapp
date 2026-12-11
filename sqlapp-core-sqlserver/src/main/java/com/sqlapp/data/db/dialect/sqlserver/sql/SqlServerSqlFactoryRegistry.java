@@ -49,4 +49,11 @@ public class SqlServerSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		// Index
 		registerSqlFactory(Index.class, SqlType.CREATE, SqlServerCreateIndexFactory.class);
 	}
+
+	@Override
+	protected com.sqlapp.data.db.sql.SqlFactory<?> createReplaceDefinitionSqlFactory() {
+		final var sqlFactory = new SqlServerReplaceDefinitionSqlFactory();
+		initialize(sqlFactory);
+		return sqlFactory;
+	}
 }

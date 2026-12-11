@@ -640,6 +640,45 @@ Verified on real databases: SQL Server views with UNION ALL, a scalar subquery
 and a correlated EXISTS created on PostgreSQL 17; the same from PostgreSQL to
 MySQL 8.4 and back from MySQL's stored definitions to PostgreSQL.
 
+Oracle as transfer target (2026-12-12): Oracle connections report no catalog,
+so the data job's `targetTable` was `SCHEMA.table`, which
+`BulkMigrationJobConfigurationResolver` completes with the source table's
+catalog (a PostgreSQL database name); the target table was then "not found"
+and every transfer to Oracle failed at the copy. The transfer writes
+`.SCHEMA.table` for a target without a catalog, which the resolver reads as no
+catalog. `BulkMigrationTargetValidator` asked `getIndexInfo` for exact
+statistics; the Oracle driver then runs ANALYZE with the name unquoted (fails
+for lower-case names, rewrites statistics); it asks for approximate ones now.
+`TransferEmptyStrings` counts `''` per variable-length character column when
+the target `emptyStringIsNull` and the source does not (SQL Server by
+`DATALENGTH`, PostgreSQL/MySQL by `CHAR_LENGTH`), as `[DATA_EMPTY_STRING]`,
+while the data job is written. A nullable column with empty strings gets the
+column conversion `value == '' ? null : value`: the copy writes NULL, and
+verification, which compares the converted source, treats `''` and NULL as
+equal for that column only. NOT NULL, primary key and already converted
+columns are reported under the compatibility policy. Verified
+(`OracleSemanticsTransferTest`): PostgreSQL to Oracle 23 completes and verifies;
+`''` in NOT NULL fails the copy as reported; in a nullable column it is copied
+as NULL and the transfer completes and verifies; SQL Server `N''` counted, `N'  '` not; Oracle `DATE` with a time to
+PostgreSQL keeps the time (timestamp).
+
+Changed triggers, views and routines (2026-12-12): with no ALTER registered
+for a Modified `Trigger`, `View`, `Function` or `Procedure`,
+`SimpleSqlFactoryRegistry` returned the empty factory, so `generateDiffSql` and
+the collection/schema diffs wrote nothing for a changed definition on SQL Server,
+MySQL, H2 and others. `replacedOnChange` now returns a
+`ReplaceDefinitionSqlFactory` (DROP of the original, CREATE of the target) when
+CREATE and DROP are registered; `SqlServerReplaceDefinitionSqlFactory` writes a
+single `CREATE OR ALTER` from 2016 SP1. Dialects with their own ALTER (Oracle,
+DB2, Firebird, PostgreSQL routines) are unchanged. PostgreSQL DROP TRIGGER was
+`DROP TRIGGER schema.name`, which PostgreSQL rejects; `PostgresDropTriggerFactory`
+writes `DROP TRIGGER name ON schema.table`. Verified (`ChangedDefinitionTest`) on
+SQL Server 2022 (view, trigger, function, procedure by CREATE OR ALTER), MySQL
+8.4 (the four by DROP and CREATE) and PostgreSQL 17 (view and trigger): objects
+read in old and new form, old form restored, generated SQL run, new behaviour
+observed. SQL Server triggers recorded as ROW in old schema XML are left as they
+are (not in use yet).
+
 SQL Server column collations (2026-12-11): `columns2008.sql`, `columns2016.sql`
 and `columns2025.sql` aliased `collation_name AS collation`, while
 `SqlServer2000ColumnReader` reads `collation_name`, so SQL Server 2008 and later
@@ -653,8 +692,13 @@ common one (`compatibility`, so ERROR policy stops on those).
 Verified on SQL Server 2022: a temporal table's `varchar COLLATE Japanese_CI_AS
 NOT NULL` column widened and another column made nullable with the generated
 ALTER; current and history tables keep the collation and nullability and
-versioning stays on. SQL Server's builder still writes no `COLLATE` in CREATE
-TABLE, so SQL Server to SQL Server keeps the target default (not yet changed).
+versioning stays on. `SqlServerSqlBuilder.collateDefinition` now writes a
+character column's `COLLATE` in CREATE TABLE and ALTER COLUMN (where SQL Server
+would otherwise reset the column to the database default), leaving out the
+collation that equals the database default of a known catalog; without a
+catalog, as in a transfer's source schema, every collation is written, so SQL
+Server to SQL Server keeps the source collations exactly. Verified on SQL Server
+2022 by dropping and recreating a table from the generated CREATE.
 
 Dependent routines (2026-12-11): `TransferDependentObjects` also reads the
 source procedures and functions (`getAllFull`, for the body) and lists, as

@@ -130,12 +130,13 @@ class PartitionPolicyFileTest {
 				      days: 30
 				    expiry:
 				      action: DETACH
-				      mode: NORMAL
+				      mode: CONCURRENTLY
 				      maxPerRun: 3
 				""");
 		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1),
 				policies.get(0).expiry());
-		assertEquals(3, policies.get(1).expiry().maxPerRun());
+		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, 3),
+				policies.get(1).expiry());
 	}
 
 	@Test
@@ -168,13 +169,13 @@ class PartitionPolicyFileTest {
 				      months: 1
 				    expiry:
 				      action: DETACH
-				      mode: CONCURRENTLY
+				      mode: LATER
 				"""));
 		String message = e.getMessage();
 		assertTrue(message.contains("policies[0].expiry: an expiry operation needs a retention"), message);
 		assertTrue(message.contains("policies[1].expiry.action"), message);
 		assertTrue(message.contains("policies[1].expiry.maxPerRun"), message);
 		assertTrue(message.contains("policies[1].expiry.when: unknown key"), message);
-		assertTrue(message.contains("policies[2].expiry: DETACH CONCURRENTLY is not supported"), message);
+		assertTrue(message.contains("policies[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
 	}
 }

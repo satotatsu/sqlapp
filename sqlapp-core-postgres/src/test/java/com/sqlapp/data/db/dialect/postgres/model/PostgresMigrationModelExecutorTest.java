@@ -14,13 +14,13 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 class PostgresMigrationModelExecutorTest {
 	@Test void providerUsesResolverBoundary() {
 		var resolver = new PostgresVersionResolver();
-		for (int major : List.of(10, 15, 18, 19))
+		for (int major : List.of(10, 13, 15, 18, 19))
 			assertInstanceOf(PostgresMigrationModelExecutor.class,
 				MigrationModelExecutorResolver.resolve(resolver.getDialect(major, 0, null)));
-		assertInstanceOf(PostgresMigrationModelExecutor.class,
-			MigrationModelExecutorResolver.resolve(DialectHolder.postgreSQL95));
-		assertThrows(IllegalArgumentException.class,
-			() -> MigrationModelExecutorResolver.resolve(DialectHolder.postgreSQL94));
+		// sqlapp Transform needs PostgreSQL 10; the dialect still supports 9.x.
+		for (int minor : List.of(5, 6))
+			assertThrows(IllegalArgumentException.class,
+				() -> MigrationModelExecutorResolver.resolve(resolver.getDialect(9, minor, null)));
 	}
 	@Test void quotesNamesAndRequiresCallerTransaction() throws Exception {
 		var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL95);
@@ -43,6 +43,57 @@ class PostgresMigrationModelExecutorTest {
 		assertTrue(executor.fixtureRelation(fixture).contains("E'a''\\\\b'"));
 	}
 
+	static DatabaseMetaData metaData(int major) {
+		return (DatabaseMetaData) Proxy.newProxyInstance(PostgresMigrationModelExecutorTest.class.getClassLoader(),
+			new Class<?>[]{DatabaseMetaData.class}, (p, m, a) -> switch (m.getName()) {
+				case "getDatabaseMajorVersion" -> major;
+				case "getDatabaseProductVersion" -> major + ".0";
+				default -> null;
+			});
+	}
+
+	/** One row whose strings are "public", for set_config, locks and catalog lookups. */
+	static ResultSet oneRow() {
+		boolean[] read = {false};
+		return (ResultSet) Proxy.newProxyInstance(PostgresMigrationModelExecutorTest.class.getClassLoader(),
+			new Class<?>[]{ResultSet.class}, (p, m, a) -> switch (m.getName()) {
+				case "next" -> { boolean first = !read[0]; read[0] = true; yield first; }
+				case "getString" -> "public";
+				default -> null;
+			});
+	}
+
+	@Test void beginRunRejectsServersBefore10AndAutoCommit() throws Exception {
+		var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL100);
+		for (boolean autoCommit : List.of(true, false)) {
+			Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[]{Connection.class}, (proxy, method, args) -> switch (method.getName()) {
+					case "getAutoCommit" -> autoCommit;
+					case "getMetaData" -> metaData(9);
+					default -> throw new AssertionError("Unexpected JDBC call: " + method.getName());
+				});
+			assertThrows(IllegalArgumentException.class, () -> executor.beginRun(connection, List.of(),
+				com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT));
+		}
+	}
+
+	@Test void markerRoundTripsAndRejectsOtherComments() {
+		var marker = new PostgresMigrationModelExecutor.Marker("Order Line", "Mart", "Order Line", "abc=1");
+		assertEquals(marker, PostgresMigrationModelExecutor.Marker.parse(marker.text()));
+		assertNull(PostgresMigrationModelExecutor.Marker.parse("sqlapp-model:1:abc"));
+		assertNull(PostgresMigrationModelExecutor.Marker.parse("user comment"));
+		assertNull(PostgresMigrationModelExecutor.Marker.parse("sqlapp-transform:1 model=a schema=b"));
+		assertNull(PostgresMigrationModelExecutor.Marker.parse("sqlapp-transform:1 model=a schema=b relation=c unknown=d"));
+	}
+
+	@Test void lockKeysAreStableAndMillisNeverRoundToNoLimit() {
+		assertEquals(PostgresMigrationModelExecutor.lockKey("mart", "Order"), PostgresMigrationModelExecutor.lockKey("mart", "Order"));
+		assertNotEquals(PostgresMigrationModelExecutor.lockKey("mart", "Order"), PostgresMigrationModelExecutor.lockKey("mart", "order"));
+		assertNotEquals(PostgresMigrationModelExecutor.lockKey("ma", "rtOrder"), PostgresMigrationModelExecutor.lockKey("mart", "Order"));
+		assertEquals(1L, PostgresMigrationModelExecutor.millis(java.time.Duration.ofNanos(1)));
+		assertEquals(3000L, PostgresMigrationModelExecutor.millis(java.time.Duration.ofSeconds(3)));
+	}
+
 	@Test void preflightUsesOneCatalogQueryForAllModels() throws Exception {
 		List<String> queries = new ArrayList<>();
 		ResultSet rows = (ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{ResultSet.class},
@@ -50,7 +101,11 @@ class PostgresMigrationModelExecutorTest {
 		Statement statement = (Statement) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Statement.class},
 			(proxy, method, args) -> { if (method.getName().equals("executeQuery")) { queries.add((String)args[0]); return rows; } return null; });
 		Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class},
-			(proxy, method, args) -> { if (method.getName().equals("createStatement")) return statement; throw new AssertionError(method); });
+			(proxy, method, args) -> switch (method.getName()) {
+				case "createStatement" -> statement;
+				case "getMetaData" -> metaData(17);
+				default -> throw new AssertionError(method);
+			});
 		var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL95);
 		var models = List.of(new MigrationModel("a", "SELECT 1", null), new MigrationModel("b", "SELECT 2", null));
 		executor.validateModels(connection, models);
@@ -70,11 +125,16 @@ class PostgresMigrationModelExecutorTest {
 			Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class}, (p,m,a) -> {
 				return switch (m.getName()) {
 					case "getAutoCommit" -> false;
+					case "getMetaData" -> metaData(17);
 					case "setSavepoint" -> savepoint;
 					case "releaseSavepoint", "rollback" -> { assertSame(savepoint, a[0]); transactions.add(m.getName()); yield null; }
 					case "createStatement" -> catalog;
 					case "prepareStatement" -> {
 						String sql = (String) a[0];
+						if (sql.startsWith("SELECT set_config") || sql.startsWith("SELECT pg_advisory") || sql.startsWith("SELECT 1 FROM pg_catalog.pg_namespace")) {
+							yield Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{PreparedStatement.class},
+								(sp, sm, sa) -> sm.getName().equals("executeQuery") ? oneRow() : null);
+						}
 						yield Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{PreparedStatement.class, org.postgresql.core.BaseStatement.class}, (sp,sm,sa) -> {
 							if (sm.getName().equals("unwrap")) return sp;
 							if (sm.getName().equals("executeWithFlags")) {
@@ -89,8 +149,9 @@ class PostgresMigrationModelExecutorTest {
 					default -> throw new AssertionError("Unexpected connection method (including commit): " + m.getName());
 				};
 			});
-			var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL95);
+			var executor = new PostgresMigrationModelExecutor(DialectHolder.postgreSQL100);
 			var model = new MigrationModel("output", "SELECT 1 AS id", MigrationModel.Materialization.TABLE);
+			executor.beginRun(connection, List.of(model), com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
 			if (fail) assertThrows(SQLException.class, () -> executor.materialize(connection, model, model.sql()));
 			else executor.materialize(connection, model, model.sql());
 			assertTrue(executed.getFirst().startsWith("CREATE TEMP TABLE sqlapp_model_"));

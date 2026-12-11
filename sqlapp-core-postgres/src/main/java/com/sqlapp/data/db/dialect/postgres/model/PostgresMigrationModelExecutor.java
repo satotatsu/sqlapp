@@ -5,12 +5,21 @@
  */
 package com.sqlapp.data.db.dialect.postgres.model;
 
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import com.sqlapp.data.db.datatype.DbDataType;
@@ -18,24 +27,84 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelColumn;
 import com.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
+import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
+import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
 
-/** PostgreSQL 9.5+ transactional model materialization. The Runner owns commits.
- * Results are frozen in a connection-local temporary table before validation.
- * Rebuilds use DROP RESTRICT, never table-name swaps or CASCADE.
- * Create one executor per run and call validateModels once with the selected set
- * before materializing it, as the shared Runner does.
+/**
+ * PostgreSQL 10+ model materialization inside a Runner-owned transaction
+ * (sqlapp Transform 1a).
+ * <ul>
+ * <li>Every output carries a management marker, written once when sqlapp
+ * creates it: the model, its resolved schema and relation, and for incremental
+ * models the lineage fingerprint. An existing relation without a matching
+ * marker is never taken over.</li>
+ * <li>A compatible existing table keeps the relation, its indexes, grants,
+ * comments and dependent views; only its rows are replaced, by TRUNCATE
+ * (default) or DELETE, from the result frozen in a temporary stage. A changed
+ * structure, an incompatible view, a kind change and unsupported table features
+ * are rejected; nothing is dropped.</li>
+ * <li>{@link #beginRun} sets {@code lock_timeout} for the transaction (3 seconds
+ * by default) and takes a transaction advisory lock per output, so sqlapp runs
+ * that write the same outputs exclude each other across connections and
+ * machines. Other programs are not stopped.</li>
+ * <li>{@link #transactionEvidence} reports the top-level transaction ID and the
+ * query that looks up its outcome after a lost commit acknowledgement.</li>
+ * </ul>
+ * Create one executor per run, as the shared Runner does.
  */
 public final class PostgresMigrationModelExecutor extends AbstractMigrationModelExecutor {
-	private Connection catalogConnection;
-	private final Map<String, String> existingTypes = new java.util.HashMap<>();
-	private final Map<String, String> fingerprints = new java.util.HashMap<>();
-	private final Map<String, List<String>> contracts = new java.util.HashMap<>();
-	private final Map<String, List<String>> primaryKeys = new java.util.HashMap<>();
 
-	/**
-	 * Table comment prefix and format version of the recorded lineage fingerprint.
-	 */
-	private static final String FINGERPRINT_PREFIX = "sqlapp-model:1:";
+	/** First key of the output locks, reserved for sqlapp Transform ("SQLT"). */
+	public static final int LOCK_KEY = 0x53514C54;
+
+	/** Default {@code lock_timeout} of a run. */
+	public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(3);
+
+	/** Prefix and format version of the management marker comment. */
+	static final String MARKER_PREFIX = "sqlapp-transform:1";
+
+	/** What the catalog says about an existing output relation. */
+	private record Output(char kind, String schema, String name, String comment, List<String> unsafe,
+			List<String> contract, List<String> columnTypes, List<String> primaryKey, boolean owner,
+			boolean canTruncate, boolean canDelete, boolean canInsert) {
+	}
+
+	/** Parsed management marker. */
+	record Marker(String model, String schema, String relation, String lineage) {
+		String text() {
+			return MARKER_PREFIX + " model=" + encode(model) + " schema=" + encode(schema) + " relation="
+					+ encode(relation) + (lineage == null ? "" : " lineage=" + encode(lineage));
+		}
+
+		/** @return the marker, or null when the comment is not one of this format */
+		static Marker parse(String comment) {
+			if (comment == null || !comment.startsWith(MARKER_PREFIX + " ")) return null;
+			Map<String, String> values = new HashMap<>();
+			for (String part : comment.substring(MARKER_PREFIX.length() + 1).split(" ")) {
+				int eq = part.indexOf('=');
+				if (eq <= 0 || values.put(part.substring(0, eq), decode(part.substring(eq + 1))) != null) return null;
+			}
+			if (!values.keySet().stream().allMatch(k -> List.of("model", "schema", "relation", "lineage").contains(k))
+					|| values.get("model") == null || values.get("schema") == null || values.get("relation") == null)
+				return null;
+			return new Marker(values.get("model"), values.get("schema"), values.get("relation"), values.get("lineage"));
+		}
+	}
+
+	private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
+
+	private static String decode(String value) {
+		try { return URLDecoder.decode(value, StandardCharsets.UTF_8); }
+		catch (IllegalArgumentException e) { return null; }
+	}
+
+	private Connection catalogConnection;
+	/** Existing outputs by relation expression; a mapped null means none exists. */
+	private final Map<String, Output> outputs = new HashMap<>();
+	private Connection runConnection;
+	private MigrationModelExecutionSettings settings = MigrationModelExecutionSettings.DEFAULT;
+	private long lockTimeoutMillis = DEFAULT_LOCK_TIMEOUT.toMillis();
+	private String currentSchema;
 
 	/** Holds the model result while it is checked, so the query runs once. */
 	private final String stageName = "sqlapp_model_" + java.util.UUID.randomUUID().toString().replace("-", "");
@@ -54,47 +123,360 @@ public final class PostgresMigrationModelExecutor extends AbstractMigrationModel
 
 	@Override
 	public String identifier(String name) {
-		if (dialect.unQuote(name).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 63)
+		if (dialect.unQuote(name).getBytes(StandardCharsets.UTF_8).length > 63)
 			throw new IllegalArgumentException("PostgreSQL model identifiers must fit 63 UTF-8 bytes: " + name);
 		return super.identifier(name);
 	}
 
+	// ---------------------------------------------------------------- run
+
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
+			throws SQLException {
+		if (connection.getAutoCommit())
+			throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		if (major < 10)
+			throw new IllegalArgumentException("sqlapp Transform on PostgreSQL requires PostgreSQL 10 or later; the server is "
+					+ connection.getMetaData().getDatabaseProductVersion());
+		this.settings = settings;
+		Duration timeout = settings.lockTimeout() == null ? DEFAULT_LOCK_TIMEOUT : settings.lockTimeout();
+		lockTimeoutMillis = millis(timeout);
+		try (PreparedStatement statement = connection.prepareStatement("SELECT set_config('lock_timeout', ?, true), current_schema()")) {
+			statement.setString(1, lockTimeoutMillis + "ms");
+			try (var rows = statement.executeQuery()) { rows.next(); currentSchema = rows.getString(2); }
+		}
+		if (currentSchema == null && models.stream().anyMatch(m -> m.schemaName() == null))
+			throw new IllegalArgumentException("Models without a schema need a current schema; set search_path or give the model a schema");
+		// One deterministic order for every run, so that two runs cannot deadlock.
+		TreeSet<Integer> keys = new TreeSet<>();
+		Map<Integer, List<String>> names = new HashMap<>();
+		for (MigrationModel model : models) {
+			String schema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+			int key = lockKey(schema, dialect.unQuote(model.name()));
+			keys.add(key);
+			names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, model.name()));
+		}
+		for (int key : keys) {
+			try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(?, ?)")) {
+				statement.setInt(1, LOCK_KEY);
+				statement.setInt(2, key);
+				statement.executeQuery().close();
+			} catch (SQLException e) {
+				if ("55P03".equals(e.getSQLState()))
+					throw new IllegalStateException("Another sqlapp Transform run writes " + names.get(key)
+							+ "; its lock was not released within lock_timeout " + lockTimeoutMillis
+							+ "ms. Run again after it ends.", e);
+				throw e;
+			}
+		}
+		// Check the outputs again under the locks.
+		catalogConnection = null;
+		validateModels(connection, models);
+		runConnection = connection;
+	}
+
+	/**
+	 * Second key of an output lock: the first four bytes of the SHA-256 of the
+	 * resolved schema and relation names. A collision only makes two runs wait for
+	 * each other.
+	 */
+	static int lockKey(String schema, String name) {
+		try {
+			byte[] hash = MessageDigest.getInstance("SHA-256")
+					.digest((schema + "\u0000" + name).getBytes(StandardCharsets.UTF_8));
+			return ((hash[0] & 0xFF) << 24) | ((hash[1] & 0xFF) << 16) | ((hash[2] & 0xFF) << 8) | (hash[3] & 0xFF);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Whole milliseconds rounded up, so that a positive time never becomes 0 (no limit). */
+	static long millis(Duration value) {
+		long millis = value.toMillis();
+		return value.minusMillis(millis).isZero() ? millis : millis + 1;
+	}
+
+	@Override
+	public MigrationModelTransactionEvidence transactionEvidence(Connection connection) throws SQLException {
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		String sql = major >= 13 ? "SELECT pg_current_xact_id()::text, current_setting('server_version')"
+				: "SELECT txid_current()::text, current_setting('server_version')";
+		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+			rows.next();
+			String id = rows.getString(1);
+			String type = major >= 13 ? "xid8" : "bigint";
+			String query = major >= 13 ? "SELECT pg_xact_status('" + id + "'::xid8)" : "SELECT txid_status(" + id + "::bigint)";
+			return new MigrationModelTransactionEvidence("PostgreSQL", rows.getString(2), id, type, query,
+					settings.replacement(), lockTimeoutMillis);
+		}
+	}
+
+	private void requireRun(Connection connection) throws SQLException {
+		if (connection.getAutoCommit()) throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");
+		if (runConnection != connection)
+			throw new IllegalStateException("Call beginRun on this connection before building PostgreSQL models; it takes the output locks");
+	}
+
+	// ---------------------------------------------------------------- catalog
+
+	/** One catalog query for the selected set; read-only. */
+	@Override
+	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		if (models.isEmpty()) return;
+		for (var model : models) { relation(model); model.columns().forEach(c -> identifier(c.name())); }
+		if (catalogConnection != connection) { outputs.clear(); catalogConnection = connection; }
+		for (var model : models) outputs.put(relation(model), null);
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		String names = models.stream().map(m -> "pg_catalog.to_regclass('" + relation(m).replace("'", "''") + "')")
+				.collect(Collectors.joining(","));
+		String sql = """
+				SELECT c.relname, c.relkind::text, pg_catalog.obj_description(c.oid, 'pg_class'), n.nspname,
+				pg_catalog.array_remove(ARRAY[
+				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k WHERE k.confrelid=c.oid AND k.contype='f')
+				        THEN 'a foreign key that references it' END,
+				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)
+				        THEN 'triggers' END,
+				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid AND r.rulename <> '_RETURN')
+				        THEN 'rules' END,
+				    CASE WHEN c.relrowsecurity OR EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)
+				        THEN 'row security or policies' END,
+				    CASE WHEN c.relispartition OR EXISTS (SELECT 1 FROM pg_catalog.pg_inherits h WHERE h.inhrelid=c.oid OR h.inhparent=c.oid)
+				        THEN 'inheritance or partitions' END,
+				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0
+				        AND NOT a.attisdropped AND (a.attidentity <> ''%s))
+				        THEN 'identity or generated columns' END,
+				    CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+				        JOIN pg_catalog.pg_class s ON s.oid=d.objid AND s.relkind='S'
+				        WHERE d.classid='pg_catalog.pg_class'::regclass
+				          AND d.refclassid='pg_catalog.pg_class'::regclass AND d.refobjid=c.oid)
+				        THEN 'owned sequences' END
+				]::text[], NULL),
+				ARRAY(SELECT a.attname || ':' || pg_catalog.format_type(a.atttypid,a.atttypmod) || ':' || a.attnotnull::text
+				      FROM pg_catalog.pg_attribute a
+				      WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum),
+				ARRAY(SELECT a.attname::text FROM pg_catalog.pg_constraint k
+				      JOIN pg_catalog.pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=ANY(k.conkey)
+				      WHERE k.conrelid=c.oid AND k.contype='p' ORDER BY a.attname),
+				pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'),
+				pg_catalog.has_table_privilege(c.oid, 'TRUNCATE'), pg_catalog.has_table_privilege(c.oid, 'DELETE'),
+				pg_catalog.has_table_privilege(c.oid, 'INSERT')
+				FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid IN (%s)
+				""".formatted(major >= 12 ? " OR a.attgenerated <> ''" : "", names);
+		List<String> problems = new ArrayList<>();
+		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
+			while (rows.next()) {
+				String name = rows.getString(1), schema = rows.getString(4);
+				List<String> columns = List.of((String[]) rows.getArray(6).getArray());
+				Output output = new Output(rows.getString(2).charAt(0), schema, name, rows.getString(3),
+						List.of((String[]) rows.getArray(5).getArray()),
+						columns.stream().map(this::canonicalType).toList(),
+						columns.stream().map(c -> canonicalType(c.substring(0, c.lastIndexOf(':')))).toList(),
+						List.of((String[]) rows.getArray(7).getArray()), rows.getBoolean(8), rows.getBoolean(9),
+						rows.getBoolean(10), rows.getBoolean(11));
+				for (var model : models) {
+					if (model.name().equals(name) && (model.schemaName() == null || model.schemaName().equals(schema)))
+						outputs.put(relation(model), output);
+				}
+			}
+		}
+		for (var model : models) {
+			Output output = outputs.get(relation(model));
+			if (output == null) continue;
+			String problem = problem(model, output);
+			if (problem != null) problems.add(problem);
+		}
+		if (!problems.isEmpty()) {
+			outputs.clear();
+			catalogConnection = null;
+			throw new IllegalArgumentException("Existing outputs cannot be used by sqlapp Transform; nothing was changed:"
+					+ problems.stream().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
+		}
+	}
+
+	/** Why an existing output must not be changed, or null. */
+	private String problem(MigrationModel model, Output output) {
+		String where = qualified(output.schema(), output.name());
+		if (output.kind() != 'r' && output.kind() != 'v')
+			return where + " is not a plain table or view (relkind " + output.kind() + ")";
+		Marker marker = Marker.parse(output.comment());
+		if (marker == null)
+			return where + " exists but was not created by sqlapp Transform (no management marker)."
+					+ " Keep, move or drop it after review; it is never taken over automatically";
+		if (!marker.model().equals(model.name()) || !marker.schema().equals(output.schema())
+				|| !marker.relation().equals(output.name()))
+			return where + " carries the marker of " + qualified(marker.schema(), marker.relation()) + " (model "
+					+ marker.model() + "); a renamed or moved output is not taken over";
+		boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
+		if (view != (output.kind() == 'v'))
+			return where + " is a " + (output.kind() == 'v' ? "view" : "table") + " but model " + model.name()
+					+ " builds a " + (view ? "view" : "table") + "; changing the kind is not supported yet";
+		if (!output.unsafe().isEmpty())
+			return where + " has " + String.join(", ", output.unsafe()) + ", which sqlapp Transform does not support yet";
+		if (!view && model.hasDeclaredColumns() && !sameStructure(model, output))
+			return where + " has columns or a primary key that differ from the declaration of model " + model.name()
+					+ "; structure changes are not supported yet";
+		return null;
+	}
+
+	private boolean sameStructure(MigrationModel model, Output output) {
+		return expectedContract(model).equals(output.contract())
+				&& new java.util.HashSet<>(keyNames(model)).equals(new java.util.HashSet<>(output.primaryKey()));
+	}
+
+	private Output output(Connection connection, MigrationModel model) throws SQLException {
+		if (catalogConnection != connection || !outputs.containsKey(relation(model))) validateModels(connection, List.of(model));
+		return outputs.get(relation(model));
+	}
+
+	// ---------------------------------------------------------------- build
+
 	@Override
 	public void materialize(final Connection connection, final MigrationModel model, final String selectSql)
 			throws SQLException {
+		requireRun(connection);
+		Output output = output(connection, model);
 		atomic(connection, () -> {
-			existingType(connection, model);
-			ensureSchema(connection, model);
 			if (model.materialization() == MigrationModel.Materialization.VIEW) {
 				if (model.hasDeclaredColumns()) throw new IllegalArgumentException("VIEW models cannot declare columns");
-				dropOutput(connection, model);
-				execute(connection, "CREATE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
+				buildView(connection, model, output, selectSql);
 			} else if (model.hasDeclaredColumns()) {
-				materializeDeclared(connection, model, relation(model), selectSql, model.parameters());
+				stage(connection, model, selectSql, model.parameters());
+				fill(connection, model, output, null);
 			} else {
 				execute(connection, "CREATE TEMP TABLE " + stageName + " ON COMMIT DROP AS\n" + selectSql, model.parameters());
-				resultTypes(connection);
-				dropOutput(connection, model);
-				execute(connection, "CREATE TABLE " + relation(model) + " AS SELECT * FROM " + stageRelation, Map.of());
+				Map<String, String> types = resultTypes(connection);
+				if (output == null) {
+					createSchema(connection, model);
+					execute(connection, "CREATE TABLE " + relation(model) + " AS SELECT * FROM " + stageRelation, Map.of());
+					writeMarker(connection, model, "TABLE", null);
+				} else {
+					List<String> staged = types.entrySet().stream().map(e -> canonicalType(e.getKey() + ":" + e.getValue())).toList();
+					if (!staged.equals(output.columnTypes()))
+						throw new IllegalArgumentException("Model " + model.name() + " returns columns " + staged
+								+ " but its table has " + output.columnTypes() + "; structure changes are not supported yet");
+					replaceRows(connection, model, output, new ArrayList<>(types.keySet()));
+				}
 				dropStage(connection);
 			}
 		});
-		existingTypes.put(relation(model), model.materialization() == MigrationModel.Materialization.VIEW ? "VIEW" : "BASE TABLE");
-		fingerprints.remove(relation(model));
-		contracts.remove(relation(model));
-		primaryKeys.remove(relation(model));
+		outputs.remove(relation(model));
 	}
 
-	private void ensureSchema(Connection connection, MigrationModel model) throws SQLException {
-		if (model.schemaName() != null)
-			execute(connection, "CREATE SCHEMA IF NOT EXISTS " + identifier(model.schemaName()), Map.of());
+	@Override
+	public IncrementalState incrementalState(final Connection connection, final MigrationModel model)
+			throws SQLException {
+		Output output = output(connection, model);
+		if (output == null) return new IncrementalState(false, null);
+		Marker marker = Marker.parse(output.comment());
+		return new IncrementalState(true, output.kind() == 'r' && marker != null ? marker.lineage() : null);
+	}
+
+	@Override
+	public void materializeIncremental(Connection connection, MigrationModel model, String selectSql,
+			boolean incremental, String fingerprint) throws SQLException {
+		requireRun(connection);
+		Output output = output(connection, model);
+		atomic(connection, () -> {
+			final Map<String, Object> parameters = new HashMap<>(model.parameters());
+			parameters.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
+			stage(connection, model, selectSql, parameters);
+			if (incremental) {
+				if (output == null) throw new IllegalStateException("Incremental model " + model.name() + " has no table to merge into");
+				checkKeys(connection, model);
+				execute(connection, upsert(model, relation(model)), Map.of());
+				dropStage(connection);
+			} else {
+				fill(connection, model, output, fingerprint);
+			}
+		});
+		outputs.remove(relation(model));
+	}
+
+	/**
+	 * Creates the table from the staged rows, or replaces the rows of the
+	 * compatible existing table. The marker is written on creation and, for an
+	 * incremental model, rewritten only when its lineage changes.
+	 */
+	private void fill(Connection connection, MigrationModel model, Output output, String lineage) throws SQLException {
+		final List<String> columns = model.columns().stream().map(MigrationModelColumn::name).toList();
+		if (output == null) {
+			createSchema(connection, model);
+			createTable(connection, model);
+			insertStaged(connection, model, columns);
+			writeMarker(connection, model, "TABLE", lineage);
+		} else {
+			if (lineage != null) {
+				Marker marker = Marker.parse(output.comment());
+				if (!lineage.equals(marker.lineage()) && !output.owner())
+					throw new IllegalArgumentException("Recording the new lineage of incremental model " + model.name()
+							+ " updates the comment of " + relation(model) + ", which needs its owner's privileges"
+							+ "; run as the owner or a member of the owning role");
+				if (lineage.equals(marker.lineage())) lineage = null;
+			}
+			replaceRows(connection, model, output, columns);
+			if (lineage != null) writeMarker(connection, model, "TABLE", lineage);
+		}
+		dropStage(connection);
+	}
+
+	private void replaceRows(Connection connection, MigrationModel model, Output output, List<String> columns) throws SQLException {
+		boolean truncate = settings.replacement() == MigrationModelExecutionSettings.Replacement.TRUNCATE;
+		if (truncate ? !output.canTruncate() : !output.canDelete())
+			throw new IllegalArgumentException("Replacing the rows of " + relation(model) + " needs the "
+					+ (truncate ? "TRUNCATE" : "DELETE") + " privilege"
+					+ (truncate ? "; grant it or choose the DELETE replacement" : ""));
+		if (!output.canInsert())
+			throw new IllegalArgumentException("Replacing the rows of " + relation(model) + " needs the INSERT privilege");
+		execute(connection, truncate ? "TRUNCATE TABLE ONLY " + relation(model) + " CONTINUE IDENTITY RESTRICT"
+				: "DELETE FROM ONLY " + relation(model), Map.of());
+		insertStaged(connection, model, columns);
+	}
+
+	private void insertStaged(Connection connection, MigrationModel model, List<String> columns) throws SQLException {
+		String list = columns.stream().map(this::identifier).collect(Collectors.joining(", "));
+		execute(connection, "INSERT INTO " + relation(model) + " (" + list + ")\nSELECT " + list + " FROM " + stageRelation, Map.of());
+	}
+
+	private void buildView(Connection connection, MigrationModel model, Output output, String selectSql) throws SQLException {
+		if (output == null) {
+			createSchema(connection, model);
+			execute(connection, "CREATE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
+			writeMarker(connection, model, "VIEW", null);
+			return;
+		}
+		if (!output.owner())
+			throw new IllegalArgumentException("Replacing view " + relation(model) + " needs its owner's privileges");
+		try {
+			execute(connection, "CREATE OR REPLACE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
+		} catch (SQLException e) {
+			if ("42P16".equals(e.getSQLState()) || "42804".equals(e.getSQLState()))
+				throw new IllegalArgumentException("View model " + model.name() + " changes the names, types or order of"
+						+ " existing columns; structure changes of views are not supported yet", e);
+			throw e;
+		}
+	}
+
+	private void writeMarker(Connection connection, MigrationModel model, String kind, String lineage) throws SQLException {
+		String schema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+		String text = new Marker(model.name(), schema, dialect.unQuote(model.name()), lineage).text();
+		execute(connection, "COMMENT ON " + kind + " " + relation(model) + " IS '" + text.replace("'", "''") + "'", Map.of());
+	}
+
+	/** Creates the schema only when it is missing: CREATE SCHEMA needs CREATE on the database even with IF NOT EXISTS. */
+	private void createSchema(Connection connection, MigrationModel model) throws SQLException {
+		if (model.schemaName() == null) return;
+		try (PreparedStatement statement = connection.prepareStatement("SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = ?")) {
+			statement.setString(1, dialect.unQuote(model.schemaName()));
+			try (var rows = statement.executeQuery()) { if (rows.next()) return; }
+		}
+		execute(connection, "CREATE SCHEMA " + identifier(model.schemaName()), Map.of());
 	}
 
 	@FunctionalInterface
 	private interface Work { void run() throws SQLException; }
 
 	private void atomic(Connection connection, Work work) throws SQLException {
-		if (connection.getAutoCommit()) throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");
 		var savepoint = connection.setSavepoint();
 		try {
 			work.run();
@@ -104,73 +486,6 @@ public final class PostgresMigrationModelExecutor extends AbstractMigrationModel
 			throw failure;
 		}
 		connection.releaseSavepoint(savepoint);
-	}
-
-	private void dropOutput(Connection connection, MigrationModel model) throws SQLException {
-		String existing = existingType(connection, model);
-		if (existing != null) {
-			if (!existing.equals("VIEW") && !existing.equals("BASE TABLE"))
-				throw new IllegalArgumentException("Unsupported model output relation: " + relation(model));
-			execute(connection, "DROP " + (existing.equals("VIEW") ? "VIEW " : "TABLE ") + relation(model) + " RESTRICT", Map.of());
-		}
-	}
-
-	/** One catalog query for the selected set; no per-column or per-index queries. */
-	@Override
-	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
-		if (models.isEmpty()) return;
-		for (var model : models) { relation(model); model.columns().forEach(c -> identifier(c.name())); }
-		if (catalogConnection != connection) { existingTypes.clear(); fingerprints.clear(); contracts.clear(); primaryKeys.clear(); catalogConnection = connection; }
-		for (var model : models) { existingTypes.put(relation(model), null); fingerprints.put(relation(model), null); }
-		String names = models.stream().map(m -> "pg_catalog.to_regclass('" + relation(m).replace("'", "''") + "')")
-				.collect(Collectors.joining(","));
-		String sql = """
-				SELECT c.relname, c.relkind, pg_catalog.obj_description(c.oid, 'pg_class'), (
-				    c.relkind NOT IN ('r','v') OR c.relacl IS NOT NULL OR c.relrowsecurity
-				    OR pg_catalog.pg_get_userbyid(c.relowner) <> current_user
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
-				        WHERE d.refclassid='pg_catalog.pg_class'::regclass AND d.refobjid=c.oid
-				          AND d.classid='pg_catalog.pg_rewrite'::regclass
-				          AND d.objid NOT IN (SELECT oid FROM pg_catalog.pg_rewrite WHERE ev_class=c.oid))
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k
-				        WHERE (k.confrelid=c.oid OR k.conrelid=c.oid) AND k.contype NOT IN ('p','n'))
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid=c.oid AND NOT i.indisprimary)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid AND a.attacl IS NOT NULL)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_attrdef a WHERE a.adrelid=c.oid)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid=c.oid)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
-				        JOIN pg_catalog.pg_class s ON s.oid=d.objid AND s.relkind='S'
-				        WHERE d.classid='pg_catalog.pg_class'::regclass
-				          AND d.refclassid='pg_catalog.pg_class'::regclass AND d.refobjid=c.oid)
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class=c.oid AND r.rulename <> '_RETURN')
-				    OR EXISTS (SELECT 1 FROM pg_catalog.pg_inherits h WHERE h.inhrelid=c.oid OR h.inhparent=c.oid)
-				), (SELECT nspname FROM pg_catalog.pg_namespace WHERE oid=c.relnamespace),
-				ARRAY(SELECT a.attname || ':' || pg_catalog.format_type(a.atttypid,a.atttypmod) || ':' || a.attnotnull::text
-				      FROM pg_catalog.pg_attribute a
-				      WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum),
-				ARRAY(SELECT a.attname::text FROM pg_catalog.pg_constraint k
-				      JOIN pg_catalog.pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=ANY(k.conkey)
-				      WHERE k.conrelid=c.oid AND k.contype='p' ORDER BY a.attname)
-				FROM pg_catalog.pg_class c WHERE c.oid IN (%s)
-				""".formatted(names);
-
-		try (var statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
-			List<String> unsafe = new ArrayList<>();
-			while (rows.next()) {
-				String name = rows.getString(1), schema = rows.getString(5);
-				if (rows.getBoolean(4)) unsafe.add(qualified(schema, name));
-				for (var model : models) {
-					if (model.name().equals(name) && (model.schemaName() == null || model.schemaName().equals(schema))) {
-						existingTypes.put(relation(model), rows.getString(2).equals("v") ? "VIEW" : "BASE TABLE");
-						fingerprints.put(relation(model), rows.getString(3));
-						contracts.put(relation(model), java.util.Arrays.stream((String[]) rows.getArray(6).getArray()).map(this::canonicalType).toList());
-						primaryKeys.put(relation(model), List.of((String[]) rows.getArray(7).getArray()));
-					}
-				}
-			}
-			if (!unsafe.isEmpty()) { existingTypes.clear(); fingerprints.clear(); contracts.clear(); primaryKeys.clear(); throw new IllegalArgumentException("Model outputs with dependencies, grants, extra constraints/indexes, triggers, rules, defaults/generated values, owned sequences, row policies/security, another owner or inheritance are unsupported: " + unsafe); }
-		}
 	}
 
 	/** PostgreSQL utility statements (notably CREATE VIEW) need literal parameters.
@@ -186,65 +501,6 @@ public final class PostgresMigrationModelExecutor extends AbstractMigrationModel
 					.executeWithFlags(org.postgresql.core.QueryExecutor.QUERY_EXECUTE_AS_SIMPLE);
 			}
 		} catch (java.io.IOException failure) { throw new SQLException("Could not close model parameters", failure); }
-	}
-
-	@Override
-	public IncrementalState incrementalState(final Connection connection, final MigrationModel model)
-			throws SQLException {
-		final String existing = existingType(connection, model);
-		if (existing == null) {
-			return new IncrementalState(false, null);
-		}
-		if (!"BASE TABLE".equalsIgnoreCase(existing)) {
-			return new IncrementalState(true, null);
-		}
-		final String comment = fingerprints.get(relation(model));
-		return new IncrementalState(true, comment != null && comment.startsWith(FINGERPRINT_PREFIX)
-				&& comment.length() > FINGERPRINT_PREFIX.length() ? comment.substring(FINGERPRINT_PREFIX.length()) : null);
-	}
-
-	@Override
-	public void materializeIncremental(Connection connection, MigrationModel model, String selectSql,
-			boolean incremental, String fingerprint) throws SQLException {
-		atomic(connection, () -> { existingType(connection, model); buildIncremental(connection, model, selectSql, incremental, fingerprint); });
-		existingTypes.put(relation(model), "BASE TABLE");
-		fingerprints.put(relation(model), FINGERPRINT_PREFIX + fingerprint);
-		contracts.put(relation(model), expectedContract(model));
-		primaryKeys.put(relation(model), keyNames(model).stream().sorted().toList());
-	}
-
-	/**
-	 * Builds the table from all rows, or merges the new rows into it by primary
-	 * key: NULL and duplicated keys and values that the declared types would change
-	 * are rejected on the same staged rows that are merged. The lineage fingerprint
-	 * is written as the table comment in the same transaction.
-	 */
-	private void buildIncremental(final Connection connection, final MigrationModel model, final String selectSql,
-			final boolean incremental, final String fingerprint) throws SQLException {
-		final String relation = relation(model);
-		if (model.schemaName() != null) {
-			execute(connection, "CREATE SCHEMA IF NOT EXISTS " + identifier(model.schemaName()), Map.of());
-		}
-		final Map<String, Object> parameters = new java.util.HashMap<>(model.parameters());
-		parameters.put(MigrationModel.INCREMENTAL_PARAMETER, incremental);
-		if (incremental) {
-			if (!expectedContract(model).equals(contracts.get(relation)) || !new java.util.HashSet<>(keyNames(model)).equals(new java.util.HashSet<>(primaryKeys.getOrDefault(relation, List.of()))))
-				throw new IllegalArgumentException("Existing PostgreSQL model columns or primary key changed; review and use fullRefresh: " + model.name());
-			stage(connection, model, selectSql, parameters);
-			try {
-				checkKeys(connection, model);
-				execute(connection, upsert(model, relation), Map.of());
-			} catch (final SQLException | RuntimeException e) {
-				dropStageAfter(connection, e);
-				throw e;
-			}
-			dropStage(connection);
-		} else {
-			materializeDeclared(connection, model, relation, selectSql, parameters);
-		}
-		execute(connection,
-				"COMMENT ON TABLE " + relation + " IS '" + (FINGERPRINT_PREFIX + fingerprint).replace("'", "''") + "'",
-				Map.of());
 	}
 
 	/** Stages the query result once and checks its columns and conversions. */
@@ -304,24 +560,6 @@ public final class PostgresMigrationModelExecutor extends AbstractMigrationModel
 		} catch (final SQLException dropFailure) {
 			failure.addSuppressed(dropFailure);
 		}
-	}
-
-	private void materializeDeclared(final Connection connection, final MigrationModel model, final String relation,
-			final String selectSql, final Map<String, Object> parameters) throws SQLException {
-		// The query runs once; the checked rows are the inserted rows.
-		stage(connection, model, selectSql, parameters);
-		try {
-			dropOutput(connection, model);
-			createTable(connection, model);
-			final String columns = model.columns().stream().map(column -> identifier(column.name()))
-					.collect(Collectors.joining(", "));
-			execute(connection, "INSERT INTO " + relation + " (" + columns + ")\nSELECT " + columns + " FROM " + stageRelation,
-					Map.of());
-		} catch (final SQLException | RuntimeException e) {
-			dropStageAfter(connection, e);
-			throw e;
-		}
-		dropStage(connection);
 	}
 
 	private void dropStage(final Connection connection) throws SQLException {
@@ -482,11 +720,6 @@ public final class PostgresMigrationModelExecutor extends AbstractMigrationModel
 					+ (undeclared.isEmpty() ? "" : " Not declared: " + undeclared + ".")
 					+ (duplicates.isEmpty() ? "" : " Duplicated: " + duplicates + "."));
 		}
-	}
-
-	private String existingType(final Connection connection, final MigrationModel model) throws SQLException {
-		if (catalogConnection != connection || !existingTypes.containsKey(relation(model))) validateModels(connection, List.of(model));
-		return existingTypes.get(relation(model));
 	}
 
 }
