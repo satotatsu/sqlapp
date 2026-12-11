@@ -25,8 +25,10 @@ Main modules:
 - Preserve existing source encoding and formatting.
 - Do not modify generated files under build/ or IDE output under bin/.
 - Do not make unrelated changes.
-- Do not change public APIs unless the task explicitly requires it.
-- Prefer backward-compatible additions over replacements.
+- Do not change public APIs unless the task requires it.
+- Until 1.0, backward compatibility is not a priority. The compatibility rules in
+  this guide identify impact to report, not changes to avoid; see
+  [design principles](docs/development/design-principles.md#compatibility-before-10).
 - Add or update tests for every behavior change.
 - Do not update dependency versions unless required by the task.
 - Do not access a real database unless explicitly authorized.

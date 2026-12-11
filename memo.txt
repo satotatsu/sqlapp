@@ -56,8 +56,9 @@ gradlew :sqlapp-core-phoenix:publish -x test
 - PostgresMetadataSession fixes DateStyle/TimeZone only around the table query
   (partition bounds). Column defaults and other pg_get_expr text read later
   still use the connection settings.
-- Expiry stage 1 (NORMAL DETACH) is implemented, unit-tested only, not yet
-  verified on a real engine:
+- Expiry stage 1 (NORMAL DETACH) is implemented and verified on PG 10/11/18
+  (24 of 26 acceptance cases; the 2 foreign-table cases were fixed afterwards
+  and need a recheck):
   - policy `expiry: {action: DETACH, mode: NORMAL, maxPerRun}` (needs retention;
     maxPerRun 1 by default, per table); executor allowedExpiryOperations (none
     by default) and maxClockSkew (PT5M by default, cannot be turned off).
@@ -72,8 +73,11 @@ gradlew :sqlapp-core-phoenix:publish -x test
   - A fixed baseTime never runs expiry. Clock: clock_timestamp() against the
     apply clock, round trip bounded by maxClockSkew, checked once a run.
   - Partitions from MINVALUE are only reported (EXPIRED_NOT_AUTOMATIC).
-    Partitioned or foreign children are listed by the plan but refused at apply
-    (NOT_ORDINARY); the PG reader may not see foreign-table partitions at all.
+    Foreign and partitioned children are only reported at plan time
+    (EXPIRED_NOT_AUTOMATIC) and refused again at apply (NOT_ORDINARY).
+    Partition maintenance reads foreign tables too (TableReader#setReadForeignTables,
+    PostgreSQL relkind f), so a foreign partition is no longer planned again
+    (the 42P17 duplicate CREATE). Other readers are unchanged (off by default).
 - Next expiry stages: DETACH CONCURRENTLY with pending-state detection
   (inhdetachpending, PG14+), then record-based FINALIZE. DROP and archive later.
 - User documentation covers plan/apply; the expiry part is not written yet.

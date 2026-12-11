@@ -31,6 +31,7 @@ include(
 , 'sqlapp-core-db2-zos'
 , 'sqlapp-core-db2-i'
 , 'sqlapp-core-drsum'
+, 'sqlapp-core-hirdb'
 , 'sqlapp-core-firebird'
 , 'sqlapp-core-h2'
 , 'sqlapp-core-informix'

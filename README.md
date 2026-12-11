@@ -12,10 +12,9 @@ SQL-based data processing through one shared Schema model. Start with the
 [Live demos](https://satotatsu.github.io/sqlapp/demos.html) ·
 [Supported databases and evidence](docs/compatibility.md)
 
-The site describes the current repository. See the
-[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db) for published
-versions. Version `0.80.0` is the current source version, not a verified Portal
-release; current APIs must not be assumed to exist in older releases.
+This documentation follows the current source (`0.94.0`), which can be ahead of
+the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db).
+Check the Portal for published versions; newer APIs may be missing from older releases.
 
 ## What you can do
 
@@ -261,10 +260,12 @@ note explicitly states otherwise.
 | `sqlapp-elk-svg` | Current ELK-based SVG ER diagram rendering |
 | `sqlapp-core-test` | Shared test support; not required at application runtime |
 
-The repository currently contains dialect modules for DB2, Firebird,
-H2, HSQLDB, Informix, Access/MDB, MariaDB, MySQL, Oracle, Phoenix,
-PostgreSQL, AlloyDB / AlloyDB Omni, Aurora PostgreSQL (experimental), SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE,
-Vertica, YugabyteDB YSQL, and CockroachDB. Module presence does not by itself guarantee every feature on
+The repository currently contains dialect modules for Db2 (LUW), ClickHouse,
+Databricks, DuckDB, Firebird, H2, HSQLDB, Informix, Access/MDB, MariaDB, MySQL,
+Oracle, Phoenix, PostgreSQL, AlloyDB / AlloyDB Omni, YugabyteDB YSQL, CockroachDB,
+SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE and Vertica. Experimental
+modules cover Db2 for i, Db2 for z/OS, Dr.Sum, HiRDB, Aurora PostgreSQL,
+Aurora MySQL and EDB Postgres Advanced Server. Module presence does not by itself guarantee every feature on
 every server version; check the relevant dialect documentation and release
 notes before production use.
 
