@@ -13,6 +13,10 @@ sqlapp is a Java 25 and Gradle multi-project database utility.
 
 Read the nearest module `AGENTS.md` in addition to this file.
 
+Before changing behavior, read `docs/development/design-principles.md`. It records
+agreed cross-cutting decisions (for example half-open ranges, converter policy and
+sequence semantics) and the compatibility policy before 1.0.
+
 ## Environment
 
 - Use Java 25 and the repository Gradle Wrapper.
@@ -26,8 +30,10 @@ Read the nearest module `AGENTS.md` in addition to this file.
 
 - Read relevant implementation and tests before changing code.
 - Keep changes limited to the requested task and preserve unrelated work.
-- Preserve public APIs and configuration formats unless an incompatible change
-  is explicitly requested.
+- Until 1.0, backward compatibility is not a priority: prefer correct design and
+  naming over preserving public APIs and configuration formats, update all
+  affected callers together and report every incompatible change. See
+  `docs/development/design-principles.md#compatibility-before-10`.
 - Follow existing naming, formatting, package and test conventions.
 - Add or update tests for behavior changes and documentation for public changes.
 - Do not silently ignore invalid configuration or execution failures.
