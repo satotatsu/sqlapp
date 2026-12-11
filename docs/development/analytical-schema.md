@@ -232,7 +232,7 @@ retains its existing priority over supplemental layout metadata: edit/review the
 native DDL or clear it before requesting supported model-based table generation.
 These changes introduce no module dependency or database connection requirement.
 Partition maintenance policy and the compatibility of legacy partition ALTER
-paths are tracked separately in [TODO](TODO.md#partition-policy-and-existing-alter-behavior).
+paths are tracked separately in [TODO](TODO.md#partition-maintenance).
 
 
 ## Verification

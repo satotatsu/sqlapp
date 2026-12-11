@@ -14,7 +14,7 @@ Existing dialect resolution, metadata readers and SQL generators are unchanged.
 
 ## Minimal Gradle configuration
 
-Use Java 21 and matching versions of the sqlapp plugin and Oracle module that
+Use Java 25 and matching versions of the sqlapp plugin and Oracle module that
 contain this feature. In a build applying `java` and `com.sqlapp.db`:
 
 ```groovy

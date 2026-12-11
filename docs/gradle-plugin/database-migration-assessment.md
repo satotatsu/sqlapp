@@ -25,7 +25,7 @@ a matching assessment provider is installed.
 
 ## Access to Oracle
 
-In a build applying `java` and `com.sqlapp.db`, using Java 21:
+In a build applying `java` and `com.sqlapp.db`, using Java 25:
 
 ```groovy
 dependencies {

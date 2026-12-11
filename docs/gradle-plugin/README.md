@@ -49,7 +49,7 @@ plugins {
 }
 ```
 
-Use the Gradle Wrapper and Java 21. Run `gradlew tasks` (Windows:
+Use the Gradle Wrapper and Java 25. Run `gradlew tasks` (Windows:
 `gradlew.bat tasks`) to inspect the tasks available to a project.
 
 ## Tasks registered by the plugin

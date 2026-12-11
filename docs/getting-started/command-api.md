@@ -17,8 +17,8 @@ Gradle:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -29,7 +29,7 @@ Maven:
 <dependency>
   <groupId>com.sqlapp</groupId>
   <artifactId>sqlapp-command</artifactId>
-  <version>0.80.0</version>
+  <version>YOUR_SQLAPP_VERSION</version>
 </dependency>
 ```
 

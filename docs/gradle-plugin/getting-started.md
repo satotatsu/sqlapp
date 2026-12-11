@@ -8,7 +8,7 @@ and the [project map](example-project.md).
 
 The `com.sqlapp.db` plugin turns sqlapp commands into Gradle tasks. A common
 workflow reads database metadata once into Schema XML, then generates HTML or
-SQL from that file. The following examples use Groovy DSL and Java 21.
+SQL from that file. The following examples use Groovy DSL and Java 25.
 
 ## 1. Apply the plugin and supply the database runtime
 

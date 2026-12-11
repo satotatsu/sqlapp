@@ -627,6 +627,44 @@ the same on PostgreSQL 17, MySQL 8.4, MariaDB 11.8, SQL Server 2022 and Oracle
 bodies of several statements and WHEN conditions are read, dropped, created
 from the generated SQL and run. Those products needed no change.
 
+View set operations and subqueries (2026-12-11): `ViewQueryMigration`
+converts each branch of UNION/INTERSECT/EXCEPT/MINUS on its own, and replaces
+each `(SELECT ...)` in a clause with a placeholder the rewriter reads as a value,
+an IN list or `EXISTS (...)`; the subquery is then converted with the outer
+names in scope (correlated subqueries) and put back, in parentheses when it
+was a lone operand. Expressions need names only in the view's own select list.
+`cond IS [NOT] TRUE/FALSE` (MySQL writes NOT EXISTS so) is kept where the
+target has it (`supportsBooleanTests`: PostgreSQL, MySQL) and otherwise
+written as the condition or NOT, noted unless the condition is EXISTS.
+Verified on real databases: SQL Server views with UNION ALL, a scalar subquery
+and a correlated EXISTS created on PostgreSQL 17; the same from PostgreSQL to
+MySQL 8.4 and back from MySQL's stored definitions to PostgreSQL.
+
+SQL Server column collations (2026-12-11): `columns2008.sql`, `columns2016.sql`
+and `columns2025.sql` aliased `collation_name AS collation`, while
+`SqlServer2000ColumnReader` reads `collation_name`, so SQL Server 2008 and later
+column collations were never read (2005 and type columns were right). They are
+read now. Between products `TransferCheckConversions.collations` removes column
+and table collations and character sets from the planned tables (MySQL would
+otherwise get `COLLATE Japanese_CI_AS` and fail with error 1273) and reports
+`[SCHEMA_COLLATION]`, naming columns whose collation differs from the most
+common one (`compatibility`, so ERROR policy stops on those).
+`keepTargetDetails` keeps an existing target collation the plan leaves empty.
+Verified on SQL Server 2022: a temporal table's `varchar COLLATE Japanese_CI_AS
+NOT NULL` column widened and another column made nullable with the generated
+ALTER; current and history tables keep the collation and nullability and
+versioning stays on. SQL Server's builder still writes no `COLLATE` in CREATE
+TABLE, so SQL Server to SQL Server keeps the target default (not yet changed).
+
+Dependent routines (2026-12-11): `TransferDependentObjects` also reads the
+source procedures and functions (`getAllFull`, for the body) and lists, as
+`[SCHEMA_DEPENDENT_OBJECT]`, each one whose statement or definition names a
+transferred table: the tables used, the language, the tables written (the
+trigger `WRITES` pattern, not transferred ones named) and the triggers that
+`EXECUTE FUNCTION|PROCEDURE` it. Routines are not converted. Verified: a SQL
+Server procedure and function, a PostgreSQL plpgsql function; a routine that
+names no transferred table is not listed.
+
 View queries (2026-12-06):
 
 - `ViewQueryMigration.convert` splits a view's SELECT into clauses and FROM

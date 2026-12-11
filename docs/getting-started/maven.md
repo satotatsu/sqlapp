@@ -7,7 +7,7 @@ a Gradle plugin and does not register Maven goals. In a Maven build, call the
 Schema, SQL, or command APIs from application code or from a project-specific
 Java entry point.
 
-sqlapp requires Java 21. The examples use version `0.80.0`; use the version
+sqlapp requires Java 25. The examples use the `YOUR_SQLAPP_VERSION` placeholder; use the version
 available in your artifact repository and keep every sqlapp module aligned.
 
 ## Schema model and PostgreSQL runtime
@@ -27,9 +27,9 @@ application-selected JDBC driver:
   <version>1.0.0-SNAPSHOT</version>
 
   <properties>
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <sqlapp.version>0.80.0</sqlapp.version>
+    <sqlapp.version>YOUR_SQLAPP_VERSION</sqlapp.version>
     <postgresql.version>YOUR_JDBC_DRIVER_VERSION</postgresql.version>
   </properties>
 
@@ -167,7 +167,7 @@ sqlapp dialect was packaged.
 
 | Symptom | Check |
 |---|---|
-| `UnsupportedClassVersionError` | Run Maven and the application on Java 21 or later |
+| `UnsupportedClassVersionError` | Run Maven and the application on Java 25 or later |
 | sqlapp artifact cannot be resolved | Version, repository availability, mirrors, proxy, and offline mode |
 | JDBC URL has no suitable driver | JDBC driver is present at application runtime |
 | Generic dialect is returned | Matching `sqlapp-core-{db}` JAR and preserved `META-INF/services` files |

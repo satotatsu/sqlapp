@@ -35,10 +35,14 @@ def parse(path):
             continue
         heading = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", line)
         if heading:
-            base = slug(heading[1])
-            index = counts[base]
-            counts[base] += 1
-            anchors.add(base + ("-" + str(index) if index else ""))
+            explicit = re.search(r"\s+\{#([^\s{}]+)\}\s*$", heading[1])
+            if explicit:
+                anchors.add(explicit[1])
+            else:
+                base = slug(heading[1])
+                index = counts[base]
+                counts[base] += 1
+                anchors.add(base + ("-" + str(index) if index else ""))
         # Ignore inline code examples. Check inline Markdown links and images.
         line = re.sub(r"(`+).*?\1", "", line)
         for match in re.finditer(r"!?\[[^]\n]*\]\((<[^>]+>|[^\s)]+)(?:\s+\"[^\"]*\")?\)", line):

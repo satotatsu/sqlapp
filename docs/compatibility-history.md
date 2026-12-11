@@ -1,185 +1,56 @@
-# Compatibility and database verification matrix
+# Compatibility and database verification history
 
-This page separates three facts that are easy to confuse:
+[Compatibility and database verification matrix](compatibility.md)
 
-1. A dialect artifact exists for a database family.
-2. The resolver contains version-specific implementations for that family.
-3. A particular server version has real-engine integration-test coverage.
+Dated implementation and verification records moved from [Compatibility and database verification matrix](compatibility.md)
+on 2026-12-11, kept in their original order. Each entry describes the state
+when it was recorded; later entries or the main page can supersede it.
 
-A version-specific class shows intentional compatibility behavior in the code;
-it does not prove that every feature was executed against every server release
-in that range. Conversely, a real-engine test covers the scenarios in that
-test suite, not the database product's complete feature set.
+## Geometric types and spatial values
 
-This matrix was audited from the repository source and test configuration on
-2026-09-19. The test images listed below were not rerun as part of this
-documentation change.
+### Removed 3D geometric types
 
-## Java and Gradle
+`Point3D`, `Box3D`, `Lseg3D`, `Line3D`, `Path3D`, `Polygon3D`, `Circle3D` and the
+`ToUpperDimensionType` / `ToLowerDimensionType` interfaces have been removed from
+`com.sqlapp.data.geometry`, together with `toUpperDimension()` on the 2D types.
+This is a breaking change for code using those classes. No database has a
+matching column type; the PostgreSQL built-in geometric types are all
+two-dimensional. Store 3D coordinates in a `GEOMETRY` column (`POINT Z`,
+`LINESTRING Z`, ...). The 2D converters no longer accept the removed 3D values.
 
-| Component | Current baseline | Compatibility statement |
-|---|---|---|
-| Published Java artifacts | Java 21 | Sources are compiled with a Java 21 toolchain. Consumers should use a Java 21 or later runtime compatible with the published bytecode. |
-| Repository build | Gradle Wrapper 9.6.1 | This is the checked-in, supported build path for release verification. |
-| Gradle plugin | Java 21; tested by this repository with Gradle 9.6.1 | A lower or upper Gradle compatibility range has not yet been established. Do not infer one from Gradle API compilation alone. |
-| Companion example | Java 21; Gradle Wrapper 9.6.1 | The `develop` branch of `sqlapp-gradle-example` uses the same current baseline. |
+### Behavior changes
 
-Before publishing, the release build should run with the checked-in wrapper.
-If compatibility with older Gradle releases is promised, add a TestKit matrix
-and record the oldest and newest verified versions here.
-
-## Coverage labels
-
-| Label | Meaning |
-|---|---|
-| Real-engine | A repository integration suite is configured for, or the continuation record documents execution against, the named server or emulator version. |
-| Module | Dialect unit/module tests and SQL or resolver tests exist, but this table does not identify a current real-server run. |
-| Environment-dependent | Verification needs proprietary software, a cloud service, or another environment not supplied by the routine test suite. |
-
-“Configured” is deliberately weaker than “passed for this release.” The
-release checklist must record which integration suites were actually run.
-
-## Database dialect matrix
-
-| Database family | Artifact | Version-aware implementation in source | Current real-engine evidence | Current confidence boundary |
-|---|---|---|---|---|
-| IBM Db2 | `sqlapp-core-db2` | 9.5, 9.7, 9.8, 10.1, 10.5, 11.1, 11.5, 12.1.0, 12.1.2, 12.1.5 | Db2 Community 11.5.8.0 and 12.1.5.0 test images | Older resolver branches are retained but are not all represented by current container runs. |
-| Firebird | `sqlapp-core-firebird` | 2.0, 2.5, 3.0, 5.0 | Firebird 3.0 and 5.0 test images | Firebird 2.x compatibility is code-level/module coverage in the current suite. |
-| H2 | `sqlapp-core-h2` | Pre-2.x and 2.x split | Module-level H2 tests | The 1.x reader is preserved; current real-engine version evidence is not recorded here. |
-| HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | Module/in-process tests; JDBC dependency 2.7.4 | Version branches older than the current driver remain compatibility code. |
-| Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
-| Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess | Access 2010 database creation and metadata tests are documented | Japanese index collation in the supplied sample is read-only with the current Jackcess path. |
-| MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. |
-| MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images | MySQL 9.0 is resolver/module coverage without a current listed container run. |
-| Oracle Database | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle Database Free 23ai image; optional pinned 26ai image | Oracle 26ai reports product version `23.26.x`; older branches are not all container-tested. Dialect support does not imply that the current test JDBC driver is certified for every server version; verify the exact driver/JDK/database combination for legacy sources. |
-| Apache Phoenix | `sqlapp-core-phoenix` | Generic resolver plus a 5.3.1 feature boundary | Module SQL, resolver, and sequence-block tests | Phoenix 5.3.1 multi-row UPSERT still requires verification against a real cluster. |
-| YugabyteDB YSQL | `sqlapp-core-yugabyte` | PostgreSQL engine 11 and 15 baselines | Module tests and local containers 2024.2.11.0-b36 / 2026.1.2.0-b137 | Supported relational compatibility scope: schema recreation, COPY/upsert, checkpoint/resume and conflict handling verified on both baselines. Physical/distributed extensions and multi-node failover excluded; see [scope and limits](../sqlapp-core-yugabyte/README.md). |
-| AlloyDB / AlloyDB Omni | `sqlapp-core-alloydb` | PostgreSQL engines 15, 16, 17 | Official Omni container matrix; managed service unverified | Relational compatibility scope and cloud qualification boundary in the [AlloyDB guide](../sqlapp-core-alloydb/README.md). |
-| Aurora PostgreSQL | `sqlapp-core-aurora` | PostgreSQL engine 14, 15, 16 and 17 | Upstream PostgreSQL compatibility matrix; no Aurora execution | Experimental; actual Aurora roles/extensions/service behavior remain unverified. See [scope and tests](../sqlapp-core-aurora/README.md). |
-| PostgreSQL | `sqlapp-core-postgres` | Explicit branches from 8.2 through 18 | PostgreSQL 14 and 18.4 test images | Historical branches are preserved, but current containers do not rerun every major release. |
-| SAP HANA | `sqlapp-core-saphana` | Platform and HANA Cloud split | SAP HANA Express 2.0 (`2.00.088`) image | HANA Cloud vector-index and fuzzy-search catalog behavior requires a HANA Cloud tenant. |
-| Google Cloud Spanner | `sqlapp-core-spanner` | Generic Cloud Spanner resolver | Cloud Spanner emulator | Search/vector index, locality/storage, and some service-only metadata require a real service environment. |
-| SQLite | `sqlapp-core-sqlite` | Generic SQLite resolver | File/in-process tests with Xerial SQLite JDBC | No server version applies; behavior also depends on the bundled/native SQLite version in the selected driver. |
-| Microsoft SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022 | SQL Server 2017, 2019, 2022, and 2025 test images | SQL Server 2025 currently resolves through the latest compatible implemented dialect unless a newer boundary is added. |
-| Sybase ASE | `sqlapp-core-sybase` | Generic Sybase resolver | SAP ASE 16 image | Generated-key propagation for IDENTITY is intentionally rejected on the tested jTDS batch path. |
-| Vertica | `sqlapp-core-virtica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4 | Vertica CE 25.1.0-0 image | Modern servers use the latest compatible dialect; projection, segmentation, KSAFE, flex-table, and external-table work remains deferred. |
-
-The artifact name `sqlapp-core-virtica` retains its historical spelling.
-
-## YSQL completion scope
-
-The ordinary relational metadata/recreation and COPY/UPSERT migration scope is
-implemented and verified on the two fixed YSQL 11/15 baselines. Use the
-[consolidated YSQL guide](../sqlapp-core-yugabyte/README.md) for a minimal Java
-entry point, a version-specific behavior table, transaction ownership and limits;
-use the [integration guide](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility)
-for reproducible engine-specific commands.
-
-The latest full implementation run passed 2,738 ordinary tests (one optional
-external YSQL skip), 62 cases on each YSQL baseline and Yugabyte assembly.
-The [whole-schema acceptance record](#whole-schema-and-data-acceptance-on-ysql)
-contains its exact command and checks. The sections below retain historical
-batch evidence; their older counts do not replace this final scope.
-The subsequent documentation consolidation passed the offline checker (654 local
-links and 59 reachable pages), its four unit tests, and 11 additional local links
-in the two module READMEs. The YSQL README Java example compiled with Java 21
-against the existing core/PostgreSQL/Yugabyte classes. Unchanged database tests
-were not repeated; no production or external database was accessed.
-
-This completion claim excludes YCQL, arbitrary cyclic dependency reconstruction,
-automatic owner/ACL replay, sequence live-position migration, multi-node failover and performance qualification. Placement metadata/CREATE
-was added subsequently; see [its scope](#ysql-placement-metadata-and-create-ddl). Those
-would require separately scoped work and evidence. It does not mean every
-PostgreSQL feature or every YugabyteDB release is supported.
-
-## JDBC versions in the current verification build
-
-These are test or implementation dependencies in the current checkout. They
-are not a declaration that applications must use exactly these versions.
-
-| Database | JDBC dependency used by current build/test configuration |
-|---|---|
-| Firebird | Jaybird `6.0.5` in dialect integration tests; dialect artifact currently uses `5.0.6.java11` |
-| HSQLDB | `org.hsqldb:hsqldb:2.7.4` |
-| Informix | `com.ibm.informix:jdbc:15.0.1.2` |
-| Db2 | `com.ibm.db2:jcc:12.1.4.0` |
-| MariaDB | `org.mariadb.jdbc:mariadb-java-client:3.5.9` |
-| MySQL | `com.mysql:mysql-connector-j:9.7.0` |
-| Oracle | `com.oracle.database.jdbc:ojdbc11:23.26.2.0.0` |
-| AlloyDB / AlloyDB Omni | `sqlapp-core-alloydb` | PostgreSQL engines 15, 16, 17 | Official Omni container matrix; managed service unverified | Relational compatibility scope and cloud qualification boundary in the [AlloyDB guide](../sqlapp-core-alloydb/README.md). |
-| Aurora PostgreSQL | `sqlapp-core-aurora` | PostgreSQL engine 14, 15, 16 and 17 | Upstream PostgreSQL compatibility matrix; no Aurora execution | Experimental; actual Aurora roles/extensions/service behavior remain unverified. See [scope and tests](../sqlapp-core-aurora/README.md). |
-| PostgreSQL | `org.postgresql:postgresql:42.7.11` |
-| SAP HANA | `com.sap.cloud.db.jdbc:ngdbc:2.29.7` |
-| Cloud Spanner | `com.google.cloud:google-cloud-spanner-jdbc:2.41.0` |
-| SQLite | `org.xerial:sqlite-jdbc:3.53.1.0` |
-| SQL Server | Microsoft JDBC `13.4.0.jre11` in integration tests; dialect artifact currently uses `13.5.0.jre11-preview` |
-| Sybase ASE | jTDS `1.3.1` in integration tests |
-| Vertica | `com.vertica.jdbc:vertica-jdbc:25.3.0-0` |
-
-Drivers absent from this table must be supplied from the database vendor or an
-appropriate compatible distribution. See
-[Published artifacts and dependency selection](artifacts.md) for dependency
-scope guidance.
-
-## Feature-specific compatibility
-
-The database matrix does not mean that every sqlapp feature has the same
-coverage. Consult these focused references before using advanced operations:
-
-- [Bulk insert and migration provider matrix](data/bulk-insert.md)
-- [Dialect enhancement verification and limitations](development/dialect-enhancement-continuation.md)
-- [Schema viewpoints](schema/viewpoints.md)
-- [Gradle plugin task guide](gradle-plugin/README.md)
-
-Generated-key handling, set-based migration, metadata catalogs, temporary
-tables, UPSERT syntax, and lease storage each have narrower compatibility
-boundaries than basic dialect resolution.
-
-## Release verification expectations
-
-For each published release:
-
-1. Run unit tests for every changed dialect module.
-2. Run the real-engine integration suites for changed databases when the
-   required environment is available.
-3. Record every tested server image and JDBC driver in the release notes.
-4. Identify configured suites that were not run.
-5. Do not broaden a supported-version claim solely because a newer server
-   falls back to the latest known dialect.
-
-Production users should validate metadata export and generated DDL against a
-non-production instance matching the exact server and JDBC driver versions
-used in production.
-
-## Symfoware transition
-
-The legacy `sqlapp-core-symfoware` artifact and public Java packages have been
-removed. Native-interface databases are no longer supported. This is a breaking
-change for consumers of the old artifact or classes.
-
-Symfoware Server (Postgres) uses `sqlapp-core-postgres` through a compatible JDBC
-connection reporting `PostgreSQL` and the actual PostgreSQL engine major/minor
-version in `DatabaseMetaData`. It reuses PostgreSQL resolution, metadata readers
-and SQL factories. Do not substitute the Symfoware product release (V12.x, etc.)
-for the PostgreSQL engine version. Bare `Symfoware` is not a PostgreSQL alias,
-because it cannot safely distinguish Native and Postgres interfaces.
-
-Vendor driver identification, extensions, permissions, schema recreatability and
-migration operations remain unverified against Symfoware. No real Symfoware
-server was used for this transition. Verify the target server/driver combination
-before use; PostgreSQL unit tests do not establish vendor compatibility.
-
-## Removed Derby and HiRDB dialects
-
-`sqlapp-core-derby` and `sqlapp-core-hirdb`, including their public Java packages,
-are no longer built or published. This is a breaking change for applications
-using those artifacts or classes. Derby and HiRDB are no longer supported
-sources or targets, including migration sources. Use an earlier sqlapp release
-if the removed dialects are required.
-
-The general resolver fallback for unknown products is unchanged. Receiving a
-generic dialect does not establish support for a removed database. Do not use
-that fallback to generate or execute database-specific migration SQL.
+- Geometry text output explicitly includes Z/ZM markers when EMPTY values would
+  otherwise lose their coordinate dimensions, including empty collection members.
+  GeometryCollection dimension declarations are checked recursively; conflicting
+  child declarations and coordinate counts are rejected. Line coefficient input
+  selects a stable axis and point spacing and rejects non-finite coefficients or
+  values that cannot safely be represented as two finite points.
+- `GEOMETRY` / `GEOGRAPHY` columns now convert text to Geolatte geometries in every
+  file format (CSV, JSON, YAML, Excel). Text is written as PostGIS EWKT and read as
+  WKT, EWKT or hex EWKB. Malformed input, including trailing data, raises
+  `IllegalArgumentException`; previously the value stayed a `String` and inserting
+  it failed with `ClassCastException`.
+- The PostgreSQL built-in geometric types are parsed strictly in the PostgreSQL
+  input formats, including `line` as `{A,B,C}`, `lseg` as `[...]` and open `path`
+  values. Wrong coordinate or point counts are rejected instead of truncated.
+- `SpatialGeometryConversions` converts between the built-in types and spatial
+  geometries. A closed `path` becomes a ring `LINESTRING` and `circle` becomes a
+  64-sided `POLYGON`; `line` has no equivalent and is rejected. Converting a
+  spatial geometry to a built-in type drops its SRID.
+- Values a database can't store are rejected instead of being silently changed.
+  MySQL and MariaDB reject Z/M coordinates and empty geometries other than
+  `GEOMETRYCOLLECTION EMPTY`. Oracle rejects empty geometries. PostGIS stores
+  `POINT EMPTY` as a point rather than `GEOMETRYCOLLECTION EMPTY`.
+- MySQL/MariaDB `LOAD DATA` keeps the connection usable when a value can't be
+  encoded. The statement fails without storing rows (on transactional tables),
+  and the value's exception is the cause. This needs MySQL 5.7 or later; older
+  servers keep the previous behavior.
+- Real-engine integration tests run only when `SQLAPP_TEST_POSTGIS_*`,
+  `SQLAPP_TEST_MYSQL_*`, `SQLAPP_TEST_MARIADB_*`, `SQLAPP_TEST_SQLSERVER_*` or
+  `SQLAPP_TEST_ORACLE_*` (`_URL`, `_USER`, `_PASSWORD`) is set. They were run
+  against PostgreSQL 16 + PostGIS 3.4, MySQL 8.4, MariaDB 11.4, SQL Server 2022
+  and Oracle 23 Free in disposable containers.
 
 ## Index schema qualification
 
@@ -1907,14 +1778,14 @@ The local matrix checks upstream PostgreSQL SQL and JDBC behavior only, not
 Aurora. The optional `auroraExternalTest` is excluded from all default/Docker
 and matrix tasks, requires explicit destructive-test opt-in, and was not run.
 No external database or AWS resource was accessed. See the
-[Aurora guide](../sqlapp-core-aurora/README.md) for remaining qualification work.
+[Aurora guide](../sqlapp-core-aurora-postgres/README.md) for remaining qualification work.
 
 Executed Aurora-dialect validation (2026-10-10, Java 21 / repository wrapper):
 
 ```shell
-./gradlew :sqlapp-core-aurora:test --tests '*AuroraDialectTest' --console=plain
+./gradlew :sqlapp-core-aurora-postgres:test --tests '*AuroraDialectTest' --console=plain
 ./gradlew :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest --continue --console=plain
-./gradlew :sqlapp-core-aurora:test :sqlapp-core-aurora:assemble :sqlapp-core-postgres:test --continue --console=plain
+./gradlew :sqlapp-core-aurora-postgres:test :sqlapp-core-aurora-postgres:assemble :sqlapp-core-postgres:test --continue --console=plain
 ./gradlew :sqlapp-core-postgres:test --rerun :sqlapp-core-dialect-test:compileDockerTestJava --console=plain
 ```
 
@@ -1929,7 +1800,7 @@ compiled after adding validation of Aurora identity before any schema writes.
 No external Aurora execution is claimed. New Javadoc reports missing-comment
 warnings; existing Gradle deprecation warnings remain.
 
-The change adds `sqlapp-core-aurora`, integration test scaffolding, settings /
+The change adds `sqlapp-core-aurora-postgres`, integration test scaffolding, settings /
 publication aggregation and documentation. Existing shared production code,
 JDBC dependency versions and configuration formats remain unchanged. Local
 PostgreSQL test containers were disposable. Tracked Cockroach build output
@@ -1939,7 +1810,7 @@ prior Cockroach and PostgreSQL source changes were preserved.
 Local POM and Gradle module metadata generation also passed:
 
 ```shell
-./gradlew :sqlapp-core-aurora:generatePomFileForMavenJavaPublication :sqlapp-core-aurora:generateMetadataFileForMavenJavaPublication --console=plain
+./gradlew :sqlapp-core-aurora-postgres:generatePomFileForMavenJavaPublication :sqlapp-core-aurora-postgres:generateMetadataFileForMavenJavaPublication --console=plain
 ```
 
 The POM exposes core and PostgreSQL dependencies at the existing project
@@ -1948,40 +1819,842 @@ passed (665 local links, 59 reachable pages, closed code fences), together
 with four documentation-validator unit tests. Source/doc whitespace checks
 passed; no generated build output is intentionally included in the change.
 
-## AlloyDB / AlloyDB Omni relational baseline
+AlloyDB validation commands were executed with Java 21 and the repository
+wrapper on Windows (commands shown with the portable wrapper name):
 
-`sqlapp-core-alloydb` supplies PostgreSQL engine 15, 16 and 17 dialects,
-ServiceLoader identification and PostgreSQL bulk/snapshot provider reuse.
-The standard `DialectResolver.getInstance().getDialect(connection)` entry
-point remains unchanged. Automatic detection uses the registered
-`google_columnar_engine.enabled` flag even when it is off, performs read-only
-SELECTs and preserves the caller's transaction. Explicit aliases and offline
-generation are supported; unsupported engine majors fail clearly.
+```shell
+./gradlew :sqlapp-core-alloydb:test --tests '*AlloyDBDialectTest' --console=plain
+./gradlew :sqlapp-core-alloydb:test :sqlapp-core-dialect-test:alloydb16CompatibilityTest --continue --console=plain
+./gradlew :sqlapp-core-postgres:test --tests '*PostgresDropTableRegistrationTest' :sqlapp-core-dialect-test:alloydb16CompatibilityTest --tests '*generatedAlterAndDropExecute' --tests '*metadataAndGeneratedDdlRecreateTable' --continue --console=plain
+./gradlew :sqlapp-core-postgres:test :sqlapp-core-alloydb:test :sqlapp-core-aurora-postgres:test :sqlapp-core-yugabyte:test :sqlapp-core-cockroach:test :sqlapp-command:test :sqlapp-gradle-plugin:test :sqlapp-core-alloydb:assemble :sqlapp-core-alloydb:generatePomFileForMavenJavaPublication :sqlapp-core-alloydb:generateMetadataFileForMavenJavaPublication :sqlapp-core-dialect-test:alloydbCompatibilityTest --continue --console=plain
+```
 
-Official Omni containers qualify the local relational baseline; managed
-Google Cloud AlloyDB remains experimental/unverified. The public registry
-had no `google/alloydbomni:18.3.0` or `18.1.0` manifest, so no 18 branch is
-included. No cloud resource, cloud database or external credential was used.
-The optional external suite is separately opt-in and excluded from Docker
-and compatibility aggregates. Its preflight requires AlloyDB identity before
-schema writes. See the [AlloyDB guide](../sqlapp-core-alloydb/README.md) for the
-remaining managed-service/columnar/vector/performance/failover qualification.
+The broad run was repeated after correcting the numeric-array test's API
+usage. The implementation did not change between the successful Omni matrix
+and that final confirmation. No external AlloyDB or Aurora test was executed.
+The local probe container and its anonymous volume were removed. The new
+module ignores its generated output; tracked Cockroach build output regenerated
+by dependency compilation/tests is restored after recording test counts.
+Existing staged/unstaged source work is preserved; no publication/upload,
+commit, dependency-version or local-setting change is performed.
 
-Omni execution also exposed a shared PostgreSQL DROP TABLE registration bug:
-the registry selected the generic factory and emitted invalid
-`CASCADE CONSTRAINTS`. The existing PostgreSQL-specific factory is now
-registered for DROP. This affects PostgreSQL 8.2–18 and compatible descendants
-that inherit that registry, including Aurora, YSQL and AlloyDB. Public APIs
-are unchanged. DROP now uses PostgreSQL syntax and the existing dedicated
-factory's conservative behavior: no automatic CASCADE; dependent objects
-remain protected by server errors. Drop-if-exists options remain available.
-Cockroach keeps its own override. Two focused regression cases cover historic
-and current PostgreSQL branches and the IF EXISTS option; Omni and PostgreSQL
-control tests exercise the generated SQL against engines.
+Final AlloyDB confirmation was **BUILD SUCCESSFUL** (2026-10-10):
 
-The first integration compile attempt referenced the wrong SchemaUtils
-package. The first Omni 16 run found the DROP issue above and a test-context
-mistake: a child Table XML was compared without its inherited Catalog values.
-The fixture now round-trips Catalog XML and reads only its UUID schema using
-the shared reader predicate. The numeric-array unit check also now uses the
-public SQL factory rather than the builder's type-name-only overload.
+| Verification | Passed | Skipped | Failures |
+|---|---:|---:|---:|
+| AlloyDB unit/module | 7 | 0 | 0 |
+| Official Omni 15.17.0 | 8 | 0 | 0 |
+| Official Omni 16.8.0 | 8 | 0 | 0 |
+| Official Omni 17.9.0 | 8 | 0 | 0 |
+| Upstream PostgreSQL 17.9 control | 8 | 0 | 0 |
+| PostgreSQL module regression | 259 | 0 | 0 |
+| Aurora module regression | 7 | 0 | 0 |
+| YSQL module regression | 10 | 1 | 0 |
+| Cockroach module regression | 16 | 0 | 0 |
+| Command regression | 543 | 0 | 0 |
+| Gradle plugin regression | 81 | 0 | 0 |
+
+The one existing YSQL skip is
+`YugabyteMetadataRoundTripTest.readsAndRecreatesTableFromSchemaModel`; YSQL and
+Cockroach real-engine matrices were not rerun in this batch. The final broad
+confirmation reuses unchanged successful Gradle task results where applicable.
+Omni/ordinary-PostgreSQL tests were also rerun successfully in that final build.
+Aurora/managed AlloyDB real-service execution remains unverified.
+
+AlloyDB assembly, JAR/source/Javadoc attachments, local publication POM and
+Gradle module metadata generation passed. The JAR contains four SPI descriptors
+and no deferred PostgreSQL 18 class. The POM exposes core and PostgreSQL at the
+existing project version. Documentation link/reachability/fence checks and four
+validator unit tests passed; source/doc whitespace checks passed. Existing
+Gradle deprecation warnings remain. No generated build output is intentionally
+included in this change.
+
+Modified production modules are `sqlapp-core-alloydb` (new) and
+`sqlapp-core-postgres` (one DROP factory registration). The other changes are
+integration-test scaffolding, settings/publication aggregation and guides.
+Existing public APIs and configuration formats are preserved. The remaining
+cloud/columnar/vector/snapshot-execution/performance/failover limitations are
+retained in the AlloyDB guide.
+
+
+### AlloyDB Omni SCD2 follow-up (2026-10-10)
+
+The inherited set-based snapshot executor is now exercised against official
+Omni 15.17.0, 16.8.0 and 17.9.0, plus PostgreSQL 17.9 as the control. The new
+shared case creates its history table through the Schema model and CREATE
+factory, and verifies inserts, changed/missing-row expiration, unchanged rows,
+history timestamps and current flags. Caller rollback, a commit-time guard
+failure and duplicate source rejection are followed by successful retries.
+No runtime implementation or public API changes were needed.
+
+Executed with Java 21 and the repository wrapper:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:alloydb16CompatibilityTest --tests '*snapshotHistoryAndFailureRespectTransactionBoundaries' --console=plain
+./gradlew :sqlapp-core-alloydb:test :sqlapp-core-dialect-test:alloydbCompatibilityTest --console=plain
+```
+
+The final aggregate was BUILD SUCCESSFUL: all 9 cases on each Omni image
+(27 total), all 9 PostgreSQL control cases, and the 7 AlloyDB module tests.
+An initial attempt could not locate the stopped local Docker daemon; Rancher
+Desktop was started and the tests rerun. An initial fixture with unspecified
+LONGVARCHAR length generated invalid varchar(0); using explicit VARCHAR(100)
+keeps this snapshot test independent of that separate PostgreSQL generator
+follow-up. Managed AlloyDB/external database tests were not executed.
+Columnar/ScaNN behavior and other vendor-specific scope remain deferred in the
+[AlloyDB guide](../sqlapp-core-alloydb/README.md).
+
+
+### PostgreSQL unbounded character DDL follow-up (2026-10-10)
+
+The PostgreSQL SQL builder now handles an unbounded `LONGVARCHAR` like the
+existing unbounded `VARCHAR` path, generating `VARCHAR` without a length.
+An explicit `text` name on either type generates `TEXT`, including arrays;
+explicit VARCHAR lengths retain the previous behavior. The fix is in the
+PostgreSQL dialect and inherited by compatible families; no resolver, reader,
+public API or configuration format changed. Unit cases cover PostgreSQL
+8/11/15/18 generation, lengths, TEXT, arrays and the public CREATE factory.
+See the [PostgreSQL character type specification](https://www.postgresql.org/docs/current/datatype-character.html).
+
+The SCD2 fixture was restored to its original length-free LONGVARCHAR model.
+A new shared integration case executes generated CREATE and stores/reads
+60,000-character Japanese values, unbounded VARCHAR arrays with empty/null
+elements and explicit TEXT on Omni 15.17.0/16.8.0/17.9.0 and PostgreSQL 17.9.
+The earlier varchar(0) follow-up is resolved for these model types.
+
+Validation commands (Java 21, repository wrapper):
+
+```shell
+./gradlew :sqlapp-core-postgres:test --tests '*PostgresCharacterTypeTest' --console=plain
+./gradlew :sqlapp-core-postgres:test :sqlapp-core-alloydb:test :sqlapp-core-aurora-postgres:test :sqlapp-core-yugabyte:test :sqlapp-core-cockroach:test :sqlapp-command:test :sqlapp-gradle-plugin:test :sqlapp-core-dialect-test:alloydbCompatibilityTest --continue --console=plain
+python docs/development/check_documentation.py
+```
+
+The targeted class passed both cases. The real-engine matrix passed all
+10 cases per Omni image (30 total) and all 10 PostgreSQL controls. Module
+results: PostgreSQL 261 passed, AlloyDB 7, Aurora PostgreSQL 7, YSQL 10 with
+one pre-existing skipped case, CockroachDB 16, command 543 and Gradle plugin
+81. The aggregate was BUILD SUCCESSFUL in 4m 21s. Documentation validation
+passed 668 local links and 59 reachable pages.
+No external/cloud database tests or real YSQL/CockroachDB engine matrices
+were run. Columnar/ScaNN work remains deferred; this is a character DDL fix.
+
+
+### AlloyDB ScaNN table indexes and set-based metadata (2026-10-10)
+
+`sqlapp-core-alloydb` now supplies version-compatible catalog/schema/table
+reader paths and index CREATE factories for engines 15/16/17. ScaNN keys,
+schema-qualified operator classes and creation options survive Index specifics
+and Schema XML; shared IndexType.Vector and vectorDistanceType are populated.
+New vector indexes need only a column and supported distance; SQL specifics
+are optional advanced overrides. Ordinary indexes continue through PostgreSQL
+factories. No existing API or configuration was removed, and no PostgreSQL
+reader/resolver was changed. New reader/factory classes are additive exports.
+
+The initial supplemental reader performed per-index SELECTs. It was replaced
+before completion with one set-based vendor catalog query scoped by the same
+schema/table/index filters as the base reader. An actual JDBC statement-count
+test checks two SELECTs for one and six indexes, and one SELECT for a regular
+B-tree-only selection. AGENTS.md now requires all dialect metadata readers to
+avoid N+1 SELECTs, with documented exceptions only for exceptionally difficult
+or unavailable bulk retrieval. This adds a repository-wide rule; it does not
+claim a full audit/refactor of every pre-existing dialect reader.
+
+The official disposable Omni fixture installs vector/alloydb_scann locally,
+creates cosine/L2/dot-product indexes, a typed expression/partial index with
+FLAT quantization and an index generated from the shared model. It reads
+metadata, round-trips XML, executes generated DROP/CREATE and compares
+pg_get_indexdef before/after. Ordinary B-tree metadata is a control. Runtime
+readers and SQL factories do not install extensions or change server flags.
+See the [AlloyDB guide](../sqlapp-core-alloydb/README.md) for specifics and limits.
+
+Targeted ScaNN unit and Omni 16 tests were run before the full matrix. Initial
+test harness compilation errors (collection/reader APIs) and a missing
+ReaderOptions on a standalone test reader were corrected before rerunning.
+No failures were silently ignored.
+
+Final validation commands (Java 21, repository Gradle Wrapper):
+
+```shell
+./gradlew :sqlapp-core-alloydb:test :sqlapp-core-alloydb:assemble :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+python docs/development/check_documentation.py
+```
+
+Managed AlloyDB, external databases, materialized-view ScaNN metadata, named
+tablespace execution, vector performance/recall and columnar configuration
+were not qualified by this batch. The manually started ScaNN probe container
+is disposable and removed with its anonymous volume after verification.
+
+
+The final confirmation was BUILD SUCCESSFUL in 2m 10s: all 10 AlloyDB module
+cases, all 11 cases on each of the three Omni images (33 total), and all
+10 PostgreSQL control cases passed with zero failures/skips. AlloyDB assembly,
+sources/Javadoc and packaged scannIndexes.sql were verified. Command and Gradle
+plugin regression tasks were UP-TO-DATE (their prior results remain 543 and 81
+passed); they were not re-executed in this batch. Documentation validation
+passed 669 local links, 59 reachable pages and closed code fences.
+
+The first final-matrix attempt found that Omni 15 requires 10,000 or more rows
+for the new-model index with default ScaNN options; the 200-row fixture was
+insufficient. The fixture was increased to 10,000 rows, engine defaults were
+left intact and the complete matrix was rerun successfully. This boundary is
+recorded in the guide. Explicit num_leaves=1 test indexes also work with smaller
+populations. No server error is suppressed or converted to a silent fallback.
+
+
+### AlloyDB Omni persistent columnar target configuration (2026-10-10)
+
+`AlloyDBColumnarConfiguration` uses the canonical Catalog/Table model to read,
+edit and plan persistent google_columnar_engine.relations settings. AlloyDB
+15/16/17 catalog readers enrich Table specifics from the existing batch-read
+Catalog.settings: this adds zero SELECTs and no per-table metadata queries.
+Engine enablement, memory and auto-columnarization flags remain in the inherited
+settings model/XML. Runtime column-store cache contents are not exported as
+configuration. The public API addition does not remove existing API/configuration
+and introduces no dependencies or changes to PostgreSQL itself.
+
+Table specifics alloydb.columnar.columns stores named columns, '*' for all
+columns or '-' for explicit removal. The nonempty removal marker is necessary
+because existing Schema XML omits empty specifics values. An absent key preserves
+the original instance selection. Planning requires a captured instance-wide
+baseline, merges modeled changes while preserving unmodeled tables/other
+schemas/databases, and returns original/desired relations and explicit SQL
+operations. Ordinary CREATE TABLE does not apply instance settings. Generation
+never executes SQL or enables/restarts an instance. See the
+[AlloyDB guide](../sqlapp-core-alloydb/README.md) for usage and boundaries.
+
+The SQL application path targets explicitly administered Omni single servers:
+ALTER SYSTEM for the relations flag and pg_reload_conf, outside transactions.
+Managed cloud flag management, orchestrator provisioning and automatic
+configuration execution are not implemented. Re-read the baseline before
+application; generated SQL is not an optimistic concurrency lock. The tested
+flag grammar accepts case-sensitive ASCII letters/digits/underscores, but
+rejects SQL quotes and punctuation. A disposable Omni 16 probe demonstrated
+that a quoted flag is stored but rejected by the background population parser;
+this library fails clearly instead of emitting such unsupported names.
+
+The dedicated integration fixture enables columnar processing with 128 MiB
+memory only in an owned disposable container, reads a filtered Catalog,
+retains an unread table, round-trips XML and executes generated settings SQL.
+It restarts that container and verifies three selected columns across both
+tables. Docker/Testcontainers inspect metadata is refreshed after restart
+because dynamic published ports can change; the initial cached-port test
+attempt failed to reconnect even though the columns had populated, and the
+fixture was corrected before the matrix was rerun.
+
+The new matrix also exposed an older ScaNN test assumption: approximate search
+can return a different first row. Index DDL equivalence remains checked for all
+five ScaNN variants; the exact nearest-neighbor result control now disables
+index/bitmap scans instead of asserting exact recall from an ANN index.
+
+Validation commands (Java 21, repository wrapper):
+
+```shell
+./gradlew :sqlapp-core-alloydb:test --tests '*AlloyDBColumnarConfigurationTest' --console=plain
+./gradlew :sqlapp-core-dialect-test:alloydb16CompatibilityTest --tests '*persistentColumnarSelectionSurvivesXmlAndRestart' --console=plain
+./gradlew :sqlapp-core-alloydb:test :sqlapp-core-alloydb:assemble :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+python docs/development/check_documentation.py
+```
+
+No external or managed database was accessed; no host settings, production
+configuration, dependency versions or ordinary Omni fixture flags were changed.
+Materialized-view target enrichment, arbitrary quoted/Unicode identifiers,
+cache removal/refresh behavior, unsupported-type qualification, performance
+and managed-cloud execution remain outside the qualified scope.
+
+Final verification: the aggregate build passed in 3m 5s. AlloyDB module tests
+passed 16/16; official Omni 15.17.0, 16.8.0 and 17.9.0 each passed 12/12
+(36 container tests); the PostgreSQL control passed 10/10, with no failures
+or skips. Command and Gradle plugin test tasks were UP-TO-DATE in this run.
+The targeted columnar unit class passed 6/6 after the XML clear marker fix:
+empty specifics values are omitted by XML, so explicit removal uses `-`.
+Documentation validation passed: 670 local links and 59 current pages.
+Only disposable local databases were used and the owned probe was removed.
+
+### PostgreSQL-family metadata audit fixes (2026-10-11)
+
+The audit fixes stay in `sqlapp-core-postgres`, `sqlapp-core-yugabyte` and
+`sqlapp-core-cockroach`; regression tests also cover the directly inheriting
+Aurora PostgreSQL and AlloyDB dialects. Shared Schema APIs, XML format,
+dependencies and product resolver ranges are unchanged.
+
+PostgreSQL 10+ sequence configuration is now read from `pg_catalog.pg_sequences`
+in one filtered query, including integer type, bounds, increment, cache, cycle,
+comments and nullable last value. The previously unused `sequences100.sql`
+contained `pg.sequences`; it is corrected and selected at the 10 boundary.
+YSQL 11/15 uses this common query instead of a detail query per sequence.
+Before PostgreSQL 10, configuration remains in individual sequence relations:
+the listing plus one UNION ALL query over quoted relation identifiers reads
+all requested sequences, preserving the old catalog representation without
+N+1 round trips. The current connection selects the database; schema and
+sequence identifiers are quoted individually. An unavailable last value is
+not inferred or used as a verified migration high-water mark. See the
+[PostgreSQL 10 sequence catalog change](https://www.postgresql.org/docs/10/release-10.html)
+and [pg_sequences semantics](https://www.postgresql.org/docs/17/view-pg-sequences.html).
+
+The PostgreSQL 9.3-9.6 column reader accidentally selected the 10+ identity SQL.
+It now selects the pre-10 query; legacy serial lookup also qualifies and quotes
+both schema and table instead of relying on search_path. The common PostgreSQL
+identifier quoter now handles reserved/identifier-sensitive grammar words and
+leading digits, including a real `unique` index recreation regression.
+
+Index metadata now retains table space, access method, deparsed key expressions,
+operator classes, collations, key ordering/null ordering, and relation options
+in the existing single catalog query. Collation catalogs are isolated to 9.1+;
+INCLUDE stays 11+, and NULLS NOT DISTINCT stays 15+. Vendor options survive
+Schema XML. `postgres.index.keys` and `postgres.index.method` are authoritative
+catalog SQL fragments for exact recreation; `postgres.index.options` retains
+all catalog options as SQL. Applications changing modeled keys or individual
+option specifics must remove/update the corresponding raw fragment first.
+Ordinary newly authored indexes need none of these keys. Table identity,
+index name, includes, uniqueness, predicate, tablespace and comments remain
+separate modeled fields. YSQL multi-column HASH grouping continues to use its
+placement-aware key generator, and tablespace is emitted only once.
+ScaNN retains its existing vendor-specific key/options generation.
+
+CockroachDB index definitions now reuse the definition in the original catalog
+query, adding zero queries. ENUM labels are joined into the type query.
+Table/view/sequence CREATE definitions are read once per requested object kind
+from `crdb_internal.create_statements`, filtered to the current database and
+requested schema/name set, rather than issuing SHOW CREATE per object.
+Complete executable definitions continue to preserve vendor DDL and locality.
+YSQL placement now batches the requested non-partitioned table OIDs and their
+indexes in one query, including table properties, tablespaces and conditional
+range-split deparsing. Primary-key storage inheritance is preserved. The public
+single-table placement reader delegates to the added `readAll` method.
+No per-object-query exception was introduced.
+
+Regression coverage compares complete index definitions after XML/recreation
+(pattern operator class, expression/collation, GIN options, INCLUDE, unique
+index and an actual tablespace). It tests quoted sequence names and comments,
+configuration and the PostgreSQL 9.6/10 boundary. Executed-SQL counters verify
+that sequence, CockroachDB definition/ENUM/index and YSQL placement query
+counts stay constant when the object set grows. Only owned local disposable
+containers are used; cloud/external database tasks remain unexecuted.
+
+The full real-engine/dependent-module build passed in 21m 23s:
+
+| Task | Tests |
+| --- | ---: |
+| `dockerTest` | 7 |
+| `yugabyte11CompatibilityTest` | 65 |
+| `yugabyte15CompatibilityTest` | 65 |
+| `cockroach24CompatibilityTest` | 32 |
+| `cockroach25CompatibilityTest` | 32 |
+| `auroraPostgres14CompatibilityTest` | 5 |
+| `auroraPostgres15CompatibilityTest` | 5 |
+| `auroraPostgres16CompatibilityTest` | 5 |
+| `auroraPostgres17CompatibilityTest` | 5 |
+| `alloydb15CompatibilityTest` | 13 |
+| `alloydb16CompatibilityTest` | 13 |
+| `alloydb17CompatibilityTest` | 13 |
+| `alloydbPostgresControlTest` | 11 |
+
+All listed container cases passed without skips. The Aurora row uses ordinary
+PostgreSQL containers for inherited compatibility, not AWS Aurora. The Omni
+rows use official Omni engines, not managed Google Cloud AlloyDB.
+
+Full matrix command:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.*Metadata*' :sqlapp-core-dialect-test:yugabyteCompatibilityTest :sqlapp-core-dialect-test:cockroachCompatibilityTest :sqlapp-core-dialect-test:auroraPostgresCompatibilityTest :sqlapp-core-dialect-test:alloydbCompatibilityTest :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+```
+
+The final assertion-strengthening run passed in 4m 40s: 17 focused container
+cases passed across the same version matrix. These additionally compare all
+recreated sequence configuration fields and count every executed statement
+in the focused PostgreSQL sequence/CockroachDB index readers (including
+ordinary statements, not just prepared statements). The YSQL sequence counter
+also catches singular pg_sequence detail queries. The full matrix above
+contains 271 passing cases; focused rechecks are overlapping coverage.
+
+Final unit/dependent results:
+
+| Module | Passed | Skipped |
+| --- | ---: | ---: |
+| `sqlapp-core-postgres` | 265 | 0 |
+| `sqlapp-core-yugabyte` | 10 | 1 |
+| `sqlapp-core-cockroach` | 16 | 0 |
+| `sqlapp-core-aurora-postgres` | 7 | 0 |
+| `sqlapp-core-alloydb` | 16 | 0 |
+| `sqlapp-command` | 543 | 0 |
+| `sqlapp-gradle-plugin` | 81 | 0 |
+
+The dialect/command results contain 857 passing cases. Gradle plugin results
+retain 81 passing cases, with the plugin task UP-TO-DATE in the final run;
+these are not claimed as 81 newly executed tests. The one skipped case is the
+existing explicitly opt-in external YSQL round-trip test; no external database
+was accessed. Java 21 and the repository wrapper were used. The final run
+included the five dialect module test tasks plus command/plugin tests; focused
+container filters were `preservesSequenceAndAdvancedIndexMetadata`,
+`preservesExplicitIndexTablespace`, `PostgresLegacyMetadataRegressionTest`,
+`metadataPlacementAndSequenceQueriesAreSetBased` and
+`metadataQueryCountsDoNotGrowWithObjects` on the matrix tasks listed above.
+Documentation validation passed (670 local links, 59 reachable current pages),
+and diff whitespace checks passed. Earlier exploratory attempts exposed the
+pre-10 column-reader mismatch and keyword quoting problem and were repaired
+before the successful matrix. The bare `postgres:10.23` tag was unavailable;
+the qualified legacy test uses the verified official `postgres:10.23-bullseye`.
+No dependency versions, production settings or external database configuration
+were modified. Tracked CockroachDB build output regenerated by verification
+is restored to the pre-existing index state; no generated-file change is intended.
+
+
+### Oracle and SQL Server metadata audit (2026-10-11)
+
+The audit follows the PostgreSQL-family work: metadata query counts must stay
+constant as the requested object set grows, and read metadata must survive Schema
+XML serialization and executable DDL recreation. Changes are local to
+`sqlapp-core-oracle`, `sqlapp-core-sqlserver`, and the shared Docker test module;
+public entry points, dependencies, and Schema XML formats are unchanged.
+
+Oracle changes apply to the existing 10g-and-later reader hierarchy, with vector
+catalog access isolated to 23ai/26ai:
+
+- Table and index partition details, ordered partition/subpartition keys, and
+  subpartition storage are fetched in batches. Results are routed by owner and
+  object name; rows from other owner/name combinations are ignored.
+- Vector and hybrid vector supplemental metadata are read once per object kind,
+  rather than once per index. Existing missing-catalog/permission diagnostics are
+  retained; other SQL errors still propagate. Hybrid metadata remains limited to
+  the connected user's `CTX_USER_INDEX_OBJECTS` visibility.
+- `DEFERRABLE` and `DEFERRED` are interpreted separately. Unique, check, and foreign-key
+  constraint enabled state comes from `STATUS`, not the `INVALID` flag.
+- Materialized-view comments come from the catalog. The LONG query is consumed
+  before later result columns to avoid Oracle JDBC stream-closed errors.
+- Oracle index SQL omits the invalid generic BTREE token, emits BITMAP in its
+  Oracle grammar position, and retains local/global partition placement, local
+  partition/subpartition names and tablespaces, and ordinary index tablespace and
+  compression. Locality is stored in optional `oracle.index.locality` specifics;
+  ordinary bitmap indexes use `oracle.index.bitmap`.
+
+SQL Server changes apply to 2005-and-later index and partition readers, and
+2008-and-later table SQL generation; the SQL Server 2000 branch is unchanged:
+
+- Index identity includes catalog, schema, **table**, and index name. Identically
+  named indexes on different tables no longer merge.
+- Index partition schemes and partition columns use the existing Partitioning
+  model. Implicit non-key partition columns are not emitted as index keys.
+  Ordinary index filegroup placement is emitted when no partition scheme exists.
+- Table partition statistics populate Partition objects instead of trying to
+  read a nonexistent column and adding duplicate partition key columns. Only
+  the heap/clustered rowstore contributes; LOB and rowstore allocation units use
+  their respective `partition_id`/`hobt_id` joins. Empty partitions remain visible.
+- `LOCK_ESCALATION` and enabled change tracking generate separate ALTER TABLE
+  operations after CREATE. Column tracking is retained; the catalog projects tracking presence as a
+  boolean instead of storing an object ID that cannot be parsed as a flag. Large-value and legacy
+  text-in-row storage options use separate `sp_tableoption` operations.
+  Default catalog flags are not emitted as invalid CREATE TABLE options.
+  Invalid LOCK_ESCALATION values fail explicitly.
+- ON/OFF option parsing uses the configured value rather than the option name.
+- SQL Server decimal/numeric sequences retain integral scale zero instead of
+  inheriting an invalid fractional default. Nonzero sequence scale fails clearly.
+- SQL Server NO CACHE sequences retain NO CACHE after XML/DDL/reread. Oracle
+  NOCACHE sequences emit NOCACHE instead of invalid CACHE 0; ORDER is retained.
+  Original Oracle sequence start values and migration high-water guarantees
+  cannot be inferred from ALL_SEQUENCES and are not claimed by these checks.
+- Pre-2016 table queries do not reference `sys.indexes.compression_delay`.
+  Resolver boundaries and later queries are preserved.
+
+Regression coverage includes a one-versus-many partition query-count comparison,
+Oracle composite local index XML/DDL/reread, and SQL Server partitioned table plus
+filtered INCLUDE/DESC index XML/DDL/reread on the existing Docker baselines.
+Version-boundary unit tests do not qualify old Oracle/SQL Server installations.
+This work is not a blanket certification of every vendor feature or deployment.
+DB link credential extraction, arbitrary domain indexes, and advanced
+memory-optimized/graph/temporal/Ledger DDL require separate focused coverage.
+External databases are not used by this audit.
+
+Catalog references: [Oracle partition keys](https://docs.oracle.com/en/database/oracle/oracle-database/18/refrn/ALL_PART_KEY_COLUMNS.html),
+[Oracle index subpartitions](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_IND_SUBPARTITIONS.html),
+[SQL Server allocation units](https://learn.microsoft.com/ja-jp/sql/relational-databases/system-catalog-views/sys-allocation-units-transact-sql?view=sql-server-ver17),
+and [SQL Server change tracking](https://learn.microsoft.com/en-us/sql/relational-databases/track-changes/enable-and-disable-change-tracking-sql-server).
+
+
+Verification command (Java 21, repository Gradle Wrapper, owned disposable local
+Testcontainers only):
+
+```powershell
+.\gradlew.bat :sqlapp-core-oracle:test :sqlapp-core-sqlserver:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleMetadataReaderTest*' --tests '*sqlserver.*MetadataReaderTest*' :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+```
+
+Development runs exposed and failed on the LONG stream ordering, generic Oracle
+index syntax, SQL Server table options, unquoted PRIMARY filegroup, and decimal
+sequence scale issues described above; those findings were fixed. One overlapping
+Gradle test invocation also conflicted over generated results files. Final
+verification uses serial execution after the overlapping invocations have ended.
+
+
+Final verification: **BUILD SUCCESSFUL** (3m 38s). All 843 test cases passed;
+no failures or skips:
+
+| Scope | Passing tests |
+| --- | ---: |
+| Oracle unit tests | 108 |
+| SQL Server unit tests | 101 |
+| Oracle 23ai + SQL Server 2017/2019/2022/2025 metadata Docker tests | 10 |
+| command tests | 543 |
+| Gradle plugin tests | 81 |
+
+The 10 container cases include one-versus-many query counts, Schema XML/DDL
+recreation, enabled/disabled Oracle constraints, local index partition names and
+storage, Oracle sequence cache/order, SQL Server decimal and uncached sequences,
+filtered INCLUDE/DESC indexes, and enabled change tracking with column tracking.
+Only owned temporary schemas/tables and databases in disposable local containers
+were modified. No external or production database was accessed. No generated
+build artifacts are intentionally retained in the source diff.
+
+
+### Db2, SQLite and SAP HANA metadata audit (2026-10-11)
+
+This audit strengthens the existing dialects without changing public APIs, dependencies,
+configuration formats or the Schema XML format. Changes are owned by `sqlapp-core-db2`,
+`sqlapp-core-sqlite` and `sqlapp-core-saphana`; local integration coverage is in
+`sqlapp-core-dialect-test`.
+
+- **Db2 LUW:** sequence metadata recognizes catalog `CACHE=1` as `NO CACHE`.
+  Generation retains `ORDER` and emits `NO CACHE` for disabled caching and catalog
+  sentinel values instead of invalid `CACHE 0`/`CACHE 1`. Decimal sequence types retain
+  their precision with scale zero; nonzero scale is rejected. Bulk partition readers
+  skip rows outside the exact selected schema/table pairs and skip an empty selection.
+  The resolver and supported older catalog branches are unchanged. This is LUW coverage,
+  not a claim about Db2 for z/OS or IBM i.
+- **SQLite:** on 3.16 and newer, table-valued PRAGMAs batch column, index, primary key,
+  UNIQUE, CHECK and foreign-key metadata across the selected tables. Table options are
+  fetched together. Table detail takes six statements for either one or eight tables,
+  with no additional SELECT per index or column. Table enumeration is separate.
+  `table_xinfo` is used from 3.26; earlier versions retain `table_info`. Views remain
+  eligible for column reads. Schema parameters keep attached databases isolated.
+  Index generation now retains partial predicates and uses SQLite's index-schema / unqualified
+  table syntax, automatically qualifying attached schemas. The optional `sqlite.index.keys` specifics preserves complete key SQL, including
+  COLLATE, expressions and sort order. It takes precedence over modeled key columns; callers
+  editing those columns must update or remove it. SQLite-created autoindexes are not emitted
+  as independent CREATE INDEX statements. Expression-index sort order and partial predicates
+  are retained, and `WHERE` inside
+  a quoted identifier, expression string or comment is not mistaken for the predicate.
+  Before 3.16, the legacy per-object PRAGMA/JDBC path remains: these releases lack
+  table-valued PRAGMAs, so there is no equivalent catalog join for column/index/FK detail.
+- **SAP HANA:** sequence reads retain decimal start numbers beyond Java `long`, cache
+  size/state and creation time. The locally verified `CACHE_SIZE=1` representation
+  is treated as no caching. Generation retains `NO CACHE` and the existing optional
+  `RESET_BY_QUERY` specifics as `RESET BY <query>`. Partition reads skip empty selections
+  and rows outside the requested schema/table pairs. Hash subpartition size uses the
+  second-level count rather than repeating the first-level count. Existing HANA Platform
+  and HANA Cloud resolver boundaries remain unchanged.
+
+Tests cover SQLite in-memory databases, constant query counts, attached schemas,
+generated columns and rowid keys; mocked metadata checks cover large sequence starts,
+partition routing and empty selections. Local disposable database tests cover Db2
+11.5.8 / 12.1.5 and SAP HANA Express 2.00.088, including sequence XML → DDL → reread.
+No external or production database is used. Schema recreation tests verify configuration,
+not a live sequence migration high-water mark. Older Db2/HANA instances and managed HANA
+Cloud are not qualified by these local tests; specialized storage, security and advanced
+DDL features still require focused coverage.
+
+Verification uses Java 21 and the repository wrapper:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2:test :sqlapp-core-sqlite:test :sqlapp-core-saphana:test --continue --console=plain
+.\gradlew.bat :sqlapp-core-db2:test :sqlapp-core-sqlite:test :sqlapp-core-saphana:test :sqlapp-core-dialect-test:dockerTest --tests '*db2.*MetadataReaderTest' --tests '*saphana.SapHanaMetadataReaderTest' --tests '*sqlite.SqliteMetadataReaderTest' :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+```
+
+The final focused module run passed **128 tests** (Db2 40, SQLite 61, HANA 27),
+with no failures, errors or skips. The local database/dependent-module matrix was
+**BUILD SUCCESSFUL** (10m15s), and the final module/dependent verification after the
+last SQLite default-schema fix was **BUILD SUCCESSFUL** (48s). Combined final results
+are **758 passing tests**, with zero failures, errors or skips:
+
+| Scope | Tests |
+| --- | ---: |
+| Db2 unit | 40 |
+| SQLite unit / in-memory integration | 61 |
+| HANA unit | 27 |
+| Db2 11.5 / 12.1, HANA Express, SQLite metadata integration | 6 |
+| command | 543 |
+| Gradle plugin | 81 |
+
+The last dependent verification command was:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2:test :sqlapp-core-sqlite:test :sqlapp-core-saphana:test :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+```
+
+Documentation link/fence validation also passed. No generated files are intentionally
+retained; only this audit's temporary logs and tracked build-output changes were cleaned up.
+ Development runs caught and corrected catalog no-cache
+sentinels and test-fixture assumptions about Schema numeric types and reader parentage;
+those failed development runs are not counted as successful verification.
+
+Primary references: [SQLite PRAGMA functions](https://www.sqlite.org/pragma.html#pragfunc),
+[SQLite 3.26 table_xinfo boundary](https://sqlite.org/releaselog/3_26_0.html),
+[Db2 LUW CREATE SEQUENCE](https://www.ibm.com/docs/en/db2/11.1.0?topic=statements-create-sequence),
+[HANA SEQUENCES catalog](https://help.sap.com/docs/SAP_HANA_PLATFORM/4fe29514fd584807ac9f2a04f6754767/20cf0e79751910149462bf9e7d571ab8.html),
+and [HANA RESET BY / cache syntax](https://help.sap.com/docs/hana-cloud-database/sap-hana-cloud-sap-hana-database-sql-reference-guide/alter-sequence-statement-data-definition).
+
+
+## Remaining dialect metadata and sequence audit (2026-10)
+
+This batch changes MySQL (and inherited MariaDB), Firebird, H2, HSQLDB,
+Informix, SAP ASE (`sqlapp-core-sybase`) and Vertica (`sqlapp-core-virtica`).
+Public APIs, Schema XML formats and dependency versions are unchanged.
+MDB remains available for migration. Phoenix and Spanner are included in the
+module regression scope; this does not imply new server/cluster coverage.
+
+- MySQL/MariaDB indexes are grouped by catalog, schema, **table and index**.
+  Tables may use the same index name without their columns being merged. Index
+  remarks come from `INDEX_COMMENT`, rather than the internal `COMMENT` status.
+  Set-based retrieval is retained; integration tests assert one statistics SELECT
+  for a multi-table read. The fix is shared by supported MySQL/MariaDB readers.
+- HSQLDB sequences recognize the catalog's `YES` cycle flag, while retaining
+  compatibility with `Y`. In-memory tests recreate both cyclic and non-cyclic
+  sequences and compare start, increment and bounds.
+- H2 2.x sequence CREATE DDL retains MINVALUE, MAXVALUE and CYCLE. Its reader also
+  retains the declared data type and numeric metadata. H2 1.x keeps its existing
+  clause selection and catalog query. Cache sizes 0/1 or an explicitly disabled
+  cache generate NO CACHE; negative sizes fail clearly. In-memory recreation
+  checks INTEGER type, bounds, cycle and no-cache behavior.
+- Firebird 3.0+ sequence CREATE DDL retains START WITH and INCREMENT BY. Firebird
+  2.x factory behavior is unchanged. START WITH is preserved as catalog metadata;
+  Firebird 3's first generated value remains start + increment, according to its
+  server semantics. Package CREATE registration now uses the Schema Package
+  class rather than `java.lang.Package`. Unit tests cover 2.5/3.0/5.0 selection.
+- Informix has a dialect-owned sequence CREATE factory. It omits unsupported AS
+  type syntax, emits NOCACHE for a disabled/zero cache, and rejects negative or
+  enabled size-one caches (Informix requires at least two cached values). The
+  sequence reader reflects whether catalog caching is enabled. JDBC sequence
+  preallocation splits Informix requests into queries of at most 100 values.
+  Callers executing the generated `SEQUENCE_NEXT_VALUES` SQL directly must
+  respect `Dialect.getSequenceQueryBatchSize()`.
+- Vertica sequence CREATE/ALTER honors disabled caching and sizes 0/1 as NO CACHE;
+  negative sizes fail clearly. Its reader reflects cache enablement. The sequence
+  catalog has no original START value: CURRENT_VALUE is distribution state and
+  is not treated as the original start or as a safe migration high-water mark.
+- ASE normal and unique index readers also include table identity when grouping
+  rows. Synthetic catalog tests cover same-named indexes on distinct tables.
+
+Local disposable integration coverage for this batch: MySQL 5.7/8.0/8.4,
+MariaDB 10.5/11.4/11.8, Firebird 3.0, Informix 14.10 and Vertica CE 25.1.
+Embedded coverage uses the repository's H2 and HSQLDB drivers. External services
+and production databases are not accessed. Older server releases, Firebird 5
+live sequence recreation, ASE live same-name metadata and Phoenix clusters
+remain outside this batch's real-server verification. Vertica projections,
+segmentation and KSAFE remain separate work.
+
+References: [H2 sequence grammar](https://h2database.github.io/html/grammar.html),
+[HSQLDB sequences](https://hsqldb.org/doc/guide/databaseobjects-chapt.html),
+[Firebird 3 sequence semantics](https://www.firebirdsql.org/file/documentation/chunk/en/refdocs/fblangref30/fblangref30-ddl-sequence.html),
+[Informix cache rules](https://www.ibm.com/docs/en/informix-servers/12.10.0?topic=css-cache-nocache-option),
+[Vertica sequence syntax](https://docs.vertica.com/11.1.x/en/sql-reference/statements/create-statements/create-sequence/),
+and [Vertica sequence catalog](https://docs.vertica.com/11.1.x/en/sql-reference/system-tables/v-catalog-schema/sequences/).
+
+
+Verification commands for this audit (Java 21, repository wrapper):
+
+```powershell
+.\gradlew.bat :sqlapp-core-mysql:test :sqlapp-core-mariadb:test :sqlapp-core-firebird:test :sqlapp-core-h2:test :sqlapp-core-hsql:test :sqlapp-core-informix:test :sqlapp-core-sybase:test :sqlapp-core-virtica:test :sqlapp-core-mdb:test :sqlapp-core-phoenix:test :sqlapp-core-spanner:test :sqlapp-command:test :sqlapp-gradle-plugin:test --continue --console=plain
+.\gradlew.bat :sqlapp-core-dialect-test:dockerTest --tests '*mysql.*MetadataReaderTest' --tests '*mariadb.*MetadataReaderTest' --tests '*firebird.Firebird30MetadataReaderTest' --tests '*informix.InformixBulkInsertTest.recreatesUncachedSequence' --tests '*virtica.VirticaBulkInsertTest.recreatesUncachedSequence' --console=plain
+```
+
+Development verification caught two test-compilation errors (a protected reader
+accessor and a constraint fluent setter's return type); both were corrected.
+These intermediate failed runs are not counted as passing verification.
+Cache disabling also works without a size (`cache=false`, absent `cacheSize`),
+covered by SQL factory regression tests; default caching remains unchanged.
+
+
+Final verification: **1,017 passing tests**, zero failures, errors or skips.
+The final module/dependent command succeeded in 18s (previous full run plus
+incremental final checks); the disposable database matrix succeeded in 3m05s.
+
+| Scope | Tests |
+| --- | ---: |
+| `sqlapp-core-mysql` | 78 |
+| `sqlapp-core-mariadb` | 34 |
+| `sqlapp-core-firebird` | 13 |
+| `sqlapp-core-h2` | 48 |
+| `sqlapp-core-hsql` | 46 |
+| `sqlapp-core-informix` | 9 |
+| `sqlapp-core-sybase` | 30 |
+| `sqlapp-core-virtica` | 30 |
+| `sqlapp-core-mdb` | 42 |
+| `sqlapp-core-phoenix` | 7 |
+| `sqlapp-core-spanner` | 40 |
+| `sqlapp-command` | 543 |
+| `sqlapp-gradle-plugin` | 81 |
+| Disposable database matrix | 16 |
+
+Documentation validation passed (670 local links, 59 reachable current pages,
+closed code fences). No generated files are intentionally retained.
+
+
+## EDB Oracle-compatible product dialect (2026-10-13)
+
+Added `sqlapp-core-edb-oracle` for EDB Postgres Advanced Server 14–18.
+This name distinguishes EPAS from EDB's PostgreSQL-only distributions.
+The initial version inherits matching PostgreSQL metadata/SQL behavior and
+registers its own dialect and bulk providers. Existing APIs and Schema XML
+formats are unchanged. The dependency on `sqlapp-core-postgres` reuses the
+existing implementations and PostgreSQL JDBC dependency without adding a driver.
+Settings, publication aggregation and opt-in integration-test wiring include the
+new module; command and Gradle task APIs are unchanged.
+
+Oracle-specific SPL/packages/types/catalogs are not implemented by this initial
+baseline. Product detection does not establish the database's initialization
+mode. COPY currently requires an `org.postgresql` BaseConnection; EDB `com.edb`
+COPY support is not claimed. See the [module guide](../sqlapp-core-edb-oracle/README.md)
+for detection, supported aliases, commands and remaining qualification work.
+
+Focused module tests passed (6). PostgreSQL control tests compiled but failed
+before database startup because Docker was unavailable. No external or EPAS
+server was contacted; no database verification is claimed for this addition.
+
+
+Final Java 21 verification succeeded:
+
+```powershell
+.\gradlew.bat :sqlapp-core-edb-oracle:test :sqlapp-core-edb-oracle:assemble :sqlapp-core-postgres:test --continue --console=plain
+```
+
+**271 passing tests**: EDB 6, PostgreSQL 265; zero failures/errors/skips.
+New module assembly succeeded. Documentation validation passed (704 local links,
+62 reachable current pages, closed code fences). The Docker environment failure
+above remains unresolved; no database test success is inferred from compilation.
+No generated files are intentionally retained.
+
+
+### EPAS standalone SPL and type recognition follow-up
+
+EPAS 14–18 now has dialect-local catalog/schema reader subclasses that keep the
+nearest PostgreSQL version behavior and replace only the function-reader hook.
+Standalone `edbspl` functions/procedures store executable CREATE DDL in `definition`,
+retain overloaded identity and avoid per-routine/argument type lookup SELECTs.
+One set-based pg_catalog query reads the requested set. Complete DDL remains
+self-contained through Schema XML and SQL generation; missing requested DDL fails.
+
+VARCHAR2/NVARCHAR2, NUMBER (including negative scales) and RAW are recognized
+through existing Schema types without changing PostgreSQL preferred types.
+Raw bytes use BLOB/BYTEA semantics; DATE is not globally remapped because EPAS
+Redwood DATE is stored as timestamp and plain PostgreSQL DATE must stay date-only.
+Existing APIs, dependency versions and Schema XML formats are unchanged.
+
+These additions have synthetic/unit coverage; EPAS execution is still unverified.
+Docker was rechecked and remains unavailable, so no new real-database pass is
+claimed. Package specification/body, synonyms and database links remain pending.
+See the [updated scope and references](../sqlapp-core-edb-oracle/README.md).
+
+
+Follow-up verification (Java 21 / repository wrapper):
+
+```powershell
+.\gradlew.bat :sqlapp-core-edb-oracle:test :sqlapp-core-edb-oracle:assemble :sqlapp-core-postgres:test :sqlapp-core-dialect-test:compileDockerTestJava --continue --console=plain
+```
+
+**275 tests passed** (EDB 10, PostgreSQL 265; zero failures/errors/skips).
+Module assembly and integration-test compilation succeeded. No database tests
+were run in this follow-up because the Docker named pipe was unavailable.
+Intermediate test-fixture errors and alias precision loss were corrected before
+final verification. NUMBER uses an explicit RegexColumnTypeMatcher: the existing
+DbDataType.addPetternColumnTypeMatcher overload currently ignores its supplied
+MatcherColumn callbacks. That separate shared-method defect is not changed by
+this dialect-local patch and merits a caller audit before a common fix.
+
+
+### EPAS package specification/body follow-up
+
+Package and PackageBody readers/factories are wired for EPAS 14–18. The documented
+ALL_SOURCE catalog is discovered in sys/pg_catalog, then read in one set-based
+query per reader. Source lines retain ordering/newline boundaries; filters are
+bound; missing source or unrecognized declarations fail. Complete, schema-qualified
+CREATE OR REPLACE definitions survive Schema XML and DDL output. DROP PACKAGE
+and DROP PACKAGE BODY factories retain the matching PostgreSQL factory baseline.
+
+Synthetic coverage checks bounded SELECT counts, filters, absent catalogs,
+failure propagation, spec/body headers, schema quoting, XML and CREATE/DROP.
+No real EPAS execution is claimed; Docker was checked and remains unavailable.
+Missing compatibility catalogs return no packages. Privilege filtering, wrapped
+source, comments preceding headers and actual server DDL require EPAS validation.
+Synonyms, database links and remaining Oracle-specific types are still pending.
+See the [module guide](../sqlapp-core-edb-oracle/README.md) for references.
+
+
+Final package follow-up verification: **280 tests passed** (EDB 15 + PostgreSQL 265), zero failures/errors/skips. Module assembly and integration-test compilation succeeded. Java 21 command:
+
+
+```powershell
+.\gradlew.bat :sqlapp-core-edb-oracle:test :sqlapp-core-edb-oracle:assemble :sqlapp-core-postgres:test :sqlapp-core-dialect-test:compileDockerTestJava --continue --console=plain
+```
+
+No real database tests were executed. Package member interaction with pg_proc,
+source-catalog visibility and EPAS execution still require server qualification.
+
+
+### EDB Docker matrix and synonym/database-link follow-up (2026-10-13)
+
+Docker was available for this follow-up. The EDB dialect now has private/PUBLIC
+synonym and database-link readers, with two set-based SELECTs per reader, bound
+filters and qualified compatibility catalog discovery. Synonym targets use
+table_schema_name rather than table_owner, preserving the owner/schema distinction.
+CREATE/DROP factories handle local/remote synonyms and both link visibility types.
+
+Database-link metadata never selects passwords or user mappings and never connects
+to a remote target. Recreating a link requires caller-supplied user/password,
+complete connection string and edb.dbLink.transport (postgres_fdw, oci or legacy).
+The remote catalog type is retained separately and does not imply transport.
+Encrypted/missing credentials and unsupported transport values fail. SQL literals
+preserve quotes/backslashes. Private links use the existing owner-keyed DbLink
+model representation; owner/schema attachment limitations are documented.
+
+The EPAS routine query excludes package-member child namespaces through optional
+nspparent metadata (JSON lookup keeps ordinary PostgreSQL compatible). Native
+PostgreSQL routine metadata/DDL recreation was verified in the control matrix.
+An actual EPAS server is still needed to qualify the optional vendor field and
+package/SPL metadata/DDL. No unsupported EDB catalog columns are queried directly.
+
+Final executed commands (Java 21 / repository wrapper):
+
+```powershell
+.\gradlew.bat :sqlapp-core-edb-oracle:test :sqlapp-core-edb-oracle:assemble :sqlapp-core-postgres:test :sqlapp-core-dialect-test:edbOracleCompatibilityTest --continue --console=plain
+.\gradlew.bat :sqlapp-core-dialect-test:edbOracleCompatibilityTest --continue --console=plain
+```
+
+**309 passing tests**, zero failures/errors/skips: EDB unit 19, PostgreSQL unit
+265, and 5 control tests on each of PostgreSQL 14.22/15.17/16.13/17.9/18.4 (25).
+Module assembly succeeded. Control tests exercise ordinary PostgreSQL detection,
+caller transaction preservation, COPY/upsert rollback, sequence/index and routine
+recreation, and simulated ALL_SOURCE/ALL_SYNONYMS/ALL_DB_LINKS queries. Simulated
+views verify query execution and mapping, not Oracle grammar or EPAS behavior.
+
+Intermediate development caught a remote-synonym whitespace assertion and a
+Gradle task-order closure capturing its own task; both were corrected before
+final successful verification. No generated outputs are intentionally retained.
+
+No EPAS image was present in the local inventory. Actual EPAS Oracle mode,
+catalog namespaces/visibility/PUBLIC markers, package-member filtering, native
+Oracle DDL/types/empty-string behavior and com.edb-driver COPY remain unverified.
+No registry credentials/licenses, external databases or remote link targets were
+accessed. Existing public APIs/Schema XML/dependency versions remain unchanged.
+See the [current EDB guide](../sqlapp-core-edb-oracle/README.md) for usage,
+qualification boundaries and official references.
+
+## Aurora MySQL implementation boundary
+
+`sqlapp-core-aurora-mysql` supports Aurora 3.x / MySQL 8.0 and Aurora 8.4 / MySQL 8.4
+through inherited MySQL readers and factories. Actual Aurora execution is unverified.
+See [usage, detection and limitations](../sqlapp-core-aurora-mysql/README.md).
+
+Aurora MySQL upstream validation on 2026-11-03 (Java 25 / repository wrapper):
+
+```powershell
+.\gradlew.bat :sqlapp-core-dialect-test:auroraMySqlCompatibilityTest :sqlapp-core-aurora-mysql:test --console=plain
+```
+
+MySQL 8.0.46 and 8.4.11 each passed all six integration tests (12 total), with no
+failures, errors or skips. Coverage includes native/portable type metadata and DDL
+recreation, table primary-key enforcement and view recreation, bulk text/binary
+preservation, caller-owned INSERT/UPSERT rollback, owned UPSERT commit visibility,
+and ordinary MySQL detection without transaction changes. The Aurora unit test
+task was UP-TO-DATE from its prior 21-test successful run. Real AWS Aurora was not
+accessed; positive AWS identification remains mock-tested. No production APIs,
+configuration formats or dependency versions changed in this validation step.
+See the [validation record](../sqlapp-core-aurora-mysql/README.md) for image digests
+and remaining Aurora-specific qualification. Build outputs are ignored.

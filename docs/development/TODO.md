@@ -1,31 +1,51 @@
 # Migration TODO
 
-Updated: 2026-12-02.
+Updated: 2026-12-11.
 
-## Partition Policy and existing ALTER behavior
+## Partition maintenance
 
-- [ ] Define a separate `PartitionPolicy` for maintenance intent. Keep the Schema
-  model as the current database structure; do not store retention schedules or
-  execution state in partition metadata.
-- [ ] Provide one high-level plan/apply entry point: resolve the target from
-  catalog/schema/table identity, compare the policy with freshly read Schema,
-  and retain the resolved identifiers, policy fingerprint, fixed planning time,
-  proposed DDL, status and verification details.
-- [ ] Specify partition units, calendar boundaries/timezone where needed,
-  advance-creation window, retention window and expired-partition action.
-  Require explicit authorization in configuration for detach/drop; no implicit
-  deletion or guessed transaction guarantees.
-- [ ] Reconcile existing column/range partition ALTER with policy-driven
-  maintenance. The current expression-change rejection does not disable legacy
-  partition ALTER paths. Decide compatibility and opt-in behavior before changing
-  those APIs, and reuse dialect SQL factories rather than duplicate DDL generation.
-- [ ] Revalidate actual state before applying a plan; make repeated application
-  idempotent and report unsupported operations, partial execution and database
-  transaction limits explicitly.
-- [ ] Test ambiguous/missing targets, date and timezone boundaries, unchanged
-  policies, stale plans and destructive-action opt-ins. Keep real-database tests
-  separate and explicitly authorized. Policy planning/execution is not implemented
-  by the analytical Schema metadata extensions.
+Status on 2026-12-11, checked against the code and the maintainer's dated notes
+in `memo.txt` (last partition entry 2026-12-07). See the
+[partition maintenance guide](../gradle-plugin/partition-maintenance.md).
+
+Done for PostgreSQL 10 and later:
+
+- [x] A separate `PartitionPolicy` describes maintenance intent. The Schema model
+  keeps only the current database structure.
+- [x] One plan/apply entry point in core, command and Gradle
+  (`planPartitionMaintenance`, `applyPartitionMaintenance`). Plans retain the
+  resolved identifiers, policy and state fingerprints and the planning time.
+- [x] DAY and MONTH units, advance-creation and retention windows, and explicit
+  opt-in for expiry operations (`allowedExpiryOperations`, none by default).
+- [x] Revalidation before apply, idempotent re-apply, and explicit reporting of
+  deferred, unsupported and uncertain outcomes.
+- [x] Expiry stage 1, NORMAL DETACH, verified on PostgreSQL 10, 11 and 18.
+- [x] Changed child partition bounds in a schema diff are reported as an error
+  instead of being dropped.
+
+Open:
+
+- [ ] Recheck the two foreign-partition acceptance cases that were fixed after the
+  2026-12-07 run.
+- [ ] Document expiry (DETACH) in the user guide, including that applying a saved
+  plan needs EXECUTE on `pg_control_system()` and that a database minor-version
+  change invalidates a saved plan.
+- [ ] Expiry stage 2: DETACH CONCURRENTLY with pending-state detection
+  (PostgreSQL 14+), then record-based FINALIZE. DROP and archive come later.
+- [ ] Enable products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) one at
+  a time after checking each, in `Postgres100#PARTITION_MAINTENANCE_DIALECTS`.
+  CockroachDB has no PARTITION OF and is not supported.
+- [ ] Decide how the existing column and range partition ALTER paths relate to
+  policy-driven maintenance. Compatibility is not a constraint before 1.0; reuse
+  the dialect SQL factories rather than duplicating DDL generation.
+- [ ] Pending decisions: partition keys that mix columns and expressions; whether
+  the lenient fallback in `AbstractJava8DateConverter#parseDate` should fail on
+  unread trailing text, which conflicts with the "convert as much as possible"
+  policy; and SQL Server RANGE LEFT/RIGHT against the half-open `PartitionBound`
+  rule, when SQL Server is supported.
+- [ ] Not yet verified: TCP failure and failover during apply (only JDBC-boundary
+  fault injection was used), and detailed apply cases on PostgreSQL 10 and 11
+  (only 18.4 ran them).
 
 ## Session quoting policy
 

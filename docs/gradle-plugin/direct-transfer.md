@@ -494,15 +494,22 @@ when it is a single `SELECT [DISTINCT]` of named columns and expressions (as
 for computed columns, plus `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`), `FROM`
 transferred tables and listed views with aliases and `[INNER|LEFT|RIGHT|FULL|
 CROSS] JOIN ... ON`, `WHERE`, `GROUP BY` and `HAVING`; renamed tables keep
-their source name as alias. Subqueries, `UNION`, window functions (`OVER`),
-`WITH`, `TOP`/`LIMIT`, `ORDER BY`, a view column list, tables that are not
-transferred and `FULL JOIN` on MySQL are not converted. The proposal is not
+their source name as alias. Such SELECTs can be combined with `UNION [ALL]`,
+`INTERSECT` and `EXCEPT` (Oracle `MINUS` becomes `EXCEPT`), and can contain
+subqueries in `WHERE`, `HAVING` and the select list: `IN (SELECT ...)`,
+`[NOT] EXISTS (SELECT ...)` (also MySQL's `exists(...) is false`) and scalar
+`(SELECT ...)`, which may refer to the outer query. Subqueries in `FROM`,
+window functions (`OVER`), `WITH`, `TOP`/`LIMIT`, `ORDER BY`, a view column
+list, tables that are not transferred and `FULL JOIN` on MySQL are not
+converted. The proposal is not
 run: check it and create the views after the copy, views that read other
 views after those. The proposals are also written as a script,
 `dependent-views.sql`, in the prepared job directory: one `CREATE VIEW` per
 converted view in that order, with differences as comments and each view that
 could not be converted as a comment with the reason. Between products of the
 same kind the query is used as it is, unless transferred tables are renamed.
+In the desktop app the script is shown in the **Dependent views** tab of the
+review, which can save it and open it in the SQL editor.
 
 Triggers are not converted, because their bodies are written in each
 product's procedural language. Each listed trigger says what a rewrite needs:
@@ -513,6 +520,22 @@ that are not transferred, which the trigger would need on the target), and,
 between products, that a SQL Server body reads the `inserted`/`deleted`
 tables (OLD and NEW rows elsewhere) or that MySQL has no statement-level
 triggers.
+
+Stored procedures and functions are not transferred or converted either. Each
+source procedure or function whose body names a transferred table is listed
+with the tables it uses, its language (PostgreSQL), the tables it writes
+(naming those that are not transferred) and the triggers that call it
+(PostgreSQL trigger functions). Rewrite it for the target and create it
+before applications call it.
+
+Between products, source collations and character sets are not written for
+the target, since their names belong to the source product (SQL Server
+`Japanese_CI_AS`, MySQL `utf8mb4_0900_ai_ci`, PostgreSQL `"C"`) and the target
+would reject them. The target database default then decides comparisons,
+sorting and unique checks, such as case and accent sensitivity,
+`[SCHEMA_COLLATION]`; the warning names the collation most source columns use
+and each column with another one, which needs an equivalent collation set on
+the target. With `APPLY_DIFFERENCES`, existing target collations are kept.
 
 Decimal columns without a declared precision (PostgreSQL `numeric`, Oracle
 `NUMBER`) are created with the widest precision the target allows and half of

@@ -1,21 +1,26 @@
 # Development and verification
 
+Working with AI? Start with the [reading order and implementation/test map](ai-guide.md).
+
 [Documentation index](../README.md)
 
 | Goal | Guide |
 |---|---|
 | Understand modules and dependency direction | [Architecture](architecture.md) |
-| Set up Java 21 and run focused checks | [Building and testing](build-and-test.md) |
+| Read agreed decisions and the compatibility policy before 1.0 | [Design principles](design-principles.md) |
+| Set up Java 25 and run focused checks | [Building and testing](build-and-test.md) |
 | Check documentation links and navigation offline | [Documentation checks](build-and-test.md#documentation-checks) |
 | Refresh the generated product previews | [Demo previews](build-and-test.md#refresh-readme-demo-previews) |
 | Check copied HTML and SVG navigation | [Generated example checks](build-and-test.md#check-the-saved-gradle-html-example) |
 | Review planned work | [Roadmap](roadmap.md) |
 | Review migration UX and mapping priorities | [Data migration plan](data-migration-plan.md) |
 | Review SELECT-defined model design and follow-up work | [Migration models design](migration-models-design.md) |
+| Review sqlapp Transform requirements and staged delivery | [sqlapp Transform specification](sqlapp-transform-spec.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review shared SQL generation fixes and verification limitations | [SQL generation review](sql-generation-review.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |
 | Review time zone value handling and the ZonedDateTime memo | [Time zone values](time-zone-values.md) |
+| Understand analytical constraint, nested-type and storage metadata | [Analytical schema metadata](analytical-schema.md) |
 | Read and recreate PostgreSQL-only schema objects | [PostgreSQL schema objects](postgresql-schema-objects.md) |
 | Review Firebird metadata, version boundaries and DDL recreation | [Firebird dialect coverage](firebird-dialect-parity.md) |
 | Compare MySQL metadata, DDL/DML coverage, and remaining gaps | [MySQL dialect comparison](mysql-dialect-parity.md) |

@@ -96,10 +96,10 @@ and dialect artifacts.
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 
-def sqlappVersion = '0.80.0'
+def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
     implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
@@ -112,7 +112,7 @@ so keep it visibly aligned with the dependency property.
 
 ```xml
 <properties>
-  <sqlapp.version>0.80.0</sqlapp.version>
+  <sqlapp.version>YOUR_SQLAPP_VERSION</sqlapp.version>
 </properties>
 ```
 

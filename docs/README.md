@@ -1,5 +1,7 @@
 # sqlapp documentation
 
+Working with AI? Start with the [reading order and implementation/test map](development/ai-guide.md).
+
 Use this page to choose the shortest path through the sqlapp documentation.
 sqlapp can be used as a Gradle plugin, as Java libraries, or as command classes
 embedded in another tool.
@@ -40,8 +42,8 @@ references at the documentation root. Old page paths retain links to the current
 | Upgrade sqlapp dependencies | [Upgrading sqlapp](upgrading.md) | [Compatibility matrix](compatibility.md) |
 | Contribute to sqlapp | [Architecture](development/architecture.md) | [Building and testing](development/build-and-test.md) and [CONTRIBUTING](../CONTRIBUTING.md) |
 
-Examples currently use sqlapp `0.80.0` or an explicit
-`<sqlapp-version>` placeholder. Keep the plugin, core, command, renderer, and
+Examples use the `<sqlapp-version>` placeholder; replace it with a released
+version. Keep the plugin, core, command, renderer, and
 dialect modules on the same sqlapp version.
 
 ## Gradle plugin
@@ -85,7 +87,7 @@ the relevant guides.
 
 ## Java libraries
 
-- [Maven getting started](getting-started/maven.md) provides a complete Java 21
+- [Maven getting started](getting-started/maven.md) provides a complete Java 25
   POM, dependency scopes, dependency-tree checks, and packaging guidance.
 - [Java API getting started](getting-started/java-api.md) shows Schema model
   construction, XML round trips, JDBC dialect resolution, SQL generation, and
@@ -152,7 +154,7 @@ transaction boundaries, and restart behavior before production use.
 
 - [Architecture](development/architecture.md) explains module boundaries, the Schema model,
   dialect discovery, command and Gradle layers, and dependency direction.
-- [Building and testing](development/build-and-test.md) gives the Java 21 setup, focused
+- [Building and testing](development/build-and-test.md) gives the Java 25 setup, focused
   Gradle commands, integration-test boundaries, and dependency diagnostics.
 - [Roadmap](development/roadmap.md) records current feature direction and known work areas.
 - [CONTRIBUTING](../CONTRIBUTING.md) contains repository contribution and
