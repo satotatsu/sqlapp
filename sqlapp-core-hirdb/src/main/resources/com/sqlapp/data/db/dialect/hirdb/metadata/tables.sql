@@ -1,4 +1,5 @@
-SELECT t.* FROM MASTER.SQL_TABLES t
+SELECT t.* 
+FROM MASTER.SQL_TABLES t
 WHERE t.TABLE_TYPE = 'BASE TABLE'
 /*if isNotEmpty(schemaName) */
 AND t.TABLE_SCHEMA IN /*schemaName*/('%')

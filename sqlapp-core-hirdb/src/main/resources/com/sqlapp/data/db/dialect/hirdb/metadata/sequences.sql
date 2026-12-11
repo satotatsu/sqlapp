@@ -1,4 +1,5 @@
-SELECT s.* FROM MASTER.SQL_SEQUENCES s
+SELECT s.* 
+FROM MASTER.SQL_SEQUENCES s
 WHERE 1=1
 /*if isNotEmpty(schemaName) */
 AND s.SEQUENCE_SCHEMA IN /*schemaName*/('%')
