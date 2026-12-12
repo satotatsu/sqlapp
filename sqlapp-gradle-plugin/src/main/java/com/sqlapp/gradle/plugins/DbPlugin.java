@@ -57,6 +57,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Diagnoses the DDL risks between two Schema XML files without a database connection.");
 		registerTask(project, "checkSchemaDrift", CheckSchemaDriftTask.class, GROUP_SCHEMA,
 				"Checks whether a database or Schema XML snapshot still matches the expected Schema XML.");
+		registerTask(project, "rehearseDdl", RehearseDdlTask.class, GROUP_SCHEMA,
+				"Rehearses a migration on an empty, disposable database and compares the result.");
 		registerTask(project, "planPartitionMaintenance", PlanPartitionMaintenanceTask.class, GROUP_SCHEMA,
 				"Plans partition maintenance from a policy file without changing the database.");
 		registerTask(project, "applyPartitionMaintenance", ApplyPartitionMaintenanceTask.class, GROUP_SCHEMA,

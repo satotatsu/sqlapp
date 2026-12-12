@@ -285,7 +285,8 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 ## 10. 後続の機能境界 {#10-boundaries-of-later-features}
 
 1. 隔離した開発用 DB によるリハーサルと正規化。既存 sqlapp-docker の能力と
-   依存を確認して再利用し、core に Docker 依存を追加しない。
+   依存を確認して再利用し、core に Docker 依存を追加しない。仕様は
+   [DDL リハーサル](ddl-rehearsal-design.md)（実装済み）。
 2. DB 全体または明示範囲の厳密なドリフト一致検査。既存互換性検査を置換しない。
 3. NULL/重複/最大長/変換可能性等の実データ検査。接続は明示指定、既定で実行しない。
 4. 参照データの宣言的差分、CI/SARIF の adapter、既存 plan/report の追加 adapter。
