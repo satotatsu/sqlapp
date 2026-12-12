@@ -43,6 +43,8 @@ accepts the two intended drops.
 | `DDL004` | Existing column becomes NOT NULL | WARNING | Fails while NULL values remain |
 | `DDL005` | Unique constraint, primary key or unique index added to an existing table | WARNING | Fails on duplicate (or NULL) keys |
 | `DDL006` | NOT NULL column added to an existing table | WARNING | Needs a value for existing rows |
+| `DDL007` | Foreign key added to an existing table, or its columns, referenced table or match option changed | WARNING | Fails on rows whose key has no referenced row |
+| `DDL008` | CHECK constraint added to an existing table, or its expression changed | WARNING | Fails on rows for which the expression is false |
 
 Rule IDs never change or get reused. Each rule evaluation of an in-scope change
 has one of three outcomes:
@@ -56,9 +58,11 @@ has one of three outcomes:
 
 A change that no rule covers is kept as out of scope with a reason: a new table
 (`NEW_OBJECT`), a change such as a nullable column or a dropped index
-(`NO_APPLICABLE_RULE`), a CHECK or FOREIGN KEY addition (`RULE_NOT_IMPLEMENTED`)
-or an object type such as a view (`UNSUPPORTED_OBJECT_TYPE`). Out-of-scope changes
-are not counted as indeterminate.
+(`NO_APPLICABLE_RULE`), an EXCLUDE constraint (`RULE_NOT_IMPLEMENTED`) or an
+object type such as a view (`UNSUPPORTED_OBJECT_TYPE`). Out-of-scope changes
+are not counted as indeterminate. A foreign key or CHECK constraint that the model
+records as disabled or not enforced is `NO_RISK_DETECTED`, and a change of the
+foreign key actions or deferrability alone is `NO_APPLICABLE_RULE`.
 
 Locking, table rewrites, online DDL, implicit commits and hand-written SQL are not
 checked. Files listed in `sqlFiles` appear in the report as not analyzed.
@@ -120,7 +124,7 @@ A `dataSource` without `liveDataEnabled` (or `liveData.enabled` in a configurati
 file) is a configuration error, so a connection is never used by accident. With a
 data source the task is never up to date.
 
-Only findings of DDL003 to DDL006 are checked, and only with counting queries:
+Only findings of DDL003 to DDL008 are checked, and only with counting queries:
 
 | Rule | Check | Fails when |
 |---|---|---|
@@ -128,14 +132,17 @@ Only findings of DDL003 to DDL006 are checked, and only with counting queries:
 | `DDL005` | `DUPLICATE_COUNT` (and `NULL_COUNT` for a primary key) | a key value without NULLs occurs twice, or a primary key column is NULL |
 | `DDL006` | `ROW_COUNT` | the table has rows |
 | `DDL003` | `VALUE_RANGE`, `SCALE_LOSS`, `MAX_LENGTH` | a value is outside the new integer or decimal range, has more fractional digits than the new scale, or is longer than the new character length |
+| `DDL007` | `ORPHAN_COUNT` | a key without NULLs (under MATCH FULL, also a partly NULL key) has no referenced row; when the referenced table is new, any such key |
+| `DDL008` | `CHECK_VIOLATION_COUNT` | `NOT (expression)` is true for a row; a NULL result passes |
 
 Each check is `PASSED`, `FAILED` or `INDETERMINATE`, and the finding's
 `liveDataVerification` combines them (`FAILED` before `INDETERMINATE` before
 `PASSED`). `INDETERMINATE` covers repeated keys that contain NULLs (the result
 depends on the product's NULL handling), expression and partial indexes, type
 family and other conversions, character lengths on a dialect without a verified
-length function (PostgreSQL, MySQL, MariaDB, H2 and HSQLDB have one) and query
-timeouts. DDL001 and DDL002 stay `NOT_PERFORMED`.
+length function (PostgreSQL, MySQL, MariaDB, H2 and HSQLDB have one), foreign keys
+with MATCH PARTIAL, CHECK expressions that fail to run as a query (the expression
+is run as written, after the table itself was counted) and query timeouts. DDL001 and DDL002 stay `NOT_PERFORMED`.
 
 The static diagnosis does not change: outcomes, evidence (`STATIC_SCHEMA`) and
 severities stay as they are, and each check is recorded with evidence `LIVE_DATA`.

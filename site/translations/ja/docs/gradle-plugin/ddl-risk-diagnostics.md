@@ -42,6 +42,8 @@ diagnoseDdlRisk {
 | `DDL004` | 既存列の NOT NULL 化 | WARNING | NULL が残っていると失敗する |
 | `DDL005` | 既存テーブルへの一意制約・主キー・一意インデックスの追加 | WARNING | キーの重複（や NULL）があると失敗する |
 | `DDL006` | 既存テーブルへの NOT NULL 列の追加 | WARNING | 既存の行に値が必要 |
+| `DDL007` | 既存テーブルへの外部キーの追加、またはその列・参照先テーブル・MATCH オプションの変更 | WARNING | 参照先の行がないキーを持つ行があると失敗する |
+| `DDL008` | 既存テーブルへの CHECK 制約の追加、またはその式の変更 | WARNING | 式が偽になる行があると失敗する |
 
 ルール ID は変更も再利用もしません。対象内の変更に対する各ルールの評価は、次の
 3つのいずれかになります。
@@ -54,9 +56,10 @@ diagnoseDdlRisk {
 
 どのルールも扱わない変更は、理由付きで範囲外として残します。新しいテーブル
 （`NEW_OBJECT`）、NULL 可能な列やインデックスの削除のような変更
-（`NO_APPLICABLE_RULE`）、CHECK や FOREIGN KEY の追加（`RULE_NOT_IMPLEMENTED`）、
-ビューのようなオブジェクト型（`UNSUPPORTED_OBJECT_TYPE`）です。範囲外の変更は
-判定不能には数えません。
+（`NO_APPLICABLE_RULE`）、EXCLUDE 制約（`RULE_NOT_IMPLEMENTED`）、ビューのようなオブジェクト型（`UNSUPPORTED_OBJECT_TYPE`）です。範囲外の変更は
+判定不能には数えません。モデル上で無効（disabled）または強制しない（not enforced）と
+記録された外部キーや CHECK 制約は `NO_RISK_DETECTED` になり、外部キーのアクションや
+遅延可否だけの変更は `NO_APPLICABLE_RULE` になります。
 
 ロック、テーブルの書き換え、オンライン DDL、暗黙のコミット、手書きの SQL は検査
 しません。`sqlFiles` に指定したファイルは、未解析としてレポートに載ります。
@@ -118,7 +121,7 @@ diagnoseDdlRisk {
 指定すると設定エラーになり、接続が意図せず使われることはありません。DataSource を
 指定した場合、タスクは UP-TO-DATE になりません。
 
-検査するのは DDL003〜DDL006 の finding だけで、実行するのは件数を数える問合せだけです。
+検査するのは DDL003〜DDL008 の finding だけで、実行するのは件数を数える問合せだけです。
 
 | ルール | 検査 | 失敗する条件 |
 |---|---|---|
@@ -126,13 +129,16 @@ diagnoseDdlRisk {
 | `DDL005` | `DUPLICATE_COUNT`（主キーでは `NULL_COUNT` も） | NULL を含まないキー値が2回以上ある、または主キー列が NULL |
 | `DDL006` | `ROW_COUNT` | 表に行がある |
 | `DDL003` | `VALUE_RANGE`、`SCALE_LOSS`、`MAX_LENGTH` | 値が新しい整数・DECIMAL の範囲外、新しい scale より小数桁が多い、または新しい文字長より長い |
+| `DDL007` | `ORPHAN_COUNT` | NULL を含まないキー（MATCH FULL では一部が NULL のキーも）に参照先の行がない。参照先テーブルが新規の場合はそのようなキーすべて |
+| `DDL008` | `CHECK_VIOLATION_COUNT` | ある行で `NOT (expression)` が真になる。結果が NULL なら合格 |
 
 各検査は `PASSED`、`FAILED`、`INDETERMINATE` のいずれかになり、finding の
 `liveDataVerification` はそれらをまとめた値です（優先順は `FAILED`、`INDETERMINATE`、
 `PASSED`）。`INDETERMINATE` になるのは、NULL を含む
 重複キー（製品の NULL の扱いで結果が変わる）、式索引・部分索引、型の系統変更などの
 変換、検証済みの文字長関数を持たない Dialect での文字長（PostgreSQL、MySQL、MariaDB、
-H2、HSQLDB は対応済み）、問合せのタイムアウトです。DDL001 と DDL002 は
+H2、HSQLDB は対応済み）、MATCH PARTIAL の外部キー、問合せとして実行できない CHECK 式
+（式は書かれたとおりに実行し、その前に表自体の件数を数えます）、問合せのタイムアウトです。DDL001 と DDL002 は
 `NOT_PERFORMED` のままです。
 
 静的な診断は変わりません。判定結果、根拠（`STATIC_SCHEMA`）、重要度はそのままで、

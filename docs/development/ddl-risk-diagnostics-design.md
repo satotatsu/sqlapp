@@ -606,3 +606,72 @@ report, that the static outcome and severity are unchanged, and the policy rules
 - Gradle: `diagnoseDdlRisk` implements the optional `dataSource`.
 - Tests use in-memory HSQLDB (core, command and Gradle). No external database was
   used.
+
+## 15. Foreign key and CHECK constraint additions (2026-12-12)
+
+Status: implemented 2026-12-12 (see 15.4); the decisions in 15.1 and 15.2 await
+review. This section specifies item 5 of section 10. Until now these
+additions were out of scope with `RULE_NOT_IMPLEMENTED`.
+
+### 15.1 Rules
+
+| ruleId | Condition | Default severity | Meaning of the static diagnosis |
+|---|---|---|---|
+| `DDL007` | Adding a foreign key to an existing table, or changing its columns, referenced table or match option | WARNING | Existing rows whose key has no matching referenced row make the change fail |
+| `DDL008` | Adding a CHECK constraint to an existing table, or changing its expression | WARNING | Existing rows for which the expression is false make the change fail |
+
+- A constraint of a new table stays out of scope (`NEW_OBJECT`), as before.
+- A constraint that the model records as disabled (`enable` false) or not enforced
+  (`enforced` false) is `NO_RISK_DETECTED` with that reason: the database does not
+  validate existing rows. Product rules for validating later (such as PostgreSQL
+  `NOT VALID` and `VALIDATE CONSTRAINT`) are not modeled and are not inferred.
+- A changed foreign key action (`ON DELETE`, `ON UPDATE`) or deferrability alone is
+  out of scope (`NO_APPLICABLE_RULE`). Dropping a constraint stays out of scope.
+- The ruleset version becomes 2. `CHECK_CONSTRAINT_ADDITION` and
+  `FOREIGN_KEY_ADDITION` are removed from the unchecked categories. DDL001 to DDL006
+  keep their IDs and versions.
+
+### 15.2 Live-data checks
+
+The checks of section 14 are extended. The queries use the names before the change.
+
+| Rule | Check | `FAILED` when | `PASSED` when | `INDETERMINATE` when |
+|---|---|---|---|---|
+| DDL007, MATCH SIMPLE or unknown match option | `ORPHAN_COUNT`: rows whose key columns are all non-NULL and have no referenced row (`NOT EXISTS`) | count > 0 | count = 0 | a key column of the referencing table does not exist before the change |
+| DDL007, MATCH FULL | `ORPHAN_COUNT` as above, plus rows whose key is partly NULL | count > 0 | count = 0 | as above |
+| DDL007, MATCH PARTIAL | — | — | — | always: not supported |
+| DDL008 | `CHECK_VIOLATION_COUNT`: rows where `NOT (expression)` is true. A NULL result passes, as in a CHECK constraint | count > 0 | count = 0 | the query fails (see below) |
+
+- When the referenced table is new in the same change, it has no rows: `ORPHAN_COUNT`
+  counts the rows whose key is non-NULL (and, for MATCH FULL, partly NULL) instead.
+- A key column of the referencing table that does not exist before the change is
+  `INDETERMINATE` without a query, as for DDL005.
+- The CHECK expression is taken from the Schema model after the change and is run as
+  written. It can use product syntax, columns added or renamed by the same change, or
+  functions that are not allowed in a query. The table is therefore counted first
+  (`SELECT COUNT(*)`, an execution failure when it fails, as in 14.3); a failure of the
+  expression query after that is `INDETERMINATE` with the SQL state and message,
+  never a pass. A query timeout is `INDETERMINATE` as before.
+- The expression runs in the read-only, rolled-back transaction of section 14.
+  Expressions are not rewritten or parsed. The report keeps the SQL text, which
+  contains the expression but no row values.
+
+The policy rules of 14.5 apply unchanged.
+
+### 15.3 Tests
+
+In-memory HSQLDB: orphans and no orphans for single and composite keys, NULL keys
+under SIMPLE and FULL, a new referenced table, PARTIAL as indeterminate, a disabled or
+not-enforced constraint as no risk, a CHECK with violations, without violations and
+with only NULL results, a CHECK expression that fails to run as indeterminate, and a
+missing table as an execution failure.
+
+### 15.4 Implementation status (2026-12-12)
+
+- core: `DdlRiskRules.ADD_FOREIGN_KEY` (DDL007) and `DdlRiskRules.ADD_CHECK` (DDL008),
+  ruleset version 2; `DdlRiskAnalyzer` resolves the referenced table in the schema
+  before the change; `LiveDataChecks` counts orphans (`NOT EXISTS`) and CHECK
+  violations (`WHERE NOT (expression)`).
+- No change to command, Gradle or the JSON report format: the new rules and checks
+  use the existing fields.
+- Tests use in-memory HSQLDB (core). No external database was used.
