@@ -10,11 +10,14 @@ import com.sqlapp.data.schemas.ColumnRenameDetection;
  * What the diagnostics did not check. Everything listed here is outside the
  * result, whatever the outcomes say.
  *
- * @param sqlFilesNotAnalyzed  hand-written SQL files that were listed but not analyzed
- * @param handwrittenSqlStatus NOT_CHECKED_NONE_LISTED or NOT_ANALYZED
- * @param uncheckedCategories  risk categories no rule of this release checks
- * @param inputNotes           caller statements and fixed caveats about input completeness
- * @param liveDataVerification state of live data verification; always NOT_PERFORMED in this release
+ * @param sqlFilesNotAnalyzed   hand-written SQL files that were listed but not
+ *                              analyzed
+ * @param handwrittenSqlStatus  NOT_CHECKED_NONE_LISTED or NOT_ANALYZED
+ * @param uncheckedCategories   risk categories no rule of this release checks
+ * @param inputNotes            caller statements and fixed caveats about input
+ *                              completeness
+ * @param liveDataVerification  state of live data verification; always
+ *                              NOT_PERFORMED in this release
  * @param columnRenameDetection whether the schema diff inferred column renames
  */
 public record DdlRiskCoverage(List<String> sqlFilesNotAnalyzed, String handwrittenSqlStatus,

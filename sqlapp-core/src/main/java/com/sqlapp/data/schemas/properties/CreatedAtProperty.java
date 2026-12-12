@@ -35,12 +35,11 @@ public interface CreatedAtProperty<T> {
 	/**
 	 * set createdAt
 	 * 
-	 * @param createdAt
-	 *            the createdAt to set
+	 * @param createdAt the createdAt to set
 	 */
 	T setCreatedAt(Timestamp createdAt);
-	
-	default T setCreatedAt(Date createdAt){
+
+	default T setCreatedAt(Date createdAt) {
 		return setCreatedAt(Converters.getDefault().convertObject(createdAt, Timestamp.class));
 	}
 }

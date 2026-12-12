@@ -43,12 +43,9 @@ public class FieldNotFoundException extends SqlappException {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param fieldName
-	 *            fieldName
-	 * @param object
-	 *            オブジェクト
-	 * @param t
-	 *            例外
+	 * @param fieldName fieldName
+	 * @param object    オブジェクト
+	 * @param t         例外
 	 */
 	public FieldNotFoundException(String fieldName, Object object, Throwable t) {
 		super(createMessage(fieldName, object), t);
@@ -59,10 +56,8 @@ public class FieldNotFoundException extends SqlappException {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param fieldName
-	 *            fieldName
-	 * @param object
-	 *            オブジェクト
+	 * @param fieldName fieldName
+	 * @param object    オブジェクト
 	 */
 	public FieldNotFoundException(String fieldName, Object object) {
 		super(createMessage(fieldName, object));
@@ -70,15 +65,14 @@ public class FieldNotFoundException extends SqlappException {
 		this.object = object;
 	}
 
-	private static String createMessage(String fieldName, Object object){
-		StringBuilder builder=new StringBuilder();
+	private static String createMessage(String fieldName, Object object) {
+		StringBuilder builder = new StringBuilder();
 		builder.append("fieldName=");
 		builder.append(fieldName);
 		builder.append(", object=");
 		builder.append(object);
 		return builder.toString();
 	}
-
 
 	/**
 	 * @return the fieldName
@@ -87,13 +81,11 @@ public class FieldNotFoundException extends SqlappException {
 		return fieldName;
 	}
 
-
 	/**
 	 * @return the object
 	 */
 	public Object getObject() {
 		return object;
 	}
-
 
 }

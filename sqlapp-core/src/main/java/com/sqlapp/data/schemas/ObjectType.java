@@ -18,25 +18,14 @@
  */
 
 package com.sqlapp.data.schemas;
+
 /**
  * DBオブジェクトの種類
+ * 
  * @author satoh
  *
  */
 public enum ObjectType {
-	  Function
-    , Trigger
-    , Procedure
-    , PackageHeader
-    , Package
-    , Table
-    , View
-    , MView
-    , Synonym
-    , Sequence
-    , DBLink
-    , TableLink
-    , DBTypeHeader
-    , DBType
-    ;
+	Function, Trigger, Procedure, PackageHeader, Package, Table, View, MView, Synonym, Sequence, DBLink, TableLink,
+	DBTypeHeader, DBType;
 }

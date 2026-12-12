@@ -21,47 +21,52 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * DATEを表す型
+ * 
  * @author satoh
  *
  */
-public class DateType extends AbstractNoSizeType<DateType>{
+public class DateType extends AbstractNoSizeType<DateType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public DateType(){
+	public DateType() {
 		this(DataType.DATE.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public DateType(final String dataTypeName){
+	public DateType(final String dataTypeName) {
 		this.setDataType(DataType.DATE);
 		initialize(dataTypeName);
 		setLiteral("{ts '", "'}");
 	}
-	
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(final Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(final Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DateType)){
+		if (!(obj instanceof DateType)) {
 			return false;
 		}
 		return true;

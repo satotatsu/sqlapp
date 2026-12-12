@@ -24,26 +24,26 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.Converter;
 import com.sqlapp.data.converter.IntegerConverter;
 
-public abstract class StringToIntegerSetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToIntegerSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<Integer> converter=new IntegerConverter();
-	
+	private Converter<Integer> converter = new IntegerConverter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		try{
-			Integer val=converter.convertObject(setValue);
-			if (val!=null){
+		try {
+			Integer val = converter.convertObject(setValue);
+			if (val != null) {
 				setValue(target, val);
 			}
-		} catch (RuntimeException e){
+		} catch (RuntimeException e) {
 			raiseError(target, name, setValue);
 		}
 	}
 
-	protected abstract void setValue(T target, Integer val)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, Integer val) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToIntegerSetValue.class.getName();
 	}
 }

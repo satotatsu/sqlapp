@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * UTINYINTを表す型
+ * 
  * @author satoh
  *
  */
-public class UTinyIntType extends AbstractNoSizeType<UTinyIntType>{
+public class UTinyIntType extends AbstractNoSizeType<UTinyIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public UTinyIntType(){
+	public UTinyIntType() {
 		this(DataType.UTINYINT.getTypeName());
 	}
 
-	protected UTinyIntType(String dataTypeName){
+	protected UTinyIntType(String dataTypeName) {
 		this.setDataType(DataType.UTINYINT);
 		this.initialize(dataTypeName);
 		this.setUnsigned(true);
@@ -43,15 +45,17 @@ public class UTinyIntType extends AbstractNoSizeType<UTinyIntType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof UTinyIntType)){
+		if (!(obj instanceof UTinyIntType)) {
 			return false;
 		}
 		return true;

@@ -23,10 +23,11 @@ import java.time.chrono.JapaneseDate;
 
 /**
  * JapaneseDate配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class JapaneseDateArrayConverter extends AbstractArrayConverter<JapaneseDate[],JapaneseDate>{
+public class JapaneseDateArrayConverter extends AbstractArrayConverter<JapaneseDate[], JapaneseDate> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class JapaneseDateArrayConverter extends AbstractArrayConverter<JapaneseD
 
 	@Override
 	protected void setArray(final JapaneseDate[] array, final int i, final JapaneseDate value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

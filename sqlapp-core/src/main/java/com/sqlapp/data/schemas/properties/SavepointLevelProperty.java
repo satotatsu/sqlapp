@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.SavepointLevel;
 
 public interface SavepointLevelProperty<T> {
-	
+
 	SavepointLevel getSavepointLevel();
 
 	T setSavepointLevel(SavepointLevel savepointLevel);
 
-	default T setSavepointLevel(String savepointLevel){
+	default T setSavepointLevel(String savepointLevel) {
 		return setSavepointLevel(SavepointLevel.parse(savepointLevel));
 	}
 

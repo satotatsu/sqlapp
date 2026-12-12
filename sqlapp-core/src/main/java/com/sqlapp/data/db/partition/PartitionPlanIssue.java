@@ -48,7 +48,10 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 * planned.
 		 */
 		LOCAL_TIME_NOT_UNIQUE,
-		/** An existing partition holds more than one period: the layout differs from the policy. */
+		/**
+		 * An existing partition holds more than one period: the layout differs from the
+		 * policy.
+		 */
 		COVERED_BY_LARGER_PARTITION,
 		/** A period is inside a partition with no upper bound (MAXVALUE). */
 		COVERED_BY_UNBOUNDED_PARTITION,
@@ -56,12 +59,15 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		NAME_IN_USE,
 		/** The name of a new partition is longer than the database allows. */
 		NAME_TOO_LONG,
-		/** The identifier length limit of the database is not known, so names are not checked. */
+		/**
+		 * The identifier length limit of the database is not known, so names are not
+		 * checked.
+		 */
 		IDENTIFIER_LIMIT_UNKNOWN,
 		/**
 		 * A default partition exists. A new partition can be added only when the
-		 * default partition has no rows of its range, and adding it scans the
-		 * default partition.
+		 * default partition has no rows of its range, and adding it scans the default
+		 * partition.
 		 */
 		DEFAULT_PARTITION_PRESENT,
 		/**
@@ -72,14 +78,14 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		/** The dialect does not support partition maintenance or the operation. */
 		UNSUPPORTED_OPERATION,
 		/**
-		 * The policy detaches with CONCURRENTLY, which the database does not
-		 * allow while the table has a default partition. It does not fall back to
-		 * a normal detach.
+		 * The policy detaches with CONCURRENTLY, which the database does not allow
+		 * while the table has a default partition. It does not fall back to a normal
+		 * detach.
 		 */
 		CONCURRENT_DETACH_WITH_DEFAULT,
 		/**
-		 * A concurrent detach of a partition is pending. No new partition is
-		 * detached until it is finished with {@code FINALIZE}, by hand or with
+		 * A concurrent detach of a partition is pending. No new partition is detached
+		 * until it is finished with {@code FINALIZE}, by hand or with
 		 * {@link PartitionExpiry#finalizePending()}.
 		 */
 		DETACH_PENDING

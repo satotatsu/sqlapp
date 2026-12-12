@@ -22,13 +22,9 @@ import com.sqlapp.util.ToStringBuilder;
  * System-versioning configuration for a table.
  */
 public class SystemVersioning extends AbstractDbObject<SystemVersioning>
-		implements HasParent<Table>
-		, EnableProperty<SystemVersioning>
-		, ImplicitProperty<SystemVersioning>
-		, PeriodNameProperty<SystemVersioning>
-		, HistoryTableSchemaNameProperty<SystemVersioning>
-		, HistoryTableNameProperty<SystemVersioning>
-		, TransactionIdColumnNameProperty<SystemVersioning> {
+		implements HasParent<Table>, EnableProperty<SystemVersioning>, ImplicitProperty<SystemVersioning>,
+		PeriodNameProperty<SystemVersioning>, HistoryTableSchemaNameProperty<SystemVersioning>,
+		HistoryTableNameProperty<SystemVersioning>, TransactionIdColumnNameProperty<SystemVersioning> {
 
 	private static final long serialVersionUID = 1L;
 

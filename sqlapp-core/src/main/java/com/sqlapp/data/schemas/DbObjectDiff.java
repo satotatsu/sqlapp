@@ -22,6 +22,7 @@ package com.sqlapp.data.schemas;
 import java.util.List;
 
 import com.sqlapp.util.Diff;
+
 /**
  * DbObjectのDIFFを行います。
  *
@@ -30,19 +31,19 @@ import com.sqlapp.util.Diff;
 public class DbObjectDiff<T extends DbObject<?>> extends Diff<T> {
 
 	private EqualsHandler equalsHandler;
-	
+
 	public DbObjectDiff(List<T> a, List<T> b, EqualsHandler equalsHandler) {
 		super(a, b);
-		this.equalsHandler=equalsHandler;
+		this.equalsHandler = equalsHandler;
 	}
 
 	@Override
 	protected boolean eq(T a, T b) {
 		boolean bool;
-		if (equalsHandler==null){
-			bool= ((DbObject<?>) a).like(b);
-		} else{
-			bool= ((DbObject<?>) a).like(b,equalsHandler);
+		if (equalsHandler == null) {
+			bool = ((DbObject<?>) a).like(b);
+		} else {
+			bool = ((DbObject<?>) a).like(b, equalsHandler);
 		}
 		return bool;
 	}

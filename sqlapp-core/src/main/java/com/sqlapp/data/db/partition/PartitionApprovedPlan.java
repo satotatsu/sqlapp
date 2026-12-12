@@ -35,8 +35,8 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	 * @param policyFingerprint policy fingerprint of the plan
 	 * @param stateFingerprint  state fingerprint of the plan
 	 * @param parent            table as found when planned
-	 * @param operations        operations, in order: the partitions to create,
-	 *                          then the partitions to detach
+	 * @param operations        operations, in order: the partitions to create, then
+	 *                          the partitions to detach
 	 */
 	public record ApprovedParent(String policyId, String policyFingerprint, String stateFingerprint,
 			ParentTableIdentity parent, List<ApprovedOperation> operations) {
@@ -72,9 +72,9 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 
 	/**
 	 * @param plan a plan of one policy
-	 * @return the operations of the plan, as approved operations, in the order
-	 *         they run: the pending detaches to finish, the partitions to create,
-	 *         then the partitions to detach
+	 * @return the operations of the plan, as approved operations, in the order they
+	 *         run: the pending detaches to finish, the partitions to create, then
+	 *         the partitions to detach
 	 */
 	public static List<ApprovedOperation> operations(PartitionPlan plan) {
 		List<ApprovedOperation> result = new ArrayList<>(finalizes(plan));

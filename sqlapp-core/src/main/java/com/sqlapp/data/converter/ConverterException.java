@@ -19,18 +19,18 @@
 
 package com.sqlapp.data.converter;
 
-public class ConverterException extends RuntimeException{
+public class ConverterException extends RuntimeException {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -791806894292736206L;
 
-	public ConverterException(String message){
+	public ConverterException(String message) {
 		super(message);
 	}
 
-	public ConverterException(String message, Throwable t){
+	public ConverterException(String message, Throwable t) {
 		super(message, t);
 	}
 }

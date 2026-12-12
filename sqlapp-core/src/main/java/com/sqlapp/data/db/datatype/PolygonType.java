@@ -25,47 +25,53 @@ import com.sqlapp.data.geometry.Polygon;
 
 /**
  * Polygonを表す型
+ * 
  * @author satoh
  *
  */
-public class PolygonType extends AbstractNoSizeType<PolygonType>{
+public class PolygonType extends AbstractNoSizeType<PolygonType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Polygon> converter=Converters.getDefault().getConverter(Polygon.class);
+	protected Converter<Polygon> converter = Converters.getDefault().getConverter(Polygon.class);
+
 	/**
 	 * コンストラクタ
 	 */
-	public PolygonType(){
+	public PolygonType() {
 		this(DataType.POLYGON.getTypeName());
 	}
 
-	protected PolygonType(String dataTypeName){
+	protected PolygonType(String dataTypeName) {
 		this.setDataType(DataType.POLYGON);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof PolygonType)){
+		if (!(obj instanceof PolygonType)) {
 			return false;
 		}
 		return true;

@@ -25,96 +25,100 @@ import com.sqlapp.util.CommonUtils;
  * 多角形抽象クラス
  *
  */
-public class Path extends  AbstractMultiPoint<Point>{
-    /** serialVersionUID */
+public class Path extends AbstractMultiPoint<Point> {
+	/** serialVersionUID */
 	private static final long serialVersionUID = 3280634501061893212L;
-    /**
-     * 開いているか?
-     */
-    public boolean open=false;
-    
-    /**
-     * @param open 開いているか?
-     * @param points 座標
-     */
-    public Path(boolean open, Point... points){
-        this.open=open;
-    	this.setPoints(points);
-    }
-    
-    /**
-     * @param points 座標
-     */
-    public Path(Point... points){
-    	this.setPoints(points);
-    }
+	/**
+	 * 開いているか?
+	 */
+	public boolean open = false;
 
-    /**
-     * @param points 座標
-     */
-    public Path(double... points){
-    	this(false, points);
-    }
+	/**
+	 * @param open   開いているか?
+	 * @param points 座標
+	 */
+	public Path(boolean open, Point... points) {
+		this.open = open;
+		this.setPoints(points);
+	}
 
-    /**
-     * @param open 開いているか?
-     * @param points 座標
-     */
-    public Path(boolean open, double... points){
-    	super(points);
-    	this.open=open;
-    }
+	/**
+	 * @param points 座標
+	 */
+	public Path(Point... points) {
+		this.setPoints(points);
+	}
 
-    /**
-     */
-    public Path(){
-    }
+	/**
+	 * @param points 座標
+	 */
+	public Path(double... points) {
+		this(false, points);
+	}
 
-    @Override
-    protected char getOpen(){
-    	if (this.open){
-    		return '[';
-    	}else{
-    		return '(';
-    	}
-    }
+	/**
+	 * @param open   開いているか?
+	 * @param points 座標
+	 */
+	public Path(boolean open, double... points) {
+		super(points);
+		this.open = open;
+	}
 
-    @Override
-    protected char getClose(){
-    	if (this.open){
-    		return ']';
-    	}else{
-    		return ')';
-    	}
-    }
+	/**
+	 */
+	public Path() {
+	}
 
-	/* (non-Javadoc)
+	@Override
+	protected char getOpen() {
+		if (this.open) {
+			return '[';
+		} else {
+			return '(';
+		}
+	}
+
+	@Override
+	protected char getClose() {
+		if (this.open) {
+			return ']';
+		} else {
+			return ')';
+		}
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof Path)){
+		if (!(obj instanceof Path)) {
 			return false;
 		}
-		Path cst=(Path)obj;
-		if (!CommonUtils.eq(this.open, cst.open)){
+		Path cst = (Path) obj;
+		if (!CommonUtils.eq(this.open, cst.open)) {
 			return false;
 		}
 		return true;
 	}
 
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public Path clone(){
-		return (Path)super.clone();
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public Path clone() {
+		return (Path) super.clone();
 	}
 
-    @Override
+	@Override
 	protected Point[] newArray(int size) {
 		return new Point[size];
 	}
@@ -123,8 +127,10 @@ public class Path extends  AbstractMultiPoint<Point>{
 	protected Point newPoint(double... a) {
 		return new Point(a[0], a[1]);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#getDimension()
 	 */
 	@Override
@@ -132,8 +138,9 @@ public class Path extends  AbstractMultiPoint<Point>{
 		return 2;
 	}
 
-	
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#parse(java.lang.String)
 	 */
 	@Override
@@ -142,7 +149,7 @@ public class Path extends  AbstractMultiPoint<Point>{
 		this.open = list.enclosure == GeometryTextParser.Enclosure.BRACKET;
 		return this;
 	}
-	
+
 	/**
 	 * 面積を求めます。
 	 * <p>
@@ -150,7 +157,7 @@ public class Path extends  AbstractMultiPoint<Point>{
 	 * {@link Double#NaN} を返します。
 	 * </p>
 	 */
-	public double getArea(){
+	public double getArea() {
 		if (this.open) {
 			return Double.NaN;
 		}
@@ -165,12 +172,12 @@ public class Path extends  AbstractMultiPoint<Point>{
 		}
 		return Math.abs(total) / 2d;
 	}
-	
+
 	/**
 	 * Polygon型に変換します
 	 */
-	public Polygon toPolygon(){
-		Polygon ret=new Polygon();
+	public Polygon toPolygon() {
+		Polygon ret = new Polygon();
 		ret.setPoints(this.getPoints());
 		return ret;
 	}

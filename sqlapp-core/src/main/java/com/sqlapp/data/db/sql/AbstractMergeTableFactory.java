@@ -118,11 +118,11 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 	protected void addMergeTableWhenMatched(final Table obj, final SqlSignature sqlSignature,
 			final String targetTableAlias, final String sourceTableAlias, final S builder) {
 		final SqlSignature.ColumnsHolder columnsHolder = sqlSignature.getSelectedColumnsHolder();
-		final List<Column> updateColumns = obj.getColumns().stream()
-				.filter(this::isUpdateable)
+		final List<Column> updateColumns = obj.getColumns().stream().filter(this::isUpdateable)
 				.filter(column -> !columnsHolder.getKeyColumns().contains(column))
 				.filter(column -> !columnsHolder.isUniqueKey() || sqlSignature.getPrimaryKey() == null
-						|| !sqlSignature.getPrimaryKey().getKeyColumns().contains(column)).toList();
+						|| !sqlSignature.getPrimaryKey().getKeyColumns().contains(column))
+				.toList();
 		if (updateColumns.isEmpty()) {
 			return;
 		}

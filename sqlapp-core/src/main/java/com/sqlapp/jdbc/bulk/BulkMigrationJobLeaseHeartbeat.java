@@ -16,15 +16,12 @@ public final class BulkMigrationJobLeaseHeartbeat implements AutoCloseable {
 	private final AtomicReference<Throwable> failure = new AtomicReference<>();
 	private final Object renewalMonitor = new Object();
 
-	BulkMigrationJobLeaseHeartbeat(
-			final BulkMigrationJobLeaseManager.LeaseHandle handle,
-			final Duration interval) {
+	BulkMigrationJobLeaseHeartbeat(final BulkMigrationJobLeaseManager.LeaseHandle handle, final Duration interval) {
 		Objects.requireNonNull(handle, "handle");
 		Objects.requireNonNull(interval, "interval");
 		this.handle = handle;
-		executor = Executors.newSingleThreadScheduledExecutor(runnable ->
-				Thread.ofPlatform().daemon().name("sqlapp-bulk-lease-heartbeat").unstarted(
-						runnable));
+		executor = Executors.newSingleThreadScheduledExecutor(
+				runnable -> Thread.ofPlatform().daemon().name("sqlapp-bulk-lease-heartbeat").unstarted(runnable));
 		final long intervalNanos = nanos(interval);
 		executor.scheduleWithFixedDelay(() -> {
 			synchronized (renewalMonitor) {
@@ -73,9 +70,9 @@ public final class BulkMigrationJobLeaseHeartbeat implements AutoCloseable {
 
 	/**
 	 * Commit-time fence for a transaction that has already written. On a
-	 * single-writer database the transaction's write lock excludes any takeover,
-	 * so the lease row is only read through the transaction itself; renewing from
-	 * the lease connection would wait on that lock forever. Elsewhere this is
+	 * single-writer database the transaction's write lock excludes any takeover, so
+	 * the lease row is only read through the transaction itself; renewing from the
+	 * lease connection would wait on that lock forever. Elsewhere this is
 	 * {@link #renewAndCheck()}.
 	 */
 	public void fenceWithin(final java.sql.Connection transaction) throws SQLException {

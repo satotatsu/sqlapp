@@ -54,18 +54,17 @@ class DbInfoXmlReaderHandler extends AbstractObjectXmlReaderHandler<DbInfo> {
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		DbInfo dbInfo = cast(ownObject);
 		if (childObject != null) {
-			if (childObject instanceof DbInfoEntry){
+			if (childObject instanceof DbInfoEntry) {
 				DbInfoEntry dbInfoEntry = cast(childObject);
-				dbInfoEntry.getKeyValues().forEach((k,v)->{
+				dbInfoEntry.getKeyValues().forEach((k, v) -> {
 					dbInfo.put(k, v);
 				});
-			}else{
-				Entry<String,String> entry = cast(childObject);
+			} else {
+				Entry<String, String> entry = cast(childObject);
 				dbInfo.put(entry.getKey(), entry.getValue());
 			}
 		}

@@ -11,9 +11,8 @@ public class ChunkedBulkMigrationResult {
 	long completedChunks;
 	boolean alreadyComplete;
 
-	public ChunkedBulkMigrationResult(final long previouslyProcessedRows,
-			final long processedRows, final long completedChunks,
-			final boolean alreadyComplete) {
+	public ChunkedBulkMigrationResult(final long previouslyProcessedRows, final long processedRows,
+			final long completedChunks, final boolean alreadyComplete) {
 		if (previouslyProcessedRows < 0 || processedRows < 0 || completedChunks < 0) {
 			throw new IllegalArgumentException("Migration result counts must not be negative");
 		}

@@ -28,5 +28,6 @@ package com.sqlapp.data.schemas.properties;
 public interface FunctionNameProperty<T> {
 
 	String getFunctionName();
+
 	T setFunctionName(String value);
 }

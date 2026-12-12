@@ -34,29 +34,27 @@ public interface SpecificsProperty<T> {
 	/**
 	 * set Specifics
 	 * 
-	 * @param Specifics
-	 *            the Specifics to set
+	 * @param Specifics the Specifics to set
 	 */
 	T setSpecifics(DbInfo value);
 
 	/**
 	 * set Specifics
 	 * 
-	 * @param Specifics
-	 *            the Specifics to set
+	 * @param Specifics the Specifics to set
 	 */
 	@SuppressWarnings("unchecked")
-	default T setSpecifics(Map<?,?> value){
-		if (value==null){
-			return setSpecifics((DbInfo)null);
-		} else{
-			if (this.getSpecifics()==null){
+	default T setSpecifics(Map<?, ?> value) {
+		if (value == null) {
+			return setSpecifics((DbInfo) null);
+		} else {
+			if (this.getSpecifics() == null) {
 				return setSpecifics(new DbInfo());
 			}
-			value.forEach((k,v)->{
-				getSpecifics().put(k==null?null:k.toString(), v==null?null:v.toString());
+			value.forEach((k, v) -> {
+				getSpecifics().put(k == null ? null : k.toString(), v == null ? null : v.toString());
 			});
-			return (T)this;
+			return (T) this;
 		}
 	}
 

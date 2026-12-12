@@ -24,15 +24,14 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.PublicDbLink;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class PublicDbLinkReader extends
-		AbstractCatalogNamedObjectMetadataReader<PublicDbLink> {
+public abstract class PublicDbLinkReader extends AbstractCatalogNamedObjectMetadataReader<PublicDbLink> {
 
 	protected PublicDbLinkReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PUBLIC_DB_LINKS;
 	}
 

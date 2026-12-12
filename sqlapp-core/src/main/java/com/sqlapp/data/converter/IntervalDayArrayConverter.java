@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalDay;
 
 /**
  * IntervalDay配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalDayArrayConverter extends AbstractArrayConverter<IntervalDay[],IntervalDay>{
+public class IntervalDayArrayConverter extends AbstractArrayConverter<IntervalDay[], IntervalDay> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalDayArrayConverter extends AbstractArrayConverter<IntervalDa
 
 	@Override
 	protected void setArray(IntervalDay[] array, int i, IntervalDay value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

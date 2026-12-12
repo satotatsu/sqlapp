@@ -48,8 +48,7 @@ public abstract class AbstractISSchemaReader extends SchemaReader {
 	}
 
 	@Override
-	protected List<Schema> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<Schema> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Schema> result = list();
@@ -70,8 +69,7 @@ public abstract class AbstractISSchemaReader extends SchemaReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(AbstractISSchemaReader.class).getString(
-				"schemas.sql");
+		SqlNode node = getSqlNodeCache(AbstractISSchemaReader.class).getString("schemas.sql");
 		return node;
 	}
 }

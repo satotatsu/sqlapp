@@ -4,8 +4,7 @@ package com.sqlapp.jdbc.bulk;
 import java.util.Objects;
 
 /** Dry-run description of one migration lifecycle operation. */
-public record BulkMigrationJobOperation(String id,
-		BulkMigrationJobOperationPhase phase, String description,
+public record BulkMigrationJobOperation(String id, BulkMigrationJobOperationPhase phase, String description,
 		boolean transactionBreaking) {
 	public BulkMigrationJobOperation {
 		if (id == null || id.isBlank()) {

@@ -105,7 +105,8 @@ reportFile: reports/ddl-risk.json
 markdownReportFile: reports/ddl-risk.md
 databaseProduct: PostgreSQL   # only when the Schema XML does not record it
 databaseVersion: "16"
-columnRenameDetection: NONE   # NONE (default) or INFER, as used to generate the SQL
+columnRenameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
+columnRenamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
 sqlFiles: [migrations/V3__manual.sql]
 policy:
   failOnSeverity: ERROR
@@ -119,8 +120,8 @@ policy:
 | 状況 | 結果 |
 |---|---|
 | ポリシーが失敗した | レポートを書いた後、`POLICY_FAILED` の `DdlRiskCommandException` |
-| 設定が不正、DB 製品やバージョンがない | `CONFIGURATION_ERROR` |
-| Schema XML が壊れている、読めない | `INPUT_ERROR` |
+| 設定が不正、DB 製品やバージョンがない、rename の宣言が不正または矛盾している | `CONFIGURATION_ERROR` |
+| Schema XML や rename の宣言ファイルが壊れている、読めない | `INPUT_ERROR` |
 | レポートを書けない | `IO_ERROR` |
 
 実行の失敗を判定不能に変えることはありません。可能な場合は、
@@ -129,7 +130,7 @@ UTF-8 で、置き換えが一度に済む方式で書き込みます。入力�
 拒否します。
 
 JSON レポート（`artifactType: sqlapp.ddl-risk-report`、`formatVersion: 1`）には、
-入力とその SHA-256、ルールセット、DB の条件、適用されたポリシー、検査範囲、要約、
+入力とその SHA-256（`columnRenamesFile` を含む）、ルールセット、DB の条件、適用されたポリシー、検査範囲、要約、
 すべての変更、すべてのルール評価、finding、設定の診断が入ります。要約は明細から
 再計算できます。`reportFingerprint` は自分自身を除くレポート全体を対象とし、
 値が変われば変わりますが、JSON の整形だけでは変わりません。
@@ -151,10 +152,14 @@ if (!result.policyPassed()) {
 ## 補足 {#notes}
 
 - スキーマ差分は既定では列の rename を推定しないため、名前を変えた列は削除された列
-  （`DDL002`）と追加された列として診断されます。SQL を `columnRenameDetection` の
-  `INFER` で生成する場合は、`diagnoseDdlRisk`（または設定ファイル）にも同じ値を
-  設定してください。推定した rename は `RENAME_COLUMN` として報告し、rename で
-  正しいかを確認するよう注記します。
+  （`DDL002`）と追加された列として診断されます。値を残すには rename を宣言し、
+  `generateDiffSql` と `diagnoseDdlRisk` の両方で `columnRenameDetection` を
+  `EXPLICIT` にして `columnRenamesFile` を指定します。
+  [列の rename の宣言](column-renames.md)を参照してください。宣言した rename は
+  `RENAME_COLUMN`、`renameSource` が `DECLARED` として報告し、`DDL002` は出しません。
+  SQL を `INFER` で生成する場合は、ここにも同じ値を設定してください。推定した
+  rename は `renameSource` を `INFERRED` として報告し、rename で正しいかを確認するよう
+  注記します。
 - 差分は1つの DB の2つの状態を比較します。製品をまたぐ移行には
   [DB 移行アセスメント](database-migration-assessment.md)を使ってください。
 - 設計と今後の段階は [DDL リスク診断の設計](../development/ddl-risk-diagnostics-design.md)

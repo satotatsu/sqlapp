@@ -25,7 +25,7 @@ import java.math.BigInteger;
  * @author satoh
  *
  */
-public class BigIntegerArrayConverter extends AbstractArrayConverter<BigInteger[],BigInteger>{
+public class BigIntegerArrayConverter extends AbstractArrayConverter<BigInteger[], BigInteger> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ public class BigIntegerArrayConverter extends AbstractArrayConverter<BigInteger[
 
 	@Override
 	protected void setArray(BigInteger[] array, int i, BigInteger value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

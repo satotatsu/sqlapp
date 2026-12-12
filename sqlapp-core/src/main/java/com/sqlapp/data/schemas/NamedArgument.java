@@ -35,9 +35,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class NamedArgument extends AbstractColumn<NamedArgument> implements
-		HasParent<NamedArgumentCollection<?>>, ReadonlyProperty<NamedArgument>
-	, DirectionProperty<NamedArgument>{
+public class NamedArgument extends AbstractColumn<NamedArgument> implements HasParent<NamedArgumentCollection<?>>,
+		ReadonlyProperty<NamedArgument>, DirectionProperty<NamedArgument> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -3927630688300024633L;
@@ -49,10 +48,10 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	public NamedArgument(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<NamedArgument> newInstance(){
-		return ()->new NamedArgument();
+	protected Supplier<NamedArgument> newInstance() {
+		return () -> new NamedArgument();
 	}
 
 	private Routine<?> routine;
@@ -64,8 +63,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	private Boolean readonly = null;
 
 	/**
-	 * @param routine
-	 *            the routine to set
+	 * @param routine the routine to set
 	 */
 	protected void setRoutine(Routine<?> routine) {
 		this.routine = routine;
@@ -84,7 +82,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	 * 
 	 */
 	public String getRoutineName() {
-		if (this.getRoutine()==null){
+		if (this.getRoutine() == null) {
 			return null;
 		}
 		return getRoutine().getName();
@@ -98,8 +96,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	}
 
 	/**
-	 * @param direction
-	 *            the direction to set
+	 * @param direction the direction to set
 	 */
 	public NamedArgument setDirection(ParameterDirection direction) {
 		this.direction = direction;
@@ -137,15 +134,13 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.DIRECTION.getLabel(), this.getDirection());
 		stax.writeAttribute(SchemaProperties.READONLY.getLabel(), this.getReadonly());
 	}
 
-	private static final String SIMPLE_NAME = SchemaUtils
-			.getSingularName(SchemaObjectProperties.ARGUMENTS.getLabel());
+	private static final String SIMPLE_NAME = SchemaUtils.getSingularName(SchemaObjectProperties.ARGUMENTS.getLabel());
 
 	/*
 	 * (non-Javadoc)
@@ -170,8 +165,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractSchemaObject#setName(java.lang.String)
+	 * @see com.sqlapp.data.schemas.AbstractSchemaObject#setName(java.lang.String)
 	 */
 	@Override
 	public NamedArgument setName(String name) {
@@ -192,8 +186,7 @@ public class NamedArgument extends AbstractColumn<NamedArgument> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.ReadOnlyProperty#setReadOnly(java.lang.Boolean)
+	 * @see com.sqlapp.data.schemas.ReadOnlyProperty#setReadOnly(java.lang.Boolean)
 	 */
 	@Override
 	public NamedArgument setReadonly(Boolean readOnly) {

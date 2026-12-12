@@ -26,18 +26,18 @@ import com.sqlapp.data.schemas.SchemaUtils;
 import com.sqlapp.util.SimpleBeanUtils;
 
 public interface CharacterSemanticsProperty<T> {
-	
-	default CharacterSemantics getCharacterSemantics(){
-		if (this instanceof DataTypeProperty){
-			DataTypeProperty<?> prop=(DataTypeProperty<?>)this;
-			if (prop.getDataType()!=null&&!prop.getDataType().isCharacter()){
+
+	default CharacterSemantics getCharacterSemantics() {
+		if (this instanceof DataTypeProperty) {
+			DataTypeProperty<?> prop = (DataTypeProperty<?>) this;
+			if (prop.getDataType() != null && !prop.getDataType().isCharacter()) {
 				return null;
 			}
 		}
-		CharacterSemantics value= SimpleBeanUtils.getField(this, SchemaProperties.CHARACTER_SEMANTICS.getLabel());
-		if (value==null){
-			if (this instanceof DbCommonObject){
-				DbCommonObject<?> dbObj=(DbCommonObject<?>)this;
+		CharacterSemantics value = SimpleBeanUtils.getField(this, SchemaProperties.CHARACTER_SEMANTICS.getLabel());
+		if (value == null) {
+			if (this instanceof DbCommonObject) {
+				DbCommonObject<?> dbObj = (DbCommonObject<?>) this;
 				return SchemaUtils.getParentCharacterSemantics(dbObj);
 			}
 		}
@@ -46,7 +46,7 @@ public interface CharacterSemanticsProperty<T> {
 
 	T setCharacterSemantics(CharacterSemantics value);
 
-	default T setCharacterSemantics(String value){
+	default T setCharacterSemantics(String value) {
 		return setCharacterSemantics(CharacterSemantics.parse(value));
 	}
 }

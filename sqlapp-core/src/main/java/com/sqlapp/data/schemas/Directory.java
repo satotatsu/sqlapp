@@ -33,8 +33,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Directory extends AbstractNamedObject<Directory> implements
-		HasParent<DirectoryCollection>, DirectoryPathProperty<Directory> {
+public final class Directory extends AbstractNamedObject<Directory>
+		implements HasParent<DirectoryCollection>, DirectoryPathProperty<Directory> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 2944673540434794114L;
 	/** ディレクトリパス */
@@ -46,10 +46,10 @@ public final class Directory extends AbstractNamedObject<Directory> implements
 	public Directory(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Directory> newInstance(){
-		return ()->new Directory();
+	protected Supplier<Directory> newInstance() {
+		return () -> new Directory();
 	}
 
 	/*
@@ -78,8 +78,7 @@ public final class Directory extends AbstractNamedObject<Directory> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.DIRECTORY_PATH.getLabel(), this.getDirectoryPath());
 	}
@@ -93,8 +92,7 @@ public final class Directory extends AbstractNamedObject<Directory> implements
 	}
 
 	/**
-	 * @param directoryPath
-	 *            the directoryPath to set
+	 * @param directoryPath the directoryPath to set
 	 */
 	@Override
 	public Directory setDirectoryPath(String directoryPath) {

@@ -19,15 +19,14 @@ class MigrationAssessmentDiagnosticsTest {
 	@Test
 	void severitiesAreMappedAndTheAssessmentIsUnchanged() {
 		final MigrationAssessment assessment = new MigrationAssessment(List.of(
-				new Finding("R1", Severity.BLOCKER, Evidence.DATABASE, new ObjectId("c", "s", "TABLE", "t"), "r",
-						"a", null),
+				new Finding("R1", Severity.BLOCKER, Evidence.DATABASE, new ObjectId("c", "s", "TABLE", "t"), "r", "a",
+						null),
 				new Finding("R2", Severity.WARNING, Evidence.SCHEMA, null, "r", "a", "https://example.invalid"),
 				new Finding("R3", Severity.REVIEW, Evidence.MANUAL_CHECK, null, "r", "a", null)), List.of());
 		final List<DiagnosticFinding> findings = MigrationAssessmentDiagnostics.toFindings(assessment);
 		assertEquals(List.of(DiagnosticSeverity.ERROR, DiagnosticSeverity.WARNING, DiagnosticSeverity.INFO),
 				findings.stream().map(DiagnosticFinding::effectiveSeverity).toList());
-		assertEquals("BLOCKER",
-				findings.getFirst().provenance().get(MigrationAssessmentDiagnostics.ORIGINAL_SEVERITY));
+		assertEquals("BLOCKER", findings.getFirst().provenance().get(MigrationAssessmentDiagnostics.ORIGINAL_SEVERITY));
 		assertEquals("DATABASE",
 				findings.getFirst().provenance().get(MigrationAssessmentDiagnostics.ORIGINAL_EVIDENCE));
 		assertEquals("t", findings.getFirst().target().name());

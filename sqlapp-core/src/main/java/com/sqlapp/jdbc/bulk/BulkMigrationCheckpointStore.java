@@ -7,6 +7,8 @@ import java.util.Optional;
 /** Persistence extension point for resumable migration progress. */
 public interface BulkMigrationCheckpointStore {
 	Optional<BulkMigrationCheckpoint> load(String migrationId) throws SQLException;
+
 	void save(BulkMigrationCheckpoint checkpoint) throws SQLException;
+
 	void delete(String migrationId) throws SQLException;
 }

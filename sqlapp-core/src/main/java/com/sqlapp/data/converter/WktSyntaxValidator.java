@@ -36,8 +36,8 @@ import java.util.Set;
 final class WktSyntaxValidator {
 
 	private static final Set<String> KEYWORDS = Set.of("POINT", "LINESTRING", "POLYGON", "MULTIPOINT",
-			"MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION", "CIRCULARSTRING", "COMPOUNDCURVE",
-			"CURVEPOLYGON", "MULTICURVE", "MULTISURFACE", "POLYHEDRALSURFACE", "TIN", "TRIANGLE", "LINEARRING");
+			"MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION", "CIRCULARSTRING", "COMPOUNDCURVE", "CURVEPOLYGON",
+			"MULTICURVE", "MULTISURFACE", "POLYHEDRALSURFACE", "TIN", "TRIANGLE", "LINEARRING");
 
 	private final String text;
 	private int pos;
@@ -49,8 +49,7 @@ final class WktSyntaxValidator {
 	/**
 	 * WKT / EWKT の構文を検証します。
 	 *
-	 * @throws IllegalArgumentException
-	 *             構文が不正な場合
+	 * @throws IllegalArgumentException 構文が不正な場合
 	 */
 	static void validate(final String text) {
 		final WktSyntaxValidator validator = new WktSyntaxValidator(text);
@@ -273,7 +272,6 @@ final class WktSyntaxValidator {
 	}
 
 	private IllegalArgumentException error(final String message) {
-		return new IllegalArgumentException(
-				"Invalid WKT: \"" + text + "\" (" + message + " at position " + pos + ")");
+		return new IllegalArgumentException("Invalid WKT: \"" + text + "\" (" + message + " at position " + pos + ")");
 	}
 }

@@ -23,8 +23,8 @@ public class ToRuntimeExceptionHandler implements ExceptionHandler {
 
 	@Override
 	public <T> T handle(Throwable e) {
-		if (e instanceof RuntimeException){
-			throw (RuntimeException)e;
+		if (e instanceof RuntimeException) {
+			throw (RuntimeException) e;
 		}
 		throw new RuntimeException(e);
 	}

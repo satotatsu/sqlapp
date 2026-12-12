@@ -51,8 +51,7 @@ public class DataSourceSqlExecutor implements SqlExecutor {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.db.dialect.operation.OperationExecuter#execute(java.util
+	 * @see com.sqlapp.data.db.dialect.operation.OperationExecuter#execute(java.util
 	 * .Collection)
 	 */
 	@Override
@@ -104,8 +103,7 @@ public class DataSourceSqlExecutor implements SqlExecutor {
 	}
 
 	/**
-	 * @param dataSource
-	 *            the dataSource to set
+	 * @param dataSource the dataSource to set
 	 */
 	public void setDataSource(DataSource dataSource) {
 		this.dataSource = dataSource;

@@ -56,8 +56,7 @@ class DdlRiskAnalyzerTest {
 	}
 
 	static RuleEvaluation only(final DdlRiskResult result, final String ruleId) {
-		final List<RuleEvaluation> list = result.evaluations().stream().filter(e -> e.ruleId().equals(ruleId))
-				.toList();
+		final List<RuleEvaluation> list = result.evaluations().stream().filter(e -> e.ruleId().equals(ruleId)).toList();
 		assertEquals(1, list.size(), () -> "evaluations of " + ruleId + ": " + result.evaluations());
 		return list.getFirst();
 	}
@@ -170,10 +169,11 @@ class DdlRiskAnalyzerTest {
 		assertEquals(RuleOutcome.RISK_DETECTED,
 				only(analyze(t -> t.getColumns().get("name").setLength(50)), "DDL003").outcome());
 		assertEquals(RuleOutcome.INDETERMINATE,
-				only(analyze(t -> t.getColumns().get("name").setCharacterSemantics(CharacterSemantics.Byte)),
+				only(analyze(t -> t.getColumns().get("name").setCharacterSemantics(CharacterSemantics.Byte)), "DDL003")
+						.outcome());
+		assertEquals(RuleOutcome.NO_RISK_DETECTED,
+				only(analyze(t -> t.getColumns().get("name").setDataType(DataType.CLOB).setLength((Number) null)),
 						"DDL003").outcome());
-		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(analyze(t -> t.getColumns().get("name")
-				.setDataType(DataType.CLOB).setLength((Number) null)), "DDL003").outcome());
 	}
 
 	@Test
@@ -187,8 +187,8 @@ class DdlRiskAnalyzerTest {
 
 	@Test
 	void riskAndIndeterminateCanCoexistOnOneChange() {
-		final DdlRiskResult result = analyze(t -> t.getColumns().get("name").setNotNull(true)
-				.setCharacterSemantics(CharacterSemantics.Byte));
+		final DdlRiskResult result = analyze(
+				t -> t.getColumns().get("name").setNotNull(true).setCharacterSemantics(CharacterSemantics.Byte));
 		assertEquals(RuleOutcome.INDETERMINATE, only(result, "DDL003").outcome());
 		assertEquals(RuleOutcome.RISK_DETECTED, only(result, "DDL004").outcome());
 		assertEquals(1, result.summary().outcomes().get(RuleOutcome.INDETERMINATE));
@@ -216,8 +216,8 @@ class DdlRiskAnalyzerTest {
 				addNotNull(c -> c.setDataType(DataType.TIMESTAMP).setDefaultValue("CURRENT_TIMESTAMP")));
 		assertEquals(RuleOutcome.INDETERMINATE, addNotNull(c -> c.setDataType(DataType.INT).setIdentity(true)));
 		assertEquals(RuleOutcome.INDETERMINATE, addNotNull(c -> c.setDataType(DataType.INT).setDefaultValue("'0'")));
-		assertEquals(RuleOutcome.NO_RISK_DETECTED,
-				addNotNull(c -> c.setDataType(DataType.VARCHAR).setLength(10).setDefaultValue("'abc'::character varying")));
+		assertEquals(RuleOutcome.NO_RISK_DETECTED, addNotNull(
+				c -> c.setDataType(DataType.VARCHAR).setLength(10).setDefaultValue("'abc'::character varying")));
 		assertEquals(RuleOutcome.RISK_DETECTED,
 				addNotNull(c -> c.setDataType(DataType.VARCHAR).setLength(2).setDefaultValue("'abc'")));
 		assertEquals(RuleOutcome.INDETERMINATE,
@@ -259,8 +259,8 @@ class DdlRiskAnalyzerTest {
 		assertEquals("INDEX", index.findings().getFirst().target().type());
 		final DdlRiskResult nonUnique = analyze(t -> t.getIndexes().add("ix_name", t.getColumns().get("name")));
 		assertTrue(nonUnique.findings().isEmpty());
-		final DdlRiskResult primaryKey = analyze(t -> t.getConstraints().addPrimaryKeyConstraint("pk_customer",
-				t.getColumns().get("id")));
+		final DdlRiskResult primaryKey = analyze(
+				t -> t.getConstraints().addPrimaryKeyConstraint("pk_customer", t.getColumns().get("id")));
 		assertEquals("PRIMARY_KEY", primaryKey.findings().getFirst().target().type());
 	}
 
@@ -284,8 +284,8 @@ class DdlRiskAnalyzerTest {
 		final DiagnosticPolicy policy = new DiagnosticPolicy(SeverityThreshold.ERROR, false,
 				Map.of("DDL003", DiagnosticSeverity.ERROR),
 				List.of(new DiagnosticSuppression("drop-amount", "DDL002", column, "Retention period ended"),
-						new DiagnosticSuppression("stale", "DDL001", new DiagnosticTarget("app", "public", "TABLE",
-								null, "old"), "Renamed long ago")));
+						new DiagnosticSuppression("stale", "DDL001",
+								new DiagnosticTarget("app", "public", "TABLE", null, "old"), "Renamed long ago")));
 		final DdlRiskResult result = DdlRiskAnalyzer.analyze(catalog(t -> {
 		}), catalog(t -> {
 			t.getColumns().remove("amount");
@@ -327,9 +327,9 @@ class DdlRiskAnalyzerTest {
 	void suppressedFindingsDoNotFail() {
 		final DiagnosticTarget table = new DiagnosticTarget("app", "public", "TABLE", null, "customer");
 		final DdlRiskResult result = DdlRiskAnalyzer.analyze(catalog(t -> {
-		}), catalog(t -> t.getParent().remove(t)), DdlRiskOptions.defaults().withPolicy(new DiagnosticPolicy(
-				SeverityThreshold.INFO, false, Map.of(), List.of(new DiagnosticSuppression("ok", "DDL001", table,
-						"Replaced by the orders table")))));
+		}), catalog(t -> t.getParent().remove(t)),
+				DdlRiskOptions.defaults().withPolicy(new DiagnosticPolicy(SeverityThreshold.INFO, false, Map.of(),
+						List.of(new DiagnosticSuppression("ok", "DDL001", table, "Replaced by the orders table")))));
 		assertTrue(result.policyPassed(), result.policyResult()::toString);
 	}
 
@@ -365,8 +365,8 @@ class DdlRiskAnalyzerTest {
 				DdlRiskOptions.defaults().withDatabase("postgresql", "16.4"));
 		assertEquals("postgresql", explicit.database().product());
 		assertEquals("OPTIONS", explicit.database().source());
-		assertThrows(DiagnosticConfigurationException.class, () -> DdlRiskAnalyzer.analyze(missing, recorded,
-				DdlRiskOptions.defaults().withDatabase("MySQL", "8")));
+		assertThrows(DiagnosticConfigurationException.class,
+				() -> DdlRiskAnalyzer.analyze(missing, recorded, DdlRiskOptions.defaults().withDatabase("MySQL", "8")));
 		assertThrows(DiagnosticConfigurationException.class, () -> DdlRiskAnalyzer.analyze(missing, recorded,
 				DdlRiskOptions.defaults().withDatabase("PostgreSQL", "15")));
 		final Catalog other = catalog(t -> {
@@ -384,8 +384,8 @@ class DdlRiskAnalyzerTest {
 		final Catalog after = catalog(t -> t.getColumns().remove("amount"));
 		final Catalog beforeCopy = before.clone();
 		final Catalog afterCopy = after.clone();
-		final DdlRiskResult result = DdlRiskAnalyzer.analyze(before, after, DdlRiskOptions.defaults()
-				.withSqlFiles(List.of("V3__manual.sql")));
+		final DdlRiskResult result = DdlRiskAnalyzer.analyze(before, after,
+				DdlRiskOptions.defaults().withSqlFiles(List.of("V3__manual.sql")));
 		assertTrue(before.diff(beforeCopy).getChangedProperties().isEmpty());
 		assertTrue(after.diff(afterCopy).getChangedProperties().isEmpty());
 		assertEquals(result.summary(), DdlRiskSummary.of(result.changes(), result.evaluations(), result.findings(),
@@ -401,14 +401,71 @@ class DdlRiskAnalyzerTest {
 		assertEquals(List.of(SchemaChangeKind.DROP_COLUMN, SchemaChangeKind.ADD_COLUMN),
 				byDefault.changes().stream().map(SchemaChange::kind).toList());
 		assertEquals("DDL002", byDefault.findings().getFirst().ruleId());
-		assertEquals(com.sqlapp.data.schemas.ColumnRenameDetection.NONE,
-				byDefault.coverage().columnRenameDetection());
+		assertEquals(com.sqlapp.data.schemas.ColumnRenameDetection.NONE, byDefault.coverage().columnRenameDetection());
 		final DdlRiskResult inferred = DdlRiskAnalyzer.analyze(catalog(t -> {
-		}), catalog(rename), DdlRiskOptions.defaults().withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-				.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+		}), catalog(rename),
+				DdlRiskOptions.defaults().withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+						.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
 		assertEquals(SchemaChangeKind.RENAME_COLUMN, inferred.changes().getFirst().kind());
 		assertEquals("name", inferred.changes().getFirst().previousTarget().name());
 		assertTrue(inferred.findings().isEmpty());
+	}
+
+	private static DdlRiskResult declared(final Consumer<Table> after,
+			final com.sqlapp.data.schemas.ColumnRenameDeclaration... declarations) {
+		return DdlRiskAnalyzer.analyze(catalog(t -> {
+		}), catalog(after),
+				DdlRiskOptions.defaults()
+						.withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+								.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT)
+								.setColumnRenameDeclarations(
+										com.sqlapp.data.schemas.ColumnRenameDeclarations.of(List.of(declarations)))));
+	}
+
+	private static com.sqlapp.data.schemas.ColumnRenameDeclaration rename(final String from, final String to) {
+		return new com.sqlapp.data.schemas.ColumnRenameDeclaration("app", "public", "customer", from, to,
+				"Matches the new screen");
+	}
+
+	@Test
+	void declaredRenamesAreRenamesWithoutDdl002AndKeepTheTypeRules() {
+		final DdlRiskResult result = declared(t -> t.getColumns().get("name").setName("full_name").setLength(50),
+				rename("name", "full_name"));
+		final SchemaChange change = result.changes().getFirst();
+		assertEquals(SchemaChangeKind.RENAME_COLUMN, change.kind());
+		assertEquals(RenameSource.DECLARED, change.renameSource());
+		assertTrue(change.note().contains("Declared rename") && change.note().contains("Matches the new screen"),
+				change.note());
+		assertTrue(result.findings().stream().noneMatch(f -> f.ruleId().equals("DDL002")));
+		assertEquals(RuleOutcome.RISK_DETECTED, only(result, "DDL003").outcome());
+		assertEquals(com.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT, result.coverage().columnRenameDetection());
+		final DdlRiskResult inferred = DdlRiskAnalyzer.analyze(catalog(t -> {
+		}), catalog(t -> t.getColumns().get("name").setName("full_name")),
+				DdlRiskOptions.defaults().withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+						.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+		assertEquals(RenameSource.INFERRED, inferred.changes().getFirst().renameSource());
+	}
+
+	@Test
+	void staleDeclarationsAreConfigurationWarningsAndContradictionsAreErrors() {
+		final DdlRiskResult result = declared(t -> {
+		}, rename("missing", "other"));
+		assertEquals(List.of(DdlRiskAnalyzer.RENAME_UNUSED),
+				result.configurationDiagnostics().stream().map(ConfigurationDiagnostic::code).toList());
+		assertEquals(DiagnosticSeverity.WARNING, result.configurationDiagnostics().getFirst().severity());
+		assertTrue(result.policyPassed());
+		final DdlRiskResult strict = DdlRiskAnalyzer.analyze(catalog(t -> {
+		}), catalog(t -> {
+		}), DdlRiskOptions.defaults()
+				.withPolicy(new DiagnosticPolicy(SeverityThreshold.WARNING, false, Map.of(), List.of()))
+				.withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+						.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT)
+						.setColumnRenameDeclarations(com.sqlapp.data.schemas.ColumnRenameDeclarations
+								.of(List.of(rename("missing", "other"))))));
+		assertFalse(strict.policyPassed());
+		assertThrows(DiagnosticConfigurationException.class,
+				() -> declared(t -> t.getColumns().add(new Column("full_name").setDataType(DataType.INT)),
+						rename("name", "full_name")));
 	}
 
 	@Test

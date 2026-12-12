@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface IndexTableSpaceProperty<T extends DbCommonObject<?>> extends IndexTableSpaceNameProperty<T>{
+public interface IndexTableSpaceProperty<T extends DbCommonObject<?>> extends IndexTableSpaceNameProperty<T> {
 
-	default TableSpace getIndexTableSpace(){
-		TableSpace obj= SimpleBeanUtils.getField(this, SchemaProperties.INDEX_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
+	default TableSpace getIndexTableSpace() {
+		TableSpace obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.INDEX_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setIndexTableSpace(obj);
 		}
@@ -44,31 +45,32 @@ public interface IndexTableSpaceProperty<T extends DbCommonObject<?>> extends In
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setIndexTableSpace(TableSpace value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>)this);
+	default T setIndexTableSpace(TableSpace value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.INDEX_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.INDEX_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getIndexTableSpaceName(){
-		return getIndexTableSpace()==null?null:getIndexTableSpace().getName();
+	default String getIndexTableSpaceName() {
+		return getIndexTableSpace() == null ? null : getIndexTableSpace().getName();
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setIndexTableSpaceName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setIndexTableSpace(null);
-		} else{
-			if (this.getIndexTableSpace()==null||!CommonUtils.eq(this.getIndexTableSpaceName(), name)){
-				TableSpace tableSpace=new TableSpace(name);
+		} else {
+			if (this.getIndexTableSpace() == null || !CommonUtils.eq(this.getIndexTableSpaceName(), name)) {
+				TableSpace tableSpace = new TableSpace(name);
 				this.setIndexTableSpace(tableSpace);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

@@ -53,17 +53,10 @@ import com.sqlapp.util.xml.UpperSetHandler;
  * @author satoh
  * 
  */
-public final class Trigger extends Routine<Trigger> implements
-		HasParent<TriggerCollection>, EnableProperty<Trigger>
-	, TableProperty<Trigger>
-	, EventManipulationProperty<Trigger>
-	, ActionReferenceOldRowProperty<Trigger>
-	, ActionReferenceNewRowProperty<Trigger>
-	, ActionConditionProperty<Trigger>
-	, ActionOrientationProperty<Trigger>
-	, ActionTimingProperty<Trigger>
-	, WhenProperty<Trigger>
-{
+public final class Trigger extends Routine<Trigger> implements HasParent<TriggerCollection>, EnableProperty<Trigger>,
+		TableProperty<Trigger>, EventManipulationProperty<Trigger>, ActionReferenceOldRowProperty<Trigger>,
+		ActionReferenceNewRowProperty<Trigger>, ActionConditionProperty<Trigger>, ActionOrientationProperty<Trigger>,
+		ActionTimingProperty<Trigger>, WhenProperty<Trigger> {
 	/**
 	 * serialVersionUID
 	 */
@@ -81,7 +74,7 @@ public final class Trigger extends Routine<Trigger> implements
 	 */
 	private String actionReferenceNewRow = null;
 	/** トリガーが有効かを表す */
-	private boolean enable = (Boolean)SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
 	/** テーブル名 */
 	private final Table table = null;
 	/**
@@ -117,10 +110,10 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	@Override
-	protected Supplier<Trigger> newInstance(){
-		return ()->new Trigger();
+	protected Supplier<Trigger> newInstance() {
+		return () -> new Trigger();
 	}
-	
+
 	@Override
 	protected void toStringDetail(final ToStringBuilder builder) {
 		builder.add(SchemaProperties.EVENT_MANIPULATION, this.getEventManipulation());
@@ -156,22 +149,19 @@ public final class Trigger extends Routine<Trigger> implements
 		if (!equals(SchemaProperties.ACTION_CONDITION, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.ACTION_ORIENTATION, val,
-				equalsHandler, EqualsUtils.getEqualsIgnoreCaseSupplier(this.getActionOrientation(), val.getActionOrientation()))) {
+		if (!equals(SchemaProperties.ACTION_ORIENTATION, val, equalsHandler,
+				EqualsUtils.getEqualsIgnoreCaseSupplier(this.getActionOrientation(), val.getActionOrientation()))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.ACTION_TIMING, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.ACTION_REFERENCE_OLD_ROW, val, equalsHandler
-				, EqualsUtils.getEqualsIgnoreCaseSupplier(this.getActionReferenceOldRow(), val.getActionReferenceOldRow()))) {
+		if (!equals(SchemaProperties.ACTION_REFERENCE_OLD_ROW, val, equalsHandler, EqualsUtils
+				.getEqualsIgnoreCaseSupplier(this.getActionReferenceOldRow(), val.getActionReferenceOldRow()))) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.ACTION_REFERENCE_NEW_ROW, val, equalsHandler
-				, EqualsUtils.getEqualsIgnoreCaseSupplier(this.getActionReferenceNewRow(), val.getActionReferenceNewRow()))) {
+		if (!equals(SchemaProperties.ACTION_REFERENCE_NEW_ROW, val, equalsHandler, EqualsUtils
+				.getEqualsIgnoreCaseSupplier(this.getActionReferenceNewRow(), val.getActionReferenceNewRow()))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
@@ -183,7 +173,7 @@ public final class Trigger extends Routine<Trigger> implements
 		if (!equals(SchemaProperties.TABLE_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.WHEN, val,	equalsHandler)) {
+		if (!equals(SchemaProperties.WHEN, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -192,17 +182,14 @@ public final class Trigger extends Routine<Trigger> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.Routine#writeXmlOptionalAttributes(com.sqlapp
+	 * @see com.sqlapp.data.schemas.Routine#writeXmlOptionalAttributes(com.sqlapp
 	 * .util.StaxWriter)
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		if (this.getEventManipulation().size() == 0) {
 		} else if (this.getEventManipulation().size() == 1) {
-			stax.writeAttribute(SchemaProperties.EVENT_MANIPULATION.getLabel(),
-					first(this.getEventManipulation()));
+			stax.writeAttribute(SchemaProperties.EVENT_MANIPULATION.getLabel(), first(this.getEventManipulation()));
 		} else {
 			final SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
 			builder.add(this.getEventManipulation());
@@ -211,11 +198,9 @@ public final class Trigger extends Routine<Trigger> implements
 		stax.writeAttribute(SchemaProperties.ACTION_CONDITION.getLabel(), this.getActionCondition());
 		stax.writeAttribute(SchemaProperties.ACTION_TIMING.getLabel(), this.getActionTiming());
 		stax.writeAttribute(SchemaProperties.ACTION_ORIENTATION.getLabel(), this.getActionOrientation());
-		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_OLD_ROW.getLabel(),
-				this.getActionReferenceOldRow());
-		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_NEW_ROW.getLabel(),
-				this.getActionReferenceNewRow());
-		if (!this.isEnable()){
+		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_OLD_ROW.getLabel(), this.getActionReferenceOldRow());
+		stax.writeAttribute(SchemaProperties.ACTION_REFERENCE_NEW_ROW.getLabel(), this.getActionReferenceNewRow());
+		if (!this.isEnable()) {
 			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
 		}
 		stax.writeAttribute(SchemaProperties.TABLE_SCHEMA_NAME.getLabel(), this.getTableSchemaName());
@@ -227,13 +212,11 @@ public final class Trigger extends Routine<Trigger> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.Routine#writeXmlOptionalValues(com.sqlapp.util
+	 * @see com.sqlapp.data.schemas.Routine#writeXmlOptionalValues(com.sqlapp.util
 	 * .StaxWriter)
 	 */
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 
@@ -333,7 +316,7 @@ public final class Trigger extends Routine<Trigger> implements
 	@Override
 	public Trigger addStatement(final String... lines) {
 		for (final String line : lines) {
-			if(this.getStatement()==null) {
+			if (this.getStatement() == null) {
 				this.setStatement(CommonUtils.list());
 			}
 			addStatement(line);
@@ -363,8 +346,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	/**
-	 * @param actionOrientation
-	 *            the actionOrientation to set
+	 * @param actionOrientation the actionOrientation to set
 	 */
 	@Override
 	public Trigger setActionOrientation(final String actionOrientation) {
@@ -381,8 +363,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	/**
-	 * @param actionReferenceOldRow
-	 *            the actionReferenceOldRow to set
+	 * @param actionReferenceOldRow the actionReferenceOldRow to set
 	 */
 	@Override
 	public Trigger setActionReferenceOldRow(final String actionReferenceOldRow) {
@@ -399,8 +380,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	/**
-	 * @param actionReferenceNewRow
-	 *            the actionReferenceNewRow to set
+	 * @param actionReferenceNewRow the actionReferenceNewRow to set
 	 */
 	@Override
 	public Trigger setActionReferenceNewRow(final String actionReferenceNewRow) {
@@ -434,8 +414,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	/**
-	 * @param enable
-	 *            the enable to set
+	 * @param enable the enable to set
 	 */
 	@Override
 	public Trigger setEnable(final boolean enable) {
@@ -452,8 +431,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	/**
-	 * @param actionCondition
-	 *            the actionCondition to set
+	 * @param actionCondition the actionCondition to set
 	 */
 	@Override
 	public Trigger setActionCondition(final String actionCondition) {
@@ -479,7 +457,7 @@ public final class Trigger extends Routine<Trigger> implements
 	}
 
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
 		this.setTable(table);
 	}

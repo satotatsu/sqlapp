@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class DirectoryCollection extends
-		AbstractNamedObjectCollection<Directory> implements HasParent<Catalog>
-, NewElement<Directory, DirectoryCollection>{
+public final class DirectoryCollection extends AbstractNamedObjectCollection<Directory>
+		implements HasParent<Catalog>, NewElement<Directory, DirectoryCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -48,13 +47,13 @@ public final class DirectoryCollection extends
 	}
 
 	@Override
-	protected Supplier<DirectoryCollection> newInstance(){
-		return ()->new DirectoryCollection();
+	protected Supplier<DirectoryCollection> newInstance() {
+		return () -> new DirectoryCollection();
 	}
 
 	@Override
-	public DirectoryCollection clone(){
-		return (DirectoryCollection)super.clone();
+	public DirectoryCollection clone() {
+		return (DirectoryCollection) super.clone();
 	}
 
 	/*
@@ -90,6 +89,6 @@ public final class DirectoryCollection extends
 
 	@Override
 	protected Supplier<Directory> getElementSupplier() {
-		return ()->new Directory();
+		return () -> new Directory();
 	}
 }

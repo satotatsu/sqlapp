@@ -72,8 +72,8 @@ public class DialectResolver extends AbstractDialectResolver {
 	/**
 	 * Returns the resolver for the current thread's context class loader.
 	 * 
-	 * @return the resolver whose dialects are discovered through the context
-	 *         class loader
+	 * @return the resolver whose dialects are discovered through the context class
+	 *         loader
 	 */
 	public static DialectResolver getInstance() {
 		return getInstance(Thread.currentThread().getContextClassLoader());
@@ -81,11 +81,11 @@ public class DialectResolver extends AbstractDialectResolver {
 
 	/**
 	 * Returns the resolver whose dialects are discovered through the specified
-	 * class loader. The resolver is cached until {@link #release(ClassLoader)}
-	 * is called for the class loader.
+	 * class loader. The resolver is cached until {@link #release(ClassLoader)} is
+	 * called for the class loader.
 	 * 
-	 * @param classLoader class loader used to discover dialects. {@code null}
-	 *                    means the class loader of this class.
+	 * @param classLoader class loader used to discover dialects. {@code null} means
+	 *                    the class loader of this class.
 	 * @return the resolver
 	 */
 	public static DialectResolver getInstance(final ClassLoader classLoader) {
@@ -110,10 +110,9 @@ public class DialectResolver extends AbstractDialectResolver {
 	}
 
 	/**
-	 * Discards the resolver cached for the specified class loader. Call this
-	 * before closing a class loader that was used to resolve dialects, so that
-	 * its classes are no longer referenced and a later call discovers dialects
-	 * again.
+	 * Discards the resolver cached for the specified class loader. Call this before
+	 * closing a class loader that was used to resolve dialects, so that its classes
+	 * are no longer referenced and a later call discovers dialects again.
 	 * 
 	 * @param classLoader the class loader
 	 */

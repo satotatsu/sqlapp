@@ -31,8 +31,8 @@ import com.sqlapp.data.schemas.Table;
  * current and the coming periods. Expired partitions are only reported.
  * <p>
  * For each table, in its own transaction: set the timeouts, take the run lock
- * without waiting, read the table again and plan again, check that the table
- * is the same, check an approved plan, the preconditions and the permissions,
+ * without waiting, read the table again and plan again, check that the table is
+ * the same, check an approved plan, the preconditions and the permissions,
  * record the start, run the DDL in order and commit. A table that fails is
  * rolled back and the next tables go on; the run is then not successful. The
  * DDL is never run again automatically.
@@ -41,8 +41,8 @@ import com.sqlapp.data.schemas.Table;
  * When the commit result is not known, a new connection takes the run lock,
  * waiting a limited time, and reads the table: the result is
  * {@link Status#VERIFIED_APPLIED}, {@link Status#VERIFIED_NOT_APPLIED},
- * {@link Status#NEEDS_REVIEW}, or stays {@link Status#COMMIT_UNCERTAIN} when the
- * database cannot be shown to be the same or cannot be read.
+ * {@link Status#NEEDS_REVIEW}, or stays {@link Status#COMMIT_UNCERTAIN} when
+ * the database cannot be shown to be the same or cannot be read.
  * </p>
  * <p>
  * The connection must be in auto commit: the apply runs its own transactions
@@ -135,9 +135,9 @@ public class PartitionApplier {
 						: FailureKind.OTHER;
 				String sqlState = sqlException != null ? sqlException.getSQLState() : null;
 				for (PartitionPolicy policy : policies) {
-					results.add(new PartitionParentApplyResult(policy.id(), policy.schemaName(), policy.tableName(), null,
-							Status.FAILED, kind, sqlState, "The tables could not be read: " + e.getMessage(), List.of(),
-							null, false));
+					results.add(new PartitionParentApplyResult(policy.id(), policy.schemaName(), policy.tableName(),
+							null, Status.FAILED, kind, sqlState, "The tables could not be read: " + e.getMessage(),
+							List.of(), null, false));
 				}
 				return finish(recorder, run, results, context);
 			}
@@ -322,14 +322,17 @@ public class PartitionApplier {
 		return planned.status() == PartitionPolicyResult.Status.CHANGES && !planned.plan().creates().isEmpty();
 	}
 
-	/** The plan has nothing to create and no problem; it may have partitions to detach. */
+	/**
+	 * The plan has nothing to create and no problem; it may have partitions to
+	 * detach.
+	 */
 	private static boolean isUnchanged(PartitionPolicyResult planned) {
 		return planned.status() == PartitionPolicyResult.Status.NO_CHANGE
 				|| planned.status() == PartitionPolicyResult.Status.CHANGES && planned.plan().creates().isEmpty();
 	}
 
-	private PartitionParentApplyResult unchanged(Context context, PartitionPolicy policy,
-			PartitionPolicyResult planned, ParentTableIdentity parent) {
+	private PartitionParentApplyResult unchanged(Context context, PartitionPolicy policy, PartitionPolicyResult planned,
+			ParentTableIdentity parent) {
 		if (isUnchanged(planned)) {
 			String mismatch = approvalMismatch(context, policy, planned, parent);
 			if (mismatch != null) {
@@ -397,8 +400,8 @@ public class PartitionApplier {
 				context.recorder.parentStarted(context.run, current, parent);
 			} catch (IOException e) {
 				context.stopReason = "The start of " + policy.id() + " could not be recorded; the run was stopped";
-				return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
-						context.stopReason, executed));
+				return rollback(context,
+						result(policy, current, parent, Status.NOT_APPLIED, null, null, context.stopReason, executed));
 			}
 			for (PlannedPartition create : current.plan().creates()) {
 				for (SqlOperation operation : create.sql()) {
@@ -410,8 +413,8 @@ public class PartitionApplier {
 			}
 		} catch (SQLException e) {
 			endTransaction(context);
-			return result(policy, current, parent, Status.FAILED, support.classify(e), e.getSQLState(),
-					e.getMessage(), executed);
+			return result(policy, current, parent, Status.FAILED, support.classify(e), e.getSQLState(), e.getMessage(),
+					executed);
 		} catch (RuntimeException e) {
 			endTransaction(context);
 			SQLException sqlException = findSqlException(e);
@@ -435,9 +438,10 @@ public class PartitionApplier {
 	private PartitionPolicyResult replan(Context context, Connection connection, PartitionPolicy policy)
 			throws SQLException {
 		Catalog catalog = context.loader.load(connection, List.of(policy));
-		return PartitionMaintenance.plan(catalog, List.of(policy),
-				new PartitionPlanOptions(context.dialect, context.environment, context.run.baseTime())).results()
-				.getFirst();
+		return PartitionMaintenance
+				.plan(catalog, List.of(policy),
+						new PartitionPlanOptions(context.dialect, context.environment, context.run.baseTime()))
+				.results().getFirst();
 	}
 
 	private static String approvalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,
@@ -463,7 +467,8 @@ public class PartitionApplier {
 			return "The policy differs from the approved plan";
 		}
 		if (context.recovered.getOrDefault(policy.id(), 0) > 0) {
-			// this run finished a pending detach of the approved plan, which changed the state: only the
+			// this run finished a pending detach of the approved plan, which changed the
+			// state: only the
 			// creation is compared, and nothing may be left to finish
 			if (current.plan() == null || !current.plan().finalizes().isEmpty()) {
 				return "A pending detach is left after finishing the one of the approved plan; plan again";
@@ -510,10 +515,11 @@ public class PartitionApplier {
 
 	/**
 	 * Finishes a pending concurrent detach before anything else of the table, when
-	 * the policy asks for it, the apply allows {@link PartitionExpiry.Action#FINALIZE},
-	 * and a start record of sqlapp matches the database, the table, the partition
-	 * and its bound. Everything is checked again under the session lock before the
-	 * DDL; a missing, unreadable or different record stops it.
+	 * the policy asks for it, the apply allows
+	 * {@link PartitionExpiry.Action#FINALIZE}, and a start record of sqlapp matches
+	 * the database, the table, the partition and its bound. Everything is checked
+	 * again under the session lock before the DDL; a missing, unreadable or
+	 * different record stops it.
 	 */
 	private PartitionExpiryResult recover(Context context, PartitionPolicy policy, PartitionPolicyResult planned) {
 		if (!context.options.allowedExpiryOperations().contains(PartitionExpiry.Action.FINALIZE)) {
@@ -616,8 +622,8 @@ public class PartitionApplier {
 			if (state.kind() != PartitionApplySupport.PartitionState.Kind.DETACH_PENDING || state.id() == null) {
 				endTransaction(context);
 				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
-						"The table " + finalize.name() + " is " + state.kind() + ", not pending detach",
-						List.of(), names, 0);
+						"The table " + finalize.name() + " is " + state.kind() + ", not pending detach", List.of(),
+						names, 0);
 			}
 			PermissionCheck permission = support.checkDetachPermissions(connection, parent, finalize.schemaName());
 			if (permission == null || permission.result() != PermissionCheck.Result.GRANTED) {
@@ -740,12 +746,10 @@ public class PartitionApplier {
 
 	/**
 	 * Runs the expiry operations of a table after its creation, in their own
-	 * transaction: both the policy and the apply must allow them, the creation
-	 * must have succeeded, and the clocks of the database and the apply must
-	 * agree.
+	 * transaction: both the policy and the apply must allow them, the creation must
+	 * have succeeded, and the clocks of the database and the apply must agree.
 	 */
-	private PartitionExpiryResult expire(Context context, PartitionPolicy policy,
-			PartitionParentApplyResult created) {
+	private PartitionExpiryResult expire(Context context, PartitionPolicy policy, PartitionParentApplyResult created) {
 		PartitionExpiry expiry = policy.expiry();
 		if (!PartitionApplyResult.DEFAULT_SUCCESS.contains(created.status())) {
 			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
@@ -775,8 +779,8 @@ public class PartitionApplier {
 	}
 
 	/**
-	 * The run lock, the timeouts and the auto commit of a concurrent detach,
-	 * which runs outside a transaction.
+	 * The run lock, the timeouts and the auto commit of a concurrent detach, which
+	 * runs outside a transaction.
 	 */
 	private static final class ConcurrentSession {
 		ParentTableIdentity lockedParent;
@@ -812,14 +816,14 @@ public class PartitionApplier {
 				endTransaction(context);
 			}
 		} catch (SQLException | RuntimeException e) {
-			discard(context, "the session lock or settings of a concurrent detach could not be put back: "
-					+ e.getMessage());
+			discard(context,
+					"the session lock or settings of a concurrent detach could not be put back: " + e.getMessage());
 		}
 	}
 
 	/**
-	 * Detaches in a transaction, or, with {@code session}, checks in a
-	 * transaction under a session lock and detaches concurrently outside it.
+	 * Detaches in a transaction, or, with {@code session}, checks in a transaction
+	 * under a session lock and detaches concurrently outside it.
 	 */
 	private PartitionExpiryResult expire(Context context, PartitionPolicy policy, PartitionParentApplyResult created,
 			ConcurrentSession session) {
@@ -867,7 +871,8 @@ public class PartitionApplier {
 			deferred = current.plan().expiryDeferred();
 			int recovered = context.recovered.getOrDefault(policy.id(), 0);
 			if (recovered > 0) {
-				// the finish of a pending detach counts toward maxPerRun, as it did in the plan made before it
+				// the finish of a pending detach counts toward maxPerRun, as it did in the plan
+				// made before it
 				int allowed = Math.max(0, policy.expiry().maxPerRun() - recovered);
 				if (detaches.size() > allowed) {
 					deferred += detaches.size() - allowed;
@@ -883,8 +888,8 @@ public class PartitionApplier {
 			List<String> pending = support.pendingDetaches(connection, parent);
 			if (!pending.isEmpty()) {
 				endTransaction(context);
-				return PartitionExpiryResult.of(PartitionExpiryResult.Status.PENDING_DETACH,
-						"A detach of " + pending + " is pending; finish it with DETACH PARTITION ... FINALIZE before new partitions are detached");
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.PENDING_DETACH, "A detach of " + pending
+						+ " is pending; finish it with DETACH PARTITION ... FINALIZE before new partitions are detached");
 			}
 			if (detaches.isEmpty()) {
 				endTransaction(context);
@@ -969,13 +974,13 @@ public class PartitionApplier {
 
 	/**
 	 * Runs {@code DETACH PARTITION ... CONCURRENTLY} outside a transaction, one
-	 * partition at a time, and reads the state of each partition after it. A
-	 * detach that ends with an error may have finished its first transaction:
-	 * the partition is then pending, and no further partition is started.
+	 * partition at a time, and reads the state of each partition after it. A detach
+	 * that ends with an error may have finished its first transaction: the
+	 * partition is then pending, and no further partition is started.
 	 */
 	private PartitionExpiryResult detachConcurrently(Context context, ConcurrentSession session,
-			ParentTableIdentity parent, List<PlannedPartition> detaches, List<PartitionRunRecorder.DetachTarget> targets,
-			List<String> names, int deferred) {
+			ParentTableIdentity parent, List<PlannedPartition> detaches,
+			List<PartitionRunRecorder.DetachTarget> targets, List<String> names, int deferred) {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		List<String> executed = new ArrayList<>();
@@ -1023,9 +1028,9 @@ public class PartitionApplier {
 				}
 			} catch (SQLException | RuntimeException e) {
 				discard(context, "the state after a concurrent detach could not be read");
-				return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,
-						"The concurrent detach of " + target.name() + " ended, but its result could not be read: "
-								+ e.getMessage(),
+				return new PartitionExpiryResult(
+						PartitionExpiryResult.Status.NEEDS_REVIEW, null, null, "The concurrent detach of "
+								+ target.name() + " ended, but its result could not be read: " + e.getMessage(),
 						executed, names, deferred);
 			}
 		}
@@ -1041,8 +1046,8 @@ public class PartitionApplier {
 			PartitionRunRecorder.DetachTarget target, PartitionExpiryResult failed, SQLException error) {
 		if (failed.failureKind() != FailureKind.CONNECTION) {
 			try {
-				PartitionApplySupport.PartitionState state = context.support.partitionState(context.connection,
-						parent, target.schemaName(), target.name());
+				PartitionApplySupport.PartitionState state = context.support.partitionState(context.connection, parent,
+						target.schemaName(), target.name());
 				if (state.id() != null && state.id() == target.id()) {
 					switch (state.kind()) {
 					case ATTACHED:
@@ -1107,12 +1112,11 @@ public class PartitionApplier {
 
 	/**
 	 * Compares the expiry operations with an approved plan. The database state is
-	 * compared only when this run created nothing, because the creation of the
-	 * same run changes it.
+	 * compared only when this run created nothing, because the creation of the same
+	 * run changes it.
 	 */
-	private static String expiryApprovalMismatch(Context context, PartitionPolicy policy,
-			PartitionPolicyResult current, ParentTableIdentity parent, boolean nothingCreated,
-			List<PlannedPartition> detaches) {
+	private static String expiryApprovalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,
+			ParentTableIdentity parent, boolean nothingCreated, List<PlannedPartition> detaches) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -1303,9 +1307,13 @@ public class PartitionApplier {
 		}
 	}
 
-	/** Compares typed bounds on the value order, so date-times with offsets compare on the time line. */
+	/**
+	 * Compares typed bounds on the value order, so date-times with offsets compare
+	 * on the time line.
+	 */
 	private static boolean sameBound(PartitionBound a, PartitionBound b) {
-		return PartitionBound.compareRow(a.lower(), b.lower()) == 0 && PartitionBound.compareRow(a.upper(), b.upper()) == 0;
+		return PartitionBound.compareRow(a.lower(), b.lower()) == 0
+				&& PartitionBound.compareRow(a.upper(), b.upper()) == 0;
 	}
 
 	private static Table table(Catalog catalog, String schemaName, String tableName) {
@@ -1340,8 +1348,7 @@ public class PartitionApplier {
 			ParentTableIdentity parent, Status status, FailureKind kind, String sqlState, String message,
 			List<String> executed) {
 		return new PartitionParentApplyResult(policy.id(), plan == null ? null : plan.schemaName(),
-				plan == null ? null : plan.tableName(), parent, status, kind, sqlState, message, executed, plan,
-				false);
+				plan == null ? null : plan.tableName(), parent, status, kind, sqlState, message, executed, plan, false);
 	}
 
 	private static PartitionParentApplyResult rollback(Context context, PartitionParentApplyResult result) {

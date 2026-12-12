@@ -6,19 +6,16 @@ import java.util.List;
 import java.util.Objects;
 
 /** Dispatches chunk events to multiple listeners in registration order. */
-public final class CompositeChunkedBulkMigrationListener
-		implements ChunkedBulkMigrationListener {
+public final class CompositeChunkedBulkMigrationListener implements ChunkedBulkMigrationListener {
 	private final List<ChunkedBulkMigrationListener> listeners;
 
-	public CompositeChunkedBulkMigrationListener(
-			final List<? extends ChunkedBulkMigrationListener> listeners) {
+	public CompositeChunkedBulkMigrationListener(final List<? extends ChunkedBulkMigrationListener> listeners) {
 		Objects.requireNonNull(listeners, "listeners");
 		this.listeners = List.copyOf(listeners);
 		this.listeners.forEach(listener -> Objects.requireNonNull(listener, "listener"));
 	}
 
-	public static CompositeChunkedBulkMigrationListener of(
-			final ChunkedBulkMigrationListener... listeners) {
+	public static CompositeChunkedBulkMigrationListener of(final ChunkedBulkMigrationListener... listeners) {
 		return new CompositeChunkedBulkMigrationListener(List.of(listeners));
 	}
 
@@ -33,13 +30,15 @@ public final class CompositeChunkedBulkMigrationListener
 
 	@Override
 	public void beforeCheckpointCommit(final String migrationId) throws SQLException {
-		for (final var listener : listeners) listener.beforeCheckpointCommit(migrationId);
+		for (final var listener : listeners)
+			listener.beforeCheckpointCommit(migrationId);
 	}
 
 	@Override
-	public void beforeCheckpointCommit(final String migrationId,
-			final java.sql.Connection transaction) throws SQLException {
-		for (final var listener : listeners) listener.beforeCheckpointCommit(migrationId, transaction);
+	public void beforeCheckpointCommit(final String migrationId, final java.sql.Connection transaction)
+			throws SQLException {
+		for (final var listener : listeners)
+			listener.beforeCheckpointCommit(migrationId, transaction);
 	}
 
 	@Override
@@ -48,25 +47,21 @@ public final class CompositeChunkedBulkMigrationListener
 	}
 
 	@Override
-	public void onChunkFailed(final ChunkedBulkMigrationProgress progress,
-			final Throwable cause) {
+	public void onChunkFailed(final ChunkedBulkMigrationProgress progress, final Throwable cause) {
 		listeners.forEach(listener -> listener.onChunkFailed(progress, cause));
 	}
 
 	@Override
-	public void onChunkRetry(final ChunkedBulkMigrationProgress progress,
-			final SQLException cause, final int retryNumber,
-			final long backoffMillis) {
-		listeners.forEach(listener -> listener.onChunkRetry(progress, cause,
-				retryNumber, backoffMillis));
+	public void onChunkRetry(final ChunkedBulkMigrationProgress progress, final SQLException cause,
+			final int retryNumber, final long backoffMillis) {
+		listeners.forEach(listener -> listener.onChunkRetry(progress, cause, retryNumber, backoffMillis));
 	}
 
 	@Override
-	public void onCompletionCheckpointRetry(final String migrationId,
-			final SQLException cause, final int retryNumber,
+	public void onCompletionCheckpointRetry(final String migrationId, final SQLException cause, final int retryNumber,
 			final long backoffMillis) {
-		listeners.forEach(listener -> listener.onCompletionCheckpointRetry(migrationId,
-				cause, retryNumber, backoffMillis));
+		listeners.forEach(
+				listener -> listener.onCompletionCheckpointRetry(migrationId, cause, retryNumber, backoffMillis));
 	}
 
 	@Override

@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface MasksProperty<T> extends MasksGetter{
+public interface MasksProperty<T> extends MasksGetter {
 }

@@ -35,7 +35,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * markdownReportFile: reports/ddl-risk.md
  * databaseProduct: PostgreSQL      # only when the Schema XML does not record it
  * databaseVersion: "16"
- * columnRenameDetection: NONE     # NONE (default) or INFER, as used for generateDiffSql
+ * columnRenameDetection: NONE     # NONE (default), INFER or EXPLICIT, as used for generateDiffSql
+ * columnRenamesFile: renames.yaml # column rename declarations, with EXPLICIT
  * policy:
  *   failOnSeverity: ERROR          # INFO, WARNING, ERROR or NONE
  *   failOnIndeterminate: false
@@ -56,8 +57,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 public final class DdlRiskConfigurationFile {
 	private static final Set<String> ROOT_KEYS = Set.of("beforeSchemaFile", "afterSchemaFile", "reportFile",
-			"markdownReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection", "policy", "sqlFiles",
-			"inputNotes");
+			"markdownReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection", "columnRenamesFile",
+			"policy", "sqlFiles", "inputNotes");
 	private static final Set<String> POLICY_KEYS = Set.of("failOnSeverity", "failOnIndeterminate", "ruleSeverities",
 			"suppressions");
 	private static final Set<String> SUPPRESSION_KEYS = Set.of("id", "ruleId", "target", "reason");
@@ -71,8 +72,8 @@ public final class DdlRiskConfigurationFile {
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File beforeSchemaFile, File afterSchemaFile, File reportFile, File markdownReportFile,
 			String databaseProduct, String databaseVersion, ColumnRenameDetection columnRenameDetection,
-			DiagnosticPolicy policy, boolean policySet,
-			List<File> sqlFiles, List<String> inputNotes) {
+			File columnRenamesFile, DiagnosticPolicy policy, boolean policySet, List<File> sqlFiles,
+			List<String> inputNotes) {
 		public Configuration {
 			sqlFiles = List.copyOf(sqlFiles);
 			inputNotes = List.copyOf(inputNotes);
@@ -107,9 +108,10 @@ public final class DdlRiskConfigurationFile {
 			try {
 				renames = renameDetection(renameText);
 			} catch (final DiagnosticConfigurationException e) {
-				errors.add("columnRenameDetection: NONE or INFER is required: " + renameText);
+				errors.add("columnRenameDetection: NONE, INFER or EXPLICIT is required: " + renameText);
 			}
 		}
+		final File renamesFile = path(root, "columnRenamesFile", base, false, errors);
 		PolicySettings policy = new PolicySettings(DiagnosticPolicy.DEFAULT, false, false);
 		final JsonNode policyNode = root.get("policy");
 		if (policyNode != null && !policyNode.isNull()) {
@@ -121,8 +123,8 @@ public final class DdlRiskConfigurationFile {
 		}
 		final List<String> notes = texts(root, "inputNotes", errors);
 		fail(errors, file);
-		return new Configuration(before, after, report, markdown, product, version, renames, policy.policy(),
-				policyNode != null && !policyNode.isNull(), sqlFiles, notes);
+		return new Configuration(before, after, report, markdown, product, version, renames, renamesFile,
+				policy.policy(), policyNode != null && !policyNode.isNull(), sqlFiles, notes);
 	}
 
 	/** Reads a standalone policy file whose root has the keys of {@code policy}. */
@@ -143,12 +145,13 @@ public final class DdlRiskConfigurationFile {
 		}
 	}
 
-	/** Parses NONE or INFER. */
+	/** Parses NONE, INFER or EXPLICIT. */
 	public static ColumnRenameDetection renameDetection(final String value) {
 		try {
 			return ColumnRenameDetection.valueOf(value.strip().toUpperCase(Locale.ROOT));
 		} catch (final IllegalArgumentException e) {
-			throw new DiagnosticConfigurationException("columnRenameDetection must be NONE or INFER: " + value);
+			throw new DiagnosticConfigurationException(
+					"columnRenameDetection must be NONE, INFER or EXPLICIT: " + value);
 		}
 	}
 

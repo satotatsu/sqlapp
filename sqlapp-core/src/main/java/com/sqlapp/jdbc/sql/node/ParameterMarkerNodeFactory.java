@@ -20,16 +20,17 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * パラメータマーカー変数のノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class ParameterMarkerNodeFactory extends AbstractCommentNodeFactory<ParameterMarkerNode>{
+public class ParameterMarkerNodeFactory extends AbstractCommentNodeFactory<ParameterMarkerNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		  Pattern.compile("(?<value>/\\*@(?<expression>[^@]+)@\\*/)", Pattern.CASE_INSENSITIVE)
-	};
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*@(?<expression>[^@]+)@\\*/)", Pattern.CASE_INSENSITIVE) };
 
 	@Override
 	public ParameterMarkerNode newInstance() {

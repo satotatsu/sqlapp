@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface AdminProperty<T> {
-	
+
 	public boolean isAdmin();
 
 	public T setAdmin(boolean admin);

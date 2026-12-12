@@ -24,22 +24,26 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Package;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class PackageReader extends AbstractSchemaObjectReader<Package>{
+public abstract class PackageReader extends AbstractSchemaObjectReader<Package> {
 
 	protected PackageReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PACKAGES;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.PACKAGE.getCamelCaseNameLabel();
 	}
 

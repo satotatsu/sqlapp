@@ -35,12 +35,11 @@ public interface ExecuteAtProperty<T> {
 	/**
 	 * set ExecuteAt
 	 * 
-	 * @param ExecuteAt
-	 *            the ExecuteAt to set
+	 * @param ExecuteAt the ExecuteAt to set
 	 */
 	T setExecuteAt(Timestamp value);
-	
-	default T setExecuteAt(Date value){
+
+	default T setExecuteAt(Date value) {
 		return setExecuteAt(Converters.getDefault().convertObject(value, Timestamp.class));
 	}
 }

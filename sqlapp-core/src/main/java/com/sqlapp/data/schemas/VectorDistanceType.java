@@ -8,14 +8,8 @@ package com.sqlapp.data.schemas;
 import java.util.Locale;
 
 public enum VectorDistanceType implements EnumProperties {
-	Cosine("COSINE"),
-	Euclidean("EUCLIDEAN"),
-	EuclideanSquared("EUCLIDEAN_SQUARED"),
-	InnerProduct("INNER_PRODUCT"),
-	DotProduct("DOT_PRODUCT"),
-	Manhattan("MANHATTAN"),
-	Hamming("HAMMING"),
-	Jaccard("JACCARD");
+	Cosine("COSINE"), Euclidean("EUCLIDEAN"), EuclideanSquared("EUCLIDEAN_SQUARED"), InnerProduct("INNER_PRODUCT"),
+	DotProduct("DOT_PRODUCT"), Manhattan("MANHATTAN"), Hamming("HAMMING"), Jaccard("JACCARD");
 
 	private final String sqlValue;
 

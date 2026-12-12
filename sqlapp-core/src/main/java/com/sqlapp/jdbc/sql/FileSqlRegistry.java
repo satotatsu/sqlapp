@@ -60,8 +60,7 @@ public class FileSqlRegistry extends AbstractSqlRegistry {
 	 */
 	@Override
 	public boolean contains(String sqlId, String databaseProductName) {
-		String path = combinePath(getBasePath(), databaseProductName, sqlId
-				+ getExtension());
+		String path = combinePath(getBasePath(), databaseProductName, sqlId + getExtension());
 		return exists(path);
 	}
 
@@ -69,37 +68,33 @@ public class FileSqlRegistry extends AbstractSqlRegistry {
 	protected List<String> getInternal(String sqlId) {
 		String path = combinePath(getBasePath(), sqlId + getExtension());
 		if (exists(path)) {
-			String sql= readText(path, getEncoding());
+			String sql = readText(path, getEncoding());
 			return splitSql(sql);
 		}
 		return Collections.emptyList();
 	}
 
-	private static List<String> splitSql(String sql){
+	private static List<String> splitSql(String sql) {
 		return ClassPathSqlRegistry.splitSql(sql);
 	}
-	
-	
+
 	@Override
 	protected List<String> getInternal(String sqlId, String databaseProductName) {
-		String path = combinePath(getBasePath(), databaseProductName, sqlId
-				+ getExtension());
+		String path = combinePath(getBasePath(), databaseProductName, sqlId + getExtension());
 		if (exists(path)) {
-			String sql= readText(path, getEncoding());
+			String sql = readText(path, getEncoding());
 			return splitSql(sql);
 		}
 		return Collections.emptyList();
 	}
 
 	@Override
-	protected void putInternal(String sqlId,
-			String databaseProductName, String... sql) {
+	protected void putInternal(String sqlId, String databaseProductName, String... sql) {
 		String path;
-		if (databaseProductName==null){
+		if (databaseProductName == null) {
 			path = combinePath(getBasePath(), sqlId + getExtension());
-		} else{
-			path = combinePath(getBasePath(), databaseProductName, sqlId
-					+ getExtension());
+		} else {
+			path = combinePath(getBasePath(), databaseProductName, sqlId + getExtension());
 		}
 		if (exists(path)) {
 			com.sqlapp.util.FileUtils.remove(path);
@@ -117,8 +112,7 @@ public class FileSqlRegistry extends AbstractSqlRegistry {
 
 	@Override
 	protected void removeInternal(String sqlId, String databaseProductName) {
-		String path = combinePath(getBasePath(), databaseProductName, sqlId
-				+ getExtension());
+		String path = combinePath(getBasePath(), databaseProductName, sqlId + getExtension());
 		if (exists(path)) {
 			com.sqlapp.util.FileUtils.remove(path);
 			return;

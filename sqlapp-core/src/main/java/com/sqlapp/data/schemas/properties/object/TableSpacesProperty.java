@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TableSpacesProperty<T> extends TableSpacesGetter{
+public interface TableSpacesProperty<T> extends TableSpacesGetter {
 }

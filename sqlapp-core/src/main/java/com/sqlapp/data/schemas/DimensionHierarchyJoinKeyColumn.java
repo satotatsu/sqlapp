@@ -36,17 +36,17 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionHierarchyJoinKeyColumn> implements UnOrdered,
-		HasParent<DimensionHierarchyJoinKeyColumnCollection>, NameProperty<DimensionHierarchyJoinKeyColumn>
-	, SchemaNameProperty<DimensionHierarchyJoinKeyColumn>, TableNameProperty<DimensionHierarchyJoinKeyColumn> {
+public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionHierarchyJoinKeyColumn> implements
+		UnOrdered, HasParent<DimensionHierarchyJoinKeyColumnCollection>, NameProperty<DimensionHierarchyJoinKeyColumn>,
+		SchemaNameProperty<DimensionHierarchyJoinKeyColumn>, TableNameProperty<DimensionHierarchyJoinKeyColumn> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
 
-	private Column column=null;
-	
+	private Column column = null;
+
 	public DimensionHierarchyJoinKeyColumn() {
 
 	}
@@ -56,10 +56,10 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	}
 
 	@Override
-	protected Supplier<DimensionHierarchyJoinKeyColumn> newInstance(){
-		return ()->new DimensionHierarchyJoinKeyColumn();
+	protected Supplier<DimensionHierarchyJoinKeyColumn> newInstance() {
+		return () -> new DimensionHierarchyJoinKeyColumn();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return DbObjects.COLUMN.getCamelCase();
@@ -72,7 +72,7 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	 */
 	@Override
 	public String getTableName() {
-		if (this.column==null){
+		if (this.column == null) {
 			return null;
 		}
 		return column.getTableName();
@@ -85,7 +85,7 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	 */
 	@Override
 	public String getSchemaName() {
-		if (this.column==null){
+		if (this.column == null) {
 			return null;
 		}
 		return column.getSchemaName();
@@ -100,14 +100,14 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 
 	@Override
 	public DimensionHierarchyJoinKeyColumn setSchemaName(String schemaName) {
-		if (this.column==null){
-			this.column=new Column();
+		if (this.column == null) {
+			this.column = new Column();
 			this.column.setSchemaName(schemaName);
-		} else{
-			if (!CommonUtils.eq(this.column.getSchemaName(), schemaName)){
-				Column column=new Column(this.column.getName());
+		} else {
+			if (!CommonUtils.eq(this.column.getSchemaName(), schemaName)) {
+				Column column = new Column(this.column.getName());
 				column.setSchemaName(schemaName);
-				this.column=column;
+				this.column = column;
 			}
 		}
 		return this.instance();
@@ -115,47 +115,46 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 
 	@Override
 	public DimensionHierarchyJoinKeyColumn setTableName(String tableName) {
-		if (this.column==null){
-			this.column=new Column();
+		if (this.column == null) {
+			this.column = new Column();
 			this.column.setTableName(tableName);
-		} else{
-			if (!CommonUtils.eq(this.column.getTableName(), tableName)){
-				Column column=new Column(this.column.getName());
+		} else {
+			if (!CommonUtils.eq(this.column.getTableName(), tableName)) {
+				Column column = new Column(this.column.getName());
 				column.setTableName(tableName);
-				this.column=column;
+				this.column = column;
 			}
 		}
 		return this.instance();
 	}
 
 	/**
-	 * @param arg
-	 *            the arg to set
+	 * @param arg the arg to set
 	 */
 	@Override
 	public DimensionHierarchyJoinKeyColumn setName(String arg) {
 		if (arg == null || arg.length() == 0) {
-			this.column=null;
+			this.column = null;
 			return this.instance();
 		}
 		String[] vals = arg.split("[, |]");
-		Column column=new Column(CommonUtils.last(vals));
-		if (vals.length>1){
-			column.setTableName(vals[vals.length-2]);
+		Column column = new Column(CommonUtils.last(vals));
+		if (vals.length > 1) {
+			column.setTableName(vals[vals.length - 2]);
 		}
-		if (vals.length>2){
-			column.setSchemaName(vals[vals.length-3]);
+		if (vals.length > 2) {
+			column.setSchemaName(vals[vals.length - 3]);
 		}
-		if (vals.length>3){
-			column.setCatalogName(vals[vals.length-4]);
+		if (vals.length > 3) {
+			column.setCatalogName(vals[vals.length - 4]);
 		}
-		this.column=column;
+		this.column = column;
 		return this.instance();
 	}
 
 	@Override
-	public String getName(){
-		if (column==null){
+	public String getName() {
+		if (column == null) {
 			return null;
 		}
 		return column.getName();
@@ -164,7 +163,7 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	@Override
 	protected void toString(ToStringBuilder builder) {
 		super.toString(builder);
-		if (this.getColumn()!=null){
+		if (this.getColumn() != null) {
 			builder.add(SchemaProperties.TABLE_NAME, this.getTableName());
 			builder.add(SchemaProperties.NAME, this.getName());
 		}
@@ -183,11 +182,11 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 		if (!(obj instanceof DimensionHierarchyJoinKeyColumn)) {
 			return false;
 		}
-		DimensionHierarchyJoinKeyColumn val=(DimensionHierarchyJoinKeyColumn)obj;
-		if (!equals(SchemaProperties.SCHEMA_NAME, val,equalsHandler)) {
+		DimensionHierarchyJoinKeyColumn val = (DimensionHierarchyJoinKeyColumn) obj;
+		if (!equals(SchemaProperties.SCHEMA_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.TABLE_NAME, val,equalsHandler)) {
+		if (!equals(SchemaProperties.TABLE_NAME, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.NAME, val, equalsHandler)) {
@@ -197,11 +196,10 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.NAME.getLabel(), this.getName());
-		if (!CommonUtils.eq(this.getSchemaName(), this.getParent().getSchemaName())){
+		if (!CommonUtils.eq(this.getSchemaName(), this.getParent().getSchemaName())) {
 			stax.writeAttribute(SchemaProperties.SCHEMA_NAME.getLabel(), this.getSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), this.getTableName());
@@ -215,28 +213,28 @@ public class DimensionHierarchyJoinKeyColumn extends AbstractDbObject<DimensionH
 	@Override
 	protected void validate() {
 		super.validate();
-		if (this.getColumn()==null){
+		if (this.getColumn() == null) {
 			return;
 		}
-		Schema schema=this.getAncestor(Schema.class);
-		if (this.getColumn().getSchemaName()==null){
-			schema=this.getAncestor(Schema.class);
-		} else{
-			SchemaCollection schemas=this.getAncestor(SchemaCollection.class);
-			if (schemas==null){
-				schema=this.getAncestor(Schema.class);
+		Schema schema = this.getAncestor(Schema.class);
+		if (this.getColumn().getSchemaName() == null) {
+			schema = this.getAncestor(Schema.class);
+		} else {
+			SchemaCollection schemas = this.getAncestor(SchemaCollection.class);
+			if (schemas == null) {
+				schema = this.getAncestor(Schema.class);
 			}
 		}
-		if (schema==null){
+		if (schema == null) {
 			return;
 		}
-		Table table=schema.getTables().get(this.getColumn().getTableName());
-		if (table==null){
+		Table table = schema.getTables().get(this.getColumn().getTableName());
+		if (table == null) {
 			return;
 		}
-		Column col=table.getColumns().get(this.getColumn().getName());
-		if (col!=null){
-			this.column=col;
+		Column col = table.getColumns().get(this.getColumn().getName());
+		if (col != null) {
+			this.column = col;
 		}
 	}
 

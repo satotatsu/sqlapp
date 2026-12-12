@@ -18,22 +18,23 @@
  */
 
 package com.sqlapp.data.db.datatype;
+
 /**
  * DBのYES_OR_NO型用のenum
  *
  */
 public enum YesOrNo {
 	YES, NO;
-	
-	public static YesOrNo parse(String value){
-		if (value==null||value.length()==0){
+
+	public static YesOrNo parse(String value) {
+		if (value == null || value.length() == 0) {
 			return null;
 		}
-		String uValue=value.toUpperCase();
-		if (uValue.startsWith("Y")||uValue.startsWith("T")||"1".equals(value)){
+		String uValue = value.toUpperCase();
+		if (uValue.startsWith("Y") || uValue.startsWith("T") || "1".equals(value)) {
 			return YES;
 		}
-		if (uValue.startsWith("N")||uValue.startsWith("F")||"0".equals(value)){
+		if (uValue.startsWith("N") || uValue.startsWith("F") || "0".equals(value)) {
 			return NO;
 		}
 		return null;

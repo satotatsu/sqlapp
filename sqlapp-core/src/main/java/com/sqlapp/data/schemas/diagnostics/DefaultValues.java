@@ -19,14 +19,17 @@ import com.sqlapp.data.schemas.diagnostics.ColumnTypes.Family;
 /**
  * Classifies the value that a new NOT NULL column supplies to existing rows
  * (DDL006). Only literal constants that provably fit the column type count as
- * supplied. Functions and unrecognized expressions are never evaluated, and text
- * is never treated as a constant because of how it looks.
+ * supplied. Functions and unrecognized expressions are never evaluated, and
+ * text is never treated as a constant because of how it looks.
  */
 final class DefaultValues {
 	private static final Pattern NUMBER = Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?");
 	private static final Pattern STRING = Pattern.compile("([Nn])?'((?:[^']|'')*)'");
 	private static final Pattern TYPED = Pattern.compile("(?i)(DATE|TIME|TIMESTAMP)\\s*'([^']*)'");
-	/** PostgreSQL style cast suffixes such as {@code ::character varying} or {@code ::numeric(10,2)}. */
+	/**
+	 * PostgreSQL style cast suffixes such as {@code ::character varying} or
+	 * {@code ::numeric(10,2)}.
+	 */
 	private static final Pattern CAST_SUFFIX = Pattern
 			.compile("::\\s*\"?[A-Za-z_][A-Za-z0-9_ \"]*(\\(\\s*\\d+(\\s*,\\s*\\d+)?\\s*\\))?(\\[\\])*\\s*$");
 
@@ -71,7 +74,9 @@ final class DefaultValues {
 				+ " is not recognized as a constant; expressions and functions are not evaluated.");
 	}
 
-	/** Removes enclosing parentheses, such as {@code ((0))}, and a trailing cast. */
+	/**
+	 * Removes enclosing parentheses, such as {@code ((0))}, and a trailing cast.
+	 */
 	static String unwrap(final String value) {
 		String text = value.strip();
 		boolean changed = true;
@@ -134,7 +139,8 @@ final class DefaultValues {
 						+ ColumnTypes.describeType(column) + " depends on the product.");
 			}
 			if (range == null) {
-				return Comparison.unknown("The range of " + ColumnTypes.describeType(column) + " is product dependent.");
+				return Comparison
+						.unknown("The range of " + ColumnTypes.describeType(column) + " is product dependent.");
 			}
 			return integer.compareTo(range[0]) >= 0 && integer.compareTo(range[1]) <= 0
 					? Comparison.none("The constant " + original + " fits " + ColumnTypes.describeType(column) + ".")
@@ -184,14 +190,14 @@ final class DefaultValues {
 		final boolean ascii = value.chars().allMatch(c -> c < 0x80);
 		final CharacterSemantics semantics = ColumnTypes.semantics(column);
 		if (!ascii && semantics != CharacterSemantics.Char) {
-			return Comparison.unknown("The byte length of " + original
-					+ " depends on the database character set, which is not known.");
+			return Comparison.unknown(
+					"The byte length of " + original + " depends on the database character set, which is not known.");
 		}
 		final long length = value.codePointCount(0, value.length());
 		return length <= column.getLength()
 				? Comparison.none("The constant " + original + " fits " + ColumnTypes.describeType(column) + ".")
-				: Comparison.risk("The constant " + original + " is longer than " + ColumnTypes.describeType(column)
-						+ ".");
+				: Comparison
+						.risk("The constant " + original + " is longer than " + ColumnTypes.describeType(column) + ".");
 	}
 
 	private static Comparison typed(final Column column, final Family family, final String keyword,
@@ -202,8 +208,8 @@ final class DefaultValues {
 		default -> family == Family.TIMESTAMP;
 		};
 		if (!matches) {
-			return Comparison.unknown("The " + keyword + " literal needs a conversion to "
-					+ ColumnTypes.describeType(column) + ".");
+			return Comparison.unknown(
+					"The " + keyword + " literal needs a conversion to " + ColumnTypes.describeType(column) + ".");
 		}
 		try {
 			switch (keyword) {

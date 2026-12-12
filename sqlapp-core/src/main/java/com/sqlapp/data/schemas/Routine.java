@@ -40,8 +40,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public abstract class Routine<T extends Routine<T>> extends
-		AbstractSchemaObject<T> implements ClassNamePrefixProperty<T>,ClassNameProperty<T>, MethodNameProperty<T>, SpecificNameProperty<T>, LanguageProperty<T> {
+public abstract class Routine<T extends Routine<T>> extends AbstractSchemaObject<T>
+		implements ClassNamePrefixProperty<T>, ClassNameProperty<T>, MethodNameProperty<T>, SpecificNameProperty<T>,
+		LanguageProperty<T> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 8421121636119616875L;
@@ -111,18 +112,27 @@ public abstract class Routine<T extends Routine<T>> extends
 		for (int i = 0; i < specificName.length(); i++) {
 			char c = specificName.charAt(i);
 			if (c == '"') {
-				if (quoted && i + 1 < specificName.length() && specificName.charAt(i + 1) == '"') i++;
-				else quoted = !quoted;
-			} else if (!quoted && c == '(') break;
-			else if (!quoted && c == '.') { separator = i; break; }
+				if (quoted && i + 1 < specificName.length() && specificName.charAt(i + 1) == '"')
+					i++;
+				else
+					quoted = !quoted;
+			} else if (!quoted && c == '(')
+				break;
+			else if (!quoted && c == '.') {
+				separator = i;
+				break;
+			}
 		}
 		if (separator >= 0) {
 			this.setSchemaName(specificName.substring(0, separator));
 			this.specificName = specificName.substring(separator + 1);
-		} else this.specificName = specificName;
+		} else
+			this.specificName = specificName;
 	}
 
-	/** Sets an unqualified, already resolved identifier from metadata or Schema XML. */
+	/**
+	 * Sets an unqualified, already resolved identifier from metadata or Schema XML.
+	 */
 	public T setSpecificNameLiteral(String specificName) {
 		this.specificName = specificName;
 		nameChanged();
@@ -139,8 +149,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractSchemaObject#equals(java.lang.Object,
+	 * @see com.sqlapp.data.schemas.AbstractSchemaObject#equals(java.lang.Object,
 	 * com.sqlapp.data.schemas.EqualsHandler)
 	 */
 	@Override
@@ -161,10 +170,8 @@ public abstract class Routine<T extends Routine<T>> extends
 		if (!equals(SchemaProperties.METHOD_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.LANGUAGE
-				, val, equalsHandler
-				, EqualsUtils.getEqualsIgnoreCaseSupplier(emptyToNull(val.getLanguage()), emptyToNull(this.getLanguage())))) {
+		if (!equals(SchemaProperties.LANGUAGE, val, equalsHandler, EqualsUtils
+				.getEqualsIgnoreCaseSupplier(emptyToNull(val.getLanguage()), emptyToNull(this.getLanguage())))) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -173,8 +180,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
 	 * .util.ToStringBuilder)
 	 */
 	@Override
@@ -186,8 +192,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.CLASS_NAME_PREFIX.getLabel(), this.getClassNamePrefix());
 		stax.writeAttribute(SchemaProperties.CLASS_NAME.getLabel(), this.getClassName());
@@ -198,8 +203,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 
@@ -208,13 +212,15 @@ public abstract class Routine<T extends Routine<T>> extends
 	 */
 	protected void renewParent() {
 		if (this.getParent() != null) {
-			if (this.getParent() instanceof AbstractBaseDbObjectCollection){
-				((AbstractBaseDbObjectCollection<?>)this.getParent()).renew();
+			if (this.getParent() instanceof AbstractBaseDbObjectCollection) {
+				((AbstractBaseDbObjectCollection<?>) this.getParent()).renew();
 			}
 		}
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.schemas.ClassNameProperty#getClassNamePrefix()
 	 */
 	@Override
@@ -222,8 +228,11 @@ public abstract class Routine<T extends Routine<T>> extends
 		return classNamePrefix;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.schemas.ClassNameProperty#setClassNamePrefix(java.lang.String)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.data.schemas.ClassNameProperty#setClassNamePrefix(java.lang.
+	 * String)
 	 */
 	@Override
 	public T setClassNamePrefix(String classNamePrefix) {
@@ -231,7 +240,9 @@ public abstract class Routine<T extends Routine<T>> extends
 		return instance();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.schemas.ClassNameProperty#getClassName()
 	 */
 	@Override
@@ -239,7 +250,9 @@ public abstract class Routine<T extends Routine<T>> extends
 		return className;
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.schemas.ClassNameProperty#setClassName(java.lang.String)
 	 */
 	@Override
@@ -256,8 +269,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	}
 
 	/**
-	 * @param methodName
-	 *            メソッド名を設定する
+	 * @param methodName メソッド名を設定する
 	 */
 	public T setMethodName(String methodName) {
 		this.methodName = methodName;
@@ -272,8 +284,7 @@ public abstract class Routine<T extends Routine<T>> extends
 	}
 
 	/**
-	 * @param language
-	 *            the language to set
+	 * @param language the language to set
 	 */
 	public T setLanguage(String language) {
 		this.language = language;

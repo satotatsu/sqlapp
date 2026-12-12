@@ -39,10 +39,8 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
-		implements HasParent<TableSpaceFileCollection>
-	, TableSpaceNameProperty<TableSpaceFile>, FilePathProperty<TableSpaceFile>
-	, AutoExtensibleProperty<TableSpaceFile>
-	{
+		implements HasParent<TableSpaceFileCollection>, TableSpaceNameProperty<TableSpaceFile>,
+		FilePathProperty<TableSpaceFile>, AutoExtensibleProperty<TableSpaceFile> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 5364113040918889046L;
 	/** テーブルスペース名 */
@@ -50,7 +48,7 @@ public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 	/** ファイルパス */
 	private String filePath = null;
 	/** 自動拡張 */
-	private boolean autoExtensible = (Boolean)SchemaProperties.AUTO_EXTENSIBLE.getDefaultValue();
+	private boolean autoExtensible = (Boolean) SchemaProperties.AUTO_EXTENSIBLE.getDefaultValue();
 
 	public TableSpaceFile() {
 	}
@@ -61,10 +59,10 @@ public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 	}
 
 	@Override
-	protected Supplier<TableSpaceFile> newInstance(){
-		return ()->new TableSpaceFile();
+	protected Supplier<TableSpaceFile> newInstance() {
+		return () -> new TableSpaceFile();
 	}
-	
+
 	/**
 	 * @return the filePath
 	 */
@@ -74,8 +72,7 @@ public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 	}
 
 	/**
-	 * @param filePath
-	 *            the filePath to set
+	 * @param filePath the filePath to set
 	 */
 	@Override
 	public TableSpaceFile setFilePath(String filePath) {
@@ -121,8 +118,7 @@ public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 	}
 
 	/**
-	 * @param autoExtensible
-	 *            the autoExtensible to set
+	 * @param autoExtensible the autoExtensible to set
 	 */
 	@Override
 	public TableSpaceFile setAutoExtensible(boolean autoExtensible) {
@@ -131,8 +127,7 @@ public final class TableSpaceFile extends AbstractNamedObject<TableSpaceFile>
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		if (!eq(this.getName(), this.getFilePath())) {
 			stax.writeAttribute(SchemaProperties.FILE_PATH.getLabel(), this.getFilePath());

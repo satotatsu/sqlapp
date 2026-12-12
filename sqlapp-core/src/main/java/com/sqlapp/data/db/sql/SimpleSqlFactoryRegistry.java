@@ -346,9 +346,9 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 	}
 
 	/**
-	 * Whether a changed object of this kind is replaced when no ALTER is
-	 * registered for it: a trigger, view, function or procedure whose definition
-	 * changed is dropped and created again, instead of producing no SQL.
+	 * Whether a changed object of this kind is replaced when no ALTER is registered
+	 * for it: a trigger, view, function or procedure whose definition changed is
+	 * dropped and created again, instead of producing no SQL.
 	 *
 	 * @param dbObject the changed object
 	 */

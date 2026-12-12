@@ -51,15 +51,13 @@ public class MapHandler extends AbstractCollectionHandler<Map<String, String>> {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
-	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler,
-	 * java.lang.String, java.lang.Object, java.lang.Object)
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
+	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler, java.lang.String,
+	 * java.lang.Object, java.lang.Object)
 	 */
 	@Override
-	protected void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	protected void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		Map<String, String> map = cast(ownObject);
 		if (childObject != null) {
 			Entry<String, String> entry = cast(childObject);

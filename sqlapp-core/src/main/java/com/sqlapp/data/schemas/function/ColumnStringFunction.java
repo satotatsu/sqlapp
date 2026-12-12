@@ -21,6 +21,6 @@ package com.sqlapp.data.schemas.function;
 
 import java.io.Serializable;
 
-public interface ColumnStringFunction extends ColumnValueFunction<String, String>,Serializable{
+public interface ColumnStringFunction extends ColumnValueFunction<String, String>, Serializable {
 
 }

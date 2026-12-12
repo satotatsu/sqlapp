@@ -24,22 +24,26 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.TableLink;
 
-public abstract class TableLinkReader extends AbstractSchemaObjectReader<TableLink>{
+public abstract class TableLinkReader extends AbstractSchemaObjectReader<TableLink> {
 
 	protected TableLinkReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.TABLE_LINKS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.TABLE_LINK.getCamelCaseNameLabel();
 	}
 

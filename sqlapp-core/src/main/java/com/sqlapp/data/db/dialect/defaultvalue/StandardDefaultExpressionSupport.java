@@ -83,8 +83,8 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 	}
 
 	/**
-	 * Reads {@code name}, {@code schema.name} or {@code catalog.schema.name};
-	 * the catalog is ignored.
+	 * Reads {@code name}, {@code schema.name} or {@code catalog.schema.name}; the
+	 * catalog is ignored.
 	 */
 	protected DefaultExpression.SequenceNextValue sequenceName(final List<Token> tokens) {
 		final List<String> parts = new java.util.ArrayList<>();
@@ -127,8 +127,7 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 	 * Recognizes a generated UUID: one of this dialect's own candidates, or a
 	 * function from {@link #uuidFunctions()} with representation wrappers (see
 	 * {@link UuidExpressions}). The result is the value the expression produces;
-	 * storing it in a column of another representation is applied during
-	 * migration.
+	 * storing it in a column of another representation is applied during migration.
 	 *
 	 * @param tokens tokens without enclosing parentheses
 	 * @return semantics, or {@code null}
@@ -146,9 +145,9 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 	}
 
 	/**
-	 * Generated UUID functions of this dialect by lower-case name; a function
-	 * with one numeric argument is keyed as {@code name(n)}. Each value is the
-	 * semantics of the function result.
+	 * Generated UUID functions of this dialect by lower-case name; a function with
+	 * one numeric argument is keyed as {@code name(n)}. Each value is the semantics
+	 * of the function result.
 	 */
 	protected java.util.Map<String, UuidSemantics> uuidFunctions() {
 		return java.util.Map.of();
@@ -184,8 +183,8 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 	}
 
 	/**
-	 * Recognizes product-specific expressions such as current date/time
-	 * functions. Tokens have their enclosing parentheses removed.
+	 * Recognizes product-specific expressions such as current date/time functions.
+	 * Tokens have their enclosing parentheses removed.
 	 *
 	 * @param tokens tokens without enclosing parentheses
 	 * @param column column whose value the expression produces, or {@code null}
@@ -238,9 +237,9 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 	}
 
 	/**
-	 * Matches {@code name ( )} or {@code name ( digits )}, returning the
-	 * precision argument, {@code -1} for no argument, or {@code null} when the
-	 * tokens do not match.
+	 * Matches {@code name ( )} or {@code name ( digits )}, returning the precision
+	 * argument, {@code -1} for no argument, or {@code null} when the tokens do not
+	 * match.
 	 */
 	protected static Integer functionCall(final List<Token> tokens, final String name, final boolean allowPrecision) {
 		if (tokens.isEmpty() || !tokens.getFirst().isKeyword(name)) {
@@ -249,8 +248,8 @@ public class StandardDefaultExpressionSupport implements DefaultExpressionSuppor
 		if (tokens.size() == 3 && tokens.get(1).isSymbol("(") && tokens.get(2).isSymbol(")")) {
 			return -1;
 		}
-		if (allowPrecision && tokens.size() == 4 && tokens.get(1).isSymbol("(")
-				&& tokens.get(2).type() == Type.NUMBER && tokens.get(2).text().matches("\\d") && tokens.get(3).isSymbol(")")) {
+		if (allowPrecision && tokens.size() == 4 && tokens.get(1).isSymbol("(") && tokens.get(2).type() == Type.NUMBER
+				&& tokens.get(2).text().matches("\\d") && tokens.get(3).isSymbol(")")) {
 			return Integer.valueOf(tokens.get(2).text());
 		}
 		return null;

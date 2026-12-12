@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface PrivilegeProperty<T> {
-	
+
 	String getPrivilege();
 
 	T setPrivilege(String value);

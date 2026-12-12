@@ -13,10 +13,11 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 
 /**
- * Database-specific access to the generator behind an identity or serial column,
- * used to raise it after imported keys so later automatic inserts cannot
- * collide with them. Implementations live in dialect modules and are found with
- * {@link ServiceLoader}; use {@link GeneratedKeyCounters} to synchronize.
+ * Database-specific access to the generator behind an identity or serial
+ * column, used to raise it after imported keys so later automatic inserts
+ * cannot collide with them. Implementations live in dialect modules and are
+ * found with {@link ServiceLoader}; use {@link GeneratedKeyCounters} to
+ * synchronize.
  */
 public interface GeneratedKeyCounterProvider {
 	boolean supports(Dialect dialect);
@@ -38,8 +39,8 @@ public interface GeneratedKeyCounterProvider {
 	}
 
 	/**
-	 * @return false when the target column has no generator, so there is nothing
-	 *         to synchronize
+	 * @return false when the target column has no generator, so there is nothing to
+	 *         synchronize
 	 */
 	boolean hasGenerator(Connection connection, Dialect dialect, Table table, Column column) throws SQLException;
 
@@ -77,14 +78,15 @@ public interface GeneratedKeyCounterProvider {
 	}
 
 	/**
-	 * Restarts a standalone sequence so its next value is {@code next}. Called
-	 * only when {@code next} is beyond {@link #sequenceNext}.
+	 * Restarts a standalone sequence so its next value is {@code next}. Called only
+	 * when {@code next} is beyond {@link #sequenceNext}.
 	 *
 	 * @return the executed statements, for reporting
 	 */
 	default List<String> restartSequence(final Connection connection, final Dialect dialect, final String schema,
 			final String name, final BigInteger next) throws SQLException {
-		throw new java.sql.SQLFeatureNotSupportedException("Sequences are not supported for " + dialect.getProductName());
+		throw new java.sql.SQLFeatureNotSupportedException(
+				"Sequences are not supported for " + dialect.getProductName());
 	}
 
 	static Optional<GeneratedKeyCounterProvider> find(final Dialect dialect) {
@@ -92,9 +94,9 @@ public interface GeneratedKeyCounterProvider {
 		final List<GeneratedKeyCounterProvider> providers = ServiceLoader.load(GeneratedKeyCounterProvider.class)
 				.stream().map(ServiceLoader.Provider::get).filter(provider -> provider.supports(dialect)).toList();
 		if (providers.size() > 1) {
-			throw new IllegalStateException("Multiple generated-key counter providers support: "
-					+ dialect.getProductName() + " (" + providers.stream().map(p -> p.getClass().getName()).toList()
-					+ ")");
+			throw new IllegalStateException(
+					"Multiple generated-key counter providers support: " + dialect.getProductName() + " ("
+							+ providers.stream().map(p -> p.getClass().getName()).toList() + ")");
 		}
 		return providers.stream().findFirst();
 	}

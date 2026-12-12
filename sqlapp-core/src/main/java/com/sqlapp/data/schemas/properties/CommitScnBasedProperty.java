@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface CommitScnBasedProperty<T> {
-	
+
 	boolean isCommitScnBased();
 
 	T setCommitScnBased(boolean value);

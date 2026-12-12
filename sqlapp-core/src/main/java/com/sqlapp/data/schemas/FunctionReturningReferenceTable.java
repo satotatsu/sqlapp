@@ -56,25 +56,17 @@ import com.sqlapp.util.xml.StaxElementHandler;
  * @author satoh
  * 
  */
-public final class FunctionReturningReferenceTable extends
-		AbstractNamedObject<FunctionReturningReferenceTable> implements
-		HasParent<FunctionReturning>
-	, SchemaNameProperty<FunctionReturningReferenceTable>
-	, CollationProperty<FunctionReturningReferenceTable>
-	, CharacterSetProperty<FunctionReturningReferenceTable>
-	, CharacterSemanticsProperty<FunctionReturningReferenceTable>
-	, Mergeable<FunctionReturningReferenceTable>
-	, ColumnsProperty<FunctionReturningReferenceTable>
-	, ConstraintsProperty<FunctionReturningReferenceTable>
-	, IndexesProperty<FunctionReturningReferenceTable>
-	, TableSpaceNameProperty<FunctionReturningReferenceTable>
-	, IndexTableSpaceNameProperty<FunctionReturningReferenceTable>
-	, LobTableSpaceNameProperty<FunctionReturningReferenceTable>
-	, TableTypeProperty<FunctionReturningReferenceTable>
-	, TableDataStoreTypeProperty<FunctionReturningReferenceTable>
-	, PartitioningProperty<FunctionReturningReferenceTable>
-	, ReadonlyProperty<FunctionReturningReferenceTable>
-	, CompressionProperty<FunctionReturningReferenceTable> {
+public final class FunctionReturningReferenceTable extends AbstractNamedObject<FunctionReturningReferenceTable>
+		implements HasParent<FunctionReturning>, SchemaNameProperty<FunctionReturningReferenceTable>,
+		CollationProperty<FunctionReturningReferenceTable>, CharacterSetProperty<FunctionReturningReferenceTable>,
+		CharacterSemanticsProperty<FunctionReturningReferenceTable>, Mergeable<FunctionReturningReferenceTable>,
+		ColumnsProperty<FunctionReturningReferenceTable>, ConstraintsProperty<FunctionReturningReferenceTable>,
+		IndexesProperty<FunctionReturningReferenceTable>, TableSpaceNameProperty<FunctionReturningReferenceTable>,
+		IndexTableSpaceNameProperty<FunctionReturningReferenceTable>,
+		LobTableSpaceNameProperty<FunctionReturningReferenceTable>, TableTypeProperty<FunctionReturningReferenceTable>,
+		TableDataStoreTypeProperty<FunctionReturningReferenceTable>,
+		PartitioningProperty<FunctionReturningReferenceTable>, ReadonlyProperty<FunctionReturningReferenceTable>,
+		CompressionProperty<FunctionReturningReferenceTable> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -6483603161537304602L;
@@ -84,8 +76,8 @@ public final class FunctionReturningReferenceTable extends
 	private Table table = new Table();
 
 	@Override
-	protected Supplier<FunctionReturningReferenceTable> newInstance(){
-		return ()->new FunctionReturningReferenceTable();
+	protected Supplier<FunctionReturningReferenceTable> newInstance() {
+		return () -> new FunctionReturningReferenceTable();
 	}
 
 	@Override
@@ -102,8 +94,8 @@ public final class FunctionReturningReferenceTable extends
 	public FunctionReturningReferenceTable setSchemaName(String value) {
 		return this;
 	}
-	
-	protected Table getTable(){
+
+	protected Table getTable() {
 		return this.table;
 	}
 
@@ -141,10 +133,9 @@ public final class FunctionReturningReferenceTable extends
 		this.getTable().setName(name);
 		return this;
 	}
-	
+
 	@Override
-	protected void writeXml(String name, StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXml(String name, StaxWriter stax) throws XMLStreamException {
 		this.table.writeXml(name, stax);
 	}
 
@@ -162,17 +153,17 @@ public final class FunctionReturningReferenceTable extends
 			return false;
 		}
 		FunctionReturningReferenceTable val = cast(obj);
-		if (!this.table.equals(val.getTable(), equalsHandler)){
+		if (!this.table.equals(val.getTable(), equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
-	public FunctionReturningReferenceTable setTable(Table table){
-		if (table!=null){
-			Table clone=table.clone();
+
+	public FunctionReturningReferenceTable setTable(Table table) {
+		if (table != null) {
+			Table clone = table.clone();
 			clone.getRows().clear();
-			this.table=clone;
+			this.table = clone;
 		}
 		return instance();
 	}
@@ -211,8 +202,7 @@ public final class FunctionReturningReferenceTable extends
 						new AbstractSetValue<FunctionReturningReferenceTable, UniqueConstraint>() {
 							@Override
 							public void setValue(FunctionReturningReferenceTable target, String name,
-									UniqueConstraint setValue)
-									throws XMLStreamException {
+									UniqueConstraint setValue) throws XMLStreamException {
 								target.getConstraints().add(setValue);
 							}
 						});
@@ -228,7 +218,7 @@ public final class FunctionReturningReferenceTable extends
 			}
 		};
 	}
-	
+
 	@Override
 	public ColumnCollection getColumns() {
 		return this.getTable().getColumns();
@@ -334,10 +324,10 @@ public final class FunctionReturningReferenceTable extends
 	}
 
 	@Override
-	public String getCharacterSet(){
+	public String getCharacterSet() {
 		return this.getTable().getCharacterSet();
 	}
-	
+
 	@Override
 	public FunctionReturningReferenceTable setCharacterSet(String value) {
 		this.getTable().setCharacterSet(value);
@@ -345,7 +335,7 @@ public final class FunctionReturningReferenceTable extends
 	}
 
 	@Override
-	public String getCollation(){
+	public String getCollation() {
 		return this.getTable().getCollation();
 	}
 
@@ -357,7 +347,7 @@ public final class FunctionReturningReferenceTable extends
 
 	@Override
 	public FunctionReturning getParent() {
-		return (FunctionReturning)super.getParent();
+		return (FunctionReturning) super.getParent();
 	}
 
 	@Override
@@ -394,8 +384,7 @@ public final class FunctionReturningReferenceTable extends
 	}
 
 	/**
-	 * @param dialect
-	 *            the dialect to set
+	 * @param dialect the dialect to set
 	 */
 	@Override
 	public FunctionReturningReferenceTable setDialect(Dialect dialect) {

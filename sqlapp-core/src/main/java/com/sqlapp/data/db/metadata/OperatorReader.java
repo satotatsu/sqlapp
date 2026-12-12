@@ -24,26 +24,30 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Operator;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class OperatorReader extends AbstractSchemaObjectReader<Operator>{
+public abstract class OperatorReader extends AbstractSchemaObjectReader<Operator> {
 	/**
 	 * Operator名
 	 */
-	protected final static String OPERATOR_NAME="operator_name";
-	
+	protected final static String OPERATOR_NAME = "operator_name";
+
 	protected OperatorReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.OPERATORS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.OPERATOR.getCamelCaseNameLabel();
 	}
 

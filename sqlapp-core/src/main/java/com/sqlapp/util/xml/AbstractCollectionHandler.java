@@ -22,33 +22,37 @@ package com.sqlapp.util.xml;
 import javax.xml.stream.XMLStreamException;
 
 import com.sqlapp.util.StaxReader;
+
 /**
  * コレクションの読み込み抽象クラス
+ * 
  * @author satoh
  *
  */
-public abstract class AbstractCollectionHandler<T> extends AbstractStaxElementHandler{
+public abstract class AbstractCollectionHandler<T> extends AbstractStaxElementHandler {
 
-
-	/* (non-Javadoc)
-	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util.StaxReader)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util.
+	 * StaxReader)
 	 */
 	@Override
 	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
-		Object val=createNewInstance();
-		while(reader.hasNext()){
-			if (reader.isStartElement()){
+		Object val = createNewInstance();
+		while (reader.hasNext()) {
+			if (reader.isStartElement()) {
 				reader.next();
 			}
-			if (match(reader)&&reader.isEndElement()){
+			if (match(reader) && reader.isEndElement()) {
 				reader.next();
 				break;
-			} else{
+			} else {
 				callChilds(reader, val);
 			}
 		}
 		callParent(reader, getLocalName(), parentObject, val);
 	}
-	
+
 	protected abstract T createNewInstance();
 }

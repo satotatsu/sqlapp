@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalSecond;
 
 /**
  * IntervalSecond配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalSecondArrayConverter extends AbstractArrayConverter<IntervalSecond[],IntervalSecond>{
+public class IntervalSecondArrayConverter extends AbstractArrayConverter<IntervalSecond[], IntervalSecond> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalSecondArrayConverter extends AbstractArrayConverter<Interva
 
 	@Override
 	protected void setArray(IntervalSecond[] array, int i, IntervalSecond value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

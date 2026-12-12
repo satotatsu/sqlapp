@@ -23,32 +23,37 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.XmlSchema;
+
 /**
  * XMLスキーマ読み込み
+ * 
  * @author satoh
  *
  */
-public abstract class XmlSchemaReader extends AbstractSchemaObjectReader<XmlSchema>{
+public abstract class XmlSchemaReader extends AbstractSchemaObjectReader<XmlSchema> {
 	/**
 	 * ルール名
 	 */
-	protected final static String XML_SHCEMA_NAME="xml_schema_name";
-	
+	protected final static String XML_SHCEMA_NAME = "xml_schema_name";
+
 	protected XmlSchemaReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.XML_SCHEMAS;
 	}
 
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.XML_SCHEMA.getCamelCaseNameLabel();
 	}
 

@@ -68,11 +68,11 @@ public abstract class AbstractPreparedStatement<T extends PreparedStatement> ext
 	private String getLogSql() {
 		if (isSqlLogEnabled()) {
 			// Do not guess marker positions in vendor-specific SQL syntax. Preserve
-			// the original SQL and report bindings separately when interpolation is ambiguous.
-			if (sql.indexOf('\'') >= 0 || sql.indexOf('"') >= 0 || sql.indexOf('`') >= 0
-					|| sql.indexOf('[') >= 0 || sql.indexOf('$') >= 0 || sql.indexOf('#') >= 0
-					|| sql.contains("--") || sql.contains("/*") || sql.contains("??")
-					|| parameters.size() != sqlParts.length - 1) {
+			// the original SQL and report bindings separately when interpolation is
+			// ambiguous.
+			if (sql.indexOf('\'') >= 0 || sql.indexOf('"') >= 0 || sql.indexOf('`') >= 0 || sql.indexOf('[') >= 0
+					|| sql.indexOf('$') >= 0 || sql.indexOf('#') >= 0 || sql.contains("--") || sql.contains("/*")
+					|| sql.contains("??") || parameters.size() != sqlParts.length - 1) {
 				return sql + "\n/* parameters: " + parameters + " */";
 			}
 			final StringBuilder builder = new StringBuilder(sql.length() * 2);

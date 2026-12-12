@@ -10,7 +10,9 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
-/** Selects added/modified migration nodes and every transitive downstream node. */
+/**
+ * Selects added/modified migration nodes and every transitive downstream node.
+ */
 public final class MigrationNodeStateSelector {
 
 	private MigrationNodeStateSelector() {

@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Line;
 
 /**
  * Line配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class LineArrayConverter extends AbstractArrayConverter<Line[],Line>{
+public class LineArrayConverter extends AbstractArrayConverter<Line[], Line> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class LineArrayConverter extends AbstractArrayConverter<Line[],Line>{
 
 	@Override
 	protected void setArray(Line[] array, int i, Line value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

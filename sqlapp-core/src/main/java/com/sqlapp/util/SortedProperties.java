@@ -28,56 +28,56 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.Vector;
 
-public class SortedProperties extends Properties{
+public class SortedProperties extends Properties {
 	/**
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
 
 	private Comparator<String> comparator;
-	
-	public SortedProperties(){
-		this.comparator=new StringComparator();
+
+	public SortedProperties() {
+		this.comparator = new StringComparator();
 	}
-	
-	public SortedProperties(Comparator<String> comparator){
-		this.comparator=comparator;
+
+	public SortedProperties(Comparator<String> comparator) {
+		this.comparator = comparator;
 	}
-	
+
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	@Override
 	public synchronized Enumeration<Object> keys() {
 		Enumeration<Object> keysEnum = super.keys();
 		Vector keyList = new Vector();
-		while(keysEnum.hasMoreElements()){
+		while (keysEnum.hasMoreElements()) {
 			keyList.add(keysEnum.nextElement());
 		}
 		Collections.sort(keyList, comparator);
 		return keyList.elements();
 	}
 
-	static class StringComparator implements Comparator<String>{
+	static class StringComparator implements Comparator<String> {
 
 		@Override
 		public int compare(String o1, String o2) {
-			String[] split1=o1.split("\\.");
-			String[] split2=o2.split("\\.");
-			if (split1.length>split2.length){
+			String[] split1 = o1.split("\\.");
+			String[] split2 = o2.split("\\.");
+			if (split1.length > split2.length) {
 				return 1;
-			} else if (split1.length<split2.length){
+			} else if (split1.length < split2.length) {
 				return -1;
 			}
 			return o1.compareTo(o2);
 		}
-		
+
 	}
 
 	@Override
-	public Set<Map.Entry<Object,Object>> entrySet(){
-		Map<Object,Object> map=new LinkedHashMap<>();
+	public Set<Map.Entry<Object, Object>> entrySet() {
+		Map<Object, Object> map = new LinkedHashMap<>();
 		Enumeration<Object> keysEnum = keys();
-		while(keysEnum.hasMoreElements()){
-			Object key=keysEnum.nextElement();
+		while (keysEnum.hasMoreElements()) {
+			Object key = keysEnum.nextElement();
 			map.put(key, this.get(key));
 		}
 		return map.entrySet();

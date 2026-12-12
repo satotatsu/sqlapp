@@ -33,10 +33,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class ObjectPrivilege extends
-		AbstractObjectPrivilege<ObjectPrivilege> implements
-		HasParent<ObjectPrivilegeCollection>
-	,HierachyProperty<ObjectPrivilege>{
+public final class ObjectPrivilege extends AbstractObjectPrivilege<ObjectPrivilege>
+		implements HasParent<ObjectPrivilegeCollection>, HierachyProperty<ObjectPrivilege> {
 	/**
 	 * serialVersionUID
 	 */
@@ -44,11 +42,13 @@ public final class ObjectPrivilege extends
 	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
-	private boolean hierachy = (Boolean)SchemaProperties.HIERACHY.getDefaultValue();
+	private boolean hierachy = (Boolean) SchemaProperties.HIERACHY.getDefaultValue();
+
 	@Override
-	protected Supplier<ObjectPrivilege> newInstance(){
-		return ()->new ObjectPrivilege();
+	protected Supplier<ObjectPrivilege> newInstance() {
+		return () -> new ObjectPrivilege();
 	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -98,7 +98,6 @@ public final class ObjectPrivilege extends
 		super.toString(builder);
 		builder.add(SchemaProperties.HIERACHY, this.isHierachy());
 	}
-
 
 	@Override
 	protected String getObjectNameLabel() {

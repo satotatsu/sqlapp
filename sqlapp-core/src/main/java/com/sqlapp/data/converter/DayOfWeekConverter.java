@@ -23,7 +23,9 @@ import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.temporal.TemporalAccessor;
 
-/** Adds ISO numeric values and date fields to the existing enum-name conversion. */
+/**
+ * Adds ISO numeric values and date fields to the existing enum-name conversion.
+ */
 public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 
 	private static final long serialVersionUID = 1L;
@@ -58,8 +60,8 @@ public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 	}
 
 	/**
-	 * English and Japanese full or short names, case-insensitive ("MONDAY",
-	 * "mon", "月曜日" / "NOVEMBER", "Nov", "11月").
+	 * English and Japanese full or short names, case-insensitive ("MONDAY", "mon",
+	 * "月曜日" / "NOVEMBER", "Nov", "11月").
 	 */
 	private static DayOfWeek byName(final String text) {
 		for (final DayOfWeek candidate : DayOfWeek.values()) {

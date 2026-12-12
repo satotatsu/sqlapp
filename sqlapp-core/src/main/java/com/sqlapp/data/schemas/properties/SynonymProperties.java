@@ -19,5 +19,6 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface SynonymProperties<T> extends ObjectSchemaNameProperty<T>,ObjectNameProperty<T>,DbLinkNameProperty<T>{
+public interface SynonymProperties<T>
+		extends ObjectSchemaNameProperty<T>, ObjectNameProperty<T>, DbLinkNameProperty<T> {
 }

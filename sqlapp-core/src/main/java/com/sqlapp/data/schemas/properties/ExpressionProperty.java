@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ExpressionProperty<T>{
+public interface ExpressionProperty<T> {
 	String getExpression();
 
 	T setExpression(String value);

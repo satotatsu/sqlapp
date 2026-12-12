@@ -32,8 +32,7 @@ public interface ExpiredAtProperty<T> {
 	/**
 	 * set value
 	 * 
-	 * @param value
-	 *            the value to set
+	 * @param value the value to set
 	 */
 	T setExpiredAt(Timestamp value);
 }

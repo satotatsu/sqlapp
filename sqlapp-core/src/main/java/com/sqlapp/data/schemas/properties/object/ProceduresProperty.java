@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ProceduresProperty<T> extends ProceduresGetter{
+public interface ProceduresProperty<T> extends ProceduresGetter {
 }

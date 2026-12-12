@@ -19,15 +19,24 @@ public record UuidSemantics(Version version, Form form, boolean uppercase) {
 		RANDOM,
 		/** Time and node based (version 1). */
 		TIME_BASED,
-		/** Time-ordered, such as version 7 or a version 1 value with swapped time fields. */
+		/**
+		 * Time-ordered, such as version 7 or a version 1 value with swapped time
+		 * fields.
+		 */
 		TIME_ORDERED,
-		/** A product-specific layout, such as Oracle SYS_GUID or SQL Server NEWSEQUENTIALID. */
+		/**
+		 * A product-specific layout, such as Oracle SYS_GUID or SQL Server
+		 * NEWSEQUENTIALID.
+		 */
 		PRODUCT_SPECIFIC
 	}
 
 	/** How the UUID value is represented. */
 	public enum Form {
-		/** A native UUID type such as PostgreSQL {@code uuid} or SQL Server {@code uniqueidentifier}. */
+		/**
+		 * A native UUID type such as PostgreSQL {@code uuid} or SQL Server
+		 * {@code uniqueidentifier}.
+		 */
 		NATIVE,
 		/** 36 characters with hyphens. */
 		TEXT,

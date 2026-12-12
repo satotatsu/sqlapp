@@ -30,7 +30,7 @@ import com.sqlapp.util.xml.EmptyTextSkipHandler;
 class ColumnCollectionXmlReaderHandler extends AbstractNamedObjectCollectionXmlReaderHandler<ColumnCollection> {
 
 	public ColumnCollectionXmlReaderHandler() {
-		super(()->new ColumnCollection());
+		super(() -> new ColumnCollection());
 	}
 
 	@Override
@@ -44,12 +44,11 @@ class ColumnCollectionXmlReaderHandler extends AbstractNamedObjectCollectionXmlR
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object
-	 * , java.lang.String, java.lang.String, java.lang.Object)
+	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object ,
+	 * java.lang.String, java.lang.String, java.lang.Object)
 	 */
 	@Override
-	protected ColumnCollection getInstance(Object parentObject,
-			ColumnCollection obj) {
+	protected ColumnCollection getInstance(Object parentObject, ColumnCollection obj) {
 		if (parentObject instanceof Table) {
 			Table table = (Table) parentObject;
 			if (table.getColumns() != null) {
@@ -62,8 +61,7 @@ class ColumnCollectionXmlReaderHandler extends AbstractNamedObjectCollectionXmlR
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.dataset.AbstractNamedObjectListHandler#createNewInstance()
+	 * @see com.sqlapp.dataset.AbstractNamedObjectListHandler#createNewInstance()
 	 */
 	@Override
 	protected ColumnCollection createNewInstance() {

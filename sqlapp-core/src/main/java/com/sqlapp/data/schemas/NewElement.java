@@ -23,12 +23,12 @@ import java.util.function.Consumer;
 
 public interface NewElement<T extends DbObject<?>, U extends DbObjectCollection<T>> {
 	T newElement();
-	
+
 	@SuppressWarnings("unchecked")
-	default U add(Consumer<T> c){
-		T obj=newElement();
+	default U add(Consumer<T> c) {
+		T obj = newElement();
 		c.accept(obj);
-		((U)this).add(obj);
-		return (U)this;
+		((U) this).add(obj);
+		return (U) this;
 	}
 }

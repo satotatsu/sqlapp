@@ -19,6 +19,7 @@
 
 package com.sqlapp.data.db.command;
 
+import java.io.File;
 import java.util.List;
 
 import com.sqlapp.data.db.command.properties.EqualsHandlerProperty;
@@ -28,6 +29,8 @@ import com.sqlapp.data.db.sql.Options;
 import com.sqlapp.data.db.sql.SqlFactory;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlOperation;
+import com.sqlapp.data.schemas.ColumnRenameDeclarations;
+import com.sqlapp.data.schemas.ColumnRenameDetection;
 import com.sqlapp.data.schemas.DbCommonObject;
 import com.sqlapp.data.schemas.DbObject;
 import com.sqlapp.data.schemas.DbObjectCollection;
@@ -38,6 +41,7 @@ import com.sqlapp.data.schemas.EqualsHandler;
 import com.sqlapp.data.schemas.State;
 import com.sqlapp.util.CommonUtils;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -68,14 +72,34 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 
 	private Options schemaOptions = new Options();
 
+	/**
+	 * NONE, INFER or EXPLICIT; {@code null} keeps the mode of the equals handler.
+	 */
+	private ColumnRenameDetection columnRenameDetection;
+
+	/**
+	 * Column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
+	 * declarations of the equals handler.
+	 */
+	private File columnRenamesFile;
+
+	/** True after an odd number of {@link #swap()} calls. */
+	@Setter(AccessLevel.NONE)
+	private boolean swapped;
+
+	/** Result of checking the declarations in the last run. */
+	@Setter(AccessLevel.NONE)
+	private ColumnRenameDeclarations.Check columnRenameCheck = ColumnRenameDeclarations.Check.EMPTY;
+
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	@Override
 	protected void doRun() {
 		sqlOperations = CommonUtils.list();
+		final EqualsHandler equalsHandler = equalsHandler();
 		if (this.getTarget() instanceof DbObject) {
 			final DbObject original = (DbObject) this.getOriginal();
 			final DbObject target = (DbObject) this.getTarget();
-			final DbObjectDifference difference = original.diff(target, getEqualsHandler());
+			final DbObjectDifference difference = original.diff(target, equalsHandler);
 			final SqlFactoryRegistry sqlFactoryRegistry = getSqlFactoryRegistry(target);
 			if (this.getSchemaOptions() != null) {
 				sqlFactoryRegistry.setOptions(this.getSchemaOptions());
@@ -85,7 +109,7 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 		} else {
 			final DbObjectCollection original = (DbObjectCollection) this.getOriginal();
 			final DbObjectCollection target = (DbObjectCollection) this.getTarget();
-			final DbObjectDifferenceCollection differences = original.diff(target, getEqualsHandler());
+			final DbObjectDifferenceCollection differences = original.diff(target, equalsHandler);
 			final SqlFactoryRegistry sqlFactoryRegistry = getSqlFactoryRegistry(target);
 			if (this.getSchemaOptions() != null) {
 				sqlFactoryRegistry.setOptions(this.getSchemaOptions());
@@ -101,6 +125,22 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 		}
 	}
 
+	/**
+	 * The handler with the rename settings applied. After {@link #swap()} the
+	 * declarations are reversed, so that version-down SQL renames the columns back.
+	 */
+	private EqualsHandler equalsHandler() {
+		EqualsHandler handler = ColumnRenamesFile.apply(getEqualsHandler(), columnRenameDetection, columnRenamesFile);
+		if (swapped) {
+			handler.setColumnRenameDeclarations(handler.getColumnRenameDeclarations().reversed());
+		}
+		columnRenameCheck = handler.getColumnRenameDeclarations().check(this.getOriginal(), this.getTarget());
+		for (final ColumnRenameDeclarations.Warning warning : columnRenameCheck.warnings()) {
+			this.warn(warning.code() + ": " + warning.message());
+		}
+		return handler;
+	}
+
 	private SqlFactory<?> getSqlFactory(final SqlFactoryRegistry sqlFactoryRegistry,
 			final DbObjectDifference difference) {
 		return sqlFactoryRegistry.getSqlFactory(difference);
@@ -114,6 +154,7 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 		final DbCommonObject<?> target = this.target;
 		this.original = target;
 		this.target = original;
+		this.swapped = !this.swapped;
 	}
 
 }

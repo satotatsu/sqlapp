@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface LengthProperties<T> extends LengthProperty<T>, OctetLengthProperty<T>{
+public interface LengthProperties<T> extends LengthProperty<T>, OctetLengthProperty<T> {
 }

@@ -19,7 +19,9 @@
 
 package com.sqlapp.data.converter;
 
-/** Converts values to a Character array using the configured element converter. */
+/**
+ * Converts values to a Character array using the configured element converter.
+ */
 public class CharacterArrayConverter extends AbstractArrayConverter<Character[], Character> {
 
 	private static final long serialVersionUID = 1L;

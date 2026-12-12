@@ -8,19 +8,17 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Tracks independent rate and ETA baselines for every migration in a job. */
-public final class BulkMigrationJobProgressTracker
-		implements ChunkedBulkMigrationListener {
+public final class BulkMigrationJobProgressTracker implements ChunkedBulkMigrationListener {
 	private final Map<String, BulkMigrationProgressTracker> trackers;
 	private final Map<String, Long> totalRowsByMigration;
-	private final Map<String, BulkMigrationProgressSnapshot> snapshots =
-			new LinkedHashMap<>();
+	private final Map<String, BulkMigrationProgressSnapshot> snapshots = new LinkedHashMap<>();
 	private volatile BulkMigrationProgressSnapshot latest;
 
 	public BulkMigrationJobProgressTracker(final Map<String, Long> totalRowsByMigration,
 			final Consumer<BulkMigrationProgressSnapshot> consumer) {
 		Objects.requireNonNull(totalRowsByMigration, "totalRowsByMigration");
-		final Consumer<BulkMigrationProgressSnapshot> target = consumer == null
-				? snapshot -> { } : consumer;
+		final Consumer<BulkMigrationProgressSnapshot> target = consumer == null ? snapshot -> {
+		} : consumer;
 		final Map<String, BulkMigrationProgressTracker> values = new LinkedHashMap<>();
 		final Map<String, Long> totals = new LinkedHashMap<>();
 		totalRowsByMigration.forEach((migrationId, totalRows) -> {
@@ -42,8 +40,7 @@ public final class BulkMigrationJobProgressTracker
 	}
 
 	public BulkMigrationJobProgressTracker(final BulkMigrationJobPlan plan,
-			final Map<String, Long> totalRowsByMigration,
-			final Consumer<BulkMigrationProgressSnapshot> consumer) {
+			final Map<String, Long> totalRowsByMigration, final Consumer<BulkMigrationProgressSnapshot> consumer) {
 		this(validatePlanTotals(plan, totalRowsByMigration), consumer);
 	}
 
@@ -69,13 +66,11 @@ public final class BulkMigrationJobProgressTracker
 		return totalRowsByMigration;
 	}
 
-	private BulkMigrationProgressTracker tracker(
-			final ChunkedBulkMigrationProgress progress) {
+	private BulkMigrationProgressTracker tracker(final ChunkedBulkMigrationProgress progress) {
 		Objects.requireNonNull(progress, "progress");
 		final var tracker = trackers.get(progress.getMigrationId());
 		if (tracker == null) {
-			throw new IllegalArgumentException("Unknown migrationId in job progress: "
-					+ progress.getMigrationId());
+			throw new IllegalArgumentException("Unknown migrationId in job progress: " + progress.getMigrationId());
 		}
 		return tracker;
 	}
@@ -88,8 +83,7 @@ public final class BulkMigrationJobProgressTracker
 		for (final BulkMigrationJobTask task : plan.getTasks()) {
 			final String migrationId = task.getOptions().getMigrationId();
 			if (!totals.containsKey(migrationId)) {
-				throw new IllegalArgumentException(
-						"Missing total-row configuration for migrationId: " + migrationId);
+				throw new IllegalArgumentException("Missing total-row configuration for migrationId: " + migrationId);
 			}
 			ordered.put(migrationId, totals.get(migrationId));
 		}

@@ -26,6 +26,8 @@ import java.io.IOException;
 import com.sqlapp.data.db.command.properties.EqualsHandlerProperty;
 import com.sqlapp.data.db.command.properties.OriginalFileProperty;
 import com.sqlapp.data.db.command.properties.TargetFileProperty;
+import com.sqlapp.data.schemas.ColumnRenameDeclarations;
+import com.sqlapp.data.schemas.ColumnRenameDetection;
 import com.sqlapp.data.schemas.DbCommonObject;
 import com.sqlapp.data.schemas.DbObject;
 import com.sqlapp.data.schemas.DbObjectCollection;
@@ -55,6 +57,17 @@ public class DiffCommand extends AbstractCommand
 
 	private EqualsHandler equalsHandler = new DefaultSchemaEqualsHandler();
 
+	/**
+	 * NONE, INFER or EXPLICIT; {@code null} keeps the mode of the equals handler.
+	 */
+	private ColumnRenameDetection columnRenameDetection;
+
+	/**
+	 * Column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
+	 * declarations of the equals handler.
+	 */
+	private File columnRenamesFile;
+
 	@Override
 	protected void doRun() {
 		DbCommonObject<?> original = null;
@@ -77,7 +90,12 @@ public class DiffCommand extends AbstractCommand
 			throw new CommandException("Original and Target class unmatch. original=[" + original.getClass()
 					+ "], target=[" + target.getClass() + "].");
 		}
-		EqualsHandler equalsHandler = getEqualsHandler();
+		final EqualsHandler equalsHandler = ColumnRenamesFile.apply(getEqualsHandler(), columnRenameDetection,
+				columnRenamesFile);
+		for (final ColumnRenameDeclarations.Warning warning : equalsHandler.getColumnRenameDeclarations()
+				.check(original, target).warnings()) {
+			this.warn(warning.code() + ": " + warning.message());
+		}
 		boolean result = original.equals(target, equalsHandler);
 		if (!result) {
 			printResult(original, target, equalsHandler);

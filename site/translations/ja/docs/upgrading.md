@@ -37,6 +37,11 @@ Java では `new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRen
 両方を含むテーブルの差分を拒否しなくなりました。`INFER` では、以前のあいまいさの
 検査がそのまま適用されます。
 
+推測せずに列の名前を変えるには、rename を YAML ファイルで宣言し、
+`generateDiffSql`、`diffSchemaXml`、`diagnoseDdlRisk` で `columnRenameDetection` を
+`EXPLICIT` にして `columnRenamesFile` を指定します。宣言した組だけが rename に
+なります。[列の rename の宣言](gradle-plugin/column-renames.md)を参照してください。
+
 差分は、DECIMAL や NUMERIC のように scale を持つ型の scale も比較するように
 なりました。以前は scale だけの変更が無視されていましたが、いまは差分として
 SQL を生成します。

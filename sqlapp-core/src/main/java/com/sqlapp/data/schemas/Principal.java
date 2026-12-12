@@ -21,29 +21,32 @@ package com.sqlapp.data.schemas;
 
 /**
  * プリンシパル(ユーザー・ロールの親クラス)に対応したオブジェクト
+ * 
  * @author satoh
  *
  */
-public abstract class Principal<T extends Principal<T>> extends AbstractNamedObject<T>{
+public abstract class Principal<T extends Principal<T>> extends AbstractNamedObject<T> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
-	
-	public Principal(){
+
+	public Principal() {
 	}
 
-	public Principal(String name){
+	public Principal(String name) {
 		super(name);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj, EqualsHandler equalsHandler){
-		if (!(obj instanceof Principal)){
+	public boolean equals(Object obj, EqualsHandler equalsHandler) {
+		if (!(obj instanceof Principal)) {
 			return false;
 		}
-		if (!super.equals(obj, equalsHandler)){
+		if (!super.equals(obj, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);

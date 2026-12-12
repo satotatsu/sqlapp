@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * Language IF
+ * 
  * @author satoh
  *
  */
 public interface LanguageProperty<T> {
 
 	String getLanguage();
+
 	T setLanguage(String language);
 }

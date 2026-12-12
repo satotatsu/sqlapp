@@ -35,7 +35,7 @@ import com.sqlapp.util.SimpleBeanWrapper;
  * @author tatsuo satoh
  * 
  */
-public class CompositeSqlFactory extends AbstractSqlFactory<DbObject<?>,AbstractSqlBuilder<?>> {
+public class CompositeSqlFactory extends AbstractSqlFactory<DbObject<?>, AbstractSqlBuilder<?>> {
 
 	private List<SqlFactory<?>> commands;
 
@@ -55,8 +55,7 @@ public class CompositeSqlFactory extends AbstractSqlFactory<DbObject<?>,Abstract
 	protected List<SqlOperation> getSqlFromObject(Object obj) {
 		List<SqlOperation> result = CommonUtils.list();
 		for (SqlFactory<?> command : commands) {
-			List<SqlOperation> value = SimpleBeanUtils.getInstance(
-					command.getClass()).invoke(command,
+			List<SqlOperation> value = SimpleBeanUtils.getInstance(command.getClass()).invoke(command,
 					SqlFactory.COMMAND_METHOD, obj);
 			result.addAll(value);
 		}
@@ -66,26 +65,19 @@ public class CompositeSqlFactory extends AbstractSqlFactory<DbObject<?>,Abstract
 	protected List<SqlOperation> getSqlFromObject(Difference<?> obj) {
 		List<SqlOperation> result = CommonUtils.list();
 		for (SqlFactory<?> command : commands) {
-			SimpleBeanWrapper beanWrapper = SimpleBeanUtils.getInstance(command
-					.getClass());
+			SimpleBeanWrapper beanWrapper = SimpleBeanUtils.getInstance(command.getClass());
 			List<SqlOperation> value = null;
 			if (beanWrapper.hasMethod(SqlFactory.COMMAND_METHOD, obj)) {
-				value = beanWrapper.invoke(command, SqlFactory.COMMAND_METHOD,
-						obj);
+				value = beanWrapper.invoke(command, SqlFactory.COMMAND_METHOD, obj);
 				result.addAll(value);
 			} else {
 				if (obj.getState() == State.Added) {
-					value = beanWrapper.invoke(command,
-							SqlFactory.COMMAND_METHOD, obj.getTarget());
+					value = beanWrapper.invoke(command, SqlFactory.COMMAND_METHOD, obj.getTarget());
 				} else if (obj.getState() == State.Deleted) {
-					value = beanWrapper.invoke(command,
-							SqlFactory.COMMAND_METHOD, obj.getOriginal());
+					value = beanWrapper.invoke(command, SqlFactory.COMMAND_METHOD, obj.getOriginal());
 				} else {
-					value = beanWrapper.invoke(
-							command,
-							SqlFactory.COMMAND_METHOD,
-							obj.getTarget() != null ? obj.getTarget() : obj
-									.getOriginal());
+					value = beanWrapper.invoke(command, SqlFactory.COMMAND_METHOD,
+							obj.getTarget() != null ? obj.getTarget() : obj.getOriginal());
 				}
 				result.addAll(value);
 			}

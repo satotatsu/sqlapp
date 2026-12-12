@@ -10,9 +10,10 @@ import com.sqlapp.data.diagnostics.DiagnosticRule;
 import com.sqlapp.data.diagnostics.DiagnosticSeverity;
 
 /**
- * The generic DDL risk rules of the first release. Rule IDs are never changed or
- * reused; a change of meaning gets a new ID. Locking, table rewrites, online DDL
- * and implicit commits are product-specific and not diagnosed by these rules.
+ * The generic DDL risk rules of the first release. Rule IDs are never changed
+ * or reused; a change of meaning gets a new ID. Locking, table rewrites, online
+ * DDL and implicit commits are product-specific and not diagnosed by these
+ * rules.
  */
 public final class DdlRiskRules {
 	/** Ruleset ID recorded in results and reports. */
@@ -32,13 +33,12 @@ public final class DdlRiskRules {
 	public static final DiagnosticRule ADD_UNIQUENESS = new DiagnosticRule("DDL005", 1, DiagnosticSeverity.WARNING,
 			"Unique constraint, primary key or unique index is added to an existing table", true,
 			List.of("DUPLICATE_COUNT", "NULL_COUNT"));
-	public static final DiagnosticRule ADD_NOT_NULL_COLUMN = new DiagnosticRule("DDL006", 1,
-			DiagnosticSeverity.WARNING, "NOT NULL column is added to an existing table", true,
-			List.of("ROW_COUNT"));
+	public static final DiagnosticRule ADD_NOT_NULL_COLUMN = new DiagnosticRule("DDL006", 1, DiagnosticSeverity.WARNING,
+			"NOT NULL column is added to an existing table", true, List.of("ROW_COUNT"));
 
 	/** All rules in ID order. */
-	public static final List<DiagnosticRule> ALL = List.of(DROP_TABLE, DROP_COLUMN, NARROWING_TYPE_CHANGE,
-			SET_NOT_NULL, ADD_UNIQUENESS, ADD_NOT_NULL_COLUMN);
+	public static final List<DiagnosticRule> ALL = List.of(DROP_TABLE, DROP_COLUMN, NARROWING_TYPE_CHANGE, SET_NOT_NULL,
+			ADD_UNIQUENESS, ADD_NOT_NULL_COLUMN);
 
 	private static final Map<String, DiagnosticRule> BY_ID = ALL.stream()
 			.collect(Collectors.toUnmodifiableMap(DiagnosticRule::id, Function.identity()));

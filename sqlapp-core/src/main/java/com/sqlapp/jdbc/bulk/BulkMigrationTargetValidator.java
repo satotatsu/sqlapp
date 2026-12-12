@@ -22,28 +22,36 @@ public final class BulkMigrationTargetValidator {
 		validate(connection, plan, true);
 	}
 
-	/** Structural preflight only; never authorizes copying into an occupied target. */
-	public static void validateStructure(final Connection connection, final BulkMigrationJobPlan plan) throws SQLException {
+	/**
+	 * Structural preflight only; never authorizes copying into an occupied target.
+	 */
+	public static void validateStructure(final Connection connection, final BulkMigrationJobPlan plan)
+			throws SQLException {
 		validate(connection, plan, false);
 	}
 
 	/** Enforces task opt-in emptiness before lifecycle maintenance or writes. */
 	static void validateRequiredEmptyTargets(final Connection connection, final BulkMigrationJobPlan plan)
 			throws SQLException {
-		if (plan.getTasks().stream().noneMatch(BulkMigrationJobTask::isRequireEmptyTarget)) return;
-		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection).supportsJdbcTableMetadata()) {
+		if (plan.getTasks().stream().noneMatch(BulkMigrationJobTask::isRequireEmptyTarget))
+			return;
+		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection)
+				.supportsJdbcTableMetadata()) {
 			validateNative(connection, plan, true);
 			return;
 		}
 		for (final BulkMigrationJobTask task : plan.getTasks()) {
-			if (task.isRequireEmptyTarget()) validate(connection, task, true);
+			if (task.isRequireEmptyTarget())
+				validate(connection, task, true);
 		}
 	}
 
-	private static void validate(final Connection connection, final BulkMigrationJobPlan plan, boolean checkEmpty) throws SQLException {
+	private static void validate(final Connection connection, final BulkMigrationJobPlan plan, boolean checkEmpty)
+			throws SQLException {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(plan, "plan").validateUnchanged();
-		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection).supportsJdbcTableMetadata()) {
+		if (!com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection)
+				.supportsJdbcTableMetadata()) {
 			validateNative(connection, plan, checkEmpty);
 			return;
 		}
@@ -52,43 +60,59 @@ public final class BulkMigrationTargetValidator {
 		}
 	}
 
-	/** Reads canonical metadata in one batch for a logical schema; null means absent. */
-	public static com.sqlapp.data.schemas.Schema readNativeTargetSchema(Connection connection, Table target) throws SQLException {
+	/**
+	 * Reads canonical metadata in one batch for a logical schema; null means
+	 * absent.
+	 */
+	public static com.sqlapp.data.schemas.Schema readNativeTargetSchema(Connection connection, Table target)
+			throws SQLException {
 		final var dialect = com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection);
 		final var reader = dialect.getCatalogReader().getSchemaReader();
-		final String schemaName = target.getSchemaName() == null ? reader.getCurrentSchemaName(connection) : target.getSchemaName();
-		if (schemaName == null) throw new SQLException("Specify a target schema; its current schema cannot be resolved.");
+		final String schemaName = target.getSchemaName() == null ? reader.getCurrentSchemaName(connection)
+				: target.getSchemaName();
+		if (schemaName == null)
+			throw new SQLException("Specify a target schema; its current schema cannot be resolved.");
 		reader.setCatalogName(target.getCatalogName());
 		reader.setSchemaName(schemaName);
 		final var matches = reader.getAllFull(connection).stream()
 				.filter(schema -> java.util.Objects.equals(schema.getName(), schemaName)).toList();
-		if (matches.size() > 1) throw new SQLException("Ambiguous native target schema: " + target.getSchemaName());
+		if (matches.size() > 1)
+			throw new SQLException("Ambiguous native target schema: " + target.getSchemaName());
 		return matches.isEmpty() ? null : matches.getFirst();
 	}
 
-	private static void validateNative(Connection connection, BulkMigrationJobPlan plan, boolean checkEmpty) throws SQLException {
+	private static void validateNative(Connection connection, BulkMigrationJobPlan plan, boolean checkEmpty)
+			throws SQLException {
 		var schemas = new java.util.HashMap<String, com.sqlapp.data.schemas.Schema>();
 		for (var task : plan.getTasks()) {
-			if (!task.isFullScan()) throw new SQLException("Native target metadata validation requires full-scan INSERT; keyset migration is unavailable.");
+			if (!task.isFullScan())
+				throw new SQLException(
+						"Native target metadata validation requires full-scan INSERT; keyset migration is unavailable.");
 			var target = task.getEffectiveTargetTable();
 			String identity = target.getCatalogName() + "\u0000" + target.getSchemaName();
-			if (!schemas.containsKey(identity)) schemas.put(identity, readNativeTargetSchema(connection, target));
+			if (!schemas.containsKey(identity))
+				schemas.put(identity, readNativeTargetSchema(connection, target));
 			var schema = schemas.get(identity);
-			var matches = schema == null ? java.util.List.<Table>of() : schema.getTables().stream()
-					.filter(table -> table.getName().equalsIgnoreCase(target.getName())).toList();
+			var matches = schema == null ? java.util.List.<Table>of()
+					: schema.getTables().stream().filter(table -> table.getName().equalsIgnoreCase(target.getName()))
+							.toList();
 			if (matches.size() != 1 || !matches.getFirst().getName().equals(target.getName()))
 				throw new SQLException("Bulk migration target table was not found uniquely: " + qualified(target));
 			for (var column : target.getColumns())
-				if (matches.getFirst().getColumns().stream().noneMatch(actual -> actual.getName().equals(column.getName())))
+				if (matches.getFirst().getColumns().stream()
+						.noneMatch(actual -> actual.getName().equals(column.getName())))
 					throw new SQLException("Bulk migration target table is missing column: " + column.getName());
-			if (checkEmpty && task.isRequireEmptyTarget()) validateEmpty(connection, task);
+			if (checkEmpty && task.isRequireEmptyTarget())
+				validateEmpty(connection, task);
 		}
 	}
 
-	private static void validate(final Connection connection, final BulkMigrationJobTask task, boolean checkEmpty) throws SQLException {
+	private static void validate(final Connection connection, final BulkMigrationJobTask task, boolean checkEmpty)
+			throws SQLException {
 		final Table target = task.getEffectiveTargetTable();
 		final List<Identity> matches = new ArrayList<>();
-		// MySQL and MariaDB report databases, which sqlapp models as schemas, as catalogs.
+		// MySQL and MariaDB report databases, which sqlapp models as schemas, as
+		// catalogs.
 		final boolean catalogSchemas = com.sqlapp.jdbc.JdbcUtils.catalogsAreSchemas(connection.getMetaData());
 		final String catalog = catalogSchemas && target.getSchemaName() != null ? target.getSchemaName()
 				: target.getCatalogName();
@@ -104,12 +128,12 @@ public final class BulkMigrationTargetValidator {
 			}
 		}
 		if (matches.isEmpty()) {
-			throw new SQLException("Bulk migration target table was not found for task " + task.getTaskId()
-					+ ": " + qualified(target));
+			throw new SQLException("Bulk migration target table was not found for task " + task.getTaskId() + ": "
+					+ qualified(target));
 		}
 		if (matches.size() > 1) {
-			throw new SQLException("Bulk migration target table is ambiguous for task " + task.getTaskId()
-					+ ": " + qualified(target));
+			throw new SQLException(
+					"Bulk migration target table is ambiguous for task " + task.getTaskId() + ": " + qualified(target));
 		}
 		final Identity identity = matches.getFirst();
 		final Set<String> actual = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -128,8 +152,8 @@ public final class BulkMigrationTargetValidator {
 		target.getColumns().forEach(column -> missing.add(column.getName()));
 		missing.removeAll(actual);
 		if (!missing.isEmpty()) {
-			throw new SQLException("Bulk migration target table is missing columns for task " + task.getTaskId()
-					+ ": " + missing);
+			throw new SQLException(
+					"Bulk migration target table is missing columns for task " + task.getTaskId() + ": " + missing);
 		}
 		validateKey(connection, task, identity, nullable);
 		if (checkEmpty && task.isRequireEmptyTarget()) {
@@ -141,12 +165,14 @@ public final class BulkMigrationTargetValidator {
 			throws SQLException {
 		if (task.isFullScan()) {
 			final var table = task.getEffectiveTargetTable().clone();
-			table.setRowIteratorHandler(new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(connection));
+			table.setRowIteratorHandler(
+					new com.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler(connection));
 			final var rows = table.getRows().iterator();
 			Throwable failure = null;
 			try {
 				if (rows.hasNext())
-					throw new SQLException("Bulk migration target must be empty for task " + task.getTaskId() + ": " + qualified(table));
+					throw new SQLException("Bulk migration target must be empty for task " + task.getTaskId() + ": "
+							+ qualified(table));
 			} catch (SQLException | RuntimeException | Error rejected) {
 				failure = rejected;
 				throw rejected;
@@ -157,8 +183,8 @@ public final class BulkMigrationTargetValidator {
 		}
 		final List<String> keyColumns = targetKeyColumns(task);
 		if (keyColumns.isEmpty()) {
-			throw new SQLException("Bulk migration target emptiness cannot be checked without a key for task "
-					+ task.getTaskId());
+			throw new SQLException(
+					"Bulk migration target emptiness cannot be checked without a key for task " + task.getTaskId());
 		}
 		final JdbcBulkMigrationKeysetSource target = new JdbcBulkMigrationKeysetSource(connection,
 				task.getEffectiveTargetTable(), keyColumns);
@@ -166,8 +192,8 @@ public final class BulkMigrationTargetValidator {
 		Throwable failure = null;
 		try {
 			if (rows.hasNext()) {
-				throw new SQLException("Bulk migration target must be empty for task " + task.getTaskId()
-						+ ": " + qualified(task.getEffectiveTargetTable()));
+				throw new SQLException("Bulk migration target must be empty for task " + task.getTaskId() + ": "
+						+ qualified(task.getEffectiveTargetTable()));
 			}
 		} catch (SQLException | RuntimeException | Error e) {
 			failure = e;
@@ -191,8 +217,8 @@ public final class BulkMigrationTargetValidator {
 		nullableKeys.addAll(key);
 		nullableKeys.retainAll(nullable);
 		if (!nullableKeys.isEmpty()) {
-			throw new SQLException("Bulk migration target key columns must be NOT NULL for task "
-					+ task.getTaskId() + ": " + nullableKeys);
+			throw new SQLException("Bulk migration target key columns must be NOT NULL for task " + task.getTaskId()
+					+ ": " + nullableKeys);
 		}
 		final List<Set<String>> uniqueKeys = new ArrayList<>();
 		final Set<String> primaryKey = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);

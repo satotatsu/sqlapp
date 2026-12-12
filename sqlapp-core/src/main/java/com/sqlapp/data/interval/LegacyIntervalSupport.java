@@ -12,13 +12,12 @@ import java.util.regex.Pattern;
 final class LegacyIntervalSupport {
 	private static final String UNIT = "YEAR|MONTH|DAY|HOUR|MINUTE|SECOND";
 	private static final Pattern SQL = Pattern.compile(
-			"\\s*(?:INTERVAL\\s+)?(?:'([^']*)'|([+\\-0-9][0-9+ .:\\-]*))\\s*"
-					+ "(?:(" + UNIT + ")(?:\\(([0-9]+)(?:,([0-9]+))?\\))?"
-					+ "(?:\\s+TO\\s+(" + UNIT + ")(?:\\(([0-9]+)\\))?)?)?\\s*",
+			"\\s*(?:INTERVAL\\s+)?(?:'([^']*)'|([+\\-0-9][0-9+ .:\\-]*))\\s*" + "(?:(" + UNIT
+					+ ")(?:\\(([0-9]+)(?:,([0-9]+))?\\))?" + "(?:\\s+TO\\s+(" + UNIT + ")(?:\\(([0-9]+)\\))?)?)?\\s*",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:\\.[0-9]{0,9})?");
-	private static final Pattern COMPLETE = Pattern.compile(
-			"[+-]?[0-9]+-[0-9]+-[0-9]+\\s+[0-9]+:[0-9]+:[0-9]+(?:\\.[0-9]{0,9})?");
+	private static final Pattern COMPLETE = Pattern
+			.compile("[+-]?[0-9]+-[0-9]+-[0-9]+\\s+[0-9]+:[0-9]+:[0-9]+(?:\\.[0-9]{0,9})?");
 	private static final String[] UNITS = { "YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND" };
 	private static final long[] SECONDS = { 0, 0, 86400, 3600, 60, 1 };
 	private static final BigInteger BILLION = BigInteger.valueOf(1_000_000_000L);
@@ -49,7 +48,8 @@ final class LegacyIntervalSupport {
 				Integer.signum(hours), Integer.signum(minutes), seconds.signum(), Long.signum(nanos) }) {
 			if (next != 0) {
 				if (sign != 0 && sign != next) {
-					throw new IllegalArgumentException("Legacy Interval requires one sign; use IntervalValue for mixed signs");
+					throw new IllegalArgumentException(
+							"Legacy Interval requires one sign; use IntervalValue for mixed signs");
 				}
 				sign = next;
 			}
@@ -58,7 +58,9 @@ final class LegacyIntervalSupport {
 				duration(seconds).plusHours(hours).plusMinutes(minutes).plusNanos(nanos));
 	}
 
-	/** Returns null for syntactically valid unqualified text used by typed parsers. */
+	/**
+	 * Returns null for syntactically valid unqualified text used by typed parsers.
+	 */
 	static IntervalValue qualified(final String text) {
 		final Matcher match = SQL.matcher(text);
 		if (!match.matches()) {

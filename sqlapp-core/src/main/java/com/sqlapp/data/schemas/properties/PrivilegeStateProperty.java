@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.PrivilegeState;
 
 public interface PrivilegeStateProperty<T> {
-	
+
 	PrivilegeState getState();
 
 	T setState(PrivilegeState value);
 
-	default T setState(String value){
+	default T setState(String value) {
 		return setState(PrivilegeState.parse(value));
 	}
 }

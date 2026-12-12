@@ -35,53 +35,51 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	protected AbstractBaseDbObjectXmlReaderHandler(Supplier<T> supplier) {
 		super(supplier);
 	}
-	
-	private boolean setParent=true;
+
+	private boolean setParent = true;
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	@Override
 	protected void initializeSetValue() {
 		super.initializeSetValue();
-		Object obj=this.createNewInstance();
-		Set<ISchemaProperty> properties=SchemaUtils.getAllSchemaProperties(obj.getClass());
-		for(ISchemaProperty prop:properties){
-			if (!isAutoRegistProp(prop)){
+		Object obj = this.createNewInstance();
+		Set<ISchemaProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
+		for (ISchemaProperty prop : properties) {
+			if (!isAutoRegistProp(prop)) {
 				continue;
 			}
-			if (isDbObject(prop.getValueClass())){
-				List<StaxElementHandler> handlers=prop.getXmlHandlers();
-				handlers.forEach(h->{
+			if (isDbObject(prop.getValueClass())) {
+				List<StaxElementHandler> handlers = prop.getXmlHandlers();
+				handlers.forEach(h -> {
 					registerChild(h);
 				});
-				handlers.stream().filter(h->h instanceof AbstractBaseDbObjectCollectionXmlReaderHandler)
-				.map(h->(AbstractBaseDbObjectCollectionXmlReaderHandler)h)
-				.forEach(h->{
-					h.setInstanceGetter((o)->prop.getValue(o));
-				});
+				handlers.stream().filter(h -> h instanceof AbstractBaseDbObjectCollectionXmlReaderHandler)
+						.map(h -> (AbstractBaseDbObjectCollectionXmlReaderHandler) h).forEach(h -> {
+							h.setInstanceGetter((o) -> prop.getValue(o));
+						});
 				register(prop.getLabel(), new AbstractSetValue<T, Object>() {
 					@Override
-					public void setValue(T target, String name, Object setValue)
-							throws XMLStreamException {
+					public void setValue(T target, String name, Object setValue) throws XMLStreamException {
 						prop.setValue(target, setValue);
 					}
 				});
-			} else{
+			} else {
 				registerTextHandler(prop);
-				List<StaxElementHandler> handlers=prop.getXmlHandlers();
-				if (!handlers.isEmpty()){
+				List<StaxElementHandler> handlers = prop.getXmlHandlers();
+				if (!handlers.isEmpty()) {
 					registerTransparent(prop.getLabel(), handlers.toArray(new StaxElementHandler[0]));
 				}
 			}
 		}
 	}
 
-	protected boolean isAutoRegistProp(ISchemaProperty prop){
+	protected boolean isAutoRegistProp(ISchemaProperty prop) {
 		return true;
 	}
-	
-	protected DbCommonObject<?> toParent(Object parentObject){
-		if (parentObject instanceof DbCommonObject<?>){
-			return ((DbCommonObject<?>)parentObject);
+
+	protected DbCommonObject<?> toParent(Object parentObject) {
+		if (parentObject instanceof DbCommonObject<?>) {
+			return ((DbCommonObject<?>) parentObject);
 		}
 		return null;
 	}
@@ -97,11 +95,10 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	}
 
 	protected void setParent(T t, DbCommonObject<?> parent) {
-		if (this.setParent){
+		if (this.setParent) {
 			t.setParent(parent);
 		}
 	}
-
 
 	protected AbstractBaseDbObjectXmlReaderHandler<T> setSetParent(boolean setParent) {
 		this.setParent = setParent;

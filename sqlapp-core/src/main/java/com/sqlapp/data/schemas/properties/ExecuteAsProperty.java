@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * ExecuteAs IF
+ * 
  * @author satoh
  *
  */
 public interface ExecuteAsProperty<T> {
 
 	String getExecuteAs();
+
 	T setExecuteAs(String executeAs);
 }

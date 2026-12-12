@@ -19,7 +19,6 @@ public class ChunkedBulkMigrationPausedException extends RuntimeException {
 
 	private static String message(final ChunkedBulkMigrationProgress progress) {
 		Objects.requireNonNull(progress, "progress");
-		return "Migration paused after chunk " + progress.getChunkIndex()
-				+ " for " + progress.getMigrationId();
+		return "Migration paused after chunk " + progress.getChunkIndex() + " for " + progress.getMigrationId();
 	}
 }

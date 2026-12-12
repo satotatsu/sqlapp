@@ -27,16 +27,18 @@ import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.RolePrivilege;
 import com.sqlapp.data.schemas.RolePrivilegeCollection;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * Role Privilege Reader
+ * 
  * @author satoh
  *
  */
-public abstract class RolePrivilegeReader extends AbstractCatalogObjectMetadataReader<RolePrivilege>{
+public abstract class RolePrivilegeReader extends AbstractCatalogObjectMetadataReader<RolePrivilege> {
 	/**
 	 * オブジェクト名
 	 */
-	private String roleName=null;
+	private String roleName = null;
 
 	/**
 	 * @return the roleName
@@ -62,7 +64,7 @@ public abstract class RolePrivilegeReader extends AbstractCatalogObjectMetadataR
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.ROLE_PRIVILEGES;
 	}
 
@@ -70,17 +72,17 @@ public abstract class RolePrivilegeReader extends AbstractCatalogObjectMetadataR
 	 * カタログ名、スキーマ名、ディレクトリ名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getRoleName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getRoleName()));
 		return context;
 	}
 
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return "roleName";
 	}
 
-	protected String getObjectName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getObjectName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
 }

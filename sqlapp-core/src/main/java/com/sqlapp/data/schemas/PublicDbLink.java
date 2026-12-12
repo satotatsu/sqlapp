@@ -36,8 +36,7 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class PublicDbLink extends AbstractNamedObject<PublicDbLink>
-		implements HasParent<PublicDbLinkCollection>,
-		ObjectLinkProperties<PublicDbLink> {
+		implements HasParent<PublicDbLinkCollection>, ObjectLinkProperties<PublicDbLink> {
 	/**
 	 * serialVersionUID
 	 */
@@ -71,10 +70,10 @@ public final class PublicDbLink extends AbstractNamedObject<PublicDbLink>
 	}
 
 	@Override
-	protected Supplier<PublicDbLink> newInstance(){
-		return ()->new PublicDbLink();
+	protected Supplier<PublicDbLink> newInstance() {
+		return () -> new PublicDbLink();
 	}
-	
+
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaProperties.USER_ID, this.getUserId());
@@ -188,8 +187,7 @@ public final class PublicDbLink extends AbstractNamedObject<PublicDbLink>
 	}
 
 	/**
-	 * @param connectionCatalog
-	 *            the connectionCatalog to set
+	 * @param connectionCatalog the connectionCatalog to set
 	 */
 	public PublicDbLink setConnectionCatalog(String connectionCatalog) {
 		this.connectionCatalog = connectionCatalog;
@@ -203,8 +201,7 @@ public final class PublicDbLink extends AbstractNamedObject<PublicDbLink>
 	 * @throws XMLStreamException
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DRIVER_CLASS_NAME.getLabel(), this.getDriverClassName());
 		stax.writeAttribute(SchemaProperties.USER_ID.getLabel(), this.getUserId());
 		stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());

@@ -19,13 +19,12 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-
 /**
  * columns IF
  * 
  * @author satoh
  * 
  */
-public interface ReferenceColumnsProperty<T> extends ReferenceColumnsGetter{
+public interface ReferenceColumnsProperty<T> extends ReferenceColumnsGetter {
 
 }

@@ -28,11 +28,12 @@ import com.sqlapp.data.schemas.AbstractNamedObject;
 import com.sqlapp.data.schemas.AbstractNamedObjectCollection;
 import com.sqlapp.data.schemas.Catalog;
 
-public abstract class AbstractCatalogNamedObjectMetadataReader<T extends AbstractNamedObject<T>> extends AbstractCatalogObjectMetadataReader<T>{
+public abstract class AbstractCatalogNamedObjectMetadataReader<T extends AbstractNamedObject<T>>
+		extends AbstractCatalogObjectMetadataReader<T> {
 	/**
 	 * オブジェクト名
 	 */
-	private String objectName=null;
+	private String objectName = null;
 
 	public String getObjectName() {
 		return objectName;
@@ -51,43 +52,40 @@ public abstract class AbstractCatalogNamedObjectMetadataReader<T extends Abstrac
 	 */
 	@Override
 	public void loadFull(Connection connection, Catalog catalog) {
-		List<T> list=getAllFull(connection);
-		int size=list.size();
-		AbstractNamedObjectCollection<T> c=getSchemaObjectList(catalog);
-		for(int i=0;i<size;i++){
-			T obj=list.get(i);
+		List<T> list = getAllFull(connection);
+		int size = list.size();
+		AbstractNamedObjectCollection<T> c = getSchemaObjectList(catalog);
+		for (int i = 0; i < size; i++) {
+			T obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	@SuppressWarnings("unchecked")
-	protected AbstractNamedObjectCollection<T> getSchemaObjectList(
-			Catalog catalog){
-		return (AbstractNamedObjectCollection<T>)getSchemaObjectProperties().getValue(catalog);
+	protected AbstractNamedObjectCollection<T> getSchemaObjectList(Catalog catalog) {
+		return (AbstractNamedObjectCollection<T>) getSchemaObjectProperties().getValue(catalog);
 	}
-	
+
 	protected abstract String getNameLabel();
 
-	protected ParametersContext toParametersContext(T obj){
-		ParametersContext context=super.toParametersContext(obj);
+	protected ParametersContext toParametersContext(T obj) {
+		ParametersContext context = super.toParametersContext(obj);
 		context.put(getNameLabel(), this.getObjectName());
 		return context;
 	}
-	
-	protected String getObjectName(ParametersContext context){
-		return (String)context.get(getNameLabel());
-	}
 
+	protected String getObjectName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
+	}
 
 	/**
 	 * カタログ名、スキーマ名、ディレクトリ名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getObjectName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
-
 
 }

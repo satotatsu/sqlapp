@@ -23,8 +23,8 @@ class FingerprintBuilderTest {
 		assertNotEquals(new FingerprintBuilder().add(1L).sha256(), new FingerprintBuilder().add("1").sha256());
 		assertNotEquals(new FingerprintBuilder().startList(1).add("a").sha256(),
 				new FingerprintBuilder().add("a").sha256());
-		assertEquals("S1:a;I2:10;B1;N;L0;M0;", new FingerprintBuilder().add("a").add(10L).add(true).addNull()
-				.startList(0).startMap(0).toString());
+		assertEquals("S1:a;I2:10;B1;N;L0;M0;",
+				new FingerprintBuilder().add("a").add(10L).add(true).addNull().startList(0).startMap(0).toString());
 	}
 
 	@Test

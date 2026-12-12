@@ -35,10 +35,12 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface JoinFunctionProperty<T extends DbCommonObject<?>> extends JoinFunctionNameProperty<T>,JoinFunctionSchemaNameProperty<T>{
-	
-	default Function getJoinFunction(){
-		Function obj= SimpleBeanUtils.getField(this, SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel().replaceAll("Name", ""));
+public interface JoinFunctionProperty<T extends DbCommonObject<?>>
+		extends JoinFunctionNameProperty<T>, JoinFunctionSchemaNameProperty<T> {
+
+	default Function getJoinFunction() {
+		Function obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setJoinFunction(obj);
 		}
@@ -46,54 +48,54 @@ public interface JoinFunctionProperty<T extends DbCommonObject<?>> extends JoinF
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setJoinFunction(Function value){
-		if (this instanceof DbCommonObject){
-			OperatorArgument leftArgument= SimpleBeanUtils.getField(this, "leftArgument");
-			OperatorArgument rightArgument= SimpleBeanUtils.getField(this, "rightArgument");
-			value=SchemaUtils.getFunctionFromParent(value, leftArgument, rightArgument, (DbCommonObject<?>)this);
+	default T setJoinFunction(Function value) {
+		if (this instanceof DbCommonObject) {
+			OperatorArgument leftArgument = SimpleBeanUtils.getField(this, "leftArgument");
+			OperatorArgument rightArgument = SimpleBeanUtils.getField(this, "rightArgument");
+			value = SchemaUtils.getFunctionFromParent(value, leftArgument, rightArgument, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
-	}
-
-
-	@Override
-	default String getJoinFunctionSchemaName(){
-		return getJoinFunction()==null?null:getJoinFunction().getSchemaName();
+		SimpleBeanUtils.setField(this, SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getJoinFunctionName(){
-		return getJoinFunction()==null?null:getJoinFunction().getName();
+	default String getJoinFunctionSchemaName() {
+		return getJoinFunction() == null ? null : getJoinFunction().getSchemaName();
+	}
+
+	@Override
+	default String getJoinFunctionName() {
+		return getJoinFunction() == null ? null : getJoinFunction().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setJoinFunctionName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setJoinFunction(null);
-		} else{
-			if (this.getJoinFunction()==null||!CommonUtils.eq(this.getJoinFunctionName(), name)){
-				String[] args=name.split("\\.");
-				Function obj=new Function(CommonUtils.last(args));
-				if (args.length>1){
-					obj.setSchemaName(args[args.length-2]);
+		} else {
+			if (this.getJoinFunction() == null || !CommonUtils.eq(this.getJoinFunctionName(), name)) {
+				String[] args = name.split("\\.");
+				Function obj = new Function(CommonUtils.last(args));
+				if (args.length > 1) {
+					obj.setSchemaName(args[args.length - 2]);
 				}
 				this.setJoinFunction(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setJoinFunctionSchemaName(String schemaName) {
-		if (this.getJoinFunction()==null||!CommonUtils.eq(this.getJoinFunctionSchemaName(), schemaName)){
-			Function obj=new Function();
+		if (this.getJoinFunction() == null || !CommonUtils.eq(this.getJoinFunctionSchemaName(), schemaName)) {
+			Function obj = new Function();
 			obj.setSchemaName(schemaName);
 			this.setJoinFunction(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

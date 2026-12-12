@@ -76,8 +76,8 @@ public class Mview extends Table implements OwnerNameProperty<Mview> {
 	}
 
 	@Override
-	protected Supplier<Table> newInstance(){
-		return ()->new Mview();
+	protected Supplier<Table> newInstance() {
+		return () -> new Mview();
 	}
 
 	/*
@@ -96,14 +96,15 @@ public class Mview extends Table implements OwnerNameProperty<Mview> {
 		}
 		return equals(SchemaProperties.OWNER_NAME, (Mview) obj, equalsHandler);
 	}
-	
+
 	@Override
 	protected TableXmlReaderHandler getDbObjectXmlReaderHandler() {
 		return new TableXmlReaderHandler(this.newInstance()) {
 			@Override
-			public String getLocalName(){
+			public String getLocalName() {
 				return "mview";
 			}
+
 			@Override
 			protected TableCollection toParent(Object parentObject) {
 				TableCollection parent = null;
@@ -117,9 +118,9 @@ public class Mview extends Table implements OwnerNameProperty<Mview> {
 			}
 		};
 	}
-	
+
 	@Override
-	public MviewCollection getParent(){
-		return (MviewCollection)super.getParent();
+	public MviewCollection getParent() {
+		return (MviewCollection) super.getParent();
 	}
 }

@@ -20,95 +20,99 @@
 package com.sqlapp.data.interval;
 
 import static com.sqlapp.util.CommonUtils.isEmpty;
+
 /**
  * INTERVAL DAY型
+ * 
  * @author satoh
  *
  */
-public class IntervalHour extends Interval{
+public class IntervalHour extends Interval {
 
-    /**
+	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 2517932092799906545L;
 
 	/**
-     * コンストラクタ
-     */
-	public IntervalHour(){
-    }
+	 * コンストラクタ
+	 */
+	public IntervalHour() {
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param hours
 	 */
-    public IntervalHour(int hours){
-        super(0, 0
-        		, 0, hours
-        		, 0, 0
-        		, 0);
-    }
+	public IntervalHour(int hours) {
+		super(0, 0, 0, hours, 0, 0, 0);
+	}
 
-    /**
-     * IntervalからIntervalHourへの変換
-     * @param interval
-     */
-    public static IntervalHour toHourType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalHourへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalHour toHourType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-		IntervalHour result=new IntervalHour((value.getDays()*HOUR_LIMIT
-				+value.getHours()));
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
+		IntervalHour result = new IntervalHour((value.getDays() * HOUR_LIMIT + value.getHours()));
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
 
-    /**
-     * 文字列からIntervalDayの構築
-     * @param val
-     */
-    public static IntervalHour parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, HOUR, HOUR);
-    	}
-    	return toHourType(interval);
-    }
-    
+	/**
+	 * 文字列からIntervalDayの構築
+	 * 
+	 * @param val
+	 */
+	public static IntervalHour parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, HOUR, HOUR);
+		}
+		return toHourType(interval);
+	}
 
 	/**
 	 * @return the hours
 	 */
-    @Override
+	@Override
 	public int getHours() {
 		return super.getHoursFull();
 	}
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalHour clone(){
-		return (IntervalHour)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalHour clone() {
+		return (IntervalHour) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
 		builder.append((this.getHoursFull()));
-    	builder.append("");
-    	return builder.toString();
-    }
+		builder.append("");
+		return builder.toString();
+	}
 }

@@ -36,8 +36,8 @@ class DummyPrincipal extends Principal<DummyPrincipal> {
 	}
 
 	@Override
-	protected Supplier<DummyPrincipal> newInstance(){
-		return ()->new DummyPrincipal();
+	protected Supplier<DummyPrincipal> newInstance() {
+		return () -> new DummyPrincipal();
 	}
 
 	@Override

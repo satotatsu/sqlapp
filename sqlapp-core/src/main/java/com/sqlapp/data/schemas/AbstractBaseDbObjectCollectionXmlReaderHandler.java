@@ -29,7 +29,7 @@ import com.sqlapp.util.xml.AbstractSetValue;
 
 abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends AbstractBaseDbObjectCollection<?>>
 		extends AbstractObjectXmlReaderHandler<T> {
-	
+
 	protected AbstractBaseDbObjectCollectionXmlReaderHandler(Supplier<T> supplier) {
 		super(supplier);
 	}
@@ -38,10 +38,8 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 		register(handler.getLocalName(), new AbstractSetValue<T, Object>() {
 			@SuppressWarnings({ "unchecked", "rawtypes" })
 			@Override
-			public void setValue(T target, String name, Object setValue)
-					throws XMLStreamException {
-				((AbstractBaseDbObjectCollection) target)
-						.add((AbstractBaseDbObject) setValue);
+			public void setValue(T target, String name, Object setValue) throws XMLStreamException {
+				((AbstractBaseDbObjectCollection) target).add((AbstractBaseDbObject) setValue);
 			}
 		});
 		registerChild(handler);
@@ -51,10 +49,8 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 		register(localName, new AbstractSetValue<T, Object>() {
 			@SuppressWarnings({ "unchecked", "rawtypes" })
 			@Override
-			public void setValue(T target, String name, Object setValue)
-					throws XMLStreamException {
-				((AbstractBaseDbObjectCollection) target)
-						.add((AbstractBaseDbObject) setValue);
+			public void setValue(T target, String name, Object setValue) throws XMLStreamException {
+				((AbstractBaseDbObjectCollection) target).add((AbstractBaseDbObject) setValue);
 			}
 		});
 		registerChild(localName, handler);
@@ -63,13 +59,11 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractObjectHandler#doHandle(com.sqlapp.util
+	 * @see com.sqlapp.data.schemas.AbstractObjectHandler#doHandle(com.sqlapp.util
 	 * .StaxReader, java.lang.Object)
 	 */
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		T obj = null;
 		if (parentObject instanceof ChildObjectHolder) {
 			obj = ((ChildObjectHolder) parentObject).getValue();
@@ -105,18 +99,18 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 	 * @param parentObject
 	 * @param obj
 	 */
-	protected T getInstance(Object parentObject, T obj){
-		if (instanceGetter!=null){
-			T val= instanceGetter.apply(parentObject);
-			if (val!=null){
+	protected T getInstance(Object parentObject, T obj) {
+		if (instanceGetter != null) {
+			T val = instanceGetter.apply(parentObject);
+			if (val != null) {
 				return val;
 			}
 		}
 		return obj;
 	}
 
-	private java.util.function.Function<Object, T> instanceGetter=null;
-	
+	private java.util.function.Function<Object, T> instanceGetter = null;
+
 	protected void setInstanceGetter(java.util.function.Function<Object, T> instanceGetter) {
 		this.instanceGetter = instanceGetter;
 	}
@@ -131,8 +125,7 @@ abstract class AbstractBaseDbObjectCollectionXmlReaderHandler<T extends Abstract
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
+	 * @see com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
 	 * Object)
 	 */
 	@Override

@@ -90,8 +90,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		this(tables, foreignKey -> true);
 	}
 
-	public TableRelationTreeHolder(Collection<Table> tables,
-			Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
+	public TableRelationTreeHolder(Collection<Table> tables, Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
 		Objects.requireNonNull(tables, "tables");
 		Objects.requireNonNull(foreignKeyPredicate, "foreignKeyPredicate");
 		if (tables.isEmpty()) {
@@ -100,8 +99,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		for (Table table : tables) {
 			Objects.requireNonNull(table, "table");
 			if (getTableRelation(table) != null) {
-				throw new IllegalArgumentException("Duplicate table identity in relation tree: "
-						+ qualifiedName(table));
+				throw new IllegalArgumentException(
+						"Duplicate table identity in relation tree: " + qualifiedName(table));
 			}
 			final TableRelation tableRelation = new TableRelation(table);
 			tableMap.put(table.getSchemaName(), table.getName(), tableRelation);
@@ -112,14 +111,13 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			final TableRelation tableRelation = getTableRelation(table);
 			List<ForeignKeyConstraint> candidates = table.getConstraints()
 					.getForeignKeyConstraints(fk -> fk.getRelatedTable() != null
-							&& !SchemaUtils.isSameTable(fk.getRelatedTable(), table)
-							&& foreignKeyPredicate.test(fk)).stream()
-					.filter(fk -> getTableRelation(fk.getRelatedTable()) != null).toList();
+							&& !SchemaUtils.isSameTable(fk.getRelatedTable(), table) && foreignKeyPredicate.test(fk))
+					.stream().filter(fk -> getTableRelation(fk.getRelatedTable()) != null).toList();
 			if (candidates.size() > 1) {
-				throw new IllegalArgumentException("Multiple parent foreign keys remain for table "
-						+ qualifiedName(table) + ": "
-						+ candidates.stream().map(ForeignKeyConstraint::getName).sorted().toList()
-						+ "; select one with foreignKeyPredicate.");
+				throw new IllegalArgumentException(
+						"Multiple parent foreign keys remain for table " + qualifiedName(table) + ": "
+								+ candidates.stream().map(ForeignKeyConstraint::getName).sorted().toList()
+								+ "; select one with foreignKeyPredicate.");
 			}
 			if (!candidates.isEmpty()) {
 				tableRelation.setForeignKeyConstraint(candidates.getFirst());
@@ -145,8 +143,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 			throw new MultipleRootTablesException(tableArray);
 		}
 		if (rootList.isEmpty()) {
-			throw new IllegalArgumentException("Table relation tree contains no root table; "
-					+ "check for a cyclic relationship.");
+			throw new IllegalArgumentException(
+					"Table relation tree contains no root table; " + "check for a cyclic relationship.");
 		}
 		this.rootTableRelation = rootList.getFirst();
 		validateReachability();
@@ -164,8 +162,8 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 		}
 		if (visited.size() != qualifiedTableMap.values().size()) {
 			List<String> unreachable = qualifiedTableMap.values().stream()
-					.filter(relation -> !visited.contains(relation))
-					.map(relation -> qualifiedName(relation.getTable())).sorted().toList();
+					.filter(relation -> !visited.contains(relation)).map(relation -> qualifiedName(relation.getTable()))
+					.sorted().toList();
 			throw new IllegalArgumentException("Table relation tree contains tables unreachable from root; "
 					+ "check for a cyclic relationship: " + unreachable);
 		}
@@ -177,8 +175,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 	}
 
 	public TableRelation getTableRelation(Table table) {
-		TableRelation relation = qualifiedTableMap.get(
-				table.getCatalogName(), table.getSchemaName(), table.getName());
+		TableRelation relation = qualifiedTableMap.get(table.getCatalogName(), table.getSchemaName(), table.getName());
 		if (relation != null) {
 			return relation;
 		}

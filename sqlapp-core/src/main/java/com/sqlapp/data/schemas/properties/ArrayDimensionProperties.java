@@ -19,5 +19,6 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ArrayDimensionProperties<T> extends ArrayDimensionProperty<T>, ArrayDimensionLowerBoundProperty<T>, ArrayDimensionUpperBoundProperty<T>{
+public interface ArrayDimensionProperties<T>
+		extends ArrayDimensionProperty<T>, ArrayDimensionLowerBoundProperty<T>, ArrayDimensionUpperBoundProperty<T> {
 }

@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * DimensionHierarchyのコレクション
  * 
  */
-public class DimensionAttributeCollection extends
-		AbstractSchemaObjectCollection<DimensionAttribute> implements
-		HasParent<Dimension>
-, NewElement<DimensionAttribute, DimensionAttributeCollection>{
+public class DimensionAttributeCollection extends AbstractSchemaObjectCollection<DimensionAttribute>
+		implements HasParent<Dimension>, NewElement<DimensionAttribute, DimensionAttributeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,20 +46,20 @@ public class DimensionAttributeCollection extends
 	}
 
 	@Override
-	protected Supplier<DimensionAttributeCollection> newInstance(){
-		return ()->new DimensionAttributeCollection();
+	protected Supplier<DimensionAttributeCollection> newInstance() {
+		return () -> new DimensionAttributeCollection();
 	}
 
 	@Override
-	public DimensionAttributeCollection clone(){
-		return (DimensionAttributeCollection)super.clone();
+	public DimensionAttributeCollection clone() {
+		return (DimensionAttributeCollection) super.clone();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return "attributes";
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionAttributeCollection)) {
@@ -80,7 +78,7 @@ public class DimensionAttributeCollection extends
 	 */
 	@Override
 	public Dimension getParent() {
-		return (Dimension)super.getParent();
+		return (Dimension) super.getParent();
 	}
 
 	@Override
@@ -90,6 +88,6 @@ public class DimensionAttributeCollection extends
 
 	@Override
 	protected Supplier<DimensionAttribute> getElementSupplier() {
-		return ()->new DimensionAttribute();
+		return () -> new DimensionAttribute();
 	}
 }

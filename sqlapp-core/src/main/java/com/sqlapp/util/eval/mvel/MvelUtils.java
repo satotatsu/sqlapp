@@ -594,7 +594,8 @@ public final class MvelUtils {
 	/**
 	 * Writes a ZIP including empty directories. Replaces an existing output only
 	 * after the archive has been completed. Replacement is atomic where supported.
-	 * The output archive is excluded when it is located inside the source directory.
+	 * The output archive is excluded when it is located inside the source
+	 * directory.
 	 */
 	public static String writeZip(String filePath, String zipFilePath, String encoding)
 			throws URISyntaxException, IOException {
@@ -627,7 +628,8 @@ public final class MvelUtils {
 			try (FileSystem fs = FileSystems.newFileSystem(temporary, env)) {
 				Files.walkFileTree(fromDir, new SimpleFileVisitor<Path>() {
 					@Override
-					public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs) throws IOException {
+					public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs)
+							throws IOException {
 						Files.createDirectories(fs.getPath(zipRootDirName, fromDir.relativize(directory).toString()));
 						return FileVisitResult.CONTINUE;
 					}
@@ -743,7 +745,8 @@ public final class MvelUtils {
 	 * @param bound  上限(含まず)
 	 * @return 生成した値
 	 * @throws IllegalArgumentException if the bounds are not finite and increasing,
-	 *         or the interval contains no finite float value
+	 *                                  or the interval contains no finite float
+	 *                                  value
 	 */
 	public static float nextFloat(double origin, double bound) {
 		if (!Double.isFinite(origin) || !Double.isFinite(bound) || origin >= bound) {
@@ -758,7 +761,8 @@ public final class MvelUtils {
 			maximum = Math.nextDown(maximum);
 		}
 		if (!Float.isFinite(minimum) || !Float.isFinite(maximum) || minimum > maximum) {
-			throw new IllegalArgumentException("Interval contains no finite float value: [" + origin + ", " + bound + ")");
+			throw new IllegalArgumentException(
+					"Interval contains no finite float value: [" + origin + ", " + bound + ")");
 		}
 		final float value = (float) nextDouble(origin, bound);
 		return Math.max(minimum, Math.min(maximum, value));

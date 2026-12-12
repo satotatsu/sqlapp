@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface FormulaPersistedProperty<T> {
-	
+
 	boolean isFormulaPersisted();
 
 	T setFormulaPersisted(boolean formulaPersisted);

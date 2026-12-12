@@ -81,8 +81,7 @@ public class CombinedRowIteratorHandler implements RowIteratorHandler {
 		private int handlerIndex = 0;
 		private Iterator<Row> current;
 		private boolean closed;
-		private final Set<Iterator<Row>> closedIterators = java.util.Collections
-				.newSetFromMap(new IdentityHashMap<>());
+		private final Set<Iterator<Row>> closedIterators = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
 		protected CombinedRowIterator(RowCollection c, List<Iterator<Row>> rowListIterators) {
 			this.rowListIterators = rowListIterators;

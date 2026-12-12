@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface SubPartitionSizeProperty<T> {
-	
+
 	Integer getSubPartitionSize();
 
 	T setSubPartitionSize(Integer value);

@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Type.MetaType;
 
 public interface MetaTypeProperty<T> {
-	
+
 	MetaType getMetaType();
 
 	T setMetaType(MetaType value);
 
-	default T setMetaType(String value){
+	default T setMetaType(String value) {
 		return setMetaType(MetaType.parse(value));
 	}
 }

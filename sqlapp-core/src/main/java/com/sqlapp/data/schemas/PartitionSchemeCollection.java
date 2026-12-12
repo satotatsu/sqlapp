@@ -21,10 +21,8 @@ package com.sqlapp.data.schemas;
 
 import java.util.function.Supplier;
 
-public final class PartitionSchemeCollection extends
-		AbstractNamedObjectCollection<PartitionScheme> implements
-		HasParent<Catalog>
-, NewElement<PartitionScheme, PartitionSchemeCollection>{
+public final class PartitionSchemeCollection extends AbstractNamedObjectCollection<PartitionScheme>
+		implements HasParent<Catalog>, NewElement<PartitionScheme, PartitionSchemeCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
@@ -43,10 +41,10 @@ public final class PartitionSchemeCollection extends
 	}
 
 	@Override
-	protected Supplier<PartitionSchemeCollection> newInstance(){
-		return ()->new PartitionSchemeCollection();
+	protected Supplier<PartitionSchemeCollection> newInstance() {
+		return () -> new PartitionSchemeCollection();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -70,7 +68,7 @@ public final class PartitionSchemeCollection extends
 	 */
 	@Override
 	public PartitionSchemeCollection clone() {
-		return (PartitionSchemeCollection)super.clone();
+		return (PartitionSchemeCollection) super.clone();
 	}
 
 	/*
@@ -90,7 +88,7 @@ public final class PartitionSchemeCollection extends
 
 	@Override
 	protected Supplier<PartitionScheme> getElementSupplier() {
-		return ()->new PartitionScheme();
+		return () -> new PartitionScheme();
 	}
-	
+
 }

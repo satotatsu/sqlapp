@@ -44,8 +44,8 @@ public final class IntervalHourToMinute extends IntervalHourToSecond {
 	@Override
 	protected IntervalValue constrainValue(final IntervalValue value) {
 		final IntervalValue dateTime = super.constrainValue(value);
-		return new IntervalValue(0, dateTime.days(), java.time.Duration.ofMinutes(
-				dateTime.timePart().dividedBy(java.time.Duration.ofMinutes(1))));
+		return new IntervalValue(0, dateTime.days(),
+				java.time.Duration.ofMinutes(dateTime.timePart().dividedBy(java.time.Duration.ofMinutes(1))));
 	}
 
 	/**

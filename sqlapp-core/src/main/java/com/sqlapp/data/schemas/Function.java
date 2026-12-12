@@ -36,13 +36,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Function extends ArgumentRoutine<Function> implements
-		HasParent<FunctionCollection>
-	,FunctionTypeProperty<Function> 
-	,StableProperty<Function> 
-	,OnNullCallProperty<Function> 
-	,FunctionReturningProperty<Function>
-{
+public final class Function extends ArgumentRoutine<Function>
+		implements HasParent<FunctionCollection>, FunctionTypeProperty<Function>, StableProperty<Function>,
+		OnNullCallProperty<Function>, FunctionReturningProperty<Function> {
 	/**
 	 * serialVersionUID
 	 */
@@ -53,7 +49,7 @@ public final class Function extends ArgumentRoutine<Function> implements
 	private OnNullCall onNullCall = null;
 	/** 決定性(Postgres専用) */
 	private Boolean stable = null;
-	
+
 	/**
 	 * 戻り値情報
 	 */
@@ -75,8 +71,8 @@ public final class Function extends ArgumentRoutine<Function> implements
 	}
 
 	@Override
-	protected Supplier<Function> newInstance(){
-		return ()->new Function();
+	protected Supplier<Function> newInstance() {
+		return () -> new Function();
 	}
 
 	/**
@@ -127,8 +123,7 @@ public final class Function extends ArgumentRoutine<Function> implements
 	}
 
 	/**
-	 * @param returning
-	 *            the returning to set
+	 * @param returning the returning to set
 	 */
 	@Override
 	public Function setReturning(FunctionReturning returning) {
@@ -155,13 +150,11 @@ public final class Function extends ArgumentRoutine<Function> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.Routine#writeXmlOptionalAttributes(com.sqlapp
+	 * @see com.sqlapp.data.schemas.Routine#writeXmlOptionalAttributes(com.sqlapp
 	 * .util.StaxWriter)
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		if (this.getFunctionType() != FunctionType.Scalar) {
 			stax.writeAttribute(SchemaProperties.FUNCTION_TYPE.getLabel(), this.getFunctionType());
 		}
@@ -173,13 +166,11 @@ public final class Function extends ArgumentRoutine<Function> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.Routine#writeXmlOptionalValues(com.sqlapp.util
+	 * @see com.sqlapp.data.schemas.Routine#writeXmlOptionalValues(com.sqlapp.util
 	 * .StaxWriter)
 	 */
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		returning.writeXml(stax);
 	}
@@ -187,8 +178,7 @@ public final class Function extends ArgumentRoutine<Function> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
 	 * .util.ToStringBuilder)
 	 */
 	@Override
@@ -209,8 +199,7 @@ public final class Function extends ArgumentRoutine<Function> implements
 	}
 
 	/**
-	 * @param functionType
-	 *            the functionType to set
+	 * @param functionType the functionType to set
 	 */
 	@Override
 	public Function setFunctionType(FunctionType functionType) {
@@ -227,8 +216,7 @@ public final class Function extends ArgumentRoutine<Function> implements
 	}
 
 	/**
-	 * @param onNullCall
-	 *            the onNullCall to set
+	 * @param onNullCall the onNullCall to set
 	 */
 	@Override
 	public Function setOnNullCall(OnNullCall onNullCall) {
@@ -250,27 +238,26 @@ public final class Function extends ArgumentRoutine<Function> implements
 	@Override
 	public Function setStable(Boolean stable) {
 		this.stable = stable;
-		if (this.stable!=null&&this.stable.booleanValue()){
+		if (this.stable != null && this.stable.booleanValue()) {
 			this.setDeterministic(null);
 		}
 		return instance();
 	}
 
 	/**
-	 * @param deterministic
-	 *            the deterministic to set
+	 * @param deterministic the deterministic to set
 	 */
 	@Override
 	public Function setDeterministic(Boolean deterministic) {
 		super.setDeterministic(deterministic);
-		if (this.getDeterministic()!=null){
-			this.stable=null;
+		if (this.getDeterministic() != null) {
+			this.stable = null;
 		}
 		return instance();
 	}
-	
+
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
 		this.returning.validate();
 	}

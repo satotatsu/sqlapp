@@ -42,9 +42,9 @@ public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
-	
-	private DimensionAttributeColumnCollection columns=new DimensionAttributeColumnCollection(this);
-	
+
+	private DimensionAttributeColumnCollection columns = new DimensionAttributeColumnCollection(this);
+
 	public DimensionAttribute() {
 
 	}
@@ -54,10 +54,10 @@ public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 	}
 
 	@Override
-	protected Supplier<DimensionAttribute> newInstance(){
-		return ()->new DimensionAttribute();
+	protected Supplier<DimensionAttribute> newInstance() {
+		return () -> new DimensionAttribute();
 	}
-	
+
 	@Override
 	public DimensionAttribute clone() {
 		DimensionAttribute clone = new DimensionAttribute();
@@ -87,7 +87,7 @@ public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 	 */
 	protected DimensionAttribute setColumns(DimensionAttributeColumnCollection columns) {
 		this.columns = columns;
-		if (columns!=null){
+		if (columns != null) {
 			columns.setParent(this);
 		}
 		return instance();
@@ -97,7 +97,7 @@ public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 	protected String getSimpleName() {
 		return "attribute";
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -123,22 +123,19 @@ public class DimensionAttribute extends AbstractSchemaObject<DimensionAttribute>
 		return (DimensionAttributeCollection) super.getParent();
 	}
 
-	
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(this.getColumns())) {
 			getColumns().writeXml(stax);
 		}
 		super.writeXmlOptionalValues(stax);
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 

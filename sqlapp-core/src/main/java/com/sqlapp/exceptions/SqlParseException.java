@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * SQL解析例外
+ * 
  * @author SATOH
  *
  */
@@ -29,9 +31,9 @@ public class SqlParseException extends SqlappException {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -9041345051937881992L;
-	
-    public SqlParseException(String message) {
+
+	public SqlParseException(String message) {
 		super(message);
-    }
+	}
 
 }

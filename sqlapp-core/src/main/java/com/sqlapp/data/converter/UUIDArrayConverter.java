@@ -23,10 +23,11 @@ import java.util.UUID;
 
 /**
  * UUID配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class UUIDArrayConverter extends AbstractArrayConverter<UUID[],UUID>{
+public class UUIDArrayConverter extends AbstractArrayConverter<UUID[], UUID> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class UUIDArrayConverter extends AbstractArrayConverter<UUID[],UUID>{
 
 	@Override
 	protected void setArray(UUID[] array, int i, UUID value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

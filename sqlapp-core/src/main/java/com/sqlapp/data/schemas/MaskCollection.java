@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class MaskCollection extends
-		AbstractSchemaObjectCollection<Mask> implements HasParent<Schema>
-, NewElement<Mask, MaskCollection>{
+public final class MaskCollection extends AbstractSchemaObjectCollection<Mask>
+		implements HasParent<Schema>, NewElement<Mask, MaskCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,10 +47,10 @@ public final class MaskCollection extends
 	protected MaskCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<MaskCollection> newInstance(){
-		return ()->new MaskCollection();
+	protected Supplier<MaskCollection> newInstance() {
+		return () -> new MaskCollection();
 	}
 
 	/*
@@ -77,7 +76,7 @@ public final class MaskCollection extends
 	 */
 	@Override
 	public MaskCollection clone() {
-		return (MaskCollection)super.clone();
+		return (MaskCollection) super.clone();
 	}
 
 	/*
@@ -97,6 +96,6 @@ public final class MaskCollection extends
 
 	@Override
 	protected Supplier<Mask> getElementSupplier() {
-		return ()->new Mask();
+		return () -> new Mask();
 	}
 }

@@ -18,7 +18,8 @@ import java.util.List;
  *                           partitions cannot be checked safely
  * @param creates            partitions to create
  * @param retentionBoundary  partitions whose upper bound is at or before this
- *                           value are expired, or {@code null} without retention
+ *                           value are expired, or {@code null} without
+ *                           retention
  * @param expired            partitions older than the retention
  * @param detaches           expired partitions to detach in this run, in order,
  *                           when the policy has an expiry operation

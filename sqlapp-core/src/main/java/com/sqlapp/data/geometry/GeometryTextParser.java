@@ -24,7 +24,8 @@ import java.util.List;
 /**
  * 幾何型の文字列表現の解析。
  *
- * PostgreSQL の幾何型の入力構文に合わせ、入力全体を構文どおりに読み切ったことと、座標数・点数を検証する。 1点あたりの座標数(dimension)は呼び出し側が指定する。
+ * PostgreSQL の幾何型の入力構文に合わせ、入力全体を構文どおりに読み切ったことと、座標数・点数を検証する。
+ * 1点あたりの座標数(dimension)は呼び出し側が指定する。
  *
  * <pre>
  * 点        : "(" x "," y ")" | x "," y
@@ -92,9 +93,9 @@ final class GeometryTextParser {
 	/**
 	 * 点の列を解析します。
 	 *
-	 * @param minPoints     最小の点数
-	 * @param maxPoints     最大の点数(上限なしは {@link Integer#MAX_VALUE})
-	 * @param allowBracket  "[...]" を受け付けるか
+	 * @param minPoints    最小の点数
+	 * @param maxPoints    最大の点数(上限なしは {@link Integer#MAX_VALUE})
+	 * @param allowBracket "[...]" を受け付けるか
 	 */
 	static PointList parsePoints(final String text, final int dimension, final int minPoints, final int maxPoints,
 			final boolean allowBracket, final String typeName) {
@@ -102,8 +103,8 @@ final class GeometryTextParser {
 		final PointList ret = parser.readPoints(dimension, allowBracket);
 		parser.expectEnd();
 		if (ret.points.length < minPoints || ret.points.length > maxPoints) {
-			throw parser.error("point count must be " + countDescription(minPoints, maxPoints) + " but was "
-					+ ret.points.length);
+			throw parser.error(
+					"point count must be " + countDescription(minPoints, maxPoints) + " but was " + ret.points.length);
 		}
 		return ret;
 	}

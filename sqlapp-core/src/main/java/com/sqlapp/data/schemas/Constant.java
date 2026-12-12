@@ -29,8 +29,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Constant extends AbstractSchemaObject<Constant> implements
-		HasParent<ConstantCollection> {
+public final class Constant extends AbstractSchemaObject<Constant> implements HasParent<ConstantCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -52,11 +51,10 @@ public final class Constant extends AbstractSchemaObject<Constant> implements
 	}
 
 	@Override
-	protected Supplier<Constant> newInstance(){
-		return ()->new Constant();
+	protected Supplier<Constant> newInstance() {
+		return () -> new Constant();
 	}
 
-	
 	/*
 	 * (non-Javadoc)
 	 * 

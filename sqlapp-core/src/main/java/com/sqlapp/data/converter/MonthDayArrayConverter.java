@@ -23,10 +23,11 @@ import java.time.MonthDay;
 
 /**
  * MonthDay Array Converter
+ * 
  * @author satoh
  *
  */
-public class MonthDayArrayConverter extends AbstractArrayConverter<MonthDay[],MonthDay>{
+public class MonthDayArrayConverter extends AbstractArrayConverter<MonthDay[], MonthDay> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class MonthDayArrayConverter extends AbstractArrayConverter<MonthDay[],Mo
 
 	@Override
 	protected void setArray(final MonthDay[] array, final int i, final MonthDay value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

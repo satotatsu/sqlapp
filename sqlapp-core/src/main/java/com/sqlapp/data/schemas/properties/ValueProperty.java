@@ -19,7 +19,6 @@
 
 package com.sqlapp.data.schemas.properties;
 
-
 /**
  * 
  * @author tatsuo satoh
@@ -27,7 +26,7 @@ package com.sqlapp.data.schemas.properties;
  * @param <T>
  */
 public interface ValueProperty<T> {
-	
+
 	String getValue();
 
 	T setValue(String value);

@@ -13,8 +13,7 @@ public class BulkMigrationJobVerificationResult {
 	String planFingerprint;
 	List<BulkMigrationJobTaskVerificationResult> tasks;
 
-	public BulkMigrationJobVerificationResult(
-			final List<BulkMigrationJobTaskVerificationResult> tasks) {
+	public BulkMigrationJobVerificationResult(final List<BulkMigrationJobTaskVerificationResult> tasks) {
 		this(null, tasks);
 	}
 
@@ -30,8 +29,7 @@ public class BulkMigrationJobVerificationResult {
 		final var taskIds = new HashSet<String>();
 		for (final var task : tasks) {
 			if (!taskIds.add(task.getTaskId())) {
-				throw new IllegalArgumentException("Duplicate verification task ID: "
-						+ task.getTaskId());
+				throw new IllegalArgumentException("Duplicate verification task ID: " + task.getTaskId());
 			}
 		}
 		this.planFingerprint = planFingerprint;
@@ -43,15 +41,12 @@ public class BulkMigrationJobVerificationResult {
 				.allMatch(BulkMigrationVerificationResult::isMatch);
 	}
 
-	public BulkMigrationJobVerificationResult validateAgainst(
-			final BulkMigrationJobPlan plan) {
+	public BulkMigrationJobVerificationResult validateAgainst(final BulkMigrationJobPlan plan) {
 		Objects.requireNonNull(plan, "plan").validateUnchanged();
 		if (!plan.getFingerprint().equals(planFingerprint)) {
-			throw new IllegalArgumentException(
-					"Verification result migration plan differs from the current plan");
+			throw new IllegalArgumentException("Verification result migration plan differs from the current plan");
 		}
-		if (!tasks.stream().map(BulkMigrationJobTaskVerificationResult::getTaskId)
-				.toList().equals(plan.getTaskIds())) {
+		if (!tasks.stream().map(BulkMigrationJobTaskVerificationResult::getTaskId).toList().equals(plan.getTaskIds())) {
 			throw new IllegalArgumentException(
 					"Verification tasks do not match the migration plan and dependency order");
 		}

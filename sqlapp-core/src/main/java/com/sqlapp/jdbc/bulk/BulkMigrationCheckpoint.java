@@ -36,17 +36,15 @@ public class BulkMigrationCheckpoint implements Serializable {
 		}
 		if (processedRows == 0) {
 			if (completedChunks != 0) {
-				throw new IllegalArgumentException(
-						"a checkpoint without processed rows cannot have completed chunks");
+				throw new IllegalArgumentException("a checkpoint without processed rows cannot have completed chunks");
 			}
 		} else {
 			if (chunkSize <= 0 || completedChunks <= 0) {
-				throw new IllegalArgumentException("a checkpoint with processed rows requires "
-						+ "a positive chunkSize and completedChunks");
+				throw new IllegalArgumentException(
+						"a checkpoint with processed rows requires " + "a positive chunkSize and completedChunks");
 			}
 			if (lastChunkHash == null || lastChunkHash.isBlank()) {
-				throw new IllegalArgumentException("a checkpoint with processed rows requires "
-						+ "lastChunkHash");
+				throw new IllegalArgumentException("a checkpoint with processed rows requires " + "lastChunkHash");
 			}
 			final long preceding;
 			final long maximum;
@@ -57,8 +55,8 @@ public class BulkMigrationCheckpoint implements Serializable {
 				throw new IllegalArgumentException("checkpoint chunk progress exceeds the supported range", e);
 			}
 			if (processedRows <= preceding || processedRows > maximum) {
-				throw new IllegalArgumentException("checkpoint rows and chunks are inconsistent "
-						+ "with chunkSize=" + chunkSize);
+				throw new IllegalArgumentException(
+						"checkpoint rows and chunks are inconsistent " + "with chunkSize=" + chunkSize);
 			}
 		}
 		return this;
@@ -71,11 +69,9 @@ public class BulkMigrationCheckpoint implements Serializable {
 		maxLength(migrationId, ID_MAX_LENGTH, "migrationId");
 	}
 
-	private static void maxLength(final String value, final int maxLength,
-			final String name) {
+	private static void maxLength(final String value, final int maxLength, final String name) {
 		if (value != null && value.length() > maxLength) {
-			throw new IllegalArgumentException(name + " must not exceed " + maxLength
-					+ " characters");
+			throw new IllegalArgumentException(name + " must not exceed " + maxLength + " characters");
 		}
 	}
 }

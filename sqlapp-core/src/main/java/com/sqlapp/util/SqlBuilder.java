@@ -47,7 +47,7 @@ public class SqlBuilder extends AbstractSqlBuilder<SqlBuilder> {
 	 */
 	public SqlBuilder _add(IndexType value, boolean condition) {
 		if (condition) {
-			if (value!=IndexType.BTree){
+			if (value != IndexType.BTree) {
 				_add(value.toString());
 			}
 		}

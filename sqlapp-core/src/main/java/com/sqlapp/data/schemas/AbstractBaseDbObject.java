@@ -246,16 +246,14 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 				options.put(key.substring(DIALECT_OPTION_PREFIX.length()), value);
 			}
 		});
-		return com.sqlapp.data.db.dialect.DialectResolver.getInstance()
-				.applyDialectOptions(baseDialect, options);
+		return com.sqlapp.data.db.dialect.DialectResolver.getInstance().applyDialectOptions(baseDialect, options);
 	}
 
 	/** Store only options needed to reconstruct this dialect from Schema XML. */
 	protected void storeDialectOptions(final Dialect dialect) {
 		if (dialect != null) {
 			getSpecifics().keySet().removeIf(key -> key.startsWith(DIALECT_OPTION_PREFIX));
-			dialect.getDialectOptions().forEach((key, value) ->
-					getSpecifics().put(DIALECT_OPTION_PREFIX + key, value));
+			dialect.getDialectOptions().forEach((key, value) -> getSpecifics().put(DIALECT_OPTION_PREFIX + key, value));
 		}
 	}
 

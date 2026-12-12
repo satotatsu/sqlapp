@@ -66,7 +66,7 @@ public final class MigrationAssessmentDiagnostics {
 		if (object == null) {
 			return new DiagnosticTarget(null, null, "DATABASE", null, null);
 		}
-		return new DiagnosticTarget(object.catalog(), object.schema(),
-				object.type() == null ? "OBJECT" : object.type(), object.table(), object.name());
+		return new DiagnosticTarget(object.catalog(), object.schema(), object.type() == null ? "OBJECT" : object.type(),
+				object.table(), object.name());
 	}
 }

@@ -21,44 +21,50 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * 32bit整数(IDENTITY)を表す型
+ * 
  * @author satoh
  *
  */
-public class BigSerialType extends AbstractNoSizeType<BigSerialType>{
+public class BigSerialType extends AbstractNoSizeType<BigSerialType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public BigSerialType(){
+	public BigSerialType() {
 		this(DataType.BIGSERIAL.getTypeName());
 	}
 
-	protected BigSerialType(String dataTypeName){
+	protected BigSerialType(String dataTypeName) {
 		this.setDataType(DataType.BIGSERIAL);
 		this.initialize(dataTypeName);
 		this.setOctetSize(4L);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof BigSerialType)){
+		if (!(obj instanceof BigSerialType)) {
 			return false;
 		}
 		return true;

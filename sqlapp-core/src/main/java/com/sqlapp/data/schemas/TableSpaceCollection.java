@@ -21,9 +21,8 @@ package com.sqlapp.data.schemas;
 
 import java.util.function.Supplier;
 
-public final class TableSpaceCollection extends
-		AbstractNamedObjectCollection<TableSpace> implements HasParent<Catalog>
-, NewElement<TableSpace, TableSpaceCollection>{
+public final class TableSpaceCollection extends AbstractNamedObjectCollection<TableSpace>
+		implements HasParent<Catalog>, NewElement<TableSpace, TableSpaceCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -4339668632731453446L;
@@ -40,15 +39,15 @@ public final class TableSpaceCollection extends
 	protected TableSpaceCollection(Catalog catalog) {
 		super(catalog);
 	}
-	
+
 	@Override
-	protected Supplier<TableSpaceCollection> newInstance(){
-		return ()->new TableSpaceCollection();
+	protected Supplier<TableSpaceCollection> newInstance() {
+		return () -> new TableSpaceCollection();
 	}
 
 	@Override
-	public TableSpaceCollection clone(){
-		return (TableSpaceCollection)super.clone();
+	public TableSpaceCollection clone() {
+		return (TableSpaceCollection) super.clone();
 	}
 
 	/*
@@ -78,12 +77,12 @@ public final class TableSpaceCollection extends
 	}
 
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
-		if (this.getParent()==null){
+		if (this.getParent() == null) {
 			return;
 		}
-		this.getParent().getSchemas().forEach(s->{
+		this.getParent().getSchemas().forEach(s -> {
 			s.getTables().validate();
 			s.getMviews().validate();
 			s.getMviewLogs().validate();
@@ -97,6 +96,6 @@ public final class TableSpaceCollection extends
 
 	@Override
 	protected Supplier<TableSpace> getElementSupplier() {
-		return ()->new TableSpace();
+		return () -> new TableSpace();
 	}
 }

@@ -45,16 +45,10 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Event extends AbstractSchemaObject<Event> implements
-		HasParent<EventCollection>, DefinerProperty<Event>, EventTypeProperty<Event>
-	, IntervalValueProperty<Event>
-	, IntervalFieldProperty<Event>
-	, OnCompletionProperty<Event>
-	, StartsProperty<Event>
-	, EndsProperty<Event>
-	, ExecuteAtProperty<Event>
-	, LastExecutedProperty<Event>
-	, EnableProperty<Event> {
+public final class Event extends AbstractSchemaObject<Event>
+		implements HasParent<EventCollection>, DefinerProperty<Event>, EventTypeProperty<Event>,
+		IntervalValueProperty<Event>, IntervalFieldProperty<Event>, OnCompletionProperty<Event>, StartsProperty<Event>,
+		EndsProperty<Event>, ExecuteAtProperty<Event>, LastExecutedProperty<Event>, EnableProperty<Event> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 2944673540434794114L;
 	/** 実行するユーザー */
@@ -64,8 +58,8 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	/**
 	 * 繰り返しフィールド(YEAR,QUARTER,DAY...)
 	 * <p>
-	 * YEAR | QUARTER | MONTH | DAY | HOUR | MINUTE | WEEK | SECOND | YEAR_MONTH
-	 * | DAY_HOUR | DAY_MINUTE | DAY_SECOND | HOUR_MINUTE | HOUR_SECOND |
+	 * YEAR | QUARTER | MONTH | DAY | HOUR | MINUTE | WEEK | SECOND | YEAR_MONTH |
+	 * DAY_HOUR | DAY_MINUTE | DAY_SECOND | HOUR_MINUTE | HOUR_SECOND |
 	 * MINUTE_SECOND
 	 * </p>
 	 */
@@ -83,7 +77,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	/** 最終実行時間 */
 	private Timestamp lastExecuted = null;
 	/** イベントが有効かを表す */
-	private boolean enable =  (Boolean)SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
 
 	public Event() {
 	}
@@ -91,10 +85,10 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	public Event(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Event> newInstance(){
-		return ()->new Event();
+	protected Supplier<Event> newInstance() {
+		return () -> new Event();
 	}
 
 	/*
@@ -145,8 +139,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DEFINER.getLabel(), this.getDefiner());
 		stax.writeAttribute(SchemaProperties.INTERVAL_FIELD.getLabel(), this.getIntervalField());
 		stax.writeAttribute(SchemaProperties.INTERVAL_VALUE.getLabel(), this.getIntervalValue());
@@ -156,7 +149,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 		stax.writeAttribute(SchemaProperties.ENDS.getLabel(), this.getEnds());
 		stax.writeAttribute(SchemaProperties.EXECUTE_AT.getLabel(), this.getExecuteAt());
 		stax.writeAttribute(SchemaProperties.LAST_EXECUTED.getLabel(), this.getLastExecuted());
-		if (!this.isEnable()){
+		if (!this.isEnable()) {
 			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
 		}
 		super.writeXmlOptionalAttributes(stax);
@@ -189,8 +182,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param definer
-	 *            the definer to set
+	 * @param definer the definer to set
 	 */
 	public Event setDefiner(String definer) {
 		this.definer = definer;
@@ -228,9 +220,9 @@ public final class Event extends AbstractSchemaObject<Event> implements
 
 	@Override
 	public Event setIntervalValue(Number intervalValue) {
-		if (intervalValue!=null){
+		if (intervalValue != null) {
 			this.intervalValue = intervalValue.intValue();
-		} else{
+		} else {
 			this.intervalValue = null;
 		}
 		return instance();
@@ -245,8 +237,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param intervalField
-	 *            the intervalField to set
+	 * @param intervalField the intervalField to set
 	 */
 	@Override
 	public Event setIntervalField(String intervalField) {
@@ -263,8 +254,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param onCompletion
-	 *            the onCompletion to set
+	 * @param onCompletion the onCompletion to set
 	 */
 	@Override
 	public Event setOnCompletion(String onCompletion) {
@@ -281,8 +271,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param starts
-	 *            the starts to set
+	 * @param starts the starts to set
 	 */
 	@Override
 	public Event setStarts(Timestamp starts) {
@@ -299,8 +288,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param ends
-	 *            the ends to set
+	 * @param ends the ends to set
 	 */
 	@Override
 	public Event setEnds(Timestamp ends) {
@@ -317,8 +305,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param executeAt
-	 *            the executeAt to set
+	 * @param executeAt the executeAt to set
 	 */
 	@Override
 	public Event setExecuteAt(Timestamp executeAt) {
@@ -335,8 +322,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param lastExecuted
-	 *            the lastExecuted to set
+	 * @param lastExecuted the lastExecuted to set
 	 */
 	@Override
 	public Event setLastExecuted(Timestamp lastExecuted) {
@@ -352,8 +338,7 @@ public final class Event extends AbstractSchemaObject<Event> implements
 	}
 
 	/**
-	 * @param enable
-	 *            the enable to set
+	 * @param enable the enable to set
 	 */
 	public Event setEnable(boolean enable) {
 		this.enable = enable;

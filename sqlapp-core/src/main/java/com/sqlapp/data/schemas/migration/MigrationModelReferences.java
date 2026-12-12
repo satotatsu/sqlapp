@@ -16,8 +16,8 @@ import java.util.function.Function;
 /**
  * Finds and resolves model references in SQL.
  * <p>
- * A reference is a replacement comment followed by a placeholder identifier,
- * so the file stays executable as ordinary SQL in an editor:
+ * A reference is a replacement comment followed by a placeholder identifier, so
+ * the file stays executable as ordinary SQL in an editor:
  * </p>
  *
  * <pre>
@@ -32,8 +32,8 @@ import java.util.function.Function;
  * form names the model or source explicitly and leaves the placeholder free.
  * </p>
  * <p>
- * References are recognized only in SQL code: comments, string literals,
- * quoted identifiers and dollar-quoted strings are skipped, so a commented-out
+ * References are recognized only in SQL code: comments, string literals, quoted
+ * identifiers and dollar-quoted strings are skipped, so a commented-out
  * reference is not a dependency.
  * </p>
  */
@@ -88,16 +88,16 @@ public final class MigrationModelReferences {
 
 	/**
 	 * Returns the distinct references in first-appearance order. References that
-	 * name the same model or source, or short references with the same
-	 * placeholder, are returned once.
+	 * name the same model or source, or short references with the same placeholder,
+	 * are returned once.
 	 */
 	public static List<Reference> find(final String sql) {
 		final Map<String, Reference> references = new LinkedHashMap<>();
 		for (final Match match : scan(sql)) {
 			final Reference reference = match.reference();
-			final String key = reference.kind() + ":" + (reference.name() != null
-					? reference.name().toLowerCase(Locale.ROOT)
-					: "~" + reference.placeholderText().toLowerCase(Locale.ROOT));
+			final String key = reference.kind() + ":"
+					+ (reference.name() != null ? reference.name().toLowerCase(Locale.ROOT)
+							: "~" + reference.placeholderText().toLowerCase(Locale.ROOT));
 			references.putIfAbsent(key, reference);
 		}
 		return List.copyOf(references.values());
@@ -164,8 +164,8 @@ public final class MigrationModelReferences {
 	}
 
 	/**
-	 * Removes statement terminators after the last SQL token. Trailing comments
-	 * are kept, since a template comment such as {@code /*END*&#47;} can close the
+	 * Removes statement terminators after the last SQL token. Trailing comments are
+	 * kept, since a template comment such as {@code /*END*&#47;} can close the
 	 * statement; a line comment stays harmless because every caller embeds the
 	 * statement followed by a line break.
 	 */
@@ -279,8 +279,7 @@ public final class MigrationModelReferences {
 		}
 		final String name = body.substring(i + 1, close).trim();
 		i = whitespace(body, close + 1);
-		if (i >= body.length() || body.charAt(i) != ')' || whitespace(body, i + 1) != body.length()
-				|| name.isEmpty()) {
+		if (i >= body.length() || body.charAt(i) != ')' || whitespace(body, i + 1) != body.length() || name.isEmpty()) {
 			throw new IllegalArgumentException(usage(body));
 		}
 		return new Directive(kind, name);
@@ -391,8 +390,7 @@ public final class MigrationModelReferences {
 
 	private static String usage(final String body) {
 		return "A model reference must be written as /*$ref*/placeholder, /*$source*/placeholder,"
-				+ " /*$ref('name')*/placeholder or /*$source('name')*/placeholder: /*"
-				+ abbreviate(body) + "*/";
+				+ " /*$ref('name')*/placeholder or /*$source('name')*/placeholder: /*" + abbreviate(body) + "*/";
 	}
 
 	private static IllegalArgumentException invalid(final String sql, final int start) {
@@ -406,11 +404,12 @@ public final class MigrationModelReferences {
 		final String text = value.replaceAll("\\s+", " ");
 		return text.length() > 60 ? text.substring(0, 60) + "..." : text;
 	}
+
 	/**
 	 * Relations that the SQL reads directly, without a reference: the names after
 	 * {@code FROM} and {@code JOIN}, and after commas of a {@code FROM} list. CTE
-	 * names, table functions, subqueries and references are not returned. This is
-	 * a lexical approximation for warnings, not a SQL parser.
+	 * names, table functions, subqueries and references are not returned. This is a
+	 * lexical approximation for warnings, not a SQL parser.
 	 *
 	 * @return unquoted name parts of each relation, in order of appearance
 	 */
@@ -427,7 +426,8 @@ public final class MigrationModelReferences {
 			}
 			if (next < tokens.size() && tokens.get(next).isWord("AS")) {
 				int body = next + 1;
-				while (body < tokens.size() && (tokens.get(body).isWord("NOT") || tokens.get(body).isWord("MATERIALIZED"))) {
+				while (body < tokens.size()
+						&& (tokens.get(body).isWord("NOT") || tokens.get(body).isWord("MATERIALIZED"))) {
 					body++;
 				}
 				if (body < tokens.size() && tokens.get(body).is('(') && body + 1 < tokens.size()
@@ -495,8 +495,8 @@ public final class MigrationModelReferences {
 	}
 
 	private static final java.util.Set<String> CLAUSE_ENDS = java.util.Set.of("WHERE", "GROUP", "ORDER", "HAVING",
-			"LIMIT", "OFFSET", "UNION", "EXCEPT", "INTERSECT", "QUALIFY", "WINDOW", "SELECT", "ON", "USING", "RETURNING",
-			"FETCH", "SET", "VALUES");
+			"LIMIT", "OFFSET", "UNION", "EXCEPT", "INTERSECT", "QUALIFY", "WINDOW", "SELECT", "ON", "USING",
+			"RETURNING", "FETCH", "SET", "VALUES");
 
 	private enum TokenKind {
 		WORD, QUOTED, PUNCTUATION, OPAQUE
@@ -512,7 +512,8 @@ public final class MigrationModelReferences {
 		}
 
 		boolean isName() {
-			return kind == TokenKind.QUOTED || kind == TokenKind.WORD && !RESERVED.contains(text.toUpperCase(Locale.ROOT));
+			return kind == TokenKind.QUOTED
+					|| kind == TokenKind.WORD && !RESERVED.contains(text.toUpperCase(Locale.ROOT));
 		}
 
 		boolean startsQuery() {
@@ -537,7 +538,9 @@ public final class MigrationModelReferences {
 		return tokens.size() - 1;
 	}
 
-	/** Tokens of SQL code; comments and literals are dropped, references are opaque. */
+	/**
+	 * Tokens of SQL code; comments and literals are dropped, references are opaque.
+	 */
 	private static List<Token> tokens(final String sql) {
 		final List<Match> matches = scan(sql);
 		final List<Token> tokens = new ArrayList<>();

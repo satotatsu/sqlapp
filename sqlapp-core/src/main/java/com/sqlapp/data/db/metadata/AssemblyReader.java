@@ -29,30 +29,27 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
 /**
- *  CLRアセンブリ読み込み(SQLServer2005以降専用)
+ * CLRアセンブリ読み込み(SQLServer2005以降専用)
  * 
  * @author satoh
  * 
  */
-public abstract class AssemblyReader extends
-		AbstractCatalogNamedObjectMetadataReader<Assembly> {
+public abstract class AssemblyReader extends AbstractCatalogNamedObjectMetadataReader<Assembly> {
 
 	protected AssemblyReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected void setMetadataDetail(Connection connection, Assembly obj)
-			throws SQLException {
+	protected void setMetadataDetail(Connection connection, Assembly obj) throws SQLException {
 		obj.setDialect(this.getDialect());
 		this.setObjectName(obj.getName());
-		AssemblyFileReader assemblyFileReader = this
-				.getAssemblyFileReader();
+		AssemblyFileReader assemblyFileReader = this.getAssemblyFileReader();
 		if (assemblyFileReader != null) {
 			assemblyFileReader.loadFull(connection, obj);
 		}
 	}
-	
+
 	protected AssemblyFileReader getAssemblyFileReader() {
 		AssemblyFileReader reader = newAssemblyFileReader();
 		if (reader != null) {
@@ -66,7 +63,7 @@ public abstract class AssemblyReader extends
 	protected abstract AssemblyFileReader newAssemblyFileReader();
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.ASSEMBLIES;
 	}
 

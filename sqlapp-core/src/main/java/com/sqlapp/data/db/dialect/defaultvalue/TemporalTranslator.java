@@ -12,14 +12,14 @@ import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.TemporalKind;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.TimeBasis;
 
 /**
- * Selects a target dialect's current date/time expression for source
- * semantics, independent of where the expression is used.
+ * Selects a target dialect's current date/time expression for source semantics,
+ * independent of where the expression is used.
  * <p>
- * Candidates of the expected kind are ranked by preserving the time basis,
- * then the evaluation point, then fractional precision (first avoiding loss,
- * then avoiding digits the source did not have); the target's listing order
- * breaks ties. The ranking is a deterministic heuristic, not a proof of
- * equivalence: every remaining difference is returned.
+ * Candidates of the expected kind are ranked by preserving the time basis, then
+ * the evaluation point, then fractional precision (first avoiding loss, then
+ * avoiding digits the source did not have); the target's listing order breaks
+ * ties. The ranking is a deterministic heuristic, not a proof of equivalence:
+ * every remaining difference is returned.
  * </p>
  */
 public final class TemporalTranslator {
@@ -67,7 +67,8 @@ public final class TemporalTranslator {
 	/**
 	 * Selects among the given candidates; candidates of another kind are ignored.
 	 *
-	 * @see #select(TemporalSemantics, TemporalKind, Integer, DefaultExpressionSupport)
+	 * @see #select(TemporalSemantics, TemporalKind, Integer,
+	 *      DefaultExpressionSupport)
 	 */
 	public static Optional<Selection> select(final TemporalSemantics source, final TemporalKind expected,
 			final Integer targetPrecision, final List<TemporalCandidate> candidates) {
@@ -78,12 +79,12 @@ public final class TemporalTranslator {
 		return legal.stream()
 				.min(Comparator.comparingInt((TemporalCandidate c) -> mismatch(source.basis(), c.semantics().basis()))
 						.thenComparingInt(c -> mismatch(source.point(), c.semantics().point()))
-						.thenComparingInt(c -> precisionLoss(source.precision(),
-								min(c.semantics().precision(), targetPrecision)))
+						.thenComparingInt(
+								c -> precisionLoss(source.precision(), min(c.semantics().precision(), targetPrecision)))
 						.thenComparingInt(c -> precisionLoss(c.semantics().precision(), source.precision()))
 						.thenComparingInt(legal::indexOf))
-				.map(candidate -> new Selection(candidate, differences(source, candidate.semantics(), kind,
-						targetPrecision)));
+				.map(candidate -> new Selection(candidate,
+						differences(source, candidate.semantics(), kind, targetPrecision)));
 	}
 
 	/**

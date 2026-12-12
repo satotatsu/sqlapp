@@ -15,8 +15,8 @@ import java.util.Set;
  *                        recorded
  * @param connectionState state of the connection given to the apply
  */
-public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results,
-		boolean recordFailed, ConnectionState connectionState) {
+public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results, boolean recordFailed,
+		ConnectionState connectionState) {
 
 	/** State of the connection given to the apply. */
 	public enum ConnectionState {
@@ -32,8 +32,7 @@ public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApp
 		DISCARDED
 	}
 
-	public PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results,
-			boolean recordFailed) {
+	public PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApplyResult> results, boolean recordFailed) {
 		this(run, results, recordFailed, ConnectionState.OPEN);
 	}
 
@@ -62,8 +61,8 @@ public record PartitionApplyResult(PartitionRunInfo run, List<PartitionParentApp
 	 *         written
 	 */
 	public boolean isSuccessful(Set<PartitionParentApplyResult.Status> success) {
-		return !recordFailed && results.stream()
-				.allMatch(r -> !r.recordFailed() && success.contains(r.status()) && r.expiry().isSuccessful() && r.recovery().isSuccessful());
+		return !recordFailed && results.stream().allMatch(r -> !r.recordFailed() && success.contains(r.status())
+				&& r.expiry().isSuccessful() && r.recovery().isSuccessful());
 	}
 
 	/**

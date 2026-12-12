@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface DataSourceProperty<T>{
+public interface DataSourceProperty<T> {
 	/**
 	 * データソースを取得します
 	 * 

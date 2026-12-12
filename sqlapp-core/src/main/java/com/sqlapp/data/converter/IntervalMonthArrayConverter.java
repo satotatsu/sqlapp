@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalMonth;
 
 /**
  * IntervalMonth配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalMonthArrayConverter extends AbstractArrayConverter<IntervalMonth[],IntervalMonth>{
+public class IntervalMonthArrayConverter extends AbstractArrayConverter<IntervalMonth[], IntervalMonth> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalMonthArrayConverter extends AbstractArrayConverter<Interval
 
 	@Override
 	protected void setArray(IntervalMonth[] array, int i, IntervalMonth value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

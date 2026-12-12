@@ -12,8 +12,7 @@ public class BulkMigrationJobTaskStatus {
 	BulkMigrationJobTaskState state;
 	BulkMigrationCheckpoint checkpoint;
 
-	public BulkMigrationJobTaskStatus(final String taskId,
-			final BulkMigrationJobTaskState state,
+	public BulkMigrationJobTaskStatus(final String taskId, final BulkMigrationJobTaskState state,
 			final BulkMigrationCheckpoint checkpoint) {
 		if (taskId == null || taskId.isBlank()) {
 			throw new IllegalArgumentException("taskId must not be empty");

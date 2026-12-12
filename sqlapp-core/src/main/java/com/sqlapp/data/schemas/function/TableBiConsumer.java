@@ -24,6 +24,6 @@ import java.util.function.BiConsumer;
 
 import com.sqlapp.data.schemas.Table;
 
-public interface TableBiConsumer<T> extends BiConsumer<Table, T>,Serializable{
+public interface TableBiConsumer<T> extends BiConsumer<Table, T>, Serializable {
 
 }

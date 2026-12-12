@@ -20,17 +20,18 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * 出力変数のノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class OutputVariableNodeFactory extends AbstractCommentNodeFactory<OutputVariableNode>{
+public class OutputVariableNodeFactory extends AbstractCommentNodeFactory<OutputVariableNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile("(?<value>/\\*#(?<expression>[^#]*?)\\*/)")
-	};
-	
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*#(?<expression>[^#]*?)\\*/)") };
+
 	@Override
 	public OutputVariableNode newInstance() {
 		return new OutputVariableNode();

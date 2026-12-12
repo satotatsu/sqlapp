@@ -534,7 +534,10 @@ public abstract class SchemaReader extends AbstractCatalogNamedObjectMetadataRea
 	protected abstract MaskReader newMaskReader();
 
 	/** Optional extension; existing dialect readers remain source-compatible. */
-	protected ProjectionReader newProjectionReader() { return null; }
+	protected ProjectionReader newProjectionReader() {
+		return null;
+	}
+
 	public ProjectionReader getProjectionReader() {
 		ProjectionReader reader = newProjectionReader();
 		setReaderParameter(reader);

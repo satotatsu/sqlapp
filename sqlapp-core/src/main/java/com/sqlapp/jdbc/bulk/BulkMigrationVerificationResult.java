@@ -18,21 +18,18 @@ public class BulkMigrationVerificationResult {
 	String actualKeysetFingerprint;
 	List<BulkMigrationVerificationChunk> chunks;
 
-	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows,
-			final long actualRows, final List<BulkMigrationVerificationChunk> chunks) {
+	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows, final long actualRows,
+			final List<BulkMigrationVerificationChunk> chunks) {
 		this(chunkSize, expectedRows, actualRows, List.of(), chunks);
 	}
 
-	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows,
-			final long actualRows, final List<String> columns,
-			final List<BulkMigrationVerificationChunk> chunks) {
+	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows, final long actualRows,
+			final List<String> columns, final List<BulkMigrationVerificationChunk> chunks) {
 		this(chunkSize, expectedRows, actualRows, columns, null, null, chunks);
 	}
 
-	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows,
-			final long actualRows, final List<String> columns,
-			final String expectedKeysetFingerprint,
-			final String actualKeysetFingerprint,
+	public BulkMigrationVerificationResult(final int chunkSize, final long expectedRows, final long actualRows,
+			final List<String> columns, final String expectedKeysetFingerprint, final String actualKeysetFingerprint,
 			final List<BulkMigrationVerificationChunk> chunks) {
 		if (chunkSize <= 0) {
 			throw new IllegalArgumentException("chunkSize must be greater than zero");
@@ -43,35 +40,29 @@ public class BulkMigrationVerificationResult {
 		Objects.requireNonNull(columns, "columns");
 		if (columns.stream().anyMatch(name -> name == null || name.isBlank())
 				|| new HashSet<>(columns).size() != columns.size()) {
-			throw new IllegalArgumentException(
-					"Verification columns must be non-empty and unique");
+			throw new IllegalArgumentException("Verification columns must be non-empty and unique");
 		}
 		if ((expectedKeysetFingerprint == null) != (actualKeysetFingerprint == null)
 				|| expectedKeysetFingerprint != null
-						&& (expectedKeysetFingerprint.isBlank()
-								|| actualKeysetFingerprint.isBlank())) {
-			throw new IllegalArgumentException(
-					"Keyset fingerprints must be supplied together and must not be empty");
+						&& (expectedKeysetFingerprint.isBlank() || actualKeysetFingerprint.isBlank())) {
+			throw new IllegalArgumentException("Keyset fingerprints must be supplied together and must not be empty");
 		}
-		final List<BulkMigrationVerificationChunk> copy = List.copyOf(
-				Objects.requireNonNull(chunks, "chunks"));
+		final List<BulkMigrationVerificationChunk> copy = List.copyOf(Objects.requireNonNull(chunks, "chunks"));
 		long chunkExpectedRows = 0;
 		long chunkActualRows = 0;
 		for (int i = 0; i < copy.size(); i++) {
 			final BulkMigrationVerificationChunk chunk = copy.get(i);
 			if (chunk.getIndex() != i) {
-				throw new IllegalArgumentException(
-						"chunk indexes must be contiguous from zero: " + chunk.getIndex());
+				throw new IllegalArgumentException("chunk indexes must be contiguous from zero: " + chunk.getIndex());
 			}
 			if (chunk.getExpectedRows() > chunkSize || chunk.getActualRows() > chunkSize) {
-				throw new IllegalArgumentException(
-						"chunk row count exceeds chunkSize at index " + i);
+				throw new IllegalArgumentException("chunk row count exceeds chunkSize at index " + i);
 			}
 			if (expectedKeysetFingerprint != null) {
-				validateKeyBoundaries(chunk.getExpectedRows(), chunk.getExpectedFirstKey(),
-						chunk.getExpectedLastKey(), "expected", i);
-				validateKeyBoundaries(chunk.getActualRows(), chunk.getActualFirstKey(),
-						chunk.getActualLastKey(), "actual", i);
+				validateKeyBoundaries(chunk.getExpectedRows(), chunk.getExpectedFirstKey(), chunk.getExpectedLastKey(),
+						"expected", i);
+				validateKeyBoundaries(chunk.getActualRows(), chunk.getActualFirstKey(), chunk.getActualLastKey(),
+						"actual", i);
 			}
 			try {
 				chunkExpectedRows = Math.addExact(chunkExpectedRows, chunk.getExpectedRows());
@@ -81,8 +72,7 @@ public class BulkMigrationVerificationResult {
 			}
 		}
 		if (chunkExpectedRows != expectedRows || chunkActualRows != actualRows) {
-			throw new IllegalArgumentException(
-					"chunk row counts do not match verification totals");
+			throw new IllegalArgumentException("chunk row counts do not match verification totals");
 		}
 		this.chunkSize = chunkSize;
 		this.expectedRows = expectedRows;
@@ -93,25 +83,28 @@ public class BulkMigrationVerificationResult {
 		this.chunks = copy;
 	}
 
-	private static void validateKeyBoundaries(final int rows, final String first,
-			final String last, final String side, final int chunkIndex) {
+	private static void validateKeyBoundaries(final int rows, final String first, final String last, final String side,
+			final int chunkIndex) {
 		if (rows == 0 ? first != null || last != null
 				: first == null || first.isBlank() || last == null || last.isBlank()) {
-			throw new IllegalArgumentException(side + " key boundaries do not match row count "
-					+ "at chunk " + chunkIndex);
+			throw new IllegalArgumentException(
+					side + " key boundaries do not match row count " + "at chunk " + chunkIndex);
 		}
 	}
 
-	/** Hash-sorted multiset chunks have no source row positions and cannot drive repair. */
+	/**
+	 * Hash-sorted multiset chunks have no source row positions and cannot drive
+	 * repair.
+	 */
 	@com.fasterxml.jackson.annotation.JsonIgnore
 	public boolean isUnordered() {
-		return chunks.stream().anyMatch(chunk -> chunk.getExpectedHash().startsWith(BulkMigrationUnorderedVerifier.HASH_PREFIX)
-				|| chunk.getActualHash().startsWith(BulkMigrationUnorderedVerifier.HASH_PREFIX));
+		return chunks.stream()
+				.anyMatch(chunk -> chunk.getExpectedHash().startsWith(BulkMigrationUnorderedVerifier.HASH_PREFIX)
+						|| chunk.getActualHash().startsWith(BulkMigrationUnorderedVerifier.HASH_PREFIX));
 	}
 
 	public boolean isMatch() {
-		return expectedRows == actualRows
-				&& chunks.stream().allMatch(BulkMigrationVerificationChunk::isMatch);
+		return expectedRows == actualRows && chunks.stream().allMatch(BulkMigrationVerificationChunk::isMatch);
 	}
 
 	public List<BulkMigrationVerificationChunk> getMismatches() {

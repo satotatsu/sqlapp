@@ -21,7 +21,7 @@ package com.sqlapp.exceptions;
 
 import java.io.File;
 
-public class InvalidFileTypeException extends CommandException{
+public class InvalidFileTypeException extends CommandException {
 
 	/**
 	 * serialVersionUID
@@ -40,6 +40,4 @@ public class InvalidFileTypeException extends CommandException{
 		return builder.toString();
 	}
 
-
-	
 }

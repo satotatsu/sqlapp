@@ -11,8 +11,8 @@ import java.util.Locale;
  * It distinguishes string literals (optionally with an {@code N} prefix),
  * delimited identifiers ({@code "..."} and {@code [...]}), numbers, regular
  * identifiers and symbols. Line comments ({@code --}) and block comments,
- * including nested ones, are skipped. It never evaluates anything. Malformed input
- * (an unterminated literal, identifier or comment) yields {@code null}.
+ * including nested ones, are skipped. It never evaluates anything. Malformed
+ * input (an unterminated literal, identifier or comment) yields {@code null}.
  * </p>
  * <p>
  * Each token keeps its position in the source text, so a recognized part of a
@@ -42,12 +42,18 @@ public final class DefaultExpressionTokens {
 	 */
 	public record Token(Type type, String text, int start, int end) {
 
-		/** Whether this token is a regular or delimited identifier equal to the name, ignoring case. */
+		/**
+		 * Whether this token is a regular or delimited identifier equal to the name,
+		 * ignoring case.
+		 */
 		public boolean isName(final String name) {
 			return (type == Type.IDENTIFIER || type == Type.QUOTED_IDENTIFIER) && text.equalsIgnoreCase(name);
 		}
 
-		/** Whether this token is a regular (undelimited) identifier equal to the keyword, ignoring case. */
+		/**
+		 * Whether this token is a regular (undelimited) identifier equal to the
+		 * keyword, ignoring case.
+		 */
 		public boolean isKeyword(final String keyword) {
 			return type == Type.IDENTIFIER && text.equalsIgnoreCase(keyword);
 		}
@@ -102,8 +108,8 @@ public final class DefaultExpressionTokens {
 				if (end < 0) {
 					return null;
 				}
-				tokens.add(new Token(c == '\'' ? Type.STRING : Type.QUOTED_IDENTIFIER, unescape(sql, i + 1, end, close), i,
-						end + 1));
+				tokens.add(new Token(c == '\'' ? Type.STRING : Type.QUOTED_IDENTIFIER, unescape(sql, i + 1, end, close),
+						i, end + 1));
 				i = end + 1;
 			} else if (Character.isDigit(c) || c == '.' && i + 1 < length && Character.isDigit(sql.charAt(i + 1))) {
 				int end = i;
@@ -181,8 +187,8 @@ public final class DefaultExpressionTokens {
 	}
 
 	/**
-	 * Returns a numeric literal text when the tokens are a number with an
-	 * optional sign, otherwise {@code null}.
+	 * Returns a numeric literal text when the tokens are a number with an optional
+	 * sign, otherwise {@code null}.
 	 */
 	public static String number(final List<Token> tokens) {
 		if (tokens.size() == 1 && tokens.getFirst().type() == Type.NUMBER) {
@@ -196,8 +202,8 @@ public final class DefaultExpressionTokens {
 	}
 
 	/**
-	 * Returns the source text covered by the tokens, from the first token's
-	 * start to the last token's end.
+	 * Returns the source text covered by the tokens, from the first token's start
+	 * to the last token's end.
 	 *
 	 * @param sql    source text the tokens were read from
 	 * @param tokens non-empty contiguous tokens
@@ -259,7 +265,9 @@ public final class DefaultExpressionTokens {
 		return builder.append(sql, position, sql.length()).toString();
 	}
 
-	/** Index after a possibly nested block comment starting at {@code start}, or -1. */
+	/**
+	 * Index after a possibly nested block comment starting at {@code start}, or -1.
+	 */
 	private static int commentEnd(final String sql, final int start) {
 		int depth = 0;
 		int i = start;
@@ -316,8 +324,7 @@ public final class DefaultExpressionTokens {
 			if (x.type() != y.type()) {
 				return false;
 			}
-			final boolean same = x.type() == Type.IDENTIFIER
-					? x.text().equalsIgnoreCase(y.text())
+			final boolean same = x.type() == Type.IDENTIFIER ? x.text().equalsIgnoreCase(y.text())
 					: x.text().equals(y.text());
 			if (!same) {
 				return false;

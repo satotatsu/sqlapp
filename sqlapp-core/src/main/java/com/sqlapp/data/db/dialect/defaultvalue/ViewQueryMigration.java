@@ -34,8 +34,8 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 
 /**
- * Converts the query of a view between products: {@code SELECT [DISTINCT]}
- * with named expressions, {@code FROM} tables and joins, {@code WHERE},
+ * Converts the query of a view between products: {@code SELECT [DISTINCT]} with
+ * named expressions, {@code FROM} tables and joins, {@code WHERE},
  * {@code GROUP BY} and {@code HAVING}, whose expressions are converted like
  * computed columns and CHECK conditions. Subqueries, set operations, window
  * functions, {@code WITH}, {@code TOP}/{@code LIMIT} and {@code ORDER BY} are
@@ -72,9 +72,8 @@ public final class ViewQueryMigration {
 
 	private static final Set<String> CLAUSES = Set.of("select", "from", "where", "group", "having");
 	private static final Set<String> SET_OPERATIONS = Set.of("union", "intersect", "except", "minus");
-	private static final Set<String> REJECTED = Set.of("order", "limit",
-			"offset", "fetch", "top", "into", "with", "over", "connect", "start", "pivot", "unpivot", "window",
-			"qualify", "lateral", "apply", "for");
+	private static final Set<String> REJECTED = Set.of("order", "limit", "offset", "fetch", "top", "into", "with",
+			"over", "connect", "start", "pivot", "unpivot", "window", "qualify", "lateral", "apply", "for");
 
 	/**
 	 * @param definition the view definition: a SELECT, or the whole
@@ -205,7 +204,8 @@ public final class ViewQueryMigration {
 			if (combined != null) {
 				return combined;
 			}
-			if (tokens.getFirst().isSymbol("(") && DefaultExpressionTokens.closingIndex(tokens, 0) == tokens.size() - 1) {
+			if (tokens.getFirst().isSymbol("(")
+					&& DefaultExpressionTokens.closingIndex(tokens, 0) == tokens.size() - 1) {
 				return "(" + child(tokens.subList(1, tokens.size() - 1), Map.of(), named).convert() + ")";
 			}
 			if (!tokens.getFirst().isKeyword("SELECT")) {
@@ -274,7 +274,8 @@ public final class ViewQueryMigration {
 				} else if (depth == 0 && token.type() == Type.IDENTIFIER && SET_OPERATIONS.contains(token.lower())) {
 					branches.add(new int[] { from, i });
 					String operator = "minus".equals(token.lower()) ? "EXCEPT" : token.text().toUpperCase(Locale.ROOT);
-					if (i + 1 < tokens.size() && (tokens.get(i + 1).isKeyword("ALL") || tokens.get(i + 1).isKeyword("DISTINCT"))) {
+					if (i + 1 < tokens.size()
+							&& (tokens.get(i + 1).isKeyword("ALL") || tokens.get(i + 1).isKeyword("DISTINCT"))) {
 						operator += " " + tokens.get(i + 1).text().toUpperCase(Locale.ROOT);
 						i++;
 					}
@@ -442,21 +443,23 @@ public final class ViewQueryMigration {
 				return part(start, end - 2, false) + " AS " + quote.apply(last.text());
 			}
 			final Token before = tokens.get(end - 2 < start ? start : end - 2);
-			if (end - start > 1 && name(last) && (!before.isSymbol(".") && before.type() != Type.SYMBOL
-					|| before.isSymbol(")"))) {
+			if (end - start > 1 && name(last)
+					&& (!before.isSymbol(".") && before.type() != Type.SYMBOL || before.isSymbol(")"))) {
 				// expression alias, without AS
 				return part(start, end - 1, false) + " AS " + quote.apply(last.text());
 			}
 			final boolean column = end - start == 1 && name(first) || end - start == 3 && name(first)
 					&& tokens.get(start + 1).isSymbol(".") && name(tokens.get(start + 2));
 			if (!column && named) {
-				throw new Unsupported("an unnamed expression " + text(start, end)
-						+ " (products name such view columns differently)");
+				throw new Unsupported(
+						"an unnamed expression " + text(start, end) + " (products name such view columns differently)");
 			}
 			return part(start, end, false);
 		}
 
-		/** FROM: tables and joins; ON conditions are converted once all names are known. */
+		/**
+		 * FROM: tables and joins; ON conditions are converted once all names are known.
+		 */
 		private String from(final int start, final int end) {
 			position = start;
 			final var pieces = new ArrayList<Object>();
@@ -535,7 +538,8 @@ public final class ViewQueryMigration {
 			if (position >= end) {
 				throw new Unsupported("a missing table in FROM");
 			}
-			if (tokens.get(position).isSymbol("(") && position + 1 < end && tokens.get(position + 1).isKeyword("SELECT")) {
+			if (tokens.get(position).isSymbol("(") && position + 1 < end
+					&& tokens.get(position + 1).isKeyword("SELECT")) {
 				throw new Unsupported("a subquery in FROM");
 			}
 			if (tokens.get(position).isSymbol("(")) {
@@ -608,9 +612,9 @@ public final class ViewQueryMigration {
 			if (tokens.get(at).isKeyword("AS")) {
 				at++;
 			}
-			if (at >= end || !name(tokens.get(at)) || tokens.get(at).type() == Type.IDENTIFIER
-					&& Set.of("on", "inner", "left", "right", "full", "cross", "join", "where", "group", "having",
-							"with").contains(tokens.get(at).lower())) {
+			if (at >= end || !name(tokens.get(at)) || tokens.get(at).type() == Type.IDENTIFIER && Set
+					.of("on", "inner", "left", "right", "full", "cross", "join", "where", "group", "having", "with")
+					.contains(tokens.get(at).lower())) {
 				if (at != position) {
 					throw new Unsupported("AS without an alias in FROM");
 				}

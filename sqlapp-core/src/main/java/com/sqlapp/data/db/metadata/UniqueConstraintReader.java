@@ -21,16 +21,19 @@ package com.sqlapp.data.db.metadata;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.UniqueConstraint;
+
 /**
  * ユニーク制約読み込み抽象クラス
+ * 
  * @author satoh
  *
  */
-public abstract class UniqueConstraintReader extends ConstraintReader<UniqueConstraint>{
+public abstract class UniqueConstraintReader extends ConstraintReader<UniqueConstraint> {
 	/**
 	 * 100-PCT_FREE
 	 */
 	public static final String FILL_FACTOR = "fill_factor";
+
 	protected UniqueConstraintReader(Dialect dialect) {
 		super(dialect);
 	}

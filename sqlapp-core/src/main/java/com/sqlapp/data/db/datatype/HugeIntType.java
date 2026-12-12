@@ -21,44 +21,50 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * HUGEINTを表す型
+ * 
  * @author satoh
  *
  */
-public class HugeIntType extends AbstractNoSizeType<HugeIntType>{
+public class HugeIntType extends AbstractNoSizeType<HugeIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public HugeIntType(){
+	public HugeIntType() {
 		this(DataType.HUGEINT.getTypeName());
 	}
 
-	protected HugeIntType(String dataTypeName){
+	protected HugeIntType(String dataTypeName) {
 		this.setDataType(DataType.HUGEINT);
 		this.initialize(dataTypeName);
 		this.setOctetSize(16L);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof HugeIntType)){
+		if (!(obj instanceof HugeIntType)) {
 			return false;
 		}
 		return true;

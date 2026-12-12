@@ -16,9 +16,10 @@ import com.sqlapp.data.schemas.migration.MigrationModelColumn;
 
 class MigrationModelOutputColumnsTest {
 	private final MigrationModel model = new MigrationModel("output", null, "SELECT 1",
-			MigrationModel.Materialization.TABLE, Map.of(), List.of(
-					new MigrationModelColumn("id", DataType.INT, null, null, false),
-					new MigrationModelColumn("Name", DataType.VARCHAR, 20L, null, false)), List.of());
+			MigrationModel.Materialization.TABLE, Map.of(),
+			List.of(new MigrationModelColumn("id", DataType.INT, null, null, false),
+					new MigrationModelColumn("Name", DataType.VARCHAR, 20L, null, false)),
+			List.of());
 
 	@Test
 	void populatesIndependentSchemaColumnsWithoutAddingPhysicalKeys() {

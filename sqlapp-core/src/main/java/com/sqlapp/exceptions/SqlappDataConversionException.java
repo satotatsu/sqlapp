@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * 共通例外クラス
+ * 
  * @author SATOH
  *
  */
@@ -28,19 +30,19 @@ public class SqlappDataConversionException extends RuntimeException {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 1210212627168195343L;
-	
-    public SqlappDataConversionException() {
-    }
 
-    public SqlappDataConversionException(String message) {
+	public SqlappDataConversionException() {
+	}
+
+	public SqlappDataConversionException(String message) {
 		super(message);
-    }
+	}
 
-    public SqlappDataConversionException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public SqlappDataConversionException(String message, Throwable cause) {
+		super(message, cause);
+	}
 
-    public SqlappDataConversionException(Throwable t) {
-        super(t.getMessage(), t);
-    }
+	public SqlappDataConversionException(Throwable t) {
+		super(t.getMessage(), t);
+	}
 }

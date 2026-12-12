@@ -11,8 +11,7 @@ public class BulkMigrationJobTaskResult {
 	String taskId;
 	ChunkedBulkMigrationResult migrationResult;
 
-	public BulkMigrationJobTaskResult(final String taskId,
-			final ChunkedBulkMigrationResult migrationResult) {
+	public BulkMigrationJobTaskResult(final String taskId, final ChunkedBulkMigrationResult migrationResult) {
 		if (taskId == null || taskId.isBlank()) {
 			throw new IllegalArgumentException("taskId must not be empty");
 		}

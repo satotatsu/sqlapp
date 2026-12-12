@@ -41,15 +41,15 @@ public interface LastValueProperty<T> {
 	T setLastValue(BigInteger value);
 
 	@SuppressWarnings("unchecked")
-	default T setLastValue(Number value){
+	default T setLastValue(Number value) {
 		setLastValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setLastValue(long value){
+	default T setLastValue(long value) {
 		setLastValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T)this;
+		return (T) this;
 	}
 
 }

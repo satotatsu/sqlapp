@@ -29,7 +29,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public interface AddTableObjectDetailFactory<T extends AbstractDbObject<?>, S extends AbstractSqlBuilder<?>>{
+public interface AddTableObjectDetailFactory<T extends AbstractDbObject<?>, S extends AbstractSqlBuilder<?>> {
 
 	/**
 	 * Objectの詳細を生成します
@@ -39,5 +39,5 @@ public interface AddTableObjectDetailFactory<T extends AbstractDbObject<?>, S ex
 	 * @param builder
 	 */
 	void addObjectDetail(final T obj, Table table, S builder);
-	
+
 }

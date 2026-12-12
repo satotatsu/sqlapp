@@ -82,22 +82,27 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	public Interval() {
 	}
 
-	public Interval(final int years, final int months, final int days, final int hours,
-			final int minutes, final int seconds, final long nanos) {
-		store(LegacyIntervalSupport.components(years, months, days, hours, minutes, BigDecimal.valueOf(seconds), nanos));
+	public Interval(final int years, final int months, final int days, final int hours, final int minutes,
+			final int seconds, final long nanos) {
+		store(LegacyIntervalSupport.components(years, months, days, hours, minutes, BigDecimal.valueOf(seconds),
+				nanos));
 	}
 
-	public Interval(final int years, final int months, final int days, final int hours,
-			final int minutes, final double seconds) {
-		store(LegacyIntervalSupport.components(years, months, days, hours, minutes, LegacyIntervalSupport.decimal(seconds), 0));
+	public Interval(final int years, final int months, final int days, final int hours, final int minutes,
+			final double seconds) {
+		store(LegacyIntervalSupport.components(years, months, days, hours, minutes,
+				LegacyIntervalSupport.decimal(seconds), 0));
 	}
 
-	public Interval(final int years, final int months, final int days, final int hours,
-			final int minutes, final int seconds) {
+	public Interval(final int years, final int months, final int days, final int hours, final int minutes,
+			final int seconds) {
 		this(years, months, days, hours, minutes, seconds, 0);
 	}
 
-	/** Reconstructs the common value without relying on overridden component getters. */
+	/**
+	 * Reconstructs the common value without relying on overridden component
+	 * getters.
+	 */
 	public IntervalValue toIntervalValue() {
 		final int sign = positive ? 1 : -1;
 		return new IntervalValue((long) months * sign, (long) (seconds / DAY_SECONDS) * sign,
@@ -115,7 +120,8 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 		final int monthSign = Long.signum(value.months());
 		final int timeSign = time.isZero() ? 0 : time.isNegative() ? -1 : 1;
 		if (monthSign != 0 && timeSign != 0 && monthSign != timeSign) {
-			throw new IllegalArgumentException("Legacy Interval cannot retain mixed month/time signs; use IntervalValue");
+			throw new IllegalArgumentException(
+					"Legacy Interval cannot retain mixed month/time signs; use IntervalValue");
 		}
 		final int newMonths = Math.toIntExact(Math.absExact(value.months()));
 		final Duration magnitude = time.isNegative() ? time.negated() : time;
@@ -137,7 +143,8 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	}
 
 	protected void setValue(final int months, final double seconds) {
-		setMagnitude(Math.absExact((long) months), LegacyIntervalSupport.duration(LegacyIntervalSupport.decimal(seconds).abs()));
+		setMagnitude(Math.absExact((long) months),
+				LegacyIntervalSupport.duration(LegacyIntervalSupport.decimal(seconds).abs()));
 	}
 
 	protected void setValue(final int months, final long seconds, final long nanos) {
@@ -240,7 +247,9 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 		return temporal.plus(toIntervalValue().multipliedBy(multiplicity).months());
 	}
 
-	/** MonthDay arithmetic uses leap year 2000 as the explicit reference calendar. */
+	/**
+	 * MonthDay arithmetic uses leap year 2000 as the explicit reference calendar.
+	 */
 	public java.time.MonthDay add(final java.time.MonthDay temporal, final int multiplicity) {
 		final IntervalValue value = toIntervalValue().multipliedBy(multiplicity);
 		return java.time.MonthDay.from(temporal.atYear(2000).plusMonths(value.months())
@@ -275,7 +284,8 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 		}
 		final Interval result = parseDetail(text);
 		if (result == null) {
-			throw new IllegalArgumentException("Interval units are required; use a typed interval parser for a bare value");
+			throw new IllegalArgumentException(
+					"Interval units are required; use a typed interval parser for a bare value");
 		}
 		return result;
 	}
@@ -316,26 +326,39 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 
 	protected static void setValue(final Interval interval, final String unit, final String value) {
 		final double number = new BigDecimal(value).doubleValue();
-		if (YEAR.equalsIgnoreCase(unit)) interval.setYears(number);
-		else if (MONTH.equalsIgnoreCase(unit)) interval.setMonths(new BigDecimal(value).intValueExact());
-		else if (DAY.equalsIgnoreCase(unit)) interval.setDays(number);
-		else if (HOUR.equalsIgnoreCase(unit)) interval.setHours(number);
-		else if (MINUTE.equalsIgnoreCase(unit)) interval.setMinutes(number);
+		if (YEAR.equalsIgnoreCase(unit))
+			interval.setYears(number);
+		else if (MONTH.equalsIgnoreCase(unit))
+			interval.setMonths(new BigDecimal(value).intValueExact());
+		else if (DAY.equalsIgnoreCase(unit))
+			interval.setDays(number);
+		else if (HOUR.equalsIgnoreCase(unit))
+			interval.setHours(number);
+		else if (MINUTE.equalsIgnoreCase(unit))
+			interval.setMinutes(number);
 		else if (SECOND.equalsIgnoreCase(unit)) {
 			final Duration time = LegacyIntervalSupport.duration(new BigDecimal(value).abs());
 			interval.setSeconds(Math.toIntExact(time.getSeconds()));
 			interval.setNanos(time.getNano());
-		} else throw new IllegalArgumentException("Unknown interval unit: " + unit);
+		} else
+			throw new IllegalArgumentException("Unknown interval unit: " + unit);
 	}
 
 	protected static void setValue(final Interval interval, final String unit, final int value) {
-		if (YEAR.equalsIgnoreCase(unit)) interval.setYears(value);
-		else if (MONTH.equalsIgnoreCase(unit)) interval.setMonths(value);
-		else if (DAY.equalsIgnoreCase(unit)) interval.setDays(value);
-		else if (HOUR.equalsIgnoreCase(unit)) interval.setHours(value);
-		else if (MINUTE.equalsIgnoreCase(unit)) interval.setMinutes(value);
-		else if (SECOND.equalsIgnoreCase(unit)) interval.setSeconds(value);
-		else interval.setNanos(value);
+		if (YEAR.equalsIgnoreCase(unit))
+			interval.setYears(value);
+		else if (MONTH.equalsIgnoreCase(unit))
+			interval.setMonths(value);
+		else if (DAY.equalsIgnoreCase(unit))
+			interval.setDays(value);
+		else if (HOUR.equalsIgnoreCase(unit))
+			interval.setHours(value);
+		else if (MINUTE.equalsIgnoreCase(unit))
+			interval.setMinutes(value);
+		else if (SECOND.equalsIgnoreCase(unit))
+			interval.setSeconds(value);
+		else
+			interval.setNanos(value);
 	}
 
 	@Override
@@ -361,45 +384,59 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	public int getYears() {
 		return months / MONTH_LIMIT;
 	}
+
 	public int getMonths() {
 		return months % MONTH_LIMIT;
 	}
+
 	public int getMonthsFull() {
 		return months;
 	}
+
 	public int getDays() {
 		return seconds / DAY_SECONDS;
 	}
+
 	public int getHours() {
 		return seconds % DAY_SECONDS / HOUR_SECONDS;
 	}
+
 	protected int getHoursFull() {
 		return seconds / HOUR_SECONDS;
 	}
+
 	public int getMinutes() {
 		return seconds % HOUR_SECONDS / MINUTE_SECONDS;
 	}
+
 	protected int getMinutesFull() {
 		return seconds / MINUTE_SECONDS;
 	}
+
 	public int getSeconds() {
 		return seconds % SECOND_LIMIT;
 	}
+
 	public int getSecondsFull() {
 		return seconds;
 	}
+
 	public int getMilliseconds() {
 		return nanos / 1_000_000;
 	}
+
 	public int getNanos() {
 		return nanos;
 	}
+
 	public boolean isPositive() {
 		return positive;
 	}
+
 	public void setNegative() {
 		positive = false;
 	}
+
 	public void setPositive() {
 		positive = true;
 	}
@@ -410,11 +447,14 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	}
 
 	public void setYears(final double years) {
-		setMagnitude(LegacyIntervalSupport.decimal(years).abs().multiply(BigDecimal.valueOf(12)).toBigInteger().longValueExact(),
-				Duration.ofSeconds(seconds, nanos));
+		setMagnitude(LegacyIntervalSupport.decimal(years).abs().multiply(BigDecimal.valueOf(12)).toBigInteger()
+				.longValueExact(), Duration.ofSeconds(seconds, nanos));
 	}
 
-	/** Values below 12 replace the month component; values >=12 replace total months. */
+	/**
+	 * Values below 12 replace the month component; values >=12 replace total
+	 * months.
+	 */
 	public void setMonths(final int months) {
 		final long value = Math.absExact((long) months);
 		setMagnitude(value >= 12 ? value : this.months / 12 * 12L + value, Duration.ofSeconds(seconds, nanos));
@@ -423,33 +463,42 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	public void setDays(final int days) {
 		replaceTime(BigDecimal.valueOf(days).abs(), DAY_SECONDS, false);
 	}
+
 	public void setDays(final double days) {
 		replaceTime(LegacyIntervalSupport.decimal(days).abs(), DAY_SECONDS, true);
 	}
+
 	public void setHours(final int hours) {
 		replaceTime(BigDecimal.valueOf(hours).abs(), HOUR_SECONDS, false);
 	}
+
 	public void setHours(final double hours) {
 		replaceTime(LegacyIntervalSupport.decimal(hours).abs(), HOUR_SECONDS, true);
 	}
+
 	public void setMinutes(final int minutes) {
 		replaceTime(BigDecimal.valueOf(minutes).abs(), MINUTE_SECONDS, false);
 	}
+
 	public void setMinutes(final double minutes) {
 		replaceTime(LegacyIntervalSupport.decimal(minutes).abs(), MINUTE_SECONDS, true);
 	}
+
 	public void setSeconds(final int seconds) {
 		replaceTime(BigDecimal.valueOf(seconds).abs(), 1, false);
 	}
+
 	public void setSeconds(final double seconds) {
 		replaceTime(LegacyIntervalSupport.decimal(seconds).abs(), 1, true);
 	}
 
 	private void replaceTime(final BigDecimal component, final int unitSeconds, final boolean decimal) {
-		final Duration replacement = LegacyIntervalSupport.duration(component.multiply(BigDecimal.valueOf(unitSeconds)));
+		final Duration replacement = LegacyIntervalSupport
+				.duration(component.multiply(BigDecimal.valueOf(unitSeconds)));
 		final long whole = replacement.getSeconds();
-		long boundary = unitSeconds == DAY_SECONDS ? Long.MAX_VALUE : unitSeconds == HOUR_SECONDS ? DAY_SECONDS
-				: unitSeconds == MINUTE_SECONDS ? HOUR_SECONDS : MINUTE_SECONDS;
+		long boundary = unitSeconds == DAY_SECONDS ? Long.MAX_VALUE
+				: unitSeconds == HOUR_SECONDS ? DAY_SECONDS
+						: unitSeconds == MINUTE_SECONDS ? HOUR_SECONDS : MINUTE_SECONDS;
 		while (boundary <= whole && boundary < DAY_SECONDS) {
 			boundary = boundary == MINUTE_SECONDS ? HOUR_SECONDS : DAY_SECONDS;
 		}
@@ -464,21 +513,29 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 	public double getSecondsAsDouble() {
 		return getSeconds() + (double) nanos / NANO_LIMIT;
 	}
+
 	public void setNanos(final int nanos) {
 		setNanos((long) nanos);
 	}
+
 	public void setNanos(final long nanos) {
 		setMagnitude(months, Duration.ofSeconds(seconds, Math.absExact(nanos)));
 	}
 
-	/** Legacy signed lexicographic order (months, seconds, nanos), not SQL ordering. */
+	/**
+	 * Legacy signed lexicographic order (months, seconds, nanos), not SQL ordering.
+	 */
 	@Override
 	public int compareTo(final Interval other) {
-		if (other == null) return 1;
-		if (positive != other.positive) return Boolean.compare(positive, other.positive);
+		if (other == null)
+			return 1;
+		if (positive != other.positive)
+			return Boolean.compare(positive, other.positive);
 		int result = Integer.compare(months, other.months);
-		if (result == 0) result = Integer.compare(seconds, other.seconds);
-		if (result == 0) result = Integer.compare(nanos, other.nanos);
+		if (result == 0)
+			result = Integer.compare(seconds, other.seconds);
+		if (result == 0)
+			result = Integer.compare(nanos, other.nanos);
 		return positive ? result : -result;
 	}
 
@@ -502,13 +559,14 @@ public class Interval implements Serializable, Cloneable, Comparable<Interval> {
 
 	@Override
 	public String toString() {
-		return (positive ? "" : "-") + getYears() + "-" + getMonths() + "-" + getDays() + " "
-				+ getHours() + ":" + getMinutes() + ":" + formatSeconds(getSeconds());
+		return (positive ? "" : "-") + getYears() + "-" + getMonths() + "-" + getDays() + " " + getHours() + ":"
+				+ getMinutes() + ":" + formatSeconds(getSeconds());
 	}
 
 	protected int truncate(final int value, final int sub) {
 		return value / sub * sub;
 	}
+
 	protected long truncate(final long value, final long sub) {
 		return value / sub * sub;
 	}

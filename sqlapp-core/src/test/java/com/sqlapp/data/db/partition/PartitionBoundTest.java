@@ -52,10 +52,12 @@ class PartitionBoundTest {
 	@Test
 	void ordersMinAndMaxValue() {
 		List<Class<?>> keys = List.of(LocalDate.class);
-		PartitionBound first = PartitionBound.range(List.of(PartitionBoundValue.minValue()),
-				List.of(PartitionBoundValue.of("2024-01-01")), null).toTyped(keys, converters);
-		PartitionBound last = PartitionBound.range(List.of(PartitionBoundValue.of("2024-01-01")),
-				List.of(PartitionBoundValue.maxValue()), null).toTyped(keys, converters);
+		PartitionBound first = PartitionBound
+				.range(List.of(PartitionBoundValue.minValue()), List.of(PartitionBoundValue.of("2024-01-01")), null)
+				.toTyped(keys, converters);
+		PartitionBound last = PartitionBound
+				.range(List.of(PartitionBoundValue.of("2024-01-01")), List.of(PartitionBoundValue.maxValue()), null)
+				.toTyped(keys, converters);
 		assertTrue(first.isFollowedBy(last));
 		assertFalse(first.overlaps(last));
 	}
@@ -63,9 +65,9 @@ class PartitionBoundTest {
 	@Test
 	void comparesRowsColumnByColumn() {
 		List<Class<?>> keys = List.of(Integer.class, LocalDate.class);
-		PartitionBound bound = PartitionBound.range(
-				List.of(PartitionBoundValue.of("1"), PartitionBoundValue.minValue()),
-				List.of(PartitionBoundValue.of("1"), PartitionBoundValue.of("2024-01-01")), null)
+		PartitionBound bound = PartitionBound
+				.range(List.of(PartitionBoundValue.of("1"), PartitionBoundValue.minValue()),
+						List.of(PartitionBoundValue.of("1"), PartitionBoundValue.of("2024-01-01")), null)
 				.toTyped(keys, converters);
 		assertTrue(PartitionBound.compareRow(bound.lower(), bound.upper()) < 0);
 	}
@@ -79,8 +81,7 @@ class PartitionBoundTest {
 
 	@Test
 	void keepsValuesOfUnknownKeyClassUntyped() {
-		PartitionBound bound = range("abs(1)", "abs(2)").toTyped(java.util.Arrays.asList((Class<?>) null),
-				converters);
+		PartitionBound bound = range("abs(1)", "abs(2)").toTyped(java.util.Arrays.asList((Class<?>) null), converters);
 		assertNull(bound.lower().get(0).value());
 	}
 

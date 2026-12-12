@@ -34,11 +34,12 @@ import org.geolatte.geom.jts.JTS;
  * 文字列との変換形式は次のとおり。
  * </p>
  * <ul>
- * <li>出力: PostGIS EWKT ({@link Wkt.Dialect#POSTGIS_EWKT_1})。SRID は "SRID=n;" として含め、Z/M は PostGIS の表記
- * ("POINT(x y z)"、"POINTM(x y m)"、"POINT(x y z m)")で出力する。EMPTY に Z がある場合は、
- * 次元を保持するため ISO の Z/ZM 指定を明示する。SRID 0 は SRID なしとして扱う。</li>
- * <li>入力: WKT / EWKT(ISO の "POINT Z (...)" 表記を含む)と、16進文字列の EWKB(PostgreSQL の COPY が出力する形式)。
- * 構文が不正な入力や末尾に余分なデータがある入力は拒否する。</li>
+ * <li>出力: PostGIS EWKT ({@link Wkt.Dialect#POSTGIS_EWKT_1})。SRID は "SRID=n;"
+ * として含め、Z/M は PostGIS の表記 ("POINT(x y z)"、"POINTM(x y m)"、"POINT(x y z
+ * m)")で出力する。EMPTY に Z がある場合は、 次元を保持するため ISO の Z/ZM 指定を明示する。SRID 0 は SRID
+ * なしとして扱う。</li>
+ * <li>入力: WKT / EWKT(ISO の "POINT Z (...)" 表記を含む)と、16進文字列の EWKB(PostgreSQL の
+ * COPY が出力する形式)。 構文が不正な入力や末尾に余分なデータがある入力は拒否する。</li>
  * </ul>
  * 
  * @author SATOH
@@ -89,8 +90,7 @@ public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geome
 	/**
 	 * WKT / EWKT または16進文字列の EWKB を解析します。
 	 * 
-	 * @throws IllegalArgumentException
-	 *             構文が不正な場合
+	 * @throws IllegalArgumentException 構文が不正な場合
 	 */
 	private static org.geolatte.geom.Geometry<?> parse(final String value) {
 		final String text = value.trim();
@@ -127,8 +127,8 @@ public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geome
 			throw new IllegalArgumentException("Invalid EWKB: unexpected end of data. \"" + hex + "\"", e);
 		}
 		if (length != bytes.length) {
-			throw new IllegalArgumentException("Invalid EWKB: expected " + length + " bytes but was " + bytes.length
-					+ " bytes. \"" + hex + "\"");
+			throw new IllegalArgumentException(
+					"Invalid EWKB: expected " + length + " bytes but was " + bytes.length + " bytes. \"" + hex + "\"");
 		}
 		return geometry;
 	}
@@ -198,8 +198,7 @@ public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geome
 		return pos;
 	}
 
-	private static int skipPoints(final byte[] bytes, final int pos, final boolean littleEndian,
-			final int pointSize) {
+	private static int skipPoints(final byte[] bytes, final int pos, final boolean littleEndian, final int pointSize) {
 		final long count = readUInt(bytes, pos, littleEndian);
 		final long end = pos + 4 + count * pointSize;
 		if (end > bytes.length) {

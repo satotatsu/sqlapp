@@ -33,6 +33,7 @@ import static com.sqlapp.util.DbUtils.*;
 
 /**
  * SQLを実行するためのユーティリティクラス
+ * 
  * @author satoh
  *
  */
@@ -40,64 +41,68 @@ public class SqlExecuter {
 	/**
 	 * SQL
 	 */
-	private StringBuilder sql=new StringBuilder();
+	private StringBuilder sql = new StringBuilder();
 	/**
 	 * クエリのパラメタ
 	 */
-	private List<Object> parameters=new ArrayList<Object>();
+	private List<Object> parameters = new ArrayList<Object>();
 	/**
 	 * クエリの型
 	 */
-	private List<Integer> jdbcTypes=new FlexList<Integer>();
+	private List<Integer> jdbcTypes = new FlexList<Integer>();
 
 	/**
 	 * コンストラクタ
 	 */
-	public SqlExecuter(){
-		
+	public SqlExecuter() {
+
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public SqlExecuter(String sql){
+	public SqlExecuter(String sql) {
 		this.sql.append(sql);
 	}
 
 	/**
 	 * SQLの連結
+	 * 
 	 * @param part
 	 */
-	public SqlExecuter addSql(String part){
+	public SqlExecuter addSql(String part) {
 		this.sql.append(part);
 		return this;
 	}
 
 	/**
 	 * SQLの連結
+	 * 
 	 * @param part
 	 */
-	public SqlExecuter addAnd(String part){
+	public SqlExecuter addAnd(String part) {
 		this.sql.append(" AND ").append(part);
 		return this;
 	}
 
 	/**
 	 * SQLの連結(改行付き)
+	 * 
 	 * @param part
 	 */
-	public SqlExecuter addSqlLine(String part){
+	public SqlExecuter addSqlLine(String part) {
 		this.sql.append('\n').append(part);
 		return this;
 	}
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param jdbcType
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(int jdbcType, Object... vals){
-		for(Object val:vals){
+	public SqlExecuter addParameter(int jdbcType, Object... vals) {
+		for (Object val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(jdbcType);
 		}
@@ -106,10 +111,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addVarcharParameter(String... vals){
-		for(String val:vals){
+	public SqlExecuter addVarcharParameter(String... vals) {
+		for (String val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.VARCHAR);
 		}
@@ -118,10 +124,11 @@ public class SqlExecuter {
 
 	/**
 	 * INパラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addInVarcharParameter(String... vals){
-		for(Object val:vals){
+	public SqlExecuter addInVarcharParameter(String... vals) {
+		for (Object val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.VARCHAR);
 		}
@@ -131,10 +138,11 @@ public class SqlExecuter {
 
 	/**
 	 * INパラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addInNVarcharParameter(String... vals){
-		for(Object val:vals){
+	public SqlExecuter addInNVarcharParameter(String... vals) {
+		for (Object val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.NVARCHAR);
 		}
@@ -144,10 +152,11 @@ public class SqlExecuter {
 
 	/**
 	 * INパラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addInParameter(int jdbcType, Object... vals){
-		for(Object val:vals){
+	public SqlExecuter addInParameter(int jdbcType, Object... vals) {
+		for (Object val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(jdbcType);
 		}
@@ -157,14 +166,15 @@ public class SqlExecuter {
 
 	/**
 	 * INパラメタの追加
+	 * 
 	 * @param vals
 	 */
-	private void addInParameter(int paramCount){
-		SeparatedStringBuilder sep=new SeparatedStringBuilder(", ");
-		for(int i=0;i<paramCount;i++){
+	private void addInParameter(int paramCount) {
+		SeparatedStringBuilder sep = new SeparatedStringBuilder(", ");
+		for (int i = 0; i < paramCount; i++) {
 			sep.add("?");
 		}
-		if (paramCount>0){
+		if (paramCount > 0) {
 			this.sql.append('(');
 			this.sql.append(sep.toString());
 			this.sql.append(')');
@@ -173,22 +183,24 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addCharParameter(String... vals){
-		for(String val:vals){
+	public SqlExecuter addCharParameter(String... vals) {
+		for (String val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.CHAR);
 		}
 		return this;
 	}
-	
+
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addNVarcharParameter(String... vals){
-		for(String val:vals){
+	public SqlExecuter addNVarcharParameter(String... vals) {
+		for (String val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.NVARCHAR);
 		}
@@ -197,10 +209,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addNcharParameter(String... vals){
-		for(String val:vals){
+	public SqlExecuter addNcharParameter(String... vals) {
+		for (String val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.NVARCHAR);
 		}
@@ -209,13 +222,14 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param val
 	 */
-	public SqlExecuter addParameter(Object val){
+	public SqlExecuter addParameter(Object val) {
 		parameters.add(val);
-		if (val==null){
+		if (val == null) {
 			jdbcTypes.add(java.sql.Types.NULL);
-		} else{
+		} else {
 			jdbcTypes.add(null);
 		}
 		return this;
@@ -223,10 +237,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Boolean... vals){
-		for(Boolean val:vals){
+	public SqlExecuter addParameter(Boolean... vals) {
+		for (Boolean val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.BOOLEAN);
 		}
@@ -235,34 +250,37 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Short... vals){
-		for(Short val:vals){
+	public SqlExecuter addParameter(Short... vals) {
+		for (Short val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.SMALLINT);
 		}
 		return this;
 	}
-	
+
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Byte... vals){
-		for(Byte val:vals){
+	public SqlExecuter addParameter(Byte... vals) {
+		for (Byte val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.TINYINT);
 		}
 		return this;
 	}
-	
+
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Integer... vals){
-		for(Integer val:vals){
+	public SqlExecuter addParameter(Integer... vals) {
+		for (Integer val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.INTEGER);
 		}
@@ -271,10 +289,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Long... vals){
-		for(Long val:vals){
+	public SqlExecuter addParameter(Long... vals) {
+		for (Long val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.BIGINT);
 		}
@@ -283,10 +302,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(java.util.Date... vals){
-		for(java.util.Date val:vals){
+	public SqlExecuter addParameter(java.util.Date... vals) {
+		for (java.util.Date val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.TIMESTAMP);
 		}
@@ -295,10 +315,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(java.sql.Date... vals){
-		for(java.sql.Date val:vals){
+	public SqlExecuter addParameter(java.sql.Date... vals) {
+		for (java.sql.Date val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.DATE);
 		}
@@ -307,10 +328,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(java.sql.Time... vals){
-		for(java.sql.Time val:vals){
+	public SqlExecuter addParameter(java.sql.Time... vals) {
+		for (java.sql.Time val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.TIME);
 		}
@@ -319,22 +341,24 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(java.sql.Timestamp... vals){
-		for(java.sql.Timestamp val:vals){
+	public SqlExecuter addParameter(java.sql.Timestamp... vals) {
+		for (java.sql.Timestamp val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.TIMESTAMP);
 		}
 		return this;
 	}
-	
+
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(BigDecimal... vals){
-		for(BigDecimal val:vals){
+	public SqlExecuter addParameter(BigDecimal... vals) {
+		for (BigDecimal val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.DECIMAL);
 		}
@@ -343,10 +367,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Double... vals){
-		for(Double val:vals){
+	public SqlExecuter addParameter(Double... vals) {
+		for (Double val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.DOUBLE);
 		}
@@ -355,10 +380,11 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタの追加
+	 * 
 	 * @param vals
 	 */
-	public SqlExecuter addParameter(Float... vals){
-		for(Float val:vals){
+	public SqlExecuter addParameter(Float... vals) {
+		for (Float val : vals) {
 			parameters.add(val);
 			jdbcTypes.add(java.sql.Types.FLOAT);
 		}
@@ -368,25 +394,26 @@ public class SqlExecuter {
 	/**
 	 * パラメタのサイズ
 	 */
-	public int parameterSize(){
+	public int parameterSize() {
 		return parameters.size();
 	}
 
 	/**
 	 * パラメタを設定したプリペアドステートメントの設定
+	 * 
 	 * @param connection
 	 */
-	public PreparedStatement createPreparedStatement(Connection connection){
-		PreparedStatement statement=null;
+	public PreparedStatement createPreparedStatement(Connection connection) {
+		PreparedStatement statement = null;
 		try {
 			statement = connection.prepareStatement(this.sql.toString());
-			for(int i=0;i<this.parameters.size();i++){
-				Object val=parameters.get(i);
-				Integer jdbcType=jdbcTypes.get(i);
-				if (jdbcType!=null){
-					statement.setObject(i+1, val, jdbcType);
-				} else{
-					statement.setObject(i+1, val);				
+			for (int i = 0; i < this.parameters.size(); i++) {
+				Object val = parameters.get(i);
+				Integer jdbcType = jdbcTypes.get(i);
+				if (jdbcType != null) {
+					statement.setObject(i + 1, val, jdbcType);
+				} else {
+					statement.setObject(i + 1, val);
 				}
 			}
 			return statement;
@@ -398,22 +425,22 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタを設定したプリペアドステートメントの設定
+	 * 
 	 * @param connection
-	 * @param clazz 結果として取得したいオブジェクトの型
+	 * @param clazz       結果として取得したいオブジェクトの型
 	 * @param columnIndex カラムのインデックス
 	 */
-	public <T> T executeScalar(final Connection connection
-			, final Class<T> clazz, final int columnIndex){
-		PreparedStatement statement=null;
-		ResultSet resultSet=null;
+	public <T> T executeScalar(final Connection connection, final Class<T> clazz, final int columnIndex) {
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
 		try {
 			statement = createPreparedStatement(connection);
-			resultSet=statement.executeQuery();
-			if (!resultSet.next()){
+			resultSet = statement.executeQuery();
+			if (!resultSet.next()) {
 				return null;
 			}
-			Object val=resultSet.getObject(columnIndex);
-			return (T)Converters.getDefault().convertObject(val, clazz);
+			Object val = resultSet.getObject(columnIndex);
+			return (T) Converters.getDefault().convertObject(val, clazz);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		} finally {
@@ -424,20 +451,20 @@ public class SqlExecuter {
 
 	/**
 	 * パラメタを設定したプリペアドステートメントの設定
+	 * 
 	 * @param connection
 	 */
-	public <T> T executeScalar(final Connection connection
-			, final Class<T> clazz, final String columnName){
-		PreparedStatement statement=null;
-		ResultSet resultSet=null;
+	public <T> T executeScalar(final Connection connection, final Class<T> clazz, final String columnName) {
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
 		try {
 			statement = createPreparedStatement(connection);
-			resultSet=statement.executeQuery();
-			if (!resultSet.next()){
+			resultSet = statement.executeQuery();
+			if (!resultSet.next()) {
 				return null;
 			}
-			Object val=resultSet.getObject(columnName);
-			return (T)Converters.getDefault().convertObject(val, clazz);
+			Object val = resultSet.getObject(columnName);
+			return (T) Converters.getDefault().convertObject(val, clazz);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		} finally {
@@ -447,7 +474,7 @@ public class SqlExecuter {
 	}
 
 	@Override
-	public String toString(){
+	public String toString() {
 		return this.sql.toString();
 	}
 }

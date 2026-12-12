@@ -70,8 +70,7 @@ public final class GeneratedKeyCounters {
 		}
 		final GeneratedKeyCounterProvider provider = found.get();
 		if (provider.followsInsertedKeys()) {
-			return new Result(table.getName(), column.getName(), Action.FOLLOWS_INSERTED_KEYS, null, null,
-					List.of());
+			return new Result(table.getName(), column.getName(), Action.FOLLOWS_INSERTED_KEYS, null, null, List.of());
 		}
 		if (!provider.hasGenerator(connection, dialect, table, column)) {
 			return new Result(table.getName(), column.getName(), Action.NO_GENERATOR, null, null, List.of());
@@ -97,8 +96,8 @@ public final class GeneratedKeyCounters {
 
 	/**
 	 * Raises a standalone sequence that column defaults use past the keys copied
-	 * into those columns and past the source sequence's next value. Never moves
-	 * it back.
+	 * into those columns and past the source sequence's next value. Never moves it
+	 * back.
 	 *
 	 * @param schema     schema of the sequence, or {@code null}
 	 * @param name       sequence name

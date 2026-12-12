@@ -54,55 +54,42 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
-		HasParent<MviewLogCollection>
-	, MasterTableSchemaNameProperty<MviewLog>
-	, MasterTableNameProperty<MviewLog>
-	, ReferenceColumnsProperty<MviewLog>
-	, SaveRowIdsProperty<MviewLog>
-	, SavePrimaryKeyProperty<MviewLog>
-	, SaveObjectIdProperty<MviewLog>
-	, SaveFilterColumnsProperty<MviewLog>
-	, SaveSequenceProperty<MviewLog>
-	, IncludeNewValuesProperty<MviewLog>
-	, TableSpaceProperty<MviewLog>
-	, PurgeAsynchronousProperty<MviewLog>
-	, PurgeDeferredProperty<MviewLog>
-	, PurgeStartProperty<MviewLog>
-	, PurgeIntervalProperty<MviewLog>
-	, CommitScnBasedProperty<MviewLog>
-{
+public final class MviewLog extends AbstractSchemaObject<MviewLog> implements HasParent<MviewLogCollection>,
+		MasterTableSchemaNameProperty<MviewLog>, MasterTableNameProperty<MviewLog>, ReferenceColumnsProperty<MviewLog>,
+		SaveRowIdsProperty<MviewLog>, SavePrimaryKeyProperty<MviewLog>, SaveObjectIdProperty<MviewLog>,
+		SaveFilterColumnsProperty<MviewLog>, SaveSequenceProperty<MviewLog>, IncludeNewValuesProperty<MviewLog>,
+		TableSpaceProperty<MviewLog>, PurgeAsynchronousProperty<MviewLog>, PurgeDeferredProperty<MviewLog>,
+		PurgeStartProperty<MviewLog>, PurgeIntervalProperty<MviewLog>, CommitScnBasedProperty<MviewLog> {
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -2636864307288766192L;
 	/** カラム名の一覧 */
-	private ReferenceColumnCollection columns = new ReferenceColumnCollection(
-			this);
+	private ReferenceColumnCollection columns = new ReferenceColumnCollection(this);
 	/** 元になるテーブル */
 	private Table masterTable = null;
 	/** ROWID情報を記録するかどうか? */
-	private boolean saveRowIds = (Boolean)SchemaProperties.SAVE_ROW_IDS.getDefaultValue();
+	private boolean saveRowIds = (Boolean) SchemaProperties.SAVE_ROW_IDS.getDefaultValue();
 	/** 主キー情報を記録するかどうか? */
-	private boolean savePrimaryKey = (Boolean)SchemaProperties.SAVE_PRIMARY_KEY.getDefaultValue();
+	private boolean savePrimaryKey = (Boolean) SchemaProperties.SAVE_PRIMARY_KEY.getDefaultValue();
 	/** オブジェクト表にオブジェクト識別子情報を記録するかどうか? */
-	private boolean saveObjectId = (Boolean)SchemaProperties.SAVE_OBJECT_ID.getDefaultValue();
+	private boolean saveObjectId = (Boolean) SchemaProperties.SAVE_OBJECT_ID.getDefaultValue();
 	/** フィルタ列情報を記録するかどうか? */
-	private boolean saveFilterColumns = (Boolean)SchemaProperties.SAVE_FILTER_COLUMNS.getDefaultValue();
+	private boolean saveFilterColumns = (Boolean) SchemaProperties.SAVE_FILTER_COLUMNS.getDefaultValue();
 	/** 追加の順序付け情報を提供する順序値を記録するかどうか? */
-	private boolean saveSequence = (Boolean)SchemaProperties.SAVE_SEQUENCE.getDefaultValue();
+	private boolean saveSequence = (Boolean) SchemaProperties.SAVE_SEQUENCE.getDefaultValue();
 	/** 新旧両方の値を記録する（true）か?古い値を記録して新しい値は記録しない（false）か? */
-	private boolean includeNewValues = (Boolean)SchemaProperties.INCLUDE_NEW_VALUES.getDefaultValue();
+	private boolean includeNewValues = (Boolean) SchemaProperties.INCLUDE_NEW_VALUES.getDefaultValue();
 	/** テーブルスペース */
 	private TableSpace tableSpace = null;
 	/**
 	 * 11gR2項目 マテリアライズド・ビュー・ログが非同期的に消去されるかどうか?
 	 */
-	private boolean purgeAsynchronous = (Boolean)SchemaProperties.PURGE_ASYNCHRONOUS.getDefaultValue();
+	private boolean purgeAsynchronous = (Boolean) SchemaProperties.PURGE_ASYNCHRONOUS.getDefaultValue();
 	/**
 	 * 11gR2項目 マテリアライズド・ビュー・ログが遅延方式で消去されるかどうか?
 	 */
-	private boolean purgeDeferred = (Boolean)SchemaProperties.PURGE_DEFERRED.getDefaultValue();
+	private boolean purgeDeferred = (Boolean) SchemaProperties.PURGE_DEFERRED.getDefaultValue();
 	/**
 	 * 11gR2項目 遅延消去の場合、消去が開始された日付
 	 */
@@ -114,7 +101,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 	/**
 	 * 11gR2項目 マテリアライズド・ビュー・ログがコミットSCNベースかどうか?
 	 */
-	private boolean commitScnBased = (Boolean)SchemaProperties.COMMIT_SCN_BASED.getDefaultValue();
+	private boolean commitScnBased = (Boolean) SchemaProperties.COMMIT_SCN_BASED.getDefaultValue();
 
 	/**
 	 * コンストラクタ
@@ -132,8 +119,8 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 	}
 
 	@Override
-	protected Supplier<MviewLog> newInstance(){
-		return ()->new MviewLog();
+	protected Supplier<MviewLog> newInstance() {
+		return () -> new MviewLog();
 	}
 
 	@Override
@@ -213,10 +200,9 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!CommonUtils.eq(this.getMasterTableSchemaName(), this.getSchemaName())){
+		if (!CommonUtils.eq(this.getMasterTableSchemaName(), this.getSchemaName())) {
 			stax.writeAttribute(SchemaProperties.MASTER_TABLE_SCHEMA_NAME.getLabel(), this.getMasterTableSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.MASTER_TABLE_NAME.getLabel(), this.getMasterTableName());
@@ -235,8 +221,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(columns)) {
 			columns.writeXml(stax);
@@ -273,17 +258,17 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 
 	@Override
 	public MviewLog setMasterTableName(String masterTableName) {
-		if (CommonUtils.isEmpty(masterTableName)){
+		if (CommonUtils.isEmpty(masterTableName)) {
 			this.setMasterTable(null);
-		} else{
-			if (this.getMasterTable()==null){
+		} else {
+			if (this.getMasterTable() == null) {
 				this.setMasterTable(new Table());
 			}
 			this.getMasterTable().setName(masterTableName);
 		}
 		return instance();
 	}
-	
+
 	@Override
 	public String getMasterTableSchemaName() {
 		if (getMasterTable() == null) {
@@ -294,7 +279,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 
 	@Override
 	public MviewLog setMasterTableSchemaName(String masterTableSchemaName) {
-		if (this.getMasterTable()==null) {
+		if (this.getMasterTable() == null) {
 			this.setMasterTable(new Table());
 		}
 		this.getMasterTable().setSchemaName(masterTableSchemaName);
@@ -313,8 +298,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 			this.masterTable = masterTable;
 			return;
 		}
-		Table getTable = this.getParent().getSchema()
-				.getTable(masterTable.getName());
+		Table getTable = this.getParent().getSchema().getTable(masterTable.getName());
 		if (getTable != null) {
 			this.masterTable = getTable;
 			return;
@@ -458,7 +442,7 @@ public final class MviewLog extends AbstractSchemaObject<MviewLog> implements
 	}
 
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
 		setTableSpace(this.getTableSpaceFromParent(tableSpace));
 	}

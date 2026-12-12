@@ -13,15 +13,21 @@ public class IntervalValueConverter extends AbstractConverter<IntervalValue> {
 
 	@Override
 	public IntervalValue convertObject(final Object value) {
-		if (value == null || "".equals(value)) return getDefaultValue();
-		if (isSupplier(value)) return convertObject(getSupplierValue(value));
-		if (value instanceof IntervalValue interval) return interval;
-		if (value instanceof Interval interval) return interval.toIntervalValue();
-		if (value instanceof Duration duration) return new IntervalValue(0, 0, duration);
+		if (value == null || "".equals(value))
+			return getDefaultValue();
+		if (isSupplier(value))
+			return convertObject(getSupplierValue(value));
+		if (value instanceof IntervalValue interval)
+			return interval;
+		if (value instanceof Interval interval)
+			return interval.toIntervalValue();
+		if (value instanceof Duration duration)
+			return new IntervalValue(0, 0, duration);
 		if (value instanceof Period period) {
 			return new IntervalValue(period.toTotalMonths(), period.getDays(), Duration.ZERO);
 		}
-		if (value instanceof String text) return IntervalValue.parse(text);
+		if (value instanceof String text)
+			return IntervalValue.parse(text);
 		throw new IllegalArgumentException("Unsupported interval value: " + value.getClass().getName());
 	}
 

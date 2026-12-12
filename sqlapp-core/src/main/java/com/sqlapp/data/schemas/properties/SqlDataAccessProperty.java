@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.SqlDataAccess;
 
 public interface SqlDataAccessProperty<T> {
-	
+
 	SqlDataAccess getSqlDataAccess();
 
 	T setSqlDataAccess(SqlDataAccess sqlDataAccess);
 
-	default T setSqlDataAccess(String sqlDataAccess){
+	default T setSqlDataAccess(String sqlDataAccess) {
 		return setSqlDataAccess(SqlDataAccess.parse(sqlDataAccess));
 	}
 

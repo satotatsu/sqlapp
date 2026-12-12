@@ -138,8 +138,8 @@ public class IntervalDayToSecond extends Interval {
 			return null;
 		}
 		final Interval value = interval.toInterval();
-		IntervalDayToSecond result = new IntervalDayToSecond(value.getDays(), value.getHours(),
-				value.getMinutes(), value.getSeconds(), value.getNanos());
+		IntervalDayToSecond result = new IntervalDayToSecond(value.getDays(), value.getHours(), value.getMinutes(),
+				value.getSeconds(), value.getNanos());
 		if (!value.isPositive()) {
 			result.scale(-1);
 		}

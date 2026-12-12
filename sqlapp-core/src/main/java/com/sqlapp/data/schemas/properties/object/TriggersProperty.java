@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TriggersProperty<T> extends TriggersGetter{
+public interface TriggersProperty<T> extends TriggersGetter {
 }

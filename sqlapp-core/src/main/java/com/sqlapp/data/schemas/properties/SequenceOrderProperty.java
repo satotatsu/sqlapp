@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface SequenceOrderProperty<T> {
-	
+
 	boolean isOrder();
 
 	T setOrder(boolean value);

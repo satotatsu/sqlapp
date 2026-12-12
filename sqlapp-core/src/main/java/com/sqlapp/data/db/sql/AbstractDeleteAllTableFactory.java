@@ -32,15 +32,14 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractDeleteAllTableFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractTableFactory<S> {
+public abstract class AbstractDeleteAllTableFactory<S extends AbstractSqlBuilder<?>> extends AbstractTableFactory<S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Table obj) {
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addDeleteFromTable(obj, builder);
-		if (this.getTableOptions().getDeleteAllCondition()!=null){
+		if (this.getTableOptions().getDeleteAllCondition() != null) {
 			builder.lineBreak();
 			builder.where().true_();
 			this.getTableOptions().getDeleteAllCondition().accept(obj, builder);

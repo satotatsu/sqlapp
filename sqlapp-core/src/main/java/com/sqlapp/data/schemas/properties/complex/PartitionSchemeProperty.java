@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface PartitionSchemeProperty<T extends DbCommonObject<?>> extends PartitionSchemeNameProperty<T>{
+public interface PartitionSchemeProperty<T extends DbCommonObject<?>> extends PartitionSchemeNameProperty<T> {
 
-	default PartitionScheme getPartitionScheme(){
-		PartitionScheme obj= SimpleBeanUtils.getField(this, SchemaProperties.PARTITION_SCHEME_NAME.getLabel().replaceAll("Name", ""));
+	default PartitionScheme getPartitionScheme() {
+		PartitionScheme obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.PARTITION_SCHEME_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setPartitionScheme(obj);
 		}
@@ -44,31 +45,31 @@ public interface PartitionSchemeProperty<T extends DbCommonObject<?>> extends Pa
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setPartitionScheme(PartitionScheme value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getPartitionSchemeFromParent(value, (DbCommonObject<?>)this);
+	default T setPartitionScheme(PartitionScheme value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getPartitionSchemeFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.PARTITION_SCHEME_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getPartitionSchemeName(){
-		return getPartitionScheme()==null?null:getPartitionScheme().getName();
+	default String getPartitionSchemeName() {
+		return getPartitionScheme() == null ? null : getPartitionScheme().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setPartitionSchemeName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setPartitionScheme(null);
-		} else{
-			if (this.getPartitionScheme()==null||!CommonUtils.eq(this.getPartitionSchemeName(), name)){
-				PartitionScheme obj=new PartitionScheme(name);
+		} else {
+			if (this.getPartitionScheme() == null || !CommonUtils.eq(this.getPartitionSchemeName(), name)) {
+				PartitionScheme obj = new PartitionScheme(name);
 				this.setPartitionScheme(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

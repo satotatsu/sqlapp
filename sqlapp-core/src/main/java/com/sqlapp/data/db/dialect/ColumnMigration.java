@@ -19,9 +19,9 @@ public final class ColumnMigration {
 	static final String NO_TYPE_RULE = "NO_TYPE_RULE";
 
 	/**
-	 * Applies the target dialect's explicit type rule to the column, including
-	 * the rule's own handling of DEFAULT and ON UPDATE. Columns without a rule
-	 * are reported as unresolved.
+	 * Applies the target dialect's explicit type rule to the column, including the
+	 * rule's own handling of DEFAULT and ON UPDATE. Columns without a rule are
+	 * reported as unresolved.
 	 *
 	 * @param source source column; it is not modified
 	 * @param target target dialect
@@ -46,18 +46,20 @@ public final class ColumnMigration {
 	/**
 	 * Converts the column for the target dialect.
 	 * <p>
-	 * The target dialect's explicit type rule, when one exists, converts the
-	 * type; otherwise the column keeps its shared type and the target dialect
-	 * chooses the type name. The default is then preserved or translated by
+	 * The target dialect's explicit type rule, when one exists, converts the type;
+	 * otherwise the column keeps its shared type and the target dialect chooses the
+	 * type name. The default is then preserved or translated by
 	 * {@link DefaultValueMigration}. ON UPDATE is retained only for the same
 	 * product and otherwise reported as unresolved.
 	 * </p>
 	 *
 	 * @param source        source column; it is not modified
-	 * @param sourceDialect dialect that read the source, or {@code null} when unknown
+	 * @param sourceDialect dialect that read the source, or {@code null} when
+	 *                      unknown
 	 * @param target        target dialect
 	 * @param options       default conversion options
-	 * @param override      explicit default decision for this column, or {@code null}
+	 * @param override      explicit default decision for this column, or
+	 *                      {@code null}
 	 * @return conversion result
 	 */
 	public static Result convert(final Column source, final Dialect sourceDialect, final Dialect target,
@@ -98,12 +100,13 @@ public final class ColumnMigration {
 	 * set by a target rule are not resolved with the source table's dialect.
 	 */
 	/**
-	 * A copy outside the source table and without the source dialect, so the
-	 * target type rule does not resolve type names through the source product.
+	 * A copy outside the source table and without the source dialect, so the target
+	 * type rule does not resolve type names through the source product.
 	 */
 	private static Column detached(final Column source) {
 		final Column copy = source.clone();
-		// A clone keeps the effective dialect of its original when its new owner has none.
+		// A clone keeps the effective dialect of its original when its new owner has
+		// none.
 		copy.setDialect(null);
 		new com.sqlapp.data.schemas.Table("column_migration").getColumns().add(copy);
 		return copy;
@@ -116,15 +119,15 @@ public final class ColumnMigration {
 				null);
 	}
 
-	private static final Pattern CURRENT_TIMESTAMP =
-			Pattern.compile("CURRENT_TIMESTAMP(?:\\s*\\(\\s*([0-6])?\\s*\\))?", Pattern.CASE_INSENSITIVE);
+	private static final Pattern CURRENT_TIMESTAMP = Pattern.compile("CURRENT_TIMESTAMP(?:\\s*\\(\\s*([0-6])?\\s*\\))?",
+			Pattern.CASE_INSENSITIVE);
 
 	static Result mapNativeTimestamp(final Column source, final Dialect target, final int maxPrecision,
 			final boolean fixedPrecision, final String currentTimeDefault) {
 		final long precision = source.getLength() == null ? 0 : source.getLength();
 		if (precision < 0 || precision > maxPrecision) {
-			return new Result(null, List.of("Unsupported TIMESTAMP precision on "
-					+ target.getProductName() + ": " + precision));
+			return new Result(null,
+					List.of("Unsupported TIMESTAMP precision on " + target.getProductName() + ": " + precision));
 		}
 		final var type = target.getDbDataTypes().getDbType(DataType.TIMESTAMP_WITH_TIMEZONE);
 		if (type == null || type.getDataType() != DataType.TIMESTAMP_WITH_TIMEZONE) {
@@ -135,8 +138,8 @@ public final class ColumnMigration {
 				.setDataTypeName(type.getTypeName()).setLength(fixedPrecision ? maxPrecision : precision)
 				.setDefaultValue(null).setOnUpdate(null);
 		if (fixedPrecision && precision != maxPrecision) {
-			issues.add(target.getProductName() + " uses fixed fractional precision " + maxPrecision
-					+ " instead of " + precision);
+			issues.add(target.getProductName() + " uses fixed fractional precision " + maxPrecision + " instead of "
+					+ precision);
 		}
 		final String defaultValue = source.getDefaultValue();
 		if (defaultValue != null && !defaultValue.isBlank()) {
@@ -159,8 +162,10 @@ public final class ColumnMigration {
 	/**
 	 * A proposed definition and the findings of its conversion.
 	 *
-	 * @param candidate    converted column, or {@code null} when no definition could be produced
-	 * @param diagnostics  findings; only {@link Severity#UNRESOLVED} ones block completion
+	 * @param candidate    converted column, or {@code null} when no definition
+	 *                     could be produced
+	 * @param diagnostics  findings; only {@link Severity#UNRESOLVED} ones block
+	 *                     completion
 	 * @param defaultValue result of the default conversion, or {@code null} when
 	 *                     the default was handled by a type rule
 	 */
@@ -177,8 +182,9 @@ public final class ColumnMigration {
 		 * @param issues    unresolved issues
 		 */
 		public Result(final Column candidate, final List<String> issues) {
-			this(candidate, issues.stream().map(issue -> new MigrationDiagnostic(Severity.UNRESOLVED,
-					MigrationDiagnostic.UNCLASSIFIED, issue)).toList(), null);
+			this(candidate, issues.stream()
+					.map(issue -> new MigrationDiagnostic(Severity.UNRESOLVED, MigrationDiagnostic.UNCLASSIFIED, issue))
+					.toList(), null);
 		}
 
 		/** Messages of all findings, in order. */

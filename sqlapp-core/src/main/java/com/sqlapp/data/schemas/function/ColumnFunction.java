@@ -24,6 +24,6 @@ import java.util.function.Function;
 
 import com.sqlapp.data.schemas.Column;
 
-public interface ColumnFunction<T> extends Function<Column, T>,Serializable{
+public interface ColumnFunction<T> extends Function<Column, T>, Serializable {
 
 }

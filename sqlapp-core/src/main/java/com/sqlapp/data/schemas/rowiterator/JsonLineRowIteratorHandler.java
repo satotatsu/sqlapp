@@ -144,8 +144,8 @@ public class JsonLineRowIteratorHandler extends AbstractRowIteratorHandler {
 		}
 
 		private IllegalArgumentException invalidRow() {
-			return new IllegalArgumentException("Expected a JSON object at line " + lineNumber
-					+ (filename == null ? "" : " in " + filename));
+			return new IllegalArgumentException(
+					"Expected a JSON object at line " + lineNumber + (filename == null ? "" : " in " + filename));
 		}
 
 		@Override

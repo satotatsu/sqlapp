@@ -24,13 +24,17 @@ public interface LengthProperty<T> {
 	 * 最大長を取得します
 	 */
 	Long getLength();
+
 	/**
 	 * 最大長を設定します
+	 * 
 	 * @param length
 	 */
 	T setLength(long length);
+
 	/**
 	 * 最大長を設定します
+	 * 
 	 * @param length
 	 */
 	T setLength(Number length);

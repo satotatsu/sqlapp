@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class OperatorCollection extends
-		AbstractSchemaObjectCollection<Operator> implements HasParent<Schema>
-, NewElement<Operator, OperatorCollection>{
+public final class OperatorCollection extends AbstractSchemaObjectCollection<Operator>
+		implements HasParent<Schema>, NewElement<Operator, OperatorCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -49,15 +48,15 @@ public final class OperatorCollection extends
 	}
 
 	@Override
-	protected Supplier<OperatorCollection> newInstance(){
-		return ()->new OperatorCollection();
+	protected Supplier<OperatorCollection> newInstance() {
+		return () -> new OperatorCollection();
 	}
-	
+
 	@Override
-	public OperatorCollection clone(){
-		return (OperatorCollection)super.clone();
+	public OperatorCollection clone() {
+		return (OperatorCollection) super.clone();
 	}
-	
+
 	/**
 	 * equals
 	 */
@@ -89,6 +88,6 @@ public final class OperatorCollection extends
 
 	@Override
 	protected Supplier<Operator> getElementSupplier() {
-		return ()->new Operator();
+		return () -> new Operator();
 	}
 }

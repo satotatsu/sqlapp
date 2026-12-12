@@ -20,14 +20,16 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Matcher;
+
 /**
  * カラムと比較条件のバインド変数のノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public abstract class AbstractColumnNodeFactory<T extends AbstractColumnNode> extends AbstractCommentNodeFactory<T>{
+public abstract class AbstractColumnNodeFactory<T extends AbstractColumnNode> extends AbstractCommentNodeFactory<T> {
 
-	protected static final String OPEREATOR_PATTERN="((?<column>[^%{}\\s\\n=><^!]+)[\\s\n]*(?<operator>in|>=|<=|<>|>|<|=|like|REGEXP|^=|!=)){0,1}";
+	protected static final String OPEREATOR_PATTERN = "((?<column>[^%{}\\s\\n=><^!]+)[\\s\n]*(?<operator>in|>=|<=|<>|>|<|=|like|REGEXP|^=|!=)){0,1}";
 
 	@Override
 	protected void setNodeValue(T node, Matcher matcher) {

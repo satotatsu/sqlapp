@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class XmlSchemaCollection extends
-		AbstractSchemaObjectCollection<XmlSchema> implements HasParent<Schema>
-, NewElement<XmlSchema, XmlSchemaCollection>{
+public final class XmlSchemaCollection extends AbstractSchemaObjectCollection<XmlSchema>
+		implements HasParent<Schema>, NewElement<XmlSchema, XmlSchemaCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,15 +47,15 @@ public final class XmlSchemaCollection extends
 	protected XmlSchemaCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<XmlSchemaCollection> newInstance(){
-		return ()->new XmlSchemaCollection();
+	protected Supplier<XmlSchemaCollection> newInstance() {
+		return () -> new XmlSchemaCollection();
 	}
-	
+
 	@Override
-	public XmlSchemaCollection clone(){
-		return (XmlSchemaCollection)super.clone();
+	public XmlSchemaCollection clone() {
+		return (XmlSchemaCollection) super.clone();
 	}
 
 	/*
@@ -92,6 +91,6 @@ public final class XmlSchemaCollection extends
 
 	@Override
 	protected Supplier<XmlSchema> getElementSupplier() {
-		return ()->new XmlSchema();
+		return () -> new XmlSchema();
 	}
 }

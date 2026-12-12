@@ -37,18 +37,17 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class SchemaPrivilege extends AbstractPrivilege<SchemaPrivilege>
-		implements SchemaNameProperty<SchemaPrivilege>,
-		HasParent<SchemaPrivilegeCollection> {
+		implements SchemaNameProperty<SchemaPrivilege>, HasParent<SchemaPrivilegeCollection> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 	/** スキーマ名 */
 	private String schemaName;
 
 	@Override
-	protected Supplier<SchemaPrivilege> newInstance(){
-		return ()->new SchemaPrivilege();
+	protected Supplier<SchemaPrivilege> newInstance() {
+		return () -> new SchemaPrivilege();
 	}
-	
+
 	@Override
 	public String getSchemaName() {
 		return schemaName;
@@ -99,8 +98,7 @@ public final class SchemaPrivilege extends AbstractPrivilege<SchemaPrivilege>
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override

@@ -81,8 +81,7 @@ public class SimpleBeanUtils {
 	/**
 	 * キャッシュからインスタンスを取得します
 	 * 
-	 * @param clazz
-	 *            クラス
+	 * @param clazz クラス
 	 * @return 指定したクラスに対応したラッパークラス
 	 */
 	public static SimpleBeanWrapper getInstance(final Class<?> clazz) {
@@ -98,8 +97,7 @@ public class SimpleBeanUtils {
 	/**
 	 * キャッシュからインスタンスを取得します
 	 * 
-	 * @param className
-	 *            クラス名
+	 * @param className クラス名
 	 * @return 指定したクラスに対応したラッパークラス
 	 */
 	public static SimpleBeanWrapper getInstance(final String className) {
@@ -110,18 +108,16 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティ値を取得します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param propertyName
-	 *            プロパティ名
+	 * @param obj          対象のオブジェクト
+	 * @param propertyName プロパティ名
 	 * @return プロパティ値
 	 */
 	@SuppressWarnings("unchecked")
 	public static <T> T getValue(final Object obj, final String propertyName) {
 		if (obj instanceof Map) {
-			final Map<?,?> map=Map.class.cast(obj);
+			final Map<?, ?> map = Map.class.cast(obj);
 			if (map.containsKey(propertyName)) {
-				return (T)map.get(propertyName);
+				return (T) map.get(propertyName);
 			}
 		}
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
@@ -138,18 +134,18 @@ public class SimpleBeanUtils {
 	@SuppressWarnings("unchecked")
 	public static <T> T getValueCI(final Object obj, final String propertyName) {
 		if (obj instanceof Map) {
-			final Map<?,?> map=Map.class.cast(obj);
+			final Map<?, ?> map = Map.class.cast(obj);
 			if (map.containsKey(propertyName)) {
-				return (T)map.get(propertyName);
-			}else if (map.containsKey(propertyName.toLowerCase())) {
-				return (T)map.get(propertyName.toLowerCase());
-			}else if (map.containsKey(propertyName.toUpperCase())) {
-				return (T)map.get(propertyName.toUpperCase());
+				return (T) map.get(propertyName);
+			} else if (map.containsKey(propertyName.toLowerCase())) {
+				return (T) map.get(propertyName.toLowerCase());
+			} else if (map.containsKey(propertyName.toUpperCase())) {
+				return (T) map.get(propertyName.toUpperCase());
 			}
-			for(final Map.Entry<?,?> entry:map.entrySet()) {
-				final String key=entry.getKey().toString();
+			for (final Map.Entry<?, ?> entry : map.entrySet()) {
+				final String key = entry.getKey().toString();
 				if (key.equalsIgnoreCase(propertyName)) {
-					return (T)entry.getValue();
+					return (T) entry.getValue();
 				}
 			}
 		}
@@ -165,8 +161,7 @@ public class SimpleBeanUtils {
 	 * @param value
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
-	public static boolean setValueCI(final Object obj, final String propertyName,
-			final Object value) {
+	public static boolean setValueCI(final Object obj, final String propertyName, final Object value) {
 		return setValueCI(obj, propertyName, value, false);
 	}
 
@@ -176,22 +171,21 @@ public class SimpleBeanUtils {
 	 * @param obj
 	 * @param propertyName
 	 * @param value
-	 * @param force
-	 *            <code>true</code>privateでも強制的に値を設定する
+	 * @param force        <code>true</code>privateでも強制的に値を設定する
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
 	@SuppressWarnings("unchecked")
-	public static boolean setValueCI(final Object obj, final String propertyName,
-			final Object value, final boolean force) {
+	public static boolean setValueCI(final Object obj, final String propertyName, final Object value,
+			final boolean force) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
-		final boolean bool= wrapper.setValueCI(obj, propertyName, value, force);
+		final boolean bool = wrapper.setValueCI(obj, propertyName, value, force);
 		if (bool) {
 			return bool;
 		}
 		if (obj instanceof Map) {
-			final Map<String,Object> map=Map.class.cast(obj);
-			for(final Map.Entry<String,?> entry:map.entrySet()) {
-				final String key=entry.getKey().toString();
+			final Map<String, Object> map = Map.class.cast(obj);
+			for (final Map.Entry<String, ?> entry : map.entrySet()) {
+				final String key = entry.getKey().toString();
 				if (key.equalsIgnoreCase(propertyName)) {
 					map.put(key, value);
 					return true;
@@ -206,15 +200,11 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションのプロパティ(大文字、小文字、アンダースコア無視)へ値を一括設定します
 	 * 
-	 * @param list
-	 *            対象のオブジェクトリスト
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param value
-	 *            設定する値
+	 * @param list         対象のオブジェクトリスト
+	 * @param propertyName プロパティ名
+	 * @param value        設定する値
 	 */
-	public static void setValuesCI(final Collection<?> list, final String propertyName,
-			final Object value) {
+	public static void setValuesCI(final Collection<?> list, final String propertyName, final Object value) {
 		for (final Object obj : list) {
 			setValueCI(obj, propertyName, value);
 		}
@@ -223,15 +213,11 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションのプロパティへ値を一括設定します
 	 * 
-	 * @param list
-	 *            対象のオブジェクトリスト
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param value
-	 *            設定する値
+	 * @param list         対象のオブジェクトリスト
+	 * @param propertyName プロパティ名
+	 * @param value        設定する値
 	 */
-	public static void setValues(final Collection<?> list, final String propertyName,
-			final Object value) {
+	public static void setValues(final Collection<?> list, final String propertyName, final Object value) {
 		for (final Object obj : list) {
 			setValue(obj, propertyName, value);
 		}
@@ -240,12 +226,9 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティへ値を設定します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param value
-	 *            設定する値
+	 * @param obj          対象のオブジェクト
+	 * @param propertyName プロパティ名
+	 * @param value        設定する値
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
 	public static boolean setValue(final Object obj, final String propertyName, final Object value) {
@@ -255,72 +238,60 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティへ値を設定します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param value
-	 *            設定する値
-	 * @param force
-	 *            <code>true</code>privateでも強制的に値を設定する
+	 * @param obj          対象のオブジェクト
+	 * @param propertyName プロパティ名
+	 * @param value        設定する値
+	 * @param force        <code>true</code>privateでも強制的に値を設定する
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	public static boolean setValue(final Object obj, final String propertyName,
-			final Object value, final boolean force) {
+	public static boolean setValue(final Object obj, final String propertyName, final Object value,
+			final boolean force) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
-		final boolean bool= wrapper.setValue(obj, propertyName, value, force);
+		final boolean bool = wrapper.setValue(obj, propertyName, value, force);
 		if (bool) {
 			return bool;
 		}
 		if (obj instanceof Map) {
-			final Map map=Map.class.cast(obj);
+			final Map map = Map.class.cast(obj);
 			map.put(propertyName, value);
 		}
 		return false;
 	}
-	
+
 	/**
 	 * Fieldから値を取得します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param fieldName
-	 *            Field Name
+	 * @param obj       対象のオブジェクト
+	 * @param fieldName Field Name
 	 * @return Field Value
 	 */
 	public static <T> T getField(final Object obj, final String fieldName) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
 		return wrapper.getField(obj, fieldName);
 	}
-	
+
 	/**
 	 * Fieldから値を取得します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param fieldName
-	 *            Field Name
+	 * @param obj       対象のオブジェクト
+	 * @param fieldName Field Name
 	 * @return Field Value
 	 */
 	public static <T> T getFieldCI(final Object obj, final String fieldName) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
 		return wrapper.getFieldCI(obj, fieldName);
 	}
-	
+
 	/**
 	 * Fieldへ値を設定します
 	 * 
-	 * @param obj
-	 *            対象のオブジェクト
-	 * @param fieldName
-	 *            プロパティ名
-	 * @param value
-	 *            設定する値
+	 * @param obj       対象のオブジェクト
+	 * @param fieldName プロパティ名
+	 * @param value     設定する値
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
-	public static boolean setField(final Object obj, final String fieldName,
-			final Object value) {
+	public static boolean setField(final Object obj, final String fieldName, final Object value) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
 		return wrapper.setField(obj, fieldName, value);
 	}
@@ -329,7 +300,7 @@ public class SimpleBeanUtils {
 	public static boolean setNullableField(final Object obj, final String fieldName, final Object value) {
 		return SimpleBeanUtils.getInstance(obj.getClass()).setNullableField(obj, fieldName, value);
 	}
-	
+
 	/**
 	 * Field(大文字、小文字、アンダースコア無視)へ値を設定します
 	 * 
@@ -338,8 +309,7 @@ public class SimpleBeanUtils {
 	 * @param value
 	 * @return <code>true</code>：値を設定成功、<code>false</code>：値を設定失敗
 	 */
-	public static boolean setFieldCI(final Object obj, final String fieldName,
-			final Object value) {
+	public static boolean setFieldCI(final Object obj, final String fieldName, final Object value) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(obj.getClass());
 		return wrapper.setFieldCI(obj, fieldName, value);
 	}
@@ -347,10 +317,8 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトを指定したクラスに変換します
 	 * 
-	 * @param fromObj
-	 *            変換元のオブジェクト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromObj 変換元のオブジェクト
+	 * @param toClazz 変換先のクラス
 	 * @return 指定したクラス
 	 */
 	public static <T> T convert(final Object fromObj, final Class<T> toClazz) {
@@ -368,10 +336,8 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトを指定したクラスに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param fromObj
-	 *            変換元のオブジェクト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromObj 変換元のオブジェクト
+	 * @param toClazz 変換先のクラス
 	 * @return 指定したクラス
 	 */
 	public static <T> T convertCI(final Object fromObj, final Class<T> toClazz) {
@@ -381,24 +347,19 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトを指定したクラスに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromObj
-	 *            変換元のオブジェクト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromObj         変換元のオブジェクト
+	 * @param toClazz         変換先のクラス
 	 * @return 指定したクラス
 	 */
 	@SuppressWarnings("unchecked")
-	protected static <T> T convert(final boolean caseInsensitive, final Object fromObj,
-			final Class<T> toClazz) {
+	protected static <T> T convert(final boolean caseInsensitive, final Object fromObj, final Class<T> toClazz) {
 		if (fromObj == null) {
 			return null;
 		}
 		if (Map.class.isAssignableFrom(toClazz)) {
 			@SuppressWarnings("rawtypes")
-			final
-			Map toObj = toMap(fromObj, toClazz);
+			final Map toObj = toMap(fromObj, toClazz);
 			return (T) toObj;
 		} else {
 			final SimpleBeanWrapper toUtils = SimpleBeanUtils.getInstance(toClazz);
@@ -411,24 +372,19 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのセットを指定したクラスのリストに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param fromSet
-	 *            変換元のオブジェクトのセット
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromSet 変換元のオブジェクトのセット
+	 * @param toClazz 変換先のクラス
 	 * @return 指定したクラスのリスト
 	 */
-	public static <T> Set<T> convertSetCI(final Collection<?> fromSet,
-			final Class<T> toClazz) {
+	public static <T> Set<T> convertSetCI(final Collection<?> fromSet, final Class<T> toClazz) {
 		return convertSet(true, fromSet, toClazz);
 	}
 
 	/**
 	 * オブジェクトのセットを指定したクラスのリストに変換します
 	 * 
-	 * @param fromSet
-	 *            変換元のオブジェクトのセット
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromSet 変換元のオブジェクトのセット
+	 * @param toClazz 変換先のクラス
 	 * @return 指定したクラスのリスト
 	 */
 	public static <T> Set<T> convertSet(final Collection<?> fromSet, final Class<T> toClazz) {
@@ -438,16 +394,13 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのセットを指定したクラスのセットに変換します
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromSet
-	 *            変換元のオブジェクトのセット
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromSet         変換元のオブジェクトのセット
+	 * @param toClazz         変換先のクラス
 	 * @return 指定したクラスのセット
 	 */
-	protected static <T> Set<T> convertSet(final boolean caseInsensitive,
-			final Collection<?> fromSet, final Class<T> toClazz) {
+	protected static <T> Set<T> convertSet(final boolean caseInsensitive, final Collection<?> fromSet,
+			final Class<T> toClazz) {
 		if (fromSet == null) {
 			return null;
 		}
@@ -467,16 +420,13 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのセットに変換します
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromCllection   変換元のオブジェクトのリスト
+	 * @param propertyName    キーになるプロパティ名
 	 * @return 指定したプロパティのセット
 	 */
-	protected static <T> Set<T> convertSet(final boolean caseInsensitive,
-			final Collection<?> fromCllection, final String propertyName) {
+	protected static <T> Set<T> convertSet(final boolean caseInsensitive, final Collection<?> fromCllection,
+			final String propertyName) {
 		if (fromCllection == null) {
 			return null;
 		}
@@ -494,38 +444,30 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのセットに変換します
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return 指定したプロパティのセット
 	 */
-	public static <T> Set<T> convertSet(final Collection<?> fromCllection,
-			final String propertyName) {
+	public static <T> Set<T> convertSet(final Collection<?> fromCllection, final String propertyName) {
 		return convertSet(false, fromCllection, propertyName);
 	}
 
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのセットに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return 指定したプロパティのセット
 	 */
-	public static <T> Set<T> convertSetCI(final Collection<?> fromCllection,
-			final String propertyName) {
+	public static <T> Set<T> convertSetCI(final Collection<?> fromCllection, final String propertyName) {
 		return convertSet(true, fromCllection, propertyName);
 	}
 
 	/**
 	 * オブジェクトのリストを指定したクラスのリストに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param fromList
-	 *            変換元のオブジェクトのリスト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromList 変換元のオブジェクトのリスト
+	 * @param toClazz  変換先のクラス
 	 * @return 指定したクラスのリスト
 	 */
 	public static <T> List<T> convertListCI(final List<?> fromList, final Class<T> toClazz) {
@@ -535,10 +477,8 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのリストを指定したクラスのリストに変換します
 	 * 
-	 * @param fromList
-	 *            変換元のオブジェクトのリスト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param fromList 変換元のオブジェクトのリスト
+	 * @param toClazz  変換先のクラス
 	 * @return 指定したクラスのリスト
 	 */
 	public static <T> List<T> convertList(final List<?> fromList, final Class<T> toClazz) {
@@ -548,16 +488,13 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのリストを指定したクラスのリストに変換します
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromList
-	 *            変換元のオブジェクトのリスト
-	 * @param toClazz
-	 *            変換先のクラス
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromList        変換元のオブジェクトのリスト
+	 * @param toClazz         変換先のクラス
 	 * @return 指定したクラスのリスト
 	 */
-	protected static <T> List<T> convertList(final boolean caseInsensitive,
-			final List<?> fromList, final Class<T> toClazz) {
+	protected static <T> List<T> convertList(final boolean caseInsensitive, final List<?> fromList,
+			final Class<T> toClazz) {
 		if (fromList == null) {
 			return null;
 		}
@@ -577,16 +514,13 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのリストに変換します
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromCllection   変換元のオブジェクトのリスト
+	 * @param propertyName    キーになるプロパティ名
 	 * @return 指定したプロパティのリスト
 	 */
-	protected static <T> List<T> convertList(final boolean caseInsensitive,
-			final Collection<?> fromCllection, final String propertyName) {
+	protected static <T> List<T> convertList(final boolean caseInsensitive, final Collection<?> fromCllection,
+			final String propertyName) {
 		if (fromCllection == null) {
 			return null;
 		}
@@ -604,45 +538,36 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのリストに変換します
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return 指定したプロパティのリスト
 	 */
-	public static <T> List<T> convertList(final Collection<?> fromCllection,
-			final String propertyName) {
+	public static <T> List<T> convertList(final Collection<?> fromCllection, final String propertyName) {
 		return convertList(false, fromCllection, propertyName);
 	}
 
 	/**
 	 * オブジェクトのコレクションを指定したプロパティのリストに変換します
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return 指定したプロパティのリスト
 	 */
-	public static <T> List<T> convertListCI(final Collection<?> fromCllection,
-			final String propertyName) {
+	public static <T> List<T> convertListCI(final Collection<?> fromCllection, final String propertyName) {
 		return convertList(true, fromCllection, propertyName);
 	}
 
 	/**
 	 * オブジェクトのコレクションを指定したプロパティをキーにしたマップに変換します(大文字、小文字、アンダースコア無視)
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromCllection   変換元のオブジェクトのリスト
+	 * @param propertyName    キーになるプロパティ名
 	 * @return プロパティをキーにしたマップ
 	 */
 	@SuppressWarnings("unchecked")
-	protected static <S, T> Map<S, T> convertMap(final boolean caseInsensitive,
-			final Collection<T> fromCllection, final String propertyName) {
+	protected static <S, T> Map<S, T> convertMap(final boolean caseInsensitive, final Collection<T> fromCllection,
+			final String propertyName) {
 		if (fromCllection == null) {
 			return null;
 		}
@@ -657,8 +582,7 @@ public class SimpleBeanUtils {
 		return map;
 	}
 
-	private static <T> T getValueRecursive(final boolean caseInsensitive, final Object obj,
-			final String propertyName) {
+	private static <T> T getValueRecursive(final boolean caseInsensitive, final Object obj, final String propertyName) {
 		if (obj == null) {
 			return null;
 		}
@@ -668,45 +592,36 @@ public class SimpleBeanUtils {
 			return utils.getValue(caseInsensitive, obj, propertyName);
 		}
 		final Object value = utils.getValue(caseInsensitive, obj, args[0]);
-		return getValueRecursive(caseInsensitive, value,
-				propertyName.replaceFirst(args[0] + "\\.", ""));
+		return getValueRecursive(caseInsensitive, value, propertyName.replaceFirst(args[0] + "\\.", ""));
 	}
 
 	/**
 	 * オブジェクトのコレクションを指定したプロパティをキーにしたマップに変換します
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return プロパティをキーにしたマップ
 	 */
-	public static <S, T> Map<S, T> convertMap(final Collection<T> fromCllection,
-			final String propertyName) {
+	public static <S, T> Map<S, T> convertMap(final Collection<T> fromCllection, final String propertyName) {
 		return convertMap(false, fromCllection, propertyName);
 	}
 
 	/**
 	 * オブジェクトのコレクションを指定したプロパティをキーにしたマップに変換します
 	 * 
-	 * @param fromCllection
-	 *            変換元のオブジェクトのリスト
-	 * @param propertyName
-	 *            キーになるプロパティ名
+	 * @param fromCllection 変換元のオブジェクトのリスト
+	 * @param propertyName  キーになるプロパティ名
 	 * @return プロパティをキーにしたマップ
 	 */
-	public static <S, T> Map<S, T> convertMapCI(final Collection<T> fromCllection,
-			final String propertyName) {
+	public static <S, T> Map<S, T> convertMapCI(final Collection<T> fromCllection, final String propertyName) {
 		return convertMap(true, fromCllection, propertyName);
 	}
 
 	/**
 	 * プロパティをコピーします
 	 * 
-	 * @param fromObj
-	 *            コピー元のプロパティ
-	 * @param toObj
-	 *            コピー先のプロパティ
+	 * @param fromObj コピー元のプロパティ
+	 * @param toObj   コピー先のプロパティ
 	 */
 	public static void copyProperties(final Object fromObj, final Object toObj) {
 		copyProperties(false, fromObj, toObj);
@@ -715,10 +630,8 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティ(大文字、小文字、アンダースコア無視)をコピーします
 	 * 
-	 * @param fromObj
-	 *            コピー元のプロパティ
-	 * @param toObj
-	 *            コピー先のプロパティ
+	 * @param fromObj コピー元のプロパティ
+	 * @param toObj   コピー先のプロパティ
 	 */
 	public static void copyPropertiesCI(final Object fromObj, final Object toObj) {
 		copyProperties(true, fromObj, toObj);
@@ -727,26 +640,20 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティをコピーします
 	 * 
-	 * @param caseInsensitive
-	 *            プロパティの大文字小文字を無視
-	 * @param fromObj
-	 *            コピー元のプロパティ
-	 * @param toObj
-	 *            コピー先のプロパティ
+	 * @param caseInsensitive プロパティの大文字小文字を無視
+	 * @param fromObj         コピー元のプロパティ
+	 * @param toObj           コピー先のプロパティ
 	 */
 	@SuppressWarnings("unchecked")
-	protected static void copyProperties(final boolean caseInsensitive,
-			final Object fromObj, final Object toObj) {
+	protected static void copyProperties(final boolean caseInsensitive, final Object fromObj, final Object toObj) {
 		if (fromObj == null) {
 			return;
 		}
 		if (toObj == null) {
 			return;
 		}
-		final SimpleBeanWrapper fromWrapper = SimpleBeanUtils.getInstance(fromObj
-				.getClass());
-		final SimpleBeanWrapper toWrapper = SimpleBeanUtils.getInstance(toObj
-				.getClass());
+		final SimpleBeanWrapper fromWrapper = SimpleBeanUtils.getInstance(fromObj.getClass());
+		final SimpleBeanWrapper toWrapper = SimpleBeanUtils.getInstance(toObj.getClass());
 		Map<String, Object> map;
 		if (fromObj instanceof Map) {
 			map = (Map<String, Object>) fromObj;
@@ -759,40 +666,31 @@ public class SimpleBeanUtils {
 			if (child == null) {
 				toWrapper.setValue(caseInsensitive, toObj, propertyName, null);
 			} else if (child instanceof Iterable<?>) {
-				final Class<?> toChildClass = toWrapper.getPropertyClass(
-						caseInsensitive, propertyName);
+				final Class<?> toChildClass = toWrapper.getPropertyClass(caseInsensitive, propertyName);
 				if (toChildClass == null) {
 					// 設定先のプロパティがない場合は無視
 					continue;
 				} else if (toChildClass == Object.class) {
 					// 設定先がObject型の場合はそのまま設定
-					toWrapper.setValue(caseInsensitive, toObj, propertyName,
-							cloneValue(child));
+					toWrapper.setValue(caseInsensitive, toObj, propertyName, cloneValue(child));
 					continue;
 				} else if (!(Collection.class.isAssignableFrom(toChildClass))) {
 					continue;
 				}
 				// 設定先のコレクションのジェネリック型を取得する
-				final Type toType = toWrapper.getPropertyGenericType(caseInsensitive,
-						propertyName);
+				final Type toType = toWrapper.getPropertyGenericType(caseInsensitive, propertyName);
 				if ((toType == String.class)
-						&& (toWrapper.hasSetter(caseInsensitive, propertyName,
-								child.getClass()))) {
-					toWrapper.setValue(caseInsensitive, toObj, propertyName,
-							cloneValue(child));
+						&& (toWrapper.hasSetter(caseInsensitive, propertyName, child.getClass()))) {
+					toWrapper.setValue(caseInsensitive, toObj, propertyName, cloneValue(child));
 					continue;
 				}
 				final Class<?> toGenericClass = getGenericClass(toType, 0);
-				final Collection<?> c = convertCollection(caseInsensitive,
-						toChildClass, toGenericClass, entry);
+				final Collection<?> c = convertCollection(caseInsensitive, toChildClass, toGenericClass, entry);
 				toWrapper.setValue(caseInsensitive, toObj, propertyName, c);
-			} else if (toWrapper.hasSetter(caseInsensitive, propertyName,
-					child.getClass())) {
-				toWrapper.setValue(caseInsensitive, toObj, propertyName,
-						cloneValue(child));
+			} else if (toWrapper.hasSetter(caseInsensitive, propertyName, child.getClass())) {
+				toWrapper.setValue(caseInsensitive, toObj, propertyName, cloneValue(child));
 			} else {
-				toWrapper.setValue(caseInsensitive, toObj, propertyName,
-						cloneValue(child));
+				toWrapper.setValue(caseInsensitive, toObj, propertyName, cloneValue(child));
 			}
 		}
 	}
@@ -847,10 +745,9 @@ public class SimpleBeanUtils {
 		}
 	}
 
-	private static Set<Class<?>> doesNotCloneClasses=CommonUtils.set();
-	
-	protected static RuntimeException throwInvocationTargetException(
-			final InvocationTargetException e) {
+	private static Set<Class<?>> doesNotCloneClasses = CommonUtils.set();
+
+	protected static RuntimeException throwInvocationTargetException(final InvocationTargetException e) {
 		if (e.getCause() instanceof RuntimeException) {
 			throw (RuntimeException) e.getCause();
 		}
@@ -858,17 +755,15 @@ public class SimpleBeanUtils {
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	private static Collection<?> convertCollection(final boolean caseInsensitive,
-			final Class<?> toChildClass, final Class<?> toGenericClass,
-			final Map.Entry<String, Object> entry) {
+	private static Collection<?> convertCollection(final boolean caseInsensitive, final Class<?> toChildClass,
+			final Class<?> toGenericClass, final Map.Entry<String, Object> entry) {
 		final Collection c = getNewCollection(toChildClass);
 		for (final Object o : (Iterable<?>) entry.getValue()) {
 			if (toGenericClass != null) {
 				if (getConverters().isConvertable(toGenericClass)) {
 					c.add(getConverters().convertObject(o, toGenericClass));
 				} else {
-					c.add(SimpleBeanUtils.convert(caseInsensitive, o,
-							toGenericClass));
+					c.add(SimpleBeanUtils.convert(caseInsensitive, o, toGenericClass));
 				}
 			} else {
 				final Object newObj = SimpleBeanUtils.newInstance(o.getClass());
@@ -912,8 +807,7 @@ public class SimpleBeanUtils {
 	/**
 	 * オブジェクトをマップに変換します
 	 * 
-	 * @param val
-	 *            マップに変換するオブジェクト
+	 * @param val マップに変換するオブジェクト
 	 * @return 変換後のマップ
 	 */
 	public static Map<String, Object> toMap(final Object val) {
@@ -927,10 +821,8 @@ public class SimpleBeanUtils {
 	/**
 	 * 指定したクラスのインスタンスを生成します
 	 * 
-	 * @param clazz
-	 *            クラス
-	 * @param initargs
-	 *            コンストラクタ引数
+	 * @param clazz    クラス
+	 * @param initargs コンストラクタ引数
 	 * @return 指定したクラスのインスタンス
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
@@ -948,10 +840,8 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanのプロパティの型を返します
 	 * 
-	 * @param clazz
-	 *            Bean
-	 * @param propertyName
-	 *            プロパティ名
+	 * @param clazz        Bean
+	 * @param propertyName プロパティ名
 	 * @return プロパティの型
 	 */
 	public static Class<?> getPropertyClass(final Class<?> clazz, final String propertyName) {
@@ -962,14 +852,11 @@ public class SimpleBeanUtils {
 	/**
 	 * プロパティ名を指定してプロパティのジェネリック型を取得します
 	 * 
-	 * @param clazz
-	 *            Bean
-	 * @param propertyName
-	 *            プロパティ名
+	 * @param clazz        Bean
+	 * @param propertyName プロパティ名
 	 * @return プロパティのジェネリック型
 	 */
-	public static Type getPropertyGenericType(final Class<?> clazz,
-			final String propertyName) {
+	public static Type getPropertyGenericType(final Class<?> clazz, final String propertyName) {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(clazz);
 		return wrapper.getPropertyGenericType(propertyName);
 	}
@@ -977,8 +864,7 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全プロパティの型を返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、プロパティの型のマップ
 	 */
 	public static Map<String, Class<?>> getPropertyClassMap(final Class<?> clazz) {
@@ -993,8 +879,7 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全プロパティのアノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、プロパティのアノテーションのマップ
 	 */
 	public static Map<String, Annotation[]> getPropertyAnnotationMap(final Class<?> clazz) {
@@ -1005,20 +890,19 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全プロパティの指定したアノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
-	 * @param annotationClass
-	 *            対象のannotation
+	 * @param clazz           Bean
+	 * @param annotationClass 対象のannotation
 	 * @return プロパティ名、プロパティのアノテーションのマップ
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T extends Annotation> Map<String, T> getPropertyAnnotation(final Class<?> clazz, final Class<T> annotationClass) {
-		final Map<String, Annotation[]> annotationMap=getPropertyAnnotationMap(clazz);
-		final Map<String, T> result=CommonUtils.map();
-		for(final Map.Entry<String, Annotation[]> entry:annotationMap.entrySet()){
-			for(final Annotation annotation:entry.getValue()){
-				if (annotationClass.equals(annotation.annotationType())){
-					result.put(entry.getKey(), (T)annotation);
+	public static <T extends Annotation> Map<String, T> getPropertyAnnotation(final Class<?> clazz,
+			final Class<T> annotationClass) {
+		final Map<String, Annotation[]> annotationMap = getPropertyAnnotationMap(clazz);
+		final Map<String, T> result = CommonUtils.map();
+		for (final Map.Entry<String, Annotation[]> entry : annotationMap.entrySet()) {
+			for (final Annotation annotation : entry.getValue()) {
+				if (annotationClass.equals(annotation.annotationType())) {
+					result.put(entry.getKey(), (T) annotation);
 					break;
 				}
 			}
@@ -1029,25 +913,24 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全プロパティの指定した全アノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
-	 * @param annotationClass
-	 *            対象のannotation
+	 * @param clazz           Bean
+	 * @param annotationClass 対象のannotation
 	 * @return プロパティ名、プロパティのアノテーションのマップ
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T extends Annotation> Map<String, List<T>> getPropertyAnnotations(final Class<?> clazz, final Class<T> annotationClass) {
-		final Map<String, Annotation[]> annotationMap=getPropertyAnnotationMap(clazz);
-		final Map<String, List<T>> result=CommonUtils.map();
-		for(final Map.Entry<String, Annotation[]> entry:annotationMap.entrySet()){
-			final List<T> annotations=CommonUtils.list();
-			for(final Annotation annotation:entry.getValue()){
-				if (annotationClass.equals(annotation.annotationType())){
-					annotations.add((T)annotation);
+	public static <T extends Annotation> Map<String, List<T>> getPropertyAnnotations(final Class<?> clazz,
+			final Class<T> annotationClass) {
+		final Map<String, Annotation[]> annotationMap = getPropertyAnnotationMap(clazz);
+		final Map<String, List<T>> result = CommonUtils.map();
+		for (final Map.Entry<String, Annotation[]> entry : annotationMap.entrySet()) {
+			final List<T> annotations = CommonUtils.list();
+			for (final Annotation annotation : entry.getValue()) {
+				if (annotationClass.equals(annotation.annotationType())) {
+					annotations.add((T) annotation);
 					break;
 				}
 			}
-			if (!annotations.isEmpty()){
+			if (!annotations.isEmpty()) {
 				result.put(entry.getKey(), annotations);
 			}
 		}
@@ -1056,28 +939,29 @@ public class SimpleBeanUtils {
 
 	/**
 	 * 指定したアノテーションのマップを取得します。
+	 * 
 	 * @param prop
 	 * @param annotationClass
 	 */
 	@SuppressWarnings("unchecked")
-	public static <T extends Annotation> Map<String, T> filterAnnotation(final Map<String, Annotation[]> prop, final Class<T> annotationClass){
-		final Map<String, T> map=CommonUtils.map();
-		for(final Map.Entry<String, Annotation[]> entry:prop.entrySet()){
-			for(final Annotation annotation:entry.getValue()){
-				if (annotationClass.equals(annotation.annotationType())){
-					map.put(entry.getKey(), (T)annotation);
+	public static <T extends Annotation> Map<String, T> filterAnnotation(final Map<String, Annotation[]> prop,
+			final Class<T> annotationClass) {
+		final Map<String, T> map = CommonUtils.map();
+		for (final Map.Entry<String, Annotation[]> entry : prop.entrySet()) {
+			for (final Annotation annotation : entry.getValue()) {
+				if (annotationClass.equals(annotation.annotationType())) {
+					map.put(entry.getKey(), (T) annotation);
 					break;
 				}
 			}
 		}
 		return map;
 	}
-	
+
 	/**
 	 * Beanの全Getterのアノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、Getterのアノテーションのマップ
 	 */
 	public static Map<String, Annotation[]> getGetterAnnotationMap(final Class<?> clazz) {
@@ -1088,8 +972,7 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全Setterのアノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、Setterのアノテーションのマップ
 	 */
 	public static Map<String, Annotation[]> getSetterAnnotationMap(final Class<?> clazz) {
@@ -1100,8 +983,7 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全Fieldのアノテーションを返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、Fieldのアノテーションのマップ
 	 */
 	public static Map<String, Annotation[]> getFieldAnnotationMap(final Class<?> clazz) {
@@ -1112,8 +994,7 @@ public class SimpleBeanUtils {
 	/**
 	 * Beanの全プロパティのジェネリック型を返します
 	 * 
-	 * @param clazz
-	 *            Bean
+	 * @param clazz Bean
 	 * @return プロパティ名、プロパティのジェネリック型のマップ
 	 */
 	public static Map<String, Type> getPropertyGenericTypeMap(final Class<?> clazz) {
@@ -1134,73 +1015,78 @@ public class SimpleBeanUtils {
 		final SimpleBeanWrapper wrapper = SimpleBeanUtils.getInstance(clazz);
 		return wrapper.getPropertyNames();
 	}
-	
+
 	/**
 	 * クラスをTableに変換します
-	 * @param clazz 変換元のクラス
+	 * 
+	 * @param clazz            変換元のクラス
 	 * @param primaryPredicate primary keyを示すpredicate
-	 * @param toSnakecase テーブル名、カラム名をスネークケースに変換するか?
-	 * @return　Table
+	 * @param toSnakecase      テーブル名、カラム名をスネークケースに変換するか?
+	 * @return Table
 	 */
-	public static Table toTable(final Class<?> clazz, final Predicate<Column> primaryPredicate, final boolean toSnakecase) {
+	public static Table toTable(final Class<?> clazz, final Predicate<Column> primaryPredicate,
+			final boolean toSnakecase) {
 		if (toSnakecase) {
-			return toTable(clazz, primaryPredicate, name->StringUtils.camelToSnake(name));
+			return toTable(clazz, primaryPredicate, name -> StringUtils.camelToSnake(name));
 		}
-		return toTable(clazz, primaryPredicate, name->name);
+		return toTable(clazz, primaryPredicate, name -> name);
 	}
 
 	/**
 	 * クラスをTableに変換します
-	 * @param clazz 変換元のクラス
+	 * 
+	 * @param clazz            変換元のクラス
 	 * @param primaryPredicate primary keyを示すpredicate
-	 * @param nameConverter クラス名、プロパティ名の変換関数
-	 * @return　Table
+	 * @param nameConverter    クラス名、プロパティ名の変換関数
+	 * @return Table
 	 */
-	public static Table toTable(final Class<?> clazz, final Predicate<Column> primaryPredicate, final Function<String,String> nameConverter) {
-		final Annotation[] classAnnotations=clazz.getAnnotations();
+	public static Table toTable(final Class<?> clazz, final Predicate<Column> primaryPredicate,
+			final Function<String, String> nameConverter) {
+		final Annotation[] classAnnotations = clazz.getAnnotations();
 		final Map<String, Annotation[]> annotationMap = SimpleBeanUtils.getPropertyAnnotationMap(clazz);
-		final Table table=new Table();
-		final Optional<javax.persistence.Table> optionalTable=getAnnotation(javax.persistence.Table.class, classAnnotations);
-		javax.persistence.Index[] jpaIndexes=null;
-		javax.persistence.UniqueConstraint[] jpaUcs=null;
-		final Map<String,Column> nameColumnMap=CommonUtils.linkedMap();
+		final Table table = new Table();
+		final Optional<javax.persistence.Table> optionalTable = getAnnotation(javax.persistence.Table.class,
+				classAnnotations);
+		javax.persistence.Index[] jpaIndexes = null;
+		javax.persistence.UniqueConstraint[] jpaUcs = null;
+		final Map<String, Column> nameColumnMap = CommonUtils.linkedMap();
 		if (optionalTable.isPresent()) {
-			final javax.persistence.Table pTable=optionalTable.get();
+			final javax.persistence.Table pTable = optionalTable.get();
 			table.setName(pTable.name());
 			table.setSchemaName(pTable.name());
 			table.setCatalogName(pTable.catalog());
-			jpaIndexes=pTable.indexes();
-			jpaUcs=pTable.uniqueConstraints();
+			jpaIndexes = pTable.indexes();
+			jpaUcs = pTable.uniqueConstraints();
 		} else {
 			table.setName(nameConverter.apply(clazz.getSimpleName()));
 		}
-		final List<Column> primaries=CommonUtils.list();
-		final List<Column> uniqueColumns=CommonUtils.list();
-		for(final String name:SimpleBeanUtils.getPropertyNames(clazz)) {
-			final Column column=table.newColumn();
-			final Class<?> propClass=SimpleBeanUtils.getPropertyClass(clazz, name);
-			final DataType dataType=DataType.valueOf(propClass);
+		final List<Column> primaries = CommonUtils.list();
+		final List<Column> uniqueColumns = CommonUtils.list();
+		for (final String name : SimpleBeanUtils.getPropertyNames(clazz)) {
+			final Column column = table.newColumn();
+			final Class<?> propClass = SimpleBeanUtils.getPropertyClass(clazz, name);
+			final DataType dataType = DataType.valueOf(propClass);
 			column.setDataType(dataType);
-			final Annotation[] annotations=annotationMap.get(name);
+			final Annotation[] annotations = annotationMap.get(name);
 			column.setName(nameConverter.apply(name));
-			final Optional<NotNull> optionalNotNull=getAnnotation(NotNull.class, annotations);
+			final Optional<NotNull> optionalNotNull = getAnnotation(NotNull.class, annotations);
 			if (propClass.isPrimitive()) {
 				column.setNotNull(true);
 			} else if (optionalNotNull.isPresent()) {
 				column.setNotNull(true);
 			} else {
-				final Optional<NotEmpty> optionalNotEmpty=getAnnotation(NotEmpty.class, annotations);
+				final Optional<NotEmpty> optionalNotEmpty = getAnnotation(NotEmpty.class, annotations);
 				if (optionalNotEmpty.isPresent()) {
 					column.setNotNull(true);
 					column.setDefaultValue("");
 				} else {
-					final Optional<NotBlank> optionalNotBlank=getAnnotation(NotBlank.class, annotations);
+					final Optional<NotBlank> optionalNotBlank = getAnnotation(NotBlank.class, annotations);
 					column.setNotNull(optionalNotBlank.isPresent());
 				}
 			}
-			final Optional<Size> optionalSize=getAnnotation(Size.class, annotations);
+			final Optional<Size> optionalSize = getAnnotation(Size.class, annotations);
 			if (optionalSize.isPresent()) {
-				final int max=optionalSize.get().max();
+				final int max = optionalSize.get().max();
 				if (byte[].class.equals(propClass)) {
 				} else if (!propClass.isArray()) {
 					column.setLength(max);
@@ -1209,13 +1095,14 @@ public class SimpleBeanUtils {
 					column.setArrayDimensionUpperBound(max);
 				}
 			}
-			final Optional<javax.persistence.Column> optionalColumn=getAnnotation(javax.persistence.Column.class, annotations);
+			final Optional<javax.persistence.Column> optionalColumn = getAnnotation(javax.persistence.Column.class,
+					annotations);
 			if (optionalColumn.isPresent()) {
-				final javax.persistence.Column jpaColumn=optionalColumn.get();
-				if (!CommonUtils.isEmpty(jpaColumn.name())){
+				final javax.persistence.Column jpaColumn = optionalColumn.get();
+				if (!CommonUtils.isEmpty(jpaColumn.name())) {
 					column.setName(jpaColumn.name());
 				}
-				column.setNotNull(!jpaColumn.nullable()||propClass.isPrimitive());
+				column.setNotNull(!jpaColumn.nullable() || propClass.isPrimitive());
 				if (column.getDataType().isCharacter()) {
 					column.setLength(jpaColumn.length());
 				} else {
@@ -1226,18 +1113,18 @@ public class SimpleBeanUtils {
 				if (column.getDataType().isFixedScale()) {
 					column.setScale(jpaColumn.scale());
 				}
-				if (jpaColumn.unique()){
+				if (jpaColumn.unique()) {
 					uniqueColumns.add(column);
 				}
 			}
-			final Optional<GeneratedValue> optionalGeneratedValue=getAnnotation(GeneratedValue.class, annotations);
+			final Optional<GeneratedValue> optionalGeneratedValue = getAnnotation(GeneratedValue.class, annotations);
 			if (optionalGeneratedValue.isPresent()) {
-				final GeneratedValue generatedValue=optionalGeneratedValue.get();
+				final GeneratedValue generatedValue = optionalGeneratedValue.get();
 				if (GenerationType.IDENTITY == generatedValue.strategy()) {
 					column.setIdentity(true);
 				}
 				if (GenerationType.SEQUENCE == generatedValue.strategy()) {
-					column.setSchemaName(table.getName()+"_"+column.getName()+"_seq");
+					column.setSchemaName(table.getName() + "_" + column.getName() + "_seq");
 				}
 			}
 			if (primaryPredicate.test(column)) {
@@ -1248,61 +1135,61 @@ public class SimpleBeanUtils {
 			table.getColumns().add(column);
 		}
 		table.setPrimaryKey(primaries.toArray(new Column[0]));
-		int ucNo=1;
-		int indexNo=1;
-		for(final Column uniqueColumn:uniqueColumns) {
-			final UniqueConstraint uc=new UniqueConstraint("UK_"+table.getName()+(ucNo++), uniqueColumn);
+		int ucNo = 1;
+		int indexNo = 1;
+		for (final Column uniqueColumn : uniqueColumns) {
+			final UniqueConstraint uc = new UniqueConstraint("UK_" + table.getName() + (ucNo++), uniqueColumn);
 			table.getConstraints().add(uc);
 		}
-		if (jpaIndexes!=null) {
-			for(final javax.persistence.Index jpaIndex:jpaIndexes) {
+		if (jpaIndexes != null) {
+			for (final javax.persistence.Index jpaIndex : jpaIndexes) {
 				if (CommonUtils.isEmpty(jpaIndex.columnList())) {
 					continue;
 				}
-				final Column[] columns=getColumns(nameColumnMap, StringUtils.trim(jpaIndex.columnList().split(",")));
+				final Column[] columns = getColumns(nameColumnMap, StringUtils.trim(jpaIndex.columnList().split(",")));
 				if (CommonUtils.isEmpty(columns)) {
 					continue;
 				}
-				final Index index=new Index("UK_"+table.getName()+(indexNo++), columns);
+				final Index index = new Index("UK_" + table.getName() + (indexNo++), columns);
 				index.setUnique(jpaIndex.unique());
 				table.getIndexes().add(index);
 			}
 		}
-		if (jpaIndexes!=null) {
-			for(final javax.persistence.UniqueConstraint jpaUc:jpaUcs) {
+		if (jpaIndexes != null) {
+			for (final javax.persistence.UniqueConstraint jpaUc : jpaUcs) {
 				if (CommonUtils.isEmpty(jpaUc.columnNames())) {
 					continue;
 				}
-				final Column[] columns=getColumns(nameColumnMap, StringUtils.trim(jpaUc.columnNames()));
+				final Column[] columns = getColumns(nameColumnMap, StringUtils.trim(jpaUc.columnNames()));
 				if (CommonUtils.isEmpty(columns)) {
 					continue;
 				}
-				final UniqueConstraint uc=new UniqueConstraint("UK_"+table.getName()+(ucNo++), columns);
+				final UniqueConstraint uc = new UniqueConstraint("UK_" + table.getName() + (ucNo++), columns);
 				table.getConstraints().add(uc);
 			}
 		}
 		return table;
 	}
-	
-	private static Column[] getColumns(final Map<String,Column> nameColumnMap, final String...names) {
-		final Column[] columns=new Column[names.length];
-		int i=0;
-		for(final String name:names) {
-			final Column column=nameColumnMap.get(name);
-			if (column==null) {
+
+	private static Column[] getColumns(final Map<String, Column> nameColumnMap, final String... names) {
+		final Column[] columns = new Column[names.length];
+		int i = 0;
+		for (final String name : names) {
+			final Column column = nameColumnMap.get(name);
+			if (column == null) {
 				return null;
 			}
-			columns[i]=column;
+			columns[i] = column;
 			i++;
 		}
 		return columns;
 	}
 
-	private static <T extends Annotation> Optional<T> getAnnotation(final Class<T> clazz, final Annotation[] args){
-		if (args==null) {
+	private static <T extends Annotation> Optional<T> getAnnotation(final Class<T> clazz, final Annotation[] args) {
+		if (args == null) {
 			return Optional.empty();
 		}
-		for(final Annotation arg:args) {
+		for (final Annotation arg : args) {
 			if (clazz.isInstance(arg)) {
 				return Optional.of(clazz.cast(arg));
 			}

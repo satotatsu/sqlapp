@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ObjectPrivilegesProperty<T> extends ObjectPrivilegesGetter{
+public interface ObjectPrivilegesProperty<T> extends ObjectPrivilegesGetter {
 }

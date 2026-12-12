@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface DeterministicProperty<T> {
-	
+
 	Boolean getDeterministic();
 
 	T setDeterministic(Boolean deterministic);

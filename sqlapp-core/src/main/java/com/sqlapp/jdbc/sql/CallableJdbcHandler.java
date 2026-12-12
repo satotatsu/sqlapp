@@ -151,7 +151,8 @@ public class CallableJdbcHandler extends JdbcHandler {
 			final BindParameter bindParameter, final int index) throws SQLException {
 		final DataType type = bindParameter.getDataType();
 		if (type == null) {
-			throw new IllegalArgumentException("Output parameter '" + bindParameter.getName() + "' requires a data type");
+			throw new IllegalArgumentException(
+					"Output parameter '" + bindParameter.getName() + "' requires a data type");
 		}
 		if (dialect != null) {
 			final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);

@@ -52,8 +52,8 @@ public final class MigrationModelPlan {
 		for (final MigrationModel model : ordered) {
 			final String value = fingerprint(model, sourceDependencies.get(model.name()), sources);
 			nodeFingerprints.put(model.name(), value);
-			all.append(model.name()).append('\n').append(value).append('\n')
-					.append(dependencies.get(model.name())).append('\n');
+			all.append(model.name()).append('\n').append(value).append('\n').append(dependencies.get(model.name()))
+					.append('\n');
 		}
 		this.fingerprints = java.util.Collections.unmodifiableMap(nodeFingerprints);
 		this.fingerprint = sha256(all.toString());
@@ -118,10 +118,10 @@ public final class MigrationModelPlan {
 
 	/**
 	 * Warnings for relations that model SQL reads by name without a reference:
-	 * another model, its own table, or the table of a declared source. Such a
-	 * read is not a dependency, so the build order and the lineage miss it. The
-	 * check is lexical (names after {@code FROM}, {@code JOIN} and commas of a
-	 * {@code FROM} list), so it can miss reads and never fails the plan.
+	 * another model, its own table, or the table of a declared source. Such a read
+	 * is not a dependency, so the build order and the lineage miss it. The check is
+	 * lexical (names after {@code FROM}, {@code JOIN} and commas of a {@code FROM}
+	 * list), so it can miss reads and never fails the plan.
 	 */
 	public List<String> warnings() {
 		final Map<String, MigrationModel> models = modelsByKey();
@@ -138,8 +138,10 @@ public final class MigrationModelPlan {
 				final MigrationModel target = models.get(key(table));
 				if (target != null && (schema == null || target.schemaName() == null
 						|| schema.equalsIgnoreCase(target.schemaName()))) {
-					warnings.add("Model " + model.name() + " reads " + (target == model ? "its own table" : "model " + target.name())
-							+ " as " + text + " without a reference, so " + (target == model ? "the read is not checked"
+					warnings.add("Model " + model.name() + " reads "
+							+ (target == model ? "its own table" : "model " + target.name()) + " as " + text
+							+ " without a reference, so "
+							+ (target == model ? "the read is not checked"
 									: "it is not a dependency and may be built later")
 							+ ". Write /*$ref*/" + text + ".");
 					continue;
@@ -200,9 +202,8 @@ public final class MigrationModelPlan {
 				throw new IllegalArgumentException(owner + " references an unknown model: " + name
 						+ (sources.containsKey(key(name)) ? " (it is a source; use /*$source('" + name + "')*/)" : ""));
 			}
-			if (reference.isShort() && reference.placeholder().size() > 1 && target.schemaName() != null
-					&& !reference.placeholder().get(reference.placeholder().size() - 2)
-							.equalsIgnoreCase(target.schemaName())) {
+			if (reference.isShort() && reference.placeholder().size() > 1 && target.schemaName() != null && !reference
+					.placeholder().get(reference.placeholder().size() - 2).equalsIgnoreCase(target.schemaName())) {
 				throw new IllegalArgumentException(owner + " reads model " + target.name() + " through placeholder "
 						+ reference.placeholderText() + ", but the model is built in schema " + target.schemaName()
 						+ ". Correct the placeholder, or name the model with /*$ref('" + target.name() + "')*/.");
@@ -213,7 +214,8 @@ public final class MigrationModelPlan {
 			final MigrationModelSource target = sources.get(key(reference.name()));
 			if (target == null) {
 				throw new IllegalArgumentException(owner + " references an unknown source: " + reference.name()
-						+ (models.containsKey(key(reference.name())) ? " (it is a model; use /*$ref('" + reference.name() + "')*/)"
+						+ (models.containsKey(key(reference.name()))
+								? " (it is a model; use /*$ref('" + reference.name() + "')*/)"
 								: ""));
 			}
 			return target.name();
@@ -235,14 +237,15 @@ public final class MigrationModelPlan {
 			return matches.getFirst().name();
 		}
 		if (matches.isEmpty()) {
-			throw new IllegalArgumentException(owner + " reads an undeclared source through placeholder "
-					+ reference.placeholderText() + ". Declare a source with that name or table, or name it with"
-					+ " /*$source('name')*/." + (models.containsKey(key(table)) ? " It is a model; use /*$ref*/." : ""));
+			throw new IllegalArgumentException(
+					owner + " reads an undeclared source through placeholder " + reference.placeholderText()
+							+ ". Declare a source with that name or table, or name it with" + " /*$source('name')*/."
+							+ (models.containsKey(key(table)) ? " It is a model; use /*$ref*/." : ""));
 		}
-		throw new IllegalArgumentException(owner + " reads placeholder " + reference.placeholderText()
-				+ ", which matches several sources: "
-				+ String.join(", ", matches.stream().map(MigrationModelSource::name).toList())
-				+ ". Qualify the placeholder with the schema or name the source with /*$source('name')*/.");
+		throw new IllegalArgumentException(
+				owner + " reads placeholder " + reference.placeholderText() + ", which matches several sources: "
+						+ String.join(", ", matches.stream().map(MigrationModelSource::name).toList())
+						+ ". Qualify the placeholder with the schema or name the source with /*$source('name')*/.");
 	}
 
 	private static List<MigrationModel> order(final Collection<MigrationModel> models,
@@ -350,8 +353,7 @@ public final class MigrationModelPlan {
 
 	/**
 	 * State artifact for selective execution. A node changes when its SQL,
-	 * materialization, parameters, schema or one of its source definitions
-	 * changes.
+	 * materialization, parameters, schema or one of its source definitions changes.
 	 */
 	public MigrationNodeManifest nodeManifest() {
 		final Map<String, MigrationNodeManifest.Node> nodes = new LinkedHashMap<>();

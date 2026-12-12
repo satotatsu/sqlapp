@@ -73,13 +73,11 @@ public class DiffStringBuilder implements Serializable {
 	/**
 	 * 差分要素を比較します
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
+	 * @param propertyName プロパティ名
 	 * @param value1
 	 * @param value2
 	 */
-	public DiffStringBuilder setDiff(String propertyName, Object value1,
-			Object value2) {
+	public DiffStringBuilder setDiff(String propertyName, Object value1, Object value2) {
 		if (exceptEmpty && CommonUtils.isEmpty(value1)) {
 			return this;
 		}
@@ -87,8 +85,7 @@ public class DiffStringBuilder implements Serializable {
 			return this;
 		}
 		if ((value1 instanceof Collection) && (value2 instanceof Collection)) {
-			return this.setDiff(propertyName, (Collection<?>) value1,
-					(Collection<?>) value2);
+			return this.setDiff(propertyName, (Collection<?>) value1, (Collection<?>) value2);
 		} else {
 			addElement(propertyName, value1);
 		}
@@ -98,13 +95,11 @@ public class DiffStringBuilder implements Serializable {
 	/**
 	 * 差分要素を比較します
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
+	 * @param propertyName プロパティ名
 	 * @param map1
 	 * @param map2
 	 */
-	public DiffStringBuilder setDiff(String propertyName, Map<?,?> map1,
-			Map<?,?> map2) {
+	public DiffStringBuilder setDiff(String propertyName, Map<?, ?> map1, Map<?, ?> map2) {
 		if (exceptEmpty && CommonUtils.isEmpty(map1)) {
 			return this;
 		}
@@ -115,20 +110,19 @@ public class DiffStringBuilder implements Serializable {
 			addElement(propertyName, map1);
 			return this;
 		}
-		Set<Object> keys=CommonUtils.treeSet();
+		Set<Object> keys = CommonUtils.treeSet();
 		keys.addAll(map1.keySet());
 		keys.addAll(map2.keySet());
-		DiffStringBuilder builder=new DiffStringBuilder(propertyName);
-		for(Object prop:keys){
-			Object value1=map1.get(prop);
-			Object value2=map2.get(prop);
+		DiffStringBuilder builder = new DiffStringBuilder(propertyName);
+		for (Object prop : keys) {
+			Object value1 = map1.get(prop);
+			Object value2 = map2.get(prop);
 			builder.setDiff(prop.toString(), value1, value2);
 		}
 		this.add(builder);
 		return this;
 	}
 
-	
 	/**
 	 * 大文字小文字を無視して差分要素を比較します
 	 * 
@@ -136,8 +130,7 @@ public class DiffStringBuilder implements Serializable {
 	 * @param value1
 	 * @param value2
 	 */
-	public DiffStringBuilder setDiffIgnoreCase(String propertyName,
-			String value1, String value2) {
+	public DiffStringBuilder setDiffIgnoreCase(String propertyName, String value1, String value2) {
 		if (exceptEmpty && CommonUtils.isEmpty(value1)) {
 			return this;
 		}
@@ -151,15 +144,11 @@ public class DiffStringBuilder implements Serializable {
 	/**
 	 * コレクションの差分要素を追加します
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param value1
-	 *            コレクション1
-	 * @param value2
-	 *            コレクション2
+	 * @param propertyName プロパティ名
+	 * @param value1       コレクション1
+	 * @param value2       コレクション2
 	 */
-	public DiffStringBuilder setDiff(String propertyName, Collection<?> value1,
-			Collection<?> value2) {
+	public DiffStringBuilder setDiff(String propertyName, Collection<?> value1, Collection<?> value2) {
 		if (exceptEmpty) {
 			if (CommonUtils.isEmpty(value1)) {
 				return this;
@@ -184,14 +173,14 @@ public class DiffStringBuilder implements Serializable {
 		builder.add(value);
 		return this;
 	}
-	
+
 	/**
 	 * 差分要素を追加します。
 	 * 
 	 * @param value
 	 */
 	public DiffStringBuilder setDiff(DiffStringBuilder value) {
-		if (!value.isEmpty()){
+		if (!value.isEmpty()) {
 			builder.add(value);
 		}
 		return this;
@@ -215,8 +204,7 @@ public class DiffStringBuilder implements Serializable {
 	/**
 	 * 要素の追加を行います
 	 * 
-	 * @param diffStringBuilder
-	 *            追加対象の要素
+	 * @param diffStringBuilder 追加対象の要素
 	 */
 	public DiffStringBuilder add(DiffStringBuilder diffStringBuilder) {
 		this.builder.add(diffStringBuilder.builder.getElements());
@@ -226,13 +214,12 @@ public class DiffStringBuilder implements Serializable {
 	@Override
 	public String toString() {
 		String val = builder.toString();
-		StringBuilder result = new StringBuilder(this.className.length()
-				+ val.length() + 2);
+		StringBuilder result = new StringBuilder(this.className.length() + val.length() + 2);
 		result.append(this.className).append('[').append(val).append(']');
 		return result.toString();
 	}
-	
-	public boolean isEmpty(){
-		return this.builder.size()==0;
+
+	public boolean isEmpty() {
+		return this.builder.size() == 0;
 	}
 }

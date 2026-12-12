@@ -25,20 +25,15 @@ public class BulkMigrationJobTask {
 	private final ChunkedBulkMigrationListener chunkListener;
 
 	private BulkMigrationJobTask(final String taskId, final Table sourceTable,
-			final BulkMigrationKeysetSource keysetSource,
-			final boolean fullScan,
-			final Table targetTable,
-			final Map<String, String> columnMappings,
-			final boolean requireEmptyTarget,
-			final ChunkedBulkMigrationOption options,
-			final BulkMigrationCheckpointStore checkpointStore,
+			final BulkMigrationKeysetSource keysetSource, final boolean fullScan, final Table targetTable,
+			final Map<String, String> columnMappings, final boolean requireEmptyTarget,
+			final ChunkedBulkMigrationOption options, final BulkMigrationCheckpointStore checkpointStore,
 			final ChunkedBulkMigrationListener chunkListener) {
 		if (taskId == null || taskId.isBlank()) {
 			throw new IllegalArgumentException("taskId must not be empty");
 		}
 		if ((sourceTable == null) == (keysetSource == null)) {
-			throw new IllegalArgumentException(
-					"Task must have exactly one Table or keyset source: " + taskId);
+			throw new IllegalArgumentException("Task must have exactly one Table or keyset source: " + taskId);
 		}
 		this.taskId = taskId;
 		this.sourceTable = sourceTable;
@@ -51,8 +46,8 @@ public class BulkMigrationJobTask {
 			for (final var mapping : columnMappings.entrySet()) {
 				final var sourceColumn = source.getColumns().get(mapping.getKey());
 				if (sourceColumn == null || resolvedMappings.put(sourceColumn.getName(), mapping.getValue()) != null) {
-					throw new IllegalArgumentException("columnMappings contains an unknown or duplicate source column: "
-							+ mapping.getKey());
+					throw new IllegalArgumentException(
+							"columnMappings contains an unknown or duplicate source column: " + mapping.getKey());
 				}
 			}
 		}
@@ -67,7 +62,8 @@ public class BulkMigrationJobTask {
 			}
 			final var names = new java.util.HashSet<String>();
 			for (final var sourceColumn : source.getColumns()) {
-				final String targetName = this.columnMappings.getOrDefault(sourceColumn.getName(), sourceColumn.getName());
+				final String targetName = this.columnMappings.getOrDefault(sourceColumn.getName(),
+						sourceColumn.getName());
 				if (targetTable.getColumns().get(targetName) == null
 						|| !names.add(targetName.toLowerCase(java.util.Locale.ROOT))) {
 					throw new IllegalArgumentException("Invalid one-to-one target column mapping: "
@@ -78,7 +74,8 @@ public class BulkMigrationJobTask {
 		this.options = java.util.Objects.requireNonNull(options, "options");
 		if (fullScan && (sourceTable == null || options.getMode() != BulkMigrationMode.INSERT || options.isResume()
 				|| !requireEmptyTarget))
-			throw new IllegalArgumentException("Full-scan copy requires a Table source, INSERT, resume: false and requireEmptyTarget: true.");
+			throw new IllegalArgumentException(
+					"Full-scan copy requires a Table source, INSERT, resume: false and requireEmptyTarget: true.");
 		this.checkpointStore = checkpointStore;
 		this.chunkListener = chunkListener;
 	}

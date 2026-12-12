@@ -23,10 +23,11 @@ import java.sql.Timestamp;
 
 /**
  * Timestamp配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class TimestampArrayConverter extends AbstractArrayConverter<Timestamp[],Timestamp>{
+public class TimestampArrayConverter extends AbstractArrayConverter<Timestamp[], Timestamp> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class TimestampArrayConverter extends AbstractArrayConverter<Timestamp[],
 
 	@Override
 	protected void setArray(Timestamp[] array, int i, Timestamp value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

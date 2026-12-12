@@ -36,7 +36,7 @@ public abstract class ViewReader extends TableReader {
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.VIEWS;
 	}
 

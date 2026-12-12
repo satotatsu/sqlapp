@@ -10,7 +10,8 @@ import java.util.Map;
 
 /** Watermark SLA used to decide whether a migration is ready for cutover. */
 public record MigrationFreshnessCheck(String id, String catalogName, String schemaName, String tableName,
-		String watermarkColumn, String sourceSql, String targetSql, Map<String, Object> parameters, Duration maximumLag) {
+		String watermarkColumn, String sourceSql, String targetSql, Map<String, Object> parameters,
+		Duration maximumLag) {
 
 	public MigrationFreshnessCheck {
 		if (id == null || id.isBlank()) {
@@ -20,8 +21,7 @@ public record MigrationFreshnessCheck(String id, String catalogName, String sche
 				&& !watermarkColumn.isBlank();
 		final boolean custom = sourceSql != null && !sourceSql.isBlank() && targetSql != null && !targetSql.isBlank();
 		if (generated == custom) {
-			throw new IllegalArgumentException(
-					"Specify either table/watermarkColumn or sourceSql/targetSql: " + id);
+			throw new IllegalArgumentException("Specify either table/watermarkColumn or sourceSql/targetSql: " + id);
 		}
 		parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
 		if (maximumLag == null || maximumLag.isNegative()) {

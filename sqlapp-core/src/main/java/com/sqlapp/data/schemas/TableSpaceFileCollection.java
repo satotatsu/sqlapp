@@ -21,10 +21,8 @@ package com.sqlapp.data.schemas;
 
 import java.util.function.Supplier;
 
-public final class TableSpaceFileCollection extends
-		AbstractNamedObjectCollection<TableSpaceFile> implements
-		HasParent<TableSpace>
-, NewElement<TableSpaceFile, TableSpaceFileCollection>{
+public final class TableSpaceFileCollection extends AbstractNamedObjectCollection<TableSpaceFile>
+		implements HasParent<TableSpace>, NewElement<TableSpaceFile, TableSpaceFileCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -1098985877736989046L;
@@ -45,13 +43,13 @@ public final class TableSpaceFileCollection extends
 	}
 
 	@Override
-	protected Supplier<TableSpaceFileCollection> newInstance(){
-		return ()->new TableSpaceFileCollection();
+	protected Supplier<TableSpaceFileCollection> newInstance() {
+		return () -> new TableSpaceFileCollection();
 	}
-	
+
 	@Override
 	public TableSpace getParent() {
-		return (TableSpace)super.getParent();
+		return (TableSpace) super.getParent();
 	}
 
 	/**
@@ -80,7 +78,7 @@ public final class TableSpaceFileCollection extends
 	 */
 	@Override
 	public TableSpaceFileCollection clone() {
-		return (TableSpaceFileCollection)super.clone();
+		return (TableSpaceFileCollection) super.clone();
 	}
 
 	@Override
@@ -90,6 +88,6 @@ public final class TableSpaceFileCollection extends
 
 	@Override
 	protected Supplier<TableSpaceFile> getElementSupplier() {
-		return ()->new TableSpaceFile();
+		return () -> new TableSpaceFile();
 	}
 }

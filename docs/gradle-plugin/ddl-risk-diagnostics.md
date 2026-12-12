@@ -106,7 +106,8 @@ reportFile: reports/ddl-risk.json
 markdownReportFile: reports/ddl-risk.md
 databaseProduct: PostgreSQL   # only when the Schema XML does not record it
 databaseVersion: "16"
-columnRenameDetection: NONE   # NONE (default) or INFER, as used to generate the SQL
+columnRenameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
+columnRenamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
 sqlFiles: [migrations/V3__manual.sql]
 policy:
   failOnSeverity: ERROR
@@ -120,8 +121,8 @@ settings are not merged.
 | Situation | Result |
 |---|---|
 | Policy failed | Reports written, then `DdlRiskCommandException` with `POLICY_FAILED` |
-| Invalid configuration, missing database product or version | `CONFIGURATION_ERROR` |
-| Broken or unreadable Schema XML | `INPUT_ERROR` |
+| Invalid configuration, missing database product or version, invalid or contradicting rename declarations | `CONFIGURATION_ERROR` |
+| Broken or unreadable Schema XML or rename declaration file | `INPUT_ERROR` |
 | Report cannot be written | `IO_ERROR` |
 
 Execution failures are never turned into an indeterminate outcome. When possible a
@@ -129,7 +130,7 @@ failure report with `execution.status: FAILED` is written to `reportFile`. Repor
 are written atomically in UTF-8, and a report path equal to an input is rejected.
 
 The JSON report (`artifactType: sqlapp.ddl-risk-report`, `formatVersion: 1`)
-contains the inputs with their SHA-256, the ruleset, the database conditions, the
+contains the inputs with their SHA-256 (including `columnRenamesFile`), the ruleset, the database conditions, the
 effective policy, coverage, a summary, every change, every rule evaluation, the
 findings and the configuration diagnostics. The summary can be recomputed from the
 details. `reportFingerprint` covers the whole report except itself and changes when
@@ -152,10 +153,13 @@ throws for a failed policy; it returns `policyPassed() == false`.
 ## Notes
 
 - The schema diff does not infer column renames by default, so a renamed column is
-  diagnosed as a dropped column (`DDL002`) and an added one. If the SQL is generated
-  with `columnRenameDetection` `INFER`, set the same value on `diagnoseDdlRisk` (or
-  in the configuration file); inferred renames are then reported as `RENAME_COLUMN`
-  with a note to confirm that a rename is intended.
+  diagnosed as a dropped column (`DDL002`) and an added one. To keep its values,
+  declare the rename and use `columnRenameDetection` `EXPLICIT` with
+  `columnRenamesFile`, for both `generateDiffSql` and `diagnoseDdlRisk`; see
+  [column rename declarations](column-renames.md). A declared rename is reported as
+  `RENAME_COLUMN` with `renameSource` `DECLARED` and no `DDL002`. If the SQL is
+  generated with `INFER`, set the same value here; inferred renames are reported
+  with `renameSource` `INFERRED` and a note to confirm that a rename is intended.
 - The diff compares two states of one database. For a migration between products,
   use the [database migration assessment](database-migration-assessment.md).
 - The design and later stages are in the

@@ -32,8 +32,8 @@ import com.sqlapp.data.schemas.properties.SpecificNameProperty;
 import com.sqlapp.util.StaxWriter;
 import com.sqlapp.util.ToStringBuilder;
 
-abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>>
-		extends AbstractPrivilege<T> implements SchemaNameProperty<T>,SpecificNameProperty<T>, ObjectNameProperty<T> {
+abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>> extends AbstractPrivilege<T>
+		implements SchemaNameProperty<T>, SpecificNameProperty<T>, ObjectNameProperty<T> {
 	/**
 	 * serialVersionUID
 	 */
@@ -53,8 +53,7 @@ abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>>
 	}
 
 	/**
-	 * @param specificName
-	 *            the specificName to set
+	 * @param specificName the specificName to set
 	 */
 	public T setSpecificName(String specificName) {
 		this.specificName = specificName;
@@ -93,8 +92,7 @@ abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>>
 		}
 	}
 
-	protected abstract void writeValueXml(StaxWriter stax)
-			throws XMLStreamException;
+	protected abstract void writeValueXml(StaxWriter stax) throws XMLStreamException;
 
 	/**
 	 * toString()で子クラスで追加したプロパティの設定
@@ -145,13 +143,13 @@ abstract class AbstractObjectPrivilege<T extends AbstractObjectPrivilege<T>>
 	 * like用のハンドラー
 	 */
 	private final static EqualsHandler LIKE_EQUALS_HANDLER = new IncludeFilterEqualsHandler(
-			SchemaProperties.SCHEMA_NAME.getLabel(), SchemaProperties.OBJECT_NAME.getLabel(), SchemaProperties.SPECIFIC_NAME.getLabel());
+			SchemaProperties.SCHEMA_NAME.getLabel(), SchemaProperties.OBJECT_NAME.getLabel(),
+			SchemaProperties.SPECIFIC_NAME.getLabel());
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override

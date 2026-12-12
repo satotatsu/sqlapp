@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Table.TableType;
 
 public interface TableTypeProperty<T> {
-	
+
 	TableType getTableType();
 
 	T setTableType(TableType value);
 
-	default T setTableType(String value){
+	default T setTableType(String value) {
 		return setTableType(TableType.parse(value));
 	}
 }

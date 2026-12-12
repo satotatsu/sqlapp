@@ -5,19 +5,20 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Converts a cancellation request into a safe pause after a durable chunk. */
-public final class BulkMigrationCancellationListener
-		implements ChunkedBulkMigrationListener {
+public final class BulkMigrationCancellationListener implements ChunkedBulkMigrationListener {
 	private final BulkMigrationCancellationToken token;
 	private final Consumer<String> acknowledgement;
 
 	public BulkMigrationCancellationListener(final BulkMigrationCancellationToken token) {
-		this(token, reason -> { });
+		this(token, reason -> {
+		});
 	}
 
 	public BulkMigrationCancellationListener(final BulkMigrationCancellationToken token,
 			final Consumer<String> acknowledgement) {
 		this.token = Objects.requireNonNull(token, "token");
-		this.acknowledgement = acknowledgement == null ? reason -> { } : acknowledgement;
+		this.acknowledgement = acknowledgement == null ? reason -> {
+		} : acknowledgement;
 	}
 
 	@Override

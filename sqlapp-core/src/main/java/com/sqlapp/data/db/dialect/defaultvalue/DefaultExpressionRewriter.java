@@ -55,8 +55,8 @@ final class DefaultExpressionRewriter {
 	 *
 	 * @param sql      target SQL
 	 * @param kind     what it yields
-	 * @param integer  whether it is an integer number literal or integer
-	 *                 arithmetic of them
+	 * @param integer  whether it is an integer number literal or integer arithmetic
+	 *                 of them
 	 * @param nullable whether it can be NULL
 	 */
 	private record Node(String sql, Kind kind, boolean integer, boolean nullable, Long value, String text,
@@ -119,9 +119,8 @@ final class DefaultExpressionRewriter {
 					"add_months", "cast", "convert", "datediff", "iif", "nullif", "nvl2", "decode").stream())
 			.collect(java.util.stream.Collectors.toUnmodifiableSet());
 
-	private static final Set<String> MULTI_WORD_TYPES = Set.of("character varying", "double precision",
-			"bit varying", "timestamp without time zone", "timestamp with time zone", "time without time zone",
-			"time with time zone");
+	private static final Set<String> MULTI_WORD_TYPES = Set.of("character varying", "double precision", "bit varying",
+			"timestamp without time zone", "timestamp with time zone", "time without time zone", "time with time zone");
 	private static final Set<String> TEXT_TYPES = Set.of("text", "character varying", "varchar", "character", "char",
 			"bpchar", "name", "citext");
 	private static final Set<String> NUMBER_TYPES = Set.of("integer", "int", "int2", "int4", "int8", "smallint",
@@ -323,8 +322,8 @@ final class DefaultExpressionRewriter {
 			if (rewriter.textCompared) {
 				rewriter.notes.add("text comparisons follow the target's collation (case and trailing spaces)");
 			}
-			return new Rewrite(node.sql(), List.copyOf(rewriter.notes), List.copyOf(rewriter.applied), null,
-					List.of(), rewriter.computed);
+			return new Rewrite(node.sql(), List.copyOf(rewriter.notes), List.copyOf(rewriter.applied), null, List.of(),
+					rewriter.computed);
 		} catch (final Unsupported unsupported) {
 			return new Rewrite(null, List.copyOf(rewriter.notes), List.copyOf(rewriter.applied),
 					unsupported.getMessage(), List.of());
@@ -442,8 +441,7 @@ final class DefaultExpressionRewriter {
 
 	/** A placeholder for a subquery of a view query. */
 	private boolean isSubquery(final Token token) {
-		return qualified != null && token.type() == Type.IDENTIFIER
-				&& token.text().matches("sqlapp_subquery_\\d+__");
+		return qualified != null && token.type() == Type.IDENTIFIER && token.text().matches("sqlapp_subquery_\\d+__");
 	}
 
 	private Node bool(final Node node) {
@@ -489,7 +487,8 @@ final class DefaultExpressionRewriter {
 			if ("~~".equals(operator) || "!~~".equals(operator)) {
 				return like(left, "!~~".equals(operator), cast(expression()), null);
 			}
-			if (peek(0) != null && (peek(0).isKeyword("ANY") || peek(0).isKeyword("SOME") || peek(0).isKeyword("ALL"))) {
+			if (peek(0) != null
+					&& (peek(0).isKeyword("ANY") || peek(0).isKeyword("SOME") || peek(0).isKeyword("ALL"))) {
 				return quantified(left, operator, start);
 			}
 			final Node right = expression();
@@ -614,7 +613,9 @@ final class DefaultExpressionRewriter {
 				+ (escape == null ? "" : " ESCAPE " + escape.sql()));
 	}
 
-	/** PostgreSQL {@code x = ANY (ARRAY[...])} and {@code x <> ALL (ARRAY[...])}. */
+	/**
+	 * PostgreSQL {@code x = ANY (ARRAY[...])} and {@code x <> ALL (ARRAY[...])}.
+	 */
 	private Node quantified(final Node left, final String operator, final int start) {
 		final boolean all = peek(0).isKeyword("ALL");
 		position++;
@@ -637,8 +638,7 @@ final class DefaultExpressionRewriter {
 		if (innerTokens == null || innerTokens.isEmpty()) {
 			throw new Unsupported("ARRAY[" + inner + "]");
 		}
-		final var list = new DefaultExpressionRewriter(inner, innerTokens, source, target, column, mappings,
-				temporal);
+		final var list = new DefaultExpressionRewriter(inner, innerTokens, source, target, column, mappings, temporal);
 		list.columns = columns;
 		list.quote = quote;
 		final var values = new ArrayList<Node>();
@@ -765,10 +765,12 @@ final class DefaultExpressionRewriter {
 				left = new Node(target.modulo(left.sql(), right.sql()), Kind.NUMBER, integer, nullable);
 				continue;
 			}
-			if ("/".equals(operator) && integer && source.integerDivisionTruncates() != target.integerDivisionTruncates()) {
-				notes.add(left.sql() + " / " + right.sql() + (source.integerDivisionTruncates()
-						? " truncates to an integer in the source but returns a decimal in the target"
-						: " returns a decimal in the source but truncates to an integer in the target"));
+			if ("/".equals(operator) && integer
+					&& source.integerDivisionTruncates() != target.integerDivisionTruncates()) {
+				notes.add(left.sql() + " / " + right.sql()
+						+ (source.integerDivisionTruncates()
+								? " truncates to an integer in the source but returns a decimal in the target"
+								: " returns a decimal in the source but truncates to an integer in the target"));
 			}
 			left = new Node(left.sql() + " " + operator + " " + right.sql(), Kind.NUMBER,
 					integer && !"/".equals(operator), nullable);
@@ -797,8 +799,8 @@ final class DefaultExpressionRewriter {
 			final var words = new ArrayList<String>();
 			// A type is one word, or a known name of several (character varying): a
 			// keyword can follow, as in 'big'::text ELSE.
-			while (peek(0) != null && peek(0).type() == Type.IDENTIFIER && (words.isEmpty() || MULTI_WORD_TYPES
-					.stream().anyMatch(name -> name.startsWith(String.join(" ", words) + " " + peek(0).lower())))) {
+			while (peek(0) != null && peek(0).type() == Type.IDENTIFIER && (words.isEmpty() || MULTI_WORD_TYPES.stream()
+					.anyMatch(name -> name.startsWith(String.join(" ", words) + " " + peek(0).lower())))) {
 				words.add(peek(0).lower());
 				position++;
 			}
@@ -845,10 +847,15 @@ final class DefaultExpressionRewriter {
 	record TypeSpec(com.sqlapp.data.db.datatype.DataType type, Long length, Integer scale, String written) {
 	}
 
-	/** Writes a cast type for the target, or returns {@code null} when it cannot. */
+	/**
+	 * Writes a cast type for the target, or returns {@code null} when it cannot.
+	 */
 	private java.util.function.Function<TypeSpec, String> typeWriter;
 
-	/** Text and number types of a cast: {@code varchar(10)}, {@code [varchar](10)}, {@code numeric(10,2)}. */
+	/**
+	 * Text and number types of a cast: {@code varchar(10)}, {@code [varchar](10)},
+	 * {@code numeric(10,2)}.
+	 */
 	private TypeSpec typeSpec(final String context) {
 		final int start = position;
 		final var words = new ArrayList<String>();
@@ -861,8 +868,8 @@ final class DefaultExpressionRewriter {
 		if (symbol("(")) {
 			position++;
 			if (peek(0) == null || peek(0).type() != Type.NUMBER) {
-				throw new Unsupported(context + " " + String.join(" ", words) + "(" + (peek(0) == null ? "" : peek(0).text())
-						+ ")");
+				throw new Unsupported(
+						context + " " + String.join(" ", words) + "(" + (peek(0) == null ? "" : peek(0).text()) + ")");
 			}
 			length = Long.valueOf(peek(0).text());
 			position++;
@@ -890,10 +897,11 @@ final class DefaultExpressionRewriter {
 		default -> null;
 		};
 		if (type == null || words.isEmpty()) {
-			throw new Unsupported(context + " " + sql.substring(tokens.get(start).start(),
-					tokens.get(Math.max(start, position - 1)).end()));
+			throw new Unsupported(context + " "
+					+ sql.substring(tokens.get(start).start(), tokens.get(Math.max(start, position - 1)).end()));
 		}
-		return new TypeSpec(type, length, scale, sql.substring(tokens.get(start).start(), tokens.get(position - 1).end()));
+		return new TypeSpec(type, length, scale,
+				sql.substring(tokens.get(start).start(), tokens.get(position - 1).end()));
 	}
 
 	/** {@code CAST(operand AS type)} for the target. */
@@ -925,7 +933,10 @@ final class DefaultExpressionRewriter {
 				!text && spec.type() != com.sqlapp.data.db.datatype.DataType.DECIMAL, operand.nullable());
 	}
 
-	/** {@code CAST(x AS type)}, SQL Server {@code CONVERT(type, x)}, MySQL {@code CONVERT(x, type)}. */
+	/**
+	 * {@code CAST(x AS type)}, SQL Server {@code CONVERT(type, x)}, MySQL
+	 * {@code CONVERT(x, type)}.
+	 */
 	private Node castCall(final String name, final String written) {
 		position++;
 		if ("cast".equals(name)) {
@@ -1011,8 +1022,8 @@ final class DefaultExpressionRewriter {
 			final Token third = peek(2);
 			// schema.table.column (MySQL writes views so): the schema is dropped.
 			if (qualified != null && (token.type() == Type.IDENTIFIER || token.type() == Type.QUOTED_IDENTIFIER)
-					&& next != null && next.isSymbol(".") && third != null && peek(3) != null
-					&& peek(3).isSymbol(".") && peek(4) != null
+					&& next != null && next.isSymbol(".") && third != null && peek(3) != null && peek(3).isSymbol(".")
+					&& peek(4) != null
 					&& (peek(4).type() == Type.IDENTIFIER || peek(4).type() == Type.QUOTED_IDENTIFIER)
 					&& (peek(5) == null || !peek(5).isSymbol("(") && !peek(5).isSymbol("."))
 					&& qualified.containsKey(third.lower())) {
@@ -1053,9 +1064,8 @@ final class DefaultExpressionRewriter {
 				return dateOperand(new Node(next.text(), Kind.TEXT, false, false, null, next.text(), null, null),
 						"DATE");
 			}
-			if (token.isKeyword("INTERVAL") && next != null
-					&& (next.type() == Type.STRING || next.type() == Type.NUMBER || next.isSymbol("(")
-							|| next.isSymbol("-"))) {
+			if (token.isKeyword("INTERVAL") && next != null && (next.type() == Type.STRING || next.type() == Type.NUMBER
+					|| next.isSymbol("(") || next.isSymbol("-"))) {
 				position++;
 				return intervalLiteral();
 			}
@@ -1124,7 +1134,10 @@ final class DefaultExpressionRewriter {
 		return new Node(result.targetExpression(), Kind.TEMPORAL, false, false, null, null, kind, null);
 	}
 
-	/** {@code INTERVAL '30 days'}, {@code INTERVAL '30' DAY(3)}, {@code INTERVAL 30 DAY}. */
+	/**
+	 * {@code INTERVAL '30 days'}, {@code INTERVAL '30' DAY(3)},
+	 * {@code INTERVAL 30 DAY}.
+	 */
 	private Node intervalLiteral() {
 		final int start = position - 1;
 		final Token amount = peek(0);
@@ -1175,8 +1188,8 @@ final class DefaultExpressionRewriter {
 	}
 
 	/**
-	 * A unit word: in intervals {@code m} is minutes (PostgreSQL), in DATEADD it
-	 * is months (SQL Server).
+	 * A unit word: in intervals {@code m} is minutes (PostgreSQL), in DATEADD it is
+	 * months (SQL Server).
 	 *
 	 * @return the unit with the amount of it that one of the word is
 	 */
@@ -1195,7 +1208,10 @@ final class DefaultExpressionRewriter {
 		};
 	}
 
-	/** PostgreSQL interval text: {@code 30 days}, {@code 1 year 2 mons}, {@code 1 day 02:00:00}. */
+	/**
+	 * PostgreSQL interval text: {@code 30 days}, {@code 1 year 2 mons},
+	 * {@code 1 day 02:00:00}.
+	 */
 	private static List<Part> interval(final String text) {
 		final var parts = new ArrayList<Part>();
 		final String[] words = text.trim().toLowerCase(Locale.ROOT).split("\\s+");
@@ -1229,9 +1245,8 @@ final class DefaultExpressionRewriter {
 	}
 
 	/**
-	 * Date/time plus or minus an interval or a number of days, or intervals
-	 * added together; {@code null} when neither side is a date/time or an
-	 * interval.
+	 * Date/time plus or minus an interval or a number of days, or intervals added
+	 * together; {@code null} when neither side is a date/time or an interval.
 	 */
 	private Node dateArithmetic(final Node left, final String operator, final Node right) {
 		final boolean minus = "-".equals(operator);
@@ -1265,8 +1280,8 @@ final class DefaultExpressionRewriter {
 	}
 
 	/**
-	 * @param keepsMonthEnd whether the source keeps the last day of a month
-	 *                      (Oracle ADD_MONTHS)
+	 * @param keepsMonthEnd whether the source keeps the last day of a month (Oracle
+	 *                      ADD_MONTHS)
 	 */
 	private Node dateAdd(final Node date, final List<Part> parts, final boolean keepsMonthEnd) {
 		String result = date.sql();
@@ -1276,8 +1291,9 @@ final class DefaultExpressionRewriter {
 			}
 			if ((part.unit() == DateUnit.MONTH || part.unit() == DateUnit.YEAR)
 					&& keepsMonthEnd != target.addMonthsKeepsMonthEnd()) {
-				notes.add("adding months " + (keepsMonthEnd ? "keeps the last day of a month in the source"
-						: "keeps the day of the month in the source")
+				notes.add("adding months "
+						+ (keepsMonthEnd ? "keeps the last day of a month in the source"
+								: "keeps the day of the month in the source")
 						+ (target.addMonthsKeepsMonthEnd()
 								? ", but ADD_MONTHS moves the last day of a month to the last day and returns a DATE without fractional seconds"
 								: ", but the target keeps the day of the month"));
@@ -1331,8 +1347,9 @@ final class DefaultExpressionRewriter {
 		computed = true;
 		final int open = position;
 		final String written = sql.substring(tokens.get(start).start(), tokens.get(open).start()).trim();
-		final boolean mapped = mappings.stream().anyMatch(mapping -> mapping instanceof DefaultValueMigration.Mapping.Function function
-				&& function.matches(names));
+		final boolean mapped = mappings.stream()
+				.anyMatch(mapping -> mapping instanceof DefaultValueMigration.Mapping.Function function
+						&& function.matches(names));
 		if (!mapped && qualified != null && names.size() == 1 && AGGREGATES.contains(names.getFirst())) {
 			return aggregate(names.getFirst(), written);
 		}
@@ -1423,13 +1440,13 @@ final class DefaultExpressionRewriter {
 			if ("length".equals(name) && source.lengthCountsBytes()) {
 				notes.add(written + " counts bytes but " + function + " counts characters");
 			}
-			return new Node(function + "(" + join(arguments) + ")", Kind.NUMBER, true,
-					arguments.getFirst().nullable());
+			return new Node(function + "(" + join(arguments) + ")", Kind.NUMBER, true, arguments.getFirst().nullable());
 		}
 		case "coalesce", "isnull", "ifnull", "nvl" -> {
 			arity(written, count, 2, "coalesce".equals(name) ? Integer.MAX_VALUE : 2);
 			if ("isnull".equals(name)) {
-				notes.add(written + " returns the type of its first argument but COALESCE the type with the highest precedence");
+				notes.add(written
+						+ " returns the type of its first argument but COALESCE the type with the highest precedence");
 			}
 			boolean nullable = true;
 			for (final Node argument : arguments) {
@@ -1449,8 +1466,8 @@ final class DefaultExpressionRewriter {
 		case "nvl2" -> {
 			// Oracle NVL2(value, when not null, when null).
 			arity(written, count, 3, 3);
-			return caseNode(List.of(condition(arguments.get(0).sql() + " IS NOT NULL")),
-					List.of(arguments.get(1)), arguments.get(2));
+			return caseNode(List.of(condition(arguments.get(0).sql() + " IS NOT NULL")), List.of(arguments.get(1)),
+					arguments.get(2));
 		}
 		case "decode" -> {
 			return decode(written, arguments);
@@ -1516,12 +1533,11 @@ final class DefaultExpressionRewriter {
 		final var concatenation = target.concatenate(parts.stream().map(Node::sql).toList(), ignoreNull);
 		final boolean nullable = parts.stream().anyMatch(Node::nullable);
 		if (concatenation.ignoresNull() != ignoreNull && nullable) {
-			notes.add(written + " " + (ignoreNull ? "treats a NULL operand as empty text but " + concatenation.sql()
-					+ " returns NULL" : "returns NULL for a NULL operand but " + concatenation.sql()
-							+ " treats it as empty text"));
+			notes.add(written + " " + (ignoreNull
+					? "treats a NULL operand as empty text but " + concatenation.sql() + " returns NULL"
+					: "returns NULL for a NULL operand but " + concatenation.sql() + " treats it as empty text"));
 		}
-		return new Node(concatenation.sql(), Kind.TEXT, false,
-				concatenation.ignoresNull() ? false : nullable);
+		return new Node(concatenation.sql(), Kind.TEXT, false, concatenation.ignoresNull() ? false : nullable);
 	}
 
 	/** SQL Server and H2 {@code DATEADD(unit, amount, date)}. */
@@ -1557,12 +1573,12 @@ final class DefaultExpressionRewriter {
 		final Token word = peek(0);
 		final Token comma = peek(1);
 		DateUnit unit = DateUnit.DAY;
-		final boolean unitFirst = word != null && word.type() == Type.IDENTIFIER && comma != null
-				&& comma.isSymbol(",") && unit(word.lower(), true) != null;
+		final boolean unitFirst = word != null && word.type() == Type.IDENTIFIER && comma != null && comma.isSymbol(",")
+				&& unit(word.lower(), true) != null;
 		if (unitFirst) {
 			final Part part = unit(word.lower(), true);
-			if (part.amount() != 1 || part.unit() != DateUnit.DAY && part.unit() != DateUnit.MONTH
-					&& part.unit() != DateUnit.YEAR) {
+			if (part.amount() != 1
+					|| part.unit() != DateUnit.DAY && part.unit() != DateUnit.MONTH && part.unit() != DateUnit.YEAR) {
 				throw new Unsupported(written + "() with unit " + word.text());
 			}
 			unit = part.unit();
@@ -1596,11 +1612,12 @@ final class DefaultExpressionRewriter {
 		return switch (name) {
 		case "count" -> new Node(prefix + argument.sql() + ")", Kind.NUMBER, true, false);
 		case "avg" -> {
-			if (argument.integer() || argument.column() != null
-					&& java.util.EnumSet.of(com.sqlapp.data.db.datatype.DataType.TINYINT,
-							com.sqlapp.data.db.datatype.DataType.SMALLINT, com.sqlapp.data.db.datatype.DataType.INT,
-							com.sqlapp.data.db.datatype.DataType.BIGINT).contains(argument.column().getDataType())) {
-				notes.add(written + "() of integers is an integer on SQL Server but a decimal on PostgreSQL, MySQL and Oracle");
+			if (argument.integer() || argument.column() != null && java.util.EnumSet
+					.of(com.sqlapp.data.db.datatype.DataType.TINYINT, com.sqlapp.data.db.datatype.DataType.SMALLINT,
+							com.sqlapp.data.db.datatype.DataType.INT, com.sqlapp.data.db.datatype.DataType.BIGINT)
+					.contains(argument.column().getDataType())) {
+				notes.add(written
+						+ "() of integers is an integer on SQL Server but a decimal on PostgreSQL, MySQL and Oracle");
 			}
 			yield new Node(prefix + argument.sql() + ")", Kind.NUMBER, false, true);
 		}
@@ -1672,10 +1689,10 @@ final class DefaultExpressionRewriter {
 	}
 
 	/**
-	 * The common type of results that one of them is chosen from (CASE,
-	 * COALESCE): kind, integer and date/time kind. Results of different kinds
-	 * (NULL and untyped results aside) are unsupported: SQL Server converts them
-	 * by type precedence, PostgreSQL rejects them.
+	 * The common type of results that one of them is chosen from (CASE, COALESCE):
+	 * kind, integer and date/time kind. Results of different kinds (NULL and
+	 * untyped results aside) are unsupported: SQL Server converts them by type
+	 * precedence, PostgreSQL rejects them.
 	 */
 	private static Node resultType(final List<Node> results, final String written) {
 		Kind kind = null;
@@ -1689,9 +1706,9 @@ final class DefaultExpressionRewriter {
 			if (kind == null) {
 				kind = result.kind();
 			} else if (kind != result.kind() && kind != Kind.UNKNOWN && result.kind() != Kind.UNKNOWN) {
-				throw new Unsupported(written + " with results of different types ("
-						+ kind.name().toLowerCase(Locale.ROOT) + " and " + result.kind().name().toLowerCase(Locale.ROOT)
-						+ ")");
+				throw new Unsupported(
+						written + " with results of different types (" + kind.name().toLowerCase(Locale.ROOT) + " and "
+								+ result.kind().name().toLowerCase(Locale.ROOT) + ")");
 			} else if (result.kind() == Kind.UNKNOWN) {
 				kind = Kind.UNKNOWN;
 			}
@@ -1704,9 +1721,9 @@ final class DefaultExpressionRewriter {
 	}
 
 	/**
-	 * Oracle {@code DECODE(value, search, result, ..., [default])}. DECODE
-	 * treats two NULLs as equal, so a NULL search becomes {@code IS NULL}; a
-	 * search that is not a literal could be NULL at run time and is unsupported.
+	 * Oracle {@code DECODE(value, search, result, ..., [default])}. DECODE treats
+	 * two NULLs as equal, so a NULL search becomes {@code IS NULL}; a search that
+	 * is not a literal could be NULL at run time and is unsupported.
 	 */
 	private Node decode(final String written, final List<Node> arguments) {
 		if (arguments.size() < 3) {
@@ -1748,8 +1765,7 @@ final class DefaultExpressionRewriter {
 
 	/** A date/time, or a text literal holding a date ({@code '2000-01-01'}). */
 	private Node dateOperand(final Node operand, final String function) {
-		if (operand.kind() == Kind.TEXT && operand.text() != null
-				&& operand.text().matches("\\d{4}-\\d{2}-\\d{2}")) {
+		if (operand.kind() == Kind.TEXT && operand.text() != null && operand.text().matches("\\d{4}-\\d{2}-\\d{2}")) {
 			return new Node(target.dateLiteral(operand.text()), Kind.TEMPORAL, false, false, null, null,
 					TemporalKind.DATE, null);
 		}
@@ -1763,8 +1779,8 @@ final class DefaultExpressionRewriter {
 		computed = true;
 		final String result = target.dateDiff(unit, start.sql(), end.sql());
 		if (result == null) {
-			throw new Unsupported(written + " (the target has no " + unit.name().toLowerCase(Locale.ROOT)
-					+ " difference)");
+			throw new Unsupported(
+					written + " (the target has no " + unit.name().toLowerCase(Locale.ROOT) + " difference)");
 		}
 		return new Node(result, Kind.NUMBER, true, start.nullable() || end.nullable());
 	}

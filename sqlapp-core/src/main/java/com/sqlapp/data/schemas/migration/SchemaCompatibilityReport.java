@@ -8,8 +8,7 @@ package com.sqlapp.data.schemas.migration;
 import java.util.List;
 
 /** Result of comparing a migration's expected schema with an actual schema. */
-public record SchemaCompatibilityReport(SchemaCompatibility compatibility,
-		List<SchemaCompatibilityChange> changes) {
+public record SchemaCompatibilityReport(SchemaCompatibility compatibility, List<SchemaCompatibilityChange> changes) {
 
 	public SchemaCompatibilityReport {
 		changes = List.copyOf(changes);

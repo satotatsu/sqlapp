@@ -24,7 +24,7 @@ import static com.sqlapp.util.CommonUtils.cloneMap;
 
 import java.util.Map;
 
-public class LowerUnderScoreISMap<T> extends AbstractStringMap<T>{
+public class LowerUnderScoreISMap<T> extends AbstractStringMap<T> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -5209759501954069043L;
@@ -32,61 +32,67 @@ public class LowerUnderScoreISMap<T> extends AbstractStringMap<T>{
 	/**
 	 * デフォルトコンストラクタ
 	 */
-	public LowerUnderScoreISMap(){
+	public LowerUnderScoreISMap() {
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity マップの初期サイズ
 	 */
-	public LowerUnderScoreISMap(final int capacity){
+	public LowerUnderScoreISMap(final int capacity) {
 		super(capacity);
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity マップの初期サイズ
 	 */
-	public LowerUnderScoreISMap(final int capacity, final float loadFactor){
+	public LowerUnderScoreISMap(final int capacity, final float loadFactor) {
 		super(capacity, loadFactor);
 	}
 
 	/**
 	 * デフォルトコンストラクタ
+	 * 
 	 * @param baseMap 元になるマップ
 	 */
-	public LowerUnderScoreISMap(final Map<String, T> baseMap){
+	public LowerUnderScoreISMap(final Map<String, T> baseMap) {
 		super(baseMap);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#clone()
 	 */
-	public LowerUnderScoreISMap<T> clone(){
-		LowerUnderScoreISMap<T> clone=new LowerUnderScoreISMap<T>();
-		Map<String, T> inner=cloneMap(this.inner);
-		clone.inner=inner;
+	public LowerUnderScoreISMap<T> clone() {
+		LowerUnderScoreISMap<T> clone = new LowerUnderScoreISMap<T>();
+		Map<String, T> inner = cloneMap(this.inner);
+		clone.inner = inner;
 		return clone;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.util.ConvertMap#convertKey(java.lang.String)
 	 */
 	@Override
 	protected String convertKey(final String key) {
-		if (CommonUtils.isEmpty(key)){
+		if (CommonUtils.isEmpty(key)) {
 			return null;
 		}
-		String val= key.toLowerCase().replace("_", "");
+		String val = key.toLowerCase().replace("_", "");
 		return val;
 	}
 
 	@Override
 	public LowerUnderScoreISMap<T> newInstance() {
-		LowerUnderScoreISMap<T> clone=new LowerUnderScoreISMap<T>();
-		Map<String, T> inner=cast(
-			com.sqlapp.util.CommonUtils.newInstance(this.inner));
-		clone.inner=inner;
+		LowerUnderScoreISMap<T> clone = new LowerUnderScoreISMap<T>();
+		Map<String, T> inner = cast(com.sqlapp.util.CommonUtils.newInstance(this.inner));
+		clone.inner = inner;
 		return clone;
 	}
 }

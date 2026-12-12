@@ -24,25 +24,27 @@ import com.sqlapp.data.converter.StringConverter;
 
 /**
  * ROWIDを表す型
+ * 
  * @author satoh
  *
  */
-public class RowIdType extends AbstractNoSizeType<RowIdType>{
+public class RowIdType extends AbstractNoSizeType<RowIdType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<String> converter=new StringConverter();
+	protected Converter<String> converter = new StringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public RowIdType(){
+	public RowIdType() {
 		this(DataType.ROWID.getTypeName());
 	}
-	
-	protected RowIdType(String dataTypeName){
+
+	protected RowIdType(String dataTypeName) {
 		this.setDataType(DataType.ROWID);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -51,23 +53,27 @@ public class RowIdType extends AbstractNoSizeType<RowIdType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof RowIdType)){
+		if (!(obj instanceof RowIdType)) {
 			return false;
 		}
 		return true;

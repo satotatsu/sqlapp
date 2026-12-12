@@ -26,9 +26,8 @@ import java.util.function.Supplier;
  * TypeColumnのコレクション
  * 
  */
-public final class TypeColumnCollection extends
-		AbstractSchemaObjectCollection<TypeColumn> implements HasParent<Type>
-, NewElement<TypeColumn, TypeColumnCollection>{
+public final class TypeColumnCollection extends AbstractSchemaObjectCollection<TypeColumn>
+		implements HasParent<Type>, NewElement<TypeColumn, TypeColumnCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -41,15 +40,15 @@ public final class TypeColumnCollection extends
 	}
 
 	@Override
-	protected Supplier<TypeColumnCollection> newInstance(){
-		return ()->new TypeColumnCollection();
+	protected Supplier<TypeColumnCollection> newInstance() {
+		return () -> new TypeColumnCollection();
 	}
-	
+
 	@Override
-	public TypeColumnCollection clone(){
-		return (TypeColumnCollection)super.clone();
+	public TypeColumnCollection clone() {
+		return (TypeColumnCollection) super.clone();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
@@ -74,12 +73,11 @@ public final class TypeColumnCollection extends
 		cons.accept(obj);
 		return this;
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObjectCollection#beforeAdd(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractDbObjectCollection#beforeAdd(com.sqlapp
 	 * .data.schemas.AbstractDbObject)
 	 */
 	@Override
@@ -107,7 +105,7 @@ public final class TypeColumnCollection extends
 	}
 
 	@Override
-	protected String getSimpleName(){
+	protected String getSimpleName() {
 		return "columns";
 	}
 
@@ -118,7 +116,7 @@ public final class TypeColumnCollection extends
 	 */
 	@Override
 	public Type getParent() {
-		return (Type)super.getParent();
+		return (Type) super.getParent();
 	}
 
 	@Override
@@ -142,6 +140,6 @@ public final class TypeColumnCollection extends
 
 	@Override
 	protected Supplier<TypeColumn> getElementSupplier() {
-		return ()->new TypeColumn();
+		return () -> new TypeColumn();
 	}
 }

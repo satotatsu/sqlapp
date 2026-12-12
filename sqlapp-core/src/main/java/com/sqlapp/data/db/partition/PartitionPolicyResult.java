@@ -15,10 +15,10 @@ import java.util.List;
  *                          problems of the plan
  * @param policyFingerprint digest of the policy with its defaults resolved
  * @param stateFingerprint  digest of the observed database state: product,
- *                          version, identifier limit, table, key and partitions;
- *                          {@code null} when the table was not read
- * @param planId            digest of the two fingerprints, the base time and the
- *                          resolved periods; {@code null} without a plan
+ *                          version, identifier limit, table, key and
+ *                          partitions; {@code null} when the table was not read
+ * @param planId            digest of the two fingerprints, the base time and
+ *                          the resolved periods; {@code null} without a plan
  */
 public record PartitionPolicyResult(PartitionPolicy policy, Status status, String schemaName, String tableName,
 		PartitionPlan plan, List<PartitionPlanIssue> issues, String policyFingerprint, String stateFingerprint,

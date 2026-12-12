@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface SequencesProperty<T> extends SequencesGetter{
+public interface SequencesProperty<T> extends SequencesGetter {
 }

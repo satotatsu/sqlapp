@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class SynonymCollection extends
-		AbstractSchemaObjectCollection<Synonym> implements HasParent<Schema>
-, NewElement<Synonym, SynonymCollection>{
+public final class SynonymCollection extends AbstractSchemaObjectCollection<Synonym>
+		implements HasParent<Schema>, NewElement<Synonym, SynonymCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,17 +47,17 @@ public final class SynonymCollection extends
 	protected SynonymCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<SynonymCollection> newInstance(){
-		return ()->new SynonymCollection();
+	protected Supplier<SynonymCollection> newInstance() {
+		return () -> new SynonymCollection();
 	}
 
 	@Override
-	public SynonymCollection clone(){
-		return (SynonymCollection)super.clone();
+	public SynonymCollection clone() {
+		return (SynonymCollection) super.clone();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof SynonymCollection)) {
@@ -87,6 +86,6 @@ public final class SynonymCollection extends
 
 	@Override
 	protected Supplier<Synonym> getElementSupplier() {
-		return ()->new Synonym();
+		return () -> new Synonym();
 	}
 }

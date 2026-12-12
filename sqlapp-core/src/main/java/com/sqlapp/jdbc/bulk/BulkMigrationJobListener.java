@@ -35,16 +35,14 @@ public interface BulkMigrationJobListener {
 	default void onTaskStarted(final String taskId, final int taskIndex, final int taskCount) {
 	}
 
-	default void onTaskCompleted(final String taskId, final ChunkedBulkMigrationResult result,
-			final int taskIndex, final int taskCount) {
+	default void onTaskCompleted(final String taskId, final ChunkedBulkMigrationResult result, final int taskIndex,
+			final int taskCount) {
 	}
 
-	default void onTaskFailed(final String taskId, final SQLException cause,
-			final int taskIndex, final int taskCount) {
+	default void onTaskFailed(final String taskId, final SQLException cause, final int taskIndex, final int taskCount) {
 	}
 
-	default void onTaskPaused(final String taskId,
-			final ChunkedBulkMigrationProgress progress,
-			final int taskIndex, final int taskCount) {
+	default void onTaskPaused(final String taskId, final ChunkedBulkMigrationProgress progress, final int taskIndex,
+			final int taskCount) {
 	}
 }

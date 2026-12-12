@@ -66,8 +66,10 @@ public class JdbcQueryHandler extends JdbcHandler {
 	}
 
 	private void restoreRequest(PagingRequest previous) {
-		if (previous == null) pagingRequest.remove();
-		else pagingRequest.set(previous);
+		if (previous == null)
+			pagingRequest.remove();
+		else
+			pagingRequest.set(previous);
 	}
 
 	public JdbcQueryHandler(final SqlNode node, final ResultSetNextHandler resultSetNextHandler) {
@@ -226,8 +228,10 @@ public class JdbcQueryHandler extends JdbcHandler {
 		try {
 			pagingRequest.set(new PagingRequest(parametersContext, limit, offset));
 			try {
-				if (limit != null) parametersContext.put(rowName, limit);
-				if (offset != null) parametersContext.put(offsetName, offset);
+				if (limit != null)
+					parametersContext.put(rowName, limit);
+				if (offset != null)
+					parametersContext.put(offsetName, offset);
 				// Preserve which context hook existing subclasses override. The
 				// default factory selects the real statement type after evaluation.
 				if (offset != null && getNode().getOffsetParameter() == null) {
@@ -252,12 +256,14 @@ public class JdbcQueryHandler extends JdbcHandler {
 		}
 	}
 
-	private void restoreUnusedPagingValue(ParametersContext context, String name, Integer supplied,
-			boolean wasPresent, Object previous, boolean nativePaging) {
+	private void restoreUnusedPagingValue(ParametersContext context, String name, Integer supplied, boolean wasPresent,
+			Object previous, boolean nativePaging) {
 		// Retain explicit writes made by a subclass; remove only our temporary seed.
 		if (supplied != null && !nativePaging && Objects.equals(context.get(name), supplied)) {
-			if (wasPresent) context.put(name, previous);
-			else context.remove(name);
+			if (wasPresent)
+				context.put(name, previous);
+			else
+				context.remove(name);
 		}
 	}
 

@@ -351,7 +351,8 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
   名前の変わった列は DROP + ADD（DDL002 など）として診断する。SQL 生成で `INFER` を
   使う場合は診断にも同じ値を設定し、推定された rename は `RENAME_COLUMN` として
   意図の確認を note に残す。明示的な rename の宣言（EXPLICIT）は
-  [列の rename の明示宣言](column-rename-declaration-design.md) で検討中。
+  [列の rename の明示宣言](column-rename-declaration-design.md) で実装した。
+  宣言による rename は `renameSource: DECLARED` とし、DDL002 は出さない。
 - 削除されたスキーマの表はそれぞれ DDL001 で診断する。
 - DATABASE evidence の assessment finding も `STATIC_SCHEMA` とし、元の値は provenance に残す
   （カタログ情報であり実データ測定ではないため）。

@@ -22,7 +22,7 @@ package com.sqlapp.data.db.sql;
 import com.sqlapp.data.schemas.AbstractNamedObject;
 import com.sqlapp.util.AbstractSqlBuilder;
 
-public class DropNamedObjectFactory extends
-		AbstractDropNamedObjectFactory<AbstractNamedObject<?>, AbstractSqlBuilder<?>> {
+public class DropNamedObjectFactory
+		extends AbstractDropNamedObjectFactory<AbstractNamedObject<?>, AbstractSqlBuilder<?>> {
 
 }

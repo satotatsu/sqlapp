@@ -17,8 +17,7 @@ public final class PartitionPlanReport {
 	/** Version of the JSON format. */
 	public static final int FORMAT_VERSION = 1;
 
-	private static final JsonMapper MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
-			.build();
+	private static final JsonMapper MAPPER = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
 	private PartitionPlanReport() {
 	}
@@ -140,8 +139,8 @@ public final class PartitionPlanReport {
 		}
 		map.put("operations", operations);
 		Map<String, Object> retention = new LinkedHashMap<>();
-		retention.put("boundary", plan == null || plan.retentionBoundary() == null ? null
-				: plan.retentionBoundary().toString());
+		retention.put("boundary",
+				plan == null || plan.retentionBoundary() == null ? null : plan.retentionBoundary().toString());
 		retention.put("expired", plan == null ? List.of() : plan.expired().stream().map(e -> {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("partition", PartitionMaintenance.qualified(e.schemaName(), e.name()));
@@ -201,11 +200,10 @@ public final class PartitionPlanReport {
 		}
 		builder.append('\n');
 		Map<PartitionPolicyResult.Status, Integer> summary = result.summary();
-		builder.append("No change: ").append(summary.get(PartitionPolicyResult.Status.NO_CHANGE))
-				.append(", changes: ").append(summary.get(PartitionPolicyResult.Status.CHANGES))
-				.append(", unsupported: ").append(summary.get(PartitionPolicyResult.Status.UNSUPPORTED))
-				.append(", validation failed: ").append(summary.get(PartitionPolicyResult.Status.VALIDATION_FAILED))
-				.append('\n');
+		builder.append("No change: ").append(summary.get(PartitionPolicyResult.Status.NO_CHANGE)).append(", changes: ")
+				.append(summary.get(PartitionPolicyResult.Status.CHANGES)).append(", unsupported: ")
+				.append(summary.get(PartitionPolicyResult.Status.UNSUPPORTED)).append(", validation failed: ")
+				.append(summary.get(PartitionPolicyResult.Status.VALIDATION_FAILED)).append('\n');
 		for (PartitionPolicyResult policyResult : result.results()) {
 			PartitionPlan plan = policyResult.plan();
 			builder.append('\n').append('[').append(policyResult.status()).append("] ")
@@ -236,11 +234,12 @@ public final class PartitionPlanReport {
 					builder.append("  retention boundary ").append(plan.retentionBoundary()).append('\n');
 				}
 				for (PlannedPartition expired : plan.expired()) {
-					builder.append("  expired ").append(expired.name()).append(' ')
-							.append(expired.bound().expression()).append('\n');
+					builder.append("  expired ").append(expired.name()).append(' ').append(expired.bound().expression())
+							.append('\n');
 				}
 				for (PlannedPartition finalize : plan.finalizes()) {
-					builder.append("  finalize ").append(finalize.name()).append(" (checked against the run records when applied)\n");
+					builder.append("  finalize ").append(finalize.name())
+							.append(" (checked against the run records when applied)\n");
 				}
 				for (PlannedPartition detach : plan.detaches()) {
 					builder.append("  detach ").append(detach.name());

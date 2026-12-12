@@ -12,8 +12,10 @@ import java.util.Objects;
  * @param version          version of the rule's implementation
  * @param defaultSeverity  severity before policy overrides
  * @param title            short description
- * @param requiresLiveData whether failure depends on data that static analysis cannot see
- * @param liveDataChecks   kinds of live data checks that could confirm or refute a finding
+ * @param requiresLiveData whether failure depends on data that static analysis
+ *                         cannot see
+ * @param liveDataChecks   kinds of live data checks that could confirm or
+ *                         refute a finding
  */
 public record DiagnosticRule(String id, int version, DiagnosticSeverity defaultSeverity, String title,
 		boolean requiresLiveData, List<String> liveDataChecks) {

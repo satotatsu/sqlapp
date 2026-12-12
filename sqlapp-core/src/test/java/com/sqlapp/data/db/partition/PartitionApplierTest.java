@@ -131,8 +131,9 @@ class PartitionApplierTest {
 
 					@Override
 					public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
-						return List.of(new SqlOperation("CREATE " + parent.getName() + " " + partition.getName() + " "
-								+ bound.lower().get(0).value() + " " + bound.upper().get(0).value(),
+						return List.of(new SqlOperation(
+								"CREATE " + parent.getName() + " " + partition.getName() + " "
+										+ bound.lower().get(0).value() + " " + bound.upper().get(0).value(),
 								SqlType.ADD_PARTITION));
 					}
 
@@ -158,12 +159,10 @@ class PartitionApplierTest {
 						for (Table table : tables) {
 							if (table.getPartitionParent() != null
 									&& table.getPartitionParent().getTableName().equals(parent.getName())) {
-								result.add(new ExistingPartition("public", table.getName(),
-										PartitionBound.range(
-												List.of(PartitionBoundValue.of(table.getPartitionParent().getLowValue())),
-												List.of(PartitionBoundValue.of(table.getPartitionParent().getHighValue())),
-												table.getPartitionParent().getLowValue()),
-										ExistingPartition.Kind.TABLE,
+								result.add(new ExistingPartition("public", table.getName(), PartitionBound.range(
+										List.of(PartitionBoundValue.of(table.getPartitionParent().getLowValue())),
+										List.of(PartitionBoundValue.of(table.getPartitionParent().getHighValue())),
+										table.getPartitionParent().getLowValue()), ExistingPartition.Kind.TABLE,
 										world.pendingDetaches.contains("public." + table.getName())));
 							}
 						}
@@ -398,7 +397,10 @@ class PartitionApplierTest {
 		world.pending.clear();
 	}
 
-	/** Bounds of date-times with offsets are read back in UTC, as with a UTC session. */
+	/**
+	 * Bounds of date-times with offsets are read back in UTC, as with a UTC
+	 * session.
+	 */
 	private static String stored(World world, String value) {
 		if (!world.storeUtc) {
 			return value;
@@ -624,7 +626,8 @@ class PartitionApplierTest {
 		World world = world();
 		world.failExecuteContaining = "events_p202701";
 		world.failExecuteState = "57014";
-		assertEquals(FailureKind.STATEMENT_TIMEOUT, apply(world, options(), "events").results().getFirst().failureKind());
+		assertEquals(FailureKind.STATEMENT_TIMEOUT,
+				apply(world, options(), "events").results().getFirst().failureKind());
 		World other = world();
 		other.failExecuteContaining = "events_p202701";
 		other.failExecuteState = "42P17";
@@ -713,9 +716,10 @@ class PartitionApplierTest {
 			throw new IllegalStateException(e);
 		}
 		world.loads = 0;
-		PartitionPolicyResult planned = PartitionMaintenance.plan(catalog, List.of(policy),
-				new PartitionPlanOptions(dialect(world), new PartitionEnvironment("Fake", "1.0", world.identifierLimit),
-						NOW))
+		PartitionPolicyResult planned = PartitionMaintenance
+				.plan(catalog, List.of(policy),
+						new PartitionPlanOptions(dialect(world),
+								new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW))
 				.results().getFirst();
 		return new PartitionApprovedPlan(world.identity,
 				List.of(new ApprovedParent("events", planned.policyFingerprint(), planned.stateFingerprint(),
@@ -817,7 +821,8 @@ class PartitionApplierTest {
 	@Test
 	void classifiesAnErrorWrappedByTheMetadataReader() throws SQLException {
 		World world = world();
-		world.failFirstLoad = new RuntimeException(new SQLException("canceling statement due to lock timeout", "55P03"));
+		world.failFirstLoad = new RuntimeException(
+				new SQLException("canceling statement due to lock timeout", "55P03"));
 		PartitionParentApplyResult first = apply(world, options(), "events").results().getFirst();
 		assertEquals(FailureKind.LOCK_TIMEOUT, first.failureKind());
 		assertEquals("55P03", first.sqlState());
@@ -870,7 +875,8 @@ class PartitionApplierTest {
 		World world = world().parent("logs", 200);
 		world.failCommit = true;
 		PartitionApplyResult result = apply(world, options(), "events", "logs");
-		// the open transaction is ended by abort, never committed by a later setAutoCommit
+		// the open transaction is ended by abort, never committed by a later
+		// setAutoCommit
 		assertFalse(world.events.contains("implicit commit"));
 		assertTrue(world.events.indexOf("abort") < world.events.indexOf("lock events PT30S"), world.events.toString());
 		assertEquals(Status.VERIFIED_NOT_APPLIED, result.results().get(0).status());
@@ -888,7 +894,8 @@ class PartitionApplierTest {
 		world.failExecuteState = "42P17";
 		world.failRollback = true;
 		PartitionApplyResult result = apply(world, options(), "events", "logs");
-		// the rollback that ends the first read fails: nothing is applied on the discarded connection
+		// the rollback that ends the first read fails: nothing is applied on the
+		// discarded connection
 		assertEquals(Status.NOT_APPLIED, result.results().get(0).status());
 		assertTrue(result.results().get(0).message().contains("discarded"), result.results().get(0).message());
 		assertEquals(Status.NOT_APPLIED, result.results().get(1).status());
@@ -933,8 +940,8 @@ class PartitionApplierTest {
 				() -> new PartitionApplyOptions(null, Duration.ofNanos(1), null, null, null));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionApplyOptions(null, null, Duration.ofNanos(999_999), null, null));
-		assertEquals(Duration.ofMillis(1), new PartitionApplyOptions(null, Duration.ofMillis(1), null, null, null)
-				.lockTimeout());
+		assertEquals(Duration.ofMillis(1),
+				new PartitionApplyOptions(null, Duration.ofMillis(1), null, null, null).lockTimeout());
 		assertEquals(Duration.ofSeconds(3), PartitionApplyOptions.defaults().lockTimeout());
 		assertEquals(Duration.ofSeconds(30), PartitionApplyOptions.defaults().statementTimeout());
 	}
@@ -983,7 +990,8 @@ class PartitionApplierTest {
 		assertFalse(world.names("events").contains("events_p202608"));
 		assertTrue(world.names("events").contains("events_p202609"));
 		assertEquals("events", world.detached.get("events_p202608"));
-		// the creation commits first; the expiry starts its own transaction, locks again and records its targets
+		// the creation commits first; the expiry starts its own transaction, locks
+		// again and records its targets
 		List<String> events = world.events;
 		int finishedCreate = events.indexOf("tryLock events");
 		int clock = events.indexOf("clock");
@@ -1080,8 +1088,8 @@ class PartitionApplierTest {
 	@Test
 	void doesNotDetachATableThatIsNoLongerAPartition() throws SQLException {
 		World world = expiredWorld();
-		world.stateOverride.put("events_p202608",
-				new PartitionApplySupport.PartitionState(1000L, PartitionApplySupport.PartitionState.Kind.DETACH_PENDING));
+		world.stateOverride.put("events_p202608", new PartitionApplySupport.PartitionState(1000L,
+				PartitionApplySupport.PartitionState.Kind.DETACH_PENDING));
 		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(expiring("events")));
 		PartitionExpiryResult expiry = result.results().getFirst().expiry();
 		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, expiry.status());
@@ -1148,8 +1156,9 @@ class PartitionApplierTest {
 	void theDetachMustMatchTheApprovedPlan() throws SQLException {
 		World world = expiredWorld();
 		PartitionApprovedPlan approved = approve(world, expiring("events"), true);
-		assertEquals(List.of(PartitionApprovedPlan.Operation.CREATE_PARTITION,
-				PartitionApprovedPlan.Operation.DETACH_PARTITION),
+		assertEquals(
+				List.of(PartitionApprovedPlan.Operation.CREATE_PARTITION,
+						PartitionApprovedPlan.Operation.DETACH_PARTITION),
 				approved.parent("events").operations().stream().map(o -> o.operation()).toList());
 		PartitionApplyOptions options = new PartitionApplyOptions(null, null, null, null, approved,
 				Set.of(PartitionExpiry.Action.DETACH), null);
@@ -1179,7 +1188,8 @@ class PartitionApplierTest {
 				List.of(policy), new PartitionPlanOptions(dialect(world),
 						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
 		String json = PartitionPlanReport.toJson(planned);
-		assertTrue(json.contains("\"operation\":\"DETACH_PARTITION\"") || json.contains("\"operation\" : \"DETACH_PARTITION\""), json);
+		assertTrue(json.contains("\"operation\":\"DETACH_PARTITION\"")
+				|| json.contains("\"operation\" : \"DETACH_PARTITION\""), json);
 		assertTrue(json.contains("DETACH events events_p202608"), json);
 		assertTrue(json.contains("deferredByLimit"), json);
 		assertTrue(json.contains("\"maxPerRun\""), json);
@@ -1278,8 +1288,7 @@ class PartitionApplierTest {
 		World world = expiredWorld();
 		world.sessionLockedByOther = true;
 		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(concurrently("events")));
-		assertEquals(PartitionExpiryResult.Status.DEFERRED_CONCURRENT,
-				result.results().getFirst().expiry().status());
+		assertEquals(PartitionExpiryResult.Status.DEFERRED_CONCURRENT, result.results().getFirst().expiry().status());
 		assertFalse(world.events.contains("unlockSession events"));
 		assertFalse(world.executed.stream().anyMatch(sql -> sql.startsWith("DETACH")));
 	}
@@ -1311,7 +1320,10 @@ class PartitionApplierTest {
 				Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE), null);
 	}
 
-	/** A world whose oldest partition has a pending detach that an earlier run recorded. */
+	/**
+	 * A world whose oldest partition has a pending detach that an earlier run
+	 * recorded.
+	 */
 	private static World pendingWorld(boolean recorded) throws SQLException {
 		World world = expiredWorld();
 		world.pendingDetaches.add("public.events_p202608");

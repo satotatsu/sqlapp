@@ -66,8 +66,7 @@ public final class TableInsertOrderSorter {
 					&& tables.stream().anyMatch(item -> isSamePartitionParent(func.apply(item), partitionParent))) {
 				return true;
 			}
-			return table.getConstraints().getForeignKeyConstraints().stream()
-					.map(ForeignKeyConstraint::getRelatedTable)
+			return table.getConstraints().getForeignKeyConstraints().stream().map(ForeignKeyConstraint::getRelatedTable)
 					.filter(parent -> parent != null && !SchemaUtils.isSameTable(parent, table))
 					.anyMatch(parent -> tables.stream()
 							.anyMatch(item -> SchemaUtils.isSameTable(func.apply(item), parent)));
@@ -76,8 +75,8 @@ public final class TableInsertOrderSorter {
 
 	/**
 	 * @param table table
-	 * @return the parent of a partition, which may only carry the schema and
-	 *         table names, or {@code null}
+	 * @return the parent of a partition, which may only carry the schema and table
+	 *         names, or {@code null}
 	 */
 	private static Table partitionParent(Table table) {
 		PartitionParent partitionParent = table.getPartitionParent();
@@ -93,8 +92,7 @@ public final class TableInsertOrderSorter {
 
 	/**
 	 * Matches a partition parent, which the reader keeps with schema and table
-	 * names only, against a table. The catalog is compared only when both have
-	 * one.
+	 * names only, against a table. The catalog is compared only when both have one.
 	 */
 	private static boolean isSamePartitionParent(Table table, Table parent) {
 		if (table.getCatalogName() != null && parent.getCatalogName() != null
@@ -133,9 +131,8 @@ public final class TableInsertOrderSorter {
 		//
 		for (T child : tables) {
 			Table table = func.apply(child);
-			List<ForeignKeyConstraint> fks = table.getConstraints()
-					.getForeignKeyConstraints(fk -> fk.getRelatedTable() != null
-							&& !SchemaUtils.isSameTable(fk.getRelatedTable(), table));
+			List<ForeignKeyConstraint> fks = table.getConstraints().getForeignKeyConstraints(
+					fk -> fk.getRelatedTable() != null && !SchemaUtils.isSameTable(fk.getRelatedTable(), table));
 			for (ForeignKeyConstraint fk : fks) {
 				Table parent = fk.getRelatedTable();
 				for (T parentNode : tables) {

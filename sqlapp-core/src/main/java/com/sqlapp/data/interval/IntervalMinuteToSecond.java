@@ -116,8 +116,8 @@ public class IntervalMinuteToSecond extends IntervalHourToSecond {
 			return null;
 		}
 		final Interval value = interval.toInterval();
-		IntervalMinuteToSecond result = new IntervalMinuteToSecond(value.getMinutesFull(),
-				value.getSeconds(), (long) value.getNanos());
+		IntervalMinuteToSecond result = new IntervalMinuteToSecond(value.getMinutesFull(), value.getSeconds(),
+				(long) value.getNanos());
 		if (!value.isPositive()) {
 			result.scale(-1);
 		}

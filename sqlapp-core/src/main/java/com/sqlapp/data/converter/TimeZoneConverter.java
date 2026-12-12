@@ -57,8 +57,8 @@ public class TimeZoneConverter extends AbstractConverter<TimeZone> {
 
 	/**
 	 * TimeZone.getTimeZone returns GMT for an unknown ID, which would silently
-	 * change the data. IDs and offsets that ZoneId understands ("+09:00",
-	 * "UTC+9") are accepted; anything else is an error.
+	 * change the data. IDs and offsets that ZoneId understands ("+09:00", "UTC+9")
+	 * are accepted; anything else is an error.
 	 */
 	private static TimeZone toTimeZone(final String id) {
 		final TimeZone timeZone = TimeZone.getTimeZone(id);

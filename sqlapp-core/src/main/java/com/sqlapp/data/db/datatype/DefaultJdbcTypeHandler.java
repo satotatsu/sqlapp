@@ -143,8 +143,8 @@ public class DefaultJdbcTypeHandler implements Serializable, JdbcTypeHandler {
 
 	/**
 	 * Converter applied to a value before it is bound to a statement. Other
-	 * transports, such as a native bulk appender, use it to convert values the
-	 * same way as a bound parameter.
+	 * transports, such as a native bulk appender, use it to convert values the same
+	 * way as a bound parameter.
 	 *
 	 * @return the statement converter
 	 */

@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalYear;
 
 /**
  * IntervalYear配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalYearArrayConverter extends AbstractArrayConverter<IntervalYear[],IntervalYear>{
+public class IntervalYearArrayConverter extends AbstractArrayConverter<IntervalYear[], IntervalYear> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalYearArrayConverter extends AbstractArrayConverter<IntervalY
 
 	@Override
 	protected void setArray(IntervalYear[] array, int i, IntervalYear value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

@@ -31,29 +31,24 @@ abstract class AbstractNamedObjectCollectionXmlReaderHandler<T extends AbstractN
 	protected AbstractNamedObjectCollectionXmlReaderHandler(Supplier<T> supplier) {
 		super(supplier);
 	}
-	
+
 	protected void setChild(AbstractNamedObjectXmlReaderHandler<?> handler) {
 		register(handler.getLocalName(), new AbstractSetValue<T, Object>() {
 			@Override
 			@SuppressWarnings({ "unchecked", "rawtypes" })
-			public void setValue(T target, String name, Object setValue)
-					throws XMLStreamException {
-				((AbstractNamedObjectCollection) target)
-						.add((AbstractNamedObject) setValue);
+			public void setValue(T target, String name, Object setValue) throws XMLStreamException {
+				((AbstractNamedObjectCollection) target).add((AbstractNamedObject) setValue);
 			}
 		});
 		registerChild(handler);
 	}
 
-	protected void setChild(String localName,
-			AbstractNamedObjectXmlReaderHandler<?> handler) {
+	protected void setChild(String localName, AbstractNamedObjectXmlReaderHandler<?> handler) {
 		register(localName, new AbstractSetValue<T, Object>() {
 			@Override
 			@SuppressWarnings({ "unchecked", "rawtypes" })
-			public void setValue(T target, String name, Object setValue)
-					throws XMLStreamException {
-				((AbstractNamedObjectCollection) target)
-						.add((AbstractNamedObject) setValue);
+			public void setValue(T target, String name, Object setValue) throws XMLStreamException {
+				((AbstractNamedObjectCollection) target).add((AbstractNamedObject) setValue);
 			}
 		});
 		registerChild(localName, handler);

@@ -23,16 +23,16 @@ import com.sqlapp.data.schemas.PartitionParent;
 import com.sqlapp.data.schemas.Table;
 
 public interface PartitionParentProperty<T> {
-	
+
 	PartitionParent getPartitionParent();
 
 	T setPartitionParent(PartitionParent partitionParent);
-	
+
 	default T setPartitionParent(Table parentTable, String lowValue, String highValue) {
-		PartitionParent partitionParent=new PartitionParent();
+		PartitionParent partitionParent = new PartitionParent();
 		partitionParent.setTable(parentTable);
 		partitionParent.setHighValue(highValue);
 		partitionParent.setLowValue(lowValue);
-		return (T)setPartitionParent(partitionParent);
+		return (T) setPartitionParent(partitionParent);
 	}
 }

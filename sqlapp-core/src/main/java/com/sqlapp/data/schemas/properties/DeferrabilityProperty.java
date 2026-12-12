@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Deferrability;
 
 public interface DeferrabilityProperty<T> {
-	
+
 	Deferrability getDeferrability();
 
 	T setDeferrability(Deferrability deferrability);
 
-	default T setDeferrability(String deferrability){
+	default T setDeferrability(String deferrability) {
 		return setDeferrability(Deferrability.parse(deferrability));
 	}
 }

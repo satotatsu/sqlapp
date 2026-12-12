@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.OnNullCall;
 
 public interface OnNullCallProperty<T> {
-	
+
 	OnNullCall getOnNullCall();
 
 	T setOnNullCall(OnNullCall value);
 
-	default T setOnNullCall(String value){
+	default T setOnNullCall(String value) {
 		return setOnNullCall(OnNullCall.parse(value));
 	}
 }

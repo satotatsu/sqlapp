@@ -39,12 +39,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class User extends Principal<User> implements
-		HasParent<UserCollection>, PasswordProperty<User>, AdminProperty<User>
-	, LockedAtProperty<User>
-	, ExpiredAtProperty<User>
-	, DefaultSchemaProperty<User>
-	, LoginUserNameProperty<User>{
+public final class User extends Principal<User>
+		implements HasParent<UserCollection>, PasswordProperty<User>, AdminProperty<User>, LockedAtProperty<User>,
+		ExpiredAtProperty<User>, DefaultSchemaProperty<User>, LoginUserNameProperty<User> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 	/** パスワード */
@@ -76,10 +73,10 @@ public final class User extends Principal<User> implements
 	public User(String userName) {
 		super(userName);
 	}
-	
+
 	@Override
-	protected Supplier<User> newInstance(){
-		return ()->new User();
+	protected Supplier<User> newInstance() {
+		return () -> new User();
 	}
 
 	/*
@@ -118,8 +115,7 @@ public final class User extends Principal<User> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel(), this.getDefaultSchemaName());
 		stax.writeAttribute(SchemaProperties.LOGIN_USER_NAME.getLabel(), this.getLoginUserName());
 		stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());
@@ -167,7 +163,6 @@ public final class User extends Principal<User> implements
 		return instance();
 	}
 
-
 	@Override
 	public Timestamp getExpiredAt() {
 		return this.expiredAt;
@@ -175,7 +170,7 @@ public final class User extends Principal<User> implements
 
 	@Override
 	public User setExpiredAt(Timestamp value) {
-		this.expiredAt=value;
+		this.expiredAt = value;
 		return instance();
 	}
 
@@ -199,6 +194,5 @@ public final class User extends Principal<User> implements
 	public UserCollection getParent() {
 		return (UserCollection) super.getParent();
 	}
-
 
 }

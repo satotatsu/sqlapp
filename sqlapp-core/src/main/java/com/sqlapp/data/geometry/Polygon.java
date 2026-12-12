@@ -19,55 +19,58 @@
 
 package com.sqlapp.data.geometry;
 
-
 /**
  * 多角形抽象クラス
  *
  */
-public class Polygon extends AbstractMultiPoint<Point>{
-    /** serialVersionUID */
+public class Polygon extends AbstractMultiPoint<Point> {
+	/** serialVersionUID */
 	private static final long serialVersionUID = 3280634501061893212L;
-    
-    /**
-     * @param points 座標
-     */
-    public Polygon(Point... points){
-    	this.setPoints(points);
-    }
 
-    /**
-     * @param args 座標
-     */
-    public Polygon(double... args){
-    	super(args);
-    }
+	/**
+	 * @param points 座標
+	 */
+	public Polygon(Point... points) {
+		this.setPoints(points);
+	}
 
-    /**
-     */
-    public Polygon(){
-    }
-    
-	/* (non-Javadoc)
+	/**
+	 * @param args 座標
+	 */
+	public Polygon(double... args) {
+		super(args);
+	}
+
+	/**
+	 */
+	public Polygon() {
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof Polygon)){
+		if (!(obj instanceof Polygon)) {
 			return false;
 		}
 		return true;
 	}
 
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public Polygon clone(){
-		return (Polygon)super.clone();
-    }
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public Polygon clone() {
+		return (Polygon) super.clone();
+	}
 
 	@Override
 	protected Point[] newArray(int size) {
@@ -79,8 +82,9 @@ public class Polygon extends AbstractMultiPoint<Point>{
 		return new Point(a[0], a[1]);
 	}
 
-    
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#getDimension()
 	 */
 	@Override
@@ -88,8 +92,9 @@ public class Polygon extends AbstractMultiPoint<Point>{
 		return 2;
 	}
 
-
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#parse(java.lang.String)
 	 */
 	@Override
@@ -97,12 +102,12 @@ public class Polygon extends AbstractMultiPoint<Point>{
 		this.setPointText(text, false);
 		return this;
 	}
-	
+
 	/**
 	 * Path型に変換します
 	 */
-	public Path toPath(){
-		Path ret=new Path();
+	public Path toPath() {
+		Path ret = new Path();
 		ret.setPoints(this.getPoints());
 		return ret;
 	}

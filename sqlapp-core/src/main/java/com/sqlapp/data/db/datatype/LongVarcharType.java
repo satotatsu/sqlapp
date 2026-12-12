@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * LONGVARCHARを表す型
+ * 
  * @author satoh
  *
  */
-public class LongVarcharType extends AbstractLengthType<LongVarcharType>{
+public class LongVarcharType extends AbstractLengthType<LongVarcharType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public LongVarcharType(){
+	public LongVarcharType() {
 		this(DataType.LONGVARCHAR.getTypeName());
 	}
 
-	protected LongVarcharType(String dataTypeName){
+	protected LongVarcharType(String dataTypeName) {
 		this.setDataType(DataType.LONGVARCHAR);
 		initialize(dataTypeName);
 		setCaseSensitive(true);
@@ -44,23 +46,27 @@ public class LongVarcharType extends AbstractLengthType<LongVarcharType>{
 		setDefaultValueLiteral(withLiteral(""));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof LongVarcharType)){
+		if (!(obj instanceof LongVarcharType)) {
 			return false;
 		}
 		return true;

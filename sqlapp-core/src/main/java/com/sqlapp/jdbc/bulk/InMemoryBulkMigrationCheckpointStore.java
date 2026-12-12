@@ -18,8 +18,7 @@ public class InMemoryBulkMigrationCheckpointStore implements BulkMigrationCheckp
 
 	@Override
 	public void save(final BulkMigrationCheckpoint checkpoint) throws SQLException {
-		final BulkMigrationCheckpoint validated = java.util.Objects
-				.requireNonNull(checkpoint, "checkpoint").validate();
+		final BulkMigrationCheckpoint validated = java.util.Objects.requireNonNull(checkpoint, "checkpoint").validate();
 		checkpoints.put(validated.getMigrationId(), validated);
 	}
 

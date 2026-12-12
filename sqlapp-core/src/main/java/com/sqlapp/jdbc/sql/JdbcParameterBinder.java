@@ -23,23 +23,26 @@ public final class JdbcParameterBinder {
 	private JdbcParameterBinder() {
 	}
 
-	/** Binds with Schema metadata when available, without duplicating dialect conversion. */
-	public static void bindColumn(final PreparedStatement statement, final Dialect dialect,
-			final Column column, final int index, final Object value) throws SQLException {
+	/**
+	 * Binds with Schema metadata when available, without duplicating dialect
+	 * conversion.
+	 */
+	public static void bindColumn(final PreparedStatement statement, final Dialect dialect, final Column column,
+			final int index, final Object value) throws SQLException {
 		if (column != null && dialect != null && column.getDataType() != null) {
-			dialect.getDbDataTypes().getDbType(column.getDataType()).getJdbcTypeHandler()
-					.setObject(statement, index, value, column);
+			dialect.getDbDataTypes().getDbType(column.getDataType()).getJdbcTypeHandler().setObject(statement, index,
+					value, column);
 		} else {
 			bind(statement, dialect, column == null ? null : column.getDataType(), index, value);
 		}
 	}
 
 	/**
-	 * Binds one value using the dialect's type handler when a type is known.
-	 * The index is one-based. Transactions and supplied streams belong to the caller.
+	 * Binds one value using the dialect's type handler when a type is known. The
+	 * index is one-based. Transactions and supplied streams belong to the caller.
 	 */
-	public static void bind(final PreparedStatement statement, final Dialect dialect,
-			final DataType type, final int index, final Object value) throws SQLException {
+	public static void bind(final PreparedStatement statement, final Dialect dialect, final DataType type,
+			final int index, final Object value) throws SQLException {
 		if (dialect != null && type != null) {
 			final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
 			dbDataType.getJdbcTypeHandler().setObject(statement, index, value);

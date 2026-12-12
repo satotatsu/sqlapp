@@ -27,6 +27,6 @@ public interface IdentityLastValueProperty<T> {
 	Long getIdentityLastValue();
 
 	T setIdentityLastValue(long value);
-	
+
 	T setIdentityLastValue(Number value);
 }

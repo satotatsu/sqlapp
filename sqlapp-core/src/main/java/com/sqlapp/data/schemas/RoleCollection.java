@@ -28,8 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public final class RoleCollection extends AbstractNamedObjectCollection<Role>
-		implements HasParent<Catalog>
-, NewElement<Role, RoleCollection>{
+		implements HasParent<Catalog>, NewElement<Role, RoleCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
@@ -46,10 +45,10 @@ public final class RoleCollection extends AbstractNamedObjectCollection<Role>
 	protected RoleCollection(Catalog catalog) {
 		super(catalog);
 	}
-	
+
 	@Override
-	protected Supplier<RoleCollection> newInstance(){
-		return ()->new RoleCollection();
+	protected Supplier<RoleCollection> newInstance() {
+		return () -> new RoleCollection();
 	}
 
 	/*
@@ -75,7 +74,7 @@ public final class RoleCollection extends AbstractNamedObjectCollection<Role>
 	 */
 	@Override
 	public RoleCollection clone() {
-		return (RoleCollection)super.clone();
+		return (RoleCollection) super.clone();
 	}
 
 	/*
@@ -95,6 +94,6 @@ public final class RoleCollection extends AbstractNamedObjectCollection<Role>
 
 	@Override
 	protected Supplier<Role> getElementSupplier() {
-		return ()->new Role();
+		return () -> new Role();
 	}
 }

@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface PasswordEncryptedProperty<T>{
+public interface PasswordEncryptedProperty<T> {
 	boolean isPasswordEncrypted();
 
 	T setPasswordEncrypted(boolean passwordEncrypted);

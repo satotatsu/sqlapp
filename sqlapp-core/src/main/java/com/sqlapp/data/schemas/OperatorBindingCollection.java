@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * OperatorBindingのコレクション
  * 
  */
-public class OperatorBindingCollection extends
-		AbstractDbObjectCollection<OperatorBinding> implements UnOrdered,
-		HasParent<Operator>
-, NewElement<OperatorBinding, OperatorBindingCollection>{
+public class OperatorBindingCollection extends AbstractDbObjectCollection<OperatorBinding>
+		implements UnOrdered, HasParent<Operator>, NewElement<OperatorBinding, OperatorBindingCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,13 +46,13 @@ public class OperatorBindingCollection extends
 	}
 
 	@Override
-	protected Supplier<OperatorBindingCollection> newInstance(){
-		return ()->new OperatorBindingCollection();
+	protected Supplier<OperatorBindingCollection> newInstance() {
+		return () -> new OperatorBindingCollection();
 	}
-	
+
 	@Override
-	public OperatorBindingCollection clone(){
-		return (OperatorBindingCollection)super.clone();
+	public OperatorBindingCollection clone() {
+		return (OperatorBindingCollection) super.clone();
 	}
 
 	@Override
@@ -73,7 +71,7 @@ public class OperatorBindingCollection extends
 	 */
 	@Override
 	public Operator getParent() {
-		return (Operator)super.getParent();
+		return (Operator) super.getParent();
 	}
 
 	@Override
@@ -104,7 +102,7 @@ public class OperatorBindingCollection extends
 
 	@Override
 	protected Supplier<OperatorBinding> getElementSupplier() {
-		return ()->new OperatorBinding();
+		return () -> new OperatorBinding();
 	}
 
 }

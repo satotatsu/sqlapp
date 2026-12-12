@@ -141,7 +141,8 @@ public class RowComparisonOperatorBindVariableNode extends CommentNode {
 		List<Row> rows = CommonUtils.list();
 		rows.add(row);
 		final SqlSignature sqlSignature = parentTableRelation != null
-				? parentTableRelation.getOrCreateSqlSignature(rows) : new SqlSignature(table, rows);
+				? parentTableRelation.getOrCreateSqlSignature(rows)
+				: new SqlSignature(table, rows);
 		final ColumnsHolder columnsHolder;
 		if (!CommonUtils.isEmpty(getColumns())) {
 			final Set<Column> columns = CommonUtils.linkedSet();

@@ -23,10 +23,11 @@ import java.util.Calendar;
 
 /**
  * Calendar配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class CalendarArrayConverter extends AbstractArrayConverter<Calendar[],Calendar>{
+public class CalendarArrayConverter extends AbstractArrayConverter<Calendar[], Calendar> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class CalendarArrayConverter extends AbstractArrayConverter<Calendar[],Ca
 
 	@Override
 	protected void setArray(Calendar[] array, int i, Calendar value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

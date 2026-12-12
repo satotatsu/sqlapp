@@ -47,7 +47,10 @@ public final class DefaultValueMigration {
 		REMOVED,
 		/** Rewritten by a job-level expression or function mapping. */
 		MAPPED,
-		/** The default is the column's identity generator, which the target column keeps as an identity. */
+		/**
+		 * The default is the column's identity generator, which the target column keeps
+		 * as an identity.
+		 */
 		GENERATOR,
 		/** Not converted; the target default is omitted until corrected. */
 		REQUIRES_ACTION
@@ -71,11 +74,17 @@ public final class DefaultValueMigration {
 		COLUMN_TIME_ZONE_REMOVED(Severity.WARNING),
 		/** The target column adds a time zone the source value did not have. */
 		COLUMN_TIME_ZONE_ADDED(Severity.WARNING),
-		/** A generated UUID uses another generation method (random, time-based, time-ordered). */
+		/**
+		 * A generated UUID uses another generation method (random, time-based,
+		 * time-ordered).
+		 */
 		UUID_VERSION(Severity.WARNING),
 		/** Text of a generated UUID has other letter case. */
 		UUID_TEXT_CASE(Severity.INFO),
-		/** Text of a generated UUID changes between 36 characters with hyphens and 32 hexadecimal digits. */
+		/**
+		 * Text of a generated UUID changes between 36 characters with hyphens and 32
+		 * hexadecimal digits.
+		 */
 		UUID_TEXT_FORMAT(Severity.WARNING),
 		/**
 		 * A function or operator inside an expression behaves differently in some
@@ -94,7 +103,10 @@ public final class DefaultValueMigration {
 			return severity;
 		}
 
-		/** Whether the difference comes from translating the expression rather than from the column type. */
+		/**
+		 * Whether the difference comes from translating the expression rather than from
+		 * the column type.
+		 */
 		public boolean isTranslation() {
 			return this == TIME_BASIS || this == EVALUATION_POINT || this == PRECISION || this == UNKNOWN_SEMANTICS
 					|| this == UUID_VERSION || this == UUID_TEXT_CASE || this == UUID_TEXT_FORMAT
@@ -104,25 +116,31 @@ public final class DefaultValueMigration {
 
 	/** How far the result has been checked. */
 	public enum Verification {
-		/** Not checked; for example retained expressions whose dependencies are unknown. */
+		/**
+		 * Not checked; for example retained expressions whose dependencies are unknown.
+		 */
 		UNCHECKED,
-		/** Recognized and checked against the target dialect's rules, without a database. */
+		/**
+		 * Recognized and checked against the target dialect's rules, without a
+		 * database.
+		 */
 		STATICALLY_CHECKED
 	}
 
 	/**
 	 * Conversion options.
 	 *
-	 * @param strict     whether differences are reported as unresolved unless
-	 *                   {@code severities} says otherwise
-	 * @param mappings   expression and function mappings applied before automatic
-	 *                   conversion when the products differ; the first match wins
-	 * @param severities severity per difference, taking precedence over
-	 *                   {@code strict} and the default severity. A difference
-	 *                   reported as {@link Severity#UNRESOLVED} leaves the DEFAULT
-	 *                   unconverted.
+	 * @param strict         whether differences are reported as unresolved unless
+	 *                       {@code severities} says otherwise
+	 * @param mappings       expression and function mappings applied before
+	 *                       automatic conversion when the products differ; the
+	 *                       first match wins
+	 * @param severities     severity per difference, taking precedence over
+	 *                       {@code strict} and the default severity. A difference
+	 *                       reported as {@link Severity#UNRESOLVED} leaves the
+	 *                       DEFAULT unconverted.
 	 * @param sequenceSchema target schema of sequences referenced by defaults, or
-	 *                   {@code null} to keep the source schema
+	 *                       {@code null} to keep the source schema
 	 */
 	public record Options(boolean strict, List<Mapping> mappings, java.util.Map<Difference, Severity> severities,
 			String sequenceSchema) {
@@ -179,13 +197,16 @@ public final class DefaultValueMigration {
 
 	/**
 	 * A user-declared rewrite for defaults the automatic conversion cannot or
-	 * should not handle, such as user-defined functions. It applies to every
-	 * column whose DEFAULT matches and takes precedence over automatic
-	 * conversion, but not over a column {@link Override} or same-product
-	 * preservation. The result is not verified against the target.
+	 * should not handle, such as user-defined functions. It applies to every column
+	 * whose DEFAULT matches and takes precedence over automatic conversion, but not
+	 * over a column {@link Override} or same-product preservation. The result is
+	 * not verified against the target.
 	 */
 	public sealed interface Mapping {
-		/** Returns the target DEFAULT when this mapping applies to the source DEFAULT, or {@code null}. */
+		/**
+		 * Returns the target DEFAULT when this mapping applies to the source DEFAULT,
+		 * or {@code null}.
+		 */
 		String apply(String sql, List<DefaultExpressionTokens.Token> tokens);
 
 		/** Description for the report. */
@@ -193,8 +214,8 @@ public final class DefaultValueMigration {
 
 		/**
 		 * Replaces a whole DEFAULT that consists of the same tokens as {@code source},
-		 * ignoring whitespace, comments, enclosing parentheses and the case of
-		 * regular identifiers.
+		 * ignoring whitespace, comments, enclosing parentheses and the case of regular
+		 * identifiers.
 		 *
 		 * @param source source DEFAULT as the source product writes it
 		 * @param target target DEFAULT SQL
@@ -224,10 +245,10 @@ public final class DefaultValueMigration {
 		}
 
 		/**
-		 * Renames a function when the whole DEFAULT is one call of it; the
-		 * arguments are copied unchanged. An unqualified {@code source} matches
-		 * the function in any schema; a qualified one requires the same
-		 * trailing qualifiers. Names compare without case.
+		 * Renames a function when the whole DEFAULT is one call of it; the arguments
+		 * are copied unchanged. An unqualified {@code source} matches the function in
+		 * any schema; a qualified one requires the same trailing qualifiers. Names
+		 * compare without case.
 		 *
 		 * @param source source function name, optionally qualified, such as
 		 *               {@code dbo.next_code}
@@ -318,7 +339,8 @@ public final class DefaultValueMigration {
 		record Replace(String sql) implements Override {
 			public Replace {
 				if (CommonUtils.isEmpty(sql) || sql.isBlank()) {
-					throw new IllegalArgumentException("Replacement default SQL must not be blank. Use Remove to omit the default.");
+					throw new IllegalArgumentException(
+							"Replacement default SQL must not be blank. Use Remove to omit the default.");
 				}
 			}
 		}
@@ -331,16 +353,15 @@ public final class DefaultValueMigration {
 	/**
 	 * Result of converting one default.
 	 *
-	 * @param outcome          what happened
-	 * @param sourceExpression source default, or {@code null}
-	 * @param targetExpression target default to use, or {@code null} to omit it
-	 * @param rule             identifier of the rule that produced the result
-	 * @param differences      semantic differences between source and target
-	 * @param verification     how far the result has been checked
-	 * @param diagnostics      findings for the report
-	 * @param candidateExpression translation that was found but not applied
-	 *                         because a difference is unresolved, or
-	 *                         {@code null}
+	 * @param outcome             what happened
+	 * @param sourceExpression    source default, or {@code null}
+	 * @param targetExpression    target default to use, or {@code null} to omit it
+	 * @param rule                identifier of the rule that produced the result
+	 * @param differences         semantic differences between source and target
+	 * @param verification        how far the result has been checked
+	 * @param diagnostics         findings for the report
+	 * @param candidateExpression translation that was found but not applied because
+	 *                            a difference is unresolved, or {@code null}
 	 */
 	public record Result(Outcome outcome, String sourceExpression, String targetExpression, String rule,
 			List<Difference> differences, Verification verification, List<MigrationDiagnostic> diagnostics,
@@ -369,8 +390,10 @@ public final class DefaultValueMigration {
 	/**
 	 * Converts the default of a source column for a target column.
 	 *
-	 * @param source        source column with its default as read by the source dialect
-	 * @param sourceDialect source dialect, or {@code null} when it cannot be resolved
+	 * @param source        source column with its default as read by the source
+	 *                      dialect
+	 * @param sourceDialect source dialect, or {@code null} when it cannot be
+	 *                      resolved
 	 * @param target        target column after type conversion; it is not modified
 	 * @param targetDialect target dialect
 	 * @param options       conversion options
@@ -393,11 +416,11 @@ public final class DefaultValueMigration {
 			return result;
 		}
 		final List<MigrationDiagnostic> diagnostics = new ArrayList<>(result.diagnostics());
-		diagnostics.add(new MigrationDiagnostic(Severity.UNRESOLVED, "DEFAULT_CANDIDATE_WITHHELD", "Column " + name
-				+ ": candidate DEFAULT " + result.targetExpression()
-				+ " is not applied because a difference is unresolved under the conversion options."));
-		return new Result(Outcome.REQUIRES_ACTION, result.sourceExpression(), null, result.rule(),
-				result.differences(), result.verification(), diagnostics, result.targetExpression());
+		diagnostics.add(new MigrationDiagnostic(Severity.UNRESOLVED, "DEFAULT_CANDIDATE_WITHHELD",
+				"Column " + name + ": candidate DEFAULT " + result.targetExpression()
+						+ " is not applied because a difference is unresolved under the conversion options."));
+		return new Result(Outcome.REQUIRES_ACTION, result.sourceExpression(), null, result.rule(), result.differences(),
+				result.verification(), diagnostics, result.targetExpression());
 	}
 
 	private static Result convertUnchecked(final Column source, final Dialect sourceDialect, final Column target,
@@ -409,8 +432,8 @@ public final class DefaultValueMigration {
 		final String sql = source.getDefaultValue();
 		final String name = source.getName();
 		if (override instanceof Override.Replace replace) {
-			return new Result(Outcome.REPLACED, sql, replace.sql(), "column-override", List.of(), Verification.UNCHECKED,
-					List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_REPLACED",
+			return new Result(Outcome.REPLACED, sql, replace.sql(), "column-override", List.of(),
+					Verification.UNCHECKED, List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_REPLACED",
 							"Column " + name + ": DEFAULT replaced by an explicit override.")));
 		}
 		if (override instanceof Override.Remove) {
@@ -454,9 +477,10 @@ public final class DefaultValueMigration {
 		if (sourceSupport.isGeneratorDefault(sql, source)) {
 			if (source.isIdentity() && target.isIdentity()) {
 				return new Result(Outcome.GENERATOR, sql, null, "generator", List.of(), Verification.STATICALLY_CHECKED,
-						List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_GENERATOR", "Column " + name
-								+ ": DEFAULT " + sql + " is the column's identity generator; the target column uses its "
-								+ "identity instead. Restore the next value after loading explicit values.")));
+						List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_GENERATOR",
+								"Column " + name + ": DEFAULT " + sql
+										+ " is the column's identity generator; the target column uses its "
+										+ "identity instead. Restore the next value after loading explicit values.")));
 			}
 			return requiresAction(sql, "generator", "GENERATOR_DEFAULT", "Column " + name + ": DEFAULT " + sql
 					+ " belongs to the column's identity/sequence generator; generator conversion is handled separately.");
@@ -469,8 +493,8 @@ public final class DefaultValueMigration {
 		case DefaultExpression.BitStringLiteral bits -> bits(sql, bits.bits(), source, target, targetSupport);
 		case DefaultExpression.CurrentTime time ->
 			temporal(sql, time.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
-		case DefaultExpression.SequenceNextValue sequence -> sequence(sql, sequence, name, targetSupport, targetDialect,
-				effective);
+		case DefaultExpression.SequenceNextValue sequence ->
+			sequence(sql, sequence, name, targetSupport, targetDialect, effective);
 		case DefaultExpression.GeneratedUuid uuid ->
 			uuid(sql, uuid.semantics(), source, sourceSupport, target, targetSupport, targetDialect, effective);
 		case DefaultExpression.Unrecognized unrecognized ->
@@ -493,17 +517,16 @@ public final class DefaultValueMigration {
 				return null;
 			}
 			if (targetSupport.storedKind(target) != null) {
-				return temporal(term, current.semantics(), source, sourceSupport, target, targetSupport,
-						targetDialect, options);
+				return temporal(term, current.semantics(), source, sourceSupport, target, targetSupport, targetDialect,
+						options);
 			}
 			// Inside a function of a column that is not a date/time (DATEDIFF): convert as
 			// a value of the term's own kind.
 			final var type = current.semantics().kind() == TemporalSemantics.TemporalKind.DATE
 					? com.sqlapp.data.db.datatype.DataType.DATE
 					: com.sqlapp.data.db.datatype.DataType.TIMESTAMP;
-			return temporal(term, current.semantics(), new Column(source.getName()).setDataType(type),
-					sourceSupport, new Column(target.getName()).setDataType(type), targetSupport, targetDialect,
-					options);
+			return temporal(term, current.semantics(), new Column(source.getName()).setDataType(type), sourceSupport,
+					new Column(target.getName()).setDataType(type), targetSupport, targetDialect, options);
 		};
 		final var rewrite = DefaultExpressionRewriter.rewrite(sql, sourceSupport, targetSupport, target,
 				options.mappings(), temporal, CheckConditionMigration.typeWriter(targetDialect));
@@ -566,9 +589,9 @@ public final class DefaultValueMigration {
 		}
 		return new Result(Outcome.CONVERTED_EXACT, sql, literal, "literal-string", List.of(),
 				Verification.STATICALLY_CHECKED,
-				List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_LITERAL_TARGET_PARSED", "Column "
-						+ source.getName() + ": string DEFAULT " + sql + " is interpreted by the target type "
-						+ target.getDataType() + "; check its format on the target.")));
+				List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_LITERAL_TARGET_PARSED",
+						"Column " + source.getName() + ": string DEFAULT " + sql + " is interpreted by the target type "
+								+ target.getDataType() + "; check its format on the target.")));
 	}
 
 	private static Result bits(final String sql, final String bits, final Column source, final Column target,
@@ -613,14 +636,16 @@ public final class DefaultValueMigration {
 		final String name = source.getName();
 		final TemporalKind targetKind = support.storedKind(target);
 		if (targetKind == null) {
-			return requiresAction(sql, "temporal", "DEFAULT_TARGET_TYPE", "Column " + name + ": current date/time DEFAULT "
-					+ sql + " has no translation for target type " + target.getDataType() + ".");
+			return requiresAction(sql, "temporal", "DEFAULT_TARGET_TYPE",
+					"Column " + name + ": current date/time DEFAULT " + sql + " has no translation for target type "
+							+ target.getDataType() + ".");
 		}
 		final TemporalSemantics stored = storedSemantics(function, source, sourceSupport.storedKind(source));
 		if (stored.kind() == TemporalKind.DATE && targetKind.hasTime()) {
-			return requiresAction(sql, "temporal", "DEFAULT_DATE_IN_DATETIME", "Column " + name + ": DEFAULT " + sql
-					+ " stores the current date at midnight; " + targetDialect.getProductName()
-					+ " has no equivalent date/time candidate. Replace the DEFAULT explicitly.");
+			return requiresAction(sql, "temporal", "DEFAULT_DATE_IN_DATETIME",
+					"Column " + name + ": DEFAULT " + sql + " stores the current date at midnight; "
+							+ targetDialect.getProductName()
+							+ " has no equivalent date/time candidate. Replace the DEFAULT explicitly.");
 		}
 		final Integer targetPrecision = precisionOf(target, targetKind);
 		final var selection = TemporalTranslator.select(stored, targetKind, targetPrecision,
@@ -659,14 +684,14 @@ public final class DefaultValueMigration {
 		final String schema = options.sequenceSchema() != null ? options.sequenceSchema() : sequence.schema();
 		final String target = support.sequenceNextValue(schema, sequence.name());
 		if (target == null) {
-			return requiresAction(sql, "sequence", "DEFAULT_SEQUENCE_UNSUPPORTED", "Column " + name + ": "
-					+ targetDialect.getProductName() + " cannot use sequence " + sequence.name()
-					+ " in a column DEFAULT. Use an identity column or set a column decision.");
+			return requiresAction(sql, "sequence", "DEFAULT_SEQUENCE_UNSUPPORTED",
+					"Column " + name + ": " + targetDialect.getProductName() + " cannot use sequence " + sequence.name()
+							+ " in a column DEFAULT. Use an identity column or set a column decision.");
 		}
 		return new Result(Outcome.CONVERTED_EXACT, sql, target, "sequence", List.of(), Verification.UNCHECKED,
-				List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_SEQUENCE", "Column " + name + ": DEFAULT "
-						+ target + " requires sequence " + (schema == null ? "" : schema + ".") + sequence.name()
-						+ " in the target.")));
+				List.of(new MigrationDiagnostic(Severity.INFO, "DEFAULT_SEQUENCE",
+						"Column " + name + ": DEFAULT " + target + " requires sequence "
+								+ (schema == null ? "" : schema + ".") + sequence.name() + " in the target.")));
 	}
 
 	private static Result uuid(final String sql, final UuidSemantics function, final Column source,
@@ -705,9 +730,9 @@ public final class DefaultValueMigration {
 		final List<Difference> differences = new ArrayList<>();
 		final List<MigrationDiagnostic> diagnostics = new ArrayList<>();
 		if (!sameVersion(chosen, stored)) {
-			add(differences, diagnostics, Difference.UUID_VERSION, options, "Column " + name + ": " + sql
-					+ " generates " + describe(stored.version()) + " UUIDs but " + selected.sql() + " generates "
-					+ describe(chosen.version()) + " UUIDs.");
+			add(differences, diagnostics, Difference.UUID_VERSION, options,
+					"Column " + name + ": " + sql + " generates " + describe(stored.version()) + " UUIDs but "
+							+ selected.sql() + " generates " + describe(chosen.version()) + " UUIDs.");
 		}
 		if (stored.form().hasCase() && form.hasCase()) {
 			if (stored.form() != form) {
@@ -715,9 +740,10 @@ public final class DefaultValueMigration {
 						+ " stores " + describe(stored.form()) + " but " + selected.sql() + " " + describe(form) + ".");
 			}
 			if (stored.uppercase() != chosen.uppercase()) {
-				add(differences, diagnostics, Difference.UUID_TEXT_CASE, options, "Column " + name + ": " + sql
-						+ " stores " + (stored.uppercase() ? "upper" : "lower") + "-case digits but " + selected.sql()
-						+ " " + (chosen.uppercase() ? "upper" : "lower") + "-case digits.");
+				add(differences, diagnostics, Difference.UUID_TEXT_CASE, options,
+						"Column " + name + ": " + sql + " stores " + (stored.uppercase() ? "upper" : "lower")
+								+ "-case digits but " + selected.sql() + " " + (chosen.uppercase() ? "upper" : "lower")
+								+ "-case digits.");
 			}
 		}
 		final Outcome outcome = differences.isEmpty() ? Outcome.CONVERTED_EXACT : Outcome.CONVERTED_APPROXIMATE;
@@ -772,12 +798,12 @@ public final class DefaultValueMigration {
 	}
 
 	/**
-	 * Semantics of the value the source column stores, after coercion to the
-	 * source column type. A session-local value stored in a column with a time
-	 * zone is interpreted in the session zone, which yields the current instant;
-	 * an instant stored without its offset becomes session-local time. Dialects
-	 * whose functions carry another offset recognize them per column. A date-only
-	 * value keeps its kind in a date/time column, because it is stored as midnight.
+	 * Semantics of the value the source column stores, after coercion to the source
+	 * column type. A session-local value stored in a column with a time zone is
+	 * interpreted in the session zone, which yields the current instant; an instant
+	 * stored without its offset becomes session-local time. Dialects whose
+	 * functions carry another offset recognize them per column. A date-only value
+	 * keeps its kind in a date/time column, because it is stored as midnight.
 	 */
 	private static TemporalSemantics storedSemantics(final TemporalSemantics function, final Column source,
 			final TemporalKind sourceKind) {
@@ -807,8 +833,8 @@ public final class DefaultValueMigration {
 			return;
 		}
 		if (source.hasTime() && !target.hasTime()) {
-			add(differences, diagnostics, Difference.COLUMN_TIME_REMOVED, options,
-					"Column " + name + ": the target column type stores no time of day; the DEFAULT keeps only the date.");
+			add(differences, diagnostics, Difference.COLUMN_TIME_REMOVED, options, "Column " + name
+					+ ": the target column type stores no time of day; the DEFAULT keeps only the date.");
 		}
 		if (source.hasDate() && !target.hasDate()) {
 			add(differences, diagnostics, Difference.COLUMN_DATE_REMOVED, options,
@@ -818,8 +844,8 @@ public final class DefaultValueMigration {
 			add(differences, diagnostics, Difference.COLUMN_TIME_ZONE_REMOVED, options,
 					"Column " + name + ": the target column type stores no time zone offset.");
 		} else if (!source.hasTimeZone() && target.hasTimeZone()) {
-			add(differences, diagnostics, Difference.COLUMN_TIME_ZONE_ADDED, options, "Column " + name
-					+ ": the target column type stores a time zone the source value did not have.");
+			add(differences, diagnostics, Difference.COLUMN_TIME_ZONE_ADDED, options,
+					"Column " + name + ": the target column type stores a time zone the source value did not have.");
 		}
 	}
 

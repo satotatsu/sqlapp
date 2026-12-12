@@ -32,15 +32,17 @@ import com.sqlapp.data.schemas.ReferenceColumnCollection;
 import com.sqlapp.data.schemas.SchemaProperties;
 import com.sqlapp.util.TripleKeyMap;
 
-public abstract class MviewLogColumnReader extends  AbstractNamedMetadataReader<ReferenceColumn, MviewLog>{
+public abstract class MviewLogColumnReader extends AbstractNamedMetadataReader<ReferenceColumn, MviewLog> {
 
 	protected MviewLogColumnReader(Dialect dialect) {
 		super(dialect);
 	}
+
 	/**
 	 * スキーマ名
 	 */
-	private String schemaName=null;
+	private String schemaName = null;
+
 	public String getSchemaName() {
 		return schemaName;
 	}
@@ -51,58 +53,61 @@ public abstract class MviewLogColumnReader extends  AbstractNamedMetadataReader<
 
 	/**
 	 * コンテキストからテーブル名の取得を行います
+	 * 
 	 * @param context
 	 */
-	protected String getTableName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getTableName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
-	
+
 	/**
 	 * コンテキストへテーブル名の設定を行います
+	 * 
 	 * @param context
 	 * @param tableName
 	 */
-	protected void setTableName(ParametersContext context, String tableName){
+	protected void setTableName(ParametersContext context, String tableName) {
 		context.put(getNameLabel(), tableName);
 	}
-	
+
 	/**
 	 * カラム名
 	 */
-	private String columnName=null;
+	private String columnName = null;
 
 	@Override
 	public void loadFull(Connection connection, MviewLog table) {
-		List<ReferenceColumn> list=getAllFull(connection);
-		int size=list.size();
-		List<ReferenceColumn> c=getSchemaObjectList(table);
-		for(int i=0;i<size;i++){
-			ReferenceColumn obj=list.get(i);
+		List<ReferenceColumn> list = getAllFull(connection);
+		int size = list.size();
+		List<ReferenceColumn> c = getSchemaObjectList(table);
+		for (int i = 0; i < size; i++) {
+			ReferenceColumn obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	@Override
 	public void load(Connection connection, MviewLog table) {
-		List<ReferenceColumn> list=getAll(connection);
-		int size=list.size();
-		List<ReferenceColumn> c=getSchemaObjectList(table);
-		for(int i=0;i<size;i++){
-			ReferenceColumn obj=list.get(i);
+		List<ReferenceColumn> list = getAll(connection);
+		int size = list.size();
+		List<ReferenceColumn> c = getSchemaObjectList(table);
+		for (int i = 0; i < size; i++) {
+			ReferenceColumn obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	/**
 	 * リストからTripleKeyMapに変換します
+	 * 
 	 * @param list
 	 */
-	protected TripleKeyMap<String, String, String, List<ReferenceColumn>> toKeyMap(List<ReferenceColumn> list){
-		TripleKeyMap<String, String, String, List<ReferenceColumn>> map=new TripleKeyMap<String, String, String, List<ReferenceColumn>>();
-		for(ReferenceColumn obj:list){
-			List<ReferenceColumn> tableConsts=map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName());
-			if (tableConsts==null){
-				tableConsts=list();
+	protected TripleKeyMap<String, String, String, List<ReferenceColumn>> toKeyMap(List<ReferenceColumn> list) {
+		TripleKeyMap<String, String, String, List<ReferenceColumn>> map = new TripleKeyMap<String, String, String, List<ReferenceColumn>>();
+		for (ReferenceColumn obj : list) {
+			List<ReferenceColumn> tableConsts = map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName());
+			if (tableConsts == null) {
+				tableConsts = list();
 				map.put(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName(), tableConsts);
 			}
 			tableConsts.add(obj);
@@ -118,15 +123,15 @@ public abstract class MviewLogColumnReader extends  AbstractNamedMetadataReader<
 	 * カタログ名、スキーマ名、テーブル名、カラム名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
-		this.setTableName(context, nativeCaseString(connection,  this.getObjectName()));
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getColumnName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
+		this.setTableName(context, nativeCaseString(connection, this.getObjectName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getColumnName()));
 		return context;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return SchemaProperties.COLUMN_NAME.getLabel();
 	}
 
@@ -138,7 +143,7 @@ public abstract class MviewLogColumnReader extends  AbstractNamedMetadataReader<
 		this.columnName = columnName;
 	}
 
-	protected String getColumnName(ParametersContext context){
-		return (String)context.get(SchemaProperties.COLUMN_NAME.getLabel());
+	protected String getColumnName(ParametersContext context) {
+		return (String) context.get(SchemaProperties.COLUMN_NAME.getLabel());
 	}
 }

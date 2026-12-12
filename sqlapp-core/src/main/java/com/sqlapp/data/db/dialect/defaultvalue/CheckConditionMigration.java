@@ -26,11 +26,11 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Column;
 
 /**
- * Converts the condition of a CHECK constraint to another product, part by
- * part like a compound DEFAULT: column references, comparisons, AND, OR, NOT,
- * IN, BETWEEN, LIKE, IS NULL, and the literals, operators and functions of
- * compound DEFAULTs. PostgreSQL's stored forms ({@code = ANY (ARRAY[...])},
- * {@code ~~}, {@code ::text}) are read.
+ * Converts the condition of a CHECK constraint to another product, part by part
+ * like a compound DEFAULT: column references, comparisons, AND, OR, NOT, IN,
+ * BETWEEN, LIKE, IS NULL, and the literals, operators and functions of compound
+ * DEFAULTs. PostgreSQL's stored forms ({@code = ANY (ARRAY[...])}, {@code ~~},
+ * {@code ::text}) are read.
  */
 public final class CheckConditionMigration {
 
@@ -41,8 +41,8 @@ public final class CheckConditionMigration {
 	 * Outcome.
 	 *
 	 * @param sourceExpression the condition as read from the source
-	 * @param targetExpression the condition for the target, or {@code null} when
-	 *                         a part has no translation
+	 * @param targetExpression the condition for the target, or {@code null} when a
+	 *                         part has no translation
 	 * @param differences      behavior that differs between the products
 	 * @param mappings         job function mappings that were applied
 	 * @param unsupported      the part without a translation, or {@code null}
@@ -112,15 +112,14 @@ public final class CheckConditionMigration {
 	}
 
 	/**
-	 * Converts the expression of a computed column, like a condition but
-	 * yielding a value; {@code CAST} and {@code CONVERT} to text and number types
-	 * are written with the target's types.
+	 * Converts the expression of a computed column, like a condition but yielding a
+	 * value; {@code CAST} and {@code CONVERT} to text and number types are written
+	 * with the target's types.
 	 *
 	 * @see #convert(String, List, Dialect, Dialect, List)
 	 */
-	public static Result convertValue(final String expression, final List<Column> columns,
-			final Dialect sourceDialect, final Dialect targetDialect,
-			final List<DefaultValueMigration.Mapping> mappings) {
+	public static Result convertValue(final String expression, final List<Column> columns, final Dialect sourceDialect,
+			final Dialect targetDialect, final List<DefaultValueMigration.Mapping> mappings) {
 		if (expression == null || expression.isBlank() || sourceDialect == null
 				|| sameProduct(sourceDialect, targetDialect)) {
 			return new Result(expression, expression, List.of(), List.of(), null);
@@ -148,11 +147,11 @@ public final class CheckConditionMigration {
 
 	/**
 	 * Whether two conditions written for one product say the same, ignoring
-	 * parentheses, spacing, case, casts to text and the order of OR terms, with
-	 * IN and BETWEEN expanded: PostgreSQL stores {@code IN} as
-	 * {@code = ANY (ARRAY[...])}, SQL Server as equalities joined by OR in
-	 * reverse order. Dropping parentheses can equate conditions that group AND
-	 * and OR differently; the comparison only avoids replacing a constraint.
+	 * parentheses, spacing, case, casts to text and the order of OR terms, with IN
+	 * and BETWEEN expanded: PostgreSQL stores {@code IN} as
+	 * {@code = ANY (ARRAY[...])}, SQL Server as equalities joined by OR in reverse
+	 * order. Dropping parentheses can equate conditions that group AND and OR
+	 * differently; the comparison only avoids replacing a constraint.
 	 *
 	 * @param planned  condition planned for the target
 	 * @param existing condition read from the target

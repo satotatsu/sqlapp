@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class TriggerCollection extends
-		AbstractSchemaObjectCollection<Trigger> implements HasParent<Schema>
-, NewElement<Trigger, TriggerCollection>{
+public final class TriggerCollection extends AbstractSchemaObjectCollection<Trigger>
+		implements HasParent<Schema>, NewElement<Trigger, TriggerCollection> {
 
 	/**
 	 * serialVersionUID
@@ -50,13 +49,13 @@ public final class TriggerCollection extends
 	}
 
 	@Override
-	protected Supplier<TriggerCollection> newInstance(){
-		return ()->new TriggerCollection();
+	protected Supplier<TriggerCollection> newInstance() {
+		return () -> new TriggerCollection();
 	}
-	
+
 	@Override
-	public TriggerCollection clone(){
-		return (TriggerCollection)super.clone();
+	public TriggerCollection clone() {
+		return (TriggerCollection) super.clone();
 	}
 
 	@Override
@@ -87,6 +86,6 @@ public final class TriggerCollection extends
 
 	@Override
 	protected Supplier<Trigger> getElementSupplier() {
-		return ()->new Trigger();
+		return () -> new Trigger();
 	}
 }

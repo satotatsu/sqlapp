@@ -78,8 +78,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	 * version-specific column constraints.
 	 */
 	protected void addColumnDefinition(final Column column, final S builder) {
-		builder.name(column).space().definition(column,
-				this.getTableOptions().getWithColumnRemarks().test(column));
+		builder.name(column).space().definition(column, this.getTableOptions().getWithColumnRemarks().test(column));
 	}
 
 	@Override
@@ -145,15 +144,15 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	}
 
 	/**
-	 * Whether the index is the one a primary key or unique constraint of the
-	 * table creates, such as the {@code orders_pkey} index PostgreSQL reports
-	 * with its primary key. The constraint is part of CREATE TABLE, so creating
-	 * the index again would repeat it or clash with its name.
+	 * Whether the index is the one a primary key or unique constraint of the table
+	 * creates, such as the {@code orders_pkey} index PostgreSQL reports with its
+	 * primary key. The constraint is part of CREATE TABLE, so creating the index
+	 * again would repeat it or clash with its name.
 	 *
 	 * @param table the table being created
 	 * @param index one of its indexes
-	 * @return {@code true} for a unique index named like a unique constraint of
-	 *         the table
+	 * @return {@code true} for a unique index named like a unique constraint of the
+	 *         table
 	 */
 	public static boolean isConstraintIndex(final Table table, final Index index) {
 		if (!index.isUnique() || index.getName() == null || index.getWhere() != null) {

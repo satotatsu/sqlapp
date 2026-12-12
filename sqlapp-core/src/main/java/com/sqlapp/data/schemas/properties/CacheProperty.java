@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface CacheProperty<T> {
-	
+
 	boolean isCache();
 
 	T setCache(boolean value);

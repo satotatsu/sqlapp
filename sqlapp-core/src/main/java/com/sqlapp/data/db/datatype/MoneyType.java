@@ -23,25 +23,27 @@ import com.sqlapp.data.converter.BigDecimalConverter;
 
 /**
  * 10進数整数型(64bit)を表す型
+ * 
  * @author satoh
  *
  */
-public class MoneyType extends AbstractNoSizeType<MoneyType>{
+public class MoneyType extends AbstractNoSizeType<MoneyType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Byteのコンバータ
 	 */
-	protected BigDecimalConverter converter=new BigDecimalConverter();
+	protected BigDecimalConverter converter = new BigDecimalConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public MoneyType(){
+	public MoneyType() {
 		this(DataType.MONEY.getTypeName());
 	}
-	
-	protected MoneyType(String dataTypeName){
+
+	protected MoneyType(String dataTypeName) {
 		this.setDataType(DataType.MONEY);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -49,23 +51,27 @@ public class MoneyType extends AbstractNoSizeType<MoneyType>{
 		setDbSpecificType(true);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof MoneyType)){
+		if (!(obj instanceof MoneyType)) {
 			return false;
 		}
 		return true;

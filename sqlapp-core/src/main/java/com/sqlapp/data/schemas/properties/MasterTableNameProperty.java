@@ -24,8 +24,9 @@ package com.sqlapp.data.schemas.properties;
  * @author satoh
  * 
  */
-public interface MasterTableNameProperty<T>{
+public interface MasterTableNameProperty<T> {
 
 	String getMasterTableName();
+
 	T setMasterTableName(String value);
 }

@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * DimensionHierarchyのコレクション
  * 
  */
-public class DimensionHierarchyCollection extends
-		AbstractSchemaObjectCollection<DimensionHierarchy> implements
-		HasParent<Dimension>
-	, NewElement<DimensionHierarchy, DimensionHierarchyCollection>{
+public class DimensionHierarchyCollection extends AbstractSchemaObjectCollection<DimensionHierarchy>
+		implements HasParent<Dimension>, NewElement<DimensionHierarchy, DimensionHierarchyCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -46,22 +44,22 @@ public class DimensionHierarchyCollection extends
 	protected DimensionHierarchyCollection(Dimension dimension) {
 		super(dimension);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionHierarchyCollection> newInstance(){
-		return ()->new DimensionHierarchyCollection();
+	protected Supplier<DimensionHierarchyCollection> newInstance() {
+		return () -> new DimensionHierarchyCollection();
 	}
 
 	@Override
-	public DimensionHierarchyCollection clone(){
-		return (DimensionHierarchyCollection)super.clone();
+	public DimensionHierarchyCollection clone() {
+		return (DimensionHierarchyCollection) super.clone();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return SchemaObjectProperties.DIMENSION_HIERARCHIES.getLabel();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionHierarchyCollection)) {
@@ -80,7 +78,7 @@ public class DimensionHierarchyCollection extends
 	 */
 	@Override
 	public Dimension getParent() {
-		return (Dimension)super.getParent();
+		return (Dimension) super.getParent();
 	}
 
 	@Override
@@ -90,6 +88,6 @@ public class DimensionHierarchyCollection extends
 
 	@Override
 	protected Supplier<DimensionHierarchy> getElementSupplier() {
-		return ()->new DimensionHierarchy();
+		return () -> new DimensionHierarchy();
 	}
 }

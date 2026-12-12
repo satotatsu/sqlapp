@@ -23,25 +23,27 @@ import com.sqlapp.data.converter.RtrimStringConverter;
 
 /**
  * MCHARを表す型(HiRDB)
+ * 
  * @author satoh
  *
  */
-public class MCharType extends AbstractLengthType<MCharType>{
+public class MCharType extends AbstractLengthType<MCharType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Byteのコンバータ
 	 */
-	protected RtrimStringConverter converter=new RtrimStringConverter();
+	protected RtrimStringConverter converter = new RtrimStringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public MCharType(){
+	public MCharType() {
 		this(DataType.MCHAR.getTypeName());
 	}
-	
-	protected MCharType(String dataTypeName){
+
+	protected MCharType(String dataTypeName) {
 		this.setDataType(DataType.MCHAR);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		initialize(dataTypeName);
@@ -53,23 +55,27 @@ public class MCharType extends AbstractLengthType<MCharType>{
 		setDefaultLength(1);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof MCharType)){
+		if (!(obj instanceof MCharType)) {
 			return false;
 		}
 		return true;

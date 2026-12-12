@@ -37,12 +37,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Synonym extends AbstractSchemaObject<Synonym> implements
-		HasParent<SynonymCollection>, SynonymProperties<Synonym>
-	, ObjectSchemaNameProperty<Synonym>
-	, ObjectNameProperty<Synonym>
-	, DbLinkNameProperty<Synonym>
-{
+public final class Synonym extends AbstractSchemaObject<Synonym>
+		implements HasParent<SynonymCollection>, SynonymProperties<Synonym>, ObjectSchemaNameProperty<Synonym>,
+		ObjectNameProperty<Synonym>, DbLinkNameProperty<Synonym> {
 	/**
 	 * serialVersionUID
 	 */
@@ -70,8 +67,8 @@ public final class Synonym extends AbstractSchemaObject<Synonym> implements
 	}
 
 	@Override
-	protected Supplier<Synonym> newInstance(){
-		return ()->new Synonym();
+	protected Supplier<Synonym> newInstance() {
+		return () -> new Synonym();
 	}
 
 	@Override
@@ -121,8 +118,7 @@ public final class Synonym extends AbstractSchemaObject<Synonym> implements
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.data.schemas.SynonymProperties#setObjectSchema(java.lang.String
-	 * )
+	 * com.sqlapp.data.schemas.SynonymProperties#setObjectSchema(java.lang.String )
 	 */
 	@Override
 	public Synonym setObjectSchemaName(String objectSchemaName) {
@@ -175,8 +171,7 @@ public final class Synonym extends AbstractSchemaObject<Synonym> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.OBJECT_SCHEMA_NAME.getLabel(), this.getObjectSchemaName());
 		stax.writeAttribute(SchemaProperties.OBJECT_NAME.getLabel(), this.getObjectName());
@@ -193,52 +188,52 @@ public final class Synonym extends AbstractSchemaObject<Synonym> implements
 		return (SynonymCollection) super.getParent();
 	}
 
-	public Synonym nextSynonym(){
-		if (this.getParent()==null){
+	public Synonym nextSynonym() {
+		if (this.getParent() == null) {
 			return null;
 		}
-		if (CommonUtils.eq(this.getSchemaName(), this.getObjectSchemaName())){
+		if (CommonUtils.eq(this.getSchemaName(), this.getObjectSchemaName())) {
 			return this.getParent().get(this.getObjectName());
 		}
-		SchemaCollection schemas=this.getAncestor(SchemaCollection.class);
-		if (schemas==null){
+		SchemaCollection schemas = this.getAncestor(SchemaCollection.class);
+		if (schemas == null) {
 			return null;
 		}
-		Schema schema=schemas.get(this.getObjectSchemaName());
-		if (schema==null){
+		Schema schema = schemas.get(this.getObjectSchemaName());
+		if (schema == null) {
 			return null;
 		}
 		return schema.getSynonyms().get(this.getObjectSchemaName());
 	}
 
-	public PublicSynonym nextPublicSynonym(){
-		Catalog catalog=this.getAncestor(Catalog.class);
-		if (catalog==null){
+	public PublicSynonym nextPublicSynonym() {
+		Catalog catalog = this.getAncestor(Catalog.class);
+		if (catalog == null) {
 			return null;
 		}
 		return catalog.getPublicSynonyms().get(this.getObjectName());
 	}
 
-	public Synonym rootSynonym(){
-		Synonym next=this;
-		while(true){
-			Synonym current=next.nextSynonym();
-			if (current==null){
+	public Synonym rootSynonym() {
+		Synonym next = this;
+		while (true) {
+			Synonym current = next.nextSynonym();
+			if (current == null) {
 				return next;
 			}
-			next=current;
+			next = current;
 		}
 	}
 
-	public Table getTable(){
-		Schema schema=this.getAncestor(Schema.class);
-		if (schema==null){
+	public Table getTable() {
+		Schema schema = this.getAncestor(Schema.class);
+		if (schema == null) {
 			return null;
 		}
-		if (CommonUtils.eq(this.getSchemaName(), this.getObjectSchemaName())){
+		if (CommonUtils.eq(this.getSchemaName(), this.getObjectSchemaName())) {
 			return schema.getTable(this.getObjectName());
 		}
 		return schema.getTables().get(this.getObjectName());
 	}
-	
+
 }

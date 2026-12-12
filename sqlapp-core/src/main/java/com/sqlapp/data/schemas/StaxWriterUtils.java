@@ -38,8 +38,7 @@ public final class StaxWriterUtils {
 	 * @param column
 	 * @throws XMLStreamException
 	 */
-	public static void writeColumnSimple(StaxWriter stax, NameProperty<?> column)
-			throws XMLStreamException {
+	public static void writeColumnSimple(StaxWriter stax, NameProperty<?> column) throws XMLStreamException {
 		stax.newLine();
 		stax.indent();
 		stax.writeStartElement("column");
@@ -54,8 +53,7 @@ public final class StaxWriterUtils {
 	 * @param columns
 	 * @throws XMLStreamException
 	 */
-	public static void writeColumnSimple(StaxWriter stax,
-			ReferenceColumn... columns) throws XMLStreamException {
+	public static void writeColumnSimple(StaxWriter stax, ReferenceColumn... columns) throws XMLStreamException {
 		int size = columns.length;
 		for (int i = 0; i < size; i++) {
 			ReferenceColumn column = columns[i];
@@ -87,9 +85,9 @@ public final class StaxWriterUtils {
 	 * @param c
 	 * @throws XMLStreamException
 	 */
-	public static void writeColumnSimple(StaxWriter stax,
-			Collection<? extends NameProperty<?>> c) throws XMLStreamException {
-		for (NameProperty<?> prop:c) {
+	public static void writeColumnSimple(StaxWriter stax, Collection<? extends NameProperty<?>> c)
+			throws XMLStreamException {
+		for (NameProperty<?> prop : c) {
 			writeColumnSimple(stax, prop);
 		}
 	}
@@ -102,8 +100,7 @@ public final class StaxWriterUtils {
 	 * @param text
 	 * @throws XMLStreamException
 	 */
-	public static void write(StaxWriter stax, String elemnentName,
-			List<String> text) throws XMLStreamException {
+	public static void write(StaxWriter stax, String elemnentName, List<String> text) throws XMLStreamException {
 		if (!isEmpty(text)) {
 			stax.newLine();
 			stax.indent();

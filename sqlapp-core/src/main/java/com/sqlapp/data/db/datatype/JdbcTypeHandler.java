@@ -26,14 +26,36 @@ import java.sql.SQLException;
 import com.sqlapp.data.schemas.Column;
 
 public interface JdbcTypeHandler {
-	/** Opts OTHER columns into column-aware bulk binding instead of Java-class binding. */
-	default boolean supportsOtherJdbcBinding() { return false; }
-	/** Configure a newly created, SQLapp-owned read statement; close restores temporary connection settings. */
-	default JdbcReadScope prepareRead(PreparedStatement statement) throws SQLException { return JdbcReadScope.NONE; }
-	/** Exact server-side projection for typed JDBC readers. The argument is already identifier-quoted. */
-	default String readExpression(String quotedColumn, Column column) { return quotedColumn; }
-	/** Reconstruct an exact server-side value from one JDBC parameter expression. */
-	default String writeExpression(String expression, Column column) { return expression; }
+	/**
+	 * Opts OTHER columns into column-aware bulk binding instead of Java-class
+	 * binding.
+	 */
+	default boolean supportsOtherJdbcBinding() {
+		return false;
+	}
+
+	/**
+	 * Configure a newly created, SQLapp-owned read statement; close restores
+	 * temporary connection settings.
+	 */
+	default JdbcReadScope prepareRead(PreparedStatement statement) throws SQLException {
+		return JdbcReadScope.NONE;
+	}
+
+	/**
+	 * Exact server-side projection for typed JDBC readers. The argument is already
+	 * identifier-quoted.
+	 */
+	default String readExpression(String quotedColumn, Column column) {
+		return quotedColumn;
+	}
+
+	/**
+	 * Reconstruct an exact server-side value from one JDBC parameter expression.
+	 */
+	default String writeExpression(String expression, Column column) {
+		return expression;
+	}
 
 	/**
 	 * ResultSetから値を取得します
@@ -53,7 +75,10 @@ public interface JdbcTypeHandler {
 	 */
 	Object getObject(ResultSet rs, String columnLabel) throws SQLException;
 
-	/** Read with canonical Schema qualifiers when a driver exposes only a broad JDBC type. */
+	/**
+	 * Read with canonical Schema qualifiers when a driver exposes only a broad JDBC
+	 * type.
+	 */
 	default Object getObject(ResultSet rs, int index, Column column) throws SQLException {
 		return getObject(rs, index);
 	}
@@ -66,12 +91,14 @@ public interface JdbcTypeHandler {
 	 * @param x
 	 * @throws SQLException
 	 */
-	void setObject(PreparedStatement stmt, int parameterIndex, Object x)
-			throws SQLException;
+	void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException;
 
-	/** Column-aware binding for precision/qualifier checks; existing handlers retain their behavior. */
-	default void setObject(PreparedStatement stmt, int parameterIndex, Object value,
-			Column column) throws SQLException {
+	/**
+	 * Column-aware binding for precision/qualifier checks; existing handlers retain
+	 * their behavior.
+	 */
+	default void setObject(PreparedStatement stmt, int parameterIndex, Object value, Column column)
+			throws SQLException {
 		setObject(stmt, parameterIndex, value);
 	}
 }

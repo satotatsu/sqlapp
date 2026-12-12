@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * UINT64を表す型
+ * 
  * @author satoh
  *
  */
-public class UBigIntType extends AbstractNoSizeType<UBigIntType>{
+public class UBigIntType extends AbstractNoSizeType<UBigIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public UBigIntType(){
+	public UBigIntType() {
 		this(DataType.UBIGINT.getTypeName());
 	}
-	
-	protected UBigIntType(String dataTypeName){
+
+	protected UBigIntType(String dataTypeName) {
 		this.setDataType(DataType.UBIGINT);
 		this.initialize(dataTypeName);
 		this.setUnsigned(true);
@@ -43,15 +45,17 @@ public class UBigIntType extends AbstractNoSizeType<UBigIntType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof UBigIntType)){
+		if (!(obj instanceof UBigIntType)) {
 			return false;
 		}
 		return true;

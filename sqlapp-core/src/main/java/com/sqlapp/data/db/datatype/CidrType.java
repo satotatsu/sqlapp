@@ -24,47 +24,53 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * CIDRを表す型
+ * 
  * @author satoh
  *
  */
-public class CidrType extends AbstractNoSizeType<CidrType>{
+public class CidrType extends AbstractNoSizeType<CidrType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public CidrType(){
+	public CidrType() {
 		this(DataType.CIDR.getTypeName());
 	}
-	
-	protected CidrType(String dataTypeName){
+
+	protected CidrType(String dataTypeName) {
 		this.setDataType(DataType.CIDR);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof CidrType)){
+		if (!(obj instanceof CidrType)) {
 			return false;
 		}
 		return true;

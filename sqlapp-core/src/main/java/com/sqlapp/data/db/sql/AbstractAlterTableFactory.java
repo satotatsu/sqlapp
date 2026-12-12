@@ -81,27 +81,36 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		return result;
 	}
 
-	/** Shared rejection of schema extensions whose ALTER semantics are not implemented. */
+	/**
+	 * Shared rejection of schema extensions whose ALTER semantics are not
+	 * implemented.
+	 */
 	protected void validateSchemaExtensionChanges(final Table originalTable, final Table table,
 			final Map<String, Difference<?>> allDiff) {
-		for (SchemaObjectProperties property : new SchemaObjectProperties[] { SchemaObjectProperties.CLUSTERING, SchemaObjectProperties.DISTRIBUTION }) {
+		for (SchemaObjectProperties property : new SchemaObjectProperties[] { SchemaObjectProperties.CLUSTERING,
+				SchemaObjectProperties.DISTRIBUTION }) {
 			if (allDiff.containsKey(property.getLabel()))
-				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+				throw new UnsupportedOperationException(
+						"Changing " + property.getLabel() + " requires explicit reviewed DDL");
 		}
 		if (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
 				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null) {
 			if (!java.util.Objects.equals(originalTable.getPartitioning(), table.getPartitioning()))
-				throw new UnsupportedOperationException("Changing partition expressions requires explicit reviewed DDL");
+				throw new UnsupportedOperationException(
+						"Changing partition expressions requires explicit reviewed DDL");
 		}
 
 		for (SchemaProperties property : new SchemaProperties[] { SchemaProperties.STORAGE_MANAGEMENT,
 				SchemaProperties.TABLE_FORMAT, SchemaProperties.FILE_FORMAT, SchemaProperties.STORAGE_LOCATION }) {
 			if (allDiff.containsKey(property.getLabel()))
-				throw new UnsupportedOperationException("Changing " + property.getLabel() + " requires explicit reviewed DDL");
+				throw new UnsupportedOperationException(
+						"Changing " + property.getLabel() + " requires explicit reviewed DDL");
 		}
 	}
 
-	/** Emits a table rename; dialects may require an unqualified destination name. */
+	/**
+	 * Emits a table rename; dialects may require an unqualified destination name.
+	 */
 	protected void addRenameTable(final Table originalTable, final Table table, final List<SqlOperation> result) {
 		final S builder = createSqlBuilder();
 		builder.alter().table().name(originalTable, getOptions().isDecorateSchemaName());
@@ -234,9 +243,9 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 
 	/**
 	 * Some products (PostgreSQL, for example) also report the index behind a
-	 * primary key or unique constraint. The constraint statements already
-	 * create, change or drop that index, so a separate index statement would
-	 * repeat it or clash with its name.
+	 * primary key or unique constraint. The constraint statements already create,
+	 * change or drop that index, so a separate index statement would repeat it or
+	 * clash with its name.
 	 *
 	 * @param originalTable the table as it is now
 	 * @param table         the table as it should be
@@ -250,8 +259,8 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		if (originalIndex == null && index == null) {
 			return false;
 		}
-		if (originalIndex != null
-				&& (originalTable == null || !AbstractCreateTableFactory.isConstraintIndex(originalTable, originalIndex))) {
+		if (originalIndex != null && (originalTable == null
+				|| !AbstractCreateTableFactory.isConstraintIndex(originalTable, originalIndex))) {
 			return false;
 		}
 		return index == null || table != null && AbstractCreateTableFactory.isConstraintIndex(table, index);
@@ -369,7 +378,8 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		final S builder = createSqlBuilder();
 		Constraint dropConstraint = originalConstraint;
 		if (!CommonUtils.eq(originalTable.getName(), table.getName())) {
-			// Preserve dialect overrides and the original model while using the renamed owner.
+			// Preserve dialect overrides and the original model while using the renamed
+			// owner.
 			final Table renamedOriginal = originalTable.clone();
 			renamedOriginal.setName(table.getName());
 			dropConstraint = renamedOriginal.getConstraints()

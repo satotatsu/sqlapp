@@ -28,8 +28,7 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.FunctionFamily;
 import com.sqlapp.data.schemas.OperatorClass;
 
-public abstract class FunctionFamilyReader extends
-		MetadataReader<FunctionFamily, OperatorClass> {
+public abstract class FunctionFamilyReader extends MetadataReader<FunctionFamily, OperatorClass> {
 	/**
 	 * Operatorクラス名
 	 */
@@ -48,8 +47,7 @@ public abstract class FunctionFamilyReader extends
 	}
 
 	/**
-	 * @param schemaName
-	 *            the schemaName to set
+	 * @param schemaName the schemaName to set
 	 */
 	public FunctionFamilyReader setSchemaName(String schemaName) {
 		this.schemaName = schemaName;
@@ -78,10 +76,8 @@ public abstract class FunctionFamilyReader extends
 
 	@Override
 	protected ParametersContext defaultParametersContext(Connection connection) {
-		ParametersContext context = newParametersContext(connection,
-				this.getCatalogName(), this.getSchemaName());
-		context.put(getNameLabel(),
-				nativeCaseString(connection, this.getObjectName()));
+		ParametersContext context = newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
 

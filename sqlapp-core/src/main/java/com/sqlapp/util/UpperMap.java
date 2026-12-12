@@ -22,13 +22,15 @@ package com.sqlapp.util;
 import static com.sqlapp.util.CommonUtils.*;
 
 import java.util.Map;
+
 /**
  * 大文字格納のマップ
+ * 
  * @author satoh
  *
  * @param <T>
  */
-public final class UpperMap<T> extends AbstractStringMap<T>{
+public final class UpperMap<T> extends AbstractStringMap<T> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -5209759501954069043L;
@@ -36,50 +38,57 @@ public final class UpperMap<T> extends AbstractStringMap<T>{
 	/**
 	 * デフォルトコンストラクタ
 	 */
-	public UpperMap(){
+	public UpperMap() {
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity マップの初期サイズ
 	 */
-	public UpperMap(final int capacity){
+	public UpperMap(final int capacity) {
 		super(capacity);
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity
 	 * @param loadFactor
 	 */
-	public UpperMap(final int capacity, final float loadFactor){
+	public UpperMap(final int capacity, final float loadFactor) {
 		super(capacity, loadFactor);
 	}
 
 	/**
 	 * デフォルトコンストラクタ
+	 * 
 	 * @param baseMap 元になるマップ
 	 */
-	public UpperMap(final Map<String, T> baseMap){
+	public UpperMap(final Map<String, T> baseMap) {
 		super(baseMap);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#clone()
 	 */
-	public UpperMap<T> clone(){
-		UpperMap<T> clone=new UpperMap<T>();
-		Map<String, T> inner=cloneMap(this.inner);
-		clone.inner=inner;
+	public UpperMap<T> clone() {
+		UpperMap<T> clone = new UpperMap<T>();
+		Map<String, T> inner = cloneMap(this.inner);
+		clone.inner = inner;
 		return clone;
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.util.ConvertMap#convertKey(java.lang.String)
 	 */
 	@Override
 	protected String convertKey(final String key) {
-		if (key==null){
+		if (key == null) {
 			return null;
 		}
 		return key.toUpperCase();
@@ -87,10 +96,9 @@ public final class UpperMap<T> extends AbstractStringMap<T>{
 
 	@Override
 	public UpperMap<T> newInstance() {
-		UpperMap<T> clone=new UpperMap<T>();
-		Map<String, T> inner=cast(
-			com.sqlapp.util.CommonUtils.newInstance(this.inner));
-		clone.inner=inner;
+		UpperMap<T> clone = new UpperMap<T>();
+		Map<String, T> inner = cast(com.sqlapp.util.CommonUtils.newInstance(this.inner));
+		clone.inner = inner;
 		return clone;
 	}
 }

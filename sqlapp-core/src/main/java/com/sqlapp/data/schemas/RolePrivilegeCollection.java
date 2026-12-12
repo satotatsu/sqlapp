@@ -25,9 +25,8 @@ import java.util.function.Supplier;
  * RolePrivilegeのコレクション
  * 
  */
-public final class RolePrivilegeCollection extends
-		AbstractDbObjectCollection<RolePrivilege> implements HasParent<Catalog>
-, NewElement<RolePrivilege, RolePrivilegeCollection>{
+public final class RolePrivilegeCollection extends AbstractDbObjectCollection<RolePrivilege>
+		implements HasParent<Catalog>, NewElement<RolePrivilege, RolePrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -47,10 +46,10 @@ public final class RolePrivilegeCollection extends
 	}
 
 	@Override
-	protected Supplier<RolePrivilegeCollection> newInstance(){
-		return ()->new RolePrivilegeCollection();
+	protected Supplier<RolePrivilegeCollection> newInstance() {
+		return () -> new RolePrivilegeCollection();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof RolePrivilegeCollection)) {
@@ -64,7 +63,7 @@ public final class RolePrivilegeCollection extends
 
 	@Override
 	public RolePrivilegeCollection clone() {
-		return (RolePrivilegeCollection)super.clone();
+		return (RolePrivilegeCollection) super.clone();
 	}
 
 	/*
@@ -84,6 +83,6 @@ public final class RolePrivilegeCollection extends
 
 	@Override
 	protected Supplier<RolePrivilege> getElementSupplier() {
-		return ()->new RolePrivilege();
+		return () -> new RolePrivilege();
 	}
 }

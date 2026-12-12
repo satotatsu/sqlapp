@@ -23,11 +23,17 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
+import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.Internal;
 import org.gradle.work.DisableCachingByDefault;
 
+import com.sqlapp.data.db.command.ColumnRenamesFile;
 import com.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import com.sqlapp.data.db.sql.FileSqlExecutor;
 import com.sqlapp.data.db.sql.SqlOperation;
@@ -52,6 +58,20 @@ public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<Genera
 	@Input
 	public abstract Property<Boolean> getWithVersionDown();
 
+	/**
+	 * NONE (default), INFER or EXPLICIT. Use the same value for generateDiffSql,
+	 * diffSchemaXml and diagnoseDdlRisk.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getColumnRenameDetection();
+
+	/** Column rename declarations (YAML), used with EXPLICIT. */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getColumnRenamesFile();
+
 	private EqualsHandler equalsHandler = new DefaultSchemaEqualsHandler();
 
 	@Internal
@@ -66,10 +86,19 @@ public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<Genera
 	@Override
 	protected void beforeRun(GenerateDiffSqlCommand command) {
 		try {
-			command.setOriginal(SchemaUtils.readXml(getOriginalFile().get().getAsFile()));
-			command.setTarget(SchemaUtils.readXml(getTargetFile().get().getAsFile()));
+			// After swap() for version-down SQL, the inputs change places too.
+			final File original = getOriginalFile().get().getAsFile();
+			final File target = getTargetFile().get().getAsFile();
+			command.setOriginal(SchemaUtils.readXml(command.isSwapped() ? target : original));
+			command.setTarget(SchemaUtils.readXml(command.isSwapped() ? original : target));
 		} catch (IOException e) {
 			throw new RuntimeException(e);
+		}
+		if (getColumnRenameDetection().isPresent()) {
+			command.setColumnRenameDetection(ColumnRenamesFile.detection(getColumnRenameDetection().get()));
+		}
+		if (getColumnRenamesFile().isPresent()) {
+			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
 		}
 	}
 
@@ -115,7 +144,11 @@ public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<Genera
 				List<SqlOperation> reverseSqlOperations = null;
 				if (getWithVersionDown().getOrElse(false)) {
 					command.swap();
-					super.run(command);
+					try {
+						super.run(command);
+					} finally {
+						command.swap();
+					}
 					reverseSqlOperations = command.getSqlOperations();
 					reverseSqlOperations.add(0, SqlOperation.EMPTY_LINE_OPERATION);
 					sqlOperations.addAll(reverseSqlOperations);

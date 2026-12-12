@@ -27,6 +27,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public class CreateForeignKeyConstraintFactory extends AbstractCreateForeignKeyConstraintFactory<AbstractSqlBuilder<?>> {
+public class CreateForeignKeyConstraintFactory
+		extends AbstractCreateForeignKeyConstraintFactory<AbstractSqlBuilder<?>> {
 
 }

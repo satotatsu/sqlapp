@@ -18,13 +18,13 @@
  */
 
 package com.sqlapp.data.parameter;
+
 /**
  * 値を取得する時のモード
+ * 
  * @author satoh
  *
  */
 public enum Mode {
-	OBJECT
-	, LIST
-	, SET
+	OBJECT, LIST, SET
 }

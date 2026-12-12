@@ -23,28 +23,30 @@ import com.sqlapp.data.converter.IntegerConverter;
 
 /**
  * MEDIUMINTを表す型
+ * 
  * @author satoh
  *
  */
-public class MediumIntType extends AbstractNoSizeType<MediumIntType>{
+public class MediumIntType extends AbstractNoSizeType<MediumIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Integerのコンバータ
 	 */
-	protected IntegerConverter converter=new IntegerConverter();
+	protected IntegerConverter converter = new IntegerConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public MediumIntType(){
+	public MediumIntType() {
 		this(DataType.MEDIUMINT.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public MediumIntType(String dataTypeName){
+	public MediumIntType(String dataTypeName) {
 		this.setDataType(DataType.MEDIUMINT);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -52,23 +54,27 @@ public class MediumIntType extends AbstractNoSizeType<MediumIntType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof MediumIntType)){
+		if (!(obj instanceof MediumIntType)) {
 			return false;
 		}
 		return true;

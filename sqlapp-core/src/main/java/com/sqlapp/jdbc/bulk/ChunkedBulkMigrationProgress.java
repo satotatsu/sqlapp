@@ -12,12 +12,10 @@ public class ChunkedBulkMigrationProgress {
 	long processedRowsBefore;
 	long processedRowsAfter;
 
-	public ChunkedBulkMigrationProgress(final String migrationId, final long chunkIndex,
-			final int chunkRows, final long processedRowsBefore,
-			final long processedRowsAfter) {
+	public ChunkedBulkMigrationProgress(final String migrationId, final long chunkIndex, final int chunkRows,
+			final long processedRowsBefore, final long processedRowsAfter) {
 		BulkMigrationCheckpoint.validateMigrationId(migrationId);
-		if (chunkIndex < 0 || chunkRows <= 0 || processedRowsBefore < 0
-				|| processedRowsAfter < 0) {
+		if (chunkIndex < 0 || chunkRows <= 0 || processedRowsBefore < 0 || processedRowsAfter < 0) {
 			throw new IllegalArgumentException(
 					"chunk progress counts must be non-negative and chunkRows must be positive");
 		}
@@ -28,8 +26,7 @@ public class ChunkedBulkMigrationProgress {
 			throw new IllegalArgumentException("chunk progress exceeds the supported range", e);
 		}
 		if (processedRowsAfter != expectedAfter) {
-			throw new IllegalArgumentException(
-					"processedRowsAfter must equal processedRowsBefore plus chunkRows");
+			throw new IllegalArgumentException("processedRowsAfter must equal processedRowsBefore plus chunkRows");
 		}
 		this.migrationId = migrationId;
 		this.chunkIndex = chunkIndex;

@@ -32,8 +32,7 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 	/**
 	 * SQLを正規表現で解析してマッチした全てのノードを取得する
 	 * 
-	 * @param sql
-	 *            解析対象のSQL
+	 * @param sql 解析対象のSQL
 	 * @return 開始位置をキーとしたノードのマップ
 	 */
 	public SortedMap<Integer, T> parseSql(String sql) {
@@ -52,8 +51,7 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 	/**
 	 * SQLを正規表現で解析してマッチした全てのノードを取得する
 	 * 
-	 * @param sql
-	 *            解析対象のSQL
+	 * @param sql 解析対象のSQL
 	 * @return 開始位置をキーとしたノードのマップ
 	 */
 	protected SortedMap<Integer, T> parseSql(Pattern pattern, String sql) {
@@ -76,7 +74,7 @@ public abstract class AbstractNodeFactory<T extends Node> implements Factory<T> 
 			T node = newInstance();
 			node.setIndex(start);
 			setNodeValue(node, matcher);
-			node.setSql(sql.substring(start,end));
+			node.setSql(sql.substring(start, end));
 			initialize(node);
 			result.put(Integer.valueOf(node.getIndex()), node);
 		}

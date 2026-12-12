@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Table.TableDataStoreType;
 
 public interface TableDataStoreTypeProperty<T> {
-	
+
 	TableDataStoreType getTableDataStoreType();
 
 	T setTableDataStoreType(TableDataStoreType value);
 
-	default T setTableDataStoreType(String value){
+	default T setTableDataStoreType(String value) {
 		return setTableDataStoreType(TableDataStoreType.parse(value));
 	}
 }

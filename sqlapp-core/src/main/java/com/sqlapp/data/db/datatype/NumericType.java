@@ -21,43 +21,49 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * NUMERICを表す型
+ * 
  * @author satoh
  *
  */
-public class NumericType extends DecimalType{
+public class NumericType extends DecimalType {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public NumericType(){
+	public NumericType() {
 		this(DataType.NUMERIC.getTypeName());
 	}
-	
-	protected NumericType(String dataTypeName){
+
+	protected NumericType(String dataTypeName) {
 		this.setDataType(DataType.NUMERIC);
 		initialize(dataTypeName);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof NumericType)){
+		if (!(obj instanceof NumericType)) {
 			return false;
 		}
 		return true;

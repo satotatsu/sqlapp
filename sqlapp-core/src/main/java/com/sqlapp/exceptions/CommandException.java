@@ -27,19 +27,18 @@ public class CommandException extends SqlappException {
 	private static final long serialVersionUID = 5419357643197322772L;
 
 	public CommandException() {
-    }
+	}
 
-    public CommandException(String message) {
+	public CommandException(String message) {
 		super(message);
-    }
+	}
 
-    public CommandException(String message, Throwable t) {
-        super(message, t);
-    }
+	public CommandException(String message, Throwable t) {
+		super(message, t);
+	}
 
-
-    public CommandException(Throwable t) {
-        super(t);
-    }
+	public CommandException(Throwable t) {
+		super(t);
+	}
 
 }

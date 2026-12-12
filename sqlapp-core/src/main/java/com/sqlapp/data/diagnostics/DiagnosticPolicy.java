@@ -11,20 +11,26 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Policy applied to diagnostic findings: severity overrides, suppressions and the
- * failure conditions. Applying a policy never rewrites inputs, changes or rule
- * outcomes; it only sets the effective severity and the matching suppression.
+ * Policy applied to diagnostic findings: severity overrides, suppressions and
+ * the failure conditions. Applying a policy never rewrites inputs, changes or
+ * rule outcomes; it only sets the effective severity and the matching
+ * suppression.
  *
- * @param failOnSeverity      lowest effective severity of an unsuppressed finding or
- *                            configuration diagnostic that fails the policy
- * @param failOnIndeterminate whether an in-scope INDETERMINATE outcome fails the policy
+ * @param failOnSeverity      lowest effective severity of an unsuppressed
+ *                            finding or configuration diagnostic that fails the
+ *                            policy
+ * @param failOnIndeterminate whether an in-scope INDETERMINATE outcome fails
+ *                            the policy
  * @param ruleSeverities      severity overrides by rule ID
  * @param suppressions        accepted risks
  */
 public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnIndeterminate,
 		Map<String, DiagnosticSeverity> ruleSeverities, List<DiagnosticSuppression> suppressions) {
 
-	/** Fails on ERROR, does not fail on INDETERMINATE, with no overrides or suppressions. */
+	/**
+	 * Fails on ERROR, does not fail on INDETERMINATE, with no overrides or
+	 * suppressions.
+	 */
 	public static final DiagnosticPolicy DEFAULT = new DiagnosticPolicy(SeverityThreshold.ERROR, false, Map.of(),
 			List.of());
 
@@ -75,8 +81,8 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 	}
 
 	/**
-	 * Sets the effective severity and the matching suppression of each finding,
-	 * and reports suppressions that matched nothing.
+	 * Sets the effective severity and the matching suppression of each finding, and
+	 * reports suppressions that matched nothing.
 	 */
 	public Application apply(final List<DiagnosticFinding> findings) {
 		final List<DiagnosticFinding> applied = new ArrayList<>(findings.size());
@@ -113,7 +119,8 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 	 * configuration diagnostics cannot be suppressed.
 	 *
 	 * @param findings                 findings after {@link #apply(List)}
-	 * @param indeterminateEvaluations number of in-scope INDETERMINATE rule outcomes
+	 * @param indeterminateEvaluations number of in-scope INDETERMINATE rule
+	 *                                 outcomes
 	 * @param configurationDiagnostics configuration diagnostics
 	 */
 	public PolicyEvaluation evaluate(final List<DiagnosticFinding> findings, final int indeterminateEvaluations,
@@ -136,7 +143,9 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 		return new PolicyEvaluation(reasons.isEmpty(), reasons);
 	}
 
-	/** Findings with the policy applied and the resulting configuration diagnostics. */
+	/**
+	 * Findings with the policy applied and the resulting configuration diagnostics.
+	 */
 	public record Application(List<DiagnosticFinding> findings, List<ConfigurationDiagnostic> diagnostics) {
 		public Application {
 			findings = List.copyOf(findings);

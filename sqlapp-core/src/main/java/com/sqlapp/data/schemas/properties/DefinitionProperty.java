@@ -25,23 +25,24 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
-public interface DefinitionProperty<T> extends DefinitionGetter,DefinitionSetter<T>{
+public interface DefinitionProperty<T> extends DefinitionGetter, DefinitionSetter<T> {
 
 	@SuppressWarnings("unchecked")
 	default T addDefinition(String... texts) {
 		if (this.getDefinition() == null) {
 			this.setDefinition(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getDefinition().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -49,14 +50,13 @@ public interface DefinitionProperty<T> extends DefinitionGetter,DefinitionSetter
 		if (this.getDefinition() == null) {
 			this.setDefinition(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getDefinition().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
-
 
 }

@@ -28,8 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public final class TypeCollection extends AbstractSchemaObjectCollection<Type>
-		implements HasParent<Schema>
-, NewElement<Type, TypeCollection>{
+		implements HasParent<Schema>, NewElement<Type, TypeCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -4182124769415199205L;
@@ -48,15 +47,15 @@ public final class TypeCollection extends AbstractSchemaObjectCollection<Type>
 	}
 
 	@Override
-	protected Supplier<TypeCollection> newInstance(){
-		return ()->new TypeCollection();
+	protected Supplier<TypeCollection> newInstance() {
+		return () -> new TypeCollection();
 	}
 
 	@Override
-	public TypeCollection clone(){
-		return (TypeCollection)super.clone();
+	public TypeCollection clone() {
+		return (TypeCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -90,6 +89,6 @@ public final class TypeCollection extends AbstractSchemaObjectCollection<Type>
 
 	@Override
 	protected Supplier<Type> getElementSupplier() {
-		return ()->new Type();
+		return () -> new Type();
 	}
 }

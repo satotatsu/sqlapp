@@ -28,8 +28,8 @@ public interface EndsProperty<T> {
 	Timestamp getEnds();
 
 	T setEnds(Timestamp ends);
-	
-	default T setEnds(Date ends){
+
+	default T setEnds(Date ends) {
 		return setEnds(Converters.getDefault().convertObject(ends, Timestamp.class));
 	}
 }

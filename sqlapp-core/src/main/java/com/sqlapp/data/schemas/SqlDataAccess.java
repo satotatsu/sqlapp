@@ -39,15 +39,15 @@ public enum SqlDataAccess implements EnumProperties {
 	/**
 	 * データを読み書きするステートメントを含まない
 	 */
-	,ContainsSql("CONTAINS SQL", "CONTAINS\\s*SQL")
+	, ContainsSql("CONTAINS SQL", "CONTAINS\\s*SQL")
 	/**
 	 * データを読むステートメントを含む
 	 */
-	,ReadsSqlData("READS SQL DATA", "READS\\s*SQL\\s*DATA")
+	, ReadsSqlData("READS SQL DATA", "READS\\s*SQL\\s*DATA")
 	/**
 	 * データを書くするステートメントを含む
 	 */
-	,ModifiesSqlData("MODIFIES SQL DATA", "MODIFIES\\s*SQL\\s*DATA");
+	, ModifiesSqlData("MODIFIES SQL DATA", "MODIFIES\\s*SQL\\s*DATA");
 
 	private final Pattern pattern;
 	private final String text;

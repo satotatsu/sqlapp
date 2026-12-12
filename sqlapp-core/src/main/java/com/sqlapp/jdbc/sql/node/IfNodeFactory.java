@@ -20,17 +20,18 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
- *  SQLコメントのifノードのファクトリ
+ * SQLコメントのifノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class IfNodeFactory extends AbstractCommentNodeFactory<IfNode>{
+public class IfNodeFactory extends AbstractCommentNodeFactory<IfNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile("(?<value>/\\*if(?<expression>[ (]{1}.+?)\\*/\\s*)")
-	};
-	
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*if(?<expression>[ (]{1}.+?)\\*/\\s*)") };
+
 	@Override
 	public IfNode newInstance() {
 		return new IfNode();

@@ -29,51 +29,51 @@ import com.sqlapp.data.schemas.AssemblyFile;
 import com.sqlapp.data.schemas.AssemblyFileCollection;
 import com.sqlapp.data.schemas.DbObjects;
 
-public abstract class AssemblyFileReader extends AbstractNamedMetadataReader<AssemblyFile, Assembly>{
+public abstract class AssemblyFileReader extends AbstractNamedMetadataReader<AssemblyFile, Assembly> {
 
 	protected AssemblyFileReader(Dialect dialect) {
 		super(dialect);
 	}
-	
+
 	@Override
 	public void loadFull(Connection connection, Assembly assembly) {
-		List<AssemblyFile> list=getAllFull(connection);
-		int size=list.size();
-		List<AssemblyFile> c=getSchemaObjectList(assembly);
-		for(int i=0;i<size;i++){
-			AssemblyFile obj=list.get(i);
+		List<AssemblyFile> list = getAllFull(connection);
+		int size = list.size();
+		List<AssemblyFile> c = getSchemaObjectList(assembly);
+		for (int i = 0; i < size; i++) {
+			AssemblyFile obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	@Override
 	public void load(Connection connection, Assembly assembly) {
-		List<AssemblyFile> list=getAll(connection);
-		int size=list.size();
-		List<AssemblyFile> c=getSchemaObjectList(assembly);
-		for(int i=0;i<size;i++){
-			AssemblyFile obj=list.get(i);
+		List<AssemblyFile> list = getAll(connection);
+		int size = list.size();
+		List<AssemblyFile> c = getSchemaObjectList(assembly);
+		for (int i = 0; i < size; i++) {
+			AssemblyFile obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	protected AssemblyFileCollection getSchemaObjectList(Assembly assembly) {
 		return assembly.getAssemblyFiles();
 	}
 
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getObjectName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.ASSEMBLY.getCamelCaseNameLabel();
 	}
 
-	protected String getObjectName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getObjectName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
 }

@@ -43,6 +43,11 @@ With `NONE`, the Firebird and H2 ALTER factories no longer reject a table diff t
 has both a dropped and an added column. With `INFER`, the previous ambiguity checks
 still apply.
 
+To rename columns without guessing, declare the renames in a YAML file and set
+`columnRenameDetection` to `EXPLICIT` with `columnRenamesFile` on `generateDiffSql`,
+`diffSchemaXml` and `diagnoseDdlRisk`. Only the declared pairs become renames; see
+[column rename declarations](gradle-plugin/column-renames.md).
+
 The diff now also compares the scale of types that have one, such as DECIMAL and
 NUMERIC. A change of only the scale used to be ignored and is now a difference that
 generates SQL.

@@ -18,6 +18,7 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * @author satoh
  *
@@ -25,5 +26,6 @@ package com.sqlapp.data.schemas.properties;
 public interface ActionOrientationProperty<T> {
 
 	String getActionOrientation();
+
 	T setActionOrientation(String value);
 }

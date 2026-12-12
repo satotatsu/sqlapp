@@ -28,7 +28,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public interface AddObjectDetail<T extends DbCommonObject<?>, S extends AbstractSqlBuilder<?>>{
+public interface AddObjectDetail<T extends DbCommonObject<?>, S extends AbstractSqlBuilder<?>> {
 
 	/**
 	 * Objectの詳細を生成します
@@ -37,5 +37,5 @@ public interface AddObjectDetail<T extends DbCommonObject<?>, S extends Abstract
 	 * @param builder
 	 */
 	void addObjectDetail(final T obj, S builder);
-	
+
 }

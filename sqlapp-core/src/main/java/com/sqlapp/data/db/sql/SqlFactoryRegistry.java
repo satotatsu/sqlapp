@@ -32,13 +32,16 @@ import com.sqlapp.util.CommonUtils;
 
 public interface SqlFactoryRegistry {
 
-	/** Generate an explicitly requested operation, failing instead of silently skipping unsupported operations. */
+	/**
+	 * Generate an explicitly requested operation, failing instead of silently
+	 * skipping unsupported operations.
+	 */
 	default <T> List<SqlOperation> createSqlRequired(T object, SqlType type) {
 		List<SqlOperation> operations = createSql(java.util.Objects.requireNonNull(object, "object"),
 				java.util.Objects.requireNonNull(type, "type"));
 		if (operations == null || operations.isEmpty())
-			throw new UnsupportedOperationException(type + " is unsupported for " + object.getClass().getSimpleName()
-					+ " on " + getDialect());
+			throw new UnsupportedOperationException(
+					type + " is unsupported for " + object.getClass().getSimpleName() + " on " + getDialect());
 		return operations;
 	}
 

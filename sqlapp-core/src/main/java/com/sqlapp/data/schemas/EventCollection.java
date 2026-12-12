@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class EventCollection extends
-		AbstractSchemaObjectCollection<Event> implements HasParent<Schema>
-, NewElement<Event, EventCollection>{
+public final class EventCollection extends AbstractSchemaObjectCollection<Event>
+		implements HasParent<Schema>, NewElement<Event, EventCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -48,15 +47,15 @@ public final class EventCollection extends
 	}
 
 	@Override
-	protected Supplier<EventCollection> newInstance(){
-		return ()->new EventCollection();
+	protected Supplier<EventCollection> newInstance() {
+		return () -> new EventCollection();
 	}
-	
+
 	@Override
-	public EventCollection clone(){
-		return (EventCollection)super.clone();
+	public EventCollection clone() {
+		return (EventCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -90,6 +89,6 @@ public final class EventCollection extends
 
 	@Override
 	protected Supplier<Event> getElementSupplier() {
-		return ()->new Event();
+		return () -> new Event();
 	}
 }

@@ -35,14 +35,12 @@ public interface Searcher<T> {
 	<U> List<T> search(String packageName, URL url, boolean recursive);
 
 	/**
-	 * @param classLoader
-	 *            the classLoader to set
+	 * @param classLoader the classLoader to set
 	 */
 	void setClassLoader(ClassLoader classLoader);
 
 	/**
-	 * @param filter
-	 *            the filter to set
+	 * @param filter the filter to set
 	 */
 	void setFilter(Predicate<T> filter);
 

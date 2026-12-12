@@ -21,24 +21,26 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * ALPHANUMを表す型
+ * 
  * @author satoh
  *
  */
-public class AlphanumType extends AbstractLengthType<AlphanumType>{
+public class AlphanumType extends AbstractLengthType<AlphanumType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public AlphanumType(){
+	public AlphanumType() {
 		this(DataType.ALPHANUM.getTypeName());
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public AlphanumType(String dataTypeName){
+	public AlphanumType(String dataTypeName) {
 		this.setDataType(DataType.ALPHANUM);
 		initialize(dataTypeName);
 		setSearchableWithLike(true);
@@ -48,23 +50,27 @@ public class AlphanumType extends AbstractLengthType<AlphanumType>{
 		setDefaultValueLiteral(withLiteral(""));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof AlphanumType)){
+		if (!(obj instanceof AlphanumType)) {
 			return false;
 		}
 		return true;

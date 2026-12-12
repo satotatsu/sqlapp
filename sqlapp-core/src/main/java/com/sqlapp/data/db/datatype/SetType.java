@@ -19,14 +19,15 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 import com.sqlapp.data.converter.StringConverter;
+
 /**
  * ENUMを表す型
+ * 
  * @author satoh
  *
  */
-public class SetType extends AbstractValueSetType<SetType>{
+public class SetType extends AbstractValueSetType<SetType> {
 
 	/**
 	 * serialVersionUID
@@ -35,15 +36,16 @@ public class SetType extends AbstractValueSetType<SetType>{
 	/**
 	 * Stringのコンバータ
 	 */
-	protected StringConverter converter=new StringConverter();
+	protected StringConverter converter = new StringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public SetType(){
+	public SetType() {
 		this(DataType.SET.getTypeName());
 	}
-	
-	protected SetType(String dataTypeName){
+
+	protected SetType(String dataTypeName) {
 		this.setDataType(DataType.SET);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -53,23 +55,27 @@ public class SetType extends AbstractValueSetType<SetType>{
 		setLiteralSuffix("'");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SetType)){
+		if (!(obj instanceof SetType)) {
 			return false;
 		}
 		return true;

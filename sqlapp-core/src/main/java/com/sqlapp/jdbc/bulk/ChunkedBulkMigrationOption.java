@@ -32,14 +32,11 @@ public class ChunkedBulkMigrationOption implements Serializable {
 	@Builder.Default
 	private final BulkMigrationRetryOption retryOption = BulkMigrationRetryOption.none();
 
-	private ChunkedBulkMigrationOption(final String migrationId, final int chunkSize,
-			final BulkMigrationMode mode, final BulkMigrationIncrementalStrategy incrementalStrategy,
-			final boolean resume,
-			final BulkMigrationCheckpointMode checkpointMode,
-			final String checkpointTableName, final String sourceFingerprint,
-			final String targetFingerprint, final BulkOption bulkOption,
-			final BulkUpsertOption bulkUpsertOption,
-			final BulkMigrationRetryOption retryOption) {
+	private ChunkedBulkMigrationOption(final String migrationId, final int chunkSize, final BulkMigrationMode mode,
+			final BulkMigrationIncrementalStrategy incrementalStrategy, final boolean resume,
+			final BulkMigrationCheckpointMode checkpointMode, final String checkpointTableName,
+			final String sourceFingerprint, final String targetFingerprint, final BulkOption bulkOption,
+			final BulkUpsertOption bulkUpsertOption, final BulkMigrationRetryOption retryOption) {
 		this.migrationId = migrationId;
 		this.chunkSize = chunkSize;
 		this.mode = mode;
@@ -69,17 +66,16 @@ public class ChunkedBulkMigrationOption implements Serializable {
 	void validate() {
 		validateStructure();
 		if (resume && (sourceFingerprint == null || sourceFingerprint.isBlank())) {
-			throw new IllegalArgumentException(
-					"sourceFingerprint must not be empty when resume is enabled");
+			throw new IllegalArgumentException("sourceFingerprint must not be empty when resume is enabled");
 		}
 		if (resume && (targetFingerprint == null || targetFingerprint.isBlank())) {
-			throw new IllegalArgumentException(
-					"targetFingerprint must not be empty when resume is enabled");
+			throw new IllegalArgumentException("targetFingerprint must not be empty when resume is enabled");
 		}
 	}
 
 	private void validateStructure() {
-		if (mode != BulkMigrationMode.INSERT && bulkOption != null && bulkOption.getInsertMethod() != BulkInsertMethod.AUTO)
+		if (mode != BulkMigrationMode.INSERT && bulkOption != null
+				&& bulkOption.getInsertMethod() != BulkInsertMethod.AUTO)
 			throw new IllegalArgumentException("Explicit insertMethod currently requires INSERT mode.");
 		BulkMigrationCheckpoint.validateMigrationId(migrationId);
 		if (chunkSize <= 0) {
@@ -92,24 +88,21 @@ public class ChunkedBulkMigrationOption implements Serializable {
 			throw new IllegalArgumentException("mode must not be null");
 		}
 		if (incrementalStrategy.mode() != mode) {
-			throw new IllegalArgumentException("mode " + mode + " does not match incrementalStrategy "
-					+ incrementalStrategy);
+			throw new IllegalArgumentException(
+					"mode " + mode + " does not match incrementalStrategy " + incrementalStrategy);
 		}
 		if (checkpointMode == null) {
 			throw new IllegalArgumentException("checkpointMode must not be null");
 		}
 		if (checkpointMode == BulkMigrationCheckpointMode.DATABASE
 				&& (checkpointTableName == null || checkpointTableName.isBlank())) {
-			throw new IllegalArgumentException(
-					"checkpointTableName must not be empty for DATABASE checkpoints");
+			throw new IllegalArgumentException("checkpointTableName must not be empty for DATABASE checkpoints");
 		}
-		if (sourceFingerprint != null
-				&& sourceFingerprint.length() > BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH) {
+		if (sourceFingerprint != null && sourceFingerprint.length() > BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH) {
 			throw new IllegalArgumentException("sourceFingerprint must not exceed "
 					+ BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH + " characters");
 		}
-		if (targetFingerprint != null
-				&& targetFingerprint.length() > BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH) {
+		if (targetFingerprint != null && targetFingerprint.length() > BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH) {
 			throw new IllegalArgumentException("targetFingerprint must not exceed "
 					+ BulkMigrationCheckpoint.FINGERPRINT_MAX_LENGTH + " characters");
 		}

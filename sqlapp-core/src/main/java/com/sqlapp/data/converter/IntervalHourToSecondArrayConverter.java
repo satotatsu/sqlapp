@@ -23,10 +23,12 @@ import com.sqlapp.data.interval.IntervalHourToSecond;
 
 /**
  * IntervalHourToSecond配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalHourToSecondArrayConverter extends AbstractArrayConverter<IntervalHourToSecond[],IntervalHourToSecond>{
+public class IntervalHourToSecondArrayConverter
+		extends AbstractArrayConverter<IntervalHourToSecond[], IntervalHourToSecond> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +46,7 @@ public class IntervalHourToSecondArrayConverter extends AbstractArrayConverter<I
 
 	@Override
 	protected void setArray(IntervalHourToSecond[] array, int i, IntervalHourToSecond value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

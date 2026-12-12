@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.PartitioningType;
 
 public interface PartitioningTypeProperty<T> {
-	
+
 	PartitioningType getPartitioningType();
 
 	T setPartitioningType(PartitioningType value);
 
-	default T setPartitioningType(String value){
+	default T setPartitioningType(String value) {
 		return this.setPartitioningType(PartitioningType.parse(value));
 	}
 }

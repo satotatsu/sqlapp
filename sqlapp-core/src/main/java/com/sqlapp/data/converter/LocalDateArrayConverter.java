@@ -23,10 +23,11 @@ import java.time.LocalDate;
 
 /**
  * Locale配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class LocalDateArrayConverter extends AbstractArrayConverter<LocalDate[],LocalDate>{
+public class LocalDateArrayConverter extends AbstractArrayConverter<LocalDate[], LocalDate> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class LocalDateArrayConverter extends AbstractArrayConverter<LocalDate[],
 
 	@Override
 	protected void setArray(LocalDate[] array, int i, LocalDate value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

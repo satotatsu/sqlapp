@@ -23,10 +23,11 @@ import java.time.ZonedDateTime;
 
 /**
  * ZonedDateTime Array Converter
+ * 
  * @author satoh
  *
  */
-public class ZonedDateTimeArrayConverter extends AbstractArrayConverter<ZonedDateTime[],ZonedDateTime>{
+public class ZonedDateTimeArrayConverter extends AbstractArrayConverter<ZonedDateTime[], ZonedDateTime> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class ZonedDateTimeArrayConverter extends AbstractArrayConverter<ZonedDat
 
 	@Override
 	protected void setArray(ZonedDateTime[] array, int i, ZonedDateTime value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

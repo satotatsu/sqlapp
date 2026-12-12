@@ -19,11 +19,11 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 public interface ScaleProperties<T> {
 
 	/**
 	 * Scaleを取得します
+	 * 
 	 * @return Scale
 	 */
 	int getScale();
@@ -37,31 +37,36 @@ public interface ScaleProperties<T> {
 
 	/**
 	 * Default Scaleを取得します
+	 * 
 	 * @return Default Scale
 	 */
 	Integer getDefaultScale();
 
 	/**
 	 * Default Scaleを設定します
+	 * 
 	 * @param defaultScale
 	 */
 	T setDefaultScale(Integer defaultScale);
 
 	/**
 	 * MAX Scaleを取得します
+	 * 
 	 * @return MAX Scale
 	 */
 	Integer getMaxScale();
 
 	/**
 	 * MAX Scaleを設定します
+	 * 
 	 * @param maxScale
 	 */
 	T setMaxScale(Integer maxScale);
 
 	/**
 	 * 最大値とデフォルト値を考慮したscaleを取得します
-	 * @param scale 
+	 * 
+	 * @param scale
 	 * @return 最大値とデフォルト値を考慮したscale
 	 */
 	Integer getScale(Integer scale);

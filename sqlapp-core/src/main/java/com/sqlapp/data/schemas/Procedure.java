@@ -27,8 +27,7 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class Procedure extends ArgumentRoutine<Procedure> implements
-		HasParent<ProcedureCollection> {
+public final class Procedure extends ArgumentRoutine<Procedure> implements HasParent<ProcedureCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -50,10 +49,10 @@ public final class Procedure extends ArgumentRoutine<Procedure> implements
 	}
 
 	@Override
-	protected Supplier<Procedure> newInstance(){
-		return ()->new Procedure();
+	protected Supplier<Procedure> newInstance() {
+		return () -> new Procedure();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 

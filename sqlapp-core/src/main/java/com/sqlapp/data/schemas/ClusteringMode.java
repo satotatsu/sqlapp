@@ -2,4 +2,6 @@
 package com.sqlapp.data.schemas;
 
 /** Physical layout metadata; SQL support is dialect-specific. */
-public enum ClusteringMode { EXPLICIT, AUTO, NONE }
+public enum ClusteringMode {
+	EXPLICIT, AUTO, NONE
+}

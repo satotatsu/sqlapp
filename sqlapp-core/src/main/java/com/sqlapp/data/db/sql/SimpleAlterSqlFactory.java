@@ -30,7 +30,6 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @param <T>
  */
 public abstract class SimpleAlterSqlFactory<T extends DbObject<?>, S extends AbstractSqlBuilder<?>>
-		extends AbstractSqlFactory<T,S> {
-
+		extends AbstractSqlFactory<T, S> {
 
 }

@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Lseg;
 
 /**
  * Lseg配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class LsegArrayConverter extends AbstractArrayConverter<Lseg[],Lseg>{
+public class LsegArrayConverter extends AbstractArrayConverter<Lseg[], Lseg> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class LsegArrayConverter extends AbstractArrayConverter<Lseg[],Lseg>{
 
 	@Override
 	protected void setArray(Lseg[] array, int i, Lseg value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

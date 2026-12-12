@@ -29,6 +29,6 @@ import com.sqlapp.data.schemas.DbObject;
  * @author tatsuo satoh
  * 
  */
-public interface ReadDbObjectPredicate extends BiPredicate<DbObject<?>, MetadataReader<?, ?>>{
+public interface ReadDbObjectPredicate extends BiPredicate<DbObject<?>, MetadataReader<?, ?>> {
 
 }

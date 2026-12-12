@@ -29,8 +29,7 @@ import com.sqlapp.util.ToStringBuilder;
  * オブジェクトの変更状態抽象クラス
  * 
  */
-public abstract class AbstractDifference<T> implements Serializable,
-		Difference<T>, Comparable<Difference<?>> {
+public abstract class AbstractDifference<T> implements Serializable, Difference<T>, Comparable<Difference<?>> {
 	/**
 	 * serialVersionUID
 	 */
@@ -67,33 +66,28 @@ public abstract class AbstractDifference<T> implements Serializable,
 	private EqualsHandler equalsHandler;
 
 	@SuppressWarnings("unchecked")
-	protected AbstractDifference(String propertyName, final T original,
-			final T target, final EqualsHandler equalsHandler) {
+	protected AbstractDifference(String propertyName, final T original, final T target,
+			final EqualsHandler equalsHandler) {
 		this.propertyName = propertyName;
 		this.original = (T) original;
 		this.target = (T) target;
 		if (original instanceof HasParent) {
-			this.setOriginalParent(((HasParent<DbCommonObject<?>>) original)
-					.getParent());
+			this.setOriginalParent(((HasParent<DbCommonObject<?>>) original).getParent());
 		}
 		if (target instanceof HasParent) {
-			this.setTargetParent(((HasParent<DbCommonObject<?>>) target)
-					.getParent());
+			this.setTargetParent(((HasParent<DbCommonObject<?>>) target).getParent());
 		}
 		this.equalsHandler = equalsHandler;
 	}
 
-	protected AbstractDifference(final T original, final T target,
-			final EqualsHandler equalsHandler) {
+	protected AbstractDifference(final T original, final T target, final EqualsHandler equalsHandler) {
 		this.original = (T) original;
 		this.target = (T) target;
 		this.equalsHandler = equalsHandler;
 	}
 
-	protected AbstractDifference(String propertyName,
-			DbCommonObject<?> originalParent, final T original,
-			DbCommonObject<?> targetParent, final T target,
-			final EqualsHandler equalsHandler) {
+	protected AbstractDifference(String propertyName, DbCommonObject<?> originalParent, final T original,
+			DbCommonObject<?> targetParent, final T target, final EqualsHandler equalsHandler) {
 		this.propertyName = propertyName;
 		this.originalParent = originalParent;
 		this.original = (T) original;
@@ -102,9 +96,8 @@ public abstract class AbstractDifference<T> implements Serializable,
 		this.equalsHandler = equalsHandler;
 	}
 
-	protected AbstractDifference(DbCommonObject<?> originalParent,
-			final T original, DbCommonObject<?> targetParent, final T target,
-			final EqualsHandler equalsHandler) {
+	protected AbstractDifference(DbCommonObject<?> originalParent, final T original, DbCommonObject<?> targetParent,
+			final T target, final EqualsHandler equalsHandler) {
 		this.originalParent = originalParent;
 		this.original = original;
 		this.targetParent = targetParent;
@@ -123,16 +116,14 @@ public abstract class AbstractDifference<T> implements Serializable,
 	}
 
 	/**
-	 * @param ownParent
-	 *            the ownParent to set
+	 * @param ownParent the ownParent to set
 	 */
 	protected void setOriginalParent(DbCommonObject<?> originalParent) {
 		this.originalParent = originalParent;
 	}
 
 	/**
-	 * @param targetParent
-	 *            the targetParent to set
+	 * @param targetParent the targetParent to set
 	 */
 	protected void setTargetParent(DbCommonObject<?> targetParent) {
 		this.targetParent = targetParent;
@@ -149,7 +140,7 @@ public abstract class AbstractDifference<T> implements Serializable,
 	 * @return the ownParent
 	 */
 	@Override
-	public DbCommonObject<?>getOriginalParent() {
+	public DbCommonObject<?> getOriginalParent() {
 		return originalParent;
 	}
 
@@ -179,24 +170,20 @@ public abstract class AbstractDifference<T> implements Serializable,
 	}
 
 	/**
-	 * @param state
-	 *            the state to set
+	 * @param state the state to set
 	 */
 	protected void setState(State state) {
 		this.state = state;
 	}
 
 	/**
-	 * @param parentDifference
-	 *            the parentDifference to set
+	 * @param parentDifference the parentDifference to set
 	 */
 	protected void setParentDifference(Difference<?> parentDifference) {
 		this.parentDifference = parentDifference;
 		if (parentDifference != null) {
-			this.setOriginalParent((DbCommonObject<?>) parentDifference
-					.getOriginal());
-			this.setTargetParent((DbCommonObject<?>) parentDifference
-					.getTarget());
+			this.setOriginalParent((DbCommonObject<?>) parentDifference.getOriginal());
+			this.setTargetParent((DbCommonObject<?>) parentDifference.getTarget());
 		}
 	}
 
@@ -223,29 +210,29 @@ public abstract class AbstractDifference<T> implements Serializable,
 		builder.append(targetParent);
 		return builder.hashCode();
 	}
-	
+
 	@Override
-	public boolean equals(Object obj){
-		if (obj==null){
+	public boolean equals(Object obj) {
+		if (obj == null) {
 			return false;
 		}
-		if (!(obj instanceof AbstractDifference)){
+		if (!(obj instanceof AbstractDifference)) {
 			return false;
 		}
-		AbstractDifference<?> cst=(AbstractDifference<?>)obj;
-		if (this.original!=cst.original){
+		AbstractDifference<?> cst = (AbstractDifference<?>) obj;
+		if (this.original != cst.original) {
 			return false;
 		}
-		if (this.originalParent!=cst.originalParent){
+		if (this.originalParent != cst.originalParent) {
 			return false;
 		}
-		if (this.target!=cst.target){
+		if (this.target != cst.target) {
 			return false;
 		}
-		if (this.targetParent!=cst.targetParent){
+		if (this.targetParent != cst.targetParent) {
 			return false;
 		}
-		if (this.state!=cst.state){
+		if (this.state != cst.state) {
 			return false;
 		}
 		return true;
@@ -318,8 +305,7 @@ public abstract class AbstractDifference<T> implements Serializable,
 		if (difference == null) {
 			return level;
 		}
-		if (difference.getParentDifference() == null
-				|| difference.getParentDifference() == this) {
+		if (difference.getParentDifference() == null || difference.getParentDifference() == this) {
 			return level;
 		}
 		if (difference.getParentDifference() instanceof DbObjectDifferenceCollection) {
@@ -344,10 +330,10 @@ public abstract class AbstractDifference<T> implements Serializable,
 			return " ";
 		}
 	}
-	
+
 	protected String format(State state, Object value) {
-		if (value instanceof AbstractDbObject){
-			return format(state, ((AbstractDbObject<?>)value));
+		if (value instanceof AbstractDbObject) {
+			return format(state, ((AbstractDbObject<?>) value));
 		}
 		int indentSize = this.getLevel();
 		String indent = CommonUtils.getString('\t', indentSize);
@@ -360,12 +346,12 @@ public abstract class AbstractDifference<T> implements Serializable,
 		return "\n" + indent + getStateText(state) + ":" + value.toStringSimple();
 	}
 
-	protected String getSimpleName(Object obj){
-		if (obj instanceof AbstractDbObject){
-			return ((AbstractDbObject<?>)obj).getSimpleName();
-		} else if (obj instanceof Row){
-			return ((Row)obj).getSimpleName();
-		} else{
+	protected String getSimpleName(Object obj) {
+		if (obj instanceof AbstractDbObject) {
+			return ((AbstractDbObject<?>) obj).getSimpleName();
+		} else if (obj instanceof Row) {
+			return ((Row) obj).getSimpleName();
+		} else {
 			return obj.getClass().getSimpleName();
 		}
 	}

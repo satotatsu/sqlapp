@@ -48,8 +48,7 @@ public abstract class AbstractISViewReader extends ViewReader {
 	}
 
 	@Override
-	protected List<Table> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<Table> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Table> result = list();
@@ -64,8 +63,7 @@ public abstract class AbstractISViewReader extends ViewReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(AbstractISViewReader.class).getString(
-				"views.sql");
+		SqlNode node = getSqlNodeCache(AbstractISViewReader.class).getString("views.sql");
 		return node;
 	}
 

@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * Privilegeのコレクション
  * 
  */
-public final class RoutinePrivilegeCollection extends
-		AbstractDbObjectCollection<RoutinePrivilege> implements
-		HasParent<Catalog>
-, NewElement<RoutinePrivilege, RoutinePrivilegeCollection>{
+public final class RoutinePrivilegeCollection extends AbstractDbObjectCollection<RoutinePrivilege>
+		implements HasParent<Catalog>, NewElement<RoutinePrivilege, RoutinePrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,13 +46,13 @@ public final class RoutinePrivilegeCollection extends
 	}
 
 	@Override
-	protected Supplier<RoutinePrivilegeCollection> newInstance(){
-		return ()->new RoutinePrivilegeCollection();
+	protected Supplier<RoutinePrivilegeCollection> newInstance() {
+		return () -> new RoutinePrivilegeCollection();
 	}
-	
+
 	@Override
-	public RoutinePrivilegeCollection clone(){
-		return (RoutinePrivilegeCollection)super.clone();
+	public RoutinePrivilegeCollection clone() {
+		return (RoutinePrivilegeCollection) super.clone();
 	}
 
 	@Override
@@ -81,8 +79,7 @@ public final class RoutinePrivilegeCollection extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
+	 * @see com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
 	 * .schemas.AbstractDbObject)
 	 */
 	@Override
@@ -105,6 +102,6 @@ public final class RoutinePrivilegeCollection extends
 
 	@Override
 	protected Supplier<RoutinePrivilege> getElementSupplier() {
-		return ()->new RoutinePrivilege();
+		return () -> new RoutinePrivilege();
 	}
 }

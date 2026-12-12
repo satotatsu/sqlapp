@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ViewsProperty<T> extends ViewsGetter{
+public interface ViewsProperty<T> extends ViewsGetter {
 }

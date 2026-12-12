@@ -28,7 +28,7 @@ package com.sqlapp.data.schemas;
 class ConstraintCollectionXmlReaderHandler extends AbstractNamedObjectCollectionXmlReaderHandler<ConstraintCollection> {
 
 	public ConstraintCollectionXmlReaderHandler() {
-		super(()->new ConstraintCollection());
+		super(() -> new ConstraintCollection());
 	}
 
 	@Override
@@ -36,8 +36,7 @@ class ConstraintCollectionXmlReaderHandler extends AbstractNamedObjectCollection
 		super.initializeSetValue();
 		PrimaryKeyConstraintXmlReaderHandler primaryKeyHandler = new PrimaryKeyConstraintXmlReaderHandler();
 		setChild(primaryKeyHandler);
-		this.setAlias(primaryKeyHandler.getLocalName(),
-				SchemaProperties.PRIMARY_KEY.getLabel());
+		this.setAlias(primaryKeyHandler.getLocalName(), SchemaProperties.PRIMARY_KEY.getLabel());
 		setChild(new UniqueConstraint().getDbObjectXmlReaderHandler());
 		setChild(new NotNullConstraint().getDbObjectXmlReaderHandler());
 		setChild(new ExcludeConstraint().getDbObjectXmlReaderHandler());
@@ -49,12 +48,11 @@ class ConstraintCollectionXmlReaderHandler extends AbstractNamedObjectCollection
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object
-	 * , java.lang.String, java.lang.String, java.lang.Object)
+	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object ,
+	 * java.lang.String, java.lang.String, java.lang.Object)
 	 */
 	@Override
-	protected ConstraintCollection getInstance(Object parentObject,
-			ConstraintCollection obj) {
+	protected ConstraintCollection getInstance(Object parentObject, ConstraintCollection obj) {
 		if (parentObject instanceof Table) {
 			Table table = ((Table) parentObject);
 			if (table.getConstraints() != null) {
@@ -68,8 +66,7 @@ class ConstraintCollectionXmlReaderHandler extends AbstractNamedObjectCollection
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.dataset.AbstractNamedObjectListHandler#createNewInstance()
+	 * @see com.sqlapp.dataset.AbstractNamedObjectListHandler#createNewInstance()
 	 */
 	@Override
 	protected ConstraintCollection createNewInstance() {

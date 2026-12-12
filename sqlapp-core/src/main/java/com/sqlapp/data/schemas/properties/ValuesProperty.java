@@ -22,16 +22,15 @@ package com.sqlapp.data.schemas.properties;
 import java.util.Set;
 
 public interface ValuesProperty<T> {
-	
+
 	/**
 	 * @return the values
 	 */
 	Set<String> getValues();
 
 	/**
-	 * @param values
-	 *            the values to set
+	 * @param values the values to set
 	 */
 	T setValues(Set<String> values);
-	
+
 }

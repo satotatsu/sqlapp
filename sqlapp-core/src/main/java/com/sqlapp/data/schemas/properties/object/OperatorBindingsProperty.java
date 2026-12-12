@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface OperatorBindingsProperty<T> extends OperatorBindingsGetter{
+public interface OperatorBindingsProperty<T> extends OperatorBindingsGetter {
 }

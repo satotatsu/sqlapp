@@ -237,19 +237,19 @@ public abstract class Node implements Comparator<Node>, Serializable, Cloneable,
 	 * バインドパラメタの再評価
 	 * <p>
 	 * Array bindings are refreshed only when their SQL and parameter counts remain
-	 * unchanged. Non-fixed arrays inside loops or VALUES require a new {@link #eval(Object)}
-	 * evaluation and return false without updating existing values.
-	 * Grouped bindings also require the recorded source row count to match.
+	 * unchanged. Non-fixed arrays inside loops or VALUES require a new
+	 * {@link #eval(Object)} evaluation and return false without updating existing
+	 * values. Grouped bindings also require the recorded source row count to match.
 	 * 
 	 * @param context
 	 * @param sqlParameters
 	 * @return SQL再評価が不要か?
 	 */
 	public boolean reEval(Object context, SqlParameterCollection sqlParameters) {
-		// Reject changed or unknown row shapes before updating scalar or grouped values.
+		// Reject changed or unknown row shapes before updating scalar or grouped
+		// values.
 		for (BindParameterHolder holder : sqlParameters.getBindParameters()) {
-			if (holder.getBindParameter() == null
-					&& holder.stream().anyMatch(parameter -> !parameter.isFixed())) {
+			if (holder.getBindParameter() == null && holder.stream().anyMatch(parameter -> !parameter.isFixed())) {
 				List<Row> rows = getRowList(context);
 				if (rows == null || rows.isEmpty() || holder.getRowCount() != rows.size()
 						|| holder.getBindParameters().size() % rows.size() != 0) {
@@ -523,7 +523,8 @@ public abstract class Node implements Comparator<Node>, Serializable, Cloneable,
 		try {
 			return getEvaluator().eval(expression, context);
 		} catch (RuntimeException e) {
-			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL position.
+			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL
+			// position.
 			throw handleExceptrion(e);
 		}
 	}

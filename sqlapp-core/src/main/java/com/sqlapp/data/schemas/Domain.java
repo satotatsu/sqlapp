@@ -38,9 +38,9 @@ import com.sqlapp.util.ToStringBuilder;
  * Domain
  * 
  */
-public final class Domain extends AbstractColumn<Domain> implements
-		HasParent<DomainCollection>,OnUpdateProperty<Domain>,DeferrabilityProperty<Domain>
-		,CheckProperty<Domain>, DomainChecksProperty<Domain>, DomainColumnsProperty<Domain>{
+public final class Domain extends AbstractColumn<Domain>
+		implements HasParent<DomainCollection>, OnUpdateProperty<Domain>, DeferrabilityProperty<Domain>,
+		CheckProperty<Domain>, DomainChecksProperty<Domain>, DomainColumnsProperty<Domain> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 
@@ -57,8 +57,8 @@ public final class Domain extends AbstractColumn<Domain> implements
 	}
 
 	@Override
-	protected Supplier<Domain> newInstance(){
-		return ()->new Domain();
+	protected Supplier<Domain> newInstance() {
+		return () -> new Domain();
 	}
 
 	/** on update */
@@ -66,7 +66,7 @@ public final class Domain extends AbstractColumn<Domain> implements
 	/** 制約式 */
 	private String check = null;
 	/** 制約のチェックの遅延 */
-	private Deferrability deferrability=null;
+	private Deferrability deferrability = null;
 	private final DomainCheckConstraintCollection checks = new DomainCheckConstraintCollection(this);
 	private final DomainColumnCollection columns = new DomainColumnCollection(this);
 
@@ -76,7 +76,9 @@ public final class Domain extends AbstractColumn<Domain> implements
 		return columns;
 	}
 
-	/** Named checks for domains requiring more than the legacy single expression. */
+	/**
+	 * Named checks for domains requiring more than the legacy single expression.
+	 */
 	@Override
 	public DomainCheckConstraintCollection getChecks() {
 		return checks;
@@ -137,8 +139,7 @@ public final class Domain extends AbstractColumn<Domain> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		// A domain's source length or precision remains part of its definition,
 		// including types whose ordinary columns do not serialize a size.
@@ -155,8 +156,7 @@ public final class Domain extends AbstractColumn<Domain> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!columns.isEmpty()) {
 			columns.writeXml(stax);
@@ -193,7 +193,7 @@ public final class Domain extends AbstractColumn<Domain> implements
 
 	@Override
 	public Domain setOnUpdate(String onUpdate) {
-		this.onUpdate=onUpdate;
+		this.onUpdate = onUpdate;
 		return instance();
 	}
 

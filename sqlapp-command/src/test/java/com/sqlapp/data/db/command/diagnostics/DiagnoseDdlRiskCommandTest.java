@@ -237,6 +237,88 @@ class DiagnoseDdlRiskCommandTest {
 	}
 
 	@Test
+	void declaredRenamesMatchTheGeneratedSqlAndAreRecordedAsInputs() throws Exception {
+		final File before = before();
+		final File after = xml("renamed.xml", true, t -> t.getColumns().get("legacy_code").setName("code"));
+		final File renames = write("renames.yaml", """
+				formatVersion: 1
+				columns:
+				  - table: {catalog: app, schema: public, name: customer}
+				    from: legacy_code
+				    to: code
+				    note: Shorter name
+				  - table: {catalog: app, schema: public, name: customer}
+				    from: gone
+				    to: other
+				""");
+		final File report = dir.resolve("report.json").toFile();
+		final DiagnoseDdlRiskCommand command = new DiagnoseDdlRiskCommand();
+		command.setBeforeSchemaFile(before);
+		command.setAfterSchemaFile(after);
+		command.setColumnRenameDetection("EXPLICIT");
+		command.setColumnRenamesFile(renames);
+		command.setReportFile(report);
+		command.run();
+		assertEquals(List.of("RENAME_COLUMN"),
+				command.getResult().changes().stream().map(change -> change.kind().name()).toList());
+		assertTrue(command.getResult().findings().isEmpty());
+		assertEquals(List.of("CONFIG_RENAME_UNUSED"),
+				command.getResult().configurationDiagnostics().stream().map(d -> d.code()).toList());
+		final Map<String, Object> json = DdlRiskReport.read(Files.readString(report.toPath()));
+		final Map<?, ?> inputs = (Map<?, ?>) json.get("inputs");
+		final Map<?, ?> renameInput = (Map<?, ?>) inputs.get("columnRenamesFile");
+		assertEquals(renames.getAbsolutePath(), renameInput.get("path"));
+		assertTrue(((String) renameInput.get("sha256")).startsWith("sha256:"));
+		assertEquals("DECLARED", ((Map<?, ?>) ((List<?>) json.get("changes")).getFirst()).get("renameSource"));
+
+		final com.sqlapp.data.db.command.GenerateDiffSqlCommand sql = new com.sqlapp.data.db.command.GenerateDiffSqlCommand();
+		sql.setOriginal(com.sqlapp.data.schemas.SchemaUtils.readXml(before));
+		sql.setTarget(com.sqlapp.data.schemas.SchemaUtils.readXml(after));
+		sql.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT);
+		sql.setColumnRenamesFile(renames);
+		sql.run();
+		final String text = String.join("\n", sql.getSqlOperations().stream().map(op -> op.getSqlText()).toList())
+				.toUpperCase(java.util.Locale.ROOT);
+		assertTrue(text.contains("RENAME"), text);
+		assertFalse(text.contains("DROP"), text);
+		assertEquals(1, sql.getColumnRenameCheck().warnings().size());
+	}
+
+	@Test
+	void renameDeclarationErrorsAreConfigurationErrors() throws Exception {
+		final File before = before();
+		final File after = xml("renamed.xml", true, t -> t.getColumns().get("legacy_code").setName("code"));
+		final File renames = write("renames.yaml", """
+				formatVersion: 1
+				columns:
+				  - table: {catalog: app, schema: public, name: customer}
+				    from: legacy_code
+				    to: code
+				""");
+		final DiagnoseDdlRiskCommand withoutExplicit = new DiagnoseDdlRiskCommand();
+		withoutExplicit.setBeforeSchemaFile(before);
+		withoutExplicit.setAfterSchemaFile(after);
+		withoutExplicit.setColumnRenamesFile(renames);
+		final DdlRiskCommandException mode = assertThrows(DdlRiskCommandException.class, withoutExplicit::run);
+		assertEquals(FailureKind.CONFIGURATION_ERROR, mode.getFailureKind());
+		assertTrue(mode.getMessage().contains("EXPLICIT"), mode.getMessage());
+		final DiagnoseDdlRiskCommand contradiction = new DiagnoseDdlRiskCommand();
+		contradiction.setBeforeSchemaFile(before);
+		contradiction.setAfterSchemaFile(before);
+		contradiction.setColumnRenameDetection("EXPLICIT");
+		contradiction.setColumnRenamesFile(renames);
+		assertEquals(FailureKind.CONFIGURATION_ERROR,
+				assertThrows(DdlRiskCommandException.class, contradiction::run).getFailureKind());
+		final DiagnoseDdlRiskCommand missing = new DiagnoseDdlRiskCommand();
+		missing.setBeforeSchemaFile(before);
+		missing.setAfterSchemaFile(after);
+		missing.setColumnRenameDetection("EXPLICIT");
+		missing.setColumnRenamesFile(dir.resolve("missing.yaml").toFile());
+		assertEquals(FailureKind.INPUT_ERROR,
+				assertThrows(DdlRiskCommandException.class, missing::run).getFailureKind());
+	}
+
+	@Test
 	void markdownEscapesIdentifiers() {
 		assertEquals("a\\_b \\| &lt;x&gt; \\`c\\`", DdlRiskReport.escape("a_b | <x> `c`"));
 		assertEquals("\"a\\\"b\"", DdlRiskReport.quote("a\"b"));

@@ -23,7 +23,8 @@ class ExpressionIdentifiersTest {
 		final var renames = Map.of("QTY", "quantity", "status", "状態", "len", "length_cm");
 		assertEquals("(quantity > 0 AND \"状態\" IN ('qty', 'status'))",
 				ExpressionIdentifiers.rename("(qty > 0 AND [status] IN ('qty', 'status'))", renames, QUOTE));
-		// Functions and qualifiers keep their names; the column part of t.col is renamed.
+		// Functions and qualifiers keep their names; the column part of t.col is
+		// renamed.
 		assertEquals("len(\"状態\") = 3 AND items.quantity > 0",
 				ExpressionIdentifiers.rename("len(status) = 3 AND items.qty > 0", renames, QUOTE));
 	}

@@ -19,8 +19,8 @@ import java.util.List;
  * @param recordFailed {@code true} when the result could not be recorded
  * @param expiry       result of the expiry operations, run after the creation
  *                     in their own transaction
- * @param recovery     result of finishing a pending detach, run before
- *                     anything else
+ * @param recovery     result of finishing a pending detach, run before anything
+ *                     else
  */
 public record PartitionParentApplyResult(String policyId, String schemaName, String tableName,
 		ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
@@ -33,7 +33,10 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 		APPLIED,
 		/** Nothing to create. */
 		NO_CHANGE,
-		/** Not applied: the plan, a precondition, a permission or an approval did not allow it. */
+		/**
+		 * Not applied: the plan, a precondition, a permission or an approval did not
+		 * allow it.
+		 */
 		NOT_APPLIED,
 		/** Not applied: another run held the run lock. */
 		DEFERRED_CONCURRENT,
@@ -46,7 +49,9 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 		 * planned state. This does not prove that this run committed it.
 		 */
 		VERIFIED_APPLIED,
-		/** The commit result was not known, and the database was then found unchanged. */
+		/**
+		 * The commit result was not known, and the database was then found unchanged.
+		 */
 		VERIFIED_NOT_APPLIED,
 		/** The commit result was not known, and the database is in neither state. */
 		NEEDS_REVIEW
@@ -61,10 +66,9 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without a recovery.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName,
-			ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
-			String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
-			PartitionExpiryResult expiry) {
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
+			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed, PartitionExpiryResult expiry) {
 		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
 				recordFailed, expiry, null);
 	}
@@ -72,9 +76,9 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	/**
 	 * A result without expiry operations.
 	 */
-	public PartitionParentApplyResult(String policyId, String schemaName, String tableName,
-			ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
-			String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName, ParentTableIdentity parent,
+			Status status, PartitionApplySupport.FailureKind failureKind, String sqlState, String message,
+			List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
 		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
 				recordFailed, null, null);
 	}

@@ -57,8 +57,7 @@ public class ResultSetColumnReader extends ColumnReader {
 		ExResultSet rs = null;
 		List<Column> result = null;
 		try {
-			String sql = getMetadataSql(this.getCatalogName(),
-					this.getSchemaName(), this.getObjectName());
+			String sql = getMetadataSql(this.getCatalogName(), this.getSchemaName(), this.getObjectName());
 			ps = connection.prepareStatement(sql);
 			rs = new ExResultSet(ps.executeQuery());
 			result = getColumnMetadata(rs, this.getColumnName());
@@ -75,14 +74,10 @@ public class ResultSetColumnReader extends ColumnReader {
 	 * メタデータ取得用のSQLを取得します
 	 * 
 	 */
-	private String getMetadataSql(String catalogName, String schemaName,
-			String objectName) {
+	private String getMetadataSql(String catalogName, String schemaName, String objectName) {
 		SqlBuilder sql = new SqlBuilder(this.getDialect());
 		sql.select().lineBreak(" *");
-		sql.from()
-				.space()
-				._add(this.getDialect().getObjectFullName(catalogName,
-						schemaName, objectName));
+		sql.from().space()._add(this.getDialect().getObjectFullName(catalogName, schemaName, objectName));
 		sql.where()._add(" 1=0");
 		return sql.toString();
 	}
@@ -91,16 +86,13 @@ public class ResultSetColumnReader extends ColumnReader {
 	 * ResultSetのメタデータのカラム情報の読み込み
 	 * 
 	 * @param rs
-	 * @param table
-	 *            データテーブル
+	 * @param table データテーブル
 	 * @throws SQLException
 	 */
-	protected List<Column> getColumnMetadata(ResultSet rs, String columnName)
-			throws SQLException {
+	protected List<Column> getColumnMetadata(ResultSet rs, String columnName) throws SQLException {
 		Pattern pattern = null;
 		if (!isEmpty(columnName)) {
-			pattern = Pattern.compile(columnName.replaceAll("[%]", ".*"),
-					Pattern.CASE_INSENSITIVE);
+			pattern = Pattern.compile(columnName.replaceAll("[%]", ".*"), Pattern.CASE_INSENSITIVE);
 		}
 		List<Column> result = list();
 		for (Column column : JdbcMetadataUtils.getColumnMetadata(rs, getDialect())) {
@@ -116,16 +108,14 @@ public class ResultSetColumnReader extends ColumnReader {
 	}
 
 	@Override
-	protected List<Column> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<Column> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		PreparedStatement ps = null;
 		ExResultSet rs = null;
 		List<Column> result = null;
 		try {
-			ps = connection.prepareStatement(getMetadataSql(
-					this.getCatalogName(context), this.getSchemaName(context),
-					this.getObjectName()));
+			ps = connection.prepareStatement(
+					getMetadataSql(this.getCatalogName(context), this.getSchemaName(context), this.getObjectName()));
 			rs = new ExResultSet(ps.executeQuery());
 			result = getColumnMetadata(rs, this.getColumnName());
 		} catch (SQLException e) {

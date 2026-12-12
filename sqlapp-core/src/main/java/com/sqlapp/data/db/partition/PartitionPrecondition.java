@@ -17,9 +17,9 @@ public record PartitionPrecondition(String description, Status status) {
 		/** Not checked yet; the operation is not applied until it is checked. */
 		UNCONFIRMED,
 		/**
-		 * Checked by the database when the DDL runs, under the lock of the DDL, so
-		 * that no change between a check and the DDL can break it. The DDL fails
-		 * when it does not hold.
+		 * Checked by the database when the DDL runs, under the lock of the DDL, so that
+		 * no change between a check and the DDL can break it. The DDL fails when it
+		 * does not hold.
 		 */
 		ENFORCED_BY_DDL
 	}

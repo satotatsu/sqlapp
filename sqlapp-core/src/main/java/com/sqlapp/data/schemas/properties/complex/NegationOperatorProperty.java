@@ -34,10 +34,12 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface NegationOperatorProperty<T extends DbCommonObject<?>> extends NegationOperatorNameProperty<T>,NegationOperatorSchemaNameProperty<T>{
+public interface NegationOperatorProperty<T extends DbCommonObject<?>>
+		extends NegationOperatorNameProperty<T>, NegationOperatorSchemaNameProperty<T> {
 
-	default Operator getNegationOperator(){
-		Operator obj= SimpleBeanUtils.getField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
+	default Operator getNegationOperator() {
+		Operator obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setNegationOperator(obj);
 		}
@@ -45,47 +47,48 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>> extends N
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setNegationOperator(Operator value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>)this);
+	default T setNegationOperator(Operator value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getNegationOperatorSchemaName(){
-		return getNegationOperator()==null?null:getNegationOperator().getSchemaName();
+	default String getNegationOperatorSchemaName() {
+		return getNegationOperator() == null ? null : getNegationOperator().getSchemaName();
 	}
 
 	@Override
-	default String getNegationOperatorName(){
-		return getNegationOperator()==null?null:getNegationOperator().getName();
+	default String getNegationOperatorName() {
+		return getNegationOperator() == null ? null : getNegationOperator().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setNegationOperatorName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setNegationOperator(null);
-		} else{
-			if (this.getNegationOperator()==null||!CommonUtils.eq(this.getNegationOperatorName(), name)){
-				Operator obj=new Operator(name);
+		} else {
+			if (this.getNegationOperator() == null || !CommonUtils.eq(this.getNegationOperatorName(), name)) {
+				Operator obj = new Operator(name);
 				this.setNegationOperator(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setNegationOperatorSchemaName(String name) {
-		if (this.getNegationOperator()==null||!CommonUtils.eq(this.getNegationOperatorSchemaName(), name)){
-			Operator obj=new Operator();
+		if (this.getNegationOperator() == null || !CommonUtils.eq(this.getNegationOperatorSchemaName(), name)) {
+			Operator obj = new Operator();
 			obj.setSchemaName(name);
 			this.setNegationOperator(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

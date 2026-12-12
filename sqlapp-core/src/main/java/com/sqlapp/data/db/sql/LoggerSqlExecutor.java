@@ -31,10 +31,10 @@ import com.sqlapp.jdbc.sql.AbstractSqlRegistry;
  * 
  */
 public class LoggerSqlExecutor extends AbstractSqlExecutor {
-	protected static final Logger loggger = LogManager
-			.getLogger(AbstractSqlRegistry.class);
+	protected static final Logger loggger = LogManager.getLogger(AbstractSqlRegistry.class);
+
 	@Override
-	protected void write(final String value){
+	protected void write(final String value) {
 		loggger.info(value);
 	}
 

@@ -218,10 +218,8 @@ public final class ConstraintCollection extends AbstractSchemaObjectCollection<C
 		return c;
 	}
 
-	public NotNullConstraint addNotNullConstraint(final String constraintName,
-			final Column column) {
-		final NotNullConstraint constraint = new NotNullConstraint(
-				constraintName, column);
+	public NotNullConstraint addNotNullConstraint(final String constraintName, final Column column) {
+		final NotNullConstraint constraint = new NotNullConstraint(constraintName, column);
 		add(constraint);
 		return constraint;
 	}

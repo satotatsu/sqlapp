@@ -1,9 +1,8 @@
 # Explicit column rename declarations
 
-Status: approved specification, not implemented. Approved: 2026-12-12.
+Status: implemented. Approved and implemented: 2026-12-12.
 
-本書は承認済みの日本語仕様である。型名・設定名・ファイル形式は提案であり、
-既存 API の存在を示さない。前提は [設計方針](design-principles.md) の
+本書は承認済みの日本語仕様である。§11 に実装との差分をまとめる。前提は [設計方針](design-principles.md) の
 「スキーマ差分は既定で列の rename を推定しない」と、
 [DDL リスク診断の設計](ddl-risk-diagnostics-design.md) である。
 
@@ -156,3 +155,31 @@ equals handler で決まり、生成 SQL と診断が同じ結果になる。
 2. ~~適用済み・未使用の宣言の扱い~~：警告に決定。矛盾・重複・連鎖・入れ替えはエラー。
 3. ~~宣言を渡したときのモード~~：`EXPLICIT` の明示を求める。自動では切り替えない。
 4. ~~`INFER` と宣言の併用~~：初版では併用しない（排他）。
+
+## 11. 実装メモ（2026-12-12）
+
+- core: `ColumnRenameDetection.EXPLICIT`、`ColumnRenameDeclaration`（1件の宣言）、
+  `ColumnRenameDeclarations`（不変のリスト。重複・連鎖・入れ替えを生成時に拒否し、
+  `check(before, after)` で適用・警告・エラーを判定）、`ColumnRenameDeclarationException`。
+  列の差分は、まず `NONE` と同じに DROP と ADD を作り、宣言した組をその DROP の
+  位置で1つの Modified に置き換える。
+- 宣言は §7 の案と違い、`DefaultSchemaEqualsHandler` ではなく基底の `EqualsHandler`
+  に持たせた（`getColumnRenameDeclarations` / `setColumnRenameDeclarations`）。
+  モードと同じ場所にあり、差分は `EqualsHandler` しか受け取らないためである。
+  宣言があってモードが `EXPLICIT` でなければ、差分の実行時にもエラーにする。
+- §4 の表にない「`from` が変更前だけにあり、`to` が変更後にない」場合はエラーに
+  した。rename の意図が黙って DROP になるためである。
+- DDL リスク診断の設定の診断コードは、既存の `CONFIG_UNUSED_SUPPRESSION` に合わせて
+  `CONFIG_RENAME_ALREADY_APPLIED` と `CONFIG_RENAME_UNUSED` とした。`SchemaChange`
+  に `renameSource`（`DECLARED` / `INFERRED`）を加え、JSON レポートの `inputs` に
+  `columnRenamesFile` のパスと SHA-256 を記録する。宣言ファイルがあるときだけ、
+  その SHA-256 を `configurationFingerprint` に含める（宣言のない実行の値は変えない）。
+- command: `ColumnRenamesFile`（YAML の読み込みと、equals handler の複製への適用）。
+  `GenerateDiffSqlCommand`、`DiffCommand`、`DiagnoseDdlRiskCommand` に
+  `columnRenameDetection` と `columnRenamesFile` を追加した。共有の equals handler は
+  変更しない。
+- `generateDiffSql` の `withVersionDown` は、`swap()` の後も `beforeRun` が
+  Schema XML を元の向きで読み直していたため、バージョンダウンの SQL が順方向と同じに
+  なっていた（既存の不具合）。読み込みを入れ替えの向きに合わせて直し、宣言は逆向きに
+  適用する。
+- 利用者向けの説明は [列の rename の宣言](../gradle-plugin/column-renames.md)。

@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * Long配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class LongObjectArrayConverter extends AbstractArrayConverter<Long[],Long>{
+public class LongObjectArrayConverter extends AbstractArrayConverter<Long[], Long> {
 
 	/**
 	 * serialVersionUID
@@ -42,7 +43,7 @@ public class LongObjectArrayConverter extends AbstractArrayConverter<Long[],Long
 
 	@Override
 	protected void setArray(Long[] array, int i, Long value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

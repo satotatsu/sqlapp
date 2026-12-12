@@ -8,7 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import com.sqlapp.data.diagnostics.ConfigurationDiagnostic;
 import com.sqlapp.data.diagnostics.DiagnosticFinding;
+import com.sqlapp.data.diagnostics.DiagnosticSeverity;
 import com.sqlapp.data.diagnostics.DiagnosticPolicy;
 import com.sqlapp.data.diagnostics.DiagnosticPolicy.Application;
 import com.sqlapp.data.diagnostics.DiagnosticPolicy.PolicyEvaluation;
@@ -23,6 +25,10 @@ import com.sqlapp.data.diagnostics.VerificationStatus;
 import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.CheckConstraint;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.ColumnRenameDeclaration;
+import com.sqlapp.data.schemas.ColumnRenameDeclarationException;
+import com.sqlapp.data.schemas.ColumnRenameDeclarations;
+import com.sqlapp.data.schemas.ColumnRenameDetection;
 import com.sqlapp.data.schemas.Constraint;
 import com.sqlapp.data.schemas.DbCommonObject;
 import com.sqlapp.data.schemas.DbObject;
@@ -46,14 +52,14 @@ import com.sqlapp.data.schemas.properties.SchemaNameProperty;
 import com.sqlapp.data.schemas.properties.TableNameProperty;
 
 /**
- * Diagnoses the risks of the structural changes between two Schema models of one
- * database. This is the high-level entry point of DDL risk diagnostics.
+ * Diagnoses the risks of the structural changes between two Schema models of
+ * one database. This is the high-level entry point of DDL risk diagnostics.
  * <p>
  * The changes are taken from the same schema diff that SQL generation uses. The
  * diagnostics are offline: no database is read and no SQL is executed. Each
- * in-scope change is evaluated by every applicable rule of {@link DdlRiskRules};
- * every other change is kept as out of scope with its reason. Hand-written SQL is
- * not analyzed.
+ * in-scope change is evaluated by every applicable rule of
+ * {@link DdlRiskRules}; every other change is kept as out of scope with its
+ * reason. Hand-written SQL is not analyzed.
  * </p>
  *
  * <pre>
@@ -99,8 +105,14 @@ public final class DdlRiskAnalyzer {
 		final DatabaseCondition database = resolveDatabase(before, after, options);
 		final EqualsHandler equalsHandler = options.equalsHandler() != null ? options.equalsHandler()
 				: new DefaultSchemaEqualsHandler();
-		final DbObjectDifference difference = ((DbObject) before).diff((DbObject) after, equalsHandler);
-		final Walker walker = new Walker();
+		final List<ConfigurationDiagnostic> renameDiagnostics = checkRenames(before, after, equalsHandler);
+		final DbObjectDifference difference;
+		try {
+			difference = ((DbObject) before).diff((DbObject) after, equalsHandler);
+		} catch (final ColumnRenameDeclarationException e) {
+			throw new DiagnosticConfigurationException(e.getMessage());
+		}
+		final Walker walker = new Walker(equalsHandler);
 		if (difference.getState().isChanged()) {
 			walker.node(difference);
 		}
@@ -113,13 +125,34 @@ public final class DdlRiskAnalyzer {
 				equalsHandler.getColumnRenameDetection());
 		final int indeterminate = (int) walker.evaluations.stream()
 				.filter(evaluation -> evaluation.outcome() == RuleOutcome.INDETERMINATE).count();
-		final PolicyEvaluation policyResult = policy.evaluate(application.findings(), indeterminate,
-				application.diagnostics());
+		final List<ConfigurationDiagnostic> diagnostics = new ArrayList<>(renameDiagnostics);
+		diagnostics.addAll(application.diagnostics());
+		final PolicyEvaluation policyResult = policy.evaluate(application.findings(), indeterminate, diagnostics);
 		final DdlRiskSummary summary = DdlRiskSummary.of(walker.changes, walker.evaluations, application.findings(),
-				application.diagnostics(), coverage);
+				diagnostics, coverage);
 		return new DdlRiskResult(DdlRiskRules.RULESET_ID, DdlRiskRules.RULESET_VERSION, DdlRiskRules.ALL, database,
-				walker.changes, walker.evaluations, application.findings(), application.diagnostics(), coverage,
-				summary, policy, policyResult);
+				walker.changes, walker.evaluations, application.findings(), diagnostics, coverage, summary, policy,
+				policyResult);
+	}
+
+	/**
+	 * Configuration diagnostic code for a declared rename that is already applied.
+	 */
+	public static final String RENAME_ALREADY_APPLIED = "CONFIG_" + ColumnRenameDeclarations.RENAME_ALREADY_APPLIED;
+	/** Configuration diagnostic code for a declared rename that matches nothing. */
+	public static final String RENAME_UNUSED = "CONFIG_" + ColumnRenameDeclarations.RENAME_UNUSED;
+
+	private static List<ConfigurationDiagnostic> checkRenames(final DbCommonObject<?> before,
+			final DbCommonObject<?> after, final EqualsHandler equalsHandler) {
+		try {
+			equalsHandler.validateColumnRenameSettings();
+			return equalsHandler.getColumnRenameDeclarations().check(before, after).warnings().stream()
+					.map(warning -> new ConfigurationDiagnostic("CONFIG_" + warning.code(), DiagnosticSeverity.WARNING,
+							warning.message(), null))
+					.toList();
+		} catch (final ColumnRenameDeclarationException e) {
+			throw new DiagnosticConfigurationException(e.getMessage());
+		}
 	}
 
 	// ---------------------------------------------------------------- database
@@ -143,8 +176,8 @@ public final class DdlRiskAnalyzer {
 			throw missing("Only the " + (from.name() == null ? "after" : "before") + " Schema XML records the "
 					+ "database product. It is not copied to the other input; set it for both inputs.");
 		} else if (!from.name().equalsIgnoreCase(to.name())) {
-			throw new DiagnosticConfigurationException("The inputs are of different database products ("
-					+ from.name() + ", " + to.name() + "). DDL risk diagnostics compare two states of one database; "
+			throw new DiagnosticConfigurationException("The inputs are of different database products (" + from.name()
+					+ ", " + to.name() + "). DDL risk diagnostics compare two states of one database; "
 					+ "use the migration assessment for a migration between products.");
 		} else {
 			product = to.name();
@@ -172,9 +205,9 @@ public final class DdlRiskAnalyzer {
 	}
 
 	private static DiagnosticConfigurationException missing(final String message) {
-		return new DiagnosticConfigurationException(message
-				+ " Set databaseProduct and databaseVersion, for example: databaseProduct: PostgreSQL, "
-				+ "databaseVersion: \"16\".");
+		return new DiagnosticConfigurationException(
+				message + " Set databaseProduct and databaseVersion, for example: databaseProduct: PostgreSQL, "
+						+ "databaseVersion: \"16\".");
 	}
 
 	private static void checkContradiction(final String what, final String side, final String recorded,
@@ -236,6 +269,9 @@ public final class DdlRiskAnalyzer {
 	private static final String RENAME_NOTE = "The schema diff inferred a rename (columnRenameDetection INFER), "
 			+ "so generated SQL renames the column and keeps its data. Confirm that a rename is intended.";
 
+	private static final String DECLARED_RENAME_NOTE = "Declared rename (columnRenameDetection EXPLICIT); generated "
+			+ "SQL renames the column and keeps its data.";
+
 	/** Collects changes, evaluations and raw findings in diff order. */
 	private static final class Walker {
 		final List<SchemaChange> changes = new ArrayList<>();
@@ -243,6 +279,25 @@ public final class DdlRiskAnalyzer {
 		final List<DiagnosticFinding> findings = new ArrayList<>();
 		private int changeSequence;
 		private int findingSequence;
+		private final EqualsHandler equalsHandler;
+		private final RenameSource renameSource;
+
+		Walker(final EqualsHandler equalsHandler) {
+			this.equalsHandler = equalsHandler;
+			this.renameSource = equalsHandler.getColumnRenameDetection() == ColumnRenameDetection.EXPLICIT
+					? RenameSource.DECLARED
+					: RenameSource.INFERRED;
+		}
+
+		private String renameNote(final Table table, final Column before) {
+			if (renameSource == RenameSource.INFERRED) {
+				return RENAME_NOTE;
+			}
+			final ColumnRenameDeclaration declaration = equalsHandler.getColumnRenameDeclarations().find(table,
+					before.getName());
+			return declaration == null || declaration.note() == null ? DECLARED_RENAME_NOTE
+					: DECLARED_RENAME_NOTE + " Note: " + declaration.note();
+		}
 
 		void node(final DbObjectDifference difference) {
 			final Object object = difference.getTarget() != null ? difference.getTarget() : difference.getOriginal();
@@ -262,7 +317,9 @@ public final class DdlRiskAnalyzer {
 			}
 		}
 
-		/** Walks child objects and returns the names of the changed scalar properties. */
+		/**
+		 * Walks child objects and returns the names of the changed scalar properties.
+		 */
 		private List<String> children(final DbObjectDifference difference) {
 			final List<String> scalars = new ArrayList<>();
 			for (final Map.Entry<String, Difference<?>> entry : difference.getChangedProperties().entrySet()) {
@@ -307,8 +364,8 @@ public final class DdlRiskAnalyzer {
 			final Table before = (Table) difference.getOriginal();
 			final Table after = (Table) difference.getTarget();
 			if (difference.getState() == State.Added) {
-				outOfScope(SchemaChangeKind.ADD_TABLE, tableTarget(after), null, OutOfScopeReason.NEW_OBJECT,
-						List.of(), null, null, "A new table has no existing rows; its columns and constraints are not "
+				outOfScope(SchemaChangeKind.ADD_TABLE, tableTarget(after), null, OutOfScopeReason.NEW_OBJECT, List.of(),
+						null, null, "A new table has no existing rows; its columns and constraints are not "
 								+ "subject to the data-dependent rules.");
 				return;
 			}
@@ -374,8 +431,7 @@ public final class DdlRiskAnalyzer {
 				final DiagnosticTarget target = columnTarget(table, before);
 				final String changeId = inScope(SchemaChangeKind.DROP_COLUMN, target, null, List.of(),
 						ColumnTypes.describe(before), null, null);
-				risk(DdlRiskRules.DROP_COLUMN, changeId, target,
-						"Dropping the column deletes its values in every row.",
+				risk(DdlRiskRules.DROP_COLUMN, changeId, target, "Dropping the column deletes its values in every row.",
 						"Confirm that the values are no longer needed or are migrated. Suppress the finding with a "
 								+ "reason when the drop is intended.",
 						null);
@@ -385,8 +441,8 @@ public final class DdlRiskAnalyzer {
 				final DiagnosticTarget target = columnTarget(table, after);
 				if (!after.isNotNull()) {
 					outOfScope(SchemaChangeKind.ADD_COLUMN, target, null, OutOfScopeReason.NO_APPLICABLE_RULE,
-							List.of(), null, ColumnTypes.describe(after), "A nullable column needs no value for "
-									+ "existing rows.");
+							List.of(), null, ColumnTypes.describe(after),
+							"A nullable column needs no value for " + "existing rows.");
 					return;
 				}
 				final String changeId = inScope(SchemaChangeKind.ADD_COLUMN, target, null, List.of(), null,
@@ -403,7 +459,7 @@ public final class DdlRiskAnalyzer {
 			final List<String> properties = new ArrayList<>(difference.getChangedProperties().keySet());
 			final boolean typeChanged = ColumnTypes.typeChanged(before, after);
 			final boolean notNullAdded = !before.isNotNull() && after.isNotNull();
-			final String note = renamed ? RENAME_NOTE : null;
+			final String note = renamed ? renameNote(table, before) : null;
 			if (!typeChanged && !notNullAdded) {
 				outOfScope(kind, target, previous, OutOfScopeReason.NO_APPLICABLE_RULE, properties,
 						ColumnTypes.describe(before), ColumnTypes.describe(after), note);
@@ -473,8 +529,8 @@ public final class DdlRiskAnalyzer {
 			final SchemaChangeKind kind = difference.getState() == State.Added ? SchemaChangeKind.ADD_INDEX
 					: difference.getState() == State.Deleted ? SchemaChangeKind.DROP_INDEX
 							: SchemaChangeKind.MODIFY_INDEX;
-			final boolean newUniqueness = after != null && after.isUnique() && (difference.getState() == State.Added
-					|| !before.isUnique() || redefinesUniqueness(properties));
+			final boolean newUniqueness = after != null && after.isUnique()
+					&& (difference.getState() == State.Added || !before.isUnique() || redefinesUniqueness(properties));
 			if (!newUniqueness) {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
@@ -520,11 +576,11 @@ public final class DdlRiskAnalyzer {
 		// ---------------------------------------------------------- records
 
 		private String inScope(final SchemaChangeKind kind, final DiagnosticTarget target,
-				final DiagnosticTarget previous, final List<String> properties, final String before,
-				final String after, final String note) {
+				final DiagnosticTarget previous, final List<String> properties, final String before, final String after,
+				final String note) {
 			final String changeId = nextChangeId();
 			changes.add(new SchemaChange(changeId, kind, target, previous, DiagnosticScope.IN_SCOPE, null, properties,
-					before, after, note));
+					before, after, note, source(kind)));
 			return changeId;
 		}
 
@@ -532,7 +588,11 @@ public final class DdlRiskAnalyzer {
 				final DiagnosticTarget previous, final OutOfScopeReason reason, final List<String> properties,
 				final String before, final String after, final String note) {
 			changes.add(new SchemaChange(nextChangeId(), kind, target, previous, DiagnosticScope.OUT_OF_SCOPE, reason,
-					properties, before, after, note));
+					properties, before, after, note, source(kind)));
+		}
+
+		private RenameSource source(final SchemaChangeKind kind) {
+			return kind == SchemaChangeKind.RENAME_COLUMN ? renameSource : null;
 		}
 
 		private String nextChangeId() {

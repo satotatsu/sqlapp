@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface StrategyNumberProperty<T>{
+public interface StrategyNumberProperty<T> {
 	int getStrategyNumber();
 
 	T setStrategyNumber(int value);

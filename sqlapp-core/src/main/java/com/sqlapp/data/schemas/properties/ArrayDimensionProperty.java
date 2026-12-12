@@ -22,14 +22,15 @@ package com.sqlapp.data.schemas.properties;
 public interface ArrayDimensionProperty<T> {
 	/**
 	 * 配列型の場合の次元数を返します
+	 * 
 	 * @return the arrayDimension
 	 */
 	int getArrayDimension();
 
 	/**
 	 * 配列型の場合の次元数を設定します
-	 * @param arrayDimension
-	 *            the arrayDimension to set
+	 * 
+	 * @param arrayDimension the arrayDimension to set
 	 */
 	T setArrayDimension(int arrayDimension);
 }

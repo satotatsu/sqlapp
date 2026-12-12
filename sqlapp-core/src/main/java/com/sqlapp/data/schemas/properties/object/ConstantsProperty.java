@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ConstantsProperty<T> extends ConstantsGetter{
+public interface ConstantsProperty<T> extends ConstantsGetter {
 }

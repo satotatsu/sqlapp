@@ -824,8 +824,7 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Ser
 	 * 
 	 */
 	public T setJdbcTypeHandler(final Converter<?> statementConverter, final Converter<?> resultSetconverter) {
-		this.setJdbcTypeHandler(
-				new DefaultJdbcTypeHandler(this.getJdbcType(), statementConverter, resultSetconverter));
+		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getJdbcType(), statementConverter, resultSetconverter));
 		return this.instance();
 	}
 

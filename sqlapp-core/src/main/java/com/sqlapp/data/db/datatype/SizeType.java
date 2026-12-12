@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.data.db.datatype;
+
 /**
  * サイズのタイプ
+ * 
  * @author 竜夫
  *
  */

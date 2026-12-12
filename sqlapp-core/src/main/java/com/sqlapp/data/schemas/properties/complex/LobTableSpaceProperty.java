@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface LobTableSpaceProperty<T extends DbCommonObject<?>> extends LobTableSpaceNameProperty<T>{
+public interface LobTableSpaceProperty<T extends DbCommonObject<?>> extends LobTableSpaceNameProperty<T> {
 
-	default TableSpace getLobTableSpace(){
-		TableSpace obj= SimpleBeanUtils.getField(this, SchemaProperties.LOB_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
+	default TableSpace getLobTableSpace() {
+		TableSpace obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.LOB_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setLobTableSpace(obj);
 		}
@@ -44,31 +45,31 @@ public interface LobTableSpaceProperty<T extends DbCommonObject<?>> extends LobT
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setLobTableSpace(TableSpace value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>)this);
+	default T setLobTableSpace(TableSpace value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.LOB_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getLobTableSpaceName(){
-		return getLobTableSpace()==null?null:getLobTableSpace().getName();
+	default String getLobTableSpaceName() {
+		return getLobTableSpace() == null ? null : getLobTableSpace().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setLobTableSpaceName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setLobTableSpace(null);
-		} else{
-			if (this.getLobTableSpace()==null||!CommonUtils.eq(this.getLobTableSpaceName(), name)){
-				TableSpace tableSpace=new TableSpace(name);
+		} else {
+			if (this.getLobTableSpace() == null || !CommonUtils.eq(this.getLobTableSpaceName(), name)) {
+				TableSpace tableSpace = new TableSpace(name);
 				this.setLobTableSpace(tableSpace);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

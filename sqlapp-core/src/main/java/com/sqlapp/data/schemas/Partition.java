@@ -36,10 +36,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Partition extends AbstractPartition<Partition> implements 
-		HasParent<PartitionCollection>
-	, SubPartitionsProperty<Partition>
-{
+public final class Partition extends AbstractPartition<Partition>
+		implements HasParent<PartitionCollection>, SubPartitionsProperty<Partition> {
 	/**
 	 * serialVersionUID
 	 */
@@ -59,10 +57,10 @@ public final class Partition extends AbstractPartition<Partition> implements
 	public Partition(String partitionName) {
 		super(partitionName);
 	}
-	
+
 	@Override
-	protected Supplier<Partition> newInstance(){
-		return ()->new Partition();
+	protected Supplier<Partition> newInstance() {
+		return () -> new Partition();
 	}
 
 	/** 子パーティション情報 */
@@ -97,14 +95,12 @@ public final class Partition extends AbstractPartition<Partition> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(subPartitions)) {
 			subPartitions.writeXml(stax);
@@ -120,11 +116,10 @@ public final class Partition extends AbstractPartition<Partition> implements
 	}
 
 	/**
-	 * @param subPartitions
-	 *            the subPartitions to set
+	 * @param subPartitions the subPartitions to set
 	 */
 	protected Partition setSubPartitions(SubPartitionCollection subPartitions) {
-		if (subPartitions!=null){
+		if (subPartitions != null) {
 			subPartitions.setParent(this);
 		}
 		this.subPartitions = subPartitions;

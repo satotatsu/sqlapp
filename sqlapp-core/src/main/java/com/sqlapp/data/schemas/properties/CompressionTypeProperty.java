@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface CompressionTypeProperty<T>{
+public interface CompressionTypeProperty<T> {
 	String getCompressionType();
 
 	T setCompressionType(String value);

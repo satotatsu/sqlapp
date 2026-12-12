@@ -28,8 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
-		implements HasParent<Schema>
-, NewElement<Rule, RuleCollection>{
+		implements HasParent<Schema>, NewElement<Rule, RuleCollection> {
 
 	/**
 	 * serialVersionUID
@@ -50,10 +49,10 @@ public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
 	}
 
 	@Override
-	protected Supplier<RuleCollection> newInstance(){
-		return ()->new RuleCollection();
+	protected Supplier<RuleCollection> newInstance() {
+		return () -> new RuleCollection();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -77,7 +76,7 @@ public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
 	 */
 	@Override
 	public RuleCollection clone() {
-		return (RuleCollection)super.clone();
+		return (RuleCollection) super.clone();
 	}
 
 	/*
@@ -97,6 +96,6 @@ public final class RuleCollection extends AbstractSchemaObjectCollection<Rule>
 
 	@Override
 	protected Supplier<Rule> getElementSupplier() {
-		return ()->new Rule();
+		return () -> new Rule();
 	}
 }

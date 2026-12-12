@@ -28,7 +28,7 @@ package com.sqlapp.data.db.sql;
 public class StandardOutSqlExecutor extends AbstractSqlExecutor {
 
 	@Override
-	protected void write(String value){
+	protected void write(String value) {
 		System.out.print(value);
 	}
 

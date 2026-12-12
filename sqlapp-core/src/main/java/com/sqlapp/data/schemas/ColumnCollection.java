@@ -26,11 +26,8 @@ import java.util.function.Supplier;
  * カラムのコレクション
  * 
  */
-public final class ColumnCollection extends
-		AbstractSchemaObjectCollection<Column> implements UnOrdered,
-		HasParent<Table>
-	, NewElement<Column, ColumnCollection>
-	{
+public final class ColumnCollection extends AbstractSchemaObjectCollection<Column>
+		implements UnOrdered, HasParent<Table>, NewElement<Column, ColumnCollection> {
 	/**
 	 * コンストラクタ
 	 */
@@ -45,15 +42,15 @@ public final class ColumnCollection extends
 	protected ColumnCollection(Table table) {
 		super(table);
 	}
-	
+
 	@Override
-	protected Supplier<ColumnCollection> newInstance(){
-		return ()->new ColumnCollection();
+	protected Supplier<ColumnCollection> newInstance() {
+		return () -> new ColumnCollection();
 	}
-	
+
 	@Override
-	public ColumnCollection clone(){
-		return (ColumnCollection)super.clone();
+	public ColumnCollection clone() {
+		return (ColumnCollection) super.clone();
 	}
 
 	/**
@@ -64,15 +61,14 @@ public final class ColumnCollection extends
 	/**
 	 * 指定した名称のカラムを追加します
 	 * 
-	 * @param name
-	 *            カラム名
+	 * @param name カラム名
 	 */
 	public ColumnCollection add(String name) {
 		Column column = new Column(name);
 		this.add(column);
 		return this;
 	}
-	
+
 	public ColumnCollection add(String name, Consumer<Column> cons) {
 		Column obj = new Column(name);
 		this.add(obj);
@@ -114,8 +110,7 @@ public final class ColumnCollection extends
 			super.initializeSchemaInfo(column);
 			return;
 		}
-		if (equalsIgnoreCase(column.getCatalogName(), getParent()
-				.getCatalogName())) {
+		if (equalsIgnoreCase(column.getCatalogName(), getParent().getCatalogName())) {
 			column.setCatalogName(null);
 		} else {
 			column.setCatalogName(getParent().getCatalogName());
@@ -170,8 +165,7 @@ public final class ColumnCollection extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObjectCollection#find(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractNamedObjectCollection#find(com.sqlapp
 	 * .data.schemas.AbstractNamedObject)
 	 */
 	@Override
@@ -198,14 +192,14 @@ public final class ColumnCollection extends
 		}
 		return null;
 	}
-	
+
 	@Override
 	protected Supplier<Column> getElementSupplier() {
-		return ()->new Column();
+		return () -> new Column();
 	}
-	
+
 	@Override
-	public Column newElement(){
+	public Column newElement() {
 		return super.newElementInternal();
 	}
 }

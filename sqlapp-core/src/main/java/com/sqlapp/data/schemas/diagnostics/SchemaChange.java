@@ -15,7 +15,8 @@ import com.sqlapp.data.diagnostics.DiagnosticTarget;
  * @param changeId          ID unique within a result
  * @param kind              kind of change
  * @param target            identity after the change, or before it for a drop
- * @param previousTarget    identity before the change when it differs, otherwise {@code null}
+ * @param previousTarget    identity before the change when it differs,
+ *                          otherwise {@code null}
  * @param scope             whether the change was diagnosed
  * @param outOfScopeReason  reason for OUT_OF_SCOPE, otherwise {@code null}
  * @param changedProperties names of the changed properties of a modification
@@ -25,7 +26,7 @@ import com.sqlapp.data.diagnostics.DiagnosticTarget;
  */
 public record SchemaChange(String changeId, SchemaChangeKind kind, DiagnosticTarget target,
 		DiagnosticTarget previousTarget, DiagnosticScope scope, OutOfScopeReason outOfScopeReason,
-		List<String> changedProperties, String before, String after, String note) {
+		List<String> changedProperties, String before, String after, String note, RenameSource renameSource) {
 	public SchemaChange {
 		Objects.requireNonNull(changeId, "changeId");
 		Objects.requireNonNull(kind, "kind");
@@ -33,8 +34,11 @@ public record SchemaChange(String changeId, SchemaChangeKind kind, DiagnosticTar
 		Objects.requireNonNull(scope, "scope");
 		changedProperties = List.copyOf(changedProperties);
 		if ((scope == DiagnosticScope.OUT_OF_SCOPE) != (outOfScopeReason != null)) {
-			throw new IllegalArgumentException("An out-of-scope change requires a reason, an in-scope change has none: "
-					+ changeId);
+			throw new IllegalArgumentException(
+					"An out-of-scope change requires a reason, an in-scope change has none: " + changeId);
+		}
+		if ((kind == SchemaChangeKind.RENAME_COLUMN) != (renameSource != null)) {
+			throw new IllegalArgumentException("A rename needs its source and no other change has one: " + changeId);
 		}
 	}
 }

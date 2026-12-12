@@ -31,5 +31,5 @@ import com.sqlapp.data.schemas.Table;
  * @author tatsuo satoh
  * 
  */
-public interface TableRowPredicate extends BiPredicate<Table, Row>,Serializable{
+public interface TableRowPredicate extends BiPredicate<Table, Row>, Serializable {
 }

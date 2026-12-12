@@ -29,8 +29,7 @@ import java.util.function.Consumer;
  * 
  * @param <T>
  */
-public interface DbObject<T extends DbObject<? super T>> extends
-		DbCommonObject<T> {
+public interface DbObject<T extends DbObject<? super T>> extends DbCommonObject<T> {
 
 	/**
 	 * オブジェクトが似ているか判定します
@@ -50,8 +49,7 @@ public interface DbObject<T extends DbObject<? super T>> extends
 	/**
 	 * 差分比較を行い結果のオブジェクトを取得します
 	 * 
-	 * @param obj
-	 *            比較対象のオブジェクト
+	 * @param obj 比較対象のオブジェクト
 	 * @return 差分比較結果のオブジェクト
 	 */
 	DbObjectDifference diff(T obj);
@@ -59,10 +57,8 @@ public interface DbObject<T extends DbObject<? super T>> extends
 	/**
 	 * 差分比較を行い結果のオブジェクトを取得します
 	 * 
-	 * @param obj
-	 *            比較対象のオブジェクト
-	 * @param equalsHandler
-	 *            比較に使用するEqualsHandler
+	 * @param obj           比較対象のオブジェクト
+	 * @param equalsHandler 比較に使用するEqualsHandler
 	 * @return 差分比較結果のオブジェクト
 	 */
 	DbObjectDifference diff(T obj, EqualsHandler equalsHandler);
@@ -72,8 +68,10 @@ public interface DbObject<T extends DbObject<? super T>> extends
 	 * 
 	 */
 	Map<String, Object> toMap();
+
 	/**
 	 * このオブジェクトおよび全ての配下のDBオブジェクトにconsumerを適用します。
+	 * 
 	 * @param consumer
 	 */
 	T applyAll(Consumer<DbObject<?>> consumer);

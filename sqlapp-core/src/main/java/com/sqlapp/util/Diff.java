@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DIFF 
+ * DIFF
  *
  * @param <T>
  */
@@ -33,7 +33,7 @@ public class Diff<T> {
 
 	protected final List<T> list2;
 
-	protected final List<T> lcs=CommonUtils.list();
+	protected final List<T> lcs = CommonUtils.list();
 
 	protected Comparator<T> comparator;
 
@@ -63,20 +63,19 @@ public class Diff<T> {
 		int size1 = list1.size();
 		int size2 = list2.size();
 		int[][] lengths = new int[size1 + 1][size2 + 1];
-		for (int i = size1-1; i >= 0; i--) {
+		for (int i = size1 - 1; i >= 0; i--) {
 			T obj1 = list1.get(i);
-			for (int j = size2-1; j >= 0; j--) {
+			for (int j = size2 - 1; j >= 0; j--) {
 				T obj2 = list2.get(j);
 				if (eq(obj1, obj2)) {
-					lengths[i][j] = lengths[i+1][j+1]+1;
+					lengths[i][j] = lengths[i + 1][j + 1] + 1;
 				} else {
-					lengths[i][j] = Math.max(lengths[i+1][j],
-							lengths[i][j+1]);
+					lengths[i][j] = Math.max(lengths[i + 1][j], lengths[i][j + 1]);
 				}
 			}
 		}
 		int i = 0, j = 0;
-		while(i < size1 && j < size2) {
+		while (i < size1 && j < size2) {
 			T obj1 = list1.get(i);
 			T obj2 = list2.get(j);
 			if (eq(obj1, obj2)) {
@@ -85,9 +84,9 @@ public class Diff<T> {
 				map2.put(j, obj2);
 				i++;
 				j++;
-			} else if (lengths[i+1][j] >= lengths[i][j+1]){
+			} else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
 				i++;
-			} else{
+			} else {
 				j++;
 			}
 		}

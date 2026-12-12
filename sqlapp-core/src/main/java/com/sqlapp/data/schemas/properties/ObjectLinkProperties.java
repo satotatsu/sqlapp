@@ -19,5 +19,6 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ObjectLinkProperties<T> extends UserIdProperty<T>,PasswordProperty<T>,PasswordEncryptedProperty<T>,DriverClassNameProperty<T>,DataSourceProperty<T>,ConnectionCatalogProperty<T>{
+public interface ObjectLinkProperties<T> extends UserIdProperty<T>, PasswordProperty<T>, PasswordEncryptedProperty<T>,
+		DriverClassNameProperty<T>, DataSourceProperty<T>, ConnectionCatalogProperty<T> {
 }

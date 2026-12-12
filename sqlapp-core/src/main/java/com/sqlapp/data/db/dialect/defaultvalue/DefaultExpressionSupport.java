@@ -29,15 +29,16 @@ public interface DefaultExpressionSupport {
 	/**
 	 * Recognizes a default expression read by this dialect.
 	 *
-	 * @param sql    default expression as stored in {@link Column#getDefaultValue()}
+	 * @param sql    default expression as stored in
+	 *               {@link Column#getDefaultValue()}
 	 * @param column column owning the default
 	 * @return recognized expression, or {@link DefaultExpression.Unrecognized}
 	 */
 	DefaultExpression parse(String sql, Column column);
 
 	/**
-	 * Recognizes the expression made of a contiguous token range of a longer
-	 * source text.
+	 * Recognizes the expression made of a contiguous token range of a longer source
+	 * text.
 	 *
 	 * @param sql    source text the tokens were read from
 	 * @param tokens contiguous tokens of the expression
@@ -82,8 +83,8 @@ public interface DefaultExpressionSupport {
 	}
 
 	/**
-	 * Representation a generated UUID takes in the column, or {@code null} when
-	 * the column cannot hold one. The default maps the shared UUID type to
+	 * Representation a generated UUID takes in the column, or {@code null} when the
+	 * column cannot hold one. The default maps the shared UUID type to
 	 * {@link UuidSemantics.Form#NATIVE}, character columns of at least 36
 	 * characters to {@link UuidSemantics.Form#TEXT}, of 32 to 35 characters to
 	 * {@link UuidSemantics.Form#HEX}, and binary columns of at least 16 bytes to
@@ -114,8 +115,7 @@ public interface DefaultExpressionSupport {
 
 	/**
 	 * Renders the next value of a sequence as a column DEFAULT, or returns
-	 * {@code null} when this dialect (version) cannot use a sequence in a
-	 * DEFAULT.
+	 * {@code null} when this dialect (version) cannot use a sequence in a DEFAULT.
 	 *
 	 * @param schema schema of the sequence, or {@code null} for an unqualified
 	 *               reference
@@ -137,8 +137,8 @@ public interface DefaultExpressionSupport {
 	}
 
 	/**
-	 * Whether converting a native UUID value to text yields upper-case digits
-	 * (SQL Server) rather than lower case.
+	 * Whether converting a native UUID value to text yields upper-case digits (SQL
+	 * Server) rather than lower case.
 	 */
 	default boolean uuidTextUppercase() {
 		return false;
@@ -164,8 +164,8 @@ public interface DefaultExpressionSupport {
 	}
 
 	/**
-	 * Whether a default expression read by the source dialect can be retained
-	 * as is. The default accepts expressions from the same product.
+	 * Whether a default expression read by the source dialect can be retained as
+	 * is. The default accepts expressions from the same product.
 	 *
 	 * @param source source dialect
 	 * @param sql    source default expression
@@ -175,8 +175,8 @@ public interface DefaultExpressionSupport {
 	boolean canPreserve(Dialect source, String sql, DefaultExpression parsed);
 
 	/**
-	 * Whether the default is part of an identity or sequence generator modeled
-	 * on the column (for example PostgreSQL {@code nextval} of a serial column).
+	 * Whether the default is part of an identity or sequence generator modeled on
+	 * the column (for example PostgreSQL {@code nextval} of a serial column).
 	 */
 	default boolean isGeneratorDefault(final String sql, final Column column) {
 		return false;
@@ -185,8 +185,8 @@ public interface DefaultExpressionSupport {
 	// Compound expressions: functions and operators inside a DEFAULT.
 
 	/**
-	 * Target SQL for the name of the user the session runs as, or {@code null}
-	 * when the product has no users.
+	 * Target SQL for the name of the user the session runs as, or {@code null} when
+	 * the product has no users.
 	 */
 	default String currentUser() {
 		return "CURRENT_USER";
@@ -233,17 +233,23 @@ public interface DefaultExpressionSupport {
 		return null;
 	}
 
-	/** Length of a text cast written without one (SQL Server: 30), or {@code null}. */
+	/**
+	 * Length of a text cast written without one (SQL Server: 30), or {@code null}.
+	 */
 	default Long defaultCastLength() {
 		return null;
 	}
 
-	/** Whether CONVERT takes the type first: SQL Server {@code CONVERT(type, x)}. */
+	/**
+	 * Whether CONVERT takes the type first: SQL Server {@code CONVERT(type, x)}.
+	 */
 	default boolean convertTypeFirst() {
 		return false;
 	}
 
-	/** Whether {@code [...]} in a LIKE pattern is a character class (SQL Server). */
+	/**
+	 * Whether {@code [...]} in a LIKE pattern is a character class (SQL Server).
+	 */
 	default boolean likeCharacterClasses() {
 		return false;
 	}
@@ -263,7 +269,10 @@ public interface DefaultExpressionSupport {
 		return false;
 	}
 
-	/** Whether {@code CONCAT()} counts a NULL operand as empty text; MySQL returns NULL. */
+	/**
+	 * Whether {@code CONCAT()} counts a NULL operand as empty text; MySQL returns
+	 * NULL.
+	 */
 	default boolean concatFunctionIgnoresNull() {
 		return true;
 	}
@@ -288,7 +297,9 @@ public interface DefaultExpressionSupport {
 		return "SUBSTR";
 	}
 
-	/** Function that rounds up to an integer, or {@code null} when there is none. */
+	/**
+	 * Function that rounds up to an integer, or {@code null} when there is none.
+	 */
 	default String ceilingFunction() {
 		return "CEIL";
 	}
@@ -303,7 +314,9 @@ public interface DefaultExpressionSupport {
 		return "MOD(" + left + ", " + right + ")";
 	}
 
-	/** Whether dividing two integers truncates (MySQL and Oracle return a decimal). */
+	/**
+	 * Whether dividing two integers truncates (MySQL and Oracle return a decimal).
+	 */
 	default boolean integerDivisionTruncates() {
 		return true;
 	}
@@ -337,7 +350,9 @@ public interface DefaultExpressionSupport {
 		return null;
 	}
 
-	/** Whether the target has {@code cond IS [NOT] TRUE/FALSE} (PostgreSQL, MySQL). */
+	/**
+	 * Whether the target has {@code cond IS [NOT] TRUE/FALSE} (PostgreSQL, MySQL).
+	 */
 	default boolean supportsBooleanTests() {
 		return false;
 	}
@@ -362,7 +377,9 @@ public interface DefaultExpressionSupport {
 		return false;
 	}
 
-	/** Whether {@code date + 1} adds one day (SQL Server, PostgreSQL DATE, Oracle). */
+	/**
+	 * Whether {@code date + 1} adds one day (SQL Server, PostgreSQL DATE, Oracle).
+	 */
 	default boolean numberAddsDays() {
 		return false;
 	}
@@ -376,8 +393,8 @@ public interface DefaultExpressionSupport {
 	}
 
 	/**
-	 * A compound expression as a column DEFAULT; MySQL and SQLite require it
-	 * in parentheses.
+	 * A compound expression as a column DEFAULT; MySQL and SQLite require it in
+	 * parentheses.
 	 */
 	default String expressionDefault(final String sql) {
 		return sql;

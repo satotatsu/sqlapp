@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class TableLinkCollection extends
-		AbstractSchemaObjectCollection<TableLink> implements HasParent<Schema>
-, NewElement<TableLink, TableLinkCollection>{
+public final class TableLinkCollection extends AbstractSchemaObjectCollection<TableLink>
+		implements HasParent<Schema>, NewElement<TableLink, TableLinkCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,16 +47,17 @@ public final class TableLinkCollection extends
 	protected TableLinkCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<TableLinkCollection> newInstance(){
-		return ()->new TableLinkCollection();
+	protected Supplier<TableLinkCollection> newInstance() {
+		return () -> new TableLinkCollection();
 	}
 
 	@Override
-	public TableLinkCollection clone(){
-		return (TableLinkCollection)super.clone();
+	public TableLinkCollection clone() {
+		return (TableLinkCollection) super.clone();
 	}
+
 	/**
 	 * equals
 	 */
@@ -89,6 +89,6 @@ public final class TableLinkCollection extends
 
 	@Override
 	protected Supplier<TableLink> getElementSupplier() {
-		return ()->new TableLink();
+		return () -> new TableLink();
 	}
 }

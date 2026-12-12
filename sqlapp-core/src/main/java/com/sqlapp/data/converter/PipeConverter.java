@@ -25,6 +25,7 @@ import java.sql.Connection;
 
 /**
  * 複数のコンバータを合成するコンバータ
+ * 
  * @author satoh
  *
  */
@@ -33,49 +34,57 @@ public class PipeConverter extends AbstractConverter<Object> {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -1013527725902458784L;
-	private Converter<?>[] converters=null;
-	
-	public PipeConverter(final Converter<?>... converters){
-		this.converters=converters;
+	private Converter<?>[] converters = null;
+
+	public PipeConverter(final Converter<?>... converters) {
+		this.converters = converters;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.converter.Converter#convertObject(java.lang.Object)
 	 */
 	@Override
 	public Object convertObject(final Object value) {
-		Object ret=value;
-		for(final Converter<?> converter:converters){
-			ret=converter.convertObject(ret);
+		Object ret = value;
+		for (final Converter<?> converter : converters) {
+			ret = converter.convertObject(ret);
 		}
 		return ret;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.converter.AbstractConverter#convertObject(java.lang.Object, java.sql.Connection)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.converter.AbstractConverter#convertObject(java.lang.Object,
+	 * java.sql.Connection)
 	 */
 	@Override
 	public Object convertObject(final Object value, final Connection conn) {
-		Object ret=value;
-		for(final Converter<?> converter:converters){
-			ret=converter.convertObject(ret, conn);
+		Object ret = value;
+		for (final Converter<?> converter : converters) {
+			ret = converter.convertObject(ret, conn);
 		}
 		return ret;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public String format(final Object value) {
-		final Converter<?> converter= last(converters);
-		return ((Converter<Object>)converter).format(value);
+		final Converter<?> converter = last(converters);
+		return ((Converter<Object>) converter).format(value);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.converter.Converter#copy(java.lang.Object)
 	 */
 	@Override
-	public Object copy(final Object obj){
-		if (obj==null){
+	public Object copy(final Object obj) {
+		if (obj == null) {
 			return null;
 		}
 		return last(converters).copy(convertObject(obj));

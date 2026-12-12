@@ -106,26 +106,43 @@ public class Table extends AbstractSchemaObject<Table>
 		TableTypeProperty<Table>, TableDataStoreTypeProperty<Table>, PartitioningProperty<Table>,
 		ReadonlyProperty<Table>, CompressionProperty<Table>, CompressionTypeProperty<Table>, UnloggedProperty<Table>,
 		PartitionParentProperty<Table>, TemporalPeriodsProperty<Table>, SystemVersioningProperty<Table>,
-		StorageManagementProperty<Table>, TableFormatProperty<Table>, FileFormatProperty<Table>, StorageLocationProperty<Table> , ClusteringProperty<Table> , DistributionProperty<Table> {
+		StorageManagementProperty<Table>, TableFormatProperty<Table>, FileFormatProperty<Table>,
+		StorageLocationProperty<Table>, ClusteringProperty<Table>, DistributionProperty<Table> {
 	private Distribution distribution;
-	@Override public Distribution getDistribution() { return distribution; }
-	@Override public Table setDistribution(Distribution value) {
+
+	@Override
+	public Distribution getDistribution() {
+		return distribution;
+	}
+
+	@Override
+	public Table setDistribution(Distribution value) {
 		if (value != null && value.getParent() != null && value.getParent() != this)
 			throw new IllegalArgumentException("Distribution already belongs to another owner; clone it first");
-		if (distribution != null) distribution.setParent(null);
+		if (distribution != null)
+			distribution.setParent(null);
 		distribution = value;
-		if (value != null) value.setParent(this);
+		if (value != null)
+			value.setParent(this);
 		return this;
 	}
 
 	private Clustering clustering;
-	@Override public Clustering getClustering() { return clustering; }
-	@Override public Table setClustering(Clustering value) {
+
+	@Override
+	public Clustering getClustering() {
+		return clustering;
+	}
+
+	@Override
+	public Table setClustering(Clustering value) {
 		if (value != null && value.getParent() != null && value.getParent() != this)
 			throw new IllegalArgumentException("Clustering already belongs to another owner; clone it first");
-		if (clustering != null) clustering.setParent(null);
+		if (clustering != null)
+			clustering.setParent(null);
 		clustering = value;
-		if (value != null) value.setParent(this);
+		if (value != null)
+			value.setParent(this);
 		return this;
 	}
 
@@ -147,7 +164,9 @@ public class Table extends AbstractSchemaObject<Table>
 	private String storageManagement;
 
 	@Override
-	public String getStorageManagement() { return storageManagement; }
+	public String getStorageManagement() {
+		return storageManagement;
+	}
 
 	@Override
 	public Table setStorageManagement(String value) {
@@ -157,11 +176,12 @@ public class Table extends AbstractSchemaObject<Table>
 		return this;
 	}
 
-
 	private String tableFormat;
 
 	@Override
-	public String getTableFormat() { return tableFormat; }
+	public String getTableFormat() {
+		return tableFormat;
+	}
 
 	@Override
 	public Table setTableFormat(String value) {
@@ -171,11 +191,12 @@ public class Table extends AbstractSchemaObject<Table>
 		return this;
 	}
 
-
 	private String fileFormat;
 
 	@Override
-	public String getFileFormat() { return fileFormat; }
+	public String getFileFormat() {
+		return fileFormat;
+	}
 
 	@Override
 	public Table setFileFormat(String value) {
@@ -185,11 +206,12 @@ public class Table extends AbstractSchemaObject<Table>
 		return this;
 	}
 
-
 	private String storageLocation;
 
 	@Override
-	public String getStorageLocation() { return storageLocation; }
+	public String getStorageLocation() {
+		return storageLocation;
+	}
 
 	@Override
 	public Table setStorageLocation(String value) {
@@ -405,8 +427,10 @@ public class Table extends AbstractSchemaObject<Table>
 		if (!equals(SchemaObjectProperties.ROWS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.CLUSTERING, val, equalsHandler)) return false;
-		if (!equals(SchemaObjectProperties.DISTRIBUTION, val, equalsHandler)) return false;
+		if (!equals(SchemaObjectProperties.CLUSTERING, val, equalsHandler))
+			return false;
+		if (!equals(SchemaObjectProperties.DISTRIBUTION, val, equalsHandler))
+			return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
 
@@ -1152,8 +1176,10 @@ public class Table extends AbstractSchemaObject<Table>
 
 	@Override
 	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
-		if (distribution != null) distribution.writeXml(stax);
-		if (clustering != null) clustering.writeXml(stax);
+		if (distribution != null)
+			distribution.writeXml(stax);
+		if (clustering != null)
+			clustering.writeXml(stax);
 		if (!isEmpty(getColumns())) {
 			getColumns().writeXml(stax);
 		}
@@ -1542,8 +1568,10 @@ public class Table extends AbstractSchemaObject<Table>
 	@Override
 	protected void validate() {
 		super.validate();
-		if (clustering != null) clustering.validateDefinition(this);
-		if (distribution != null) distribution.validateDefinition(this);
+		if (clustering != null)
+			clustering.validateDefinition(this);
+		if (distribution != null)
+			distribution.validateDefinition(this);
 		if (this.getTableSpace() != null) {
 		}
 		if (getColumns() != null) {

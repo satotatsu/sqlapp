@@ -106,8 +106,7 @@ public class CsvRowIteratorHandler extends AbstractRowIteratorHandler {
 		this(reader, 1, workbookFileType);
 	}
 
-	public CsvRowIteratorHandler(final Reader reader, final int skipHeaderRowsSize,
-			final DataFormat workbookFileType) {
+	public CsvRowIteratorHandler(final Reader reader, final int skipHeaderRowsSize, final DataFormat workbookFileType) {
 		super((r, c, v) -> v);
 		this.workbookFileType = workbookFileType;
 		this.file = null;
@@ -127,7 +126,8 @@ public class CsvRowIteratorHandler extends AbstractRowIteratorHandler {
 			iterator = new CsvRowIterator(c, path, skipHeaderRowsSize, workbookFileType, charset, 0L,
 					this.getRowValueConverter());
 		} else {
-			iterator = new CsvRowIterator(c, reader, skipHeaderRowsSize, workbookFileType, 0L, this.getRowValueConverter());
+			iterator = new CsvRowIterator(c, reader, skipHeaderRowsSize, workbookFileType, 0L,
+					this.getRowValueConverter());
 		}
 		iterator.preserveColumnTypes = preserveColumnTypes;
 		return iterator;
@@ -135,6 +135,7 @@ public class CsvRowIteratorHandler extends AbstractRowIteratorHandler {
 
 	public static class CsvRowIterator extends AbstractTextRowListIterator<List<String>> {
 		private boolean preserveColumnTypes;
+
 		CsvRowIterator(final RowCollection c, final Path path, final int skipHeaderRowsSize,
 				final DataFormat workbookFileType, final String charset, final long index,
 				final RowValueConverter valueConverter) {

@@ -119,8 +119,9 @@ class PartitionPlannerTest {
 
 	@Test
 	void usesLocalWallTimeForTimestampWithoutTimeZone() {
-		PartitionPlan plan = plan(new PartitionPolicy("daily", null, "events", PartitionInterval.DAY, TOKYO, 0, null,
-				null), parent(DataType.TIMESTAMP), List.of());
+		PartitionPlan plan = plan(
+				new PartitionPolicy("daily", null, "events", PartitionInterval.DAY, TOKYO, 0, null, null),
+				parent(DataType.TIMESTAMP), List.of());
 		assertEquals(LocalDateTime.of(2026, 12, 5, 0, 0), plan.creates().get(0).bound().lower().get(0).value());
 		assertEquals("events_p20261205", plan.creates().get(0).name());
 	}
@@ -140,7 +141,8 @@ class PartitionPlannerTest {
 
 	@Test
 	void rejectsABoundaryThatDoesNotExistInLocalTime() {
-		// Santiago enters daylight saving time at midnight: 2026-09-06T00:00 does not exist
+		// Santiago enters daylight saving time at midnight: 2026-09-06T00:00 does not
+		// exist
 		ZoneId santiago = ZoneId.of("America/Santiago");
 		assertTrue(santiago.getRules().getValidOffsets(LocalDateTime.of(2026, 9, 6, 0, 0)).isEmpty());
 		PartitionPlan plan = planner.plan(
@@ -396,11 +398,9 @@ class PartitionPlannerTest {
 
 	@Test
 	void aPartitionFromMinValueIsOnlyReported() {
-		List<ExistingPartition> partitions = List.of(
-				new ExistingPartition("public", "events_old",
-						PartitionBound.range(List.of(PartitionBoundValue.minValue()),
-								List.of(PartitionBoundValue.of("2026-09-01")),
-								"FOR VALUES FROM (MINVALUE) TO ('2026-09-01')")),
+		List<ExistingPartition> partitions = List.of(new ExistingPartition("public", "events_old",
+				PartitionBound.range(List.of(PartitionBoundValue.minValue()),
+						List.of(PartitionBoundValue.of("2026-09-01")), "FOR VALUES FROM (MINVALUE) TO ('2026-09-01')")),
 				range("events_p202609", "2026-09-01", "2026-10-01"),
 				range("events_p202610", "2026-10-01", "2026-11-01"),
 				range("events_p202611", "2026-11-01", "2026-12-01"),
@@ -420,19 +420,17 @@ class PartitionPlannerTest {
 
 	@Test
 	void anExpiryNeedsARetention() {
-		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
-				PartitionInterval.MONTH, TOKYO, 1, null, null,
-				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> new PartitionPolicy("p", null, "events", PartitionInterval.MONTH, TOKYO, 1, null, null,
+						new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null)));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 0));
 	}
 
 	@Test
 	void foreignAndPartitionedPartitionsAreOnlyReported() {
-		List<ExistingPartition> partitions = List.of(
-				new ExistingPartition("public", "events_p202607",
-						range("events_p202607", "2026-07-01", "2026-08-01").bound(),
-						ExistingPartition.Kind.FOREIGN_TABLE),
+		List<ExistingPartition> partitions = List.of(new ExistingPartition("public", "events_p202607",
+				range("events_p202607", "2026-07-01", "2026-08-01").bound(), ExistingPartition.Kind.FOREIGN_TABLE),
 				new ExistingPartition("public", "events_p202608",
 						range("events_p202608", "2026-08-01", "2026-09-01").bound(),
 						ExistingPartition.Kind.PARTITIONED_TABLE),

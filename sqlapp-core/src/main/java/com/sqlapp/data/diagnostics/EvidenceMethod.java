@@ -7,6 +7,9 @@ public enum EvidenceMethod {
 	STATIC_SCHEMA,
 	/** Measurements taken from live data. Reserved for later releases. */
 	LIVE_DATA,
-	/** Execution against an isolated rehearsal database. Reserved for later releases. */
+	/**
+	 * Execution against an isolated rehearsal database. Reserved for later
+	 * releases.
+	 */
 	REHEARSAL
 }

@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * Byte配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class ByteObjectArrayConverter extends AbstractArrayConverter<Byte[], Byte>{
+public class ByteObjectArrayConverter extends AbstractArrayConverter<Byte[], Byte> {
 
 	/**
 	 * serialVersionUID
@@ -42,7 +43,7 @@ public class ByteObjectArrayConverter extends AbstractArrayConverter<Byte[], Byt
 
 	@Override
 	protected void setArray(Byte[] array, int i, Byte value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

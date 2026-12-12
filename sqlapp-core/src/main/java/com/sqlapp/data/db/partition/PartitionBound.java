@@ -27,7 +27,10 @@ public record PartitionBound(Type type, List<PartitionBoundValue> lower, List<Pa
 	/** Bound type. */
 	public enum Type {
 		RANGE, LIST, HASH, DEFAULT,
-		/** A bound that could not be read. Only {@link PartitionBound#expression()} is set. */
+		/**
+		 * A bound that could not be read. Only {@link PartitionBound#expression()} is
+		 * set.
+		 */
 		UNKNOWN
 	}
 
@@ -38,7 +41,8 @@ public record PartitionBound(Type type, List<PartitionBoundValue> lower, List<Pa
 		listValues = listValues == null ? List.of() : listValues.stream().map(List::copyOf).toList();
 		if (type == Type.RANGE) {
 			if (lower.isEmpty() || lower.size() != upper.size()) {
-				throw new IllegalArgumentException("RANGE bound needs lower and upper values of the same size: " + expression);
+				throw new IllegalArgumentException(
+						"RANGE bound needs lower and upper values of the same size: " + expression);
 			}
 		}
 	}
@@ -79,8 +83,8 @@ public record PartitionBound(Type type, List<PartitionBoundValue> lower, List<Pa
 	 */
 	public PartitionBound toTyped(List<Class<?>> keyClasses, PartitionValueParser parser) {
 		return switch (type) {
-		case RANGE -> new PartitionBound(type, toTyped(lower, keyClasses, parser),
-				toTyped(upper, keyClasses, parser), null, null, null, expression);
+		case RANGE -> new PartitionBound(type, toTyped(lower, keyClasses, parser), toTyped(upper, keyClasses, parser),
+				null, null, null, expression);
 		case LIST -> {
 			List<List<PartitionBoundValue>> rows = new ArrayList<>(listValues.size());
 			for (List<PartitionBoundValue> row : listValues) {
@@ -108,8 +112,8 @@ public record PartitionBound(Type type, List<PartitionBoundValue> lower, List<Pa
 			}
 			Object typed = parser.parse(value.literal(), keyClass);
 			if (typed == null) {
-				throw new IllegalArgumentException("Partition bound value cannot be read as "
-						+ keyClass.getName() + ": " + value.literal());
+				throw new IllegalArgumentException(
+						"Partition bound value cannot be read as " + keyClass.getName() + ": " + value.literal());
 			}
 			result.add(PartitionBoundValue.of(value.literal(), typed));
 		}

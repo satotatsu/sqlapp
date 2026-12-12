@@ -29,8 +29,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class TypeBody extends AbstractSchemaObject<TypeBody> implements
-		HasParent<TypeBodyCollection> {
+public final class TypeBody extends AbstractSchemaObject<TypeBody> implements HasParent<TypeBodyCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -3342889628196820619L;
@@ -51,10 +50,10 @@ public final class TypeBody extends AbstractSchemaObject<TypeBody> implements
 	}
 
 	@Override
-	protected Supplier<TypeBody> newInstance(){
-		return ()->new TypeBody();
+	protected Supplier<TypeBody> newInstance() {
+		return () -> new TypeBody();
 	}
-	
+
 	@Override
 	protected void toString(ToStringBuilder builder) {
 	}

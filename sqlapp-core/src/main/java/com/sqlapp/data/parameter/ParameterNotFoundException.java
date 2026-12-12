@@ -18,28 +18,32 @@
  */
 
 package com.sqlapp.data.parameter;
+
 /**
  * パラメタが見つからない場合の例外
+ * 
  * @author satoh
  *
  */
-public class ParameterNotFoundException extends RuntimeException{
+public class ParameterNotFoundException extends RuntimeException {
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 6432827087051957164L;
+
 	/**
 	 * デフォルトコンストラクタ
 	 */
-	public ParameterNotFoundException(){
-		
+	public ParameterNotFoundException() {
+
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param message エラーメッセージ
 	 */
-    public ParameterNotFoundException(String message) {
+	public ParameterNotFoundException(String message) {
 		super(message);
-    }
+	}
 }

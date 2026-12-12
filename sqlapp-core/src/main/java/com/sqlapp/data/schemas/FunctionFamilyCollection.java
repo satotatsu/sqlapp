@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * FunctionFamilyのコレクション
  * 
  */
-public class FunctionFamilyCollection extends
-		AbstractDbObjectCollection<FunctionFamily> implements UnOrdered,
-		HasParent<OperatorClass>
-	, NewElement<FunctionFamily, FunctionFamilyCollection>{
+public class FunctionFamilyCollection extends AbstractDbObjectCollection<FunctionFamily>
+		implements UnOrdered, HasParent<OperatorClass>, NewElement<FunctionFamily, FunctionFamilyCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -46,15 +44,15 @@ public class FunctionFamilyCollection extends
 	protected FunctionFamilyCollection(OperatorClass parent) {
 		super(parent);
 	}
-	
+
 	@Override
-	protected Supplier<FunctionFamilyCollection> newInstance(){
-		return ()->new FunctionFamilyCollection();
+	protected Supplier<FunctionFamilyCollection> newInstance() {
+		return () -> new FunctionFamilyCollection();
 	}
 
 	@Override
-	public FunctionFamilyCollection clone(){
-		return (FunctionFamilyCollection)super.clone();
+	public FunctionFamilyCollection clone() {
+		return (FunctionFamilyCollection) super.clone();
 	}
 
 	@Override
@@ -73,7 +71,7 @@ public class FunctionFamilyCollection extends
 	 */
 	@Override
 	public OperatorClass getParent() {
-		return (OperatorClass)super.getParent();
+		return (OperatorClass) super.getParent();
 	}
 
 	@Override
@@ -83,6 +81,6 @@ public class FunctionFamilyCollection extends
 
 	@Override
 	protected Supplier<FunctionFamily> getElementSupplier() {
-		return ()->new FunctionFamily();
+		return () -> new FunctionFamily();
 	}
 }

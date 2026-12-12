@@ -9,7 +9,8 @@ import java.util.Objects;
  * One value of a partition bound.
  * <p>
  * A value read from a database keeps its original literal. The typed value is
- * set by {@link PartitionBound#toTyped(java.util.List, com.sqlapp.data.converter.Converters)}
+ * set by
+ * {@link PartitionBound#toTyped(java.util.List, com.sqlapp.data.converter.Converters)}
  * and is needed to compare bounds.
  * </p>
  *

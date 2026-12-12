@@ -16,23 +16,22 @@ public interface PartitionRunRecorder {
 	void start(PartitionRunInfo run) throws IOException;
 
 	/**
-	 * Records that the DDL of a table is about to run. The DDL does not run when
-	 * it fails.
+	 * Records that the DDL of a table is about to run. The DDL does not run when it
+	 * fails.
 	 */
-	void parentStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent)
-			throws IOException;
+	void parentStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent) throws IOException;
 
 	/**
 	 * Records that the expiry operations of a table are about to run, with the
-	 * tables they are for as found under the run lock. The DDL does not run when
-	 * it fails.
+	 * tables they are for as found under the run lock. The DDL does not run when it
+	 * fails.
 	 */
 	void expiryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
 			List<DetachTarget> targets) throws IOException;
 
 	/**
-	 * Records that a pending detach is about to be finished, with the start
-	 * records it was matched with. The DDL does not run when it fails.
+	 * Records that a pending detach is about to be finished, with the start records
+	 * it was matched with. The DDL does not run when it fails.
 	 */
 	void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
 			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException;
@@ -43,7 +42,8 @@ public interface PartitionRunRecorder {
 	 * @param schemaName schema of the partition
 	 * @param name       partition name
 	 * @param id         identifier of the partition (PostgreSQL OID)
-	 * @param lower      typed lower bound, see {@link PartitionApprovedPlan#canonical}
+	 * @param lower      typed lower bound, see
+	 *                   {@link PartitionApprovedPlan#canonical}
 	 * @param upper      typed upper bound
 	 */
 	record DetachTarget(String schemaName, String name, long id, String lower, String upper) {

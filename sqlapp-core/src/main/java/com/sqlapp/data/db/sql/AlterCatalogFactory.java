@@ -23,5 +23,4 @@ import com.sqlapp.util.AbstractSqlBuilder;
 
 public class AlterCatalogFactory extends AbstractAlterCatalogFactory<AbstractSqlBuilder<?>> {
 
-
 }

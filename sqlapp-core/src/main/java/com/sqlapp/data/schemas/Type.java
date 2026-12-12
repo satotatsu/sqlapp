@@ -40,11 +40,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Type extends AbstractSchemaObject<Type> implements
-		HasParent<TypeCollection> ,CollationProperty<Type>
-	,MetaTypeProperty<Type>
-	,TypeColumnsProperty<Type>
-	, Body<TypeBody> {
+public final class Type extends AbstractSchemaObject<Type> implements HasParent<TypeCollection>,
+		CollationProperty<Type>, MetaTypeProperty<Type>, TypeColumnsProperty<Type>, Body<TypeBody> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = -6503734410877376997L;
 	/** メタタイプ */
@@ -53,6 +50,7 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	private TypeColumnCollection columns = new TypeColumnCollection(this);
 	/** collation */
 	private String collation = null;
+
 	/**
 	 * コンストラクタ
 	 */
@@ -69,8 +67,8 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	@Override
-	protected Supplier<Type> newInstance(){
-		return ()->new Type();
+	protected Supplier<Type> newInstance() {
+		return () -> new Type();
 	}
 
 	@Override
@@ -118,15 +116,14 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	/**
-	 * @param columns
-	 *            the columns to set
+	 * @param columns the columns to set
 	 */
 	protected Type setColumns(TypeColumnCollection columns) {
-		if (this.columns!=null){
+		if (this.columns != null) {
 			this.columns.setParent(null);
 		}
 		this.columns = columns;
-		if (this.columns!=null){
+		if (this.columns != null) {
 			this.columns.setParent(this);
 		}
 		return this;
@@ -140,8 +137,7 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	/**
-	 * @param metaType
-	 *            the metaType to set
+	 * @param metaType the metaType to set
 	 */
 	public Type setMetaType(MetaType metaType) {
 		this.metaType = metaType;
@@ -149,10 +145,8 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
-		if (!CommonUtils.eqIgnoreCase(getParentCollationName(),
-				this.getCollation())) {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
+		if (!CommonUtils.eqIgnoreCase(getParentCollationName(), this.getCollation())) {
 			stax.writeAttribute(SchemaProperties.COLLATION.getLabel(), this.getCollation());
 		}
 		if (this.metaType != MetaType.Default) {
@@ -162,8 +156,7 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(columns)) {
 			columns.writeXml(stax);
 		}
@@ -210,6 +203,7 @@ public final class Type extends AbstractSchemaObject<Type> implements
 		 * デフォルト
 		 */
 		, Default("[^rc].*");
+
 		MetaType(String patternText) {
 			pattern = Pattern.compile(patternText, Pattern.CASE_INSENSITIVE);
 		}
@@ -217,7 +211,7 @@ public final class Type extends AbstractSchemaObject<Type> implements
 		final Pattern pattern;
 
 		public static MetaType parse(String text) {
-			if (text==null){
+			if (text == null) {
 				return null;
 			}
 			for (MetaType metaType : values()) {
@@ -253,18 +247,17 @@ public final class Type extends AbstractSchemaObject<Type> implements
 	}
 
 	/**
-	 * @param collationName
-	 *            the collationName to set
+	 * @param collationName the collationName to set
 	 */
 	@Override
 	public Type setCollation(String collationName) {
 		this.collation = collationName;
 		return this;
 	}
-	
+
 	@Override
-	public TypeBody getBody(){
-		if (this.getParent()!=null&&this.getParent().getParent()!=null){
+	public TypeBody getBody() {
+		if (this.getParent() != null && this.getParent().getParent() != null) {
 			return this.getParent().getParent().getTypeBodies().get(this.getName());
 		}
 		return null;

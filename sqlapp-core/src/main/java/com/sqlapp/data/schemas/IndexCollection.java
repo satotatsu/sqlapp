@@ -30,10 +30,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class IndexCollection extends
-		AbstractSchemaObjectCollection<Index> implements Cloneable,
-		HasParent<Table>
-, NewElement<Index, IndexCollection>{
+public final class IndexCollection extends AbstractSchemaObjectCollection<Index>
+		implements Cloneable, HasParent<Table>, NewElement<Index, IndexCollection> {
 
 	/**
 	 * serialVersionUID
@@ -47,7 +45,7 @@ public final class IndexCollection extends
 	 */
 	protected IndexCollection() {
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
@@ -58,22 +56,20 @@ public final class IndexCollection extends
 	}
 
 	@Override
-	protected Supplier<IndexCollection> newInstance(){
-		return ()->new IndexCollection();
+	protected Supplier<IndexCollection> newInstance() {
+		return () -> new IndexCollection();
 	}
-	
+
 	@Override
-	public IndexCollection clone(){
-		return (IndexCollection)super.clone();
+	public IndexCollection clone() {
+		return (IndexCollection) super.clone();
 	}
-	
+
 	/**
 	 * インデックスを追加します
 	 * 
-	 * @param indexName
-	 *            インデックス名
-	 * @param columns
-	 *            インデックスのあるカラム
+	 * @param indexName インデックス名
+	 * @param columns   インデックスのあるカラム
 	 */
 	public Index add(String indexName, Column... columns) {
 		return add(indexName, false, columns);
@@ -82,10 +78,8 @@ public final class IndexCollection extends
 	/**
 	 * インデックスを追加します
 	 * 
-	 * @param indexName
-	 *            インデックス名
-	 * @param columns
-	 *            インデックスのあるカラム
+	 * @param indexName インデックス名
+	 * @param columns   インデックスのあるカラム
 	 */
 	public Index add(String indexName, Collection<Column> columns) {
 		return add(indexName, false, columns);
@@ -94,12 +88,9 @@ public final class IndexCollection extends
 	/**
 	 * インデックスを追加します
 	 * 
-	 * @param indexName
-	 *            インデックス名
-	 * @param unique
-	 *            ユニーク
-	 * @param columns
-	 *            インデックスのあるカラム
+	 * @param indexName インデックス名
+	 * @param unique    ユニーク
+	 * @param columns   インデックスのあるカラム
 	 */
 	public Index add(String indexName, boolean unique, Column... columns) {
 		Index index = new Index(indexName);
@@ -114,15 +105,11 @@ public final class IndexCollection extends
 	/**
 	 * インデックスを追加します
 	 * 
-	 * @param indexName
-	 *            インデックス名
-	 * @param unique
-	 *            ユニーク
-	 * @param columns
-	 *            インデックスのあるカラム
+	 * @param indexName インデックス名
+	 * @param unique    ユニーク
+	 * @param columns   インデックスのあるカラム
 	 */
-	public Index add(String indexName, boolean unique,
-			Collection<Column> columns) {
+	public Index add(String indexName, boolean unique, Collection<Column> columns) {
 		return add(indexName, unique, columns.toArray(new Column[0]));
 	}
 
@@ -165,8 +152,7 @@ public final class IndexCollection extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObjectCollection#find(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractNamedObjectCollection#find(com.sqlapp
 	 * .data.schemas.AbstractNamedObject)
 	 */
 	@Override
@@ -192,6 +178,6 @@ public final class IndexCollection extends
 
 	@Override
 	protected Supplier<Index> getElementSupplier() {
-		return ()->new Index();
+		return () -> new Index();
 	}
 }

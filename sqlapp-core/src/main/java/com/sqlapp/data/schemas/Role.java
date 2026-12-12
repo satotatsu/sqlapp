@@ -33,23 +33,20 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Role extends Principal<Role> implements
-		HasParent<RoleCollection>, GrantableProperty<Role> {
+public final class Role extends Principal<Role> implements HasParent<RoleCollection>, GrantableProperty<Role> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 
-	private boolean grantable = (Boolean)SchemaProperties.GRANTABLE.getDefaultValue();
+	private boolean grantable = (Boolean) SchemaProperties.GRANTABLE.getDefaultValue();
 
 	public Role() {
 	}
 
-	
 	@Override
-	protected Supplier<Role> newInstance(){
-		return ()->new Role();
+	protected Supplier<Role> newInstance() {
+		return () -> new Role();
 	}
 
-	
 	/**
 	 * @return the grantable
 	 */
@@ -59,8 +56,7 @@ public final class Role extends Principal<Role> implements
 	}
 
 	/**
-	 * @param grantable
-	 *            the grantable to set
+	 * @param grantable the grantable to set
 	 */
 	@Override
 	public Role setGrantable(boolean grantable) {
@@ -93,8 +89,7 @@ public final class Role extends Principal<Role> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.GRANTABLE.getLabel(), this.isGrantable());
 	}

@@ -20,16 +20,15 @@ public final class MigrationModelExecutorResolver {
 	}
 
 	public static MigrationModelExecutor resolve(final Dialect dialect) {
-		return find(dialect).orElseThrow(() -> new IllegalArgumentException(
-				"No migration model executor supports: " + dialect.getProductName()
+		return find(dialect).orElseThrow(
+				() -> new IllegalArgumentException("No migration model executor supports: " + dialect.getProductName()
 						+ ". Add the matching sqlapp dialect module and its JDBC driver to the runtime classpath."));
 	}
 
 	public static Optional<MigrationModelExecutor> find(final Dialect dialect) {
 		java.util.Objects.requireNonNull(dialect, "dialect");
-		final List<MigrationModelExecutorProvider> providers = ServiceLoader
-				.load(MigrationModelExecutorProvider.class).stream().map(ServiceLoader.Provider::get)
-				.filter(provider -> provider.supports(dialect)).toList();
+		final List<MigrationModelExecutorProvider> providers = ServiceLoader.load(MigrationModelExecutorProvider.class)
+				.stream().map(ServiceLoader.Provider::get).filter(provider -> provider.supports(dialect)).toList();
 		if (providers.isEmpty()) {
 			return Optional.empty();
 		}

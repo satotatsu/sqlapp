@@ -23,27 +23,27 @@ import com.sqlapp.data.converter.BooleanConverter;
 import com.sqlapp.data.converter.ConverterException;
 import com.sqlapp.data.converter.EnumConvertable;
 
-public enum OnOffType implements EnumConvertable<String>{
-	ON(){
+public enum OnOffType implements EnumConvertable<String> {
+	ON() {
 		@Override
 		public boolean isOn() {
 			return true;
 		}
 	},
-	OFF(){
+	OFF() {
 		@Override
 		public boolean isOff() {
 			return true;
 		}
 	},;
-	
+
 	private static BooleanConverter converter = new BooleanConverter();
-	
+
 	static {
 		converter.setTrueString("ON");
 		converter.setFalseString("OFF");
 	}
-	
+
 	public boolean isOn() {
 		return false;
 	}
@@ -64,7 +64,7 @@ public enum OnOffType implements EnumConvertable<String>{
 			// unknown text keeps the previous lenient behavior
 			return defaultValue;
 		}
-		if (bool!=null&&bool.booleanValue()) {
+		if (bool != null && bool.booleanValue()) {
 			return ON;
 		}
 		return defaultValue;

@@ -11,13 +11,18 @@ import com.sqlapp.data.schemas.EqualsHandler;
  * Options of {@link DdlRiskAnalyzer}. The defaults need nothing but the two
  * Schema models when they record the database product and version.
  *
- * @param policy           severity overrides, suppressions and failure conditions
- * @param databaseProduct  product applied to both inputs, required when the inputs do not record it
- * @param databaseVersion  version applied to both inputs, required when the inputs do not record it
- * @param equalsHandler    equals handler of the schema diff, or {@code null} for the default
- *                         {@link com.sqlapp.data.schemas.DefaultSchemaEqualsHandler}
- * @param sqlFiles         hand-written SQL files to list as not analyzed
- * @param inputNotes       caller statements about the selection and completeness of the inputs
+ * @param policy          severity overrides, suppressions and failure
+ *                        conditions
+ * @param databaseProduct product applied to both inputs, required when the
+ *                        inputs do not record it
+ * @param databaseVersion version applied to both inputs, required when the
+ *                        inputs do not record it
+ * @param equalsHandler   equals handler of the schema diff, or {@code null} for
+ *                        the default
+ *                        {@link com.sqlapp.data.schemas.DefaultSchemaEqualsHandler}
+ * @param sqlFiles        hand-written SQL files to list as not analyzed
+ * @param inputNotes      caller statements about the selection and completeness
+ *                        of the inputs
  */
 public record DdlRiskOptions(DiagnosticPolicy policy, String databaseProduct, String databaseVersion,
 		EqualsHandler equalsHandler, List<String> sqlFiles, List<String> inputNotes) {

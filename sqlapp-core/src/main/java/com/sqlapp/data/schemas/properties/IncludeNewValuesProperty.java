@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface IncludeNewValuesProperty<T> {
 	boolean isIncludeNewValues();
+
 	T setIncludeNewValues(boolean value);
 }

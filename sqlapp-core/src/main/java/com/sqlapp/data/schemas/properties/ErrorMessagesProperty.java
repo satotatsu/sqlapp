@@ -25,23 +25,24 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
-public interface ErrorMessagesProperty<T> extends ErrorMessagesGetter,ErrorMessagesSetter<T>{
+public interface ErrorMessagesProperty<T> extends ErrorMessagesGetter, ErrorMessagesSetter<T> {
 
 	@SuppressWarnings("unchecked")
 	default T addErrorMessages(String... texts) {
 		if (this.getErrorMessages() == null) {
 			this.setErrorMessages(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getErrorMessages().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -49,14 +50,13 @@ public interface ErrorMessagesProperty<T> extends ErrorMessagesGetter,ErrorMessa
 		if (this.getErrorMessages() == null) {
 			this.setErrorMessages(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getErrorMessages().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
-
 
 }

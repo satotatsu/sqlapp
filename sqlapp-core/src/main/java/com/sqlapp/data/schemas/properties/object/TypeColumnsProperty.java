@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TypeColumnsProperty<T> extends TypeColumnsGetter{
+public interface TypeColumnsProperty<T> extends TypeColumnsGetter {
 }

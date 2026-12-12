@@ -3607,9 +3607,11 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	 */
 	protected T typeDefinition(final Column column) {
 		if (column.getTypeStructure() != null)
-			throw new UnsupportedOperationException("Anonymous type structures require dialect-specific SQL support: " + column.getName());
+			throw new UnsupportedOperationException(
+					"Anonymous type structures require dialect-specific SQL support: " + column.getName());
 		if (column.getDomain() != null) {
-			throw new IllegalArgumentException("Column domain references are not supported by this SQL builder: " + column.getName());
+			throw new IllegalArgumentException(
+					"Column domain references are not supported by this SQL builder: " + column.getName());
 		}
 		DbDataType<?> dbDataType = null;
 		if (column.getLength() != null) {

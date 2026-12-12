@@ -24,7 +24,7 @@ package com.sqlapp.data.schemas.properties;
  * @author satoh
  * 
  */
-public interface RelatedTableNameProperty<T> extends RelatedTableNameGetter{
+public interface RelatedTableNameProperty<T> extends RelatedTableNameGetter {
 
 	T setRelatedTableName(String value);
 }

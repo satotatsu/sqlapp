@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.SchemaPrivilegeCollection;
 
 public interface SchemaPrivilegesGetter {
-	
+
 	SchemaPrivilegeCollection getSchemaPrivileges();
 }

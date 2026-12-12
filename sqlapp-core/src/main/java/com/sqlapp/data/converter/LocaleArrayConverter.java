@@ -23,10 +23,11 @@ import java.util.Locale;
 
 /**
  * Locale配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class LocaleArrayConverter extends AbstractArrayConverter<Locale[],Locale>{
+public class LocaleArrayConverter extends AbstractArrayConverter<Locale[], Locale> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class LocaleArrayConverter extends AbstractArrayConverter<Locale[],Locale
 
 	@Override
 	protected void setArray(Locale[] array, int i, Locale value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

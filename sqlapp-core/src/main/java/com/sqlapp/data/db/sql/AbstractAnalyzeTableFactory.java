@@ -33,8 +33,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * 
  * @param <S>
  */
-public abstract class AbstractAnalyzeTableFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractTableFactory<S> {
+public abstract class AbstractAnalyzeTableFactory<S extends AbstractSqlBuilder<?>> extends AbstractTableFactory<S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Table obj) {

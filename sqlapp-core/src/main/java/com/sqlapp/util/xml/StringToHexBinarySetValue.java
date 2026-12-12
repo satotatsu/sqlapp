@@ -24,25 +24,25 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.Converter;
 import com.sqlapp.data.converter.HexBinaryConverter;
 
-public abstract class StringToHexBinarySetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToHexBinarySetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<byte[]> converter=new HexBinaryConverter();
-	
+	private Converter<byte[]> converter = new HexBinaryConverter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		byte[] val=converter.convertObject(setValue);
-		if (val==null){
+		byte[] val = converter.convertObject(setValue);
+		if (val == null) {
 			raiseError(target, name, setValue);
 		}
-		if (val!=null){
+		if (val != null) {
 			setValue(target, val);
 		}
 	}
 
-	protected abstract void setValue(T target, byte[] bytes)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, byte[] bytes) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToHexBinarySetValue.class.getName();
 	}
 }

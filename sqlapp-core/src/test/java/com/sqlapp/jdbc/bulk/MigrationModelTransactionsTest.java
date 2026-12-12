@@ -13,9 +13,10 @@ class MigrationModelTransactionsTest {
 		AtomicBoolean work = new AtomicBoolean();
 		Connection connection = (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
-			if (method.getName().equals("getAutoCommit")) return false;
-			throw new AssertionError("Must not mutate caller transaction: " + method.getName());
-		});
+					if (method.getName().equals("getAutoCommit"))
+						return false;
+					throw new AssertionError("Must not mutate caller transaction: " + method.getName());
+				});
 		assertThrows(IllegalArgumentException.class, () -> MigrationModelTransactions.publish(connection,
 				() -> work.set(true), (outcome, cause) -> new SQLException(outcome.name(), cause)));
 		assertFalse(work.get());

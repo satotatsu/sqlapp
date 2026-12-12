@@ -4,10 +4,8 @@ package com.sqlapp.jdbc.bulk;
 import java.time.Duration;
 
 /** Operational progress calculated from durable chunk completion events. */
-public record BulkMigrationProgressSnapshot(String migrationId,
-		long processedRows, Long totalRows, Duration elapsed,
-		double rowsPerSecond, Double completionRatio,
-		Duration estimatedRemaining) {
+public record BulkMigrationProgressSnapshot(String migrationId, long processedRows, Long totalRows, Duration elapsed,
+		double rowsPerSecond, Double completionRatio, Duration estimatedRemaining) {
 	public BulkMigrationProgressSnapshot {
 		if (migrationId == null || migrationId.isBlank()) {
 			throw new IllegalArgumentException("migrationId must not be empty");
@@ -21,8 +19,8 @@ public record BulkMigrationProgressSnapshot(String migrationId,
 		if (!Double.isFinite(rowsPerSecond) || rowsPerSecond < 0) {
 			throw new IllegalArgumentException("rowsPerSecond must be finite and nonnegative");
 		}
-		if (completionRatio != null && (!Double.isFinite(completionRatio)
-				|| completionRatio < 0 || completionRatio > 1)) {
+		if (completionRatio != null
+				&& (!Double.isFinite(completionRatio) || completionRatio < 0 || completionRatio > 1)) {
 			throw new IllegalArgumentException("completionRatio must be between zero and one");
 		}
 		if (estimatedRemaining != null && estimatedRemaining.isNegative()) {
@@ -30,8 +28,7 @@ public record BulkMigrationProgressSnapshot(String migrationId,
 		}
 		if (totalRows == null) {
 			if (completionRatio != null || estimatedRemaining != null) {
-				throw new IllegalArgumentException(
-						"completionRatio and estimatedRemaining require totalRows");
+				throw new IllegalArgumentException("completionRatio and estimatedRemaining require totalRows");
 			}
 		} else {
 			final double expectedRatio = totalRows == 0 ? 1d : (double) processedRows / totalRows;

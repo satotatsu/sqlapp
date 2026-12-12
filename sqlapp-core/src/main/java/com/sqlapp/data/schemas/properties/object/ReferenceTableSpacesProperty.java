@@ -19,12 +19,11 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-
 /**
  * columns IF
  * 
  * @author satoh
  * 
  */
-public interface ReferenceTableSpacesProperty<T> extends ReferenceTableSpacesGetter{
+public interface ReferenceTableSpacesProperty<T> extends ReferenceTableSpacesGetter {
 }

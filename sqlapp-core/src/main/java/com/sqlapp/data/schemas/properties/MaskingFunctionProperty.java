@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * MaskingFunction IF
+ * 
  * @author satoh
  *
  */
 public interface MaskingFunctionProperty<T> {
 
 	String getMaskingFunction();
+
 	T setMaskingFunction(String maskingFunction);
 }

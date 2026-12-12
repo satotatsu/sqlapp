@@ -213,7 +213,8 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 		holder.setBatchExecResult(new BatchExecResult(holder.getSqlNode(), statement, values.size()));
 	}
 
-	private long handle(final Connection connection, final Dialect dialect, final Iterator<?> iterator) throws SQLException {
+	private long handle(final Connection connection, final Dialect dialect, final Iterator<?> iterator)
+			throws SQLException {
 		long i = 0;
 		final CommitCountHolder commitCountHandler = new CommitCountHolder(this.commitSize, this.commitHandler);
 		SqlParameterCollection sqlParameters = null;

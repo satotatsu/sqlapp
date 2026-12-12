@@ -145,7 +145,8 @@ class MigrationModelPlanTest {
 		assertEquals(List.of("stg_customer", "orders"), plan.dependencies("report"));
 		assertEquals(List.of("raw_customer"), plan.sourceDependencies("stg_customer"));
 		assertEquals(List.of("raw_orders"), plan.sourceDependencies("orders"));
-		plan.checkReferences("SELECT * FROM /*$ref*/report WHERE id NOT IN (SELECT id FROM /*$source*/customer)", "test");
+		plan.checkReferences("SELECT * FROM /*$ref*/report WHERE id NOT IN (SELECT id FROM /*$source*/customer)",
+				"test");
 		assertThrows(IllegalArgumentException.class,
 				() -> plan.checkReferences("SELECT * FROM /*$ref*/missing", "test"));
 	}
@@ -153,9 +154,9 @@ class MigrationModelPlanTest {
 	@Test
 	void rejectsShortReferencesThatDoNotIdentifyOneRelation() {
 		final var wrongSchema = assertThrows(IllegalArgumentException.class,
-				() -> MigrationModelPlan.of(List.of(
-						new MigrationModel("stg", "staging", "SELECT 1 AS id", Materialization.VIEW, null),
-						model("report", "SELECT * FROM /*$ref*/main.stg")), List.of()));
+				() -> MigrationModelPlan
+						.of(List.of(new MigrationModel("stg", "staging", "SELECT 1 AS id", Materialization.VIEW, null),
+								model("report", "SELECT * FROM /*$ref*/main.stg")), List.of()));
 		assertTrue(wrongSchema.getMessage().contains("schema staging"), wrongSchema.getMessage());
 
 		final var ambiguous = assertThrows(IllegalArgumentException.class,
@@ -163,9 +164,8 @@ class MigrationModelPlanTest {
 						List.of(RAW, MigrationModelSource.table("crm_customer", "crm", "customer"))));
 		assertTrue(ambiguous.getMessage().contains("several sources"), ambiguous.getMessage());
 
-		final var undeclared = assertThrows(IllegalArgumentException.class,
-				() -> MigrationModelPlan.of(List.of(model("report", "SELECT * FROM /*$source*/erp.customer")),
-						List.of(RAW)));
+		final var undeclared = assertThrows(IllegalArgumentException.class, () -> MigrationModelPlan
+				.of(List.of(model("report", "SELECT * FROM /*$source*/erp.customer")), List.of(RAW)));
 		assertTrue(undeclared.getMessage().contains("undeclared source"), undeclared.getMessage());
 
 		assertThrows(IllegalArgumentException.class,
@@ -175,8 +175,8 @@ class MigrationModelPlanTest {
 	@Test
 	void fingerprintsFileSourcesByTheirConfiguredPath() {
 		final java.util.function.Function<String, MigrationModelPlan> plan = directory -> MigrationModelPlan.of(
-				List.of(model("report", "SELECT * FROM /*$source('raw')*/raw")),
-				List.of(new MigrationModelSource("raw", null, null, directory + "/data/raw.csv", null, "data/raw.csv")));
+				List.of(model("report", "SELECT * FROM /*$source('raw')*/raw")), List.of(new MigrationModelSource("raw",
+						null, null, directory + "/data/raw.csv", null, "data/raw.csv")));
 
 		assertEquals(plan.apply("/home/a/project").lineageFingerprint("report"),
 				plan.apply("C:/work/project").lineageFingerprint("report"));
@@ -185,11 +185,10 @@ class MigrationModelPlanTest {
 
 	@Test
 	void warnsAboutRelationsReadWithoutReferences() {
-		final var plan = MigrationModelPlan.of(List.of(
-				model("stg_order", "SELECT * FROM /*$source*/raw_customer"),
-				model("report", "SELECT * FROM stg_order o JOIN main.customer c USING (id) JOIN /*$ref*/stg_order x USING (id)"),
-				model("clean", "SELECT * FROM /*$ref*/stg_order")),
-				List.of(RAW));
+		final var plan = MigrationModelPlan.of(List.of(model("stg_order", "SELECT * FROM /*$source*/raw_customer"),
+				model("report",
+						"SELECT * FROM stg_order o JOIN main.customer c USING (id) JOIN /*$ref*/stg_order x USING (id)"),
+				model("clean", "SELECT * FROM /*$ref*/stg_order")), List.of(RAW));
 
 		assertEquals(List.of(
 				"Model report reads model stg_order as stg_order without a reference, so it is not a dependency"

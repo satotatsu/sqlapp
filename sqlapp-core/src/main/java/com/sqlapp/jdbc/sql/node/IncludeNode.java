@@ -57,7 +57,8 @@ public class IncludeNode extends CommentNode {
 
 	private void checkCircularInclude() {
 		for (Node parent = this.getParent(); parent != null; parent = parent.getParent()) {
-			if (parent instanceof IncludeNode && Objects.equals(((IncludeNode) parent).getExpression(), getExpression())) {
+			if (parent instanceof IncludeNode
+					&& Objects.equals(((IncludeNode) parent).getExpression(), getExpression())) {
 				throw new IllegalStateException("Circular SQL include: " + getExpression());
 			}
 		}
@@ -66,9 +67,8 @@ public class IncludeNode extends CommentNode {
 	@Override
 	public void setExpression(String expression) {
 		String value = CommonUtils.trim(expression);
-		if (value == null || value.length() < 2
-				|| !((value.startsWith("'") && value.endsWith("'"))
-						|| (value.startsWith("\"") && value.endsWith("\"")))) {
+		if (value == null || value.length() < 2 || !((value.startsWith("'") && value.endsWith("'"))
+				|| (value.startsWith("\"") && value.endsWith("\"")))) {
 			throw new IllegalArgumentException("SQL include requires a quoted SQL ID");
 		}
 		this.expression = value.substring(1, value.length() - 1);

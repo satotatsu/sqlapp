@@ -35,15 +35,15 @@ public interface StartValueProperty<T> {
 	T setStartValue(BigInteger value);
 
 	@SuppressWarnings("unchecked")
-	default T setStartValue(Number value){
+	default T setStartValue(Number value) {
 		setStartValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setStartValue(long value){
+	default T setStartValue(long value) {
 		setStartValue(Converters.getDefault().convertObject(value, BigInteger.class));
-		return (T)this;
+		return (T) this;
 	}
 
 }

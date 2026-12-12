@@ -98,8 +98,8 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 		}
 		final boolean uniqueConstraint = table.getConstraints().getUniqueConstraints().stream()
 				.anyMatch(constraint -> matchesKeyColumns(table, constraint.getColumns(), columns));
-		final boolean uniqueIndex = table.getIndexes().stream().filter(index -> index.isUnique()
-				&& com.sqlapp.util.CommonUtils.isEmpty(index.getWhere()))
+		final boolean uniqueIndex = table.getIndexes().stream()
+				.filter(index -> index.isUnique() && com.sqlapp.util.CommonUtils.isEmpty(index.getWhere()))
 				.anyMatch(index -> matchesKeyColumns(table,
 						index.getColumns().stream().filter(column -> !column.isIncludedColumn()).toList(), columns));
 		if (!uniqueConstraint && !uniqueIndex) {
@@ -198,15 +198,16 @@ public class JdbcBulkMigrationKeysetSource implements BulkMigrationKeysetSource 
 			statement.setFetchSize(fetchSize);
 			parameters.setBind(statement);
 			if (filterColumn != null) {
-				final int index = (int) parameters.getBindParameters().stream().mapToLong(h -> h.stream().count())
-						.sum() + 1;
+				final int index = (int) parameters.getBindParameters().stream().mapToLong(h -> h.stream().count()).sum()
+						+ 1;
 				final DbDataType<?> type = dialect.getDbDataType(filterColumn);
 				if (type == null || type.getConverter() == null)
-					throw new IllegalArgumentException("No JDBC type is available for column: " + filterColumn.getName());
+					throw new IllegalArgumentException(
+							"No JDBC type is available for column: " + filterColumn.getName());
 				final Object bound = type.getConverter().convertObject(rowFilter.lowerBound());
 				if (bound == null)
-					throw new IllegalArgumentException("Row filter bound cannot be converted for column: "
-							+ filterColumn.getName());
+					throw new IllegalArgumentException(
+							"Row filter bound cannot be converted for column: " + filterColumn.getName());
 				type.getJdbcTypeHandler().setObject(statement, index, bound);
 			}
 			try (var scope = com.sqlapp.data.db.datatype.JdbcReadScope.prepare(statement, table, dialect)) {

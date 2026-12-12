@@ -23,10 +23,11 @@ import java.sql.Time;
 
 /**
  * Time配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class TimeArrayConverter extends AbstractArrayConverter<Time[],Time>{
+public class TimeArrayConverter extends AbstractArrayConverter<Time[], Time> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class TimeArrayConverter extends AbstractArrayConverter<Time[],Time>{
 
 	@Override
 	protected void setArray(Time[] array, int i, Time value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

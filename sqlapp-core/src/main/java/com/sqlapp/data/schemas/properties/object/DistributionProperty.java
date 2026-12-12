@@ -5,5 +5,6 @@ import com.sqlapp.data.schemas.Distribution;
 
 public interface DistributionProperty<T> {
 	Distribution getDistribution();
+
 	T setDistribution(Distribution value);
 }

@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface GrantableProperty<T> {
-	
+
 	boolean isGrantable();
 
 	T setGrantable(boolean grantable);

@@ -50,8 +50,8 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 		this(file, null, skipHeaderRowsSize, valueConverter);
 	}
 
-	public ExcelRowIteratorHandler(final File file, final DataFormat workbookFormat,
-			final int skipHeaderRowsSize, final RowValueConverter valueConverter) {
+	public ExcelRowIteratorHandler(final File file, final DataFormat workbookFormat, final int skipHeaderRowsSize,
+			final RowValueConverter valueConverter) {
 		super(valueConverter);
 		this.file = file;
 		if (workbookFormat != null && !workbookFormat.isWorkbook()) {
@@ -75,8 +75,7 @@ public class ExcelRowIteratorHandler extends AbstractRowIteratorHandler {
 
 	@Override
 	public Iterator<Row> iterator(final RowCollection c) {
-		return new ExcelIterator(c, file, workbookFormat, 0L, this.getRowValueConverter(),
-				this.skipHeaderRowsSize);
+		return new ExcelIterator(c, file, workbookFormat, 0L, this.getRowValueConverter(), this.skipHeaderRowsSize);
 	}
 
 	public static class ExcelIterator extends AbstractRowIterator<org.apache.poi.ss.usermodel.Row> {

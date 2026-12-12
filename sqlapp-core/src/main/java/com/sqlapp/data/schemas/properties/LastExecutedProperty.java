@@ -35,12 +35,11 @@ public interface LastExecutedProperty<T> {
 	/**
 	 * set LastExecuted
 	 * 
-	 * @param LastExecuted
-	 *            the LastExecuted to set
+	 * @param LastExecuted the LastExecuted to set
 	 */
 	T setLastExecuted(Timestamp value);
-	
-	default T setLastExecuted(Date value){
+
+	default T setLastExecuted(Date value) {
 		return setLastExecuted(Converters.getDefault().convertObject(value, Timestamp.class));
 	}
 }

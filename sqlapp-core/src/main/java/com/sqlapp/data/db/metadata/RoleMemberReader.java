@@ -25,16 +25,18 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.RoleMember;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * RoleMember読み込み
+ * 
  * @author satoh
  *
  */
-public abstract class RoleMemberReader extends AbstractCatalogObjectMetadataReader<RoleMember>{
+public abstract class RoleMemberReader extends AbstractCatalogObjectMetadataReader<RoleMember> {
 	/**
 	 * オブジェクト名
 	 */
-	private String grantee=null;
+	private String grantee = null;
 
 	public String getGrantee() {
 		return grantee;
@@ -49,17 +51,17 @@ public abstract class RoleMemberReader extends AbstractCatalogObjectMetadataRead
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.ROLE_MEMBERS;
 	}
-	
+
 	/**
 	 * カタログ名、スキーマ名、ディレクトリ名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put("grantee", nativeCaseString(connection,  this.getGrantee()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put("grantee", nativeCaseString(connection, this.getGrantee()));
 		return context;
 	}
 }

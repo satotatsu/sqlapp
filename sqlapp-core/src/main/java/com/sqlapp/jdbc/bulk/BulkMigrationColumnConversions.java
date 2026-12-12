@@ -29,18 +29,22 @@ import com.sqlapp.util.eval.mvel.SqlappParserContextFactory;
  * whose column types may differ, optionally converting values with per-column
  * MVEL expressions.
  *
- * <p>The source table describes how rows are read. The logical table has the same
+ * <p>
+ * The source table describes how rows are read. The logical table has the same
  * columns in the same order and carries the types used for copying, checkpoint
  * hashes, verification and repair. Each expression is evaluated with
  * {@code value} (the column's source value), {@code column} (the source column
  * name) and {@code row} (a read-only map of every unconverted source value by
- * source column name). The result, or the unconverted value of a column without an
- * expression, is stored through the logical column's type conversion.</p>
+ * source column name). The result, or the unconverted value of a column without
+ * an expression, is stored through the logical column's type conversion.
+ * </p>
  *
- * <p>Expressions must be deterministic: verification and repair evaluate them
- * again and compare the result with the copied target rows. Expressions run with
- * the privileges of the migration process, so treat files containing them as
- * executable code.</p>
+ * <p>
+ * Expressions must be deterministic: verification and repair evaluate them
+ * again and compare the result with the copied target rows. Expressions run
+ * with the privileges of the migration process, so treat files containing them
+ * as executable code.
+ * </p>
  */
 public final class BulkMigrationColumnConversions {
 	private final Table source;
@@ -89,8 +93,8 @@ public final class BulkMigrationColumnConversions {
 			final Column from = source.getColumns().get(i);
 			final Column to = logical.getColumns().get(i);
 			if (!from.getName().equals(to.getName())) {
-				throw new IllegalArgumentException("Logical table must keep source column order: " + source.getName()
-						+ "." + from.getName());
+				throw new IllegalArgumentException(
+						"Logical table must keep source column order: " + source.getName() + "." + from.getName());
 			}
 			if (!type(from).equals(type(to))) {
 				retyped.add(to);
@@ -117,7 +121,8 @@ public final class BulkMigrationColumnConversions {
 		final List<Column> converted = new ArrayList<>();
 		final List<String> texts = new ArrayList<>();
 		final List<MvelCompiledEvaluator> evaluators = new ArrayList<>();
-		// Table column order keeps evaluation and fingerprints independent of map order.
+		// Table column order keeps evaluation and fingerprints independent of map
+		// order.
 		for (final Column column : source.getColumns()) {
 			final String expression = resolved.get(column);
 			if (expression == null) {
@@ -128,8 +133,8 @@ public final class BulkMigrationColumnConversions {
 				evaluator = new MvelCompiledEvaluator(expression,
 						SqlappParserContextFactory.getInstance().getParserContext());
 			} catch (final RuntimeException e) {
-				throw new IllegalArgumentException("Invalid column conversion expression for " + source.getName()
-						+ "." + column.getName() + ": " + e.getMessage(), e);
+				throw new IllegalArgumentException("Invalid column conversion expression for " + source.getName() + "."
+						+ column.getName() + ": " + e.getMessage(), e);
 			}
 			converted.add(column);
 			texts.add(expression);
@@ -182,9 +187,9 @@ public final class BulkMigrationColumnConversions {
 		names.addAll(columnNames);
 		for (final Column column : converted) {
 			if (names.contains(column.getName())) {
-				throw new IllegalArgumentException("Column conversions cannot change " + role + " column "
-						+ source.getName() + "." + column.getName()
-						+ ". Keys identify rows for resume, verification and repair.");
+				throw new IllegalArgumentException(
+						"Column conversions cannot change " + role + " column " + source.getName() + "."
+								+ column.getName() + ". Keys identify rows for resume, verification and repair.");
 			}
 		}
 		for (final Column column : retyped) {
@@ -229,7 +234,8 @@ public final class BulkMigrationColumnConversions {
 			} catch (final RuntimeException e) {
 				throw failure(column, e);
 			}
-			// Some converters return null for unparseable text; never drop a value silently.
+			// Some converters return null for unparseable text; never drop a value
+			// silently.
 			if (value != null && !(value instanceof CharSequence text && text.isEmpty())
 					&& result.get(column.getName()) == null) {
 				throw new IllegalStateException("Column conversion failed for " + source.getName() + "."
@@ -239,7 +245,10 @@ public final class BulkMigrationColumnConversions {
 		return result;
 	}
 
-	/** Returns an iterator that projects rows as they are read and keeps the delegate closeable. */
+	/**
+	 * Returns an iterator that projects rows as they are read and keeps the
+	 * delegate closeable.
+	 */
 	public Iterator<Row> iterator(final Iterator<Row> rows) {
 		Objects.requireNonNull(rows, "rows");
 		if (isEmpty() && source == logical) {

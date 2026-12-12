@@ -75,8 +75,8 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 	/**
 	 * A policy that only reports expired partitions.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-			ZoneId timeZone, Integer ahead, Period retention, String nameTemplate) {
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Period retention, String nameTemplate) {
 		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, null);
 	}
 

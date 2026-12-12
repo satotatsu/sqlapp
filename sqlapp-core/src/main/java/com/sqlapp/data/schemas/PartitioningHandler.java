@@ -33,7 +33,7 @@ import com.sqlapp.util.xml.StaxElementHandler;
 class PartitioningHandler extends AbstractBaseDbObjectXmlReaderHandler<Partitioning> {
 
 	public PartitioningHandler() {
-		super(()->new Partitioning());
+		super(() -> new Partitioning());
 	}
 
 	@Override
@@ -42,17 +42,15 @@ class PartitioningHandler extends AbstractBaseDbObjectXmlReaderHandler<Partition
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		setValue((Partitioning) ownObject, name, childObject);
 	}
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObjectHandler#createNewInstance(java
+	 * @see com.sqlapp.data.schemas.AbstractDbObjectHandler#createNewInstance(java
 	 * .lang.Object)
 	 */
 	@Override

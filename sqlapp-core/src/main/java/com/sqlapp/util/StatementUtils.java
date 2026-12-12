@@ -32,8 +32,7 @@ import com.sqlapp.jdbc.sql.SqlParameterCollection;
 import com.sqlapp.jdbc.sql.node.Node;
 
 /**
- * SQLを実行するためのクラス。
- * ステートメント作成メソッドは評価済みパラメータをバインドして返します。
+ * SQLを実行するためのクラス。 ステートメント作成メソッドは評価済みパラメータをバインドして返します。
  * 返されたステートメントのクローズは呼び出し元が行ってください。
  */
 public class StatementUtils {

@@ -3,13 +3,7 @@ package com.sqlapp.jdbc.bulk;
 
 /** Durable state of migration preparation and restoration. */
 public enum BulkMigrationMaintenanceStatus {
-	PREPARING,
-	PREPARED,
-	POST_PROCESSING,
-	RESTORING,
-	RESTORED,
-	RESTORE_FAILED,
-	COMPLETE;
+	PREPARING, PREPARED, POST_PROCESSING, RESTORING, RESTORED, RESTORE_FAILED, COMPLETE;
 
 	/** Whether explicit lifecycle recovery is required before another execution. */
 	public boolean requiresRecovery() {

@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface BoundaryValueOnRightProperty<T> {
-	
+
 	boolean isBoundaryValueOnRight();
 
 	T setBoundaryValueOnRight(boolean value);

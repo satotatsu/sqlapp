@@ -28,9 +28,9 @@ import com.sqlapp.util.SeparatedStringBuilder;
  * DimensionLevelColumnのコレクション
  * 
  */
-public class DimensionHierarchyJoinKeyColumnCollection extends AbstractDbObjectCollection<DimensionHierarchyJoinKeyColumn> implements
-		HasParent<DimensionHierarchyJoinKey>
-	, NewElement<DimensionHierarchyJoinKeyColumn, DimensionHierarchyJoinKeyColumnCollection>{
+public class DimensionHierarchyJoinKeyColumnCollection extends
+		AbstractDbObjectCollection<DimensionHierarchyJoinKeyColumn> implements HasParent<DimensionHierarchyJoinKey>,
+		NewElement<DimensionHierarchyJoinKeyColumn, DimensionHierarchyJoinKeyColumnCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,18 +48,17 @@ public class DimensionHierarchyJoinKeyColumnCollection extends AbstractDbObjectC
 	protected DimensionHierarchyJoinKeyColumnCollection(DimensionHierarchyJoinKey parent) {
 		super(parent);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionHierarchyJoinKeyColumnCollection> newInstance(){
-		return ()->new DimensionHierarchyJoinKeyColumnCollection();
+	protected Supplier<DimensionHierarchyJoinKeyColumnCollection> newInstance() {
+		return () -> new DimensionHierarchyJoinKeyColumnCollection();
 	}
 
 	@Override
-	public DimensionHierarchyJoinKeyColumnCollection clone(){
-		return (DimensionHierarchyJoinKeyColumnCollection)super.clone();
+	public DimensionHierarchyJoinKeyColumnCollection clone() {
+		return (DimensionHierarchyJoinKeyColumnCollection) super.clone();
 	}
 
-	
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionHierarchyJoinKeyColumnCollection)) {
@@ -71,19 +70,19 @@ public class DimensionHierarchyJoinKeyColumnCollection extends AbstractDbObjectC
 		return equalsHandler.equalsResult(this, obj);
 	}
 
-	public String getSchemaName(){
-		if (this.getParent()==null){
+	public String getSchemaName() {
+		if (this.getParent() == null) {
 			return null;
 		}
-		if (this.getParent().getParent()==null){
+		if (this.getParent().getParent() == null) {
 			return null;
 		}
-		if (this.getParent().getParent().getParent()==null){
+		if (this.getParent().getParent().getParent() == null) {
 			return null;
 		}
 		return this.getParent().getParent().getParent().getSchemaName();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return "columns";
@@ -104,7 +103,7 @@ public class DimensionHierarchyJoinKeyColumnCollection extends AbstractDbObjectC
 
 	@Override
 	public DimensionHierarchyJoinKey getParent() {
-		return (DimensionHierarchyJoinKey)super.getParent();
+		return (DimensionHierarchyJoinKey) super.getParent();
 	}
 
 	@Override
@@ -126,7 +125,7 @@ public class DimensionHierarchyJoinKeyColumnCollection extends AbstractDbObjectC
 
 	@Override
 	protected Supplier<DimensionHierarchyJoinKeyColumn> getElementSupplier() {
-		return ()->new DimensionHierarchyJoinKeyColumn();
+		return () -> new DimensionHierarchyJoinKeyColumn();
 	}
 
 }

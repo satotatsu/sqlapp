@@ -47,8 +47,8 @@ final class ColumnTypes {
 			return Family.UNKNOWN;
 		}
 		return switch (type) {
-		case SMALLINT, MEDIUMINT, INT, BIGINT, HUGEINT, SMALLSERIAL, SERIAL, BIGSERIAL, UTINYINT, USMALLINT,
-				UMEDIUMINT, UINT, UBIGINT, TINYINT ->
+		case SMALLINT, MEDIUMINT, INT, BIGINT, HUGEINT, SMALLSERIAL, SERIAL, BIGSERIAL, UTINYINT, USMALLINT, UMEDIUMINT,
+				UINT, UBIGINT, TINYINT ->
 			Family.INTEGER;
 		case DECIMAL, NUMERIC -> Family.DECIMAL;
 		case REAL, DOUBLE, FLOAT -> Family.APPROXIMATE;
@@ -65,8 +65,8 @@ final class ColumnTypes {
 	}
 
 	/**
-	 * Inclusive integer range, or {@code null} when it depends on the product. TINYINT
-	 * is signed in some databases and unsigned in others.
+	 * Inclusive integer range, or {@code null} when it depends on the product.
+	 * TINYINT is signed in some databases and unsigned in others.
 	 */
 	static BigInteger[] integerRange(final DataType type) {
 		return switch (type) {
@@ -219,8 +219,7 @@ final class ColumnTypes {
 			final int scale = after.getScale() == null ? 0 : after.getScale();
 			final int integerDigits = (int) (after.getLength() - scale);
 			final int needed = range[0].abs().max(range[1]).toString().length();
-			return integerDigits >= needed
-					? Comparison.none(describeType(after) + " holds every " + from + " value.")
+			return integerDigits >= needed ? Comparison.none(describeType(after) + " holds every " + from + " value.")
 					: Comparison.risk(describeType(after) + " has " + integerDigits + " integer digits; " + from
 							+ " values need up to " + needed + ".");
 		}
@@ -331,12 +330,15 @@ final class ColumnTypes {
 					+ describeType(after) + ".");
 		}
 		return after.getLength() >= before.getLength()
-				? Comparison.none("The length does not shrink (" + before.getLength() + " -> " + after.getLength()
-						+ ").")
+				? Comparison
+						.none("The length does not shrink (" + before.getLength() + " -> " + after.getLength() + ").")
 				: Comparison.risk("The length shrinks from " + before.getLength() + " to " + after.getLength() + ".");
 	}
 
-	/** The fractional second precision of TIME and TIMESTAMP types is stored as the length. */
+	/**
+	 * The fractional second precision of TIME and TIMESTAMP types is stored as the
+	 * length.
+	 */
 	private static Comparison compareFractions(final Column before, final Column after) {
 		final Long fromPrecision = before.getLength();
 		final Long toPrecision = after.getLength();
@@ -344,12 +346,12 @@ final class ColumnTypes {
 			return Comparison.none("The fractional second precision is unchanged.");
 		}
 		if (fromPrecision == null || toPrecision == null) {
-			return Comparison.unknown("A fractional second precision is not recorded, and defaults are product "
-					+ "dependent.");
+			return Comparison
+					.unknown("A fractional second precision is not recorded, and defaults are product " + "dependent.");
 		}
 		return toPrecision >= fromPrecision ? Comparison.none("The fractional second precision does not shrink.")
-				: Comparison.risk("The fractional second precision shrinks from " + fromPrecision + " to "
-						+ toPrecision + ".");
+				: Comparison.risk(
+						"The fractional second precision shrinks from " + fromPrecision + " to " + toPrecision + ".");
 	}
 
 	static String describeType(final Column column) {

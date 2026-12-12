@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.DimensionAttributeCollection;
 
 public interface DimensionAttributesGetter {
-	
+
 	DimensionAttributeCollection getAttributes();
 }

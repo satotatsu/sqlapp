@@ -38,8 +38,7 @@ import com.sqlapp.data.schemas.SchemaObjectProperties;
  * @author satoh
  * 
  */
-public abstract class OperatorClassReader extends
-		AbstractSchemaObjectReader<OperatorClass> {
+public abstract class OperatorClassReader extends AbstractSchemaObjectReader<OperatorClass> {
 	/**
 	 * Operatorクラス名
 	 */
@@ -50,7 +49,7 @@ public abstract class OperatorClassReader extends
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.OPERATOR_CLASSES;
 	}
 
@@ -74,58 +73,47 @@ public abstract class OperatorClassReader extends
 		return operatorClassList;
 	}
 
-	protected void loadAllMetadata(Connection connection,
-			List<OperatorClass> operatorClassList) {
+	protected void loadAllMetadata(Connection connection, List<OperatorClass> operatorClassList) {
 		OperatorFamilyReader oReader = getOperatorFamilyReader();
 		if (oReader != null) {
-			List<OperatorFamily> operatorFamilyList = oReader
-					.getAllFull(connection);
+			List<OperatorFamily> operatorFamilyList = oReader.getAllFull(connection);
 			for (OperatorClass operatorClass : operatorClassList) {
 				addOperatorFamilies(operatorFamilyList, operatorClass);
 			}
 		}
 		FunctionFamilyReader fReader = getFunctionFamilyReader();
 		if (fReader != null) {
-			List<FunctionFamily> functionFamilyList = fReader
-					.getAllFull(connection);
+			List<FunctionFamily> functionFamilyList = fReader.getAllFull(connection);
 			for (OperatorClass operatorClass : operatorClassList) {
 				addFunctionFamilies(functionFamilyList, operatorClass);
 			}
 		}
 	}
 
-	protected static void addOperatorFamilies(
-			List<OperatorFamily> operatorFamilyList, OperatorClass operatorClass) {
+	protected static void addOperatorFamilies(List<OperatorFamily> operatorFamilyList, OperatorClass operatorClass) {
 		for (OperatorFamily operatorFamily : operatorFamilyList) {
-			if (!eq(operatorClass.getCatalogName(),
-					operatorFamily.getCatalogName())) {
+			if (!eq(operatorClass.getCatalogName(), operatorFamily.getCatalogName())) {
 				continue;
 			}
-			if (!eq(operatorClass.getSchemaName(),
-					operatorFamily.getSchemaName())) {
+			if (!eq(operatorClass.getSchemaName(), operatorFamily.getSchemaName())) {
 				continue;
 			}
-			if (!eq(operatorClass.getName(),
-					operatorFamily.getOperatorClassName())) {
+			if (!eq(operatorClass.getName(), operatorFamily.getOperatorClassName())) {
 				continue;
 			}
 			operatorClass.getOperatorFamilies().add(operatorFamily);
 		}
 	}
 
-	protected static void addFunctionFamilies(
-			List<FunctionFamily> functionFamilyList, OperatorClass operatorClass) {
+	protected static void addFunctionFamilies(List<FunctionFamily> functionFamilyList, OperatorClass operatorClass) {
 		for (FunctionFamily functionFamily : functionFamilyList) {
-			if (!eq(operatorClass.getCatalogName(),
-					functionFamily.getCatalogName())) {
+			if (!eq(operatorClass.getCatalogName(), functionFamily.getCatalogName())) {
 				continue;
 			}
-			if (!eq(operatorClass.getSchemaName(),
-					functionFamily.getSchemaName())) {
+			if (!eq(operatorClass.getSchemaName(), functionFamily.getSchemaName())) {
 				continue;
 			}
-			if (!eq(operatorClass.getName(),
-					functionFamily.getOperatorClassName())) {
+			if (!eq(operatorClass.getName(), functionFamily.getOperatorClassName())) {
 				continue;
 			}
 			operatorClass.getFunctionFamilies().add(functionFamily);

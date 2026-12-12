@@ -62,19 +62,26 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 					Column source = ParquetTableIO.column(schema.getType(i));
 					final String identity = table.getColumns().isCaseSensitive() ? source.getName()
 							: source.getName().toLowerCase(java.util.Locale.ROOT);
-					if (!fieldNames.add(identity)) throw ParquetTableIO.unsupported(source, "duplicate or ambiguous field name");
+					if (!fieldNames.add(identity))
+						throw ParquetTableIO.unsupported(source, "duplicate or ambiguous field name");
 					if (infer) {
 						table.getColumns().add(source);
 						columns[i] = source;
 					} else {
-						var exact = table.getColumns().stream().filter(c -> c.getName().equals(source.getName())).toList();
-						var matches = exact.isEmpty() ? table.getColumns().stream()
-								.filter(c -> c.getName().equalsIgnoreCase(source.getName())).toList() : exact;
-						if (matches.size() != 1) throw ParquetTableIO.unsupported(source, "missing or ambiguous target column");
+						var exact = table.getColumns().stream().filter(c -> c.getName().equals(source.getName()))
+								.toList();
+						var matches = exact.isEmpty()
+								? table.getColumns().stream()
+										.filter(c -> c.getName().equalsIgnoreCase(source.getName())).toList()
+								: exact;
+						if (matches.size() != 1)
+							throw ParquetTableIO.unsupported(source, "missing or ambiguous target column");
 						columns[i] = matches.getFirst();
-						if (!assigned.add(columns[i])) throw ParquetTableIO.unsupported(source, "multiple fields map to one target column");
-						if (!compatible(source, columns[i])) throw ParquetTableIO.unsupported(source,
-								"incompatible target type " + columns[i].getDataType());
+						if (!assigned.add(columns[i]))
+							throw ParquetTableIO.unsupported(source, "multiple fields map to one target column");
+						if (!compatible(source, columns[i]))
+							throw ParquetTableIO.unsupported(source,
+									"incompatible target type " + columns[i].getDataType());
 					}
 				}
 			}
@@ -98,10 +105,12 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 
 			@Override
 			protected Group read() throws Exception {
-				if (!hasNextInternal()) throw new NoSuchElementException();
+				if (!hasNextInternal())
+					throw new NoSuchElementException();
 				loaded = false;
 				return next;
 			}
+
 			@Override
 			protected void set(final Group group, final Row row) {
 				row.setDataSourceInfo(file.getAbsolutePath());
@@ -109,11 +118,13 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 				for (int i = 0; i < columns.length; i++) {
 					Object value = ParquetTableIO.value(group, i);
 					if (value instanceof LocalTime time && time.getNano() != 0)
-						throw ParquetTableIO.unsupported(columns[i], "fractional TIME cannot be preserved by the Schema TIME model");
+						throw ParquetTableIO.unsupported(columns[i],
+								"fractional TIME cannot be preserved by the Schema TIME model");
 					validateValue(columns[i], value);
 					put(row, columns[i], value);
 				}
 			}
+
 			@Override
 			protected void doClose() {
 				if (reader != null) {
@@ -161,7 +172,8 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 			if (column.getLength() != null && decimal.precision() > column.getLength())
 				throw ParquetTableIO.unsupported(column, "target decimal precision exceeded");
 		}
-		if (value instanceof String text && column.getLength() != null && text.codePointCount(0, text.length()) > column.getLength())
+		if (value instanceof String text && column.getLength() != null
+				&& text.codePointCount(0, text.length()) > column.getLength())
 			throw ParquetTableIO.unsupported(column, "target text length exceeded");
 		if (value instanceof byte[] bytes && column.getLength() != null && bytes.length > column.getLength())
 			throw ParquetTableIO.unsupported(column, "target binary length exceeded");
@@ -175,12 +187,15 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 	private static boolean compatible(Column source, Column target) {
 		var s = source.getDataType();
 		var t = target.getDataType();
-		if (t == null) return false;
-		if (s == t) return true;
-		if (s.isCharacter() && t.isCharacter()) return true;
-		if (s.isBinary() && t.isBinary()) return true;
-		return (s == DataType.DECIMAL && t == DataType.NUMERIC)
-				|| (s == DataType.DOUBLE && t == DataType.FLOAT)
+		if (t == null)
+			return false;
+		if (s == t)
+			return true;
+		if (s.isCharacter() && t.isCharacter())
+			return true;
+		if (s.isBinary() && t.isBinary())
+			return true;
+		return (s == DataType.DECIMAL && t == DataType.NUMERIC) || (s == DataType.DOUBLE && t == DataType.FLOAT)
 				|| (s == DataType.TIMESTAMP && t == DataType.DATETIME);
 	}
 }

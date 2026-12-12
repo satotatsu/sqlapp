@@ -29,16 +29,15 @@ import java.io.IOException;
  */
 public abstract class AbstractSqlExecutor implements SqlExecutor {
 
-
 	@Override
 	public void execute(SqlOperation... operations) throws Exception {
-		for(SqlOperation operation:operations){
-			if (operation.getSqlType()!=null && operation.getSqlType().isEmptyLine()){
+		for (SqlOperation operation : operations) {
+			if (operation.getSqlType() != null && operation.getSqlType().isEmptyLine()) {
 				write("\n");
-			} else if (operation.getSqlType()!=null && operation.getSqlType().isComment()){
+			} else if (operation.getSqlType() != null && operation.getSqlType().isComment()) {
 				write(operation.getSqlText());
 				write("\n");
-			} else{
+			} else {
 				writeStartStatementTerminator(operation);
 				write(operation.getSqlText());
 				final String terminator = terminator(operation);
@@ -58,22 +57,22 @@ public abstract class AbstractSqlExecutor implements SqlExecutor {
 	 * The statement terminator chosen by the dialect (for example {@code @} after
 	 * {@code SET TERM @ ;}), or {@code ;}.
 	 */
-	private static String terminator(SqlOperation operation){
+	private static String terminator(SqlOperation operation) {
 		final String terminator = operation.getTerminator();
 		return terminator == null || terminator.isBlank() ? ";" : terminator;
 	}
 
-	private void writeStartStatementTerminator(SqlOperation operation) throws Exception{
-		if (operation.getStartStatementTerminator()!=null){
+	private void writeStartStatementTerminator(SqlOperation operation) throws Exception {
+		if (operation.getStartStatementTerminator() != null) {
 			write(operation.getStartStatementTerminator());
 			write("\n");
 		}
 	}
-	
+
 	protected abstract void write(String value) throws IOException;
 
-	private void writeEndStatementTerminator(SqlOperation operation) throws Exception{
-		if (operation.getEndStatementTerminator()!=null){
+	private void writeEndStatementTerminator(SqlOperation operation) throws Exception {
+		if (operation.getEndStatementTerminator() != null) {
 			write(operation.getEndStatementTerminator());
 			write("\n");
 		}

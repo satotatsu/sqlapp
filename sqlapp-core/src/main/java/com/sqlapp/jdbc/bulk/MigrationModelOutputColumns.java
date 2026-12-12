@@ -33,8 +33,8 @@ public final class MigrationModelOutputColumns {
 			throw new IllegalArgumentException("Model output table must have no columns: " + table.getName());
 		}
 		for (var column : model.columns()) {
-			table.getColumns().add(new Column(column.name()).setDataType(column.dataType())
-					.setLength(column.length()).setScale(column.scale()).setNullable(!column.notNull()));
+			table.getColumns().add(new Column(column.name()).setDataType(column.dataType()).setLength(column.length())
+					.setScale(column.scale()).setNullable(!column.notNull()));
 		}
 	}
 
@@ -43,8 +43,7 @@ public final class MigrationModelOutputColumns {
 	 * declared columns have no complete output contract and are left unchanged.
 	 * This validates names only; type, value and key checks remain engine-owned.
 	 */
-	public static void validate(final MigrationModel model, final List<String> actual,
-			final boolean caseSensitive) {
+	public static void validate(final MigrationModel model, final List<String> actual, final boolean caseSensitive) {
 		Objects.requireNonNull(model, "model");
 		Objects.requireNonNull(actual, "actual");
 		actual.forEach(label -> Objects.requireNonNull(label, "output label"));

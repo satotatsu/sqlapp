@@ -37,8 +37,8 @@ public final class ExpressionIdentifiers {
 
 	/**
 	 * Renames the identifiers that name a renamed column. A name followed by
-	 * {@code (} (a function) or {@code .} (a qualifier) is kept; the last part of
-	 * a qualified name is renamed. Text inside literals and comments is kept.
+	 * {@code (} (a function) or {@code .} (a qualifier) is kept; the last part of a
+	 * qualified name is renamed. Text inside literals and comments is kept.
 	 *
 	 * @param sql     SQL text, or {@code null}
 	 * @param renames new names by old name, compared without case

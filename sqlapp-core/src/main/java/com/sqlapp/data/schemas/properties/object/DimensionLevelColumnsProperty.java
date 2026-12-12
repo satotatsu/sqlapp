@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DimensionLevelColumnsProperty<T> extends DimensionLevelColumnsGetter{
+public interface DimensionLevelColumnsProperty<T> extends DimensionLevelColumnsGetter {
 }

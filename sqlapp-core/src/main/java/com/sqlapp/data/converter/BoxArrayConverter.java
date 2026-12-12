@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Box;
 
 /**
  * Lseg配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class BoxArrayConverter extends AbstractArrayConverter<Box[],Box>{
+public class BoxArrayConverter extends AbstractArrayConverter<Box[], Box> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class BoxArrayConverter extends AbstractArrayConverter<Box[],Box>{
 
 	@Override
 	protected void setArray(Box[] array, int i, Box value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

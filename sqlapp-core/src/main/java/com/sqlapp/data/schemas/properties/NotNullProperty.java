@@ -44,7 +44,7 @@ public interface NotNullProperty<T> {
 	 * 
 	 * @param nullable
 	 */
-	default T setNullable(boolean nullable){
+	default T setNullable(boolean nullable) {
 		return this.setNotNull(!nullable);
 	}
 

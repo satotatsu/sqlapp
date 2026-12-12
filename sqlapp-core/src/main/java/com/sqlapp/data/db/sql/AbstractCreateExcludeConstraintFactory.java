@@ -34,8 +34,8 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * 
  */
 public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractCreateNamedObjectFactory<ExcludeConstraint, S> 
-		implements AddTableObjectDetailFactory<ExcludeConstraint, S>{
+		extends AbstractCreateNamedObjectFactory<ExcludeConstraint, S>
+		implements AddTableObjectDetailFactory<ExcludeConstraint, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final ExcludeConstraint obj) {
@@ -47,13 +47,12 @@ public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractS
 		return sqlList;
 	}
 
-
 	@Override
 	public void addCreateObject(final ExcludeConstraint obj, S builder) {
 		validateConstraintEnforcement(obj);
 		builder.alter().table().name(obj.getTable(), this.getOptions().isDecorateSchemaName());
 		builder.add();
-		addObjectDetail(obj, obj.getParent()!=null?obj.getParent().getTable():null, builder);
+		addObjectDetail(obj, obj.getParent() != null ? obj.getParent().getTable() : null, builder);
 	}
 
 	/**
@@ -67,24 +66,23 @@ public abstract class AbstractCreateExcludeConstraintFactory<S extends AbstractS
 	public void addObjectDetail(final ExcludeConstraint obj, Table table, S builder) {
 		validateConstraintEnforcement(obj);
 		builder.constraint().space();
-		if (table!=null){
+		if (table != null) {
 			builder.name(obj, this.getOptions().isDecorateSchemaName());
-		} else{
+		} else {
 			builder.name(obj, false);
 		}
 	}
-	
+
 	/**
 	 * 制約のオプション設定用のメソッドです
 	 * 
 	 * @param constraint
 	 * @param builder
 	 */
-	protected void addOption(ExcludeConstraint constraint,
-			S builder) {
+	protected void addOption(ExcludeConstraint constraint, S builder) {
 
 	}
-	
+
 	protected void addAfter(ExcludeConstraint constraint, S builder) {
 
 	}

@@ -32,8 +32,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractRefreshMviewFactory<S extends AbstractSqlBuilder<?>>
-		extends SimpleSqlFactory<Mview, S> {
+public abstract class AbstractRefreshMviewFactory<S extends AbstractSqlBuilder<?>> extends SimpleSqlFactory<Mview, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Mview obj) {

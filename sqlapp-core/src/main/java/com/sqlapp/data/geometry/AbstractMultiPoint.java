@@ -39,8 +39,7 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param points
-	 *            座標
+	 * @param points 座標
 	 */
 	@SafeVarargs
 	protected AbstractMultiPoint(T... points) {
@@ -55,8 +54,7 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param args
-	 *            座標
+	 * @param args 座標
 	 */
 	protected AbstractMultiPoint(double... args) {
 		setPoint(args);
@@ -65,10 +63,8 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	/**
 	 * 座標の並びから点を設定します。
 	 * 
-	 * @param args
-	 *            座標(点ごとに {@link #getDimension()} 個ずつ並べたもの)
-	 * @throws IllegalArgumentException
-	 *             座標数が次元で割り切れない場合、または点数が型の要件を満たさない場合
+	 * @param args 座標(点ごとに {@link #getDimension()} 個ずつ並べたもの)
+	 * @throws IllegalArgumentException 座標数が次元で割り切れない場合、または点数が型の要件を満たさない場合
 	 */
 	protected void setPoint(double... args) {
 		final int dimension = this.getDimension();
@@ -112,8 +108,7 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	/**
 	 * 設定する点を検証します。
 	 * 
-	 * @throws IllegalArgumentException
-	 *             点数が型の要件を満たさない場合、またはnullの点を含む場合
+	 * @throws IllegalArgumentException 点数が型の要件を満たさない場合、またはnullの点を含む場合
 	 */
 	protected void validatePoints(final T[] points) {
 		final int min = getMinPointSize();
@@ -140,10 +135,8 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	/**
 	 * 文字列の点の列を解析して設定します。解析に失敗した場合は値を変更しません。
 	 * 
-	 * @param text
-	 *            文字列
-	 * @param allowBracket
-	 *            "[...]" 形式を受け付けるか
+	 * @param text         文字列
+	 * @param allowBracket "[...]" 形式を受け付けるか
 	 * @return 解析結果
 	 */
 	protected GeometryTextParser.PointList setPointText(final String text, final boolean allowBracket) {
@@ -220,10 +213,8 @@ public abstract class AbstractMultiPoint<T extends AbstractPoint2D> extends Abst
 	}
 
 	/**
-	 * @param points
-	 *            the points to set
-	 * @throws IllegalArgumentException
-	 *             点数が型の要件を満たさない場合
+	 * @param points the points to set
+	 * @throws IllegalArgumentException 点数が型の要件を満たさない場合
 	 */
 	@SuppressWarnings("unchecked")
 	public void setPoints(T... points) {

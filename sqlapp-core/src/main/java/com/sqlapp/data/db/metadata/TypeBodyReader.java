@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.TypeBody;
 
-public abstract class TypeBodyReader extends AbstractSchemaObjectReader<TypeBody>{
+public abstract class TypeBodyReader extends AbstractSchemaObjectReader<TypeBody> {
 
 	protected TypeBodyReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.TYPE_BODIES;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.TYPE.getCamelCaseNameLabel();
 	}
 }

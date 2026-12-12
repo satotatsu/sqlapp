@@ -22,7 +22,10 @@ package com.sqlapp.jdbc.sql;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** Suppressed diagnostic preserving the original SQL/business exception and its identity. */
+/**
+ * Suppressed diagnostic preserving the original SQL/business exception and its
+ * identity.
+ */
 public final class JdbcTreeDataExecutionFailure extends Exception {
 	private static final long serialVersionUID = 1L;
 	private final JdbcTreeDataExecutionResult result;
@@ -32,12 +35,16 @@ public final class JdbcTreeDataExecutionFailure extends Exception {
 		this.result = result;
 	}
 
-	public JdbcTreeDataExecutionResult getResult() { return result; }
+	public JdbcTreeDataExecutionResult getResult() {
+		return result;
+	}
 
-	/** Returns the execution reports attached directly to this failure, including nested copy sessions. */
+	/**
+	 * Returns the execution reports attached directly to this failure, including
+	 * nested copy sessions.
+	 */
 	public static java.util.List<JdbcTreeDataExecutionResult> results(Throwable failure) {
-		return Arrays.stream(failure.getSuppressed())
-				.filter(JdbcTreeDataExecutionFailure.class::isInstance)
+		return Arrays.stream(failure.getSuppressed()).filter(JdbcTreeDataExecutionFailure.class::isInstance)
 				.map(JdbcTreeDataExecutionFailure.class::cast).map(JdbcTreeDataExecutionFailure::getResult).toList();
 	}
 

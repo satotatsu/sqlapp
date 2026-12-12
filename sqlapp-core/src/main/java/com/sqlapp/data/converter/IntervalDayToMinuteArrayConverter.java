@@ -23,10 +23,12 @@ import com.sqlapp.data.interval.IntervalDayToMinute;
 
 /**
  * IntervalDayToMinute配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalDayToMinuteArrayConverter extends AbstractArrayConverter<IntervalDayToMinute[],IntervalDayToMinute>{
+public class IntervalDayToMinuteArrayConverter
+		extends AbstractArrayConverter<IntervalDayToMinute[], IntervalDayToMinute> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +46,7 @@ public class IntervalDayToMinuteArrayConverter extends AbstractArrayConverter<In
 
 	@Override
 	protected void setArray(IntervalDayToMinute[] array, int i, IntervalDayToMinute value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

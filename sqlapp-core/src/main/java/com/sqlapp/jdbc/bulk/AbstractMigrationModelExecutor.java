@@ -39,7 +39,9 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 		return qualified(source.schemaName(), source.tableName());
 	}
 
-	/** Relation expression that reads a data file; unsupported unless overridden. */
+	/**
+	 * Relation expression that reads a data file; unsupported unless overridden.
+	 */
 	protected String fileRelation(final MigrationModelSource source) {
 		throw new UnsupportedOperationException(
 				dialect.getProductName() + " cannot read a file source directly: " + source.name());
@@ -93,7 +95,8 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 
 	/** Fixtures for engines without the shared VALUES table-constructor syntax. */
 	protected String unionFixtureRelation(final MigrationModelUnitTest.Fixture fixture) {
-		if (fixture.sql() != null) return "(" + fixture.sql().strip() + ")";
+		if (fixture.sql() != null)
+			return "(" + fixture.sql().strip() + ")";
 		final List<String> rows = new java.util.ArrayList<>();
 		for (var row : fixture.rows()) {
 			final List<String> values = new java.util.ArrayList<>();
@@ -101,8 +104,9 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 				values.add(literal(row.get(i)) + " AS " + identifier(fixture.columns().get(i)));
 			rows.add("SELECT " + String.join(",", values));
 		}
-		if (rows.isEmpty()) rows.add("SELECT " + fixture.columns().stream().map(name -> "NULL AS " + identifier(name))
-				.collect(java.util.stream.Collectors.joining(",")) + " WHERE 1=0");
+		if (rows.isEmpty())
+			rows.add("SELECT " + fixture.columns().stream().map(name -> "NULL AS " + identifier(name))
+					.collect(java.util.stream.Collectors.joining(",")) + " WHERE 1=0");
 		return "(" + String.join(" UNION ALL ", rows) + ")";
 	}
 
@@ -123,8 +127,11 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 		try (var evaluated = SqlParser.getInstance().parse(dialect, sql).eval(context)) {
 			prepareParameters(evaluated);
 			try (var statement = evaluated.createStatement(connection)) {
-				evaluated.setBind(statement); statement.execute();
+				evaluated.setBind(statement);
+				statement.execute();
 			}
-		} catch (java.io.IOException e) { throw new SQLException("Could not close evaluated model parameters", e); }
+		} catch (java.io.IOException e) {
+			throw new SQLException("Could not close evaluated model parameters", e);
+		}
 	}
 }

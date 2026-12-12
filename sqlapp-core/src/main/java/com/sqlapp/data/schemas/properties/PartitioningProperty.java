@@ -24,29 +24,29 @@ import java.util.function.Consumer;
 import com.sqlapp.data.schemas.Partitioning;
 
 public interface PartitioningProperty<T> {
-	
+
 	Partitioning getPartitioning();
 
 	T setPartitioning(Partitioning partitioning);
-	
+
 	@SuppressWarnings("unchecked")
 	default T toPartitioning() {
-		if (this.getPartitioning()==null) {
+		if (this.getPartitioning() == null) {
 			return setPartitioning(new Partitioning());
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T toPartitioning(final Consumer<Partitioning> cons) {
-		if (this.getPartitioning()==null) {
-			final Partitioning partitioning=new Partitioning();
+		if (this.getPartitioning() == null) {
+			final Partitioning partitioning = new Partitioning();
 			setPartitioning(partitioning);
 			cons.accept(partitioning);
 		} else {
 			cons.accept(this.getPartitioning());
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

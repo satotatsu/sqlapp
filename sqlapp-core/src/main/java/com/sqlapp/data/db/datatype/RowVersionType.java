@@ -27,29 +27,30 @@ import com.sqlapp.data.converter.Converter;
 
 /**
  * VERSION_BINARYを表す型
+ * 
  * @author satoh
  *
  */
-public class RowVersionType extends AbstractNoSizeType<RowVersionType>{
+public class RowVersionType extends AbstractNoSizeType<RowVersionType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<byte[]> converter=new ByteArrayConverter();
+	protected Converter<byte[]> converter = new ByteArrayConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public RowVersionType(){
+	public RowVersionType() {
 		this(DataType.ROWVERSION.getTypeName());
 	}
-	
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public RowVersionType(String dataTypeName){
+	public RowVersionType(String dataTypeName) {
 		this.setDataType(DataType.ROWVERSION);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new VersionBinaryTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -59,41 +60,47 @@ public class RowVersionType extends AbstractNoSizeType<RowVersionType>{
 
 	/**
 	 * VERSION_BINARY用のJDBCで扱うためのハンドラー
+	 * 
 	 * @author satoh
 	 */
-	private static class VersionBinaryTypeHandler extends DefaultJdbcTypeHandler{
+	private static class VersionBinaryTypeHandler extends DefaultJdbcTypeHandler {
 		public VersionBinaryTypeHandler(java.sql.JDBCType jdbcType, Converter<byte[]> converter) {
 			super(jdbcType, converter);
 		}
+
 		/** serialVersionUID */
 		private static final long serialVersionUID = -3446371652551511555L;
+
 		@Override
-		public void setObject(PreparedStatement stmt, int parameterIndex
-				, Object x) throws SQLException{
-			//値の更新は不可
+		public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
+			// 値の更新は不可
 		}
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (obj==this){
+	public boolean equals(Object obj) {
+		if (obj == this) {
 			return true;
 		}
-		if (!(obj instanceof RowVersionType)){
+		if (!(obj instanceof RowVersionType)) {
 			return false;
 		}
-		if (super.equals(obj)){
+		if (super.equals(obj)) {
 			return false;
 		}
 		return true;

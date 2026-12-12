@@ -46,13 +46,11 @@ public class VersonInSensitiveResolver implements VersionResolver {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.db.dialect.resolver.VersionResolver#getDialect(int,int
+	 * @see com.sqlapp.data.db.dialect.resolver.VersionResolver#getDialect(int,int
 	 * ,int)
 	 */
 	@Override
-	public Dialect getDialect(int majorVersion, int minorVersion,
-			Integer revision) {
+	public Dialect getDialect(int majorVersion, int minorVersion, Integer revision) {
 		return dialect;
 	}
 }

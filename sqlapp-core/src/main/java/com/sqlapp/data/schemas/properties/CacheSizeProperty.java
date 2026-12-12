@@ -33,15 +33,15 @@ public interface CacheSizeProperty<T> {
 	T setCacheSize(Integer value);
 
 	@SuppressWarnings("unchecked")
-	default T setCacheSize(Number value){
+	default T setCacheSize(Number value) {
 		setCacheSize(Converters.getDefault().convertObject(value, Integer.class));
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setCacheSize(int value){
+	default T setCacheSize(int value) {
 		setCacheSize(Converters.getDefault().convertObject(value, Integer.class));
-		return (T)this;
+		return (T) this;
 	}
 
 }

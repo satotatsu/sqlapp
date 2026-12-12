@@ -234,8 +234,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 			// With INFER, match changed slots before emitting the next common anchor.
 			// Otherwise a middle-column rename is mistaken for DROP/ADD while a trailing
 			// rename is not. With NONE (the default) the columns stay a DROP and an ADD.
-			if (!removedGap.isEmpty() && !addedGap.isEmpty()
-					&& this.getEqualsHandler() != null
+			if (!removedGap.isEmpty() && !addedGap.isEmpty() && this.getEqualsHandler() != null
 					&& this.getEqualsHandler().getColumnRenameDetection() == ColumnRenameDetection.INFER) {
 				if (removedGap.size() != 1 || addedGap.size() != 1)
 					throw new IllegalArgumentException(
@@ -264,7 +263,63 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 				}
 			}
 		}
+		applyDeclaredColumnRenames();
 		this.setState(getState(list));
+	}
+
+	/**
+	 * With EXPLICIT, the walk above treats every new name as a DROP and an ADD.
+	 * Replace the DROP and the ADD of each declared pair by one rename, at the
+	 * position of the DROP.
+	 */
+	private void applyDeclaredColumnRenames() {
+		final EqualsHandler handler = this.getEqualsHandler();
+		if (handler == null) {
+			return;
+		}
+		handler.validateColumnRenameSettings();
+		if (handler.getColumnRenameDetection() != ColumnRenameDetection.EXPLICIT
+				|| !(this.getOriginal() instanceof ColumnCollection originalColumns)
+				|| !(this.getTarget() instanceof ColumnCollection targetColumns)) {
+			return;
+		}
+		final Table originalTable = originalColumns.getParent();
+		final Table targetTable = targetColumns.getParent();
+		for (final ColumnRenameDeclaration declaration : handler.getColumnRenameDeclarations()
+				.forTable(originalTable)) {
+			final ColumnRenameDeclarations.Status status = ColumnRenameDeclarations.status(declaration, originalTable,
+					targetTable);
+			if (ColumnRenameDeclarations.isError(status)) {
+				throw new ColumnRenameDeclarationException(ColumnRenameDeclarations.errorMessage(declaration, status));
+			}
+			if (status != ColumnRenameDeclarations.Status.APPLIES) {
+				continue;
+			}
+			final AbstractColumn<?> before = getColumn(originalColumns, declaration.from());
+			final AbstractColumn<?> after = getColumn(targetColumns, declaration.to());
+			int dropIndex = -1;
+			int addIndex = -1;
+			for (int index = 0; index < getList().size(); index++) {
+				final DbObjectDifference existing = getList().get(index);
+				if (existing.getOriginal() == before && existing.getTarget() == null) {
+					dropIndex = index;
+				} else if (existing.getOriginal() == null && existing.getTarget() == after) {
+					addIndex = index;
+				}
+			}
+			if (dropIndex < 0 || addIndex < 0) {
+				throw new IllegalStateException("Declared rename not found in the column diff: " + declaration);
+			}
+			final DbObjectDifference renamed = new DbObjectDifference(before, after, handler);
+			renamed.setParentDifference(this);
+			getList().set(dropIndex, renamed);
+			getList().remove(addIndex);
+		}
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private AbstractColumn<?> getColumn(ColumnCollection columns, String name) {
+		return getColumn((Collection) columns, name);
 	}
 
 	private AbstractColumn<?> getColumn(Collection<AbstractColumn<?>> columns, String name) {

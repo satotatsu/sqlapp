@@ -20,16 +20,18 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * IN 句で利用する複数のバインド変数のノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class BindVariableArrayNodeFactory extends AbstractColumnNodeFactory<BindVariableArrayNode>{
+public class BindVariableArrayNodeFactory extends AbstractColumnNodeFactory<BindVariableArrayNode> {
 
-	protected final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile(OPEREATOR_PATTERN+"(?<value>\\s*/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/\\([^)]+?\\))", Pattern.CASE_INSENSITIVE)
-	};
+	protected final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile(OPEREATOR_PATTERN + "(?<value>\\s*/\\*(?<expression>[^+*#$\\s][\\S]*?)\\*/\\([^)]+?\\))",
+					Pattern.CASE_INSENSITIVE) };
 
 	@Override
 	public BindVariableArrayNode newInstance() {

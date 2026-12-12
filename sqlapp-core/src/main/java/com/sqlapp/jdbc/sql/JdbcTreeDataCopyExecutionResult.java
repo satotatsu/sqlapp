@@ -24,11 +24,11 @@ import java.util.List;
 import com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.TableIdentity;
 
 /**
- * Independent execution evidence for both sides of a copy operation, and the rows
- * read and copied per source/target table pair.
+ * Independent execution evidence for both sides of a copy operation, and the
+ * rows read and copied per source/target table pair.
  */
-public record JdbcTreeDataCopyExecutionResult(JdbcTreeDataExecutionResult source,
-        JdbcTreeDataExecutionResult target, List<CopyCount> counts) {
+public record JdbcTreeDataCopyExecutionResult(JdbcTreeDataExecutionResult source, JdbcTreeDataExecutionResult target,
+		List<CopyCount> counts) {
 	public JdbcTreeDataCopyExecutionResult {
 		counts = List.copyOf(counts);
 	}
@@ -38,6 +38,6 @@ public record JdbcTreeDataCopyExecutionResult(JdbcTreeDataExecutionResult source
 	 * target table. {@code verified} is true when the pair was checked by
 	 * {@code verifyCounts}.
 	 */
-	public record CopyCount(TableIdentity source, TableIdentity target, long read, long copied,
-			boolean verified) { }
+	public record CopyCount(TableIdentity source, TableIdentity target, long read, long copied, boolean verified) {
+	}
 }

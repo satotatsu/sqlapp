@@ -48,11 +48,15 @@ import com.sqlapp.util.CommonUtils;
  * @param <T>
  */
 public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> implements SqlFactory<T> {
-	/** Dialects supporting informational constraints may override this validation. */
+	/**
+	 * Dialects supporting informational constraints may override this validation.
+	 */
 	protected void validateConstraintEnforcement(com.sqlapp.data.schemas.Constraint constraint) {
-		if (constraint instanceof com.sqlapp.data.schemas.ForeignKeyConstraint fk && fk.isVirtual()) return;
+		if (constraint instanceof com.sqlapp.data.schemas.ForeignKeyConstraint fk && fk.isVirtual())
+			return;
 		if (Boolean.FALSE.equals(constraint.getEnforced()))
-			throw new UnsupportedOperationException("Non-enforced constraints require dialect-specific SQL support: " + constraint.getName());
+			throw new UnsupportedOperationException(
+					"Non-enforced constraints require dialect-specific SQL support: " + constraint.getName());
 	}
 
 	protected boolean hasJdbcReadExpression(Column column) {
@@ -63,17 +67,25 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 
 	protected void addJdbcReadColumn(Column column, String prefix, S builder) {
 		if (!getOptions().isJdbcRead()) {
-			if (prefix == null) builder.name(column); else builder.name(prefix, column);
+			if (prefix == null)
+				builder.name(column);
+			else
+				builder.name(prefix, column);
 			return;
 		}
 		var identifier = createSqlBuilder(getDialect());
-		if (prefix == null) identifier.name(column); else identifier.name(prefix, column);
+		if (prefix == null)
+			identifier.name(column);
+		else
+			identifier.name(prefix, column);
 		String quoted = identifier.toString();
 		var type = getDialect().getDbDataType(column);
 		String expression = type == null ? quoted : type.getJdbcTypeHandler().readExpression(quoted, column);
 		builder._add(expression);
-		if (!expression.equals(quoted)) builder.space().as().space().name(column);
+		if (!expression.equals(quoted))
+			builder.space().as().space().name(column);
 	}
+
 	/**
 	 * Operationファクトリ
 	 */
@@ -572,8 +584,7 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	}
 
 	protected String getValueDefinitionForInsert(final Column column) {
-		return getValueDefinitionForInsert(column,
-				new SqlSignature(column.getTable(), column.getTable().getRows()));
+		return getValueDefinitionForInsert(column, new SqlSignature(column.getTable(), column.getTable().getRows()));
 	}
 
 	protected String getValueDefinitionForInsert(final Column column, final SqlSignature sqlSignature) {

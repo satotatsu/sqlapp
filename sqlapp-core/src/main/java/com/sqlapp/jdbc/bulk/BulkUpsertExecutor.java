@@ -10,8 +10,7 @@ import com.sqlapp.data.schemas.Table;
 @FunctionalInterface
 public interface BulkUpsertExecutor {
 	/** Stages all rows, applies them to the target and returns affected rows. */
-	long execute(Connection connection, Table table, BulkUpsertOption options)
-			throws SQLException;
+	long execute(Connection connection, Table table, BulkUpsertOption options) throws SQLException;
 
 	/**
 	 * Whether all data changes remain part of a transaction owned by the caller.

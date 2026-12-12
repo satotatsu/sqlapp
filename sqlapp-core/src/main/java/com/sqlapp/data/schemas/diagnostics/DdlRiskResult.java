@@ -13,8 +13,8 @@ import com.sqlapp.data.diagnostics.RuleEvaluation;
 
 /**
  * Immutable result of {@link DdlRiskAnalyzer}. A failed policy is reported here
- * with {@link #policyPassed()} {@code false}; it is not an exception.
- * The result is not a safety guarantee: see {@link #coverage()} and the
+ * with {@link #policyPassed()} {@code false}; it is not an exception. The
+ * result is not a safety guarantee: see {@link #coverage()} and the
  * out-of-scope and indeterminate counts.
  */
 public record DdlRiskResult(String rulesetId, int rulesetVersion, List<DiagnosticRule> rules,

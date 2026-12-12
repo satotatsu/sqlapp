@@ -18,56 +18,58 @@
  */
 
 package com.sqlapp.data.db.dialect.util;
+
 /**
  * Geometry関係のユーティリティ
+ * 
  * @author tatsuo satoh
  *
  */
 public class GeometryUtils {
 
-	private static boolean exists=false;
+	private static boolean exists = false;
 
 	private static Class<?> geometryClass;
-	
 
 	/**
 	 * Geometry関係のクラスが存在するときだけ処理を実行します。
+	 * 
 	 * @param run
 	 */
-	public static void run(Runnable run){
-		try{
+	public static void run(Runnable run) {
+		try {
 			Class.forName("org.geolatte.geom.Geometry");
 			// GeometryConverter が使用する JTS (org.locationtech.jts)
 			Class.forName("org.locationtech.jts.geom.Geometry");
-			exists=true;
-		} catch (Exception e){
-			
+			exists = true;
+		} catch (Exception e) {
+
 		}
-		try{
-			if (exists){
+		try {
+			if (exists) {
 				run.run();
 			}
-		} catch (Error e){
-			
+		} catch (Error e) {
+
 		}
 	}
-	
-	public static Class<?> getGeographyClass(){
+
+	public static Class<?> getGeographyClass() {
 		return getGeometryClass();
 	}
-	
-	public static Class<?> getGeometryClass(){
-		if (geometryClass!=null){
+
+	public static Class<?> getGeometryClass() {
+		if (geometryClass != null) {
 			return geometryClass;
 		}
 		try {
-			geometryClass= Class.forName("org.geolatte.geom.Geometry");
-			exists=true;
+			geometryClass = Class.forName("org.geolatte.geom.Geometry");
+			exists = true;
 			return geometryClass;
 		} catch (ClassNotFoundException e) {
-			geometryClass= Object.class;
+			geometryClass = Object.class;
 		}
 		return geometryClass;
 	}
-	
+
 }

@@ -14,9 +14,15 @@ public enum ColumnRenameDetection {
 	 */
 	NONE,
 	/**
-	 * When exactly one column is removed and one is added at the same position, treat
-	 * them as a rename. More than one change in the same gap is rejected as
+	 * When exactly one column is removed and one is added at the same position,
+	 * treat them as a rename. More than one change in the same gap is rejected as
 	 * ambiguous.
 	 */
-	INFER
+	INFER,
+	/**
+	 * Treat only the declared pairs of {@link ColumnRenameDeclarations} as renames,
+	 * wherever the columns are. Every other column with a new name is a DROP and an
+	 * ADD, as with {@link #NONE}.
+	 */
+	EXPLICIT
 }

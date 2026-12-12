@@ -31,8 +31,7 @@ import com.sqlapp.util.StaxWriter;
  * 継承元Tableのコレクション
  * 
  */
-public final class InheritCollection extends
-		AbstractSchemaObjectCollection<Table> implements HasParent<Table> {
+public final class InheritCollection extends AbstractSchemaObjectCollection<Table> implements HasParent<Table> {
 
 	/**
 	 * serialVersionUID
@@ -53,10 +52,10 @@ public final class InheritCollection extends
 	}
 
 	@Override
-	protected Supplier<InheritCollection> newInstance(){
-		return ()->new InheritCollection();
+	protected Supplier<InheritCollection> newInstance() {
+		return () -> new InheritCollection();
 	}
-	
+
 	/**
 	 * スキーマを取得します
 	 * 
@@ -73,17 +72,13 @@ public final class InheritCollection extends
 
 	@Override
 	protected void renew() {
-		if (getParent()!=null&&getParent().getParent() != null) {
+		if (getParent() != null && getParent().getParent() != null) {
 			for (int i = 0; i < inner.size(); i++) {
 				Table table = inner.get(i);
 				Table getTable = null;
-				if (table.getSchemaName() != null
-						&& !eq(table.getSchemaName(), getParent()
-								.getSchemaName())) {
-					if (getParent().getSchema() != null
-							&& getParent().getSchema().getParent() != null) {
-						Schema schema = getParent().getSchema().getParent()
-								.get(table.getSchemaName());
+				if (table.getSchemaName() != null && !eq(table.getSchemaName(), getParent().getSchemaName())) {
+					if (getParent().getSchema() != null && getParent().getSchema().getParent() != null) {
+						Schema schema = getParent().getSchema().getParent().get(table.getSchemaName());
 						if (schema != null) {
 							getTable = schema.getTable(table.getName());
 						}
@@ -118,8 +113,7 @@ public final class InheritCollection extends
 	 * @param equalsHandler
 	 */
 	@Override
-	protected boolean equalsElement(Table t1, Table t2,
-			EqualsHandler equalsHandler) {
+	protected boolean equalsElement(Table t1, Table t2, EqualsHandler equalsHandler) {
 		if (!equals(SchemaProperties.TABLE_NAME, t1, t2, equalsHandler)) {
 			return false;
 		}
@@ -131,8 +125,8 @@ public final class InheritCollection extends
 
 	@Override
 	public InheritCollection clone() {
-		InheritCollection clone=new InheritCollection();
-		for(Table table:this){
+		InheritCollection clone = new InheritCollection();
+		for (Table table : this) {
 			clone.add(table.clone());
 		}
 		return clone;
@@ -141,13 +135,11 @@ public final class InheritCollection extends
 	/**
 	 * XML書き出し
 	 * 
-	 * @param name
-	 *            書き出す要素名
+	 * @param name 書き出す要素名
 	 * @param stax
 	 * @throws XMLStreamException
 	 */
-	public void writeXml(String name, StaxWriter stax)
-			throws XMLStreamException {
+	public void writeXml(String name, StaxWriter stax) throws XMLStreamException {
 		int size = this.size();
 		stax.newLine();
 		stax.indent();
@@ -166,7 +158,7 @@ public final class InheritCollection extends
 
 	@Override
 	public Table getParent() {
-		return (Table)super.getParent();
+		return (Table) super.getParent();
 	}
 
 	/**

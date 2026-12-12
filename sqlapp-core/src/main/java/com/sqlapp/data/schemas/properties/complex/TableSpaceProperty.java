@@ -33,10 +33,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface TableSpaceProperty<T extends DbCommonObject<?>> extends TableSpaceNameProperty<T>{
+public interface TableSpaceProperty<T extends DbCommonObject<?>> extends TableSpaceNameProperty<T> {
 
-	default TableSpace getTableSpace(){
-		TableSpace obj= SimpleBeanUtils.getField(this, DbObjects.TABLE_SPACE.getCamelCase());
+	default TableSpace getTableSpace() {
+		TableSpace obj = SimpleBeanUtils.getField(this, DbObjects.TABLE_SPACE.getCamelCase());
 		if (obj != null && obj.getParent() == null) {
 			setTableSpace(obj);
 		}
@@ -44,31 +44,31 @@ public interface TableSpaceProperty<T extends DbCommonObject<?>> extends TableSp
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setTableSpace(TableSpace value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>)this);
+	default T setTableSpace(TableSpace value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setNullableField(this, DbObjects.TABLE_SPACE.getCamelCase(), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getTableSpaceName(){
-		return getTableSpace()==null?null:getTableSpace().getName();
+	default String getTableSpaceName() {
+		return getTableSpace() == null ? null : getTableSpace().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setTableSpaceName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setTableSpace(null);
-		} else{
-			if (this.getTableSpace()==null||!CommonUtils.eq(this.getTableSpaceName(), name)){
-				TableSpace obj=new TableSpace(name);
+		} else {
+			if (this.getTableSpace() == null || !CommonUtils.eq(this.getTableSpaceName(), name)) {
+				TableSpace obj = new TableSpace(name);
 				this.setTableSpace(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

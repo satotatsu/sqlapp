@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface OperatorClassesProperty<T> extends OperatorClassesGetter{
+public interface OperatorClassesProperty<T> extends OperatorClassesGetter {
 }

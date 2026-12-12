@@ -27,11 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class ConstantCollection extends
-		AbstractSchemaObjectCollection<Constant> implements Cloneable,
-		HasParent<Schema>
-	, NewElement<Constant, ConstantCollection>
-{
+public final class ConstantCollection extends AbstractSchemaObjectCollection<Constant>
+		implements Cloneable, HasParent<Schema>, NewElement<Constant, ConstantCollection> {
 
 	/**
 	 * serialVersionUID
@@ -53,15 +50,15 @@ public final class ConstantCollection extends
 	}
 
 	@Override
-	protected Supplier<ConstantCollection> newInstance(){
-		return ()->new ConstantCollection();
+	protected Supplier<ConstantCollection> newInstance() {
+		return () -> new ConstantCollection();
 	}
-	
+
 	@Override
-	public ConstantCollection clone(){
-		return (ConstantCollection)super.clone();
+	public ConstantCollection clone() {
+		return (ConstantCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -87,14 +84,14 @@ public final class ConstantCollection extends
 	public Schema getParent() {
 		return this.getSchema();
 	}
-	
+
 	@Override
 	protected Supplier<Constant> getElementSupplier() {
-		return ()->new Constant();
+		return () -> new Constant();
 	}
-	
+
 	@Override
-	public Constant newElement(){
+	public Constant newElement() {
 		return super.newElementInternal();
 	}
 }

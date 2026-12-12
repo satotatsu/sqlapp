@@ -98,7 +98,10 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 		return dateConverter;
 	}
 
-	/** [+-][days ]hours:minutes[:seconds[.fraction]] such as "01:30:00" or "1 02:00:00.5" */
+	/**
+	 * [+-][days ]hours:minutes[:seconds[.fraction]] such as "01:30:00" or "1
+	 * 02:00:00.5"
+	 */
 	private static final java.util.regex.Pattern CLOCK_TEXT = java.util.regex.Pattern
 			.compile("([+-])?(?:(\\d+)\\s+)?(\\d+):(\\d{1,2})(?::(\\d{1,2})(?:\\.(\\d{1,9}))?)?");
 
@@ -127,8 +130,8 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 
 	/**
 	 * Average lengths used for years and months, as PostgreSQL does for
-	 * {@code EXTRACT(EPOCH FROM interval)}: a year is 365.25 days and a month is
-	 * 30 days.
+	 * {@code EXTRACT(EPOCH FROM interval)}: a year is 365.25 days and a month is 30
+	 * days.
 	 */
 	static final Duration YEAR_LENGTH = Duration.ofSeconds(31_557_600L);
 
@@ -143,8 +146,8 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 	private static Duration fromInterval(final Interval interval, final Object original) {
 		final Duration duration = YEAR_LENGTH.multipliedBy(interval.getYears())
 				.plus(MONTH_LENGTH.multipliedBy(interval.getMonths())).plusDays(interval.getDays())
-				.plusHours(interval.getHours())
-				.plusMinutes(interval.getMinutes()).plusSeconds(interval.getSeconds()).plusNanos(interval.getNanos());
+				.plusHours(interval.getHours()).plusMinutes(interval.getMinutes()).plusSeconds(interval.getSeconds())
+				.plusNanos(interval.getNanos());
 		return interval.isPositive() ? duration : duration.negated();
 	}
 

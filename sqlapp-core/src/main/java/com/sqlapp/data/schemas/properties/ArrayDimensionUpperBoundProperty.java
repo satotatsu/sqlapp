@@ -19,15 +19,18 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ArrayDimensionUpperBoundProperty<T>{
+public interface ArrayDimensionUpperBoundProperty<T> {
 	/**
 	 * 配列(1次元)の上限 を返します
+	 * 
 	 * @return the arrayDimensionUpperBound
 	 */
 	int getArrayDimensionUpperBound();
+
 	/**
 	 * 配列(1次元)の上限を設定します
+	 * 
 	 * @param arrayDimensionUpperBound
 	 */
-	T setArrayDimensionUpperBound(int arrayDimensionUpperBound);	
+	T setArrayDimensionUpperBound(int arrayDimensionUpperBound);
 }

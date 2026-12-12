@@ -168,8 +168,8 @@ public enum RowComparisonOperator {
 						}
 						builder.and(!first[0]);
 						columnsHolder.addName(column, prefix, builder);
-							RowComparisonOperator operator = cnt[0] < size - 1 ? prefixOperator : this;
-							operator.addOperator(j >= cnt[0], builder);
+						RowComparisonOperator operator = cnt[0] < size - 1 ? prefixOperator : this;
+						operator.addOperator(j >= cnt[0], builder);
 						builder.eq(j < cnt[0]).space()._add("?");
 						BindParameter dbParameter = new BindParameter();
 						dbParameter.setColumn(column);

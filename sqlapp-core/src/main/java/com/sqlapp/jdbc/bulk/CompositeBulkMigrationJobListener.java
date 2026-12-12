@@ -9,15 +9,13 @@ import java.util.Objects;
 public final class CompositeBulkMigrationJobListener implements BulkMigrationJobListener {
 	private final List<BulkMigrationJobListener> listeners;
 
-	public CompositeBulkMigrationJobListener(
-			final List<? extends BulkMigrationJobListener> listeners) {
+	public CompositeBulkMigrationJobListener(final List<? extends BulkMigrationJobListener> listeners) {
 		Objects.requireNonNull(listeners, "listeners");
 		this.listeners = List.copyOf(listeners);
 		this.listeners.forEach(listener -> Objects.requireNonNull(listener, "listener"));
 	}
 
-	public static CompositeBulkMigrationJobListener of(
-			final BulkMigrationJobListener... listeners) {
+	public static CompositeBulkMigrationJobListener of(final BulkMigrationJobListener... listeners) {
 		return new CompositeBulkMigrationJobListener(List.of(listeners));
 	}
 
@@ -62,31 +60,24 @@ public final class CompositeBulkMigrationJobListener implements BulkMigrationJob
 	}
 
 	@Override
-	public void onTaskStarted(final String taskId, final int taskIndex,
-			final int taskCount) {
+	public void onTaskStarted(final String taskId, final int taskIndex, final int taskCount) {
 		listeners.forEach(listener -> listener.onTaskStarted(taskId, taskIndex, taskCount));
 	}
 
 	@Override
-	public void onTaskCompleted(final String taskId,
-			final ChunkedBulkMigrationResult result, final int taskIndex,
+	public void onTaskCompleted(final String taskId, final ChunkedBulkMigrationResult result, final int taskIndex,
 			final int taskCount) {
-		listeners.forEach(listener -> listener.onTaskCompleted(taskId, result,
-				taskIndex, taskCount));
+		listeners.forEach(listener -> listener.onTaskCompleted(taskId, result, taskIndex, taskCount));
 	}
 
 	@Override
-	public void onTaskFailed(final String taskId, final SQLException cause,
-			final int taskIndex, final int taskCount) {
-		listeners.forEach(listener -> listener.onTaskFailed(taskId, cause,
-				taskIndex, taskCount));
+	public void onTaskFailed(final String taskId, final SQLException cause, final int taskIndex, final int taskCount) {
+		listeners.forEach(listener -> listener.onTaskFailed(taskId, cause, taskIndex, taskCount));
 	}
 
 	@Override
-	public void onTaskPaused(final String taskId,
-			final ChunkedBulkMigrationProgress progress, final int taskIndex,
+	public void onTaskPaused(final String taskId, final ChunkedBulkMigrationProgress progress, final int taskIndex,
 			final int taskCount) {
-		listeners.forEach(listener -> listener.onTaskPaused(taskId, progress,
-				taskIndex, taskCount));
+		listeners.forEach(listener -> listener.onTaskPaused(taskId, progress, taskIndex, taskCount));
 	}
 }

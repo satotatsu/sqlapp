@@ -18,6 +18,7 @@
  */
 
 package com.sqlapp.util;
+
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -25,24 +26,25 @@ import java.io.OutputStream;
  * 複数のOutputStreamを束ねるOutputStream
  *
  */
-public class CompositeOutputStream extends OutputStream{
+public class CompositeOutputStream extends OutputStream {
 
 	private OutputStream[] outputStreams;
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	protected CompositeOutputStream(){
+	protected CompositeOutputStream() {
 	}
-	
+
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param outputStreams
 	 */
-	public CompositeOutputStream(OutputStream... outputStreams){
-		this.outputStreams=outputStreams;
+	public CompositeOutputStream(OutputStream... outputStreams) {
+		this.outputStreams = outputStreams;
 	}
-	
+
 	/**
 	 * @param outputStreams the outputStreams to set
 	 */
@@ -50,78 +52,86 @@ public class CompositeOutputStream extends OutputStream{
 		this.outputStreams = outputStreams;
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.OutputStream#write(byte[], int, int)
 	 */
 	@Override
 	public void write(byte b[], int off, int len) throws IOException {
-		int size=outputStreams.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+		int size = outputStreams.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				outputStreams[i].write(b, off, len);
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.OutputStream#write(int)
 	 */
 	@Override
 	public void write(int b) throws IOException {
-		int size=outputStreams.length;
-		for(int i=0;i<size;i++){
+		int size = outputStreams.length;
+		for (int i = 0; i < size; i++) {
 			outputStreams[i].write(b);
 		}
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.OutputStream#flush()
 	 */
 	@Override
-    public void flush() throws IOException {
-		int size=outputStreams.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+	public void flush() throws IOException {
+		int size = outputStreams.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				outputStreams[i].flush();
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
-    }
+	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.OutputStream#close()
 	 */
 	@Override
-    public void close() throws IOException {
-		int size=outputStreams.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+	public void close() throws IOException {
+		int size = outputStreams.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				outputStreams[i].close();
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
-    }
+	}
 
 }

@@ -63,8 +63,7 @@ public class JavaTimeJdbcTypeHandler<T> implements Serializable, JdbcTypeHandler
 	}
 
 	@Override
-	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x)
-			throws SQLException {
+	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x) throws SQLException {
 		final T value = x == null ? null : converter.convertObject(x);
 		if (value == null) {
 			stmt.setNull(parameterIndex, jdbcType.getVendorTypeNumber());

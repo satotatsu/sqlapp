@@ -14,7 +14,8 @@ class PhysicalLayoutTest {
 
 	@Test
 	void xmlCloneAndDifferencePreserveIndependentDesignsAndKeyOrder() throws Exception {
-		Table original = table().setClustering(Clustering.byColumns("Event Time", "id").setClusteringMethod(ClusteringMethod.SORTED))
+		Table original = table()
+				.setClustering(Clustering.byColumns("Event Time", "id").setClusteringMethod(ClusteringMethod.SORTED))
 				.setDistribution(Distribution.hash("id", "Event Time").setBucketCount(16))
 				.setPartitioning(new Partitioning().setExpression("date_trunc('month', \"Event Time\")"));
 		Table restored = SchemaUtils.readXml(new StringReader(original.asXml()));
@@ -44,22 +45,28 @@ class PhysicalLayoutTest {
 		assertFalse(table.asXml().contains("<distribution"));
 		assertThrows(IllegalArgumentException.class, () -> Clustering.byColumns("missing").validateDefinition(table));
 		assertThrows(IllegalArgumentException.class, () -> Clustering.byColumns("id", "id"));
-		assertThrows(IllegalArgumentException.class, () -> Clustering.automatic().setExpression("id").validateDefinition(table));
+		assertThrows(IllegalArgumentException.class,
+				() -> Clustering.automatic().setExpression("id").validateDefinition(table));
 		assertThrows(IllegalArgumentException.class, () -> new Distribution().validateDefinition(table));
-		assertThrows(IllegalArgumentException.class, () -> Distribution.replicated().setBucketCount(2).validateDefinition(table));
+		assertThrows(IllegalArgumentException.class,
+				() -> Distribution.replicated().setBucketCount(2).validateDefinition(table));
 		assertThrows(IllegalArgumentException.class, () -> Distribution.hash("id").setBucketCount(0));
-		assertThrows(IllegalArgumentException.class, () -> new Partitioning(PartitioningType.Hash).setExpression("id").validateExpression());
+		assertThrows(IllegalArgumentException.class,
+				() -> new Partitioning(PartitioningType.Hash).setExpression("id").validateExpression());
 		assertThrows(IllegalArgumentException.class, () -> new Partitioning().setExpression(" "));
-		Clustering owned = Clustering.byColumns("id"); table.setClustering(owned);
+		Clustering owned = Clustering.byColumns("id");
+		table.setClustering(owned);
 		assertThrows(IllegalArgumentException.class, () -> table().setClustering(owned));
 	}
 
 	@Test
 	void projectionDistributionRemainsIndependentOfTableAndRuntimePlacement() throws Exception {
-		Projection projection = new Projection("p").setDistribution(new Distribution()
-				.setDistributionType(DistributionType.EXPRESSION).setExpression("hash(id)"));
-		projection.setTableName("events"); projection.getColumns().add("id");
-		Projection restored = new Projection(); restored.loadXml(new StringReader(projection.asXml()));
+		Projection projection = new Projection("p").setDistribution(
+				new Distribution().setDistributionType(DistributionType.EXPRESSION).setExpression("hash(id)"));
+		projection.setTableName("events");
+		projection.getColumns().add("id");
+		Projection restored = new Projection();
+		restored.loadXml(new StringReader(projection.asXml()));
 		assertEquals(projection, restored);
 		assertSame(restored, restored.getDistribution().getParent());
 		Projection cloned = projection.clone();

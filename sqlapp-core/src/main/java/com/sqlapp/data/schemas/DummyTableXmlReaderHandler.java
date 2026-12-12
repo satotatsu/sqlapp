@@ -32,24 +32,22 @@ import com.sqlapp.util.xml.StaxElementHandler;
  */
 class DummyTableXmlReaderHandler extends AbstractBaseDbObjectXmlReaderHandler<DummyTable> {
 
-	protected DummyTableXmlReaderHandler(){
-		super(()->new DummyTable());
+	protected DummyTableXmlReaderHandler() {
+		super(() -> new DummyTable());
 	}
-	
+
 	@Override
 	protected void initializeSetValue() {
 		super.initializeSetValue();
 		// Other
 		StaxElementHandler handler = new DummyColumnCollectionXmlReaderHandler();
-		register(handler.getLocalName(),
-				new AbstractSetValue<DummyTable, DummyColumnCollection>() {
-					@Override
-					public void setValue(DummyTable target, String name,
-							DummyColumnCollection setValue)
-							throws XMLStreamException {
-						target.setColumns(setValue);
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<DummyTable, DummyColumnCollection>() {
+			@Override
+			public void setValue(DummyTable target, String name, DummyColumnCollection setValue)
+					throws XMLStreamException {
+				target.setColumns(setValue);
+			}
+		});
 		registerChild(handler);
 		//
 	}
@@ -61,7 +59,7 @@ class DummyTableXmlReaderHandler extends AbstractBaseDbObjectXmlReaderHandler<Du
 
 	@Override
 	protected DbCommonObject<?> toParent(Object parentObject) {
-		return (DbCommonObject<?>)parentObject;
+		return (DbCommonObject<?>) parentObject;
 	}
 
 }

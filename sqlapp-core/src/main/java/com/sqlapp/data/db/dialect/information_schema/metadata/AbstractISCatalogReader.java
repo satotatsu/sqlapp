@@ -48,8 +48,7 @@ public abstract class AbstractISCatalogReader extends CatalogReader {
 	}
 
 	@Override
-	protected List<Catalog> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<Catalog> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Catalog> result = list();
@@ -69,8 +68,7 @@ public abstract class AbstractISCatalogReader extends CatalogReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(AbstractISCatalogReader.class).getString(
-				"catalogs.sql");
+		SqlNode node = getSqlNodeCache(AbstractISCatalogReader.class).getString("catalogs.sql");
 		return node;
 	}
 }

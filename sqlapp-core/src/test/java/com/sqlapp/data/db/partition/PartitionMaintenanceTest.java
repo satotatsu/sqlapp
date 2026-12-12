@@ -67,10 +67,11 @@ class PartitionMaintenanceTest {
 
 	@Test
 	void resolvesTablesAndReportsWhatCannotBeResolved() {
-		PartitionMaintenanceResult result = PartitionMaintenance.plan(catalog(),
-				List.of(policy("events", null, "events"), policy("orders", null, "orders"),
-						policy("missing", "sales", "missing"), policy("audit-orders", "audit", "orders")),
-				options());
+		PartitionMaintenanceResult result = PartitionMaintenance
+				.plan(catalog(),
+						List.of(policy("events", null, "events"), policy("orders", null, "orders"),
+								policy("missing", "sales", "missing"), policy("audit-orders", "audit", "orders")),
+						options());
 		// events is resolved; without a dialect it is not supported
 		assertEquals(Status.UNSUPPORTED, status(result, 0));
 		assertEquals("sales", result.results().get(0).schemaName());
@@ -81,8 +82,8 @@ class PartitionMaintenanceTest {
 		assertEquals(Code.TABLE_NOT_FOUND, firstCode(result, 2));
 		assertEquals(Status.UNSUPPORTED, status(result, 3));
 		assertFalse(result.isSuccessful());
-		assertEquals(Map.of(Status.NO_CHANGE, 0, Status.CHANGES, 0, Status.UNSUPPORTED, 2,
-				Status.VALIDATION_FAILED, 2), result.summary());
+		assertEquals(Map.of(Status.NO_CHANGE, 0, Status.CHANGES, 0, Status.UNSUPPORTED, 2, Status.VALIDATION_FAILED, 2),
+				result.summary());
 	}
 
 	@Test

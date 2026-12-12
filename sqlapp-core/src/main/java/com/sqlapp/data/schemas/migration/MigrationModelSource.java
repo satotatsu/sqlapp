@@ -6,8 +6,8 @@
 package com.sqlapp.data.schemas.migration;
 
 /**
- * An input relation that models read but do not build: either an existing
- * table of the execution engine or a data file read by that engine.
+ * An input relation that models read but do not build: either an existing table
+ * of the execution engine or a data file read by that engine.
  */
 public record MigrationModelSource(String name, String schemaName, String tableName, String file, String format,
 		String configuredFile) {
@@ -49,8 +49,8 @@ public record MigrationModelSource(String name, String schemaName, String tableN
 		// Same text as the former record toString, so table sources keep their
 		// fingerprints.
 		return "MigrationModelSource[name=" + name + ", schemaName=" + schemaName + ", tableName=" + tableName
-				+ ", file=" + (configuredFile == null ? null : configuredFile.replace('\\', '/')) + ", format="
-				+ format + "]";
+				+ ", file=" + (configuredFile == null ? null : configuredFile.replace('\\', '/')) + ", format=" + format
+				+ "]";
 	}
 
 	public static MigrationModelSource table(final String name, final String schemaName, final String tableName) {

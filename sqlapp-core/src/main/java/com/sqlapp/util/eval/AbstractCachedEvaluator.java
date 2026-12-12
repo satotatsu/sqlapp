@@ -32,7 +32,10 @@ public abstract class AbstractCachedEvaluator implements CachedEvaluator {
 
 	protected abstract String getCacheKey(String expression, Map<?, ?> context);
 
-	/** Returns the current cache generation; callers must not retain it across invalidation. */
+	/**
+	 * Returns the current cache generation; callers must not retain it across
+	 * invalidation.
+	 */
 	protected Map<String, Evaluator> getEvaluatorMap() {
 		return evaluatorMap;
 	}

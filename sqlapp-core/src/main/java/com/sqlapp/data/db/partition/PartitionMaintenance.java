@@ -97,10 +97,10 @@ public final class PartitionMaintenance {
 					environment.identifierLimit(), baseTime);
 			issues.addAll(plan.issues());
 			String stateFingerprint = stateFingerprint(environment, dialect, table, plan, partitions);
-			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime
-					+ '\n' + plan.currentPeriodStart() + '\n' + periods(plan));
-			results.add(new PartitionPolicyResult(policy, status(plan, issues), table.getSchemaName(),
-					table.getName(), plan, issues, policyFingerprint, stateFingerprint, planId));
+			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime + '\n'
+					+ plan.currentPeriodStart() + '\n' + periods(plan));
+			results.add(new PartitionPolicyResult(policy, status(plan, issues), table.getSchemaName(), table.getName(),
+					plan, issues, policyFingerprint, stateFingerprint, planId));
 		}
 		return new PartitionMaintenanceResult(baseTime, environment, results);
 	}
@@ -169,10 +169,10 @@ public final class PartitionMaintenance {
 	 * @return digest of the policy with its defaults resolved
 	 */
 	public static String policyFingerprint(PartitionPolicy policy) {
-		return PartitionPlanner.sha256(String.join("\n", policy.id(), String.valueOf(policy.schemaName()),
-				policy.tableName(), policy.interval().toString(), policy.timeZone().getId(),
-				String.valueOf(policy.ahead()), String.valueOf(policy.retention()), policy.nameTemplate(),
-				String.valueOf(policy.expiry())));
+		return PartitionPlanner
+				.sha256(String.join("\n", policy.id(), String.valueOf(policy.schemaName()), policy.tableName(),
+						policy.interval().toString(), policy.timeZone().getId(), String.valueOf(policy.ahead()),
+						String.valueOf(policy.retention()), policy.nameTemplate(), String.valueOf(policy.expiry())));
 	}
 
 	private static String stateFingerprint(PartitionEnvironment environment, Dialect dialect, Table table,
@@ -187,8 +187,8 @@ public final class PartitionMaintenance {
 		partitions.stream()
 				.sorted(Comparator.comparing((ExistingPartition p) -> String.valueOf(p.schemaName()))
 						.thenComparing(ExistingPartition::name))
-				.forEach(p -> builder.append(qualified(p.schemaName(), p.name())).append('|')
-						.append(p.bound().type()).append('|')
+				.forEach(p -> builder.append(qualified(p.schemaName(), p.name())).append('|').append(p.bound().type())
+						.append('|')
 						.append(p.bound().expression() != null ? p.bound().expression() : p.bound().toString())
 						.append(p.kind() == ExistingPartition.Kind.TABLE ? "" : "|" + p.kind())
 						.append(p.detachPending() ? "|detachPending" : "").append('\n'));

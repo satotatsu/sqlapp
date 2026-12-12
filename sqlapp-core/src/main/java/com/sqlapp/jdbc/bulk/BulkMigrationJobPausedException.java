@@ -14,10 +14,8 @@ public class BulkMigrationJobPausedException extends RuntimeException {
 	private final BulkMigrationJobResult completedResult;
 	private final ChunkedBulkMigrationProgress progress;
 
-	public BulkMigrationJobPausedException(final BulkMigrationJobPlan plan,
-			final String pausedTaskId,
-			final BulkMigrationJobResult completedResult,
-			final ChunkedBulkMigrationPausedException cause) {
+	public BulkMigrationJobPausedException(final BulkMigrationJobPlan plan, final String pausedTaskId,
+			final BulkMigrationJobResult completedResult, final ChunkedBulkMigrationPausedException cause) {
 		super("Migration job paused in task: " + pausedTaskId, cause);
 		if (pausedTaskId == null || pausedTaskId.isBlank()) {
 			throw new IllegalArgumentException("pausedTaskId must not be empty");
@@ -28,11 +26,9 @@ public class BulkMigrationJobPausedException extends RuntimeException {
 				.validateCompletedPrefixAgainst(validatedPlan, pausedTaskId);
 		this.progress = Objects.requireNonNull(cause, "cause").getProgress();
 		final int taskIndex = validatedPlan.getTaskIds().indexOf(pausedTaskId);
-		final String migrationId = validatedPlan.getTasks().get(taskIndex)
-				.getOptions().getMigrationId();
+		final String migrationId = validatedPlan.getTasks().get(taskIndex).getOptions().getMigrationId();
 		if (!migrationId.equals(progress.getMigrationId())) {
-			throw new IllegalArgumentException(
-					"Paused progress migrationId does not match the stopped task");
+			throw new IllegalArgumentException("Paused progress migrationId does not match the stopped task");
 		}
 	}
 }

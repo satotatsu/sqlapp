@@ -54,13 +54,11 @@ public class GeneralHandler extends AbstractStaxElementHandler {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util
 	 * .StaxReader)
 	 */
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		Map<String, String> result = null;
 		while (reader.hasNext()) {
 			if (reader.isStartElement()) {
@@ -84,8 +82,7 @@ public class GeneralHandler extends AbstractStaxElementHandler {
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object parentObject, Object value)
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object parentObject, Object value)
 			throws XMLStreamException {
 	}
 }

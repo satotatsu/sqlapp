@@ -32,7 +32,7 @@ import com.sqlapp.util.StaxReader;
 class SchemaXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Schema> {
 
 	public SchemaXmlReaderHandler() {
-		super(()->new Schema());
+		super(() -> new Schema());
 	}
 
 	@Override
@@ -46,8 +46,7 @@ class SchemaXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Schema>
 	}
 
 	@Override
-	protected Schema getInstance(Object parentObject, String name,
-			String specificName, String schemaName, Schema obj) {
+	protected Schema getInstance(Object parentObject, String name, String specificName, String schemaName, Schema obj) {
 		if (parentObject instanceof SchemaCollection) {
 			SchemaCollection schemas = (SchemaCollection) parentObject;
 			Schema schema = schemas.get(name);
@@ -73,12 +72,12 @@ class SchemaXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Schema>
 	protected Schema createNewInstance() {
 		return new Schema();
 	}
-	
+
 	@Override
-	protected void callParent(StaxReader reader, String name,
-			Object parentObject, Object value) throws XMLStreamException {
-		if (value instanceof Schema){
-			((Schema)value).validate();
+	protected void callParent(StaxReader reader, String name, Object parentObject, Object value)
+			throws XMLStreamException {
+		if (value instanceof Schema) {
+			((Schema) value).validate();
 		}
 		super.callParent(reader, name, parentObject, value);
 	}

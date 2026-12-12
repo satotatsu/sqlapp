@@ -37,7 +37,10 @@ import lombok.ToString;
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
 public class Options extends AbstractBean {
-	/** Internal typed-reader context; ordinary generated SELECT SQL keeps native column types. */
+	/**
+	 * Internal typed-reader context; ordinary generated SELECT SQL keeps native
+	 * column types.
+	 */
 	private boolean jdbcRead;
 	/**
 	 * COMMIT

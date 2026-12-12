@@ -18,15 +18,17 @@
  */
 
 package com.sqlapp.data.schemas.function;
+
 /**
  * データ生成用のインタフェース
  */
 @FunctionalInterface
-public interface DataGenerator<T>{
+public interface DataGenerator<T> {
 
 	/**
 	 * 行番号、前の値を渡してデータを生成します
-	 * @param i 行番号
+	 * 
+	 * @param i        行番号
 	 * @param previous 前の値
 	 * @return 生成された値
 	 */

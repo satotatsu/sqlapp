@@ -38,8 +38,8 @@ public interface PartitionDdlFactory {
 	List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound);
 
 	/**
-	 * Creates the SQL that detaches a partition. The partition stays as an
-	 * ordinary table.
+	 * Creates the SQL that detaches a partition. The partition stays as an ordinary
+	 * table.
 	 *
 	 * @param parent    partitioned table
 	 * @param partition partition to detach

@@ -23,6 +23,6 @@ public interface IdentityMinValueProperty<T> {
 	Long getIdentityMinValue();
 
 	T setIdentityMinValue(long value);
-	
+
 	T setIdentityMinValue(Number value);
 }

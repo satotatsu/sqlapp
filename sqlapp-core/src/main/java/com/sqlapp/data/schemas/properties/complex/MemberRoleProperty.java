@@ -33,10 +33,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface MemberRoleProperty<T extends DbCommonObject<?>> extends MemberRoleNameProperty<T>{
+public interface MemberRoleProperty<T extends DbCommonObject<?>> extends MemberRoleNameProperty<T> {
 
-	default Role getMemberRole(){
-		Role obj= SimpleBeanUtils.getField(this, SchemaProperties.MEMBER_ROLE_NAME.getLabel().replaceAll("Name", ""));
+	default Role getMemberRole() {
+		Role obj = SimpleBeanUtils.getField(this, SchemaProperties.MEMBER_ROLE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setMemberRole(obj);
 		}
@@ -44,31 +44,31 @@ public interface MemberRoleProperty<T extends DbCommonObject<?>> extends MemberR
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setMemberRole(Role value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getRoleFromParent(value, (DbCommonObject<?>)this);
+	default T setMemberRole(Role value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getRoleFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.MEMBER_ROLE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getMemberRoleName(){
-		return getMemberRole()==null?null:getMemberRole().getName();
+	default String getMemberRoleName() {
+		return getMemberRole() == null ? null : getMemberRole().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setMemberRoleName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setMemberRole(null);
-		} else{
-			if (this.getMemberRole()==null||!CommonUtils.eq(this.getMemberRoleName(), name)){
-				Role obj=new Role(name);
+		} else {
+			if (this.getMemberRole() == null || !CommonUtils.eq(this.getMemberRoleName(), name)) {
+				Role obj = new Role(name);
 				this.setMemberRole(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

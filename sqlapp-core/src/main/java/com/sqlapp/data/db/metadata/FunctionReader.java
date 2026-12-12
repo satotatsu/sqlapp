@@ -24,27 +24,31 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Function;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class FunctionReader extends RoutineReader<Function>{
+public abstract class FunctionReader extends RoutineReader<Function> {
 
 	/**
 	 * 関数名
 	 */
-	protected static final String FUNCTION_NAME="function_name";
+	protected static final String FUNCTION_NAME = "function_name";
 
 	protected FunctionReader(Dialect dialect) {
 		super(dialect);
 	}
-	
+
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.FUNCTIONS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.FUNCTION.getCamelCaseNameLabel();
 	}
 

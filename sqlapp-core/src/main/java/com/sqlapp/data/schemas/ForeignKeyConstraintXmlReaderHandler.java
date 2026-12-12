@@ -33,66 +33,62 @@ import com.sqlapp.util.xml.StaxElementHandler;
 class ForeignKeyConstraintXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Constraint> {
 
 	public ForeignKeyConstraintXmlReaderHandler() {
-		super(()->new ForeignKeyConstraint());
+		super(() -> new ForeignKeyConstraint());
 	}
 
 	@Override
 	protected void initializeSetValue() {
 		super.initializeSetValue();
 		// Other
-		StaxElementHandler elementHandler = new DummyTableXmlReaderHandler(){
+		StaxElementHandler elementHandler = new DummyTableXmlReaderHandler() {
 			@Override
-			public String getLocalName(){
+			public String getLocalName() {
 				return ForeignKeyConstraint.RELATED_TABLE;
 			}
 		};
-		register(elementHandler.getLocalName(),
-				new AbstractSetValue<Constraint, DummyTable>() {
-					@Override
-					public void setValue(Constraint constraint,
-							String name, DummyTable setValue)
-							throws XMLStreamException {
-						ForeignKeyConstraint target=(ForeignKeyConstraint)constraint;
-						Table relatedTable = setValue.toTable();
-						if (relatedTable.getCatalogName() != null
-								&& (target.getTable() == null || target.getTable().getCatalogName() == null))
-							throw new XMLStreamException("Cross-catalog foreign-key XML requires owner catalog identity; use Schema/Catalog XML");
-						if (relatedTable.getCatalogName() == null && target.getTable() != null)
-							relatedTable.setCatalogName(target.getTable().getCatalogName());
-						if (relatedTable.getSchemaName() == null && target.getTable() != null) {
-							relatedTable.setSchemaName(target.getTable().getSchemaName());
-						}
-						target.setRelatedTableSchemaName(relatedTable.getSchemaName());
-						target.setRelatedTableName(relatedTable.getName());
-						Column[] relatedColumns = relatedTable.getColumns().toArray();
-						Table localTable = target.getTable();
-						if (localTable != null && java.util.Objects.equals(localTable.getName(), relatedTable.getName())
-								&& java.util.Objects.equals(localTable.getCatalogName(), relatedTable.getCatalogName())
-								&& java.util.Objects.equals(localTable.getSchemaName(), relatedTable.getSchemaName())) {
-							for (int i = 0; i < relatedColumns.length; i++) {
-								Column localColumn = localTable.getColumns().get(relatedColumns[i].getName());
-								if (localColumn != null) relatedColumns[i] = localColumn;
-							}
-						}
-						// Keep columns owned by the referenced table. Adding detached
-						// columns individually can resolve same-named local columns.
-						target.getRelatedColumns().clear();
-						target.getRelatedColumns().addAll(relatedColumns);
+		register(elementHandler.getLocalName(), new AbstractSetValue<Constraint, DummyTable>() {
+			@Override
+			public void setValue(Constraint constraint, String name, DummyTable setValue) throws XMLStreamException {
+				ForeignKeyConstraint target = (ForeignKeyConstraint) constraint;
+				Table relatedTable = setValue.toTable();
+				if (relatedTable.getCatalogName() != null
+						&& (target.getTable() == null || target.getTable().getCatalogName() == null))
+					throw new XMLStreamException(
+							"Cross-catalog foreign-key XML requires owner catalog identity; use Schema/Catalog XML");
+				if (relatedTable.getCatalogName() == null && target.getTable() != null)
+					relatedTable.setCatalogName(target.getTable().getCatalogName());
+				if (relatedTable.getSchemaName() == null && target.getTable() != null) {
+					relatedTable.setSchemaName(target.getTable().getSchemaName());
+				}
+				target.setRelatedTableSchemaName(relatedTable.getSchemaName());
+				target.setRelatedTableName(relatedTable.getName());
+				Column[] relatedColumns = relatedTable.getColumns().toArray();
+				Table localTable = target.getTable();
+				if (localTable != null && java.util.Objects.equals(localTable.getName(), relatedTable.getName())
+						&& java.util.Objects.equals(localTable.getCatalogName(), relatedTable.getCatalogName())
+						&& java.util.Objects.equals(localTable.getSchemaName(), relatedTable.getSchemaName())) {
+					for (int i = 0; i < relatedColumns.length; i++) {
+						Column localColumn = localTable.getColumns().get(relatedColumns[i].getName());
+						if (localColumn != null)
+							relatedColumns[i] = localColumn;
 					}
-				});
+				}
+				// Keep columns owned by the referenced table. Adding detached
+				// columns individually can resolve same-named local columns.
+				target.getRelatedColumns().clear();
+				target.getRelatedColumns().addAll(relatedColumns);
+			}
+		});
 		registerChild(elementHandler.getLocalName(), elementHandler);
 		//
 		elementHandler = new DummyTableXmlReaderHandler();
-		register(elementHandler.getLocalName(),
-				new AbstractSetValue<Constraint, DummyTable>() {
-					@Override
-					public void setValue(Constraint constraint,
-							String name, DummyTable setValue)
-							throws XMLStreamException {
-						ForeignKeyConstraint target=(ForeignKeyConstraint)constraint;
-						target.setColumns(setValue.getColumns().toArray());
-					}
-				});
+		register(elementHandler.getLocalName(), new AbstractSetValue<Constraint, DummyTable>() {
+			@Override
+			public void setValue(Constraint constraint, String name, DummyTable setValue) throws XMLStreamException {
+				ForeignKeyConstraint target = (ForeignKeyConstraint) constraint;
+				target.setColumns(setValue.getColumns().toArray());
+			}
+		});
 		registerChild(elementHandler.getLocalName(), elementHandler);
 	}
 

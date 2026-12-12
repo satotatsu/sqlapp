@@ -80,8 +80,7 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 		buildColumnOperator(operatorText, parameters, sqlParameters);
 	}
 
-	private List<BindParameter> getParameters(final Object context,
-			final Object val, final String operatorText) {
+	private List<BindParameter> getParameters(final Object context, final Object val, final String operatorText) {
 		final BindParameter originalParameter = this.bindParameter;
 		final Column column = this.getColumn(context, originalParameter.getName());
 		final List<BindParameter> parameters = CommonUtils.list();

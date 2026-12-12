@@ -6,7 +6,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/** Small deterministic SQL fixture; SQL uses the standard sqlapp comment template. */
+/**
+ * Small deterministic SQL fixture; SQL uses the standard sqlapp comment
+ * template.
+ */
 public record MigrationTransformationTest(String id, String sql, Map<String, Object> parameters,
 		List<List<String>> expectedRows, boolean ordered) {
 

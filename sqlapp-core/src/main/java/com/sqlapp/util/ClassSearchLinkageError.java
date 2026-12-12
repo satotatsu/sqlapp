@@ -1,7 +1,9 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.util;
 
-/** A failed discovery candidate, retaining binary incompatibility and its cause. */
+/**
+ * A failed discovery candidate, retaining binary incompatibility and its cause.
+ */
 public final class ClassSearchLinkageError extends IncompatibleClassChangeError {
 	private static final long serialVersionUID = 1L;
 	private final String className;

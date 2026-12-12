@@ -48,8 +48,7 @@ public class ISTriggerReader extends TriggerReader {
 	}
 
 	@Override
-	protected List<Trigger> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<Trigger> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Trigger> result = list();
@@ -72,7 +71,7 @@ public class ISTriggerReader extends TriggerReader {
 		trigger.getEventManipulation().add(getString(rs, EVENT_MANIPULATION));
 		trigger.setTableSchemaName(getString(rs, "EVENT_OBJECT_SCHEMA"));
 		trigger.setTableName(getString(rs, "EVENT_OBJECT_TABLE"));
-		//trigger.setTableCatalog(getString(rs, "EVENT_OBJECT_CATALOG"));
+		// trigger.setTableCatalog(getString(rs, "EVENT_OBJECT_CATALOG"));
 		trigger.setActionCondition(getString(rs, ACTION_CONDITION));
 		trigger.setStatement(getString(rs, ACTION_STATEMENT));
 		trigger.setActionTiming(getString(rs, ACTION_TIMING));
@@ -84,8 +83,7 @@ public class ISTriggerReader extends TriggerReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(ISTriggerReader.class).getString(
-				"triggers.sql");
+		SqlNode node = getSqlNodeCache(ISTriggerReader.class).getString("triggers.sql");
 		return node;
 	}
 }

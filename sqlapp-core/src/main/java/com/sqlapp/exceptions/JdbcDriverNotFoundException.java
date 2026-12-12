@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * 共通例外クラス
+ * 
  * @author SATOH
  *
  */
@@ -28,19 +30,19 @@ public class JdbcDriverNotFoundException extends SqlappException {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 1210212627168195343L;
-	
-    public JdbcDriverNotFoundException() {
-    }
 
-    public JdbcDriverNotFoundException(String message) {
+	public JdbcDriverNotFoundException() {
+	}
+
+	public JdbcDriverNotFoundException(String message) {
 		super(message);
-    }
+	}
 
-    public JdbcDriverNotFoundException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public JdbcDriverNotFoundException(String message, Throwable cause) {
+		super(message, cause);
+	}
 
-    public JdbcDriverNotFoundException(Throwable t) {
-        super(t.getMessage(), t);
-    }
+	public JdbcDriverNotFoundException(Throwable t) {
+		super(t.getMessage(), t);
+	}
 }

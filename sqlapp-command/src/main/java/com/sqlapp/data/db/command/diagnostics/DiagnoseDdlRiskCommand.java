@@ -3,6 +3,7 @@ package com.sqlapp.data.db.command.diagnostics;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -15,13 +16,16 @@ import java.util.List;
 import java.util.Set;
 
 import com.sqlapp.data.db.command.AbstractCommand;
+import com.sqlapp.data.db.command.ColumnRenamesFile;
 import com.sqlapp.data.diagnostics.DiagnosticConfigurationException;
 import com.sqlapp.data.diagnostics.DiagnosticPolicy;
 import com.sqlapp.data.diagnostics.FailureKind;
 import com.sqlapp.data.diagnostics.FingerprintBuilder;
+import com.sqlapp.data.schemas.ColumnRenameDeclarationException;
 import com.sqlapp.data.schemas.ColumnRenameDetection;
 import com.sqlapp.data.schemas.DbCommonObject;
 import com.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
+import com.sqlapp.data.schemas.EqualsHandler;
 import com.sqlapp.data.schemas.SchemaUtils;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskAnalyzer;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskInputException;
@@ -66,10 +70,15 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 	/** Database version, needed only when the Schema XML does not record it. */
 	private String databaseVersion;
 	/**
-	 * NONE (default) or INFER. Use the same value as the SQL generation, so that
-	 * the diagnosed changes are the ones the generated SQL makes.
+	 * NONE (default), INFER or EXPLICIT. Use the same value as the SQL generation,
+	 * so that the diagnosed changes are the ones the generated SQL makes.
 	 */
 	private String columnRenameDetection;
+	/**
+	 * Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
+	 * generation.
+	 */
+	private File columnRenamesFile;
 	/**
 	 * INFO, WARNING, ERROR or NONE; overrides nothing and conflicts with the same
 	 * policy setting.
@@ -101,9 +110,9 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			final DbCommonObject<?> before = read(settings.before());
 			final DbCommonObject<?> after = read(settings.after());
 			stage = "diagnostics";
+			final EqualsHandler equalsHandler = renameHandler(settings);
 			final DdlRiskOptions options = DdlRiskOptions.defaults().withPolicy(settings.policy())
-					.withDatabase(settings.product(), settings.version())
-					.withEqualsHandler(new DefaultSchemaEqualsHandler().setColumnRenameDetection(settings.renames()))
+					.withDatabase(settings.product(), settings.version()).withEqualsHandler(equalsHandler)
 					.withSqlFiles(settings.sqlFiles().stream().map(File::getPath).toList())
 					.withInputNotes(settings.inputNotes());
 			final DdlRiskResult diagnosed = DdlRiskAnalyzer.analyze(before, after, options);
@@ -150,8 +159,19 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 	// ------------------------------------------------------------------ settings
 
 	private record Settings(File before, File after, File report, File markdown, String product, String version,
-			ColumnRenameDetection renames, DiagnosticPolicy policy, List<File> sqlFiles, List<String> inputNotes,
-			File config, File policyFile) {
+			ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy, List<File> sqlFiles,
+			List<String> inputNotes, File config, File policyFile) {
+	}
+
+	private static EqualsHandler renameHandler(final Settings settings) {
+		try {
+			return ColumnRenamesFile.apply(new DefaultSchemaEqualsHandler(), settings.renames(),
+					settings.renamesFile());
+		} catch (final ColumnRenameDeclarationException e) {
+			throw new DiagnosticConfigurationException(e.getMessage());
+		} catch (final UncheckedIOException e) {
+			throw new DdlRiskFileException(e.getMessage(), e.getCause());
+		}
 	}
 
 	private Settings settings() {
@@ -165,6 +185,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			addIfSet(duplicates, "databaseProduct", databaseProduct);
 			addIfSet(duplicates, "databaseVersion", databaseVersion);
 			addIfSet(duplicates, "columnRenameDetection", columnRenameDetection);
+			addIfSet(duplicates, "columnRenamesFile", columnRenamesFile);
 			addIfSet(duplicates, "failOnSeverity", failOnSeverity);
 			addIfSet(duplicates, "failOnIndeterminate", failOnIndeterminate);
 			if (sqlFiles != null && !sqlFiles.isEmpty()) {
@@ -177,8 +198,9 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			final DdlRiskConfigurationFile.Configuration configuration = DdlRiskConfigurationFile.read(configFile);
 			return new Settings(configuration.beforeSchemaFile(), configuration.afterSchemaFile(),
 					configuration.reportFile(), configuration.markdownReportFile(), configuration.databaseProduct(),
-					configuration.databaseVersion(), configuration.columnRenameDetection(), configuration.policy(),
-					configuration.sqlFiles(), configuration.inputNotes(), configFile.getAbsoluteFile(), null);
+					configuration.databaseVersion(), configuration.columnRenameDetection(),
+					configuration.columnRenamesFile(), configuration.policy(), configuration.sqlFiles(),
+					configuration.inputNotes(), configFile.getAbsoluteFile(), null);
 		}
 		if (beforeSchemaFile == null || afterSchemaFile == null) {
 			throw new DiagnosticConfigurationException("Set configFile, or both beforeSchemaFile and afterSchemaFile.");
@@ -211,7 +233,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 				absolute(markdownReportFile), databaseProduct, databaseVersion,
 				columnRenameDetection == null ? ColumnRenameDetection.NONE
 						: DdlRiskConfigurationFile.renameDetection(columnRenameDetection),
-				policy,
+				absolute(columnRenamesFile), policy,
 				sqlFiles == null ? List.of() : sqlFiles.stream().map(File::getAbsoluteFile).toList(), List.of(), null,
 				absolute(policyFile));
 	}
@@ -229,7 +251,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 	private static void checkOutputs(final Settings settings) {
 		final Set<Path> inputs = new LinkedHashSet<>();
 		for (final File file : new File[] { settings.before(), settings.after(), settings.config(),
-				settings.policyFile() }) {
+				settings.policyFile(), settings.renamesFile() }) {
 			if (file != null) {
 				inputs.add(normalize(file));
 			}
@@ -253,8 +275,9 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			return false;
 		}
 		try {
-			checkOutputs(new Settings(settings.before(), settings.after(), report, null, null, null, null, null,
-					settings.sqlFiles(), List.of(), settings.config(), settings.policyFile()));
+			checkOutputs(new Settings(settings.before(), settings.after(), report, null, null, null, null,
+					settings.renamesFile(), null, settings.sqlFiles(), List.of(), settings.config(),
+					settings.policyFile()));
 			return false;
 		} catch (final DiagnosticConfigurationException e) {
 			return true;
@@ -276,7 +299,8 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 		return new DdlRiskReport.Inputs(settings.before(), sha256(settings.before()), settings.after(),
 				sha256(settings.after()), settings.config(),
 				settings.config() == null ? null : sha256(settings.config()), settings.policyFile(),
-				settings.policyFile() == null ? null : sha256(settings.policyFile()));
+				settings.policyFile() == null ? null : sha256(settings.policyFile()), settings.renamesFile(),
+				settings.renamesFile() == null ? null : sha256(settings.renamesFile()));
 	}
 
 	private static String sha256(final File file) {

@@ -89,52 +89,43 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		List<SqlOperation> sqlList = list();
-		Map<String, Difference<?>> allDiff = difference.toDifference()
-				.getChangedProperties(this.getDialect());
+		Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		addAlterSchema(difference, allDiff, sqlList);
 		for (String name : getAlterCollectionOrder()) {
-			DbObjectDifferenceCollection collectionDiff = (DbObjectDifferenceCollection) allDiff
-					.get(name);
+			DbObjectDifferenceCollection collectionDiff = (DbObjectDifferenceCollection) allDiff.get(name);
 			if (collectionDiff != null) {
 				addAlterSchemaObjects(name, collectionDiff, sqlList);
 			}
 		}
-		SqlFactory<Schema> setPathOperationOperation = this
-				.getSqlFactoryRegistry().getSqlFactory(
-						(Schema) difference.getTarget(),
-						SqlType.SET_SEARCH_PATH_TO_SCHEMA);
+		SqlFactory<Schema> setPathOperationOperation = this.getSqlFactoryRegistry()
+				.getSqlFactory((Schema) difference.getTarget(), SqlType.SET_SEARCH_PATH_TO_SCHEMA);
 		if (setPathOperationOperation != null && !CommonUtils.isEmpty(sqlList)) {
 			Options operationOption = this.getOptions().clone();
 			if (operationOption.isSetSearchPathToSchema()) {
 				setPathOperationOperation.setOptions(operationOption);
-				sqlList.addAll(0, setPathOperationOperation
-						.createSql((Schema) difference.getTarget()));
+				sqlList.addAll(0, setPathOperationOperation.createSql((Schema) difference.getTarget()));
 			}
 		}
 		return sqlList;
 	}
 
-	protected void addAlterSchema(DbObjectDifference difference,
-			Map<String, Difference<?>> allDiff, List<SqlOperation> sqlList) {
+	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
+			List<SqlOperation> sqlList) {
 		DbObjectDifference characterSetDiff = (DbObjectDifference) allDiff
 				.get(SchemaProperties.CHARACTER_SET.getLabel());
-		DbObjectDifference collationDiff = (DbObjectDifference) allDiff
-				.get(SchemaProperties.COLLATION.getLabel());
+		DbObjectDifference collationDiff = (DbObjectDifference) allDiff.get(SchemaProperties.COLLATION.getLabel());
 		DbObjectDifference characterSemanticsDiff = (DbObjectDifference) allDiff
 				.get(SchemaProperties.CHARACTER_SEMANTICS.getLabel());
-		addAlterSchema(difference, allDiff, characterSetDiff, collationDiff,
-				characterSemanticsDiff, sqlList);
+		addAlterSchema(difference, allDiff, characterSetDiff, collationDiff, characterSemanticsDiff, sqlList);
 	}
 
-	protected void addAlterSchema(DbObjectDifference difference,
-			Map<String, Difference<?>> allDiff,
-			DbObjectDifference characterSetDiff,
-			DbObjectDifference collationDiff,
+	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
+			DbObjectDifference characterSetDiff, DbObjectDifference collationDiff,
 			DbObjectDifference characterSemanticsDiff, List<SqlOperation> sqlList) {
 	}
 
-	protected void addAlterSchemaObjects(String propertyName,
-			DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
+	protected void addAlterSchemaObjects(String propertyName, DbObjectDifferenceCollection collectionDiff,
+			List<SqlOperation> sqlList) {
 		if (SchemaObjectProperties.TABLES.getLabel().equals(propertyName)) {
 			addAlterTables(collectionDiff, sqlList);
 		} else {
@@ -142,13 +133,11 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 		}
 	}
 
-	protected void addAlterTables(DbObjectDifferenceCollection collectionDiff,
-			List<SqlOperation> sqlList) {
+	protected void addAlterTables(DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
 		addAlterSchemaObjects(collectionDiff, sqlList);
 	}
 
-	protected void addAlterSchemaObjects(
-			DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
+	protected void addAlterSchemaObjects(DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
 		List<SqlOperation> ret = createDiffSql(collectionDiff.getList());
 		sqlList.addAll(ret);
 	}

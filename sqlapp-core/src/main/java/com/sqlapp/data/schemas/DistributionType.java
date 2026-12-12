@@ -2,4 +2,6 @@
 package com.sqlapp.data.schemas;
 
 /** Physical layout metadata; SQL support is dialect-specific. */
-public enum DistributionType { HASH, ROUND_ROBIN, REPLICATED, AUTO, NONE, EXPRESSION }
+public enum DistributionType {
+	HASH, ROUND_ROBIN, REPLICATED, AUTO, NONE, EXPRESSION
+}

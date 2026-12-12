@@ -18,6 +18,7 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * ON UPDATE
  *

@@ -23,7 +23,6 @@ import static com.sqlapp.util.CommonUtils.cast;
 import static com.sqlapp.util.CommonUtils.eq;
 import static com.sqlapp.util.CommonUtils.isEmpty;
 
-
 import com.sqlapp.util.CommonUtils;
 
 /**

@@ -23,49 +23,53 @@ import java.io.Serializable;
 
 import com.sqlapp.util.HashCodeBuilder;
 
-public abstract class AbstractGeometry implements Serializable, Cloneable{
-
+public abstract class AbstractGeometry implements Serializable, Cloneable {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -8854804404764251294L;
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (this==obj){
+	public boolean equals(Object obj) {
+		if (this == obj) {
 			return true;
 		}
-		if (obj==null){
+		if (obj == null) {
 			return false;
 		}
-		if (!(obj instanceof AbstractGeometry)){
+		if (!(obj instanceof AbstractGeometry)) {
 			return false;
 		}
 		return true;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
 	@Override
-	public int hashCode(){
-		HashCodeBuilder builder=new HashCodeBuilder();
+	public int hashCode() {
+		HashCodeBuilder builder = new HashCodeBuilder();
 		hashCode(builder);
 		return builder.hashCode();
 	}
-	
-	protected void hashCode(HashCodeBuilder builder){
-		
+
+	protected void hashCode(HashCodeBuilder builder) {
+
 	}
-	
+
 	public abstract int getDimension();
-	
+
 	/**
 	 * 文字列からオブジェクトへ値を設定します
+	 * 
 	 * @param text
 	 */
 	public abstract AbstractGeometry setValue(String text);

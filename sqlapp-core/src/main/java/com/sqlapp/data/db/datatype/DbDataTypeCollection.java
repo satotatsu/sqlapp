@@ -463,8 +463,7 @@ public class DbDataTypeCollection implements Serializable {
 	/**
 	 * データ型を登録します。独自のDialect型は型の解決を始める前の初期化時に登録します。
 	 * <p>
-	 * Dialectの継承階層では、親クラスの初期化中に型を解決した後で子クラスが型を登録することがあるため、
-	 * 登録時に型の解決結果のキャッシュを破棄します。
+	 * Dialectの継承階層では、親クラスの初期化中に型を解決した後で子クラスが型を登録することがあるため、 登録時に型の解決結果のキャッシュを破棄します。
 	 * </p>
 	 * 
 	 * @param dbDataType データ型
@@ -1884,7 +1883,9 @@ public class DbDataTypeCollection implements Serializable {
 		register(type);
 	}
 
-	/** Registers a standard qualifier with separate leading/fractional precision. */
+	/**
+	 * Registers a standard qualifier with separate leading/fractional precision.
+	 */
 	public void addStandardInterval(DataType type, int maximumPrecision, int maximumScale) {
 		register(new StandardIntervalType(type, maximumPrecision, maximumScale));
 	}

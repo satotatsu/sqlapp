@@ -24,27 +24,31 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Domain;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class DomainReader extends AbstractSchemaObjectReader<Domain>{
+public abstract class DomainReader extends AbstractSchemaObjectReader<Domain> {
 
 	/**
 	 * ドメイン名
 	 */
-	protected static final String DOMAIN_NAME="domain_name";
-	
+	protected static final String DOMAIN_NAME = "domain_name";
+
 	protected DomainReader(Dialect dialect) {
 		super(dialect);
 	}
-	
+
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.DOMAINS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.DOMAIN.getCamelCaseNameLabel();
 	}
 }

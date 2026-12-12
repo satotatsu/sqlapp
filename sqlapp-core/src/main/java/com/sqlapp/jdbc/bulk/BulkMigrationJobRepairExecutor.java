@@ -14,8 +14,7 @@ public final class BulkMigrationJobRepairExecutor {
 
 	public static BulkMigrationJobRepairResult execute(final Connection targetConnection,
 			final List<BulkMigrationJobRepairTask> tasks) throws SQLException {
-		return execute(targetConnection,
-				BulkMigrationJobRepairPlanner.plan(targetConnection, tasks));
+		return execute(targetConnection, BulkMigrationJobRepairPlanner.plan(targetConnection, tasks));
 	}
 
 	public static BulkMigrationJobRepairResult execute(final Connection targetConnection,
@@ -23,39 +22,34 @@ public final class BulkMigrationJobRepairExecutor {
 		Objects.requireNonNull(targetConnection, "targetConnection");
 		Objects.requireNonNull(plan, "plan");
 		preflight(targetConnection, plan);
-		final List<BulkMigrationJobTaskRepairResult> results =
-				new ArrayList<>(plan.getTasks().size());
+		final List<BulkMigrationJobTaskRepairResult> results = new ArrayList<>(plan.getTasks().size());
 		for (final BulkMigrationJobRepairPlan.Task task : plan.getTasks()) {
 			try {
-				final BulkMigrationRepairResult result = BulkMigrationRepairExecutor.execute(
-						targetConnection, task.repairPlan());
+				final BulkMigrationRepairResult result = BulkMigrationRepairExecutor.execute(targetConnection,
+						task.repairPlan());
 				results.add(new BulkMigrationJobTaskRepairResult(task.taskId(), result));
 			} catch (SQLException | RuntimeException e) {
-				final var completed = new BulkMigrationJobRepairResult(plan.getFingerprint(),
-						List.copyOf(results)).validateCompletedPrefixAgainst(plan, task.taskId());
-				throw new BulkMigrationJobRepairException(plan, task.taskId(),
-						completed, e);
+				final var completed = new BulkMigrationJobRepairResult(plan.getFingerprint(), List.copyOf(results))
+						.validateCompletedPrefixAgainst(plan, task.taskId());
+				throw new BulkMigrationJobRepairException(plan, task.taskId(), completed, e);
 			}
 		}
-		return new BulkMigrationJobRepairResult(plan.getFingerprint(),
-				List.copyOf(results)).validateAgainst(plan);
+		return new BulkMigrationJobRepairResult(plan.getFingerprint(), List.copyOf(results)).validateAgainst(plan);
 	}
 
 	public static BulkMigrationJobRepairResult execute(final Connection targetConnection,
-			final BulkMigrationJobRepairPlan plan, final String approvedFingerprint)
-			throws SQLException {
+			final BulkMigrationJobRepairPlan plan, final String approvedFingerprint) throws SQLException {
 		if (approvedFingerprint == null || approvedFingerprint.isBlank()) {
 			throw new IllegalArgumentException("approvedFingerprint must not be empty");
 		}
 		if (!approvedFingerprint.equals(Objects.requireNonNull(plan, "plan").getFingerprint())) {
-			throw new IllegalArgumentException(
-					"Approved job repair plan fingerprint does not match the current plan");
+			throw new IllegalArgumentException("Approved job repair plan fingerprint does not match the current plan");
 		}
 		return execute(targetConnection, plan);
 	}
 
-	private static void preflight(final Connection connection,
-			final BulkMigrationJobRepairPlan plan) throws SQLException {
+	private static void preflight(final Connection connection, final BulkMigrationJobRepairPlan plan)
+			throws SQLException {
 		try {
 			plan.validateUnchanged();
 		} catch (RuntimeException e) {
@@ -64,8 +58,7 @@ public final class BulkMigrationJobRepairExecutor {
 		}
 		for (final BulkMigrationJobRepairPlan.Task task : plan.getTasks()) {
 			try {
-				BulkMigrationRepairPlanner.validateExecutionConnection(connection,
-						task.repairPlan());
+				BulkMigrationRepairPlanner.validateExecutionConnection(connection, task.repairPlan());
 			} catch (SQLException | RuntimeException e) {
 				throw BulkMigrationJobRepairException.preflight(plan, task.taskId(),
 						new BulkMigrationJobRepairResult(plan.getFingerprint(), List.of()), e);

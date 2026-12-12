@@ -18,11 +18,12 @@
  */
 
 package com.sqlapp.data.schemas;
+
 /**
  * 名称重複例外
  *
  */
-public class DuplicateNameException extends DataException{
+public class DuplicateNameException extends DataException {
 
 	/**
 	 * serialVersionUID

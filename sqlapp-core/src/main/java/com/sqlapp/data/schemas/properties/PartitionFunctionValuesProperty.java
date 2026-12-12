@@ -22,18 +22,17 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.PartitionFunction.PatitionFunctionValues;
 
 public interface PartitionFunctionValuesProperty<T> {
-	
+
 	/**
 	 * @return the values
 	 */
 	PatitionFunctionValues getValues();
 
 	/**
-	 * @param values
-	 *            the values to set
+	 * @param values the values to set
 	 */
 	T setValues(PatitionFunctionValues values);
-	
+
 	T addValue(String val);
-	
+
 }

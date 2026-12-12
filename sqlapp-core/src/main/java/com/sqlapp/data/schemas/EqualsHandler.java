@@ -53,8 +53,8 @@ public class EqualsHandler implements Cloneable {
 	private ColumnRenameDetection columnRenameDetection = ColumnRenameDetection.NONE;
 
 	/**
-	 * @return whether the diff infers column renames; {@link ColumnRenameDetection#NONE}
-	 *         by default
+	 * @return whether the diff infers column renames;
+	 *         {@link ColumnRenameDetection#NONE} by default
 	 */
 	public ColumnRenameDetection getColumnRenameDetection() {
 		return columnRenameDetection;
@@ -64,13 +64,49 @@ public class EqualsHandler implements Cloneable {
 	 * Sets whether the diff infers column renames. Do not change a shared instance
 	 * such as {@link #DEFAULT_INSTANCE}; use a new instance instead.
 	 *
-	 * @param columnRenameDetection NONE or INFER
+	 * @param columnRenameDetection NONE, INFER or EXPLICIT
 	 * @return this
 	 */
 	public EqualsHandler setColumnRenameDetection(final ColumnRenameDetection columnRenameDetection) {
-		this.columnRenameDetection = java.util.Objects.requireNonNull(columnRenameDetection,
-				"columnRenameDetection");
+		this.columnRenameDetection = java.util.Objects.requireNonNull(columnRenameDetection, "columnRenameDetection");
 		return this;
+	}
+
+	private ColumnRenameDeclarations columnRenameDeclarations = ColumnRenameDeclarations.EMPTY;
+
+	/**
+	 * @return the declared column renames used with
+	 *         {@link ColumnRenameDetection#EXPLICIT}; empty by default
+	 */
+	public ColumnRenameDeclarations getColumnRenameDeclarations() {
+		return columnRenameDeclarations;
+	}
+
+	/**
+	 * Sets the declared column renames. Declarations need
+	 * {@link ColumnRenameDetection#EXPLICIT}: the diff rejects them with any other
+	 * mode, so that an intended rename never silently becomes a DROP and an ADD.
+	 *
+	 * @param columnRenameDeclarations the declarations
+	 * @return this
+	 */
+	public EqualsHandler setColumnRenameDeclarations(final ColumnRenameDeclarations columnRenameDeclarations) {
+		this.columnRenameDeclarations = java.util.Objects.requireNonNull(columnRenameDeclarations,
+				"columnRenameDeclarations");
+		return this;
+	}
+
+	/**
+	 * Checks that the rename mode and the declarations fit together.
+	 *
+	 * @throws ColumnRenameDeclarationException when declarations are set without
+	 *                                          EXPLICIT
+	 */
+	public void validateColumnRenameSettings() {
+		if (!columnRenameDeclarations.isEmpty() && columnRenameDetection != ColumnRenameDetection.EXPLICIT) {
+			throw new ColumnRenameDeclarationException("Column rename declarations need columnRenameDetection "
+					+ "EXPLICIT, but it is " + columnRenameDetection + "; set EXPLICIT or remove the declarations");
+		}
 	}
 
 	/**

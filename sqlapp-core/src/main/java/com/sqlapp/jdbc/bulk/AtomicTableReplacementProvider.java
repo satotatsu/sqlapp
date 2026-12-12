@@ -8,12 +8,21 @@ import java.util.ServiceLoader;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Table;
 
-/** Dialect-owned transaction/locking boundary for staged, DELETE-based replacement. */
+/**
+ * Dialect-owned transaction/locking boundary for staged, DELETE-based
+ * replacement.
+ */
 public interface AtomicTableReplacementProvider {
 	boolean supports(Dialect dialect);
+
 	void validate(Connection connection) throws SQLException;
-	/** Check existing relations for behavior that would escape the replacement scope. */
+
+	/**
+	 * Check existing relations for behavior that would escape the replacement
+	 * scope.
+	 */
 	void validateTables(Connection connection, List<Table> tables) throws SQLException;
+
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
 	/**
@@ -29,7 +38,9 @@ public interface AtomicTableReplacementProvider {
 		var providers = ServiceLoader.load(AtomicTableReplacementProvider.class).stream()
 				.map(ServiceLoader.Provider::get).filter(provider -> provider.supports(dialect)).toList();
 		if (providers.size() != 1)
-			throw new IllegalArgumentException("Staged atomic replacement requires exactly one supported transaction provider for " + dialect.getProductName());
+			throw new IllegalArgumentException(
+					"Staged atomic replacement requires exactly one supported transaction provider for "
+							+ dialect.getProductName());
 		return providers.getFirst();
 	}
 }

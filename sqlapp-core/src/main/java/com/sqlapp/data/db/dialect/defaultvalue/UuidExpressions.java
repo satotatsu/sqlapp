@@ -13,13 +13,13 @@ import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 /**
  * Recognizes generated UUID expressions.
  * <p>
- * A dialect names its generator functions; common wrappers that change only
- * the representation are understood for all dialects: {@code LOWER}/{@code UPPER},
+ * A dialect names its generator functions; common wrappers that change only the
+ * representation are understood for all dialects: {@code LOWER}/{@code UPPER},
  * {@code REPLACE(x, '-', '')}, {@code HEX}/{@code RAWTOHEX}, {@code UNHEX}/
  * {@code HEXTORAW}, {@code UUID_TO_BIN}, {@code UUID_SEND}, {@code CAST},
- * {@code CONVERT} and PostgreSQL {@code ::type} casts. Expressions that
- * build a UUID in another way are recognized by comparing tokens with the
- * dialect's own candidates.
+ * {@code CONVERT} and PostgreSQL {@code ::type} casts. Expressions that build a
+ * UUID in another way are recognized by comparing tokens with the dialect's own
+ * candidates.
  * </p>
  */
 public final class UuidExpressions {
@@ -33,8 +33,8 @@ public final class UuidExpressions {
 	private final boolean nativeTextUppercase;
 
 	/**
-	 * @param functions           generator functions by lower-case name; a
-	 *                            function with one numeric argument is keyed as
+	 * @param functions           generator functions by lower-case name; a function
+	 *                            with one numeric argument is keyed as
 	 *                            {@code name(n)}
 	 * @param nativeTextUppercase whether converting a native UUID to text yields
 	 *                            upper-case digits
@@ -68,8 +68,7 @@ public final class UuidExpressions {
 				&& isIdentifier(tokens.get(2))) {
 			nameEnd = 2;
 		}
-		if (!isIdentifier(tokens.get(nameEnd)) || tokens.size() < nameEnd + 3
-				|| !tokens.get(nameEnd + 1).isSymbol("(")
+		if (!isIdentifier(tokens.get(nameEnd)) || tokens.size() < nameEnd + 3 || !tokens.get(nameEnd + 1).isSymbol("(")
 				|| DefaultExpressionTokens.closingIndex(tokens, nameEnd + 1) != tokens.size() - 1) {
 			return null;
 		}
@@ -91,9 +90,10 @@ public final class UuidExpressions {
 		case "lower", "lcase" -> args.size() == 1 ? letterCase(parse(args.getFirst()), false) : null;
 		case "upper", "ucase" -> args.size() == 1 ? letterCase(parse(args.getFirst()), true) : null;
 		case "replace" -> replace(args);
-		case "hex", "rawtohex" -> args.size() == 1 ? convert(parse(args.getFirst()), Form.BINARY, Form.HEX, true) : null;
-		case "unhex", "hextoraw" -> args.size() == 1 ? convert(parse(args.getFirst()), Form.HEX, Form.BINARY, false)
-				: null;
+		case "hex", "rawtohex" ->
+			args.size() == 1 ? convert(parse(args.getFirst()), Form.BINARY, Form.HEX, true) : null;
+		case "unhex", "hextoraw" ->
+			args.size() == 1 ? convert(parse(args.getFirst()), Form.HEX, Form.BINARY, false) : null;
 		case "uuid_send" -> args.size() == 1 ? convert(parse(args.getFirst()), Form.NATIVE, Form.BINARY, false) : null;
 		case "uuid_to_bin" -> uuidToBin(args);
 		case "cast" -> castFunction(args.size() == 1 ? args.getFirst() : null);
@@ -174,8 +174,7 @@ public final class UuidExpressions {
 			};
 		}
 		if (NATIVE_TYPES.contains(type)) {
-			return value.form() == Form.NATIVE || value.form() == Form.TEXT ? value.withForm(Form.NATIVE, false)
-					: null;
+			return value.form() == Form.NATIVE || value.form() == Form.TEXT ? value.withForm(Form.NATIVE, false) : null;
 		}
 		if (BINARY_TYPES.contains(type)) {
 			return value.form() == Form.NATIVE || value.form() == Form.BINARY ? value.withForm(Form.BINARY, false)
@@ -233,7 +232,10 @@ public final class UuidExpressions {
 		return token.type() == Type.IDENTIFIER || token.type() == Type.QUOTED_IDENTIFIER;
 	}
 
-	/** Whether the argument is the string literal, optionally with a PostgreSQL cast such as {@code ::text}. */
+	/**
+	 * Whether the argument is the string literal, optionally with a PostgreSQL cast
+	 * such as {@code ::text}.
+	 */
 	private static boolean isString(final List<Token> arg, final String value) {
 		final List<Token> tokens = DefaultExpressionTokens.unwrap(arg);
 		if (tokens.isEmpty() || tokens.getFirst().type() != Type.STRING || !tokens.getFirst().text().equals(value)) {

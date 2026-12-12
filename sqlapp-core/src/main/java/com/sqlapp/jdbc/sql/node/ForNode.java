@@ -40,8 +40,8 @@ import com.sqlapp.util.SimpleBeanUtils;
 /**
  * SQLコメントのFor要素
  * <p>
- * Loop variables shadow variables with the same name in the input context.
- * The input context is not modified.
+ * Loop variables shadow variables with the same name in the input context. The
+ * input context is not modified.
  * 
  */
 public class ForNode extends NeedsEndNode implements Cloneable {
@@ -66,7 +66,8 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 
 		@Override
 		public Object get(Object key) {
-			if (locals.containsKey(key)) return locals.get(key);
+			if (locals.containsKey(key))
+				return locals.get(key);
 			return cleared || removed.contains(key) ? null : source.get(key);
 		}
 
@@ -100,7 +101,8 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 
 		private Set<Object> visibleKeys() {
 			Set<Object> keys = new LinkedHashSet<>();
-			if (!cleared) keys.addAll(source.keySet());
+			if (!cleared)
+				keys.addAll(source.keySet());
 			keys.removeAll(removed);
 			keys.addAll(locals.keySet());
 			return keys;
@@ -110,17 +112,27 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 		public Set<Entry<Object, Object>> entrySet() {
 			return new AbstractSet<>() {
 				@Override
-				public int size() { return visibleKeys().size(); }
+				public int size() {
+					return visibleKeys().size();
+				}
+
 				@Override
-				public void clear() { LoopContext.this.clear(); }
+				public void clear() {
+					LoopContext.this.clear();
+				}
+
 				@Override
 				public Iterator<Entry<Object, Object>> iterator() {
 					Iterator<Object> keys = new ArrayList<>(visibleKeys()).iterator();
 					return new Iterator<>() {
 						private Object current;
 						private boolean canRemove;
+
 						@Override
-						public boolean hasNext() { return keys.hasNext(); }
+						public boolean hasNext() {
+							return keys.hasNext();
+						}
+
 						@Override
 						public Entry<Object, Object> next() {
 							Object key = keys.next();
@@ -135,9 +147,11 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 								}
 							};
 						}
+
 						@Override
 						public void remove() {
-							if (!canRemove) throw new IllegalStateException();
+							if (!canRemove)
+								throw new IllegalStateException();
 							LoopContext.this.remove(current);
 							canRemove = false;
 						}

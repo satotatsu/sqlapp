@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.ForeignKeyConstraint.MatchOption;
 
 public interface MatchOptionProperty<T> {
-	
+
 	MatchOption getMatchOption();
 
 	T setMatchOption(MatchOption matchOption);
 
-	default T setMatchOption(String matchOption){
+	default T setMatchOption(String matchOption) {
 		return setMatchOption(MatchOption.parse(matchOption));
 	}
 }

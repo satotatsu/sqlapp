@@ -33,8 +33,7 @@ import com.sqlapp.util.StaxWriter;
  * 
  */
 public final class UserPrivilege extends AbstractPrivilege<UserPrivilege>
-		implements AdminProperty<UserPrivilege>,
-		HasParent<UserPrivilegeCollection> {
+		implements AdminProperty<UserPrivilege>, HasParent<UserPrivilegeCollection> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 	/** admin */
@@ -44,10 +43,10 @@ public final class UserPrivilege extends AbstractPrivilege<UserPrivilege>
 	}
 
 	@Override
-	protected Supplier<UserPrivilege> newInstance(){
-		return ()->new UserPrivilege();
+	protected Supplier<UserPrivilege> newInstance() {
+		return () -> new UserPrivilege();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -92,8 +91,7 @@ public final class UserPrivilege extends AbstractPrivilege<UserPrivilege>
 	}
 
 	/**
-	 * @param admin
-	 *            the admin to set
+	 * @param admin the admin to set
 	 */
 	@Override
 	public UserPrivilege setAdmin(boolean admin) {

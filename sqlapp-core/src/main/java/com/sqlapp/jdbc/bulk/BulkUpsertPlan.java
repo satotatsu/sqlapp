@@ -46,10 +46,21 @@ public final class BulkUpsertPlan {
 			throw new IllegalArgumentException("No columns are available to update");
 	}
 
-	public BulkUpsertOption getOption() { return option; }
-	public List<Column> getKeyColumns() { return keyColumns; }
-	public List<Column> getStagingColumns() { return stagingColumns; }
-	public List<Column> getUpdateColumns() { return updateColumns; }
+	public BulkUpsertOption getOption() {
+		return option;
+	}
+
+	public List<Column> getKeyColumns() {
+		return keyColumns;
+	}
+
+	public List<Column> getStagingColumns() {
+		return stagingColumns;
+	}
+
+	public List<Column> getUpdateColumns() {
+		return updateColumns;
+	}
 
 	/** Creates a staging model whose iterator rejects duplicate non-null keys. */
 	public Table createStagingTable(final String name) {
@@ -57,7 +68,8 @@ public final class BulkUpsertPlan {
 		final Set<String> included = names(stagingColumns);
 		for (final Column column : table.getColumns()) {
 			final Column copy = column.clone().setIdentity(false);
-			if (!included.contains(column.getName())) copy.setHidden(true);
+			if (!included.contains(column.getName()))
+				copy.setHidden(true);
 			staging.getColumns().add(copy);
 		}
 		staging.setRowIteratorHandler(rows -> new UniqueKeyIterator(table.getRows().iterator(), keyColumns,
@@ -69,7 +81,8 @@ public final class BulkUpsertPlan {
 		final List<String> names = new ArrayList<>(option.getKeyColumns());
 		if (names.isEmpty()) {
 			if (table.getPrimaryKeyConstraint() == null || table.getPrimaryKeyConstraint().getColumns().isEmpty())
-				throw new IllegalArgumentException("Bulk upsert requires keyColumns or a primary key: " + table.getName());
+				throw new IllegalArgumentException(
+						"Bulk upsert requires keyColumns or a primary key: " + table.getName());
 			table.getPrimaryKeyConstraint().getColumns().forEach(c -> names.add(c.getName()));
 		}
 		final List<Column> result = columns(names, "key");
@@ -82,8 +95,8 @@ public final class BulkUpsertPlan {
 		final Set<String> keys = names(keyColumns);
 		final List<Column> result = new ArrayList<>();
 		for (final Column column : table.getColumns())
-			if (!column.isHidden() && CommonUtils.isEmpty(column.getFormula())
-					&& (!column.isIdentity() || option.getBulkOption().isKeepIdentity() || keys.contains(column.getName())))
+			if (!column.isHidden() && CommonUtils.isEmpty(column.getFormula()) && (!column.isIdentity()
+					|| option.getBulkOption().isKeepIdentity() || keys.contains(column.getName())))
 				result.add(column);
 		if (!names(result).containsAll(keys))
 			throw new IllegalArgumentException("Every key column must be writable to the staging table");
@@ -101,7 +114,8 @@ public final class BulkUpsertPlan {
 		}
 		final List<Column> result = new ArrayList<>();
 		for (final Column column : stagingColumns)
-			if (!keys.contains(column.getName()) && !column.isIdentity()) result.add(column);
+			if (!keys.contains(column.getName()) && !column.isIdentity())
+				result.add(column);
 		return result;
 	}
 
@@ -110,7 +124,8 @@ public final class BulkUpsertPlan {
 		final Set<String> unique = new HashSet<>();
 		for (final String name : names) {
 			final Column column = table.getColumns().get(name);
-			if (column == null) throw new IllegalArgumentException("Unknown bulk upsert " + role + " column: " + name);
+			if (column == null)
+				throw new IllegalArgumentException("Unknown bulk upsert " + role + " column: " + name);
 			if (!unique.add(column.getName()))
 				throw new IllegalArgumentException("Duplicate bulk upsert " + role + " column: " + name);
 			result.add(column);
@@ -138,8 +153,7 @@ public final class BulkUpsertPlan {
 		private boolean closed;
 
 		private UniqueKeyIterator(final Iterator<Row> source, final List<Column> keys,
-				final BulkUpsertDuplicateKeyStrategy strategy,
-				final BulkUpsertDuplicateRowSelector selector) {
+				final BulkUpsertDuplicateKeyStrategy strategy, final BulkUpsertDuplicateRowSelector selector) {
 			this.source = source;
 			this.keys = keys;
 			this.strategy = java.util.Objects.requireNonNull(strategy, "duplicateKeyStrategy");
@@ -148,14 +162,17 @@ public final class BulkUpsertPlan {
 				throw new IllegalArgumentException("duplicateRowSelector is required for CUSTOM duplicate keys");
 		}
 
-		@Override public boolean hasNext() {
+		@Override
+		public boolean hasNext() {
 			prepare();
 			return next != null;
 		}
 
-		@Override public Row next() {
+		@Override
+		public Row next() {
 			prepare();
-			if (next == null) throw new NoSuchElementException();
+			if (next == null)
+				throw new NoSuchElementException();
 			final Row result = next;
 			next = null;
 			prepared = false;
@@ -163,13 +180,15 @@ public final class BulkUpsertPlan {
 		}
 
 		private void prepare() {
-			if (prepared || closed) return;
+			if (prepared || closed)
+				return;
 			prepared = true;
 			try {
 				if (strategy == BulkUpsertDuplicateKeyStrategy.KEEP_LAST
 						|| strategy == BulkUpsertDuplicateKeyStrategy.CUSTOM) {
 					prepareBuffered();
-					if (buffered.hasNext()) next = buffered.next();
+					if (buffered.hasNext())
+						next = buffered.next();
 					return;
 				}
 				while (source.hasNext()) {
@@ -185,8 +204,8 @@ public final class BulkUpsertPlan {
 						final Long first = firstRows.putIfAbsent(new Key(values), rowNumber);
 						if (first != null) {
 							if (strategy == BulkUpsertDuplicateKeyStrategy.ERROR)
-								throw new IllegalArgumentException("Duplicate bulk upsert key at source rows "
-										+ first + " and " + rowNumber);
+								throw new IllegalArgumentException(
+										"Duplicate bulk upsert key at source rows " + first + " and " + rowNumber);
 							continue;
 						}
 					}
@@ -200,7 +219,8 @@ public final class BulkUpsertPlan {
 		}
 
 		private void prepareBuffered() {
-			if (bufferedPrepared) return;
+			if (bufferedPrepared)
+				return;
 			bufferedPrepared = true;
 			final Map<Object, Row> retained = new LinkedHashMap<>();
 			while (source.hasNext()) {
@@ -214,47 +234,61 @@ public final class BulkUpsertPlan {
 				}
 				final Object key = hasNull ? new NullKey(rowNumber) : new Key(values);
 				final Row current = retained.get(key);
-				if (current == null) retained.put(key, row);
-				else if (strategy == BulkUpsertDuplicateKeyStrategy.KEEP_LAST) retained.put(key, row);
+				if (current == null)
+					retained.put(key, row);
+				else if (strategy == BulkUpsertDuplicateKeyStrategy.KEEP_LAST)
+					retained.put(key, row);
 				else {
 					final Row selected = selector.select(current, row);
 					if (selected != current && selected != row)
-						throw new IllegalArgumentException("duplicateRowSelector must return retained or candidate at source row "
-								+ rowNumber);
+						throw new IllegalArgumentException(
+								"duplicateRowSelector must return retained or candidate at source row " + rowNumber);
 					retained.put(key, selected);
 				}
 			}
 			buffered = retained.values().iterator();
 		}
 
-		@Override public void close() throws Exception {
-			if (closed) return;
+		@Override
+		public void close() throws Exception {
+			if (closed)
+				return;
 			closed = true;
 			next = null;
 			IteratorCloseUtils.close(null, source);
 		}
 
 		private void closeOnFailure(final Throwable failure) {
-			if (closed) return;
+			if (closed)
+				return;
 			closed = true;
 			next = null;
 			IteratorCloseUtils.close(failure, source);
 		}
 	}
 
-	private record NullKey(long rowNumber) { }
+	private record NullKey(long rowNumber) {
+	}
 
 	private static final class Key {
 		private final Object[] values;
 		private final int hash;
+
 		private Key(final Object[] values) {
 			this.values = values;
 			this.hash = Arrays.deepHashCode(normalize(values));
 		}
-		@Override public int hashCode() { return hash; }
-		@Override public boolean equals(final Object obj) {
+
+		@Override
+		public int hashCode() {
+			return hash;
+		}
+
+		@Override
+		public boolean equals(final Object obj) {
 			return obj instanceof Key other && Arrays.deepEquals(normalize(values), normalize(other.values));
 		}
+
 		private static Object[] normalize(final Object[] values) {
 			final Object[] result = values.clone();
 			for (int i = 0; i < result.length; i++) {
@@ -262,7 +296,8 @@ public final class BulkUpsertPlan {
 				if (value != null && value.getClass().isArray() && !(value instanceof Object[])) {
 					final int length = Array.getLength(value);
 					final Object[] array = new Object[length];
-					for (int j = 0; j < length; j++) array[j] = Array.get(value, j);
+					for (int j = 0; j < length; j++)
+						array[j] = Array.get(value, j);
 					result[i] = array;
 				}
 			}

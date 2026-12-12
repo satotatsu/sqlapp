@@ -41,16 +41,10 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractPartition<T extends AbstractPartition<T>> extends AbstractSchemaObject<T> implements 
-	 CompressionProperty<T>
-	,CompressionTypeProperty<T>
-	,LowValueProperty<T>
-	,HighValueProperty<T>
-	, LowValueInclusiveProperty<T>,HighValueInclusiveProperty<T>
-	, TableSpaceProperty<T>
-	, IndexTableSpaceProperty<T>
-	, LobTableSpaceProperty<T>
-{
+public abstract class AbstractPartition<T extends AbstractPartition<T>> extends AbstractSchemaObject<T>
+		implements CompressionProperty<T>, CompressionTypeProperty<T>, LowValueProperty<T>, HighValueProperty<T>,
+		LowValueInclusiveProperty<T>, HighValueInclusiveProperty<T>, TableSpaceProperty<T>, IndexTableSpaceProperty<T>,
+		LobTableSpaceProperty<T> {
 	/**
 	 * serialVersionUID
 	 */
@@ -74,13 +68,13 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 	/** 最小値 */
 	private String lowValue = null;
 	/** 最小値をこのパーティションに含むか */
-	private boolean lowValueInclusive = (Boolean)SchemaProperties.LOW_VALUE_INCLUSIVE.getDefaultValue();
+	private boolean lowValueInclusive = (Boolean) SchemaProperties.LOW_VALUE_INCLUSIVE.getDefaultValue();
 	/** 最大値 */
 	private String highValue = null;
 	/** 最大値をこのパーティションに含むか */
-	private boolean highValueInclusive = (Boolean)SchemaProperties.HIGH_VALUE_INCLUSIVE.getDefaultValue();
+	private boolean highValueInclusive = (Boolean) SchemaProperties.HIGH_VALUE_INCLUSIVE.getDefaultValue();
 	/** 圧縮 */
-	private boolean compression = (Boolean)SchemaProperties.COMPRESSION.getDefaultValue();
+	private boolean compression = (Boolean) SchemaProperties.COMPRESSION.getDefaultValue();
 	/** 圧縮タイプ */
 	private String compressionType = null;
 	/** テーブルスペース */
@@ -96,11 +90,11 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 	@Override
 	protected void toStringDetail(final ToStringBuilder builder) {
 		builder.add(SchemaProperties.LOW_VALUE, this.getLowValue());
-		if (this.getLowValue()!=null){
+		if (this.getLowValue() != null) {
 			builder.add(SchemaProperties.LOW_VALUE_INCLUSIVE, this.isLowValueInclusive());
 		}
 		builder.add(SchemaProperties.HIGH_VALUE, this.getHighValue());
-		if (this.getHighValue()!=null){
+		if (this.getHighValue() != null) {
 			builder.add(SchemaProperties.HIGH_VALUE_INCLUSIVE, this.isHighValueInclusive());
 		}
 		if (compression) {
@@ -129,7 +123,7 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 		if (!equals(SchemaProperties.LOW_VALUE, val, equalsHandler)) {
 			return false;
 		}
-		if (this.getLowValue()!=null||val.getLowValue()!=null){
+		if (this.getLowValue() != null || val.getLowValue() != null) {
 			if (!equals(SchemaProperties.LOW_VALUE_INCLUSIVE, val, equalsHandler)) {
 				return false;
 			}
@@ -137,21 +131,18 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 		if (!equals(SchemaProperties.HIGH_VALUE, val, equalsHandler)) {
 			return false;
 		}
-		if (this.getHighValue()!=null||val.getHighValue()!=null){
+		if (this.getHighValue() != null || val.getHighValue() != null) {
 			if (!equals(SchemaProperties.HIGH_VALUE_INCLUSIVE, val, equalsHandler)) {
 				return false;
 			}
 		}
-		if (!equals(
-				SchemaProperties.TABLE_SPACE_NAME, val, equalsHandler)) {
+		if (!equals(SchemaProperties.TABLE_SPACE_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.LOB_TABLE_SPACE_NAME, val, equalsHandler)) {
+		if (!equals(SchemaProperties.LOB_TABLE_SPACE_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(
-				SchemaProperties.INDEX_TABLE_SPACE_NAME, val, equalsHandler)) {
+		if (!equals(SchemaProperties.INDEX_TABLE_SPACE_NAME, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.COMPRESSION, val, equalsHandler)) {
@@ -167,15 +158,14 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.LOW_VALUE.getLabel(), this.getLowValue());
-		if (this.getLowValue()!=null){
+		if (this.getLowValue() != null) {
 			stax.writeAttribute(SchemaProperties.LOW_VALUE_INCLUSIVE.getLabel(), this.isLowValueInclusive());
 		}
 		stax.writeAttribute(SchemaProperties.HIGH_VALUE.getLabel(), this.getHighValue());
-		if (this.getHighValue()!=null){
+		if (this.getHighValue() != null) {
 			stax.writeAttribute(SchemaProperties.HIGH_VALUE_INCLUSIVE.getLabel(), this.isHighValueInclusive());
 		}
 		if (this.isCompression()) {
@@ -188,8 +178,7 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 
@@ -286,28 +275,28 @@ public abstract class AbstractPartition<T extends AbstractPartition<T>> extends 
 	public String getCompressionType() {
 		return compressionType;
 	}
-	
+
 	/**
 	 * @return the partitionInfo
 	 */
 	public Partitioning getPartitioning() {
 		return this.getAncestor(Partitioning.class);
 	}
-	
-	public Partition toPartition(){
-		if (this instanceof Partition){
-			return (Partition)this;
+
+	public Partition toPartition() {
+		if (this instanceof Partition) {
+			return (Partition) this;
 		}
-		final Partition partition=new Partition();
+		final Partition partition = new Partition();
 		SchemaUtils.copySchemaProperties(this, partition);
 		return partition;
 	}
 
-	public SubPartition toSubPartition(){
-		if (this instanceof SubPartition){
-			return (SubPartition)this;
+	public SubPartition toSubPartition() {
+		if (this instanceof SubPartition) {
+			return (SubPartition) this;
 		}
-		final SubPartition partition=new SubPartition();
+		final SubPartition partition = new SubPartition();
 		SchemaUtils.copySchemaProperties(this, partition);
 		return partition;
 	}

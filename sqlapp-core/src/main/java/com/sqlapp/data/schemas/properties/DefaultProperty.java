@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface DefaultProperty<T> {
-	
+
 	boolean isDefault();
 
 	T setDefault(boolean _default);

@@ -27,8 +27,9 @@ class MigrationModelReferencesTest {
 				LEFT JOIN /*$ ref( 'stg_customer' ) */"Stg Customer" c2 ON c2.id = c.parent_id
 				""";
 
-		assertEquals(List.of(new Reference(Kind.REF, "stg_customer", List.of("stg_customer")),
-				new Reference(Kind.SOURCE, "raw_orders", List.of("main", "raw_orders"))),
+		assertEquals(
+				List.of(new Reference(Kind.REF, "stg_customer", List.of("stg_customer")),
+						new Reference(Kind.SOURCE, "raw_orders", List.of("main", "raw_orders"))),
 				MigrationModelReferences.find(sql));
 	}
 
@@ -41,10 +42,13 @@ class MigrationModelReferencesTest {
 				JOIN /*$ref */stg_customer c2 ON c2.id = c.parent_id
 				""";
 
-		assertEquals(List.of(new Reference(Kind.REF, null, List.of("stg_customer")),
-				new Reference(Kind.SOURCE, null, List.of("erp", "Order Lines")),
-				new Reference(Kind.REF, null, List.of("staging", "stg_region"))), MigrationModelReferences.find(sql));
-		assertEquals("SELECT * FROM M c\nJOIN S o ON o.id = c.id\nJOIN M r ON r.id = c.region_id\nJOIN M c2 ON c2.id = c.parent_id\n",
+		assertEquals(
+				List.of(new Reference(Kind.REF, null, List.of("stg_customer")),
+						new Reference(Kind.SOURCE, null, List.of("erp", "Order Lines")),
+						new Reference(Kind.REF, null, List.of("staging", "stg_region"))),
+				MigrationModelReferences.find(sql));
+		assertEquals(
+				"SELECT * FROM M c\nJOIN S o ON o.id = c.id\nJOIN M r ON r.id = c.region_id\nJOIN M c2 ON c2.id = c.parent_id\n",
 				MigrationModelReferences.resolve(sql, reference -> reference.kind() == Kind.REF ? "M" : "S"));
 	}
 
@@ -58,7 +62,8 @@ class MigrationModelReferencesTest {
 
 		assertEquals(List.of(new Reference(Kind.REF, null, List.of("stg_customer"))),
 				MigrationModelReferences.find(sql));
-		assertTrue(MigrationModelReferences.resolve(sql, reference -> "M").contains("-- FROM $ref('old_model')old_model\n"));
+		assertTrue(MigrationModelReferences.resolve(sql, reference -> "M")
+				.contains("-- FROM $ref('old_model')old_model\n"));
 	}
 
 	@Test
@@ -120,8 +125,9 @@ class MigrationModelReferencesTest {
 				-- FROM stg_comment
 				""";
 
-		assertEquals(List.of(List.of("staging", "stg_order"), List.of("Order Lines"), List.of("raw_customer"),
-				List.of("dual"), List.of("stg_payment"), List.of("main", "stg_item"), List.of("stg_blocked")),
+		assertEquals(
+				List.of(List.of("staging", "stg_order"), List.of("Order Lines"), List.of("raw_customer"),
+						List.of("dual"), List.of("stg_payment"), List.of("main", "stg_item"), List.of("stg_blocked")),
 				MigrationModelReferences.directRelations(sql));
 	}
 }

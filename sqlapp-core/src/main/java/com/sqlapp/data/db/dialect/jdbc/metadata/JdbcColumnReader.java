@@ -108,12 +108,17 @@ public class JdbcColumnReader extends ColumnReader {
 		return column;
 	}
 
-	/** Completes vendor metadata before generated-column validation. The default needs no additional metadata. */
+	/**
+	 * Completes vendor metadata before generated-column validation. The default
+	 * needs no additional metadata.
+	 */
 	protected void completeColumn(Connection connection, ExResultSet rs, Column column) throws SQLException {
 	}
 
-	/** JDBC reports generated-column status but not its expression. Fail rather than recreate a plain column.
-	 * Readers that supply an expression in createColumn are accepted; bulk enrichment readers may override this hook.
+	/**
+	 * JDBC reports generated-column status but not its expression. Fail rather than
+	 * recreate a plain column. Readers that supply an expression in createColumn
+	 * are accepted; bulk enrichment readers may override this hook.
 	 */
 	protected void validateGeneratedColumn(ExResultSet rs, Column column) throws SQLException {
 		if ("YES".equalsIgnoreCase(getString(rs, "IS_GENERATEDCOLUMN"))

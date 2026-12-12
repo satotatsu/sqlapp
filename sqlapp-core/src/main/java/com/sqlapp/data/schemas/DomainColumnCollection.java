@@ -14,12 +14,34 @@ public final class DomainColumnCollection extends AbstractSchemaObjectCollection
 		super(domain);
 	}
 
-	@Override protected Supplier<DomainColumnCollection> newInstance() { return DomainColumnCollection::new; }
-	@Override protected Supplier<DomainColumn> getElementSupplier() { return DomainColumn::new; }
-	@Override public DomainColumn newElement() { return super.newElementInternal(); }
-	@Override public Domain getParent() { return (Domain) super.getParent(); }
-	@Override protected String getSimpleName() { return "columns"; }
-	@Override public void sort() { }
+	@Override
+	protected Supplier<DomainColumnCollection> newInstance() {
+		return DomainColumnCollection::new;
+	}
+
+	@Override
+	protected Supplier<DomainColumn> getElementSupplier() {
+		return DomainColumn::new;
+	}
+
+	@Override
+	public DomainColumn newElement() {
+		return super.newElementInternal();
+	}
+
+	@Override
+	public Domain getParent() {
+		return (Domain) super.getParent();
+	}
+
+	@Override
+	protected String getSimpleName() {
+		return "columns";
+	}
+
+	@Override
+	public void sort() {
+	}
 
 	@Override
 	protected boolean beforeAdd(DomainColumn column) {

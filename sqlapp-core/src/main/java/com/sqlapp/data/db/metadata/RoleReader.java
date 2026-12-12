@@ -24,23 +24,23 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Role;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class RoleReader extends AbstractCatalogNamedObjectMetadataReader<Role>{
+public abstract class RoleReader extends AbstractCatalogNamedObjectMetadataReader<Role> {
 	/**
 	 * ロール名
 	 */
-	protected static final String ROLE_NAME="role_name";
+	protected static final String ROLE_NAME = "role_name";
 
 	protected RoleReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.ROLES;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.ROLE.getCamelCaseNameLabel();
 	}
 }

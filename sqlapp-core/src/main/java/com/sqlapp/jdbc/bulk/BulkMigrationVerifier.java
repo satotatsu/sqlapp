@@ -12,54 +12,50 @@ import com.sqlapp.data.schemas.Row;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.function.SQLFunction;
 
-/** Compares ordered row streams by total count and deterministic chunk hashes. */
+/**
+ * Compares ordered row streams by total count and deterministic chunk hashes.
+ */
 public final class BulkMigrationVerifier {
 	private BulkMigrationVerifier() {
 	}
 
-	public static BulkMigrationVerificationResult verify(final Table expected,
-			final Table actual, final int chunkSize) {
-		return verify(expected, expected.getRows().iterator(), actual,
-				actual.getRows().iterator(), chunkSize);
+	public static BulkMigrationVerificationResult verify(final Table expected, final Table actual,
+			final int chunkSize) {
+		return verify(expected, expected.getRows().iterator(), actual, actual.getRows().iterator(), chunkSize);
 	}
 
 	/** Compares caller-supplied ordered streams using the two table definitions. */
-	public static BulkMigrationVerificationResult verify(final Table expected,
-			final Iterator<Row> expectedRows, final Table actual,
-			final Iterator<Row> actualRows, final int chunkSize) {
+	public static BulkMigrationVerificationResult verify(final Table expected, final Iterator<Row> expectedRows,
+			final Table actual, final Iterator<Row> actualRows, final int chunkSize) {
 		return verify(expected, expectedRows, actual, actualRows,
 				expected.getColumns().stream().map(Column::getName).toList(), chunkSize);
 	}
 
 	/** Compares only the named columns, in the supplied canonical order. */
-	public static BulkMigrationVerificationResult verify(final Table expected,
-			final Iterator<Row> expectedRows, final Table actual,
-			final Iterator<Row> actualRows, final List<String> columnNames,
-			final int chunkSize) {
+	public static BulkMigrationVerificationResult verify(final Table expected, final Iterator<Row> expectedRows,
+			final Table actual, final Iterator<Row> actualRows, final List<String> columnNames, final int chunkSize) {
 		try {
-			return verify(expected, expectedRows, actual, actualRows, columnNames, chunkSize,
-					null, null);
+			return verify(expected, expectedRows, actual, actualRows, columnNames, chunkSize, null, null);
 		} catch (SQLException e) {
 			throw new IllegalStateException("Unexpected key encoding failure", e);
 		}
 	}
 
 	/** Compares named columns and records optional source/target key boundaries. */
-	public static BulkMigrationVerificationResult verify(final Table expected,
-			final Iterator<Row> expectedRows, final Table actual,
-			final Iterator<Row> actualRows, final List<String> columnNames,
-			final int chunkSize, final SQLFunction<Row, String> expectedKey,
-			final SQLFunction<Row, String> actualKey) throws SQLException {
-		return verify(expected, expectedRows, actual, actualRows, columnNames, columnNames,
-				chunkSize, expectedKey, actualKey);
+	public static BulkMigrationVerificationResult verify(final Table expected, final Iterator<Row> expectedRows,
+			final Table actual, final Iterator<Row> actualRows, final List<String> columnNames, final int chunkSize,
+			final SQLFunction<Row, String> expectedKey, final SQLFunction<Row, String> actualKey) throws SQLException {
+		return verify(expected, expectedRows, actual, actualRows, columnNames, columnNames, chunkSize, expectedKey,
+				actualKey);
 	}
 
-	/** Compares source and target columns whose names differ but positions correspond. */
-	public static BulkMigrationVerificationResult verify(final Table expected,
-			final Iterator<Row> expectedRows, final Table actual,
-			final Iterator<Row> actualRows, final List<String> expectedColumnNames,
-			final List<String> actualColumnNames, final int chunkSize,
-			final SQLFunction<Row, String> expectedKey,
+	/**
+	 * Compares source and target columns whose names differ but positions
+	 * correspond.
+	 */
+	public static BulkMigrationVerificationResult verify(final Table expected, final Iterator<Row> expectedRows,
+			final Table actual, final Iterator<Row> actualRows, final List<String> expectedColumnNames,
+			final List<String> actualColumnNames, final int chunkSize, final SQLFunction<Row, String> expectedKey,
 			final SQLFunction<Row, String> actualKey) throws SQLException {
 		Objects.requireNonNull(expected, "expected");
 		Objects.requireNonNull(actual, "actual");
@@ -83,8 +79,7 @@ public final class BulkMigrationVerifier {
 		final List<Column> expectedColumns = expectedColumnNames.stream().map(name -> {
 			final Column column = expected.getColumns().get(name);
 			if (column == null) {
-				throw new IllegalArgumentException("Expected table is missing verification column: "
-						+ name);
+				throw new IllegalArgumentException("Expected table is missing verification column: " + name);
 			}
 			if (!unique.add(column.getName())) {
 				throw new IllegalArgumentException("Duplicate verification column: " + name);
@@ -111,14 +106,12 @@ public final class BulkMigrationVerifier {
 				actualCount = addCount(actualCount, right.size());
 				chunks.add(new BulkMigrationVerificationChunk(index, left.size(), right.size(),
 						BulkMigrationHash.rows(left, expectedColumns),
-						BulkMigrationHash.rows(right, actualColumns, expectedColumns),
-						firstKey(left, expectedKey), lastKey(left, expectedKey),
-						firstKey(right, actualKey), lastKey(right, actualKey)));
+						BulkMigrationHash.rows(right, actualColumns, expectedColumns), firstKey(left, expectedKey),
+						lastKey(left, expectedKey), firstKey(right, actualKey), lastKey(right, actualKey)));
 				index = addCount(index, 1);
 			}
 			return new BulkMigrationVerificationResult(chunkSize, expectedCount, actualCount,
-					expectedColumns.stream().map(Column::getName).toList(),
-					List.copyOf(chunks));
+					expectedColumns.stream().map(Column::getName).toList(), List.copyOf(chunks));
 		} catch (SQLException | RuntimeException | Error e) {
 			failure = e;
 			throw e;
@@ -135,15 +128,16 @@ public final class BulkMigrationVerifier {
 		}
 	}
 
-	/** Compares two keyset sources and retains their token configuration fingerprints. */
-	public static BulkMigrationVerificationResult verify(
-			final BulkMigrationKeysetSource expected,
-			final BulkMigrationKeysetSource actual, final List<String> columnNames,
-			final int chunkSize) throws SQLException {
+	/**
+	 * Compares two keyset sources and retains their token configuration
+	 * fingerprints.
+	 */
+	public static BulkMigrationVerificationResult verify(final BulkMigrationKeysetSource expected,
+			final BulkMigrationKeysetSource actual, final List<String> columnNames, final int chunkSize)
+			throws SQLException {
 		Objects.requireNonNull(expected, "expected");
 		Objects.requireNonNull(actual, "actual");
-		final String expectedFingerprint = requireFingerprint(expected,
-				"expected");
+		final String expectedFingerprint = requireFingerprint(expected, "expected");
 		final String actualFingerprint = requireFingerprint(actual, "actual");
 		Iterator<Row> expectedRows = null;
 		Iterator<Row> actualRows = null;
@@ -153,12 +147,11 @@ public final class BulkMigrationVerifier {
 			expectedRows = expected.iterator(null);
 			actualRows = actual.iterator(null);
 			delegated = true;
-			final var result = verify(expected.getTable(), expectedRows,
-					actual.getTable(), actualRows, columnNames, chunkSize,
-					expected::resumeToken, actual::resumeToken);
-			return new BulkMigrationVerificationResult(result.getChunkSize(),
-					result.getExpectedRows(), result.getActualRows(), result.getColumns(),
-					expectedFingerprint, actualFingerprint, result.getChunks());
+			final var result = verify(expected.getTable(), expectedRows, actual.getTable(), actualRows, columnNames,
+					chunkSize, expected::resumeToken, actual::resumeToken);
+			return new BulkMigrationVerificationResult(result.getChunkSize(), result.getExpectedRows(),
+					result.getActualRows(), result.getColumns(), expectedFingerprint, actualFingerprint,
+					result.getChunks());
 		} catch (SQLException | RuntimeException | Error e) {
 			failure = e;
 			throw e;
@@ -169,8 +162,7 @@ public final class BulkMigrationVerifier {
 		}
 	}
 
-	public static BulkMigrationVerificationResult verify(
-			final BulkMigrationKeysetSource expected,
+	public static BulkMigrationVerificationResult verify(final BulkMigrationKeysetSource expected,
 			final BulkMigrationKeysetSource actual, final List<String> expectedColumnNames,
 			final List<String> actualColumnNames, final int chunkSize) throws SQLException {
 		Objects.requireNonNull(expected, "expected");
@@ -200,23 +192,19 @@ public final class BulkMigrationVerifier {
 		}
 	}
 
-	private static String requireFingerprint(final BulkMigrationKeysetSource source,
-			final String side) {
+	private static String requireFingerprint(final BulkMigrationKeysetSource source, final String side) {
 		final String fingerprint = source.getConfigurationFingerprint();
 		if (fingerprint == null || fingerprint.isBlank()) {
-			throw new IllegalArgumentException(side
-					+ " keyset source configuration fingerprint must not be empty");
+			throw new IllegalArgumentException(side + " keyset source configuration fingerprint must not be empty");
 		}
 		return fingerprint;
 	}
 
-	private static String firstKey(final List<Row> rows,
-			final SQLFunction<Row, String> key) throws SQLException {
+	private static String firstKey(final List<Row> rows, final SQLFunction<Row, String> key) throws SQLException {
 		return key == null || rows.isEmpty() ? null : key.apply(rows.get(0));
 	}
 
-	private static String lastKey(final List<Row> rows,
-			final SQLFunction<Row, String> key) throws SQLException {
+	private static String lastKey(final List<Row> rows, final SQLFunction<Row, String> key) throws SQLException {
 		return key == null || rows.isEmpty() ? null : key.apply(rows.get(rows.size() - 1));
 	}
 

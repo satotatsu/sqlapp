@@ -23,25 +23,27 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.PartitionScheme;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * パーティションスキーム読み込み(SQLServer2005以降専用)
+ * 
  * @author satoh
  *
  */
-public abstract class PartitionSchemeReader extends AbstractCatalogNamedObjectMetadataReader<PartitionScheme>{
-	protected static String PARTITION_SHCEME_NAME="partition_scheme_name";
+public abstract class PartitionSchemeReader extends AbstractCatalogNamedObjectMetadataReader<PartitionScheme> {
+	protected static String PARTITION_SHCEME_NAME = "partition_scheme_name";
 
 	protected PartitionSchemeReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PARTITION_SCHEMES;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.PARTITION_SCHEME.getCamelCaseNameLabel();
 	}
 }

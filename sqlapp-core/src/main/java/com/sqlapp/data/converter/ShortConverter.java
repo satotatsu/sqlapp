@@ -21,7 +21,6 @@ package com.sqlapp.data.converter;
 
 import static com.sqlapp.util.CommonUtils.isEmpty;
 
-
 import com.sqlapp.util.CommonUtils;
 
 /**

@@ -33,8 +33,8 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * Next sequence/identity values. They advance with every insert, so comparing
 	 * them by default would report a difference between any two live databases.
 	 */
-	private static final java.util.Set<String> SEQUENCE_VALUE_PROPERTIES = java.util.Set.of(
-			SchemaProperties.LAST_VALUE.getLabel(), SchemaProperties.IDENTITY_LAST_VALUE.getLabel());
+	private static final java.util.Set<String> SEQUENCE_VALUE_PROPERTIES = java.util.Set
+			.of(SchemaProperties.LAST_VALUE.getLabel(), SchemaProperties.IDENTITY_LAST_VALUE.getLabel());
 
 	/** Whether next sequence/identity values are compared. */
 	private boolean compareSequenceValues = false;
@@ -53,8 +53,8 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when {@code lastValue} and {@code identityLastValue} take part in
-	 *         the comparison. Defaults to false.
+	 * @return true when {@code lastValue} and {@code identityLastValue} take part
+	 *         in the comparison. Defaults to false.
 	 */
 	public boolean isCompareSequenceValues() {
 		return compareSequenceValues;
@@ -73,9 +73,9 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when partition changes that SQL cannot be generated for, such
-	 *         as a changed partition bound, are left out with a warning. Defaults
-	 *         to false: the SQL generation stops with an
+	 * @return true when partition changes that SQL cannot be generated for, such as
+	 *         a changed partition bound, are left out with a warning. Defaults to
+	 *         false: the SQL generation stops with an
 	 *         {@link IllegalArgumentException} that lists the changes.
 	 */
 	public boolean isSkipPartitionChanges() {
@@ -120,6 +120,13 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	@Override
 	public DefaultSchemaEqualsHandler setColumnRenameDetection(final ColumnRenameDetection columnRenameDetection) {
 		super.setColumnRenameDetection(columnRenameDetection);
+		return this;
+	}
+
+	@Override
+	public DefaultSchemaEqualsHandler setColumnRenameDeclarations(
+			final ColumnRenameDeclarations columnRenameDeclarations) {
+		super.setColumnRenameDeclarations(columnRenameDeclarations);
 		return this;
 	}
 

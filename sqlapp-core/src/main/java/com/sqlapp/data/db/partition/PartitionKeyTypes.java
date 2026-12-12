@@ -17,10 +17,10 @@ public final class PartitionKeyTypes {
 	}
 
 	/**
-	 * Returns the class used to compare bound values of a key column. Date and
-	 * time types are mapped to {@code java.time} classes, so that the values have
-	 * no hidden time zone: {@code DATE} to {@link LocalDate}, a timestamp without
-	 * a time zone to {@link LocalDateTime} and a timestamp with a time zone to
+	 * Returns the class used to compare bound values of a key column. Date and time
+	 * types are mapped to {@code java.time} classes, so that the values have no
+	 * hidden time zone: {@code DATE} to {@link LocalDate}, a timestamp without a
+	 * time zone to {@link LocalDateTime} and a timestamp with a time zone to
 	 * {@link OffsetDateTime}.
 	 *
 	 * @param dataType data type of the key column

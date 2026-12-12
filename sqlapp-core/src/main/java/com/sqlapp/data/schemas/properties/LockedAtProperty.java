@@ -32,8 +32,7 @@ public interface LockedAtProperty<T> {
 	/**
 	 * set lockedAt
 	 * 
-	 * @param lockedAt
-	 *            the lockedAt to set
+	 * @param lockedAt the lockedAt to set
 	 */
 	T setLockedAt(Timestamp lockedAt);
 }

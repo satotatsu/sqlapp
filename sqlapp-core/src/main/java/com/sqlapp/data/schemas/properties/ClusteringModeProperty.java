@@ -5,5 +5,6 @@ import com.sqlapp.data.schemas.ClusteringMode;
 
 public interface ClusteringModeProperty<T> {
 	ClusteringMode getClusteringMode();
+
 	T setClusteringMode(ClusteringMode value);
 }

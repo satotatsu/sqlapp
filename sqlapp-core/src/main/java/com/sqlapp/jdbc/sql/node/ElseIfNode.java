@@ -53,7 +53,8 @@ public class ElseIfNode extends NeedsEndNode implements Cloneable {
 		try {
 			return getEvaluator().evalBoolean(this.getExpression(), context);
 		} catch (RuntimeException e) {
-			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL position.
+			// The evaluator may throw its own exceptions (e.g. MVEL); report the SQL
+			// position.
 			throw handleExceptrion(e);
 		}
 	}

@@ -75,7 +75,9 @@ public class PrecisionScaleColumnTypeMatcher implements ColumnTypeMatcher, Defau
 		this.internalColumnTypeMatcher = matcherFactory.apply(this);
 	}
 
-	/** Preserves subclass overrides; subclass fields follow Object.clone semantics. */
+	/**
+	 * Preserves subclass overrides; subclass fields follow Object.clone semantics.
+	 */
 	@Override
 	public ColumnTypeMatcher copy() {
 		try {

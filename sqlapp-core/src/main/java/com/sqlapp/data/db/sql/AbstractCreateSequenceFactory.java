@@ -34,80 +34,81 @@ public abstract class AbstractCreateSequenceFactory<S extends AbstractSqlBuilder
 	@Override
 	protected void addCreateObject(final Sequence obj, S builder) {
 		addCreateSequence(obj, builder);
-		addIfNotExists(obj,builder);
+		addIfNotExists(obj, builder);
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
-		if (obj.getDataType()!=null||obj.getDataTypeName()!=null){
+		if (obj.getDataType() != null || obj.getDataTypeName() != null) {
 			addDataType(obj, builder);
 		}
-		if (obj.getStartValue()!=null){
+		if (obj.getStartValue() != null) {
 			addStartWith(obj, builder);
 		}
-		if (obj.getIncrementBy()!=null){
+		if (obj.getIncrementBy() != null) {
 			addIncrementBy(obj, builder);
 		}
-		if (obj.getMaxValue()!=null){
+		if (obj.getMaxValue() != null) {
 			addMaxValue(obj, builder);
 		}
-		if (obj.getMinValue()!=null){
+		if (obj.getMinValue() != null) {
 			addMinValue(obj, builder);
 		}
 		addCycle(obj, builder);
-		if (obj.getCacheSize()!=null){
+		if (obj.getCacheSize() != null) {
 			addCache(obj, builder);
 		}
 		addOptions(obj, builder);
 	}
 
-	protected void addCreateSequence(final Sequence obj, S builder){
+	protected void addCreateSequence(final Sequence obj, S builder) {
 		builder.create().sequence();
 	}
-	
-	protected void addIfNotExists(final Sequence obj, S builder){
+
+	protected void addIfNotExists(final Sequence obj, S builder) {
 	}
 
-	protected void addDataType(final Sequence obj, S builder){
-		builder.as().space().typeDefinition(obj.getDataType(), obj.getDataTypeName(), obj.getPrecision(), obj.getScale());
+	protected void addDataType(final Sequence obj, S builder) {
+		builder.as().space().typeDefinition(obj.getDataType(), obj.getDataTypeName(), obj.getPrecision(),
+				obj.getScale());
 	}
 
-	protected void addStartWith(final Sequence obj, S builder){
+	protected void addStartWith(final Sequence obj, S builder) {
 		builder.start().with().space()._add(obj.getStartValue());
 	}
 
-	protected void addIncrementBy(final Sequence obj, S builder){
+	protected void addIncrementBy(final Sequence obj, S builder) {
 		builder.increment().by().space()._add(obj.getIncrementBy());
 	}
 
-	protected void addMaxValue(final Sequence obj, S builder){
+	protected void addMaxValue(final Sequence obj, S builder) {
 		builder.maxvalue().space()._add(obj.getMaxValue());
 	}
 
-	protected void addMinValue(final Sequence obj, S builder){
+	protected void addMinValue(final Sequence obj, S builder) {
 		builder.minvalue().space()._add(obj.getMinValue());
 	}
 
-	protected void addCycle(final Sequence obj, S builder){
-		if (obj.isCycle()){
+	protected void addCycle(final Sequence obj, S builder) {
+		if (obj.isCycle()) {
 			builder.cycle();
 		}
 	}
-	
-	protected void addCache(final Sequence obj, S builder){
+
+	protected void addCache(final Sequence obj, S builder) {
 		builder.cache().space()._add(obj.getCacheSize());
 	}
 
-	protected void addOrder(final Sequence obj, S builder){
-		if (!obj.isOrder()){
+	protected void addOrder(final Sequence obj, S builder) {
+		if (!obj.isOrder()) {
 			builder.noOrder();
 		}
 	}
-	
-	protected void addOptions(final Sequence obj, S builder){
+
+	protected void addOptions(final Sequence obj, S builder) {
 	}
 
 	/**
 	 * Restarts the created sequence at its next value ({@code lastValue}) when it
-	 * differs from the start value and the registered ALTER factory can restart
-	 * in place. {@code START WITH} keeps the original start value.
+	 * differs from the start value and the registered ALTER factory can restart in
+	 * place. {@code START WITH} keeps the original start value.
 	 */
 	@Override
 	protected void addOtherDefinitions(final Sequence obj, final java.util.List<SqlOperation> result) {

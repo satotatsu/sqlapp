@@ -27,10 +27,8 @@ import com.sqlapp.data.db.dialect.Dialect;
  * OperatorFamilyのコレクション
  * 
  */
-public class OperatorFamilyCollection extends
-		AbstractDbObjectCollection<OperatorFamily> implements UnOrdered,
-		HasParent<OperatorClass>
-	, NewElement<OperatorFamily, OperatorFamilyCollection>{
+public class OperatorFamilyCollection extends AbstractDbObjectCollection<OperatorFamily>
+		implements UnOrdered, HasParent<OperatorClass>, NewElement<OperatorFamily, OperatorFamilyCollection> {
 
 	/**
 	 * serialVersionUID
@@ -51,10 +49,10 @@ public class OperatorFamilyCollection extends
 	}
 
 	@Override
-	protected Supplier<OperatorFamilyCollection> newInstance(){
-		return ()->new OperatorFamilyCollection();
+	protected Supplier<OperatorFamilyCollection> newInstance() {
+		return () -> new OperatorFamilyCollection();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof OperatorFamilyCollection)) {
@@ -68,7 +66,7 @@ public class OperatorFamilyCollection extends
 
 	@Override
 	public OperatorFamilyCollection clone() {
-		return (OperatorFamilyCollection)super.clone();
+		return (OperatorFamilyCollection) super.clone();
 	}
 
 	/*
@@ -78,7 +76,7 @@ public class OperatorFamilyCollection extends
 	 */
 	@Override
 	public OperatorClass getParent() {
-		return (OperatorClass)super.getParent();
+		return (OperatorClass) super.getParent();
 	}
 
 	public Dialect getDialect() {
@@ -114,6 +112,6 @@ public class OperatorFamilyCollection extends
 
 	@Override
 	protected Supplier<OperatorFamily> getElementSupplier() {
-		return ()->new OperatorFamily();
+		return () -> new OperatorFamily();
 	}
 }

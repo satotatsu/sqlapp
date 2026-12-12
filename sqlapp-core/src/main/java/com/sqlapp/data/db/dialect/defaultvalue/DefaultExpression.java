@@ -10,7 +10,10 @@ package com.sqlapp.data.db.dialect.defaultvalue;
  */
 public sealed interface DefaultExpression {
 
-	/** SQL {@code NULL}. Distinct from no default and from the string {@code 'NULL'}. */
+	/**
+	 * SQL {@code NULL}. Distinct from no default and from the string
+	 * {@code 'NULL'}.
+	 */
 	record NullValue() implements DefaultExpression {
 	}
 
@@ -69,8 +72,9 @@ public sealed interface DefaultExpression {
 	}
 
 	/**
-	 * The next value of a sequence, such as SQL Server {@code NEXT VALUE FOR dbo.s},
-	 * PostgreSQL {@code nextval('s'::regclass)} or Oracle {@code s.NEXTVAL}.
+	 * The next value of a sequence, such as SQL Server
+	 * {@code NEXT VALUE FOR dbo.s}, PostgreSQL {@code nextval('s'::regclass)} or
+	 * Oracle {@code s.NEXTVAL}.
 	 *
 	 * @param schema schema of the sequence, or {@code null} when unqualified
 	 * @param name   sequence name as stored by the source product

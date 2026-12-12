@@ -32,9 +32,9 @@ import lombok.ToString;
  *
  */
 @Data
-@EqualsAndHashCode(callSuper=true)
-@ToString(callSuper=true)
-public class ReaderOptions extends AbstractBean implements Serializable{
+@EqualsAndHashCode(callSuper = true)
+@ToString(callSuper = true)
+public class ReaderOptions extends AbstractBean implements Serializable {
 	/**
 	 * serialVersionUID
 	 */
@@ -42,17 +42,17 @@ public class ReaderOptions extends AbstractBean implements Serializable{
 	/**
 	 * definitionを読み込める場合は読み込みを行うフラグ
 	 */
-	private boolean readDefinition=false;
+	private boolean readDefinition = false;
 	/**
 	 * statementを読み込める場合は読み込みを行うフラグ
 	 */
-	private boolean readStatement=true;
+	private boolean readStatement = true;
 	/**
 	 * HIDDEN columnを含めるかを決める
 	 */
-	private boolean containsHiddenColumns=false;
+	private boolean containsHiddenColumns = false;
 	/**
 	 * Systemオブジェクトを除外するかを決める
 	 */
-	private boolean excludeSystemObjects=false;
+	private boolean excludeSystemObjects = false;
 }

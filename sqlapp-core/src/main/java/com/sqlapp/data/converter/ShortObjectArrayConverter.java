@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * Short配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class ShortObjectArrayConverter extends AbstractArrayConverter<Short[],Short>{
+public class ShortObjectArrayConverter extends AbstractArrayConverter<Short[], Short> {
 
 	/**
 	 * serialVersionUID
@@ -42,7 +43,7 @@ public class ShortObjectArrayConverter extends AbstractArrayConverter<Short[],Sh
 
 	@Override
 	protected void setArray(Short[] array, int i, Short value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

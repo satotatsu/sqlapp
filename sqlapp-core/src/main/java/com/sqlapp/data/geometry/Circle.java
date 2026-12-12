@@ -26,52 +26,57 @@ import com.sqlapp.util.HashCodeBuilder;
  * CIRCLE型
  *
  */
-public class Circle extends AbstractPoint2D{
-    /** serialVersionUID */
+public class Circle extends AbstractPoint2D {
+	/** serialVersionUID */
 	private static final long serialVersionUID = 3280634501061893212L;
-	/** 半径  */
-    private double r=0d;
+	/** 半径 */
+	private double r = 0d;
 
-    /**
-     * コンストラクタ
-     */
-    public Circle(){
-    	
-    }
-    
-    /**
-     * @param x X座標
-     * @param y Y座標
-     * @param r 半径
-     */
-    public Circle(double x, double y, double r){
-    	super(x,y);
-        this.r = r;
-    }
+	/**
+	 * コンストラクタ
+	 */
+	public Circle() {
 
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder();
-    	builder.append("<(").append(this.getX()).append(",").append(this.getY()).append("),").append(this.getR()).append(">");
-    	return builder.toString();
-    }
-    
-	/* (non-Javadoc)
+	}
+
+	/**
+	 * @param x X座標
+	 * @param y Y座標
+	 * @param r 半径
+	 */
+	public Circle(double x, double y, double r) {
+		super(x, y);
+		this.r = r;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder();
+		builder.append("<(").append(this.getX()).append(",").append(this.getY()).append("),").append(this.getR())
+				.append(">");
+		return builder.toString();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof Circle)){
+		if (!(obj instanceof Circle)) {
 			return false;
 		}
-		Circle cst=(Circle)obj;
-		if (!CommonUtils.eq(this.getR(), cst.getR())){
+		Circle cst = (Circle) obj;
+		if (!CommonUtils.eq(this.getR(), cst.getR())) {
 			return false;
 		}
 		return true;
@@ -91,22 +96,25 @@ public class Circle extends AbstractPoint2D{
 		this.r = r;
 	}
 
-	/* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public Circle clone(){
-    	return new Circle(this.getX(), this.getY(), this.r);
-    }
-
-	
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
 	@Override
-	protected void hashCode(HashCodeBuilder builder){
+	public Circle clone() {
+		return new Circle(this.getX(), this.getY(), this.r);
+	}
+
+	@Override
+	protected void hashCode(HashCodeBuilder builder) {
 		super.hashCode(builder);
 		builder.append(r);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#parse(java.lang.String)
 	 */
 	@Override

@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * Privilegeのコレクション
  * 
  */
-public final class ObjectPrivilegeCollection extends
-		AbstractDbObjectCollection<ObjectPrivilege> implements
-		HasParent<Catalog>
-, NewElement<ObjectPrivilege, ObjectPrivilegeCollection>{
+public final class ObjectPrivilegeCollection extends AbstractDbObjectCollection<ObjectPrivilege>
+		implements HasParent<Catalog>, NewElement<ObjectPrivilege, ObjectPrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,13 +46,13 @@ public final class ObjectPrivilegeCollection extends
 	}
 
 	@Override
-	protected Supplier<ObjectPrivilegeCollection> newInstance(){
-		return ()->new ObjectPrivilegeCollection();
+	protected Supplier<ObjectPrivilegeCollection> newInstance() {
+		return () -> new ObjectPrivilegeCollection();
 	}
-	
+
 	@Override
-	public ObjectPrivilegeCollection clone(){
-		return (ObjectPrivilegeCollection)super.clone();
+	public ObjectPrivilegeCollection clone() {
+		return (ObjectPrivilegeCollection) super.clone();
 	}
 
 	@Override
@@ -81,8 +79,7 @@ public final class ObjectPrivilegeCollection extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
+	 * @see com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
 	 * .schemas.AbstractDbObject)
 	 */
 	@Override
@@ -105,6 +102,6 @@ public final class ObjectPrivilegeCollection extends
 
 	@Override
 	protected Supplier<ObjectPrivilege> getElementSupplier() {
-		return ()->new ObjectPrivilege();
+		return () -> new ObjectPrivilege();
 	}
 }

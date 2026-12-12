@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface DriverClassNameProperty<T>{
+public interface DriverClassNameProperty<T> {
 	/**
 	 * ドライバクラスを取得します
 	 * 

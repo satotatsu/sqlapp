@@ -34,8 +34,8 @@ import com.sqlapp.util.ToStringBuilder;
  * テーブルに相当するオブジェクト
  * 
  */
-class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNameProperty<DummyTable>, com.sqlapp.data.schemas.properties.CatalogNameProperty<DummyTable>
-	, NameProperty<DummyTable>{
+class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNameProperty<DummyTable>,
+		com.sqlapp.data.schemas.properties.CatalogNameProperty<DummyTable>, NameProperty<DummyTable> {
 	/**
 	 * serialVersionUID
 	 */
@@ -43,15 +43,23 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 
 	/** カラムのコレクション */
 	private DummyColumnCollection columns = new DummyColumnCollection(this);
-	
-	private String schemaName=null;
+
+	private String schemaName = null;
 	private String catalogName;
 
-	@Override public String getCatalogName() { return catalogName; }
-	@Override public DummyTable setCatalogName(String value) { catalogName = value; return this; }
-	
-	private String name=null;
-	
+	@Override
+	public String getCatalogName() {
+		return catalogName;
+	}
+
+	@Override
+	public DummyTable setCatalogName(String value) {
+		catalogName = value;
+		return this;
+	}
+
+	private String name = null;
+
 	/**
 	 * デフォルトコンストラクタ
 	 */
@@ -64,17 +72,16 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 	protected DummyTable(String tableName) {
 		setName(tableName);
 	}
-	
+
 	@Override
-	protected Supplier<DummyTable> newInstance(){
-		return ()->new DummyTable();
+	protected Supplier<DummyTable> newInstance() {
+		return () -> new DummyTable();
 	}
 
 	@Override
 	protected String getSimpleName() {
 		return "table";
 	}
-	
 
 	/*
 	 * (non-Javadoc)
@@ -155,14 +162,12 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 
@@ -171,15 +176,15 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 		return new DummyTableXmlReaderHandler();
 	}
 
-	protected Table toTable(){
-		Table table=new Table();
+	protected Table toTable() {
+		Table table = new Table();
 		SchemaUtils.copySchemaProperties(this, table);
-		for(DummyColumn column:this.getColumns()){
+		for (DummyColumn column : this.getColumns()) {
 			table.getColumns().add(column.toColumn());
 		}
 		return table;
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -194,10 +199,10 @@ class DummyTable extends AbstractDbObject<DummyTable> implements SchemaNamePrope
 	public int compareTo(DummyTable o) {
 		return 0;
 	}
-	
+
 	@Override
-	public String toString(){
-		ToStringBuilder builder=new ToStringBuilder();
+	public String toString() {
+		ToStringBuilder builder = new ToStringBuilder();
 		builder.add("schemaName", this.getSchemaName());
 		builder.add("name", this.getName());
 		return builder.toString();

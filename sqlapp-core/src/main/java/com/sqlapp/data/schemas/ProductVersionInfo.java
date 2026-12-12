@@ -55,13 +55,13 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 */
 	private Integer revision = null;
 
-	public Dialect toDialect(){
-		if (name==null||majorVersion==null||minorVersion==null){
+	public Dialect toDialect() {
+		if (name == null || majorVersion == null || minorVersion == null) {
 			return DialectResolver.getInstance().getDialect("standard", 0, 0, revision);
 		}
 		return DialectResolver.getInstance().getDialect(name, majorVersion, minorVersion, revision);
 	}
-	
+
 	/**
 	 * @return the name
 	 */
@@ -70,8 +70,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	}
 
 	/**
-	 * @param name
-	 *            the name to set
+	 * @param name the name to set
 	 */
 	public ProductVersionInfo setName(String name) {
 		this.name = name;
@@ -86,8 +85,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	}
 
 	/**
-	 * @param majorVersion
-	 *            the majorVersion to set
+	 * @param majorVersion the majorVersion to set
 	 */
 	public ProductVersionInfo setMajorVersion(Integer majorVersion) {
 		this.majorVersion = majorVersion;
@@ -102,8 +100,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	}
 
 	/**
-	 * @param minorVersion
-	 *            the minorVersion to set
+	 * @param minorVersion the minorVersion to set
 	 */
 	public ProductVersionInfo setMinorVersion(Integer minorVersion) {
 		this.minorVersion = minorVersion;
@@ -118,8 +115,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	}
 
 	/**
-	 * @param revision
-	 *            the revision to set
+	 * @param revision the revision to set
 	 */
 	public ProductVersionInfo setRevision(Integer revision) {
 		this.revision = revision;
@@ -133,29 +129,29 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 */
 	@Override
 	public String toString() {
-		StringBuilder builder=new StringBuilder();
+		StringBuilder builder = new StringBuilder();
 		builder.append(this.getName());
 		builder.append(" ");
-		if (this.getMajorVersion()!=null){
+		if (this.getMajorVersion() != null) {
 			builder.append(this.getMajorVersion());
 			builder.append(".");
 			builder.append(this.getMinorVersion());
 		}
-		if (this.getRevision()!=null){
+		if (this.getRevision() != null) {
 			builder.append(".");
 			builder.append(this.getRevision());
 		}
 		return builder.toString();
 	}
-	
-	public String getVersionText(){
-		StringBuilder builder=new StringBuilder();
-		if (this.getMajorVersion()!=null){
+
+	public String getVersionText() {
+		StringBuilder builder = new StringBuilder();
+		if (this.getMajorVersion() != null) {
 			builder.append(this.getMajorVersion());
 			builder.append(".");
 			builder.append(this.getMinorVersion());
 		}
-		if (this.getRevision()!=null){
+		if (this.getRevision() != null) {
 			builder.append(".");
 			builder.append(this.getRevision());
 		}
@@ -171,7 +167,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	public ProductVersionInfo clone() {
 		return (ProductVersionInfo) super.clone();
 	}
-	
+
 	/**
 	 * バージョンが等しいかを判定します
 	 * 
@@ -179,8 +175,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 * @param minorVersion
 	 * @param revision
 	 */
-	public boolean eq(Integer majorVersion, Integer minorVersion,
-			Integer revision) {
+	public boolean eq(Integer majorVersion, Integer minorVersion, Integer revision) {
 		if (!CommonUtils.eq(this.getMajorVersion(), majorVersion)) {
 			return false;
 		}
@@ -200,8 +195,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 * @param minorVersion
 	 * @param minimumVersion
 	 */
-	public boolean gte(int majorVersion, int minorVersion,
-			Integer minimumVersion) {
+	public boolean gte(int majorVersion, int minorVersion, Integer minimumVersion) {
 		if (eq(majorVersion, minorVersion, minimumVersion)) {
 			return true;
 		}
@@ -215,8 +209,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 * @param minorVersion
 	 * @param revision
 	 */
-	public boolean gt(Integer majorVersion, Integer minorVersion,
-			Integer revision) {
+	public boolean gt(Integer majorVersion, Integer minorVersion, Integer revision) {
 		if (gt(this.getMajorVersion(), majorVersion)) {
 			return true;
 		} else {
@@ -277,8 +270,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 * @param minorVersion
 	 * @param revision
 	 */
-	public boolean lt(Integer majorVersion, Integer minorVersion,
-			Integer revision) {
+	public boolean lt(Integer majorVersion, Integer minorVersion, Integer revision) {
 		if (lt(this.getMajorVersion(), majorVersion)) {
 			return true;
 		} else {
@@ -303,8 +295,7 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	 * @param minorVersion
 	 * @param minimumVersion
 	 */
-	public boolean lte(int majorVersion, int minorVersion,
-			Integer minimumVersion) {
+	public boolean lte(int majorVersion, int minorVersion, Integer minimumVersion) {
 		if (eq(majorVersion, minorVersion, revision)) {
 			return true;
 		}

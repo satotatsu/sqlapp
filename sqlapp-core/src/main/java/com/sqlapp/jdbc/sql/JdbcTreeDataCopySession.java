@@ -61,12 +61,16 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 		this.columnMappingMap.clear();
 	}
 
-	/** Explicit handler; {@code null} selects the default for the restart policy. */
+	/**
+	 * Explicit handler; {@code null} selects the default for the restart policy.
+	 */
 	private SQLConsumer<List<Row>> processedRootHandler;
 
 	private JdbcTreeDataRestart restart = JdbcTreeDataRestart.none();
 
-	/** Source roots executed by the source session but not yet recorded as copied. */
+	/**
+	 * Source roots executed by the source session but not yet recorded as copied.
+	 */
 	private final List<Row> pendingSourceRoots = CommonUtils.list();
 
 	/**
@@ -111,8 +115,8 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 	 * Sets the handler invoked after a root batch has been successfully copied.
 	 * <p>
 	 * The handler is typically used to remove or mark the copied source rows so
-	 * that they are not processed again. By default copied roots are deleted, except
-	 * with checkpoint restart, where the source is only read.
+	 * that they are not processed again. By default copied roots are deleted,
+	 * except with checkpoint restart, where the source is only read.
 	 * </p>
 	 * <p>
 	 * When {@link HoldCursorStrategy#REOPEN} is used, or when the root cursor is
@@ -263,9 +267,9 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 
 	public Row newRow(Table table) throws SQLException {
 		if (countedTargets.containsKey(table)) {
-			throw new IllegalStateException("Rows of " + table.getName()
-					+ " are verified by count and must be created with newCopy from "
-					+ countedTargets.get(table).getName() + ".");
+			throw new IllegalStateException(
+					"Rows of " + table.getName() + " are verified by count and must be created with newCopy from "
+							+ countedTargets.get(table).getName() + ".");
 		}
 		return target.newRow(table);
 	}
@@ -312,9 +316,9 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 		ColumnMapping(Table source, Table table, JdbcTreeDataColumnMapping rules) {
 			final JdbcTreeDataColumnMapping mapping = rules == null ? JdbcTreeDataColumnMapping.builder().build()
 					: rules;
-			for (final String name : java.util.stream.Stream.of(mapping.getNames().keySet(),
-					mapping.getConversions().keySet(), mapping.getExcluded()).flatMap(java.util.Collection::stream)
-					.toList()) {
+			for (final String name : java.util.stream.Stream
+					.of(mapping.getNames().keySet(), mapping.getConversions().keySet(), mapping.getExcluded())
+					.flatMap(java.util.Collection::stream).toList()) {
 				if (source.getColumns().get(name) == null) {
 					throw new IllegalArgumentException(
 							"Copy mapping source column is missing: " + source.getName() + "." + name);
@@ -407,8 +411,8 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 
 	/**
 	 * Copies rows within the source and target execution boundaries. On success,
-	 * the final source batch is processed before the target batch is committed.
-	 * On failure both sessions discard buffered rows and roll back uncommitted work.
+	 * the final source batch is processed before the target batch is committed. On
+	 * failure both sessions discard buffered rows and roll back uncommitted work.
 	 * Separate connections do not provide an atomic distributed transaction.
 	 *
 	 * @param work copy configuration and row processing
@@ -453,8 +457,8 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 	private final Map<TablePair, long[]> copied = new LinkedHashMap<>();
 
 	/**
-	 * Verifies that every row of {@code sourceTable} read by the work is copied once
-	 * to {@code targetTable} and reported as inserted by the JDBC driver.
+	 * Verifies that every row of {@code sourceTable} read by the work is copied
+	 * once to {@code targetTable} and reported as inserted by the JDBC driver.
 	 * <p>
 	 * The check runs before every target commit, so a mismatch rolls back the
 	 * uncommitted transaction. Rows of the target table must be created with
@@ -472,8 +476,8 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 		Objects.requireNonNull(targetTable, "targetTable");
 		final Table previous = countedTargets.get(targetTable);
 		if (previous != null && previous != sourceTable) {
-			throw new IllegalArgumentException(targetTable.getName() + " is already verified against "
-					+ previous.getName() + ".");
+			throw new IllegalArgumentException(
+					targetTable.getName() + " is already verified against " + previous.getName() + ".");
 		}
 		countedTargets.put(targetTable, sourceTable);
 	}
@@ -481,12 +485,12 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 	private void validateCountVerification() {
 		for (final Map.Entry<Table, Table> entry : countedTargets.entrySet()) {
 			if (source.getTableRelation(entry.getValue()) == null) {
-				throw new IllegalStateException(
-						"Count verification source table is not read by the source session: " + entry.getValue().getName());
+				throw new IllegalStateException("Count verification source table is not read by the source session: "
+						+ entry.getValue().getName());
 			}
 			if (target.getTableRelation(entry.getKey()) == null) {
-				throw new IllegalStateException(
-						"Count verification target table is not written by the target session: " + entry.getKey().getName());
+				throw new IllegalStateException("Count verification target table is not written by the target session: "
+						+ entry.getKey().getName());
 			}
 			if (target.tableOperationMode(entry.getKey()) != JdbcTreeDataSession.TableOperationMode.INSERT) {
 				throw new IllegalStateException("Count verification requires TableOperationMode.INSERT for "
@@ -502,7 +506,10 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 		return found;
 	}
 
-	/** The rows of finished roots are complete; their target rows are written before the next commit. */
+	/**
+	 * The rows of finished roots are complete; their target rows are written before
+	 * the next commit.
+	 */
 	private void settleCounts() {
 		read.values().forEach(JdbcTreeDataCopySession::settle);
 		copied.values().forEach(JdbcTreeDataCopySession::settle);
@@ -531,8 +538,8 @@ public class JdbcTreeDataCopySession implements AutoCloseable {
 						+ targetTable.getName() + ": the JDBC driver did not report every insert count" + counts);
 			}
 			if (readRows != copiedRows || copiedRows != written.knownAffectedRows()) {
-				throw new IllegalStateException("Row count mismatch " + sourceTable.getName() + " -> "
-						+ targetTable.getName() + counts);
+				throw new IllegalStateException(
+						"Row count mismatch " + sourceTable.getName() + " -> " + targetTable.getName() + counts);
 			}
 		}
 	}

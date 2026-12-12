@@ -63,8 +63,9 @@ public final class DdlRiskReport {
 
 	/** Files and digests of the inputs of a run. Any value can be {@code null}. */
 	public record Inputs(File beforeSchemaFile, String beforeSha256, File afterSchemaFile, String afterSha256,
-			File configurationFile, String configurationSha256, File policyFile, String policySha256) {
-		public static final Inputs NONE = new Inputs(null, null, null, null, null, null, null, null);
+			File configurationFile, String configurationSha256, File policyFile, String policySha256,
+			File columnRenamesFile, String columnRenamesSha256) {
+		public static final Inputs NONE = new Inputs(null, null, null, null, null, null, null, null, null, null);
 	}
 
 	// ------------------------------------------------------------------ JSON
@@ -89,7 +90,7 @@ public final class DdlRiskReport {
 				result.policyPassed() ? null : FailureKind.POLICY_FAILED, null, null));
 		map.put("policyPassed", result.policyPassed());
 		map.put("policyReasons", result.policyResult().reasons());
-		map.put("configurationFingerprint", configurationFingerprint(result));
+		map.put("configurationFingerprint", configurationFingerprint(result, inputs));
 		map.put("ruleset", ruleset(result));
 		final Map<String, Object> database = new LinkedHashMap<>();
 		database.put("product", result.database().product());
@@ -114,6 +115,7 @@ public final class DdlRiskReport {
 			item.put("kind", change.kind().name());
 			item.put("target", target(change.target()));
 			item.put("previousTarget", change.previousTarget() == null ? null : target(change.previousTarget()));
+			item.put("renameSource", change.renameSource() == null ? null : change.renameSource().name());
 			item.put("scope", change.scope().name());
 			item.put("outOfScopeReason", change.outOfScopeReason() == null ? null : change.outOfScopeReason().name());
 			item.put("changedProperties", change.changedProperties());
@@ -186,6 +188,7 @@ public final class DdlRiskReport {
 		files.put("afterSchemaFile", file(inputs.afterSchemaFile(), inputs.afterSha256()));
 		files.put("configurationFile", file(inputs.configurationFile(), inputs.configurationSha256()));
 		files.put("policyFile", file(inputs.policyFile(), inputs.policySha256()));
+		files.put("columnRenamesFile", file(inputs.columnRenamesFile(), inputs.columnRenamesSha256()));
 		map.put("inputs", files);
 		return map;
 	}
@@ -288,7 +291,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static String configurationFingerprint(final DdlRiskResult result) {
+	private static String configurationFingerprint(final DdlRiskResult result, final Inputs inputs) {
 		final FingerprintBuilder builder = new FingerprintBuilder();
 		builder.add(DdlRiskRules.RULESET_ID).add((long) result.rulesetVersion());
 		builder.add(result.database().product()).add(result.database().beforeVersion())
@@ -297,6 +300,10 @@ public final class DdlRiskReport {
 		fingerprint(builder, result.coverage().sqlFilesNotAnalyzed());
 		fingerprint(builder, result.coverage().inputNotes());
 		builder.add(result.coverage().columnRenameDetection().name());
+		if (inputs.columnRenamesSha256() != null) {
+			// Only with a declaration file, so that earlier fingerprints stay the same.
+			builder.add(inputs.columnRenamesSha256());
+		}
 		return builder.sha256();
 	}
 
@@ -560,6 +567,12 @@ public final class DdlRiskReport {
 		for (final SchemaChange change : outOfScope) {
 			md.append("- ").append(change.outOfScopeReason()).append(' ').append(change.kind()).append(' ')
 					.append(escape(change.target().displayName()));
+			if (change.previousTarget() != null) {
+				md.append(" from ").append(escape(change.previousTarget().name()));
+				if (change.renameSource() != null) {
+					md.append(" (").append(change.renameSource()).append(" rename)");
+				}
+			}
 			if (!change.changedProperties().isEmpty()) {
 				md.append(" (").append(escape(String.join(", ", change.changedProperties()))).append(')');
 			}

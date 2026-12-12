@@ -6,8 +6,9 @@ import java.util.Objects;
 import com.sqlapp.data.interval.IntervalValue;
 
 /**
- * Keeps canonical values supplied by modern JDBC adapters intact, while retaining
- * the existing typed parser for old values. No database semantics are applied here.
+ * Keeps canonical values supplied by modern JDBC adapters intact, while
+ * retaining the existing typed parser for old values. No database semantics are
+ * applied here.
  */
 public final class IntervalColumnConverter extends AbstractConverter<Object> {
 	private static final long serialVersionUID = 1L;
@@ -19,8 +20,10 @@ public final class IntervalColumnConverter extends AbstractConverter<Object> {
 
 	@Override
 	public Object convertObject(final Object value) {
-		if (isSupplier(value)) return convertObject(getSupplierValue(value));
-		if (value instanceof IntervalValue) return value;
+		if (isSupplier(value))
+			return convertObject(getSupplierValue(value));
+		if (value instanceof IntervalValue)
+			return value;
 		if (value instanceof String text && (text.startsWith("P") || text.startsWith("p"))) {
 			return IntervalValue.parse(text);
 		}
@@ -30,13 +33,15 @@ public final class IntervalColumnConverter extends AbstractConverter<Object> {
 	@Override
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	public String format(final Object value) {
-		if (value instanceof IntervalValue interval) return interval.toString();
+		if (value instanceof IntervalValue interval)
+			return interval.toString();
 		return ((Converter) legacy).format(value);
 	}
 
 	@Override
 	public Object copy(final Object value) {
-		if (isSupplier(value)) return copy(getSupplierValue(value));
+		if (isSupplier(value))
+			return copy(getSupplierValue(value));
 		if (value instanceof String text && (text.startsWith("P") || text.startsWith("p"))) {
 			return IntervalValue.parse(text);
 		}

@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface FunctionsProperty<T> extends FunctionsGetter{
+public interface FunctionsProperty<T> extends FunctionsGetter {
 }

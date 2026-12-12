@@ -23,10 +23,11 @@ import java.util.Date;
 
 /**
  * Date配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class DateArrayConverter extends AbstractArrayConverter<Date[],Date>{
+public class DateArrayConverter extends AbstractArrayConverter<Date[], Date> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class DateArrayConverter extends AbstractArrayConverter<Date[],Date>{
 
 	@Override
 	protected void setArray(Date[] array, int i, Date value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

@@ -21,8 +21,7 @@ final class BulkMigrationHash {
 		return rows(rows, columns, columns);
 	}
 
-	static String rows(final List<Row> rows, final List<Column> valueColumns,
-			final List<Column> canonicalColumns) {
+	static String rows(final List<Row> rows, final List<Column> valueColumns, final List<Column> canonicalColumns) {
 		if (valueColumns.size() != canonicalColumns.size()) {
 			throw new IllegalArgumentException("Value and canonical column counts must match");
 		}
@@ -96,8 +95,8 @@ final class BulkMigrationHash {
 			decimal = number;
 		} else if (value instanceof BigInteger number) {
 			decimal = new BigDecimal(number);
-		} else if (value instanceof Byte || value instanceof Short
-				|| value instanceof Integer || value instanceof Long) {
+		} else if (value instanceof Byte || value instanceof Short || value instanceof Integer
+				|| value instanceof Long) {
 			decimal = BigDecimal.valueOf(value.longValue());
 		} else {
 			decimal = new BigDecimal(value.toString());
