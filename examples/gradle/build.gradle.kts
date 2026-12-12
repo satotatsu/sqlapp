@@ -335,5 +335,12 @@ tasks.register<AvailableFontsTask>("availableFonts")
 
 // Keep the engine's safe Transform operation; no database is contacted while configuring.
 // PostgreSQL resolves AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve it to DELETE.
-tasks.named<ExecuteMigrationModelsTask>("executeMigrationModels") { replacement.set("AUTO") }
-tasks.named<RunMigrationPipelineTask>("runMigrationPipeline") { replacement.set("AUTO") }
+// replacement is not in the published 0.92.0 plugin. With a release without it the property
+// does not exist and this block configures nothing.
+tasks
+    .matching { it.name == "executeMigrationModels" || it.name == "runMigrationPipeline" }
+    .configureEach {
+        if (hasProperty("replacement")) {
+            @Suppress("UNCHECKED_CAST") (property("replacement") as Property<String>).set("AUTO")
+        }
+    }

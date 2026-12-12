@@ -478,6 +478,16 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * 文字列の文字数（バイト数ではない）を返すSQL関数名。DDLリスク診断の実データ検査で使用します。
+	 * 文字数を返すことを確認できたDialectだけがオーバーライドします。
+	 * 
+	 * @return 関数名。不明な場合は {@code null}
+	 */
+	public String getCharacterLengthFunction() {
+		return null;
+	}
+
+	/**
 	 * DB製品名(シンプル名)
 	 */
 	public String getSimpleName() {

@@ -62,7 +62,7 @@ public class HiRDBDropObjectFactory extends SimpleSqlFactory<AbstractSchemaObjec
 					var column = new com.sqlapp.data.schemas.Column(argument.getName())
 							.setDataType(argument.getDataType()).setDataTypeName(argument.getDataTypeName())
 							.setLength(argument.getLength()).setScale(argument.getScale());
-					HiRDBSqlSupport.validateColumn(column);
+					HiRDBSqlSupport.validateType(column);
 					HiRDBSqlSupport.addType(column, builder);
 				}
 				if (argument.getCharacterSet() != null) {

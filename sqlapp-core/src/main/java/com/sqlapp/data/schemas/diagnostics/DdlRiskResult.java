@@ -20,7 +20,8 @@ import com.sqlapp.data.diagnostics.RuleEvaluation;
 public record DdlRiskResult(String rulesetId, int rulesetVersion, List<DiagnosticRule> rules,
 		DatabaseCondition database, List<SchemaChange> changes, List<RuleEvaluation> evaluations,
 		List<DiagnosticFinding> findings, List<ConfigurationDiagnostic> configurationDiagnostics,
-		DdlRiskCoverage coverage, DdlRiskSummary summary, DiagnosticPolicy policy, PolicyEvaluation policyResult) {
+		DdlRiskCoverage coverage, DdlRiskSummary summary, DiagnosticPolicy policy, PolicyEvaluation policyResult,
+		DdlRiskLiveData liveData) {
 
 	public DdlRiskResult {
 		Objects.requireNonNull(rulesetId, "rulesetId");
@@ -34,6 +35,7 @@ public record DdlRiskResult(String rulesetId, int rulesetVersion, List<Diagnosti
 		Objects.requireNonNull(summary, "summary");
 		Objects.requireNonNull(policy, "policy");
 		Objects.requireNonNull(policyResult, "policyResult");
+		Objects.requireNonNull(liveData, "liveData");
 	}
 
 	public boolean policyPassed() {

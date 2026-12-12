@@ -72,8 +72,8 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			throw new UnsupportedOperationException("HiRDB has no CREATE TABLE IF NOT EXISTS");
 		if (table.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB CREATE TABLE requires columns");
-		if (table.getSpecifics().get("hirdb.DCOLUMN_NAME") != null || table.getSpecifics().get("hirdb.SHARED") != null)
-			throw new UnsupportedOperationException("HiRDB partitioned or shared table recreation is not implemented");
+		if (table.getSpecifics().get("hirdb.DCOLUMN_NAME") != null)
+			throw new UnsupportedOperationException("HiRDB partitioned table recreation is not implemented");
 		if (!table.getConstraints().getExcludeConstraints().isEmpty())
 			throw new UnsupportedOperationException("HiRDB EXCLUDE constraints are not supported");
 		for (Column column : table.getColumns())
@@ -91,6 +91,8 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 	protected void addCreateObject(Table table, AbstractSqlBuilder<?> builder) {
 		if (table.getTableType() == Table.TableType.Temporary || HiRDBPhysicalSupport.fixed(table)) {
 			builder._add("CREATE ");
+			if ("S".equals(table.getSpecifics().get("hirdb.SHARED")))
+				builder._add("SHARE ");
 			if (HiRDBPhysicalSupport.fixed(table))
 				builder._add("FIX ");
 			if (table.getTableType() == Table.TableType.Temporary)
@@ -104,10 +106,12 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 	protected void addColumnDefinition(Column column, AbstractSqlBuilder<?> builder) {
 		builder.name(column).space();
 		HiRDBSqlSupport.addType(column, builder);
+		HiRDBColumnSupport.addStorage(column, builder);
 		if (column.getDefaultValue() != null)
 			builder._add(" DEFAULT ")._add(column.getDefaultValue());
 		if (column.isNotNull())
 			builder._add(" NOT NULL");
+		HiRDBColumnSupport.addDefault(column, builder);
 		if (column.getCheckConstraint() != null) {
 			builder.space();
 			getAddTableObjectDetailOperationFactory(column.getCheckConstraint())

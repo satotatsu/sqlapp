@@ -23,8 +23,11 @@ import com.sqlapp.data.diagnostics.DiagnosticTarget;
 import com.sqlapp.data.diagnostics.ExecutionStatus;
 import com.sqlapp.data.diagnostics.FailureKind;
 import com.sqlapp.data.diagnostics.FingerprintBuilder;
+import com.sqlapp.data.diagnostics.LiveDataCheck;
 import com.sqlapp.data.diagnostics.RuleEvaluation;
 import com.sqlapp.data.diagnostics.RuleOutcome;
+import com.sqlapp.data.diagnostics.VerificationStatus;
+import com.sqlapp.data.schemas.diagnostics.DdlRiskLiveData;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskResult;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskRules;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskSummary;
@@ -173,7 +176,44 @@ public final class DdlRiskReport {
 			diagnostics.add(item);
 		}
 		map.put("configurationDiagnostics", diagnostics);
+		map.put("liveData", liveData(result));
 		return withFingerprint(map);
+	}
+
+	private static Map<String, Object> liveData(final DdlRiskResult result) {
+		final DdlRiskLiveData liveData = result.liveData();
+		final Map<String, Object> map = new LinkedHashMap<>();
+		map.put("performed", liveData.performed());
+		map.put("failOnLiveDataFailure", result.policy().failOnLiveDataFailure());
+		final DdlRiskLiveData.Conditions conditions = liveData.conditions();
+		if (conditions == null) {
+			map.put("conditions", null);
+		} else {
+			final Map<String, Object> item = new LinkedHashMap<>();
+			item.put("productName", conditions.productName());
+			item.put("productVersion", conditions.productVersion());
+			item.put("checkedAt", conditions.checkedAt());
+			item.put("isolationLevel", conditions.isolationLevel());
+			item.put("readOnlyAccepted", conditions.readOnlyAccepted());
+			item.put("warnings", conditions.warnings());
+			map.put("conditions", item);
+		}
+		final List<Object> checks = new ArrayList<>();
+		for (final LiveDataCheck check : liveData.checks()) {
+			final Map<String, Object> item = new LinkedHashMap<>();
+			item.put("findingId", check.findingId());
+			item.put("ruleId", check.ruleId());
+			item.put("changeId", check.changeId());
+			item.put("kind", check.kind());
+			item.put("evidence", check.evidence().name());
+			item.put("status", check.status().name());
+			item.put("counts", new LinkedHashMap<>(check.counts()));
+			item.put("sql", check.sql());
+			item.put("reason", check.reason());
+			checks.add(item);
+		}
+		map.put("checks", checks);
+		return map;
 	}
 
 	private static Map<String, Object> envelope(final Inputs inputs, final Instant generatedAt) {
@@ -193,7 +233,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> file(final File file, final String sha256) {
+	static Map<String, Object> file(final File file, final String sha256) {
 		if (file == null) {
 			return null;
 		}
@@ -203,7 +243,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind,
+	static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind,
 			final String stage, final String message) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("status", status.name());
@@ -232,7 +272,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> policy(final DiagnosticPolicy policy) {
+	static Map<String, Object> policy(final DiagnosticPolicy policy) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("failOnSeverity", policy.failOnSeverity().name());
 		map.put("failOnIndeterminate", policy.failOnIndeterminate());
@@ -278,10 +318,15 @@ public final class DdlRiskReport {
 		map.put("unusedSuppressions", summary.unusedSuppressions());
 		map.put("configurationDiagnostics", summary.configurationDiagnostics());
 		map.put("sqlFilesNotAnalyzed", summary.sqlFilesNotAnalyzed());
+		final Map<String, Object> live = new LinkedHashMap<>();
+		for (final VerificationStatus status : VerificationStatus.values()) {
+			live.put(status.name(), summary.findingsByLiveDataVerification().getOrDefault(status, 0));
+		}
+		map.put("findingsByLiveDataVerification", live);
 		return map;
 	}
 
-	private static Map<String, Object> target(final DiagnosticTarget target) {
+	static Map<String, Object> target(final DiagnosticTarget target) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("catalog", target.catalog());
 		map.put("schema", target.schema());
@@ -304,10 +349,14 @@ public final class DdlRiskReport {
 			// Only with a declaration file, so that earlier fingerprints stay the same.
 			builder.add(inputs.columnRenamesSha256());
 		}
+		if (result.liveData().performed() || !result.policy().failOnLiveDataFailure()) {
+			// Only when live data is involved, so that earlier fingerprints stay the same.
+			builder.add("liveData").add(result.liveData().performed()).add(result.policy().failOnLiveDataFailure());
+		}
 		return builder.sha256();
 	}
 
-	private static Map<String, Object> withFingerprint(final Map<String, Object> map) {
+	static Map<String, Object> withFingerprint(final Map<String, Object> map) {
 		map.remove("reportFingerprint");
 		map.put("reportFingerprint", fingerprint(map));
 		return map;
@@ -324,7 +373,7 @@ public final class DdlRiskReport {
 		return builder.sha256();
 	}
 
-	private static void fingerprint(final FingerprintBuilder builder, final Object value) {
+	static void fingerprint(final FingerprintBuilder builder, final Object value) {
 		if (value == null) {
 			builder.addNull();
 		} else if (value instanceof Map<?, ?> map) {
@@ -348,7 +397,7 @@ public final class DdlRiskReport {
 		}
 	}
 
-	private static String write(final Map<String, Object> map) {
+	static String write(final Map<String, Object> map) {
 		return MAPPER.writeValueAsString(map) + System.lineSeparator();
 	}
 
@@ -380,7 +429,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static String producerVersion() {
+	static String producerVersion() {
 		final String version = DdlRiskReport.class.getPackage() == null ? null
 				: DdlRiskReport.class.getPackage().getImplementationVersion();
 		return version == null ? "unknown" : version;
@@ -467,10 +516,26 @@ public final class DdlRiskReport {
 			builder.append("  configuration diagnostics: ").append(summary.configurationDiagnostics()).append(nl);
 		}
 		builder.append("  hand-written SQL: ").append(result.coverage().handwrittenSqlStatus()).append(nl);
+		builder.append("  live data: ");
+		if (result.liveData().performed()) {
+			final Map<VerificationStatus, Integer> live = summary.findingsByLiveDataVerification();
+			builder.append(result.coverage().liveDataVerification()).append(" (failed ")
+					.append(live.get(VerificationStatus.FAILED)).append(", indeterminate ")
+					.append(live.get(VerificationStatus.INDETERMINATE)).append(", passed ")
+					.append(live.get(VerificationStatus.PASSED)).append(", not performed ")
+					.append(live.get(VerificationStatus.NOT_PERFORMED)).append(')');
+		} else {
+			builder.append("NOT_PERFORMED (no connection)");
+		}
+		builder.append(nl);
 		for (final DiagnosticFinding finding : result.findings()) {
 			builder.append("  ").append(finding.isSuppressed() ? "suppressed " : "").append(finding.effectiveSeverity())
 					.append(' ').append(finding.ruleId()).append(' ').append(finding.target().displayName())
-					.append(": ").append(finding.reason()).append(nl);
+					.append(": ").append(finding.reason());
+			if (finding.liveDataVerification() != VerificationStatus.NOT_PERFORMED) {
+				builder.append(" [live data ").append(finding.liveDataVerification()).append(']');
+			}
+			builder.append(nl);
 		}
 		builder.append("  ").append(NOTICE).append(nl);
 		return builder.toString();
@@ -494,7 +559,8 @@ public final class DdlRiskReport {
 		md.append("- Ruleset: ").append(escape(result.rulesetId())).append(" v").append(result.rulesetVersion())
 				.append(nl);
 		md.append("- Policy settings: failOnSeverity ").append(result.policy().failOnSeverity())
-				.append(", failOnIndeterminate ").append(result.policy().failOnIndeterminate()).append(nl);
+				.append(", failOnIndeterminate ").append(result.policy().failOnIndeterminate())
+				.append(", failOnLiveDataFailure ").append(result.policy().failOnLiveDataFailure()).append(nl);
 		if (result.policy().failOnIndeterminate()) {
 			md.append("- failOnIndeterminate does not cover out-of-scope changes or hand-written SQL.").append(nl);
 		}
@@ -517,6 +583,9 @@ public final class DdlRiskReport {
 		row(md, "Suppressed findings", summary.suppressedFindings());
 		row(md, "Unused suppressions", summary.unusedSuppressions());
 		row(md, "Hand-written SQL files not analyzed", summary.sqlFilesNotAnalyzed());
+		for (final VerificationStatus status : VerificationStatus.values()) {
+			row(md, "Live data " + status, summary.findingsByLiveDataVerification().getOrDefault(status, 0));
+		}
 		md.append(nl).append("## Findings").append(nl).append(nl);
 		if (result.findings().isEmpty()) {
 			md.append("No risk was detected by the recorded rules.").append(nl);
@@ -535,9 +604,22 @@ public final class DdlRiskReport {
 			md.append("- Reason: ").append(escape(finding.reason())).append(nl);
 			md.append("- Action: ").append(escape(finding.action())).append(nl);
 			md.append("- Live data verification: ").append(finding.liveDataVerification()).append(nl);
+			for (final LiveDataCheck check : result.liveData().checks()) {
+				if (check.findingId().equals(finding.id())) {
+					md.append("  - ").append(escape(check.kind())).append(' ').append(check.status());
+					if (!check.counts().isEmpty()) {
+						md.append(" (").append(escape(check.counts().toString())).append(')');
+					}
+					md.append(": ").append(escape(check.reason())).append(nl);
+				}
+			}
 			if (finding.isSuppressed()) {
 				md.append("- Suppressed by ").append(escape(finding.suppression().id())).append(": ")
 						.append(escape(finding.suppression().reason())).append(nl);
+				if (finding.liveDataVerification() == VerificationStatus.FAILED) {
+					md.append("- **The live-data check failed for this suppressed finding: the change fails on the "
+							+ "current data. Review the suppression.**").append(nl);
+				}
 			} else {
 				md.append(nl).append("To accept this risk, add under `policy.suppressions` and fill in the reason:")
 						.append(nl).append(nl);
@@ -578,6 +660,22 @@ public final class DdlRiskReport {
 			}
 			md.append(nl);
 		}
+		md.append(nl).append("## Live-data checks").append(nl).append(nl);
+		final DdlRiskLiveData.Conditions conditions = result.liveData().conditions();
+		if (conditions == null) {
+			md.append("Not performed: no connection was given. Data-dependent findings are static only.").append(nl);
+		} else {
+			md.append("- Connected: ").append(escape(conditions.productName())).append(' ')
+					.append(escape(conditions.productVersion())).append(nl);
+			md.append("- Checked at: ").append(escape(conditions.checkedAt())).append(" (a snapshot; later writes "
+					+ "are not covered)").append(nl);
+			md.append("- Isolation: ").append(escape(conditions.isolationLevel())).append(", read-only accepted: ")
+					.append(conditions.readOnlyAccepted()).append(nl);
+			for (final String warning : conditions.warnings()) {
+				md.append("- Warning: ").append(escape(warning)).append(nl);
+			}
+			md.append("- Only counts are recorded; no row values are stored.").append(nl);
+		}
 		md.append(nl).append("## Not checked").append(nl).append(nl);
 		md.append("- Column rename detection: ").append(result.coverage().columnRenameDetection()).append(nl);
 		md.append("- Hand-written SQL: ").append(result.coverage().handwrittenSqlStatus());
@@ -600,11 +698,11 @@ public final class DdlRiskReport {
 		return md.toString();
 	}
 
-	private static void row(final StringBuilder md, final String label, final int count) {
+	static void row(final StringBuilder md, final String label, final int count) {
 		md.append("| ").append(label).append(" | ").append(count).append(" |\n");
 	}
 
-	private static void fence(final StringBuilder md, final String language, final String text) {
+	static void fence(final StringBuilder md, final String language, final String text) {
 		int longest = 0;
 		int run = 0;
 		for (int i = 0; i < text.length(); i++) {

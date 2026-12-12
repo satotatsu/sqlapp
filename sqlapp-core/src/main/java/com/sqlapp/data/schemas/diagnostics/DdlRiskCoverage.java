@@ -16,8 +16,8 @@ import com.sqlapp.data.schemas.ColumnRenameDetection;
  * @param uncheckedCategories   risk categories no rule of this release checks
  * @param inputNotes            caller statements and fixed caveats about input
  *                              completeness
- * @param liveDataVerification  state of live data verification; always
- *                              NOT_PERFORMED in this release
+ * @param liveDataVerification  combined live-data verification of the checked
+ *                              findings; NOT_PERFORMED without a connection
  * @param columnRenameDetection whether the schema diff inferred column renames
  */
 public record DdlRiskCoverage(List<String> sqlFilesNotAnalyzed, String handwrittenSqlStatus,
@@ -29,6 +29,10 @@ public record DdlRiskCoverage(List<String> sqlFilesNotAnalyzed, String handwritt
 	/** Fixed caveat about Schema XML inputs. */
 	public static final String COMPLETENESS_NOTE = "A Schema XML file does not prove that the whole database was "
 			+ "extracted; an object missing from the after input is diagnosed as dropped.";
+
+	/** Unchecked categories when the live-data checks ran. */
+	public static final List<String> UNCHECKED_CATEGORIES_WITH_LIVE_DATA = UNCHECKED_CATEGORIES.stream()
+			.filter(category -> !"LIVE_DATA".equals(category)).toList();
 
 	public DdlRiskCoverage {
 		sqlFilesNotAnalyzed = List.copyOf(sqlFilesNotAnalyzed);

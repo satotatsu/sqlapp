@@ -176,12 +176,13 @@ behavior still require verification with the actual driver.
 
 Only basic table metadata is currently a recreation target. CHECK and foreign-key
 recreation require the encoding and referenced primary-key information described
-above. Basic FIX tables are supported; partitioned/shared table attributes are
-retained in specifics and table recreation rejects them. Other plugin indexes
+above. Basic FIX and single-server SHARE FIX table definitions are supported;
+partitioned table recreation is rejected. Other plugin indexes
 also fail explicitly. Basic NULL-exclusion indexes are supported. Generic JDBC
 column metadata is not a complete representation of HiRDB-specific attributes;
-SYSTEM GENERATED/WITH DEFAULT, LOB placement, column compression and column
-recovery settings still require catalog enrichment before round-trip support.
+Native defaults, SYSTEM GENERATED dates/times, suppression, compression and
+single-area BLOB placement/recovery are enriched by the existing column-set query.
+Partitioned LOBs, reserved/update-only columns and character-set DDL remain unsupported.
 
 ## Remaining work before claiming server support
 
@@ -189,12 +190,12 @@ recovery settings still require catalog enrichment before round-trip support.
 | --- | --- |
 | General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
 | Temporary tables | GLOBAL TEMPORARY TABLE, basic primary keys and B-tree indexes, lifetime metadata and recreation are implemented. COMMIT/ROLLBACK and session lifetime were verified using a dedicated temporary RD area. CHECK/FK/cluster definitions and specialized table kinds remain unsupported. |
-| Physical metadata | Basic FIX, table PCTFREE/locking/SUPPRESS DECIMAL and B-tree physical options are implemented. Shared/partitioned tables, SYSTEM GENERATED/WITH DEFAULT, LOB placement, column compression and recovery attributes remain unsupported. |
+| Physical metadata | Basic FIX/SHARE FIX definitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. Partitioned tables/LOBs, reserved/update-only columns and character-set DDL remain unsupported. |
 | Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
 | Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
 | Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
 | Administration | Catalog, privilege and synonym operations are not claimed as supported. |
-| Data transfer | Typed scalar JDBC batch transfer and duplicate-failure rollback were verified for selected types. Arrays/XML/intervals, native bulk loading, warning cases and DDL rollback guarantees remain unverified or unsupported. |
+| Data transfer | Selected scalar batch and BLOB byte-array transfers were verified. Arrays/XML/interval JDBC transfer, native bulk loading and warning cases remain unverified or unsupported. CREATE/DROP TABLE survive rollback on 10-00. |
 | Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
 
 Procedure parameters now share the function parameter decoder and are fetched in
@@ -219,7 +220,7 @@ appear in extracted Schema models. No shared-core API or dependency changed.
 Unsupported registered operations and unregistered object/SQL combinations throw
 an exception instead of returning an empty script. Do not treat this initial
 module as a complete schema migration or backup/restore solution. The conservative
-DDL transaction capability remains false pending real-server verification.
+DDL transaction capability remains false; CREATE/DROP TABLE were verified to survive rollback on 10-00.
 
 ## Offline checks
 
@@ -274,12 +275,13 @@ The tests do not modify existing sample tables.
 With explicit authorization for dedicated test objects, set `HIRDB_ALLOW_DDL=true`
 and select the dedicated-object tests:
 
-For the XML test also set `HIRDB_XML_INDEX_RDAREA` to a dedicated, empty, sufficiently
+For the XML index test also set `HIRDB_XML_INDEX_RDAREA` to a dedicated, empty, sufficiently
 large LOB RD area with a buffer assignment, and `HIRDB_XML_ENCODING` to the server's
 XML encoding (the standard local trial was verified with `Shift_JIS`). The local
 verification temporarily created a separate LOB area using the installed sample's
 20000-segment allocation and an existing 8KB buffer; it did not resize sample areas.
 These administrative storage operations are not automated by the test task.
+The separate compressed-XML-column test needs `HIRDB_XML_ENCODING` but no dedicated index RD area.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-hirdb:hirdbIntegrationTest `
@@ -386,13 +388,13 @@ DELETEのCOMMIT時消去、PRESERVEのCOMMIT後保持、ROLLBACK、
 CHECK・外部キー・クラスタキーは拒否し、ALTERも拒否します。
 未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
 
-The latest 10-00 regression run passed 22 selected real-database tests with no skips,
+The latest 10-00 regression run passed 28 selected real-database tests with no skips,
 including the temporary-table data-lifetime test.
 It excluded XML index creation because its dedicated LOB area had already been
 removed; the schema-wide read-only test still included the existing SI_IDX.
 Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
 and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
-The offline module check passed 71 tests. SQLAPP_HIRDB_TEMP and its dedicated
+The offline module check passed 77 tests. SQLAPP_HIRDB_TEMP and its dedicated
 32MB file system are intentionally retained for subsequent temporary-data tests.
 
 ## Temporary tables (10-00)
@@ -516,4 +518,61 @@ This is scoped DML evidence, not a guarantee of native bulk or DDL transactions.
 通常索引・主キー・クラスタキーのPCTFREE／UNBALANCED SPLITを実装・実機確認しました。
 JDBCバッチでも日本語・高精度DECIMAL・TIMESTAMP(6)・バイナリ・NULLの往復と
 重複エラー後のROLLBACKを確認しています。物理ページの充填率や圧縮率の測定、
-同時実行時のロック検証、共有表・分割表・列単位の高度な属性は引き続き対象外です。
+同時実行時のロック検証、分割表、列単位の一部の高度な属性は引き続き対象外です。
+
+## Native column attributes and SHARE FIX definitions (10-00)
+
+| Optional column specific | Meaning / validation |
+| --- | --- |
+| `hirdb.DEFAULT_COLUMN=Y` | NOT NULL WITH DEFAULT; conflicts with an explicit `defaultValue` and repeating/XML columns are rejected |
+| `hirdb.SYSTEM_GENERATED=Y` | WITH DEFAULT SYSTEM GENERATED; DATE/TIME only, distinct from identity or a computed formula |
+| `hirdb.SUPPRESS_INF=Y` | Character SUPPRESS; non-FIX scalar CHAR/MCHAR/NCHAR only; ineffective short lengths are rejected |
+| `hirdb.COMPRESS_COLUMN=Y` | COMPRESSED on BINARY (length >=256) or XML |
+| `hirdb.COMPRESS_PARTITION_BYTES` | Optional BY size in bytes, 32000..2147483647 for BINARY, 1048576..2147483647 for XML |
+| `hirdb.LOB_RDAREA` | Required single RD area for a direct BLOB column |
+| `hirdb.RECOVERY_TYPE` | A: ALL, P: PARTIAL, N: NO; direct BLOB columns only |
+
+CREATE TABLE and ALTER ADD COLUMN share these validations and clauses. The
+generator does not purge existing data to make ADD succeed: 10-00 rejected the
+tested NOT NULL WITH DEFAULT ADD on a populated table. The integration test
+explicitly purges only its dedicated table, then verifies ADD on the empty table.
+Changing these attributes on existing columns remains unsupported.
+
+The column-set query now reads all selected columns and left-joins SQL_DIV_COLUMN
+for direct BLOB placement. It remains one JDBC getColumns call plus one catalog
+query, with no per-column SELECTs. K/M/G sizes are normalized to bytes. Multiple
+LOB placements are rejected rather than collapsed. JDBC generated flags must
+resolve to the native DATE/TIME SYSTEM GENERATED catalog flag; unknown generated
+columns still fail. WITH DEFAULT is retained as a native flag rather than a
+guessed literal from JDBC. Reserved/update-only and character-set attributes are
+retained for inspection and rejected by CREATE when unsupported.
+
+Declared BLOB lengths now generate `BLOB(n)` instead of silently using the
+generic maximum-length BLOB definition. Function argument types use separate
+type validation and do not require column storage. The BLOB argument function's
+catalog read, generic DROP, recreation and execution were verified on 10-00.
+These are metadata representation and correctness changes; no shared API or
+dependency changed.
+
+Set table specifics `hirdb.FIX_TABLE=F` and `hirdb.SHARED=S` for SHARE FIX TABLE.
+Only permanent fixed layouts are accepted; foreign keys involving shared tables
+are rejected. CREATE, metadata extraction, DROP and recreation were verified on
+the single-server evaluation installation. Shared-table DML/administration and
+parallel-server shared RD areas have not been validated.
+
+The new real-server scenarios verify native numeric/string defaults, generated
+current date/time overriding supplied values, preserved trailing CHAR spaces,
+compressed BINARY byte retrieval, compressed XML insertion/XMLEXISTS, and BLOB
+byte-array transfer through sqlapp's type handler. The dedicated BLOB test uses
+the existing RLOB1 area with RECOVERY ALL; it does not resize or reconfigure it.
+PARTIAL/NO syntax is document-based, not exercised on that existing area.
+Compression ratios and LOB streaming/batch behavior are not claimed as verified.
+
+Explicit-transaction tests also confirm that CREATE/DROP TABLE persist after
+ROLLBACK on 10-00. This must not be confused with the separately verified DML
+rollback behavior.
+
+今回の一括対応では、WITH DEFAULT・DATE/TIMEのSYSTEM GENERATED、文字列SUPPRESS、
+BINARY/XML圧縮、BLOBの単一領域配置・RECOVERY指定、単一サーバでのSHARE FIX定義を
+実装・検証しました。BLOB長の無視も修正しています。共有表のDML・並列サーバ運用、
+分割表／分割LOB、更新専用列・予備列などは残っています。

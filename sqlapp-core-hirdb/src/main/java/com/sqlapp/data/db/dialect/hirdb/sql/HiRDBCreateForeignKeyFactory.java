@@ -41,6 +41,8 @@ public class HiRDBCreateForeignKeyFactory extends CreateForeignKeyConstraintFact
 	@Override
 	public void addObjectDetail(ForeignKeyConstraint key, Table table, AbstractSqlBuilder<?> builder) {
 		Table target = HiRDBConstraintSupport.referencedPrimaryKey(key);
+		if (table.getSpecifics().containsKey("hirdb.SHARED") || target.getSpecifics().containsKey("hirdb.SHARED"))
+			throw new UnsupportedOperationException("HiRDB shared tables cannot participate in foreign keys");
 		if (table.getTableType() == Table.TableType.Temporary || target.getTableType() == Table.TableType.Temporary)
 			throw new UnsupportedOperationException("HiRDB foreign keys cannot reference temporary tables");
 		HiRDB dialect = (HiRDB) getDialect();

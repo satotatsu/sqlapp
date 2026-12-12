@@ -27,6 +27,14 @@ final class HiRDBSqlSupport {
 	}
 
 	static void validateColumn(Column column) {
+		validateColumn(column, true);
+	}
+
+	static void validateType(Column column) {
+		validateColumn(column, false);
+	}
+
+	private static void validateColumn(Column column, boolean storage) {
 		if (column.getDataType() == null)
 			throw new IllegalArgumentException("HiRDB column requires a data type: " + column.getName());
 		if (column.isIdentity() || column.getFormula() != null)
@@ -43,6 +51,7 @@ final class HiRDBSqlSupport {
 				throw new UnsupportedOperationException(
 						"HiRDB arrays cannot use LOB/binary/abstract types or scalar column constraints/defaults");
 		}
+		if (storage) HiRDBColumnSupport.validate(column);
 		if (column.getCollation() != null || column.getCharacterSet() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB character set/collation generation is not implemented: " + column.getName());
@@ -97,6 +106,10 @@ final class HiRDBSqlSupport {
 					._add(String.valueOf(column.getLength() == null ? 1 : column.getLength()))._add(")");
 		} else if (type == DataType.TIME || type == DataType.FLOAT || type == DataType.DOUBLE) {
 			builder._add(type == DataType.TIME ? "TIME" : "FLOAT");
+		} else if (type == DataType.BLOB) {
+			builder._add("BLOB");
+			if (column.getLength() != null)
+				builder._add("(")._add(column.getLength().toString())._add(")");
 		} else if (type == DataType.BINARY || type == DataType.VARBINARY) {
 			if (column.getLength() == null)
 				throw new IllegalArgumentException("HiRDB BINARY requires a length: " + column.getName());
