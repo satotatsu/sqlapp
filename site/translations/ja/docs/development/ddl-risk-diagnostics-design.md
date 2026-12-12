@@ -486,3 +486,67 @@ JSON レポートは同じ formatVersion のままフィールドを追加する
   `liveData` とポリシーの `failOnLiveDataFailure`。
 - Gradle：`diagnoseDdlRisk` は任意の `dataSource` を実装する。
 - テストはインメモリ HSQLDB を使う（core、command、Gradle）。外部 DB は使っていない。
+
+## 15. 外部キーと CHECK 制約の追加（2026-12-12） {#15-foreign-key-and-check-constraint-additions-2026-12-12}
+
+状態：2026-12-12 に実装済み（15.4）。15.1 と 15.2 の判断はレビュー待ち。この節は第10節の5を
+具体化する。これまでこれらの追加は `RULE_NOT_IMPLEMENTED` として範囲外だった。
+
+### 15.1 ルール {#151-rules}
+
+| ruleId | 条件 | 既定の重要度 | 静的診断の意味 |
+|---|---|---|---|
+| `DDL007` | 既存テーブルへの外部キーの追加、またはその列・参照先テーブル・MATCH オプションの変更 | WARNING | 参照先の行がないキーを持つ既存行があると変更が失敗する |
+| `DDL008` | 既存テーブルへの CHECK 制約の追加、またはその式の変更 | WARNING | 式が偽になる既存行があると変更が失敗する |
+
+- 新しいテーブルの制約は従来どおり範囲外（`NEW_OBJECT`）。
+- モデルが無効（`enable` が false）または強制しない（`enforced` が false）と記録した
+  制約は、その理由付きで `NO_RISK_DETECTED` とする。DB が既存行を検証しないため。
+  後から検証する製品の仕組み（PostgreSQL の `NOT VALID` と `VALIDATE CONSTRAINT` など）は
+  モデル化しておらず、推測もしない。
+- 外部キーのアクション（`ON DELETE`、`ON UPDATE`）や遅延可否だけの変更は範囲外
+  （`NO_APPLICABLE_RULE`）。制約の削除も範囲外のまま。
+- ルールセットのバージョンは 2 になる。`CHECK_CONSTRAINT_ADDITION` と
+  `FOREIGN_KEY_ADDITION` は未検査カテゴリから外す。DDL001〜DDL006 の ID とバージョンは
+  変えない。
+
+### 15.2 実データ検査 {#152-live-data-checks}
+
+第14節の検査を拡張する。問合せは変更前の名前を使う。
+
+| ルール | 検査 | `FAILED` の条件 | `PASSED` の条件 | `INDETERMINATE` の条件 |
+|---|---|---|---|---|
+| DDL007、MATCH SIMPLE または不明な MATCH オプション | `ORPHAN_COUNT`：キー列がすべて非 NULL で、参照先の行がない（`NOT EXISTS`）行 | 件数 > 0 | 件数 = 0 | 参照元テーブルのキー列が変更前に存在しない |
+| DDL007、MATCH FULL | 上記の `ORPHAN_COUNT` に加え、キーの一部が NULL の行 | 件数 > 0 | 件数 = 0 | 同上 |
+| DDL007、MATCH PARTIAL | — | — | — | 常に。未対応 |
+| DDL008 | `CHECK_VIOLATION_COUNT`：`NOT (expression)` が真になる行。CHECK 制約と同じく、結果が NULL なら合格 | 件数 > 0 | 件数 = 0 | 問合せが失敗する（下記） |
+
+- 参照先テーブルが同じ変更で新規に作られる場合、そのテーブルに行はない。このとき
+  `ORPHAN_COUNT` は代わりに、キーが非 NULL の行（MATCH FULL では一部が NULL の行も）を数える。
+- 参照元テーブルのキー列が変更前に存在しない場合は、DDL005 と同じく問合せをせずに
+  `INDETERMINATE` とする。
+- CHECK の式は変更後の Schema モデルから取り、書かれたとおりに実行する。式には製品固有の
+  構文、同じ変更で追加・改名された列、問合せでは使えない関数が含まれうる。そのため先に表を
+  数え（`SELECT COUNT(*)`。失敗したら 14.3 と同じく実行失敗）、その後の式の問合せの失敗は
+  SQL state とメッセージ付きの `INDETERMINATE` とし、合格にはしない。問合せのタイムアウトは
+  従来どおり `INDETERMINATE`。
+- 式は第14節の読み取り専用でロールバックするトランザクションの中で実行する。式の書き換えや
+  構文解析はしない。レポートには SQL 文が残り、それは式を含むが行の値は含まない。
+
+14.5 のポリシーの規則はそのまま適用する。
+
+### 15.3 テスト {#153-tests}
+
+インメモリ HSQLDB で次を確認する。単一キーと複合キーでの孤立行の有無、SIMPLE と FULL での
+NULL キー、新しい参照先テーブル、PARTIAL が判定不能になること、無効または強制しない制約が
+リスクなしになること、CHECK の違反あり・違反なし・結果が NULL だけの場合、実行できない
+CHECK 式が判定不能になること、表がない場合の実行失敗。
+
+### 15.4 実装状況 (2026-12-12) {#154-implementation-status-2026-12-12}
+
+- core：`DdlRiskRules.ADD_FOREIGN_KEY`（DDL007）と `DdlRiskRules.ADD_CHECK`（DDL008）。
+  ルールセットのバージョンは 2。`DdlRiskAnalyzer` は変更前のスキーマで参照先テーブルを
+  解決する。`LiveDataChecks` は孤立行（`NOT EXISTS`）と CHECK 違反（`WHERE NOT (expression)`）
+  を数える。
+- command、Gradle、JSON レポートの形式は変更なし。新しいルールと検査は既存の項目を使う。
+- テストはインメモリ HSQLDB を使う（core）。外部 DB は使っていない。

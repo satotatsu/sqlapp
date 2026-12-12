@@ -309,6 +309,130 @@ class DdlRiskLiveDataTest {
 		assertEquals(1, result.liveData().conditions().warnings().size());
 	}
 
+	private static void addRegion(final Table table) {
+		final Table region = new Table("REGION");
+		region.getColumns().add(new Column("A").setDataType(DataType.INT));
+		region.getColumns().add(new Column("B").setDataType(DataType.INT));
+		table.getSchema().getTables().add(region);
+	}
+
+	private static Consumer<Table> foreignKey(final String match, final String... columns) {
+		return t -> {
+			addRegion(t);
+			final Table region = t.getSchema().getTables().get("REGION");
+			final Column[] child = java.util.Arrays.stream(columns).map(c -> t.getColumns().get(c))
+					.toArray(Column[]::new);
+			final Column[] parent = java.util.Arrays.copyOf(
+					new Column[] { region.getColumns().get("A"), region.getColumns().get("B") }, columns.length);
+			final com.sqlapp.data.schemas.ForeignKeyConstraint fk = t.getConstraints()
+					.addForeignKeyConstraint("FK_REGION", child, parent);
+			if (match != null) {
+				fk.setMatchOption(com.sqlapp.data.schemas.ForeignKeyConstraint.MatchOption.parse(match));
+			}
+		};
+	}
+
+	private DdlRiskResult analyzeFrom(final Consumer<Table> before, final Consumer<Table> after) {
+		return DdlRiskAnalyzer.analyze(catalog(before), catalog(after),
+				DdlRiskOptions.defaults().withLiveData(new LiveDataOptions(dataSource, 30)));
+	}
+
+	@Test
+	void foreignKeyOrphansWithASingleKey() throws SQLException {
+		execute("CREATE TABLE REGION (A INT, B INT)", "INSERT INTO REGION VALUES (1, 10)");
+		rows("1, 'a', 1.00, 1", "2, 'b', 2.00, NULL");
+		final DdlRiskResult passed = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey(null, "CODE"));
+		assertEquals(VerificationStatus.PASSED, finding(passed, "DDL007").liveDataVerification());
+		assertEquals(Map.of("violatingRows", 0L), checks(passed, "DDL007").getFirst().counts());
+		assertTrue(passed.policyPassed());
+		rows("3, 'c', 3.00, 2", "4, 'd', 4.00, 3");
+		final DdlRiskResult failed = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey(null, "CODE"));
+		final LiveDataCheck check = checks(failed, "DDL007").getFirst();
+		assertEquals("ORPHAN_COUNT", check.kind());
+		assertEquals(VerificationStatus.FAILED, check.status());
+		assertEquals(Map.of("violatingRows", 2L), check.counts());
+		assertTrue(check.sql().contains("NOT EXISTS"), check.sql());
+		assertFalse(failed.policyPassed());
+	}
+
+	@Test
+	void foreignKeyCompositeKeyUnderSimpleAndFull() throws SQLException {
+		execute("CREATE TABLE REGION (A INT, B INT)", "INSERT INTO REGION VALUES (1, 10)");
+		execute("ALTER TABLE CUSTOMER ALTER COLUMN ID SET NULL");
+		rows("1, 'a', 1.00, 10", "1, 'b', 2.00, NULL", "NULL, 'c', 3.00, NULL");
+		final DdlRiskResult simple = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey("SIMPLE", "ID", "CODE"));
+		assertEquals(Map.of("violatingRows", 0L), checks(simple, "DDL007").getFirst().counts());
+		assertEquals(VerificationStatus.PASSED, finding(simple, "DDL007").liveDataVerification());
+		final DdlRiskResult full = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey("FULL", "ID", "CODE"));
+		assertEquals(Map.of("violatingRows", 1L), checks(full, "DDL007").getFirst().counts());
+		assertEquals(VerificationStatus.FAILED, finding(full, "DDL007").liveDataVerification());
+		rows("2, 'd', 4.00, 10");
+		final DdlRiskResult orphan = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey(null, "ID", "CODE"));
+		assertEquals(Map.of("violatingRows", 1L), checks(orphan, "DDL007").getFirst().counts());
+	}
+
+	@Test
+	void foreignKeyToANewTableCountsTheKeys() throws SQLException {
+		final DdlRiskResult empty = analyze(foreignKey(null, "CODE"));
+		assertEquals(VerificationStatus.PASSED, finding(empty, "DDL007").liveDataVerification());
+		rows("1, 'a', 1.00, NULL", "2, 'b', 2.00, 5");
+		final DdlRiskResult filled = analyze(foreignKey(null, "CODE"));
+		final LiveDataCheck check = checks(filled, "DDL007").getFirst();
+		assertEquals(VerificationStatus.FAILED, check.status());
+		assertEquals(Map.of("violatingRows", 1L), check.counts());
+		assertFalse(check.sql().contains("REGION"), check.sql());
+	}
+
+	@Test
+	void foreignKeyMatchPartialAndNotEnforcedConstraints() throws SQLException {
+		execute("CREATE TABLE REGION (A INT, B INT)");
+		rows("1, 'a', 1.00, 1");
+		final DdlRiskResult partial = analyzeFrom(DdlRiskLiveDataTest::addRegion, foreignKey("PARTIAL", "CODE"));
+		final LiveDataCheck check = checks(partial, "DDL007").getFirst();
+		assertEquals(VerificationStatus.INDETERMINATE, check.status());
+		assertNull(check.sql());
+		final DdlRiskResult notEnforced = analyzeFrom(DdlRiskLiveDataTest::addRegion,
+				foreignKey(null, "CODE").andThen(t -> t.getConstraints().get("FK_REGION").setEnforced(false)));
+		assertTrue(notEnforced.findings().isEmpty(), notEnforced.findings()::toString);
+		assertTrue(checks(notEnforced, "DDL007").isEmpty());
+	}
+
+	@Test
+	void checkConstraintViolations() throws SQLException {
+		final Consumer<Table> check = t -> t.getConstraints().addCheckConstraint("CK_AMOUNT", "AMOUNT > 0");
+		rows("1, 'a', NULL, 1");
+		final DdlRiskResult nullOnly = analyze(check);
+		assertEquals(VerificationStatus.PASSED, finding(nullOnly, "DDL008").liveDataVerification());
+		rows("2, 'b', 2.00, 2");
+		assertEquals(VerificationStatus.PASSED, finding(analyze(check), "DDL008").liveDataVerification());
+		rows("3, 'c', -1.00, 3", "4, 'd', 0, 4");
+		final DdlRiskResult failed = analyze(check);
+		final LiveDataCheck result = checks(failed, "DDL008").getFirst();
+		assertEquals("CHECK_VIOLATION_COUNT", result.kind());
+		assertEquals(VerificationStatus.FAILED, result.status());
+		assertEquals(Map.of("violatingRows", 2L), result.counts());
+		assertTrue(result.sql().endsWith("WHERE NOT (AMOUNT > 0)"), result.sql());
+		assertFalse(failed.policyPassed());
+	}
+
+	@Test
+	void checkExpressionThatCannotRunIsIndeterminate() throws SQLException {
+		rows("1, 'a', 1.00, 1");
+		final DdlRiskResult result = analyze(
+				t -> t.getConstraints().addCheckConstraint("CK_AMOUNT", "NO_SUCH_FUNCTION(AMOUNT) > 0"));
+		final LiveDataCheck check = checks(result, "DDL008").getFirst();
+		assertEquals(VerificationStatus.INDETERMINATE, check.status());
+		assertTrue(check.reason().contains("SQLState"), check.reason());
+		assertNotNull(check.sql());
+	}
+
+	@Test
+	void checkOnAMissingTableIsAnExecutionFailure() throws SQLException {
+		execute("DROP TABLE CUSTOMER");
+		assertThrows(DdlRiskLiveDataException.class,
+				() -> analyze(t -> t.getConstraints().addCheckConstraint("CK_AMOUNT", "AMOUNT > 0")));
+	}
+
 	@Test
 	void missingTableIsAnExecutionFailure() throws SQLException {
 		execute("DROP TABLE CUSTOMER");

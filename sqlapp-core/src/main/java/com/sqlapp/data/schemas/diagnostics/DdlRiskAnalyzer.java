@@ -43,6 +43,7 @@ import com.sqlapp.data.schemas.ForeignKeyConstraint;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.ReferenceColumn;
 import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.SchemaUtils;
 import com.sqlapp.data.schemas.State;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.UniqueConstraint;
@@ -539,11 +540,18 @@ public final class DdlRiskAnalyzer {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
+			if (current instanceof ForeignKeyConstraint foreignKey) {
+				foreignKey(table, difference, before, foreignKey, target, kind, properties);
+				return;
+			}
+			if (current instanceof CheckConstraint check) {
+				check(table, difference, before, check, target, kind, properties);
+				return;
+			}
 			if (!(current instanceof UniqueConstraint unique)) {
-				final OutOfScopeReason reason = current instanceof CheckConstraint
-						|| current instanceof ForeignKeyConstraint || current instanceof ExcludeConstraint
-								? OutOfScopeReason.RULE_NOT_IMPLEMENTED
-								: OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE;
+				final OutOfScopeReason reason = current instanceof ExcludeConstraint
+						? OutOfScopeReason.RULE_NOT_IMPLEMENTED
+						: OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE;
 				outOfScope(kind, target, null, reason, properties, null, null,
 						reason == OutOfScopeReason.RULE_NOT_IMPLEMENTED
 								? "Existing rows can violate the new constraint; this rule is not implemented yet and "
@@ -565,6 +573,70 @@ public final class DdlRiskAnalyzer {
 			uniqueFindings.put(List.of(nullToEmpty(unique.getName()), columnNames(unique.getColumns())), findingId);
 			plans.add(LiveDataChecks.uniqueness(findingId, DdlRiskRules.ADD_UNIQUENESS.id(), changeId, beforeTable,
 					keyNames(unique.getColumns()), unique.isPrimaryKey(), null));
+		}
+
+		private void foreignKey(final Table table, final DbObjectDifference difference, final Constraint before,
+				final ForeignKeyConstraint foreignKey, final DiagnosticTarget target, final SchemaChangeKind kind,
+				final List<String> properties) {
+			if (difference.getState() == State.Modified && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
+					.noneMatch(n -> n.contains("column") || n.contains("related") || n.contains("match"))) {
+				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null,
+						"Only the actions or the deferrability changed; existing rows are not validated again.");
+				return;
+			}
+			final String changeId = inScope(kind, target, previous(before, foreignKey), properties, null,
+					describeColumns(foreignKey.getColumns()) + " -> " + nullToEmpty(foreignKey.getRelatedTableName())
+							+ describeColumns(foreignKey.getRelatedColumns()),
+					null);
+			if (notEnforced(foreignKey, changeId, DdlRiskRules.ADD_FOREIGN_KEY)) {
+				return;
+			}
+			final String findingId = risk(DdlRiskRules.ADD_FOREIGN_KEY, changeId, target,
+					"Existing rows whose key has no referenced row make the change fail.",
+					"Delete or fix the rows without a referenced row, or add the missing referenced rows, before "
+							+ "applying the change.",
+					null);
+			final Table referenced = beforeTable.getSchema() == null ? null
+					: SchemaUtils.getTableOnlyFromParent(foreignKey.getRelatedTableSchemaName(),
+							foreignKey.getRelatedTableName(), beforeTable);
+			final boolean referencedNew = beforeTable.getSchema() != null && referenced == null;
+			plans.add(LiveDataChecks.foreignKey(findingId, DdlRiskRules.ADD_FOREIGN_KEY.id(), changeId, beforeTable,
+					keyNames(foreignKey.getColumns()), foreignKey.getRelatedTableSchemaName(),
+					foreignKey.getRelatedTableName(), keyNames(foreignKey.getRelatedColumns()), referencedNew,
+					foreignKey.getMatchOption() == null ? null
+							: foreignKey.getMatchOption().name().toUpperCase(Locale.ROOT)));
+		}
+
+		private void check(final Table table, final DbObjectDifference difference, final Constraint before,
+				final CheckConstraint check, final DiagnosticTarget target, final SchemaChangeKind kind,
+				final List<String> properties) {
+			if (difference.getState() == State.Modified && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
+					.noneMatch(n -> n.contains("expression") || n.contains("column"))) {
+				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				return;
+			}
+			final String changeId = inScope(kind, target, previous(before, check), properties, null,
+					check.getExpression(), null);
+			if (notEnforced(check, changeId, DdlRiskRules.ADD_CHECK)) {
+				return;
+			}
+			final String findingId = risk(DdlRiskRules.ADD_CHECK, changeId, target,
+					"Existing rows for which the expression is false make the change fail.",
+					"Fix the rows that violate the expression before applying the change.", null);
+			plans.add(LiveDataChecks.check(findingId, DdlRiskRules.ADD_CHECK.id(), changeId, beforeTable,
+					check.getExpression()));
+		}
+
+		/** Records NO_RISK_DETECTED for a disabled or not-enforced constraint. */
+		private boolean notEnforced(final Constraint constraint, final String changeId, final DiagnosticRule rule) {
+			if (constraint.isEnable() && !Boolean.FALSE.equals(constraint.getEnforced())) {
+				return false;
+			}
+			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, RuleOutcome.NO_RISK_DETECTED,
+					EvidenceMethod.STATIC_SCHEMA, List.of(),
+					"The constraint is " + (constraint.isEnable() ? "not enforced" : "disabled")
+							+ "; the database does not validate existing rows."));
+			return true;
 		}
 
 		private void index(final Table table, final DbObjectDifference difference,
@@ -727,16 +799,16 @@ public final class DdlRiskAnalyzer {
 		return object.getClass().getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
 	}
 
-	private static List<String> columnNames(final List<ReferenceColumn> columns) {
+	private static List<String> columnNames(final List<? extends NameProperty<?>> columns) {
 		return columns.stream().map(column -> nullToEmpty(column.getName())).toList();
 	}
 
 	/** Key column names; {@code null} for an element without a name. */
-	private static List<String> keyNames(final List<ReferenceColumn> columns) {
-		return columns.stream().map(ReferenceColumn::getName).toList();
+	private static List<String> keyNames(final List<? extends NameProperty<?>> columns) {
+		return columns.stream().map(column -> column.getName()).toList();
 	}
 
-	private static String describeColumns(final List<ReferenceColumn> columns) {
+	private static String describeColumns(final List<? extends NameProperty<?>> columns) {
 		return "(" + String.join(", ", columnNames(columns)) + ")";
 	}
 
