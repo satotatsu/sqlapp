@@ -14,21 +14,16 @@ class HsqlReservedConstraintNameTest {
 	void transferredMySqlPrimaryKeyNameIsQuotedAndExecutable() throws Exception {
 		Table table = new Table("TRANSFERRED").setSchemaName("PUBLIC");
 		Column id = new Column("ID").setDataType(DataType.INT).setNullable(false);
-		table.getColumns().add(id);
-		table.setPrimaryKey("PRIMARY", id);
+		table.getColumns().add(id); table.setPrimaryKey("PRIMARY", id);
 		var dialect = DialectHolder.defaultDialect;
-		String sql = dialect.createSqlFactoryRegistry().createSqlRequired(table, SqlType.CREATE).getFirst()
-				.getSqlText();
+		String sql = dialect.createSqlFactoryRegistry().createSqlRequired(table, SqlType.CREATE).getFirst().getSqlText();
 		assertTrue(sql.contains("CONSTRAINT \"PRIMARY\" PRIMARY KEY"), sql);
-		try (var connection = java.sql.DriverManager.getConnection("jdbc:hsqldb:mem:" + java.util.UUID.randomUUID(),
-				"SA", ""); var statement = connection.createStatement()) {
+		try (var connection = java.sql.DriverManager.getConnection("jdbc:hsqldb:mem:" + java.util.UUID.randomUUID(), "SA", "");
+				var statement = connection.createStatement()) {
 			try {
-				statement.execute(sql);
-				statement.execute("INSERT INTO TRANSFERRED VALUES(1)");
+				statement.execute(sql); statement.execute("INSERT INTO TRANSFERRED VALUES(1)");
 				assertThrows(java.sql.SQLException.class, () -> statement.execute("INSERT INTO TRANSFERRED VALUES(1)"));
-			} finally {
-				statement.execute("SHUTDOWN");
-			}
+			} finally { statement.execute("SHUTDOWN"); }
 		}
 	}
 }

@@ -857,6 +857,28 @@ class HiRDBObjectsIntegrationTest {
 				assertArrayEquals(bytes, (byte[]) handler.getObject(rows, 1, loaded));
 			}
 			f.connection.commit();
+			var function = new Function("SQLAPP_HIRDB_BLOB_FN").setSchemaName(f.schema);
+			function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
+			function.setDefinition("CREATE FUNCTION " + f.name("BLOB_FN") + "(X BLOB(1024)) RETURNS INT LANGUAGE SQL BEGIN RETURN 1; END");
+			f.create(f.sql(function,SqlType.CREATE),f.sql(function,SqlType.DROP));
+			var functions = f.dialect.getCatalogReader().getSchemaReader().getFunctionReader(); functions.setSchemaName(f.schema); functions.setObjectName(function.getName());
+			var actualFunction = functions.getAll(f.connection).getFirst();
+			f.connection.rollback(); f.execute(f.sql(actualFunction,SqlType.DROP)); f.execute(f.sql(actualFunction,SqlType.CREATE));
+			assertEquals(1,f.scalar("SELECT " + f.name("BLOB_FN") + "(B) FROM " + f.name("LOB_COL"))); f.connection.rollback();
+		}
+	}
+
+	@Test
+	void ddlCreateAndDropRemainAfterRollback() throws Exception {
+		try (var f = new Fixture()) {
+			assertFalse(f.dialect.isDdlRollbackable()); f.connection.setAutoCommit(false);
+			var table=f.table("DDL_TX"); f.execute(f.sql(table,SqlType.CREATE)); f.connection.rollback();
+			String count="SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='"+f.schema+"' AND TABLE_NAME='SQLAPP_HIRDB_DDL_TX'";
+			int created=f.scalar(count); f.connection.rollback();
+			if(created==1) f.cleanup.push(f.sql(table,SqlType.DROP));
+			assertEquals(1,created);
+			f.execute(f.sql(table,SqlType.DROP)); f.connection.rollback();
+			assertEquals(0,f.scalar(count)); f.connection.rollback(); f.cleanup.pop();
 		}
 	}
 

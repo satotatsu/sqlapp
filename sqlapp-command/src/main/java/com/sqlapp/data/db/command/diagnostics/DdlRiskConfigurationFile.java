@@ -40,6 +40,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * policy:
  *   failOnSeverity: ERROR          # INFO, WARNING, ERROR or NONE
  *   failOnIndeterminate: false
+ *   failOnLiveDataFailure: true    # with liveData: fail when existing rows break the change
  *   ruleSeverities:
  *     DDL003: ERROR
  *   suppressions:
@@ -47,6 +48,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *       ruleId: DDL002
  *       target: { catalog: app, schema: public, type: COLUMN, parent: customer, name: legacy_code }
  *       reason: Approved removal after the retention period
+ * liveData:                        # opt-in; needs the command's dataSource
+ *   enabled: true
+ *   queryTimeoutSeconds: 60
  * </pre>
  *
  * Relative paths are resolved against the directory of the configuration file.
@@ -58,9 +62,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 public final class DdlRiskConfigurationFile {
 	private static final Set<String> ROOT_KEYS = Set.of("beforeSchemaFile", "afterSchemaFile", "reportFile",
 			"markdownReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection", "columnRenamesFile",
-			"policy", "sqlFiles", "inputNotes");
+			"policy", "sqlFiles", "inputNotes", "liveData");
 	private static final Set<String> POLICY_KEYS = Set.of("failOnSeverity", "failOnIndeterminate", "ruleSeverities",
-			"suppressions");
+			"suppressions", "failOnLiveDataFailure");
+	private static final Set<String> LIVE_DATA_KEYS = Set.of("enabled", "queryTimeoutSeconds");
 	private static final Set<String> SUPPRESSION_KEYS = Set.of("id", "ruleId", "target", "reason");
 	private static final Set<String> TARGET_KEYS = Set.of("catalog", "schema", "type", "parent", "name");
 
@@ -73,7 +78,7 @@ public final class DdlRiskConfigurationFile {
 	public record Configuration(File beforeSchemaFile, File afterSchemaFile, File reportFile, File markdownReportFile,
 			String databaseProduct, String databaseVersion, ColumnRenameDetection columnRenameDetection,
 			File columnRenamesFile, DiagnosticPolicy policy, boolean policySet, List<File> sqlFiles,
-			List<String> inputNotes) {
+			List<String> inputNotes, LiveDataSettings liveData) {
 		public Configuration {
 			sqlFiles = List.copyOf(sqlFiles);
 			inputNotes = List.copyOf(inputNotes);
@@ -84,7 +89,17 @@ public final class DdlRiskConfigurationFile {
 	 * Policy with the keys that were set, so that conflicting settings can be
 	 * detected.
 	 */
-	public record PolicySettings(DiagnosticPolicy policy, boolean failOnSeveritySet, boolean failOnIndeterminateSet) {
+	public record PolicySettings(DiagnosticPolicy policy, boolean failOnSeveritySet, boolean failOnIndeterminateSet,
+			boolean failOnLiveDataFailureSet) {
+	}
+
+	/**
+	 * The {@code liveData} settings.
+	 *
+	 * @param enabled             whether the checks run; required
+	 * @param queryTimeoutSeconds query timeout per check, or {@code null}
+	 */
+	public record LiveDataSettings(boolean enabled, Integer queryTimeoutSeconds) {
 	}
 
 	/** Reads a configuration file. */
@@ -112,7 +127,7 @@ public final class DdlRiskConfigurationFile {
 			}
 		}
 		final File renamesFile = path(root, "columnRenamesFile", base, false, errors);
-		PolicySettings policy = new PolicySettings(DiagnosticPolicy.DEFAULT, false, false);
+		PolicySettings policy = new PolicySettings(DiagnosticPolicy.DEFAULT, false, false, false);
 		final JsonNode policyNode = root.get("policy");
 		if (policyNode != null && !policyNode.isNull()) {
 			policy = policy(policyNode, "policy", errors);
@@ -122,9 +137,36 @@ public final class DdlRiskConfigurationFile {
 			sqlFiles.add(resolve(base, value));
 		}
 		final List<String> notes = texts(root, "inputNotes", errors);
+		final LiveDataSettings liveData = liveData(root.get("liveData"), errors);
 		fail(errors, file);
 		return new Configuration(before, after, report, markdown, product, version, renames, renamesFile,
-				policy.policy(), policyNode != null && !policyNode.isNull(), sqlFiles, notes);
+				policy.policy(), policyNode != null && !policyNode.isNull(), sqlFiles, notes, liveData);
+	}
+
+	private static LiveDataSettings liveData(final JsonNode node, final List<String> errors) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		if (!node.isObject()) {
+			errors.add("liveData: a mapping is required");
+			return null;
+		}
+		unknownKeys(node, LIVE_DATA_KEYS, "liveData", errors);
+		final JsonNode enabled = node.get("enabled");
+		if (enabled == null || !enabled.isBoolean()) {
+			errors.add("liveData.enabled: true or false is required" + (enabled == null ? "" : ": " + enabled));
+			return null;
+		}
+		Integer timeout = null;
+		final JsonNode timeoutNode = node.get("queryTimeoutSeconds");
+		if (timeoutNode != null && !timeoutNode.isNull()) {
+			if (timeoutNode.isIntegralNumber() && timeoutNode.asInt() > 0) {
+				timeout = timeoutNode.asInt();
+			} else {
+				errors.add("liveData.queryTimeoutSeconds: a positive integer is required: " + timeoutNode);
+			}
+		}
+		return new LiveDataSettings(enabled.asBoolean(), timeout);
 	}
 
 	/** Reads a standalone policy file whose root has the keys of {@code policy}. */
@@ -155,7 +197,7 @@ public final class DdlRiskConfigurationFile {
 		}
 	}
 
-	private static JsonNode parse(final File file, final String what) {
+	static JsonNode parse(final File file, final String what) {
 		final String text;
 		try {
 			text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
@@ -171,16 +213,20 @@ public final class DdlRiskConfigurationFile {
 	}
 
 	private static void fail(final List<String> errors, final File file) {
+		fail(errors, file, "DDL risk configuration");
+	}
+
+	static void fail(final List<String> errors, final File file, final String what) {
 		if (!errors.isEmpty()) {
-			throw new DiagnosticConfigurationException("DDL risk configuration has errors: " + file
+			throw new DiagnosticConfigurationException(what + " has errors: " + file
 					+ System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
 	}
 
-	private static PolicySettings policy(final JsonNode node, final String path, final List<String> errors) {
+	static PolicySettings policy(final JsonNode node, final String path, final List<String> errors) {
 		if (node == null || !node.isObject()) {
 			errors.add(label(path) + "a mapping is required");
-			return new PolicySettings(DiagnosticPolicy.DEFAULT, false, false);
+			return new PolicySettings(DiagnosticPolicy.DEFAULT, false, false, false);
 		}
 		unknownKeys(node, POLICY_KEYS, path, errors);
 		SeverityThreshold threshold = DiagnosticPolicy.DEFAULT.failOnSeverity();
@@ -200,6 +246,15 @@ public final class DdlRiskConfigurationFile {
 				failOnIndeterminate = indeterminate.asBoolean();
 			} else {
 				errors.add(child(path, "failOnIndeterminate") + ": true or false is required: " + indeterminate);
+			}
+		}
+		boolean failOnLiveDataFailure = DiagnosticPolicy.DEFAULT.failOnLiveDataFailure();
+		final JsonNode liveFailure = node.get("failOnLiveDataFailure");
+		if (liveFailure != null && !liveFailure.isNull()) {
+			if (liveFailure.isBoolean()) {
+				failOnLiveDataFailure = liveFailure.asBoolean();
+			} else {
+				errors.add(child(path, "failOnLiveDataFailure") + ": true or false is required: " + liveFailure);
 			}
 		}
 		final Map<String, DiagnosticSeverity> severities = new LinkedHashMap<>();
@@ -236,8 +291,10 @@ public final class DdlRiskConfigurationFile {
 				}
 			}
 		}
-		return new PolicySettings(new DiagnosticPolicy(threshold, failOnIndeterminate, severities, suppressions),
-				thresholdText != null, indeterminate != null && !indeterminate.isNull());
+		return new PolicySettings(
+				new DiagnosticPolicy(threshold, failOnIndeterminate, severities, suppressions, failOnLiveDataFailure),
+				thresholdText != null, indeterminate != null && !indeterminate.isNull(),
+				liveFailure != null && !liveFailure.isNull());
 	}
 
 	private static DiagnosticSuppression suppression(final JsonNode node, final String path,
@@ -290,7 +347,7 @@ public final class DdlRiskConfigurationFile {
 		return value == null || value.isNull() ? null : value.asString();
 	}
 
-	private static String scalar(final JsonNode node, final String key, final String path, final List<String> errors) {
+	static String scalar(final JsonNode node, final String key, final String path, final List<String> errors) {
 		final JsonNode value = node.get(key);
 		if (value == null || value.isNull()) {
 			return null;
@@ -302,7 +359,7 @@ public final class DdlRiskConfigurationFile {
 		return value.asString().strip();
 	}
 
-	private static List<String> texts(final JsonNode node, final String key, final List<String> errors) {
+	static List<String> texts(final JsonNode node, final String key, final List<String> errors) {
 		final JsonNode value = node.get(key);
 		final List<String> result = new ArrayList<>();
 		if (value == null || value.isNull()) {
@@ -323,7 +380,7 @@ public final class DdlRiskConfigurationFile {
 		return result;
 	}
 
-	private static File path(final JsonNode node, final String key, final File base, final boolean required,
+	static File path(final JsonNode node, final String key, final File base, final boolean required,
 			final List<String> errors) {
 		final String value = scalar(node, key, "", errors);
 		if (value == null) {
@@ -340,7 +397,7 @@ public final class DdlRiskConfigurationFile {
 		return file.isAbsolute() || base == null ? file.getAbsoluteFile() : new File(base, value).getAbsoluteFile();
 	}
 
-	private static void unknownKeys(final JsonNode node, final Set<String> keys, final String path,
+	static void unknownKeys(final JsonNode node, final Set<String> keys, final String path,
 			final List<String> errors) {
 		for (final Iterator<String> names = node.propertyNames().iterator(); names.hasNext();) {
 			final String name = names.next();

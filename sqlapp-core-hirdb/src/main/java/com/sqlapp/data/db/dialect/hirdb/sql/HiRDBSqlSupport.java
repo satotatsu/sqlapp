@@ -27,6 +27,14 @@ final class HiRDBSqlSupport {
 	}
 
 	static void validateColumn(Column column) {
+		validateColumn(column, true);
+	}
+
+	static void validateType(Column column) {
+		validateColumn(column, false);
+	}
+
+	private static void validateColumn(Column column, boolean storage) {
 		if (column.getDataType() == null)
 			throw new IllegalArgumentException("HiRDB column requires a data type: " + column.getName());
 		if (column.isIdentity() || column.getFormula() != null)
@@ -43,7 +51,7 @@ final class HiRDBSqlSupport {
 				throw new UnsupportedOperationException(
 						"HiRDB arrays cannot use LOB/binary/abstract types or scalar column constraints/defaults");
 		}
-		HiRDBColumnSupport.validate(column);
+		if (storage) HiRDBColumnSupport.validate(column);
 		if (column.getCollation() != null || column.getCharacterSet() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB character set/collation generation is not implemented: " + column.getName());

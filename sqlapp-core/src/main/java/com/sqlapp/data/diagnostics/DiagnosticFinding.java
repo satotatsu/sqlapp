@@ -53,4 +53,13 @@ public record DiagnosticFinding(String id, String ruleId, String changeId, Diagn
 		return new DiagnosticFinding(id, ruleId, changeId, target, defaultSeverity, severity, evidence, reason, action,
 				reference, requiresLiveData, liveDataChecks, liveDataVerification, matched, provenance);
 	}
+
+	/**
+	 * @return this finding with the combined status of its live-data checks; the
+	 *         static outcome, evidence and severity are unchanged
+	 */
+	public DiagnosticFinding withLiveDataVerification(final VerificationStatus status) {
+		return new DiagnosticFinding(id, ruleId, changeId, target, defaultSeverity, effectiveSeverity, evidence, reason,
+				action, reference, requiresLiveData, liveDataChecks, status, suppression, provenance);
+	}
 }

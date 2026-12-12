@@ -632,6 +632,11 @@ public class Postgres extends Dialect {
 		return "PostgreSQL";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

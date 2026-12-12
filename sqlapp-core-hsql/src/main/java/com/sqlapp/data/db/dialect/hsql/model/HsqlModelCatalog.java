@@ -34,7 +34,7 @@ final class HsqlModelCatalog {
 				+ condition(names, "TABLE_SCHEM", "TABLE_NAME"), names, rows -> {
 			outputs.put(new Name(rows.getString(1), rows.getString(2)), new Output("TABLE".equals(rows.getString(3)) ? "BASE TABLE" : rows.getString(3), rows.getString(4)));
 			Output output = outputs.get(new Name(rows.getString(1), rows.getString(2)));
-			if (!"VIEW".equals(output.type)) output.unsafe = !java.util.Set.of("MEMORY", "CACHED").contains(rows.getString(5)) || rows.getBoolean(6);
+			if (!"VIEW".equals(output.type)) output.unsafe = !("MEMORY".equals(rows.getString(5)) || "CACHED".equals(rows.getString(5))) || rows.getBoolean(6);
 		});
 		query(connection, "SELECT " + COLUMN_FIELDS + " FROM INFORMATION_SCHEMA.COLUMNS WHERE "
 				+ condition(names, "TABLE_SCHEMA", "TABLE_NAME") + " ORDER BY TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION",

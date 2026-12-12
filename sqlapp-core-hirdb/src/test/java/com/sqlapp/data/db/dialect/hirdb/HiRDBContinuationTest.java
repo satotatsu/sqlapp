@@ -342,6 +342,11 @@ class HiRDBContinuationTest {
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
 	}
 
+	@Test void blobFunctionSignatureDoesNotRequireColumnStorage() {
+		var function=new Function("F"); function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
+		assertTrue(dialect.createSqlFactoryRegistry().createSql(function,SqlType.DROP).getFirst().getSqlText().contains("BLOB(1024)"));
+	}
+
 	private Map<String, Object> parameter(int number, String mode) {
 		byte[] source = "CREATE PROCEDURE APP.P(IN A INT,OUT B INT,INOUT C INT) BEGIN SET B=A; SET C=C+1; END"
 				.getBytes(StandardCharsets.UTF_8);
