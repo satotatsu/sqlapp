@@ -273,10 +273,20 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		readOutputs(connection, models, sql);
 	}
 
-	/** Native catalog projection; overrides must retain column order and safety checks. */
+	/**
+	 * Native catalog projection; overrides must retain column order and safety
+	 * checks. The last column is current_schema(), against which models without a
+	 * schema are resolved.
+	 */
 	protected String outputCatalogSql(Connection connection, List<MigrationModel> models) throws SQLException {
 		int major = connection.getMetaData().getDatabaseMajorVersion();
-		String names = models.stream().map(m -> "pg_catalog.to_regclass('" + relation(m).replace("'", "''") + "')")
+		// A model without a schema is created in current_schema(), and its lock key
+		// is derived from that schema; look it up only there, never elsewhere on
+		// the search_path.
+		String names = models.stream().map(m -> m.schemaName() == null
+				? "pg_catalog.to_regclass(pg_catalog.quote_ident(pg_catalog.current_schema()) || '.' || '"
+						+ identifier(m.name()).replace("'", "''") + "')"
+				: "pg_catalog.to_regclass('" + relation(m).replace("'", "''") + "')")
 				.collect(Collectors.joining(","));
 		String sql = """
 				SELECT c.relname, c.relkind::text, %s, n.nspname,
@@ -308,7 +318,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				      WHERE k.conrelid=c.oid AND k.contype='p' %s ORDER BY a.attname),
 				pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'),
 				pg_catalog.has_table_privilege(c.oid, 'TRUNCATE'), pg_catalog.has_table_privilege(c.oid, 'DELETE'),
-				pg_catalog.has_table_privilege(c.oid, 'INSERT')
+				pg_catalog.has_table_privilege(c.oid, 'INSERT'), pg_catalog.current_schema()
 				FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid IN (%s)
 				""".formatted(outputCommentSql(), major >= 12 ? " OR a.attgenerated <> ''" : "",
 						visibleOutputAttributePredicate(), visibleOutputAttributePredicate(), names);
@@ -328,7 +338,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 						List.of((String[]) rows.getArray(7).getArray()), rows.getBoolean(8), rows.getBoolean(9),
 						rows.getBoolean(10), rows.getBoolean(11));
 				for (var model : models) {
-					if (model.name().equals(name) && (model.schemaName() == null || model.schemaName().equals(schema)))
+					if (model.name().equals(name) && (model.schemaName() == null ? schema.equals(rows.getString(12))
+							: model.schemaName().equals(schema)))
 						outputs.put(relation(model), output);
 				}
 			}

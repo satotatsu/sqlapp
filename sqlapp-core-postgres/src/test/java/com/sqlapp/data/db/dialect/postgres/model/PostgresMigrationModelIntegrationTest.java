@@ -346,4 +346,27 @@ class PostgresMigrationModelIntegrationTest {
 		executor.validateModels(connection, List.of(model));
 		assertThrows(IllegalStateException.class, () -> executor.materialize(connection, model, "SELECT 1 AS id, 'a' AS value"));
 	}
+
+	@Test void modelWithoutSchemaIsResolvedOnlyInCurrentSchema() throws Exception {
+		String other = schema + "_b";
+		var unqualified = new MigrationModel("Order", null, "SELECT 1", MigrationModel.Materialization.TABLE,
+			Map.of(), List.of(), List.of());
+		try {
+			sql("CREATE SCHEMA " + schema);
+			sql("CREATE SCHEMA " + other);
+			sql("SET LOCAL search_path TO " + other);
+			begin(unqualified).materialize(connection, unqualified, "SELECT 1 AS id");
+			connection.commit();
+			// The managed table later on the search_path is not current_schema(), so it
+			// is neither taken over nor locked under another key: a new table is built.
+			sql("SET LOCAL search_path TO " + schema + ", " + other);
+			begin(unqualified).materialize(connection, unqualified, "SELECT 2 AS id");
+			assertEquals(2, scalar("SELECT id FROM " + schema + ".\"Order\""));
+			assertEquals(1, scalar("SELECT id FROM " + other + ".\"Order\""));
+		} finally {
+			connection.rollback();
+			sql("DROP SCHEMA IF EXISTS " + other + " CASCADE");
+			connection.commit();
+		}
+	}
 }

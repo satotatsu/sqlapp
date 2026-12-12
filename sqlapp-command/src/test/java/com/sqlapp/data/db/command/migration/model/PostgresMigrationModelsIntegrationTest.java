@@ -346,4 +346,22 @@ class PostgresMigrationModelsIntegrationTest {
 		command.setExpectedConfigurationFingerprint(fingerprint);
 		return command;
 	}
+
+	@Test
+	void runnerRejectsAConnectionWithAnOpenCallerTransaction() throws Exception {
+		var plan = MigrationModelPlan.of(List.of(new MigrationModel("caller_view", schema, "SELECT 1 AS id",
+				MigrationModel.Materialization.VIEW, Map.of(), List.of(), List.of())), List.of());
+		try (var connection = database.getConnection()) {
+			connection.setAutoCommit(false);
+			try (var statement = connection.createStatement()) {
+				statement.execute("INSERT INTO " + schema + ".raw VALUES (2,20)");
+			}
+			var failure = assertThrows(IllegalArgumentException.class, () -> MigrationModelRunner.run(connection, plan));
+			assertTrue(failure.getMessage().contains("does not join"), failure.getMessage());
+			assertFalse(connection.getAutoCommit());
+			connection.rollback();
+		}
+		assertEquals(1L, scalar("SELECT count(*) FROM " + schema + ".raw"));
+		assertNull(scalar("SELECT to_regclass('" + schema + ".caller_view')"));
+	}
 }
