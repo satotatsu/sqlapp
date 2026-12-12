@@ -103,7 +103,7 @@
   "docs/gradle-plugin/README.md": "39dcd471f0ff09c6ac07233aae677c78d66d24ff7725efb3af22dcda7c5ac2c3",
   "docs/gradle-plugin/schema-sql-and-html.md": "3d4ebb15fc530eb2ec67c17feaacea6a803505ce58caeb31efed5cf082535465",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
-  "docs/gradle-plugin/task-reference.md": "b0bf714ff5140f10e5e756822a0cd27771fcb6ce82d0ee2e3bb25041ec5c8a5a",
+  "docs/gradle-plugin/task-reference.md": "afdbabef4962798c466cc9ffde98be4378fd7ebad7d424d7715623ed83d782a7",
   "docs/gradle-plugin/troubleshooting.md": "5cf4936f691bd755da3412e7de0b8d3a75e94697d080d2f578cb15d1f0d97f1a",
   "docs/gradle-plugin/versioned-migrations.md": "4a85149695101d52ad99b3c825e6bda4e063c8b7396d6fccfe9cd32bd3087cd9",
   "docs/logging-and-diagnostics.md": "1ca7a0a6d0996aa6c6311fd96eb5817412b34c480c22582273a0e8c01562e81a",
