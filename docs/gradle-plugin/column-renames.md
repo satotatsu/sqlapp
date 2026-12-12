@@ -90,8 +90,26 @@ and `DDL004`.
 With `withVersionDown`, `generateDiffSql` applies the declarations in the other
 direction to the version-down SQL, so that it renames the columns back.
 
-Schema synchronization (`SynchronizeSchemaTask` and `SynchronizeSchemaCommand`)
-does not read declaration files yet.
+## Schema synchronization
+
+`synchronizeSchema` compares the database with the Schema XML files, so the
+database is the schema before the change. It takes the same two settings:
+
+```groovy
+synchronizeSchema {
+    columnRenameDetection = "EXPLICIT"
+    columnRenamesFile = file("schema/renames.yaml")
+}
+```
+
+- Write `table` with the names that the database reports, for example the
+  catalog and schema that `exportSchemaXml` records for the same database.
+- Every declaration is checked against all the objects of the run before any SQL
+  runs. An error stops the task without changing the database; warnings are
+  logged.
+- Once the rename has run, the declaration is reported as `RENAME_ALREADY_APPLIED`
+  on the next run. The SQL is not changed by it, so the same file can stay in place
+  until it is removed.
 
 ## Java API
 

@@ -125,7 +125,7 @@ ADD だからである。
 | `generateDiffSql` / `GenerateDiffSqlCommand` | `columnRenameDetection`、`columnRenamesFile` |
 | `diffSchemaXml` / `DiffCommand` | 同上 |
 | `diagnoseDdlRisk` / `DiagnoseDdlRiskCommand` | 同上（設定ファイルのキーも追加） |
-| 同期系（`SynchronizeSchemaCommand` など） | 後続で検討 |
+| `synchronizeSchema` / `SynchronizeSchemaCommand` | 同上（§11 を参照） |
 
 Java API では `DefaultSchemaEqualsHandler` に宣言を持たせ、
 `setColumnRenameDetection(EXPLICIT)` と一緒に設定する案とする。差分は今と同じ
@@ -182,4 +182,12 @@ equals handler で決まり、生成 SQL と診断が同じ結果になる。
   Schema XML を元の向きで読み直していたため、バージョンダウンの SQL が順方向と同じに
   なっていた（既存の不具合）。読み込みを入れ替えの向きに合わせて直し、宣言は逆向きに
   適用する。
+- `synchronizeSchema`（`SynchronizeSchemaCommand`）にも `columnRenameDetection` と
+  `columnRenamesFile` を追加した（2026-12-12）。変更前はデータベースから読んだ
+  スキーマ、変更後は Schema XML である。宣言は、その実行のすべてのオブジェクトの
+  差分を作った後、SQL を流す前に `check` でまとめて検査する。矛盾があれば
+  データベースを変えずに失敗し、警告はログに出す。複数のオブジェクトをまとめて
+  検査するため、`ColumnRenameDeclarations.checkAll`（`Iterable` を受け取る）を加えた。
+  `AbstractSynchronizeCommand` は、1回の実行で使う equals handler を
+  `diffEqualsHandler()` で1度だけ決め、各オブジェクトの差分に渡す。
 - 利用者向けの説明は [列の rename の宣言](../gradle-plugin/column-renames.md)。

@@ -143,6 +143,6 @@
   "docs/releases/README.md": "6fbe2b7c3fc6f74b0eab9f6453eb8389dc98b573b38c1df5d757e6b9dfb8b30c",
   "docs/releases/1.0.0.md": "719623081f5af5989471380f24ac242de376f9af0af7543dde959ef52b43ccf4",
   "docs/gradle-plugin/ddl-risk-diagnostics.md": "9ff96651e7e14ba549e09dc1c972f57c0c51ce9a53b65577a8e3c36e7c781498",
-  "docs/development/column-rename-declaration-design.md": "a01001699ae628b108d43bffbee37d3b915c381fd7825e0b3e4d7bf1b1024048",
-  "docs/gradle-plugin/column-renames.md": "74417a2d4a49d61503c39264f9ae3d8ff21b3d481da829877c0c5a308432e78c"
+  "docs/development/column-rename-declaration-design.md": "c2086b1f7f2593c1e1b34cdb3064860d4e0c60346f538f8abd43fb78e020b05e",
+  "docs/gradle-plugin/column-renames.md": "a7ac4c4ac40a3b22b40f585fe19212e9ae43cf5a2a911dc94b6593d026f64234"
 }

@@ -65,6 +65,7 @@ public abstract class AbstractSynchronizeCommand extends AbstractFile2DataSource
 	@Override
 	protected List<DbObjectDifference> getTarget(final List<DbCommonObject<?>> totalObjects,
 			final Connection connection, final Dialect dialect) {
+		final EqualsHandler equalsHandler = diffEqualsHandler();
 		final List<DbObjectDifference> diffList = CommonUtils.list();
 		for (final DbCommonObject<?> object : totalObjects) {
 			final MetadataReader<?, ?> reader = MetadataReaderUtils.getMetadataReader(dialect,
@@ -76,11 +77,12 @@ public abstract class AbstractSynchronizeCommand extends AbstractFile2DataSource
 			SimpleBeanUtils.setValueCI(reader, SchemaProperties.CATALOG_NAME.getLabel(), catalogName);
 			if (object instanceof DbObject) {
 				@SuppressWarnings("rawtypes")
-				final DbObjectDifference diff = getDiff((DbObject) object, reader, connection);
+				final DbObjectDifference diff = getDiff((DbObject) object, reader, connection, equalsHandler);
 				diffList.add(diff);
 			} else {
 				@SuppressWarnings("rawtypes")
-				final List<DbObjectDifference> ret = getDiff((DbObjectCollection) object, reader, connection);
+				final List<DbObjectDifference> ret = getDiff((DbObjectCollection) object, reader, connection,
+						equalsHandler);
 				diffList.addAll(ret);
 			}
 		}
@@ -88,18 +90,29 @@ public abstract class AbstractSynchronizeCommand extends AbstractFile2DataSource
 
 	}
 
+	/**
+	 * The equals handler for one run. Called once per run, before any object is
+	 * compared.
+	 *
+	 * @return the handler to compare the objects with
+	 */
+	protected EqualsHandler diffEqualsHandler() {
+		return getEqualsHandler();
+	}
+
 	protected List<DbObjectDifference> getDiff(final DbObjectCollection<?> objects, final MetadataReader<?, ?> reader,
-			final Connection connection) {
+			final Connection connection, final EqualsHandler equalsHandler) {
 		final List<DbObjectDifference> diffList = CommonUtils.list();
 		for (final DbObject<?> obj : objects) {
-			final DbObjectDifference diff = getDiff(obj, reader, connection);
+			final DbObjectDifference diff = getDiff(obj, reader, connection, equalsHandler);
 			diffList.add(diff);
 		}
 		return diffList;
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	protected DbObjectDifference getDiff(final DbObject obj, final MetadataReader reader, final Connection connection) {
+	protected DbObjectDifference getDiff(final DbObject obj, final MetadataReader reader, final Connection connection,
+			final EqualsHandler equalsHandler) {
 		if (obj instanceof SchemaNameProperty) {
 			SimpleBeanUtils.setValue(reader, SchemaProperties.SCHEMA_NAME.getLabel(),
 					((SchemaNameProperty) obj).getSchemaName());
@@ -107,10 +120,10 @@ public abstract class AbstractSynchronizeCommand extends AbstractFile2DataSource
 		final List<DbObject> originals = reader.getAllFull(connection);
 		final DbObjectDifference diff;
 		if (originals.isEmpty()) {
-			diff = new DbObjectDifference((DbObject<?>) null, (DbObject<?>) obj, this.getEqualsHandler());
+			diff = new DbObjectDifference((DbObject<?>) null, (DbObject<?>) obj, equalsHandler);
 		} else {
 			final DbObject original = CommonUtils.first(originals);
-			diff = original.diff(obj, getEqualsHandler());
+			diff = original.diff(obj, equalsHandler);
 		}
 		return diff;
 	}
