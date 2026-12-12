@@ -859,26 +859,164 @@ class HiRDBObjectsIntegrationTest {
 			f.connection.commit();
 			var function = new Function("SQLAPP_HIRDB_BLOB_FN").setSchemaName(f.schema);
 			function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
-			function.setDefinition("CREATE FUNCTION " + f.name("BLOB_FN") + "(X BLOB(1024)) RETURNS INT LANGUAGE SQL BEGIN RETURN 1; END");
-			f.create(f.sql(function,SqlType.CREATE),f.sql(function,SqlType.DROP));
-			var functions = f.dialect.getCatalogReader().getSchemaReader().getFunctionReader(); functions.setSchemaName(f.schema); functions.setObjectName(function.getName());
+			function.setDefinition("CREATE FUNCTION " + f.name("BLOB_FN")
+					+ "(X BLOB(1024)) RETURNS INT LANGUAGE SQL BEGIN RETURN 1; END");
+			f.create(f.sql(function, SqlType.CREATE), f.sql(function, SqlType.DROP));
+			var functions = f.dialect.getCatalogReader().getSchemaReader().getFunctionReader();
+			functions.setSchemaName(f.schema);
+			functions.setObjectName(function.getName());
 			var actualFunction = functions.getAll(f.connection).getFirst();
-			f.connection.rollback(); f.execute(f.sql(actualFunction,SqlType.DROP)); f.execute(f.sql(actualFunction,SqlType.CREATE));
-			assertEquals(1,f.scalar("SELECT " + f.name("BLOB_FN") + "(B) FROM " + f.name("LOB_COL"))); f.connection.rollback();
+			f.connection.rollback();
+			f.execute(f.sql(actualFunction, SqlType.DROP));
+			f.execute(f.sql(actualFunction, SqlType.CREATE));
+			assertEquals(1, f.scalar("SELECT " + f.name("BLOB_FN") + "(B) FROM " + f.name("LOB_COL")));
+			f.connection.rollback();
 		}
 	}
 
 	@Test
 	void ddlCreateAndDropRemainAfterRollback() throws Exception {
 		try (var f = new Fixture()) {
-			assertFalse(f.dialect.isDdlRollbackable()); f.connection.setAutoCommit(false);
-			var table=f.table("DDL_TX"); f.execute(f.sql(table,SqlType.CREATE)); f.connection.rollback();
-			String count="SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='"+f.schema+"' AND TABLE_NAME='SQLAPP_HIRDB_DDL_TX'";
-			int created=f.scalar(count); f.connection.rollback();
-			if(created==1) f.cleanup.push(f.sql(table,SqlType.DROP));
-			assertEquals(1,created);
-			f.execute(f.sql(table,SqlType.DROP)); f.connection.rollback();
-			assertEquals(0,f.scalar(count)); f.connection.rollback(); f.cleanup.pop();
+			assertFalse(f.dialect.isDdlRollbackable());
+			f.connection.setAutoCommit(false);
+			var table = f.table("DDL_TX");
+			f.execute(f.sql(table, SqlType.CREATE));
+			f.connection.rollback();
+			String count = "SELECT COUNT(*) FROM MASTER.SQL_TABLES WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME='SQLAPP_HIRDB_DDL_TX'";
+			int created = f.scalar(count);
+			f.connection.rollback();
+			if (created == 1)
+				f.cleanup.push(f.sql(table, SqlType.DROP));
+			assertEquals(1, created);
+			f.execute(f.sql(table, SqlType.DROP));
+			f.connection.rollback();
+			assertEquals(0, f.scalar(count));
+			f.connection.rollback();
+			f.cleanup.pop();
+		}
+	}
+
+	@Test
+	void rangePartitionsRecreateAndPreserveBoundaryRows() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("RANGE_T");
+			var layout = new Partitioning(PartitioningType.Range);
+			layout.getPartitioningColumns().add("ID");
+			layout.getPartitions().add(new Partition("FIRST").setTableSpaceName("RDDATA10").setHighValue("100")
+					.setHighValueInclusive(true));
+			layout.getPartitions().add(new Partition("LAST").setTableSpaceName("SIUSER11").setHighValue("MAXVALUE")
+					.setHighValueInclusive(true));
+			table.setPartitioning(layout);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(2, actual.getPartitioning().getPartitions().size());
+			assertEquals("100", actual.getPartitioning().getPartitions().getFirst().getHighValue());
+			assertTrue(actual.getPartitioning().getPartitions().getFirst().isHighValueInclusive());
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			for (int id : new int[] { 99, 100, 101 })
+				f.execute("INSERT INTO " + f.name("RANGE_T") + " VALUES(" + id + ")");
+			f.connection.commit();
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("RANGE_T") + " WHERE ID<=100"));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("RANGE_T") + " WHERE ID>100"));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void userDefinedTypesAndColumnsRecreateWithConstructorVisibility() throws Exception {
+		try (var f = new Fixture()) {
+			var type = new Type("SQLAPP_HIRDB_UDT");
+			type.setSchemaName(f.schema);
+			type.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var x = new TypeColumn("X").setDataType(DataType.INT);
+			x.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+			type.getColumns().add(x);
+			var y = new TypeColumn("Y").setDataType(DataType.VARCHAR).setLength(20);
+			y.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PRIVATE");
+			type.getColumns().add(y);
+			f.create(f.sql(type, SqlType.CREATE), f.sql(type, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTypeReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(type.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(2, actual.getColumns().size());
+			assertEquals("PUBLIC", actual.getSpecifics().get("hirdb.CONSTRUCTOR_VISIBILITY"));
+			assertEquals("PRIVATE", actual.getColumns().get("Y").getSpecifics().get("hirdb.ENCAPSULATION_LEVEL"));
+			f.connection.rollback();
+			f.execute(f.sql(type, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			var table = f.table("UDT_T");
+			var column = new Column("V").setDataType(DataType.OTHER).setDataTypeName(type.getName());
+			column.getSpecifics().put("hirdb.UDT_OWNER", f.schema);
+			column.getSpecifics().put("hirdb.UDT_NAME", type.getName());
+			table.getColumns().add(column);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var tables = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			tables.setSchemaName(f.schema);
+			tables.setObjectName(table.getName());
+			var actualTable = tables.getAllFull(f.connection).getFirst();
+			assertEquals(type.getName(), actualTable.getColumns().get("V").getSpecifics().get("hirdb.UDT_NAME"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actualTable, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("UDT_T") + " VALUES(1," + f.name("UDT") + "())");
+			f.connection.commit();
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("UDT_T") + " WHERE V IS NOT NULL"));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void tablePrivilegesGrantReadAndRevokeOnlyDedicatedTable() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("PRIV_T");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getObjectPrivilegeReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			for (String operation : List.of("SELECT", "INSERT", "UPDATE", "DELETE")) {
+				var privilege = f.dialect.createTablePrivilege(f.schema, table.getName(), "PUBLIC", operation);
+				f.execute(f.sql(privilege, SqlType.GRANT));
+				var values = reader.getAll(f.connection);
+				assertTrue(values.stream()
+						.anyMatch(p -> p.getGranteeName().equals("PUBLIC") && p.getPrivilege().equals(operation)));
+				f.connection.rollback();
+				f.execute(f.sql(privilege, SqlType.REVOKE));
+				assertFalse(reader.getAll(f.connection).stream()
+						.anyMatch(p -> p.getGranteeName().equals("PUBLIC") && p.getPrivilege().equals(operation)));
+				f.connection.rollback();
+			}
+		}
+	}
+
+	@Test
+	void memberFunctionTypeRecreatesAndExecutes() throws Exception {
+		try (var f = new Fixture()) {
+			var type = new Type("SQLAPP_HIRDB_METHOD_T");
+			type.setSchemaName(f.schema);
+			type.setDefinition("CREATE TYPE " + f.name("METHOD_T")
+					+ " CONSTRUCTOR PUBLIC (PUBLIC X INT, PUBLIC FUNCTION SQLAPP_HIRDB_METHOD_F() RETURNS INT LANGUAGE SQL BEGIN RETURN 7; END)");
+			f.create(f.sql(type, SqlType.CREATE), f.sql(type, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTypeReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(type.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertTrue(actual.getDefinition().getFirst().contains("SQLAPP_HIRDB_METHOD_F"));
+			f.connection.rollback();
+			f.execute(f.sql(type, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			var table = f.table("METHOD_Q");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("METHOD_Q") + " VALUES(1)");
+			f.connection.commit();
+			assertEquals(7, f.scalar("SELECT " + f.name("METHOD_F") + "() FROM " + f.name("METHOD_Q")));
+			f.connection.rollback();
 		}
 	}
 

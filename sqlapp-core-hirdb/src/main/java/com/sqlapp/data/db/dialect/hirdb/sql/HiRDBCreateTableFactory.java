@@ -41,6 +41,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 	@Override
 	public List<SqlOperation> createSql(Table table) {
 		HiRDBPhysicalSupport.validateTable(table);
+		HiRDBPartitionSupport.validate(table);
 		if (table.getTableType() != null && table.getTableType() != Table.TableType.File
 				&& table.getTableType() != Table.TableType.Temporary)
 			throw new UnsupportedOperationException("HiRDB specialized table DDL is not implemented");
@@ -64,6 +65,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 				if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.BLOB
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER
+						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.STRUCT
 						|| column.getCheckConstraint() != null)
 					throw new UnsupportedOperationException(
 							"Unsupported HiRDB temporary-table column: " + column.getName());
@@ -72,8 +74,6 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			throw new UnsupportedOperationException("HiRDB has no CREATE TABLE IF NOT EXISTS");
 		if (table.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB CREATE TABLE requires columns");
-		if (table.getSpecifics().get("hirdb.DCOLUMN_NAME") != null)
-			throw new UnsupportedOperationException("HiRDB partitioned table recreation is not implemented");
 		if (!table.getConstraints().getExcludeConstraints().isEmpty())
 			throw new UnsupportedOperationException("HiRDB EXCLUDE constraints are not supported");
 		for (Column column : table.getColumns())
@@ -128,6 +128,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	protected void addOption(Table table, AbstractSqlBuilder<?> builder) {
+		HiRDBPartitionSupport.append(table, builder);
 		if (table.getTableType() == Table.TableType.Temporary) {
 			HiRDBPhysicalSupport.addTableOptions(table, builder);
 			builder._add(" ON COMMIT ")

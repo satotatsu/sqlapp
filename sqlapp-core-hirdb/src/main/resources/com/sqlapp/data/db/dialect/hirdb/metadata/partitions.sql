@@ -1,0 +1,11 @@
+SELECT d.*, t.DIV_TYPE, t.DCOLUMN_NAME
+FROM MASTER.SQL_DIV_TABLE d
+JOIN MASTER.SQL_TABLES t ON d.TABLE_SCHEMA=t.TABLE_SCHEMA AND d.TABLE_NAME=t.TABLE_NAME
+WHERE 1=1
+/*if isNotEmpty(schemaName) */
+AND d.TABLE_SCHEMA IN /*schemaName*/('%')
+/*end*/
+/*if isNotEmpty(tableName) */
+AND d.TABLE_NAME IN /*tableName*/('%')
+/*end*/
+ORDER BY d.TABLE_SCHEMA,d.TABLE_NAME,d.DIV_NO

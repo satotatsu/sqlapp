@@ -192,6 +192,22 @@ public class HiRDB extends Dialect {
 		return "HiRDB";
 	}
 
+	/**
+	 * Creates a table privilege with options supported by HiRDB's GRANT/REVOKE.
+	 * 
+	 * @param schema    table owner
+	 * @param table     table name
+	 * @param grantee   user or PUBLIC
+	 * @param privilege SELECT, INSERT, UPDATE, DELETE or ALL
+	 * @return canonical privilege model for the SQL factory
+	 */
+	public com.sqlapp.data.schemas.ObjectPrivilege createTablePrivilege(String schema, String table, String grantee,
+			String privilege) {
+		return new com.sqlapp.data.schemas.ObjectPrivilege().setSchemaName(schema).setObjectName(table)
+				.setGranteeName(grantee).setPrivilege(privilege).setHierachy(false)
+				.setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
+	}
+
 	@Override
 	public String getSimpleName() {
 		return "hirdb";
@@ -295,6 +311,12 @@ public class HiRDB extends Dialect {
 
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
+		if (value != null
+				&& (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER
+						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.STRUCT)
+				&& column.getSpecifics().containsKey("hirdb.UDT_NAME"))
+			throw new UnsupportedOperationException(
+					"HiRDB UDT values require explicit native constructors; JDBC value transfer is not implemented");
 		if (value != null && column.getArrayDimension() > 0) {
 			int bound = column.getArrayDimensionUpperBound();
 			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1 || bound < 2

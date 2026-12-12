@@ -133,6 +133,22 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (!unresolved.containsKey(key))
 									return;
 								String owner = getString(rs, "UDT_OWNER"), name = getString(rs, "UDT_NAME");
+								if (owner != null && !"MASTER".equals(owner) && name != null
+										&& rs.getString("PLUGIN_DESCRIPTION") == null) {
+									Object lobCount = rs.getObject("UDT_LOB_COUNT");
+									if (lobCount == null || ((Number) lobCount).intValue() != 0
+											|| rs.getInt("UDT_ADT_COUNT") > 0
+											|| rs.getInt("UDT_LARGE_BINARY_COUNT") > 0)
+										throw new SQLException(
+												"Nested, large-binary, LOB-bearing or unresolved HiRDB UDT columns are not implemented: "
+														+ key);
+									column.setDataType(com.sqlapp.data.db.datatype.DataType.STRUCT)
+											.setDataTypeName(name).setLength((Long) null).setScale((Integer) null);
+									column.getSpecifics().put("hirdb.UDT_OWNER", owner);
+									column.getSpecifics().put("hirdb.UDT_NAME", name);
+									unresolved.remove(key);
+									return;
+								}
 								if (!"MASTER".equals(owner) || !"XML".equals(name)
 										|| rs.getString("PLUGIN_DESCRIPTION") != null)
 									throw new SQLException("Unsupported HiRDB abstract column type/options: " + key
@@ -152,6 +168,14 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 		} catch (SQLException ex) {
 			throw new IllegalStateException("Cannot read HiRDB columns", ex);
 		}
+	}
+
+	@Override
+	protected void doGetAllAfter(Connection connection, List<Column> columns) {
+		// Native qualified UDT identities are already resolved by the single column-set
+		// join.
+		// Do not scan every schema type again through JdbcColumnReader's generic
+		// enrichment.
 	}
 
 	private static boolean matches(Object selection, String value) {

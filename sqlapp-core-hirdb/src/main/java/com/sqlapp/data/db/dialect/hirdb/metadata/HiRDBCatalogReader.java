@@ -118,7 +118,7 @@ public class HiRDBCatalogReader extends CatalogReader {
 
 	@Override
 	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
-		return null;
+		return new HiRDBObjectPrivilegeReader(getDialect());
 	}
 
 	@Override

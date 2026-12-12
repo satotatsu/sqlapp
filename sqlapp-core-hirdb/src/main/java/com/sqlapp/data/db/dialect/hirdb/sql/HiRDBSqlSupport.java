@@ -45,13 +45,16 @@ final class HiRDBSqlSupport {
 					|| column.getArrayDimensionUpperBound() < 2 || column.getArrayDimensionUpperBound() > 30000)
 				throw new IllegalArgumentException(
 						"HiRDB arrays require one dimension with inclusive bounds 1..N, N=2..30000");
-			if (java.util.Set.of(DataType.BLOB, DataType.BINARY, DataType.VARBINARY, DataType.SQLXML)
+			if (java.util.Set
+					.of(DataType.BLOB, DataType.BINARY, DataType.VARBINARY, DataType.SQLXML, DataType.OTHER,
+							DataType.STRUCT)
 					.contains(column.getDataType()) || column.isNotNull() || column.getDefaultValue() != null
 					|| column.getCheckConstraint() != null)
 				throw new UnsupportedOperationException(
 						"HiRDB arrays cannot use LOB/binary/abstract types or scalar column constraints/defaults");
 		}
-		if (storage) HiRDBColumnSupport.validate(column);
+		if (storage)
+			HiRDBColumnSupport.validate(column);
 		if (column.getCollation() != null || column.getCharacterSet() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB character set/collation generation is not implemented: " + column.getName());
@@ -62,6 +65,12 @@ final class HiRDBSqlSupport {
 			throw new UnsupportedOperationException(
 					"HiRDB structured/domain/character-semantics columns are not implemented: " + column.getName());
 		DataType type = column.getDataType();
+		if ((type == DataType.OTHER || type == DataType.STRUCT)
+				&& (column.getLength() != null || column.getScale() != null || column.isNotNull()))
+			throw new IllegalArgumentException("HiRDB abstract columns cannot specify length, scale or NOT NULL");
+		if ((type == DataType.OTHER || type == DataType.STRUCT) && (column.getSpecifics().get("hirdb.UDT_OWNER") == null
+				|| column.getSpecifics().get("hirdb.UDT_NAME") == null))
+			throw new IllegalArgumentException("HiRDB OTHER requires a qualified UDT identity");
 		Long length = column.getLength();
 		if (type == DataType.SQLXML && (length != null || column.getScale() != null))
 			throw new IllegalArgumentException("HiRDB XML is an abstract type without length/scale");
@@ -79,7 +88,8 @@ final class HiRDBSqlSupport {
 		case BINARY, VARBINARY, BLOB -> Integer.MAX_VALUE;
 		case DECIMAL, NUMERIC -> 38;
 		case TIMESTAMP -> 6;
-		case SMALLINT, INT, REAL, DOUBLE, FLOAT, DATE, TIME, SQLXML, INTERVAL_YEAR_TO_DAY, INTERVAL_HOUR_TO_SECOND ->
+		case SMALLINT, INT, REAL, DOUBLE, FLOAT, DATE, TIME, SQLXML, OTHER, STRUCT, INTERVAL_YEAR_TO_DAY,
+				INTERVAL_HOUR_TO_SECOND ->
 			-1;
 		default -> throw new UnsupportedOperationException("Unsupported HiRDB column type: " + type);
 		};
@@ -97,7 +107,10 @@ final class HiRDBSqlSupport {
 
 	static void addType(Column column, AbstractSqlBuilder<?> builder) {
 		DataType type = column.getDataType();
-		if (type == DataType.SQLXML) {
+		if (type == DataType.OTHER || type == DataType.STRUCT) {
+			builder.name(column.getSpecifics().get("hirdb.UDT_OWNER"))._add(".")
+					.name(column.getSpecifics().get("hirdb.UDT_NAME"));
+		} else if (type == DataType.SQLXML) {
 			builder._add("MASTER.XML");
 		} else if (type == DataType.INTERVAL_YEAR_TO_DAY || type == DataType.INTERVAL_HOUR_TO_SECOND) {
 			builder._add(type == DataType.INTERVAL_YEAR_TO_DAY ? "INTERVAL YEAR TO DAY" : "INTERVAL HOUR TO SECOND");

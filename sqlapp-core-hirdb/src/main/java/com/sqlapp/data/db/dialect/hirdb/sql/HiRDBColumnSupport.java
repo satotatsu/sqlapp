@@ -25,7 +25,8 @@ import com.sqlapp.util.AbstractSqlBuilder;
 
 /** Native column attributes shared by CREATE TABLE and ALTER ADD COLUMN. */
 final class HiRDBColumnSupport {
-	private HiRDBColumnSupport() { }
+	private HiRDBColumnSupport() {
+	}
 
 	static boolean enabled(Column column, String name) {
 		String value = column.getSpecifics().get("hirdb." + name);
@@ -35,35 +36,43 @@ final class HiRDBColumnSupport {
 	}
 
 	static void validate(Column column) {
-		var type = column.getDataType(); var values = column.getSpecifics();
+		var type = column.getDataType();
+		var values = column.getSpecifics();
 		boolean defaults = enabled(column, "DEFAULT_COLUMN"), generated = enabled(column, "SYSTEM_GENERATED");
-		if (defaults && (!column.isNotNull() || column.getDefaultValue() != null || column.getArrayDimension() != 0 || type == DataType.SQLXML))
-			throw new IllegalArgumentException("HiRDB WITH DEFAULT requires NOT NULL, no DEFAULT expression and a scalar native type");
+		if (defaults && (!column.isNotNull() || column.getDefaultValue() != null || column.getArrayDimension() != 0
+				|| Set.of(DataType.SQLXML, DataType.OTHER, DataType.STRUCT).contains(type)))
+			throw new IllegalArgumentException(
+					"HiRDB WITH DEFAULT requires NOT NULL, no DEFAULT expression and a scalar native type");
 		if (generated && (!defaults || (type != DataType.DATE && type != DataType.TIME)))
 			throw new IllegalArgumentException("HiRDB SYSTEM GENERATED requires DATE/TIME WITH DEFAULT");
 		if (enabled(column, "SUPPRESS_INF")) {
 			if (!Set.of(DataType.CHAR, DataType.NCHAR).contains(type) || column.getArrayDimension() != 0
 					|| column.getTable() != null && HiRDBPhysicalSupport.fixed(column.getTable()))
-				throw new UnsupportedOperationException("HiRDB SUPPRESS requires a fixed character column in a non-FIX table");
+				throw new UnsupportedOperationException(
+						"HiRDB SUPPRESS requires a fixed character column in a non-FIX table");
 			if (column.getLength() == null || column.getLength() < (type == DataType.NCHAR ? 3 : 5))
 				throw new IllegalArgumentException("HiRDB SUPPRESS would be ineffective for this column length");
 		}
 		String area = values.get("hirdb.LOB_RDAREA"), recovery = values.get("hirdb.RECOVERY_TYPE");
 		if (type == DataType.BLOB) {
-			if (area == null || area.isBlank()) throw new IllegalArgumentException("Set hirdb.LOB_RDAREA for a HiRDB BLOB column");
+			if (area == null || area.isBlank())
+				throw new IllegalArgumentException("Set hirdb.LOB_RDAREA for a HiRDB BLOB column");
 			if (recovery != null && !Set.of("A", "P", "N").contains(recovery))
 				throw new IllegalArgumentException("hirdb.RECOVERY_TYPE must be A, P or N");
 		} else if (area != null || recovery != null) {
-			throw new UnsupportedOperationException("HiRDB LOB placement/recovery is implemented only for direct BLOB columns");
+			throw new UnsupportedOperationException(
+					"HiRDB LOB placement/recovery is implemented only for direct BLOB columns");
 		}
 		if (enabled(column, "COMPRESS_COLUMN")) {
-			if (!Set.of(DataType.BINARY, DataType.VARBINARY, DataType.SQLXML).contains(type) || column.getArrayDimension() != 0)
+			if (!Set.of(DataType.BINARY, DataType.VARBINARY, DataType.SQLXML).contains(type)
+					|| column.getArrayDimension() != 0)
 				throw new UnsupportedOperationException("HiRDB COMPRESSED requires BINARY or XML");
 			if (type != DataType.SQLXML && (column.getLength() == null || column.getLength() < 256))
 				throw new IllegalArgumentException("HiRDB compressed BINARY must have length >= 256");
 			String bytes = values.get("hirdb.COMPRESS_PARTITION_BYTES");
 			if (bytes != null) {
-				if (!bytes.matches("[0-9]+")) throw new IllegalArgumentException("Invalid compression partition bytes: " + bytes);
+				if (!bytes.matches("[0-9]+"))
+					throw new IllegalArgumentException("Invalid compression partition bytes: " + bytes);
 				long size = Long.parseLong(bytes);
 				if (size < (type == DataType.SQLXML ? 1048576 : 32000) || size > Integer.MAX_VALUE)
 					throw new IllegalArgumentException("HiRDB compression partition size is out of range");
@@ -72,25 +81,35 @@ final class HiRDBColumnSupport {
 			throw new IllegalArgumentException("Compression partition bytes require COMPRESS_COLUMN=Y");
 		}
 		for (String name : Set.of("UPDATABLE", "RESERVED_COLUMN"))
-			if (values.containsKey("hirdb." + name)) throw new UnsupportedOperationException("HiRDB " + name + " generation is not implemented");
+			if (values.containsKey("hirdb." + name))
+				throw new UnsupportedOperationException("HiRDB " + name + " generation is not implemented");
 	}
 
 	static void addStorage(Column column, AbstractSqlBuilder<?> builder) {
 		var values = column.getSpecifics();
-		if (enabled(column, "SUPPRESS_INF")) builder._add(" SUPPRESS");
+		if (enabled(column, "SUPPRESS_INF"))
+			builder._add(" SUPPRESS");
 		if (values.get("hirdb.LOB_RDAREA") != null) {
 			String recovery = values.get("hirdb.RECOVERY_TYPE");
-			if (recovery != null) builder._add(" RECOVERY ")._add(switch(recovery) { case "A" -> "ALL"; case "P" -> "PARTIAL"; default -> "NO"; });
+			if (recovery != null)
+				builder._add(" RECOVERY ")._add(switch (recovery) {
+				case "A" -> "ALL";
+				case "P" -> "PARTIAL";
+				default -> "NO";
+				});
 			builder._add(" IN ").name(values.get("hirdb.LOB_RDAREA"));
 		}
 		if (enabled(column, "COMPRESS_COLUMN")) {
 			builder._add(" COMPRESSED");
-			if (values.get("hirdb.COMPRESS_PARTITION_BYTES") != null) builder._add(" BY ")._add(values.get("hirdb.COMPRESS_PARTITION_BYTES"));
+			if (values.get("hirdb.COMPRESS_PARTITION_BYTES") != null)
+				builder._add(" BY ")._add(values.get("hirdb.COMPRESS_PARTITION_BYTES"));
 		}
 	}
 
 	static void addDefault(Column column, AbstractSqlBuilder<?> builder) {
-		if (enabled(column, "DEFAULT_COLUMN")) builder._add(" WITH DEFAULT");
-		if (enabled(column, "SYSTEM_GENERATED")) builder._add(" SYSTEM GENERATED");
+		if (enabled(column, "DEFAULT_COLUMN"))
+			builder._add(" WITH DEFAULT");
+		if (enabled(column, "SYSTEM_GENERATED"))
+			builder._add(" SYSTEM GENERATED");
 	}
 }

@@ -31,6 +31,8 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 
 	@Override
 	public void addCreateObject(Index index, AbstractSqlBuilder<?> builder) {
+		if (index.getTable() != null && index.getTable().getPartitioning() != null)
+			throw new UnsupportedOperationException("HiRDB partitioned-index layouts are not implemented");
 		HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
 		if (index.getIndexType() != null && (index.getSpecifics().containsKey("hirdb.FREE_AREA")
 				|| index.getSpecifics().containsKey("hirdb.SPLIT_OPT")))

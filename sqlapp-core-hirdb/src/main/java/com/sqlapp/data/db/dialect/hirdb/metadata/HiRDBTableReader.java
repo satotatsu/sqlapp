@@ -88,6 +88,44 @@ public class HiRDBTableReader extends TableReader {
 				result.add(table);
 			}
 		});
+		var partitioned = new java.util.HashMap<List<String>, Table>();
+		for (Table table : result)
+			if (table.getSpecifics().containsKey("hirdb.DCOLUMN_NAME"))
+				partitioned.put(List.of(table.getSchemaName(), table.getName()), table);
+		if (!partitioned.isEmpty())
+			execute(connection, getSqlNodeCache().getString("partitions.sql"), context,
+					new HiRDBResultSetNextHandler() {
+						@Override
+						public void handleResultSetNext(ExResultSet rs) throws SQLException {
+							var table = partitioned
+									.get(List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME")));
+							if (table == null)
+								return;
+							if (!"P".equals(getString(rs, "DIV_TYPE")) || getString(rs, "DCVALUES2") != null
+									|| getString(rs, "DCVALUES_TYPE") != null || !("<=".equals(getString(rs, "DCOND"))
+											|| "".equals(getString(rs, "DCOND")) && getString(rs, "DCVALUES") == null))
+								throw new SQLException("Unsupported HiRDB partition scheme: " + table.getName());
+							if (table.getPartitioning() == null) {
+								var layout = new com.sqlapp.data.schemas.Partitioning(
+										com.sqlapp.data.schemas.PartitioningType.Range);
+								layout.getPartitioningColumns().add(getString(rs, "DCOLUMN_NAME"));
+								table.setPartitioning(layout);
+							}
+							var parts = table.getPartitioning().getPartitions();
+							int number = rs.getInt("DIV_NO");
+							if (number != parts.size() + 1)
+								throw new SQLException("Missing HiRDB partition rows: " + table.getName());
+							String boundary = getString(rs, "DCVALUES");
+							parts.add(new com.sqlapp.data.schemas.Partition("P" + number)
+									.setTableSpaceName(getString(rs, "RDAREA_NAME"))
+									.setHighValue(boundary == null ? "MAXVALUE" : boundary.strip())
+									.setHighValueInclusive(true));
+						}
+					});
+		for (Table table : partitioned.values())
+			if (table.getPartitioning() == null
+					|| !"MAXVALUE".equals(table.getPartitioning().getPartitions().getLast().getHighValue()))
+				throw new IllegalStateException("Missing HiRDB partition definitions: " + table.getName());
 		return result;
 	}
 

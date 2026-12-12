@@ -177,7 +177,7 @@ behavior still require verification with the actual driver.
 Only basic table metadata is currently a recreation target. CHECK and foreign-key
 recreation require the encoding and referenced primary-key information described
 above. Basic FIX and single-server SHARE FIX table definitions are supported;
-partitioned table recreation is rejected. Other plugin indexes
+single-column numeric range partitions are supported. Other partition schemes and plugin indexes
 also fail explicitly. Basic NULL-exclusion indexes are supported. Generic JDBC
 column metadata is not a complete representation of HiRDB-specific attributes;
 Native defaults, SYSTEM GENERATED dates/times, suppression, compression and
@@ -190,11 +190,11 @@ Partitioned LOBs, reserved/update-only columns and character-set DDL remain unsu
 | --- | --- |
 | General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
 | Temporary tables | GLOBAL TEMPORARY TABLE, basic primary keys and B-tree indexes, lifetime metadata and recreation are implemented. COMMIT/ROLLBACK and session lifetime were verified using a dedicated temporary RD area. CHECK/FK/cluster definitions and specialized table kinds remain unsupported. |
-| Physical metadata | Basic FIX/SHARE FIX definitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. Partitioned tables/LOBs, reserved/update-only columns and character-set DDL remain unsupported. |
+| Physical metadata | Basic FIX/SHARE FIX definitions, numeric range partitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. Other partitions/partitioned indexes/LOBs, reserved/update-only columns and character-set DDL remain unsupported. |
 | Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
-| Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
+| Routine/type metadata | Attribute UDTs, qualified UDT columns and source-backed member methods are implemented. Inherited/LOB-bearing types, complex UDT column storage, array function DROP signatures and external runtime variants remain unsupported or unverified. |
 | Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
-| Administration | Catalog, privilege and synonym operations are not claimed as supported. |
+| Administration | Explicit table privileges support bulk reading and GRANT/REVOKE. Catalog, user/RD-area privileges, delegation, role and synonym operations remain unimplemented. |
 | Data transfer | Selected scalar batch and BLOB byte-array transfers were verified. Arrays/XML/interval JDBC transfer, native bulk loading and warning cases remain unverified or unsupported. CREATE/DROP TABLE survive rollback on 10-00. |
 | Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
 
@@ -388,13 +388,13 @@ DELETEのCOMMIT時消去、PRESERVEのCOMMIT後保持、ROLLBACK、
 CHECK・外部キー・クラスタキーは拒否し、ALTERも拒否します。
 未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
 
-The latest 10-00 regression run passed 28 selected real-database tests with no skips,
+The latest 10-00 regression run passed 32 selected real-database tests with no skips,
 including the temporary-table data-lifetime test.
 It excluded XML index creation because its dedicated LOB area had already been
 removed; the schema-wide read-only test still included the existing SI_IDX.
 Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
 and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
-The offline module check passed 77 tests. SQLAPP_HIRDB_TEMP and its dedicated
+The offline module check passed 84 tests. SQLAPP_HIRDB_TEMP and its dedicated
 32MB file system are intentionally retained for subsequent temporary-data tests.
 
 ## Temporary tables (10-00)
@@ -575,4 +575,79 @@ rollback behavior.
 今回の一括対応では、WITH DEFAULT・DATE/TIMEのSYSTEM GENERATED、文字列SUPPRESS、
 BINARY/XML圧縮、BLOBの単一領域配置・RECOVERY指定、単一サーバでのSHARE FIX定義を
 実装・検証しました。BLOB長の無視も修正しています。共有表のDML・並列サーバ運用、
-分割表／分割LOB、更新専用列・予備列などは残っています。
+範囲分割以外の分割表／分割LOB、更新専用列・予備列などは残っています。
+
+## Range partitions, UDTs and table privileges (10-00)
+
+Single-column numeric range partitioning uses the ordinary `Table.partitioning`
+model with `PartitioningType.Range`, one NOT NULL SMALLINT/INT/DECIMAL/NUMERIC key,
+and ordered partitions whose `tableSpaceName` identifies an RD area. Finite
+`highValue` boundaries must have `highValueInclusive=true`; the final partition
+uses `MAXVALUE`. This is a documented exception to the project's half-open
+default: HiRDB stores values **up to and including** each finite boundary.
+Integer and decimal boundaries are checked for exact representability. Adjacent
+RD areas must differ. Logical partition names are not emitted by native SQL;
+metadata uses P1, P2, etc. An explicit lower bound is not supported.
+
+Only tables without partitioned index/primary-key layouts or BLOB columns are
+currently recreated. Hash, multicolumn, multidimensional, string-boundary and
+temporary/shared partitioning, partition ALTER and partitioned indexes fail
+explicitly. The table reader fetches all requested partition rows in one
+additional SQL_DIV_TABLE query, checks ordinals and the unbounded terminal row,
+and never queries per partition. A table set without partitions still uses the
+existing seven calls; a partitioned set uses eight.
+
+UDTs use `Type.columns` with native types, declared attribute order and
+`hirdb.ENCAPSULATION_LEVEL` (PRIVATE/PUBLIC/PROTECTED). The type specific
+`hirdb.CONSTRUCTOR_VISIBILITY` preserves constructor access (default PRIVATE).
+`hirdb.NO_SPLIT=Y` retains the native attribute qualifier. Catalog joins read
+attributes and constructor visibility in one query and compare against N_ATTR.
+The server does not store complete CREATE TYPE text for attribute-only types.
+Source-backed member methods are read in a second **set-based** query, with
+strict `hirdb.metadataCharset` decoding, visibility and count validation. Their
+declarations plus modeled attributes become a complete executable `definition`;
+the columns remain supplemental metadata. Missing/invalid member sources fail.
+Inherited, LOB-bearing and commented UDT reconstruction remains unsupported.
+
+UDT table columns retain a qualified `hirdb.UDT_OWNER`/`hirdb.UDT_NAME` identity
+as `DataType.STRUCT`. The existing column-set join resolves the native type;
+the generic reader's extra scan of every schema type is bypassed. Nested,
+large-binary and LOB-bearing UDT column storage is rejected rather than losing
+attribute-level placement. Native constructor SQL is used for data tests;
+automatic UDT literal conversion and JDBC value transfer are not implemented.
+NOT NULL, arrays, lengths and scales on abstract columns are rejected.
+
+The table privilege entry point composes the shared model with safe native options:
+
+```java
+var right = ((HiRDB) dialect).createTablePrivilege("APP", "T", "PUBLIC", "SELECT");
+var grant = dialect.createSqlFactoryRegistry().createSql(right, SqlType.GRANT);
+var revoke = dialect.createSqlFactoryRegistry().createSql(right, SqlType.REVOKE);
+```
+
+SELECT, INSERT, UPDATE, DELETE and ALL are supported. The standard catalog
+ObjectPrivilegeReader reads explicit grants in one SQL_TABLE_PRIVILEGES query;
+implicit owner rights (G flags/owner rows) are not replayed. Native HiRDB has no
+GRANT OPTION or hierarchy clause here, so those options, specific names and deny
+states fail instead of being dropped. The convenience entry point disables the
+shared model's default hierarchy flag; manually built ObjectPrivilege models
+must do the same. Execution still requires the appropriate connected owner.
+User creation, DBA/RD-area privileges and role administration are outside this
+implementation. Another-user authentication/enforcement was not tested.
+
+Real tests recreate a range table in the existing RDDATA10/SIUSER11 areas and
+verify 99/100/101 around an inclusive boundary. They recreate a UDT with public
+and private attributes, a UDT-valued table and a member-function type; the native
+constructor yields a non-NULL value and the recreated public function returns 7.
+Four PUBLIC privileges are individually granted, read and revoked on a dedicated
+table. Existing sample objects and RD-area definitions are not changed.
+
+`createTablePrivilege` is an additive HiRDB-specific API. Exported Schema models
+now include partition bounds, Types, STRUCT columns and explicit privileges.
+No shared-core API or module dependency changed. Whole-catalog type creation
+still requires dependency-aware ordering and review for unsupported features.
+
+今回の一括対応では、数値1列の範囲分割、属性付きUDT・ソースを取得できるメソッド、
+UDT列、表のGRANT／REVOKEを実装・実機確認しました。分割境界はHiRDBの包含上限を
+明示して保持します。継承型・LOBを持つ型、複雑な分割・分割索引、ユーザ／DBA権限などは
+まだ対応していません。全機能の実装完了を意味するものではありません。
