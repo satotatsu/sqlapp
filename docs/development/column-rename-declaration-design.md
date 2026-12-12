@@ -2,40 +2,45 @@
 
 Status: implemented. Approved and implemented: 2026-12-12.
 
-本書は承認済みの日本語仕様である。§11 に実装との差分をまとめる。前提は [設計方針](design-principles.md) の
-「スキーマ差分は既定で列の rename を推定しない」と、
-[DDL リスク診断の設計](ddl-risk-diagnostics-design.md) である。
+This is the approved specification. Section 11 lists where the implementation
+differs from it. It builds on the rule in the [design principles](design-principles.md)
+that "the schema diff does not infer column renames by default", and on the
+[DDL risk diagnostics design](ddl-risk-diagnostics-design.md).
 
-## 1. 目的
+## 1. Purpose
 
-`ColumnRenameDetection.NONE` を既定にしたことで、意図しない rename による
-「意味の違う列に古い値が残る」問題はなくなった。代わりに、本当に rename したい
-場合を表す方法がない。現状の手段は `INFER`（位置による推測）だけで、推測を誤った
-ときの問題がそのまま戻る。
+Making `ColumnRenameDetection.NONE` the default removed the problem of an
+unintended rename leaving old values in a column with a different meaning. In
+exchange, there was no way to express a rename that is really intended. The only
+option was `INFER` (a guess by position), which brings back the problem whenever the
+guess is wrong.
 
-本仕様は、利用者が rename を明示的に宣言し、宣言した組だけを rename として扱う
-`ColumnRenameDetection.EXPLICIT` を追加する。目的は次の3つである。
+This specification adds `ColumnRenameDetection.EXPLICIT`: the user declares renames,
+and only the declared pairs are treated as renames. It has three goals:
 
-- rename を推測ではなく宣言として、レビューできる形で残す。
-- 生成 SQL・DDL リスク診断・差分表示が同じ宣言で同じ結果になる。
-- 宣言が古くなったり実態と合わなくなったりしたら、黙って無視せず知らせる。
+- Keep a rename as a reviewable declaration instead of a guess.
+- Make generated SQL, DDL risk diagnostics and the displayed diff agree when they
+  use the same declarations.
+- Report a declaration that is out of date or does not match the schemas, instead of
+  ignoring it silently.
 
-## 2. 宣言をどこに置くか（決定事項）
+## 2. Where declarations live (decided)
 
-候補は2つある。
+There were two candidates.
 
-| 案 | 内容 | 長所 | 短所 |
+| Option | Content | Advantages | Disadvantages |
 |---|---|---|---|
-| A. 外部の宣言ファイル | `renames.yaml` などに「どのテーブルのどの列をどの名前へ」を書き、差分の入力として渡す | 両方の Schema XML が `exportSchemaXml` の出力でも使える。XML の形式を変えない | Schema XML とは別のファイルを管理する |
-| B. Schema XML の列属性 | 変更後の XML の列に `renamedFrom="旧名"` を書く | 目標スキーマと一緒に管理できる | DB から出力した XML には入らない（DB は旧名を覚えていない）。再出力で消える。XML 形式の変更が必要 |
+| A. External declaration file | Write "which column of which table becomes which name" in a file such as `renames.yaml` and pass it as an input of the diff | Works when both Schema XML files are `exportSchemaXml` output. The XML format does not change | A file to manage separately from the Schema XML |
+| B. Column attribute in the Schema XML | Write `renamedFrom="OLD_NAME"` on the column of the changed XML | Kept together with the target schema | Not present in XML exported from a database (the database does not remember the old name). Lost on re-export. Needs an XML format change |
 
-sqlapp の典型的な使い方は「ベースラインを出力 → 開発 DB を変更 → 再出力して比較」
-で、比較する両方の XML が DB からの出力である。この場合 B は使えない。
+The typical sqlapp workflow is "export a baseline, change the development database,
+export again and compare", so both XML files being compared come from a database.
+Option B cannot be used in that case.
 
-**決定（2026-12-12）：A（外部の宣言ファイル）とする。** Schema XML に rename の
-宣言は入れない（B は採らない）。
+**Decision (2026-12-12): option A (external declaration file).** Rename declarations
+are not put in the Schema XML (option B is not adopted).
 
-## 3. 宣言ファイルの形式（案）
+## 3. Declaration file format (proposal)
 
 ```yaml
 formatVersion: 1
@@ -49,145 +54,167 @@ columns:
     note: Shortened while the fax screen was redesigned
 ```
 
-- `table` は DDL リスク診断の target と同じく、部分ごとに完全一致で比較する。
-  `null` や省略は「未設定」を意味し、ワイルドカードではない。
-- `from` と `to` は大文字小文字を含めて完全一致。短い名前の曖昧な解決はしない。
-- `note` は任意。レポートに転記する。
-- 未知のキーはエラー。`tables:`（テーブルの rename）は将来のために予約し、
-  初版では指定するとエラーにする。
-- Java API では同じ内容を `ColumnRenameDeclarations`（不変のリスト）として渡す。
-  YAML の読み込みは command が担当する（DDL リスク診断と同じ分担）。
+- `table` is compared part by part with exact matching, as for the target of DDL
+  risk diagnostics. `null` or an omitted part means "not set"; it is not a wildcard.
+- `from` and `to` match exactly, letter case included. Short names are not resolved
+  ambiguously.
+- `note` is optional and is copied into the report.
+- Unknown keys are errors. `tables:` (table renames) is reserved for the future and
+  is an error in the first version.
+- The Java API takes the same content as `ColumnRenameDeclarations` (an immutable
+  list). Reading the YAML belongs to the command module, the same split as for DDL
+  risk diagnostics.
 
-## 4. 差分での扱い
+## 4. Treatment in the diff
 
-`ColumnRenameDetection.EXPLICIT` のとき、列の差分は次の順で決める。
+With `ColumnRenameDetection.EXPLICIT`, the column diff is decided in this order:
 
-1. 宣言された組を先に対応付ける。変更前に `from` があり変更後にない、かつ
-   変更後に `to` があり変更前にない場合、`from` → `to` の Modified（名前の変更）にする。
-   型や NULL 可否などの他の変更も同じ組の差分として扱う。
-2. 残りの列は `NONE` と同じに扱う。同じ名前の列は対にし、それ以外は DROP と ADD。
-   位置による推測はしない。
+1. Pair the declared columns first. When `from` exists before the change and not
+   after it, and `to` exists after the change and not before it, the pair becomes a
+   Modified (name change) from `from` to `to`. Other changes, such as the type or
+   nullability, are part of the same pair's difference.
+2. Treat the remaining columns as with `NONE`: columns with the same name are paired,
+   and everything else is a DROP and an ADD. Nothing is guessed by position.
 
-宣言と入力の関係は、次のように判定する。
+A declaration is judged against the inputs as follows.
 
-| 状態 | 扱い |
+| Situation | Treatment |
 |---|---|
-| `from` が変更前にあり、`to` が変更後にある（上記の条件を満たす） | rename として適用 |
-| `from` が変更前になく、`to` が変更前と変更後の両方にある | 適用済みとみなし、警告 `RENAME_ALREADY_APPLIED` |
-| テーブルが見つからない、`from` も `to` も見つからない | 警告 `RENAME_UNUSED`（テーブルや列の名前が変わった可能性） |
-| `from` が変更後にも残っている、または `to` が変更前にもある | エラー（rename と矛盾） |
-| 同じ `from` または同じ `to` が複数ある | エラー |
-| 同じ差分で連鎖する宣言（a→b と b→c）や入れ替え（a↔b） | 初版ではエラー |
+| `from` exists before and `to` exists after (the conditions above hold) | Applied as a rename |
+| `from` is not in the schema before the change, and `to` is on both sides | Treated as already applied; warning `RENAME_ALREADY_APPLIED` |
+| The table is not found, or neither `from` nor `to` is found | Warning `RENAME_UNUSED` (the table or column may have been renamed) |
+| `from` still exists after the change, or `to` already exists before it | Error (contradicts the rename) |
+| The same `from` or the same `to` appears more than once | Error |
+| Chained declarations in the same diff (a→b and b→c) or a swap (a↔b) | Error in the first version |
 
-**決定（2026-12-12）：** 宣言した組だけを rename にし、残りは `NONE` と同じに扱う。
-適用済みと未使用の宣言は警告とし、生成 SQL には影響させない（適用後に宣言
-ファイルを片付け忘れる運用は普通に起こるため）。矛盾・重複・連鎖・入れ替えは
-エラーとする。厳しく運用したい場合は、DDL リスク診断の失敗条件（重要度の閾値）で
-警告を失敗にできる。
+**Decision (2026-12-12):** only the declared pairs become renames, and everything else
+is treated as with `NONE`. Already-applied and unused declarations are warnings and do
+not change the generated SQL, because forgetting to clean up the declaration file
+after the change is applied is common. Contradictions, duplicates, chains and swaps
+are errors. For stricter use, the failure condition of DDL risk diagnostics (the
+severity threshold) can make the warnings fail.
 
-**決定（2026-12-12）：** 宣言を渡したのにモードが `NONE` や `INFER` の場合は、
-設定エラーにする。宣言だけで自動的に `EXPLICIT` にはしない。黙って無視すると
-rename のつもりが DROP＋ADD になり、自動で切り替えるとモードと宣言のどちらが
-効いているかが設定から読み取れなくなるためである。
+**Decision (2026-12-12):** declarations given while the mode is `NONE` or `INFER`
+are a configuration error. Declarations alone do not switch the mode to `EXPLICIT`.
+Ignoring them silently would turn the intended rename into a DROP and an ADD, and
+switching automatically would make it impossible to tell from the configuration
+whether the mode or the declarations are in effect.
 
-`EXPLICIT` と `INFER` は排他とし、初版では併用しない。推測に頼らないために宣言を
-使うので、併用すると推測を誤ったときの問題が戻るためである。
+`EXPLICIT` and `INFER` are exclusive and are not combined in the first version.
+Declarations are used to avoid relying on a guess, so combining them would bring back
+the problem of a wrong guess.
 
-## 5. SQL 生成
+## 5. SQL generation
 
-宣言で対になった列は、今の `INFER` の組と同じ `Modified`（名前の変更）なので、
-既存の `addRenameOrAlterColumn` と各 Dialect の rename の生成をそのまま使う。
-名前の変更と型の変更が同時にある場合の Dialect 固有の制約（安全でない組み合わせを
-拒否するなど）も、今と同じに適用する。
+A pair joined by a declaration is the same `Modified` (name change) as a pair found by
+`INFER` today, so the existing `addRenameOrAlterColumn` and each dialect's rename
+generation are used unchanged. Dialect-specific constraints on a name change combined
+with a type change (such as rejecting an unsafe combination) apply as they do today.
 
-Firebird と H2 の「DROP と ADD が同時にあれば rename の可能性があるので拒否する」
-検査は、`EXPLICIT` では `NONE` と同じく働かせない。宣言がない組は意図した DROP と
-ADD だからである。
+The Firebird and H2 check that "rejects a DROP and an ADD in the same change because
+they may be a rename" does not run with `EXPLICIT`, as with `NONE`, because a pair
+without a declaration is an intended DROP and ADD.
 
-## 6. DDL リスク診断
+## 6. DDL risk diagnostics
 
-- 宣言で対になった変更は `RENAME_COLUMN` として記録し、note に「宣言による
-  rename」と宣言の `note` を残す。`INFER` の推測による rename とは区別する
-  （例：`renameSource: DECLARED / INFERRED`）。
-- 名前の変更自体ではデータを失わないので、DDL002 は出さない。型や NULL 可否の
-  変更があれば、DDL003・DDL004 を同じ組に対して評価する。
-- `RENAME_ALREADY_APPLIED` と `RENAME_UNUSED` は、未使用の抑止と同じく設定の診断
-  として出し、抑止できない。
-- 宣言ファイルは入力として、パスと SHA-256 をレポートに記録する。
+- A change paired by a declaration is recorded as `RENAME_COLUMN`, with a note saying
+  that the rename is declared and the declaration's `note`. It is distinguished from a
+  rename guessed by `INFER` (for example `renameSource: DECLARED / INFERRED`).
+- A name change by itself loses no data, so it produces no DDL002. When the type or
+  nullability changes too, DDL003 and DDL004 are evaluated for the same pair.
+- `RENAME_ALREADY_APPLIED` and `RENAME_UNUSED` are reported as configuration
+  diagnostics, like unused suppressions, and cannot be suppressed.
+- The declaration file is an input: its path and SHA-256 are recorded in the report.
 
-## 7. 利用経路
+## 7. Entry points
 
-同じ宣言ファイルを、差分を使うすべての入口で指定できるようにする。生成 SQL と
-診断で別の宣言を使うことを防ぐためである。
+The same declaration file can be given to every entry point that uses the diff, so
+that generated SQL and the diagnostics cannot use different declarations.
 
-| 入口 | 追加する設定（案） |
+| Entry point | Added settings (proposal) |
 |---|---|
-| `generateDiffSql` / `GenerateDiffSqlCommand` | `columnRenameDetection`、`columnRenamesFile` |
-| `diffSchemaXml` / `DiffCommand` | 同上 |
-| `diagnoseDdlRisk` / `DiagnoseDdlRiskCommand` | 同上（設定ファイルのキーも追加） |
-| `synchronizeSchema` / `SynchronizeSchemaCommand` | 同上（§11 を参照） |
+| `generateDiffSql` / `GenerateDiffSqlCommand` | `columnRenameDetection`, `columnRenamesFile` |
+| `diffSchemaXml` / `DiffCommand` | Same as above |
+| `diagnoseDdlRisk` / `DiagnoseDdlRiskCommand` | Same as above (keys in the configuration file too) |
+| `synchronizeSchema` / `SynchronizeSchemaCommand` | Same as above (see section 11) |
 
-Java API では `DefaultSchemaEqualsHandler` に宣言を持たせ、
-`setColumnRenameDetection(EXPLICIT)` と一緒に設定する案とする。差分は今と同じ
-equals handler で決まり、生成 SQL と診断が同じ結果になる。
+In the Java API, the proposal is to hold the declarations in
+`DefaultSchemaEqualsHandler` and set them together with
+`setColumnRenameDetection(EXPLICIT)`. The diff is decided by the equals handler as
+it is today, so generated SQL and the diagnostics give the same result.
 
-## 8. 範囲外
+## 8. Out of scope
 
-- テーブル・インデックス・制約の rename の宣言（形式だけ予約する）。
-- Schema XML の `renamedFrom` 属性（案 B）。採らないと決めた。
-- 列の位置の変更（rename とは独立。多くの DB で位置は変えられない）。
-- rename の自動提案（`INFER` が推測した組を宣言ファイルの下書きとして出力する機能は、
-  後続の候補として有用）。
+- Rename declarations for tables, indexes and constraints (only the format is
+  reserved).
+- The `renamedFrom` attribute in the Schema XML (option B). Decided against.
+- Changing a column's position (independent of renames; many databases cannot change
+  it).
+- Suggesting renames automatically (writing the pairs guessed by `INFER` as a draft
+  declaration file would be a useful follow-up).
 
-## 9. 受入条件（案）
+## 9. Acceptance criteria (proposal)
 
-- 宣言した列は、位置に関係なく rename になる。宣言していない名前の変更は DROP と ADD。
-- 宣言と型変更の組み合わせで、各 Dialect の rename と型変更の SQL が今の `INFER`
-  と同じになる。
-- 適用済み・未使用・矛盾・重複・連鎖・入れ替えを、それぞれ警告またはエラーにする。
-- 宣言を渡してモードが `EXPLICIT` でない場合はエラー。
-- 同じ宣言で `generateDiffSql` と `diagnoseDdlRisk` の変更一覧が一致する。
-- 識別子の大文字小文字、引用が必要な名前、ドットを含む名前を検証する。
+- A declared column becomes a rename wherever it is. An undeclared name change is a
+  DROP and an ADD.
+- For a declaration combined with a type change, each dialect's rename and type
+  change SQL is the same as with `INFER` today.
+- Already-applied, unused, contradicting, duplicate, chained and swapped declarations
+  each give a warning or an error.
+- Declarations given with a mode other than `EXPLICIT` are an error.
+- With the same declarations, `generateDiffSql` and `diagnoseDdlRisk` list the same
+  changes.
+- Letter case of identifiers, names that need quotes and names containing a dot are
+  verified.
 
-## 10. 決定事項
+## 10. Decisions
 
-1. ~~宣言の置き場所~~：外部ファイル（案 A）に決定。
-2. ~~適用済み・未使用の宣言の扱い~~：警告に決定。矛盾・重複・連鎖・入れ替えはエラー。
-3. ~~宣言を渡したときのモード~~：`EXPLICIT` の明示を求める。自動では切り替えない。
-4. ~~`INFER` と宣言の併用~~：初版では併用しない（排他）。
+1. ~~Where declarations live~~: an external file (option A).
+2. ~~Already-applied and unused declarations~~: warnings. Contradictions, duplicates,
+   chains and swaps are errors.
+3. ~~The mode when declarations are given~~: `EXPLICIT` must be set explicitly; the
+   mode does not switch automatically.
+4. ~~Combining `INFER` with declarations~~: not combined in the first version
+   (exclusive).
 
-## 11. 実装メモ（2026-12-12）
+## 11. Implementation notes (2026-12-12)
 
-- core: `ColumnRenameDetection.EXPLICIT`、`ColumnRenameDeclaration`（1件の宣言）、
-  `ColumnRenameDeclarations`（不変のリスト。重複・連鎖・入れ替えを生成時に拒否し、
-  `check(before, after)` で適用・警告・エラーを判定）、`ColumnRenameDeclarationException`。
-  列の差分は、まず `NONE` と同じに DROP と ADD を作り、宣言した組をその DROP の
-  位置で1つの Modified に置き換える。
-- 宣言は §7 の案と違い、`DefaultSchemaEqualsHandler` ではなく基底の `EqualsHandler`
-  に持たせた（`getColumnRenameDeclarations` / `setColumnRenameDeclarations`）。
-  モードと同じ場所にあり、差分は `EqualsHandler` しか受け取らないためである。
-  宣言があってモードが `EXPLICIT` でなければ、差分の実行時にもエラーにする。
-- §4 の表にない「`from` が変更前だけにあり、`to` が変更後にない」場合はエラーに
-  した。rename の意図が黙って DROP になるためである。
-- DDL リスク診断の設定の診断コードは、既存の `CONFIG_UNUSED_SUPPRESSION` に合わせて
-  `CONFIG_RENAME_ALREADY_APPLIED` と `CONFIG_RENAME_UNUSED` とした。`SchemaChange`
-  に `renameSource`（`DECLARED` / `INFERRED`）を加え、JSON レポートの `inputs` に
-  `columnRenamesFile` のパスと SHA-256 を記録する。宣言ファイルがあるときだけ、
-  その SHA-256 を `configurationFingerprint` に含める（宣言のない実行の値は変えない）。
-- command: `ColumnRenamesFile`（YAML の読み込みと、equals handler の複製への適用）。
-  `GenerateDiffSqlCommand`、`DiffCommand`、`DiagnoseDdlRiskCommand` に
-  `columnRenameDetection` と `columnRenamesFile` を追加した。共有の equals handler は
-  変更しない。
-- `generateDiffSql` の `withVersionDown` は、`swap()` の後も `beforeRun` が
-  Schema XML を元の向きで読み直していたため、バージョンダウンの SQL が順方向と同じに
-  なっていた（既存の不具合）。読み込みを入れ替えの向きに合わせて直し、宣言は逆向きに
-  適用する。
-- `synchronizeSchema`（`SynchronizeSchemaCommand`）にも `columnRenameDetection` と
-  `columnRenamesFile` を追加した（2026-12-12）。変更前はデータベースから読んだ
-  スキーマ、変更後は Schema XML である。宣言は、その実行のすべてのオブジェクトの
-  差分を作った後、SQL を流す前に `check` でまとめて検査する。矛盾があれば
-  データベースを変えずに失敗し、警告はログに出す。複数のオブジェクトをまとめて
-  検査するため、`ColumnRenameDeclarations.checkAll`（`Iterable` を受け取る）を加えた。
-  `AbstractSynchronizeCommand` は、1回の実行で使う equals handler を
-  `diffEqualsHandler()` で1度だけ決め、各オブジェクトの差分に渡す。
-- 利用者向けの説明は [列の rename の宣言](../gradle-plugin/column-renames.md)。
+- core: `ColumnRenameDetection.EXPLICIT`, `ColumnRenameDeclaration` (one
+  declaration), `ColumnRenameDeclarations` (an immutable list that rejects duplicates,
+  chains and swaps when it is created, and decides applied, warning and error with
+  `check(before, after)`) and `ColumnRenameDeclarationException`. The column diff
+  first builds the DROPs and ADDs as with `NONE`, then replaces each declared pair by
+  one Modified at the position of its DROP.
+- Unlike the proposal in section 7, the declarations are held by the base
+  `EqualsHandler`, not by `DefaultSchemaEqualsHandler`
+  (`getColumnRenameDeclarations` / `setColumnRenameDeclarations`). They sit next to
+  the mode, and the diff only receives an `EqualsHandler`. Declarations with a mode
+  other than `EXPLICIT` are also an error when the diff runs.
+- The case missing from the table in section 4, "`from` exists only before the change
+  and `to` is not in the changed table", is an error, because the intended rename
+  would silently become a DROP.
+- The configuration diagnostic codes of DDL risk diagnostics are
+  `CONFIG_RENAME_ALREADY_APPLIED` and `CONFIG_RENAME_UNUSED`, matching the existing
+  `CONFIG_UNUSED_SUPPRESSION`. `SchemaChange` gains `renameSource` (`DECLARED` /
+  `INFERRED`), and the JSON report records the path and SHA-256 of
+  `columnRenamesFile` under `inputs`. The SHA-256 of the declaration file is added to
+  `configurationFingerprint` only when a file is given, so runs without declarations
+  keep their values.
+- command: `ColumnRenamesFile` reads the YAML and applies it to a copy of the equals
+  handler. `GenerateDiffSqlCommand`, `DiffCommand` and `DiagnoseDdlRiskCommand` gain
+  `columnRenameDetection` and `columnRenamesFile`. A shared equals handler is never
+  changed.
+- `withVersionDown` of `generateDiffSql` produced the same SQL as the forward
+  direction, because `beforeRun` read the Schema XML in the original direction even
+  after `swap()` (an existing bug). Reading now follows the swapped direction, and the
+  declarations are applied in reverse.
+- `synchronizeSchema` (`SynchronizeSchemaCommand`) gained `columnRenameDetection` and
+  `columnRenamesFile` too (2026-12-12). The schema before the change is the one read
+  from the database, and the schema after it is the Schema XML. The declarations are
+  checked together with `check` after the diffs of all the objects of the run are
+  built and before any SQL runs. A contradiction fails without changing the database,
+  and warnings are logged. To check several objects at once,
+  `ColumnRenameDeclarations.checkAll` (taking an `Iterable`) was added.
+  `AbstractSynchronizeCommand` decides the equals handler of a run once, with
+  `diffEqualsHandler()`, and passes it to the diff of every object.
+- The user guide is [column rename declarations](../gradle-plugin/column-renames.md).
