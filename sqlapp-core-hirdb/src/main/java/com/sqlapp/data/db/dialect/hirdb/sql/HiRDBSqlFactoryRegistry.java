@@ -97,6 +97,10 @@ public class HiRDBSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 				Type.class })
 			registerSqlFactory(type, SqlType.DROP, HiRDBDropObjectFactory.class);
 		registerSqlFactory(Type.class, SqlType.CREATE, HiRDBCreateTypeFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.User.class, SqlType.CREATE, HiRDBCreateUserFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.User.class, SqlType.DROP, HiRDBDropUserFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.UserPrivilege.class, SqlType.GRANT, HiRDBUserGrantFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.UserPrivilege.class, SqlType.REVOKE, HiRDBUserRevokeFactory.class);
 	}
 
 	@Override

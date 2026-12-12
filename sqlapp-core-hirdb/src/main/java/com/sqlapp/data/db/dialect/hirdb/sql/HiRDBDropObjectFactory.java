@@ -28,6 +28,17 @@ import com.sqlapp.util.AbstractSqlBuilder;
 
 /** HiRDB object drops, including PUBLIC procedures and DATA TYPE spelling. */
 public class HiRDBDropObjectFactory extends SimpleSqlFactory<AbstractSchemaObject<?>, AbstractSqlBuilder<?>> {
+	@Override
+	protected List<AbstractSchemaObject<?>> sort(List<AbstractSchemaObject<?>> objects) {
+		if (objects.stream().allMatch(o -> o instanceof com.sqlapp.data.schemas.Type)) {
+			var types = HiRDBCreateTypeFactory
+					.dependencyOrder(objects.stream().map(o -> (com.sqlapp.data.schemas.Type) o).toList());
+			java.util.Collections.reverse(types);
+			return new ArrayList<>(types);
+		}
+		return objects;
+	}
+
 	/** Creates the factory. */
 	public HiRDBDropObjectFactory() {
 	}

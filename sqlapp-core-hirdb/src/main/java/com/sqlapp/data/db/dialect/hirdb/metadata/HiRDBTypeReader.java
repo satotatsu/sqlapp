@@ -55,9 +55,6 @@ public class HiRDBTypeReader extends TypeReader {
 				String schema = getString(rs, "TYPE_SCHEMA"), name = getString(rs, "TYPE_NAME");
 				if (getReaderOptions().isExcludeSystemObjects() && "MASTER".equals(schema))
 					return;
-				if (getString(rs, "SOURCE_NAME") != null || rs.getInt("N_LOB_ATTR") > 0)
-					throw new SQLException("HiRDB inherited or LOB-bearing UDT reconstruction is not implemented: "
-							+ schema + "." + name);
 				var key = List.of(schema, name);
 				Type type = result.get(key);
 				if (type == null) {
@@ -68,6 +65,10 @@ public class HiRDBTypeReader extends TypeReader {
 					if (visibility == null)
 						throw new SQLException("Missing HiRDB UDT constructor: " + key);
 					type.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", visibility);
+					if (getString(rs, "SOURCE_NAME") != null) {
+						type.getSpecifics().put("hirdb.SOURCE_SCHEMA", getString(rs, "SOURCE_SCHEMA"));
+						type.getSpecifics().put("hirdb.SOURCE_NAME", getString(rs, "SOURCE_NAME"));
+					}
 					result.put(key, type);
 					counts.put(key, rs.getInt("N_ATTR"));
 					if (rs.getInt("N_METHODS") > 0)

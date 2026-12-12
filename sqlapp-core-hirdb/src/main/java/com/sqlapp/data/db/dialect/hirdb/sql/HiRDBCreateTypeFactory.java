@@ -47,21 +47,25 @@ public class HiRDBCreateTypeFactory extends SimpleSqlFactory<Type, AbstractSqlBu
 			factory.setDialect(getDialect());
 			return factory.createSql(type);
 		}
-		if (type.getSpecifics().containsKey("hirdb.SOURCE_NAME") || type.getRemarks() != null)
-			throw new UnsupportedOperationException("HiRDB inherited/commented UDT generation is not implemented");
+		if (type.getRemarks() != null)
+			throw new UnsupportedOperationException("HiRDB commented UDT generation is not implemented");
 		var b = createSqlBuilder();
-		b._add("CREATE TYPE ").name(type, getOptions().isDecorateSchemaName())._add(" CONSTRUCTOR ")
-				._add(visibility(type.getSpecifics().get("hirdb.CONSTRUCTOR_VISIBILITY")));
+		b._add("CREATE TYPE ").name(type, getOptions().isDecorateSchemaName());
+		if (type.getSpecifics().containsKey("hirdb.SOURCE_NAME")) {
+			if (type.getSpecifics().get("hirdb.SOURCE_SCHEMA") == null)
+				throw new IllegalArgumentException("HiRDB parent type requires SOURCE_SCHEMA");
+			b._add(" UNDER ").name(type.getSpecifics().get("hirdb.SOURCE_SCHEMA"))._add(".")
+					.name(type.getSpecifics().get("hirdb.SOURCE_NAME"));
+		}
+		b._add(" CONSTRUCTOR ")._add(visibility(type.getSpecifics().get("hirdb.CONSTRUCTOR_VISIBILITY")));
 		if (!type.getColumns().isEmpty()) {
 			b._add(" (");
 			int i = 0;
 			for (var column : type.getColumns()) {
 				if (column.getRemarks() != null || column.isNotNull() || column.isIdentity()
 						|| column.getArrayDimension() != 0 || column.getDefaultValue() != null
-						|| column.getCharacterSet() != null || column.getFormula() != null
-						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.BLOB
-						|| column.getCheck() != null || column.getCollation() != null
-						|| column.getTypeStructure() != null)
+						|| column.getCharacterSet() != null || column.getFormula() != null || column.getCheck() != null
+						|| column.getCollation() != null || column.getTypeStructure() != null)
 					throw new UnsupportedOperationException("Unsupported HiRDB UDT attribute qualifiers");
 				String split = column.getSpecifics().get("hirdb.NO_SPLIT");
 				if (split != null && !"Y".equals(split))
@@ -82,5 +86,44 @@ public class HiRDBCreateTypeFactory extends SimpleSqlFactory<Type, AbstractSqlBu
 		List<SqlOperation> result = new ArrayList<>();
 		addSql(result, b, SqlType.CREATE, type);
 		return result;
+	}
+
+	static List<Type> dependencyOrder(List<Type> types) {
+		Map<List<String>, Type> byName = new HashMap<>();
+		for (Type type : types)
+			if (byName.putIfAbsent(Arrays.asList(type.getSchemaName(), type.getName()), type) != null)
+				throw new IllegalArgumentException("Duplicate HiRDB type identity: " + type.getName());
+		List<Type> result = new ArrayList<>();
+		Set<Type> done = Collections.newSetFromMap(new IdentityHashMap<>()),
+				active = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (Type type : types)
+			visit(type, byName, result, done, active);
+		return result;
+	}
+
+	private static void visit(Type type, Map<List<String>, Type> byName, List<Type> result, Set<Type> done,
+			Set<Type> active) {
+		if (done.contains(type))
+			return;
+		if (!active.add(type))
+			throw new IllegalArgumentException("Cyclic HiRDB type dependencies: " + type.getName());
+		var parent = byName.get(Arrays.asList(type.getSpecifics().get("hirdb.SOURCE_SCHEMA"),
+				type.getSpecifics().get("hirdb.SOURCE_NAME")));
+		if (parent != null)
+			visit(parent, byName, result, done, active);
+		for (var column : type.getColumns()) {
+			var dependency = byName.get(Arrays.asList(column.getSpecifics().get("hirdb.UDT_OWNER"),
+					column.getSpecifics().get("hirdb.UDT_NAME")));
+			if (dependency != null)
+				visit(dependency, byName, result, done, active);
+		}
+		active.remove(type);
+		done.add(type);
+		result.add(type);
+	}
+
+	@Override
+	protected List<Type> sort(List<Type> types) {
+		return dependencyOrder(types);
 	}
 }
