@@ -355,3 +355,8 @@ tasks.register('exportCustomerData', ExportDataTask) {
 - [タイプ-2 スナップショット](snapshot.md)
 - [移行レポート](migration-reports.md)
 - [実行可能なサンプルプロジェクト](example-project.md)
+
+Transformタスクの既定値は`replacement = 'AUTO'`です。PostgreSQL、Aurora PostgreSQL、
+AlloyDBではTRUNCATE、YugabyteDBとCockroachDBではDELETEを使います。対応していない方式を
+明示的に指定すると出力変更前に失敗します。
+[モデルの実行](migration-models.md#distributed-postgresql-compatible-engines)を参照してください。

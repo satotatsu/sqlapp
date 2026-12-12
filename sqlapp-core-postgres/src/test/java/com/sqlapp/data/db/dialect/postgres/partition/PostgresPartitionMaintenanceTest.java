@@ -254,14 +254,14 @@ class PostgresPartitionMaintenanceTest {
 	@Test
 	void tellsForeignAndPartitionedPartitionsApart() {
 		Table foreign = child("events_f", "'2026-01-01 00:00:00+00'", "'2026-02-01 00:00:00+00'");
-		foreign.getSpecifics().put(com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.FOREIGN_TABLE_SPECIFIC,
-				"true");
+		foreign.getSpecifics()
+				.put(com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.FOREIGN_TABLE_SPECIFIC, "true");
 		Table partitioned = child("events_p", "'2026-02-01 00:00:00+00'", "'2026-03-01 00:00:00+00'");
 		partitioned.toPartitioning();
 		partitioned.getPartitioning().setPartitioningType("LIST");
 		Table ordinary = child("events_o", "'2026-03-01 00:00:00+00'", "'2026-04-01 00:00:00+00'");
-		ordinary.getSpecifics().put(com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.DETACH_PENDING_SPECIFIC,
-				"true");
+		ordinary.getSpecifics()
+				.put(com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.DETACH_PENDING_SPECIFIC, "true");
 		java.util.List<com.sqlapp.data.db.partition.ExistingPartition> found = new PostgresPartitionInspector()
 				.partitionsOf(parent(), java.util.List.of(foreign, partitioned, ordinary));
 		org.junit.jupiter.api.Assertions.assertEquals(

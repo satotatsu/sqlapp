@@ -238,6 +238,26 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 	 *                                          schemas
 	 */
 	public Check check(final DbCommonObject<?> before, final DbCommonObject<?> after) {
+		return checkTables(before, after);
+	}
+
+	/**
+	 * Compares every declaration with several schema objects at once, such as the
+	 * objects read from a database and the Schema XML objects they are synchronized
+	 * with.
+	 *
+	 * @param before objects before the change: Catalogs, Schemas or Tables
+	 * @param after  objects after the change
+	 * @return the applied declarations and the warnings
+	 * @throws ColumnRenameDeclarationException when a declaration contradicts the
+	 *                                          schemas
+	 */
+	public Check checkAll(final Iterable<? extends DbCommonObject<?>> before,
+			final Iterable<? extends DbCommonObject<?>> after) {
+		return checkTables(before, after);
+	}
+
+	private Check checkTables(final Object before, final Object after) {
 		if (isEmpty()) {
 			return Check.EMPTY;
 		}

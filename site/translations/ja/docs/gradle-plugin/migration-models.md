@@ -629,6 +629,10 @@ SELECTの別名は宣言した列名と完全に一致させてください。
 
 ### 置換方式とロック {#replacement-and-locks}
 
+`replacement`の既定値は`AUTO`です。PostgreSQL／Aurora PostgreSQL／AlloyDBでは
+TRUNCATE、YugabyteDB／CockroachDBではDELETEを使います。後者の2製品では明示的な
+TRUNCATEを拒否します。次の表はPostgreSQLでの動作です。
+
 | `replacement` | 動作 |
 |---|---|
 | `TRUNCATE`（既定） | 高速で領域を回収します。ACCESS EXCLUSIVEロックを取るため、依存ビュー経由の読み取りを含むテーブルへの他のアクセスは、そのモデルの構築中だけでなく、実行全体がコミットまたはロールバックされるまで待ちます。`RESTRICT`と`CONTINUE IDENTITY`を使います。 |
@@ -642,7 +646,7 @@ SELECTの別名は宣言した列名と完全に一致させてください。
 
 ```groovy
 executeMigrationModels {
-    replacement = 'DELETE'      // keep reads running; default TRUNCATE
+    replacement = 'DELETE'      // optional; AUTO uses the engine default
     lockTimeout = 'PT10S'       // ISO-8601; default 3 seconds
 }
 ```
@@ -712,3 +716,25 @@ NULLは、サーバーがもう状態を保持していないことを意味し�
 Gradle Wrapper。各サーバーで、Executorの単体テスト8件、Executorの統合テスト11件、
 コマンド／パイプラインの統合テスト6件が、スキップなしで成功しました。第1a段階では他の
 メジャーバージョンは実行していません。
+
+## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}
+
+YugabyteDB（PG15 YSQL）とCockroachDB 24.3以降では、同じコマンドからVIEW、TABLE、
+INCREMENTALモデルを実行できます。`replacement`を省略すると（`AUTO`）、DELETEを使い、
+明示的なTRUNCATEは拒否します。データテストを含むモデル実行全体をまとめてコミットまたは
+ロールバックします。スキーマの再構築には対応していません。
+
+YSQLでは、サーバーでtransactional DDLとadvisory lockを明示的に有効にする必要があります。
+sqlappは機能フラグを変更せず、利用できるか確認します。advisory try-lockで、出力への
+書き込み実行どうしを`lockTimeout`の範囲で調整します。CockroachDBでは読み書き可能な
+SERIALIZABLEトランザクションを使い、通常の作業テーブルと内部の`_sqlapp_transform_views`
+所有権管理表を利用し、トランザクション内だけDDLの自動コミットを無効にします。
+advisory lockは取得せず、競合する実行はSQLSTATE 40001で失敗する場合があるため、
+再実行前に結果を確認してください。モデルSQLを自動で再実行することはありません。
+`lockTimeout`はデータベースのロック待機を制限します。
+
+どちらのアダプターも、分散トランザクションの`transactionId`や`statusQuery`を返しません。
+コミット応答が失われた場合は結果が不確実なため、照合が必要です。PostgreSQLのローカル
+トランザクションIDから分散コミットの成否を推定しないでください。サーバーの要件、
+検証したバージョン、権限の制約は、[YSQLガイド](../../sqlapp-core-yugabyte/README.md#sqlapp-transform)と
+[CockroachDBガイド](../../sqlapp-core-cockroach/README.md#sqlapp-transform)を参照してください。

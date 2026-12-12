@@ -7,6 +7,18 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+
+## Transform replacement defaults
+
+`MigrationModelExecutionSettings.DEFAULT`, model commands and Gradle tasks now
+use `Replacement.AUTO` instead of an explicit `TRUNCATE`. PostgreSQL, Aurora
+PostgreSQL and AlloyDB resolve AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve
+it to DELETE. Execution evidence records the resolved operation. Explicit
+TRUNCATE is rejected on the latter engines. No model YAML change is required.
+Update exhaustive switches over `Replacement`, default-value assertions and
+custom executors that inspect settings. `isDefault()` now identifies AUTO with
+the default lock timeout; an explicit replacement is an override.
+
 ## Transform publication outcomes
 
 MySQL and MariaDB Transform publication exceptions now share

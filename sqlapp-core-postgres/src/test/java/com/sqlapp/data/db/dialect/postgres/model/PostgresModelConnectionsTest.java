@@ -12,32 +12,45 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PostgresModelConnectionsTest {
 	@SuppressWarnings("unchecked")
 	private static <T> T proxy(Class<T> type, java.lang.reflect.InvocationHandler handler) {
-		return (T) Proxy.newProxyInstance(type.getClassLoader(),new Class<?>[]{type},handler);
+		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler);
 	}
-	@ParameterizedTest @ValueSource(strings={"Aurora PostgreSQL","AlloyDB"})
+
+	@ParameterizedTest
+	@ValueSource(strings = { "Aurora PostgreSQL", "AlloyDB" })
 	void unknownStatusAndQueryFailuresCloseResourcesWithoutMutatingTransactions(String product) {
-		for (boolean queryFails : List.of(false,true)) {
+		for (boolean queryFails : List.of(false, true)) {
 			var closed = new ArrayList<String>();
-			var denied = new SQLException("secret driver details","42501");
-			var connection = proxy(Connection.class,(p,m,a) -> switch(m.getName()) {
-				case "isReadOnly" -> false;
-				case "createStatement" -> proxy(Statement.class,(s,sm,sa) -> switch(sm.getName()) {
-					case "executeQuery" -> {
-						if(queryFails) throw denied;
-						yield proxy(ResultSet.class,(r,rm,ra) -> switch(rm.getName()) {
-							case "next" -> false;
-							case "close" -> { closed.add("rows"); yield null; }
-							default -> throw new AssertionError(rm.getName());
-						});
-					}
-					case "close" -> { closed.add("statement"); yield null; }
-					default -> throw new AssertionError(sm.getName());
+			var denied = new SQLException("secret driver details", "42501");
+			var connection = proxy(Connection.class, (p, m, a) -> switch (m.getName()) {
+			case "isReadOnly" -> false;
+			case "createStatement" -> proxy(Statement.class, (s, sm, sa) -> switch (sm.getName()) {
+			case "executeQuery" -> {
+				if (queryFails)
+					throw denied;
+				yield proxy(ResultSet.class, (r, rm, ra) -> switch (rm.getName()) {
+				case "next" -> false;
+				case "close" -> {
+					closed.add("rows");
+					yield null;
+				}
+				default -> throw new AssertionError(rm.getName());
 				});
-				default -> throw new AssertionError("Connection must not be mutated: "+m.getName());
+			}
+			case "close" -> {
+				closed.add("statement");
+				yield null;
+			}
+			default -> throw new AssertionError(sm.getName());
 			});
-			var failure = assertThrows(SQLException.class,() -> PostgresModelConnections.requireWriter(connection,product));
-			if(queryFails) assertSame(denied,failure); else assertTrue(failure.getMessage().contains(product));
-			assertEquals(queryFails ? List.of("statement") : List.of("rows","statement"),closed);
+			default -> throw new AssertionError("Connection must not be mutated: " + m.getName());
+			});
+			var failure = assertThrows(SQLException.class,
+					() -> PostgresModelConnections.requireWriter(connection, product));
+			if (queryFails)
+				assertSame(denied, failure);
+			else
+				assertTrue(failure.getMessage().contains(product));
+			assertEquals(queryFails ? List.of("statement") : List.of("rows", "statement"), closed);
 		}
 	}
 }

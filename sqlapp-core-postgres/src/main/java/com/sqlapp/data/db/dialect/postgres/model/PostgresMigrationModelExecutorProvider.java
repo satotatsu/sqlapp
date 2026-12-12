@@ -10,7 +10,10 @@ import com.sqlapp.data.db.dialect.postgres.Postgres100;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
-/** PostgreSQL 10+ model executor provider (sqlapp Transform). The dialect itself still supports older servers. */
+/**
+ * PostgreSQL 10+ model executor provider (sqlapp Transform). The dialect itself
+ * still supports older servers.
+ */
 public class PostgresMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override
 	public boolean supports(final Dialect dialect) {

@@ -4,6 +4,17 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+
+## Transformの置換方式の既定値 {#transform-replacement-defaults}
+
+`MigrationModelExecutionSettings.DEFAULT`、モデルのコマンド、Gradleタスクの既定値を、
+明示的な`TRUNCATE`から`Replacement.AUTO`へ変更しました。PostgreSQL、Aurora PostgreSQL、
+AlloyDBではAUTOをTRUNCATEへ、YugabyteDBとCockroachDBではDELETEへ解決します。
+実行結果には解決後の方式を記録します。後者の2製品では明示的なTRUNCATEを拒否します。
+モデルYAMLの変更は不要です。`Replacement`の網羅的なswitch、既定値を検査するテスト、
+設定を直接参照する独自Executorは更新してください。`isDefault()`は、AUTOかつ
+ロック待機時間が既定の場合を表し、明示的な置換方式は上書き設定として扱います。
+
 ## Transformの公開結果 {#transform-publication-outcomes}
 
 MySQLとMariaDBのTransform公開例外は、

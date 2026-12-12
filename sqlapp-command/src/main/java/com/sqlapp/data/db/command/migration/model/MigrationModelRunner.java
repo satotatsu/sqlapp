@@ -135,7 +135,9 @@ public final class MigrationModelRunner {
 	 * run, including incremental rows and their recorded fingerprints, is rolled
 	 * back. Executors without transaction support publish each model independently:
 	 * earlier successes remain, data-test failure does not undo them, and no JDBC
-	 * transaction methods are called. The first failed model stops the build.
+	 * transaction methods are called. The first failed model stops the build. The
+	 * connection must be in auto-commit mode: the run owns its transaction and
+	 * never commits work the caller left open.
 	 */
 	public static Result run(final Connection connection, final MigrationModelPlan plan,
 			final List<MigrationModel> selected, final Options options) throws SQLException {
@@ -144,9 +146,12 @@ public final class MigrationModelRunner {
 		final MigrationModelExecutor executor = MigrationModelExecutorResolver.resolve(connection);
 		final boolean autoCommit = connection.getAutoCommit();
 		final boolean transactional = executor.supportsTransactions();
-		if (!transactional && !autoCommit) {
-			throw new IllegalArgumentException(
-					"This model executor requires auto-commit; model publications cannot be rolled back.");
+		if (!autoCommit) {
+			throw new IllegalArgumentException(transactional
+					? "Model runs need an auto-commit connection: the run commits its own transaction and does not join"
+							+ " a transaction the caller has open. Commit or roll back that transaction and enable"
+							+ " auto-commit first."
+					: "This model executor requires auto-commit; model publications cannot be rolled back.");
 		}
 		final String runId = UUID.randomUUID().toString();
 		final String attemptId = UUID.randomUUID().toString();

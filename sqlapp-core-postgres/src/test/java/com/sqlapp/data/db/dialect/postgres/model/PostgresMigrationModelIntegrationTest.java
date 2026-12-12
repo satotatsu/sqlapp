@@ -18,7 +18,7 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
  * commit and use a second connection, and the privilege test creates and drops
  * a role.
  */
-@EnabledIfEnvironmentVariable(named="SQLAPP_TEST_POSTGRES_MODELS_URL", matches=".+")
+@EnabledIfEnvironmentVariable(named = "SQLAPP_TEST_POSTGRES_MODELS_URL", matches = ".+")
 class PostgresMigrationModelIntegrationTest {
 	static final MigrationModelExecutionSettings DELETE = new MigrationModelExecutionSettings(Replacement.DELETE, null);
 	final List<Connection> connections = new ArrayList<>();
@@ -27,67 +27,122 @@ class PostgresMigrationModelIntegrationTest {
 
 	Connection open() throws SQLException {
 		var opened = DriverManager.getConnection(System.getenv("SQLAPP_TEST_POSTGRES_MODELS_URL"),
-			System.getenv("SQLAPP_TEST_POSTGRES_MODELS_USER"), System.getenv("SQLAPP_TEST_POSTGRES_MODELS_PASSWORD"));
+				System.getenv("SQLAPP_TEST_POSTGRES_MODELS_USER"),
+				System.getenv("SQLAPP_TEST_POSTGRES_MODELS_PASSWORD"));
 		opened.setAutoCommit(false);
 		connections.add(opened);
 		return opened;
 	}
-	@BeforeEach void connect() throws Exception {
+
+	@BeforeEach
+	void connect() throws Exception {
 		connection = open();
 		schema = "model_" + UUID.randomUUID().toString().replace("-", "");
 	}
-	@AfterEach void close() throws Exception {
-		for (var opened : connections) { try { if (!opened.getAutoCommit()) opened.rollback(); } finally { opened.close(); } }
+
+	@AfterEach
+	void close() throws Exception {
+		for (var opened : connections) {
+			try {
+				if (!opened.getAutoCommit())
+					opened.rollback();
+			} finally {
+				opened.close();
+			}
+		}
 		try (var cleanup = open()) {
 			cleanup.setAutoCommit(true);
 			try (var statement = cleanup.createStatement()) {
 				statement.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-				statement.execute("DO $$BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sqlapp_model_writer') THEN"
-					+ " DROP OWNED BY sqlapp_model_writer; DROP ROLE sqlapp_model_writer; END IF; END$$");
+				statement.execute(
+						"DO $$BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sqlapp_model_writer') THEN"
+								+ " DROP OWNED BY sqlapp_model_writer; DROP ROLE sqlapp_model_writer; END IF; END$$");
 			}
 		}
 	}
-	MigrationModel model(String name, MigrationModel.Materialization kind, List<MigrationModelColumn> columns, List<String> keys) {
+
+	MigrationModel model(String name, MigrationModel.Materialization kind, List<MigrationModelColumn> columns,
+			List<String> keys) {
 		return new MigrationModel(name, schema, "SELECT 1", kind, Map.of("value", "O'Reilly"), columns, keys);
 	}
-	MigrationModel view() { return model("Order", MigrationModel.Materialization.VIEW, List.of(), List.of()); }
-	MigrationModel table() { return model("Order", MigrationModel.Materialization.TABLE, List.of(), List.of()); }
+
+	MigrationModel view() {
+		return model("Order", MigrationModel.Materialization.VIEW, List.of(), List.of());
+	}
+
+	MigrationModel table() {
+		return model("Order", MigrationModel.Materialization.TABLE, List.of(), List.of());
+	}
+
 	MigrationModel declared() {
 		return model("Order", MigrationModel.Materialization.TABLE,
-			List.of(new MigrationModelColumn("id", DataType.INT, null, null, true),
-				new MigrationModelColumn("value", DataType.VARCHAR, 10L, null, false)), List.of("id"));
+				List.of(new MigrationModelColumn("id", DataType.INT, null, null, true),
+						new MigrationModelColumn("value", DataType.VARCHAR, 10L, null, false)),
+				List.of("id"));
 	}
+
 	MigrationModel incremental() {
 		return model("Order", MigrationModel.Materialization.INCREMENTAL,
-			List.of(new MigrationModelColumn("id", DataType.INT, null, null, false),
-				new MigrationModelColumn("part", DataType.INT, null, null, false),
-				new MigrationModelColumn("value", DataType.VARCHAR, 10L, null, true)), List.of("id", "part"));
+				List.of(new MigrationModelColumn("id", DataType.INT, null, null, false),
+						new MigrationModelColumn("part", DataType.INT, null, null, false),
+						new MigrationModelColumn("value", DataType.VARCHAR, 10L, null, true)),
+				List.of("id", "part"));
 	}
+
 	/** A fresh executor that has begun its run, as the Runner does. */
-	PostgresMigrationModelExecutor begin(Connection on, MigrationModelExecutionSettings settings, MigrationModel... models) throws SQLException {
+	PostgresMigrationModelExecutor begin(Connection on, MigrationModelExecutionSettings settings,
+			MigrationModel... models) throws SQLException {
 		var executor = (PostgresMigrationModelExecutor) MigrationModelExecutorResolver.resolve(on);
 		executor.validateModels(on, List.of(models));
 		executor.beginRun(on, List.of(models), settings);
 		return executor;
 	}
+
 	PostgresMigrationModelExecutor begin(MigrationModel... models) throws SQLException {
 		return begin(connection, MigrationModelExecutionSettings.DEFAULT, models);
 	}
-	Object scalar(String sql) throws Exception { return scalar(connection, sql); }
-	static Object scalar(Connection on, String sql) throws Exception {
-		try (var statement = on.createStatement(); var rows = statement.executeQuery(sql)) { rows.next(); return rows.getObject(1); }
-	}
-	void sql(String sql) throws Exception { try (var statement = connection.createStatement()) { statement.execute(sql); } }
-	String relation() { return schema + ".\"Order\""; }
-	Object oid() throws Exception { return scalar("SELECT '" + relation() + "'::regclass::oid"); }
-	String comment() throws Exception { return (String) scalar("SELECT obj_description('" + relation() + "'::regclass,'pg_class')"); }
-	void noStage() throws Exception {
-		assertEquals(0L, scalar("SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname LIKE 'sqlapp_model_%'"));
-	}
-	/** Commits the run, then begins the next transaction on the same connection. */
-	void commit() throws SQLException { connection.commit(); }
 
-	@Test void buildsViewsAndTablesAndKeepsThemOnRebuild() throws Exception {
+	Object scalar(String sql) throws Exception {
+		return scalar(connection, sql);
+	}
+
+	static Object scalar(Connection on, String sql) throws Exception {
+		try (var statement = on.createStatement(); var rows = statement.executeQuery(sql)) {
+			rows.next();
+			return rows.getObject(1);
+		}
+	}
+
+	void sql(String sql) throws Exception {
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
+	String relation() {
+		return schema + ".\"Order\"";
+	}
+
+	Object oid() throws Exception {
+		return scalar("SELECT '" + relation() + "'::regclass::oid");
+	}
+
+	String comment() throws Exception {
+		return (String) scalar("SELECT obj_description('" + relation() + "'::regclass,'pg_class')");
+	}
+
+	void noStage() throws Exception {
+		assertEquals(0L, scalar(
+				"SELECT count(*) FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname LIKE 'sqlapp_model_%'"));
+	}
+
+	/** Commits the run, then begins the next transaction on the same connection. */
+	void commit() throws SQLException {
+		connection.commit();
+	}
+
+	@Test
+	void buildsViewsAndTablesAndKeepsThemOnRebuild() throws Exception {
 		var view = view();
 		begin(view).materialize(connection, view, "SELECT /*value*/'x'::text AS name");
 		assertEquals("O'Reilly", scalar("SELECT name FROM " + relation()));
@@ -110,7 +165,8 @@ class PostgresMigrationModelIntegrationTest {
 		noStage();
 	}
 
-	@Test void dataOnlyRebuildKeepsIndexesGrantsCommentsAndDependentViews() throws Exception {
+	@Test
+	void dataOnlyRebuildKeepsIndexesGrantsCommentsAndDependentViews() throws Exception {
 		for (var settings : List.of(MigrationModelExecutionSettings.DEFAULT, DELETE)) {
 			var model = declared();
 			begin(connection, settings, model).materialize(connection, model, "SELECT 1 AS id, 'a'::text AS value");
@@ -128,27 +184,32 @@ class PostgresMigrationModelIntegrationTest {
 			assertEquals("kept", scalar("SELECT col_description('" + relation() + "'::regclass, 2)"));
 			// Extra constraints stay in force: the violation rolls the model back.
 			var executor = begin(connection, settings, model);
-			assertThrows(SQLException.class, () -> executor.materialize(connection, model, "SELECT 3 AS id, 'bad'::text AS value"));
+			assertThrows(SQLException.class,
+					() -> executor.materialize(connection, model, "SELECT 3 AS id, 'bad'::text AS value"));
 			assertEquals("b", scalar("SELECT value FROM " + relation()));
 			noStage();
 			connection.rollback();
 		}
 	}
 
-	@Test void refusesStructureKindAndUnmanagedOutputsWithoutChanges() throws Exception {
+	@Test
+	void refusesStructureKindAndUnmanagedOutputsWithoutChanges() throws Exception {
 		var view = view();
 		begin(view).materialize(connection, view, "SELECT 1 AS id");
 		var executor = begin(view);
-		var incompatible = assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, view, "SELECT 'x'::text AS id"));
+		var incompatible = assertThrows(IllegalArgumentException.class,
+				() -> executor.materialize(connection, view, "SELECT 'x'::text AS id"));
 		assertTrue(incompatible.getMessage().contains("not supported yet"));
 		assertEquals(1, scalar("SELECT id FROM " + relation()));
 		var table = table();
-		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage().contains("changing the kind"));
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage()
+				.contains("changing the kind"));
 		sql("DROP VIEW " + relation());
 
 		begin(table).materialize(connection, table, "SELECT 1 AS id");
 		var undeclared = begin(table);
-		assertThrows(IllegalArgumentException.class, () -> undeclared.materialize(connection, table, "SELECT 1 AS id, 2 AS extra"));
+		assertThrows(IllegalArgumentException.class,
+				() -> undeclared.materialize(connection, table, "SELECT 1 AS id, 2 AS extra"));
 		assertThrows(IllegalArgumentException.class, () -> begin(declared()));
 		assertEquals(1, scalar("SELECT id FROM " + relation()));
 
@@ -156,20 +217,21 @@ class PostgresMigrationModelIntegrationTest {
 		var unmanaged = assertThrows(IllegalArgumentException.class, () -> begin(table));
 		assertTrue(unmanaged.getMessage().contains("no management marker"));
 		assertEquals("user comment", comment());
-		sql("COMMENT ON TABLE " + relation() + " IS 'sqlapp-transform:1 model=Other schema=" + schema + " relation=Other'");
-		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage().contains("renamed or moved"));
+		sql("COMMENT ON TABLE " + relation() + " IS 'sqlapp-transform:1 model=Other schema=" + schema
+				+ " relation=Other'");
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage()
+				.contains("renamed or moved"));
 		noStage();
 	}
 
-	@Test void refusesIncomingForeignKeysAndUnsupportedWriteEffects() throws Exception {
+	@Test
+	void refusesIncomingForeignKeysAndUnsupportedWriteEffects() throws Exception {
 		var model = declared();
-		for (String feature : List.of(
-				"CREATE TABLE %s.child (id int REFERENCES %s (id))",
+		for (String feature : List.of("CREATE TABLE %s.child (id int REFERENCES %s (id))",
 				"ALTER TABLE %2$s ADD COLUMN parent int REFERENCES %2$s (id)",
 				"CREATE FUNCTION %1$s.noop() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END';"
-					+ " CREATE TRIGGER t BEFORE INSERT ON %2$s FOR EACH ROW EXECUTE PROCEDURE %1$s.noop()",
-				"ALTER TABLE %2$s ENABLE ROW LEVEL SECURITY",
-				"CREATE TABLE %1$s.inherited () INHERITS (%2$s)",
+						+ " CREATE TRIGGER t BEFORE INSERT ON %2$s FOR EACH ROW EXECUTE PROCEDURE %1$s.noop()",
+				"ALTER TABLE %2$s ENABLE ROW LEVEL SECURITY", "CREATE TABLE %1$s.inherited () INHERITS (%2$s)",
 				"ALTER TABLE %2$s ADD COLUMN serial_id serial",
 				"ALTER TABLE %2$s ADD COLUMN generated_id int GENERATED ALWAYS AS IDENTITY")) {
 			begin(model).materialize(connection, model, "SELECT 1 AS id, 'a'::text AS value");
@@ -192,20 +254,26 @@ class PostgresMigrationModelIntegrationTest {
 		assertEquals(2, scalar("SELECT id FROM " + relation()));
 	}
 
-	@Test void mergesCompositeKeysAndRecordsLineageOnlyWhenItChanges() throws Exception {
+	@Test
+	void mergesCompositeKeysAndRecordsLineageOnlyWhenItChanges() throws Exception {
 		var model = incremental();
-		begin(model).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'old' AS value", false, "lineage");
+		begin(model).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'old' AS value", false,
+				"lineage");
 		String marker = comment();
-		begin(model).materializeIncremental(connection, model, "SELECT * FROM (VALUES (1,1,'new'),(1,2,'added')) t(id,part,value)", true, "lineage");
-		begin(model).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'empty' AS value WHERE false", true, "lineage");
+		begin(model).materializeIncremental(connection, model,
+				"SELECT * FROM (VALUES (1,1,'new'),(1,2,'added')) t(id,part,value)", true, "lineage");
+		begin(model).materializeIncremental(connection, model,
+				"SELECT 1 AS id, 1 AS part, 'empty' AS value WHERE false", true, "lineage");
 		assertEquals(2L, scalar("SELECT count(*) FROM " + relation()));
 		assertEquals("new", scalar("SELECT value FROM " + relation() + " WHERE part=1"));
 		var executor = begin(model);
 		assertEquals("lineage", executor.incrementalState(connection, model).fingerprint());
 		Object oid = oid();
-		executor.materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'same' AS value", false, "lineage");
+		executor.materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'same' AS value", false,
+				"lineage");
 		assertEquals(marker, comment());
-		begin(model).materializeIncremental(connection, model, "SELECT 2 AS id, 3 AS part, 'reset' AS value", false, "new-lineage");
+		begin(model).materializeIncremental(connection, model, "SELECT 2 AS id, 3 AS part, 'reset' AS value", false,
+				"new-lineage");
 		assertEquals(1L, scalar("SELECT count(*) FROM " + relation()));
 		assertEquals(oid, oid());
 		assertEquals("new-lineage", begin(model).incrementalState(connection, model).fingerprint());
@@ -215,15 +283,19 @@ class PostgresMigrationModelIntegrationTest {
 		noStage();
 	}
 
-	@Test void rejectsKeysNullsAndLossyValuesWithoutChangingOutputOrLineage() throws Exception {
+	@Test
+	void rejectsKeysNullsAndLossyValuesWithoutChangingOutputOrLineage() throws Exception {
 		var model = incremental();
-		begin(model).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'old' AS value", false, "original");
+		begin(model).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'old' AS value", false,
+				"original");
 		for (String query : List.of("SELECT * FROM (VALUES (1,1,'a'),(1,1,'b')) t(id,part,value)",
 				"SELECT NULL::int AS id, 1 AS part, 'x' AS value", "SELECT 1 AS id, 1 AS part, NULL::text AS value",
 				"SELECT 1 AS id, 1 AS part, 'much too long' AS value")) {
 			var executor = begin(model);
-			assertThrows(Exception.class, () -> executor.materializeIncremental(connection, model, query, true, "original"));
-			assertThrows(Exception.class, () -> executor.materializeIncremental(connection, model, query, false, "changed"));
+			assertThrows(Exception.class,
+					() -> executor.materializeIncremental(connection, model, query, true, "original"));
+			assertThrows(Exception.class,
+					() -> executor.materializeIncremental(connection, model, query, false, "changed"));
 			assertEquals("old", scalar("SELECT value FROM " + relation()));
 			assertEquals("original", executor.incrementalState(connection, model).fingerprint());
 			noStage();
@@ -231,11 +303,12 @@ class PostgresMigrationModelIntegrationTest {
 		for (var column : List.of(new MigrationModelColumn("v", DataType.DECIMAL, 5L, 2, true),
 				new MigrationModelColumn("v", DataType.TIMESTAMP, 3L, null, true),
 				new MigrationModelColumn("v", DataType.VARBINARY, 2L, null, true))) {
-			var typed = model("Typed" + column.dataType(), MigrationModel.Materialization.TABLE, List.of(column), List.of());
+			var typed = model("Typed" + column.dataType(), MigrationModel.Materialization.TABLE, List.of(column),
+					List.of());
 			String bad = switch (column.dataType()) {
-				case DECIMAL -> "SELECT 1.234::numeric AS v";
-				case TIMESTAMP -> "SELECT timestamp '2026-01-01 00:00:00.1234' AS v";
-				default -> "SELECT decode('010203','hex') AS v";
+			case DECIMAL -> "SELECT 1.234::numeric AS v";
+			case TIMESTAMP -> "SELECT timestamp '2026-01-01 00:00:00.1234' AS v";
+			default -> "SELECT decode('010203','hex') AS v";
 			};
 			var executor = begin(typed);
 			assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, typed, bad));
@@ -243,40 +316,51 @@ class PostgresMigrationModelIntegrationTest {
 		}
 	}
 
-	@Test void nonOwnerReusesOutputsWithDataPrivilegesOnly() throws Exception {
+	@Test
+	void nonOwnerReusesOutputsWithDataPrivilegesOnly() throws Exception {
 		var model = incremental();
 		var view = model("Report", MigrationModel.Materialization.VIEW, List.of(), List.of());
-		begin(model, view).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'a' AS value", false, "lineage");
+		begin(model, view).materializeIncremental(connection, model, "SELECT 1 AS id, 1 AS part, 'a' AS value", false,
+				"lineage");
 		sql("CREATE ROLE sqlapp_model_writer");
 		sql("GRANT USAGE ON SCHEMA " + schema + " TO sqlapp_model_writer");
 		sql("GRANT SELECT, INSERT, UPDATE, DELETE ON " + relation() + " TO sqlapp_model_writer");
 		begin(view).materialize(connection, view, "SELECT 1 AS id");
 		commit();
 		var writer = open();
-		try (var statement = writer.createStatement()) { statement.execute("SET ROLE sqlapp_model_writer"); }
+		try (var statement = writer.createStatement()) {
+			statement.execute("SET ROLE sqlapp_model_writer");
+		}
 		// Unchanged lineage: rows only, no comment.
-		begin(writer, DELETE, model).materializeIncremental(writer, model, "SELECT 1 AS id, 1 AS part, 'b' AS value", true, "lineage");
-		begin(writer, DELETE, model).materializeIncremental(writer, model, "SELECT 2 AS id, 1 AS part, 'c' AS value", false, "lineage");
+		begin(writer, DELETE, model).materializeIncremental(writer, model, "SELECT 1 AS id, 1 AS part, 'b' AS value",
+				true, "lineage");
+		begin(writer, DELETE, model).materializeIncremental(writer, model, "SELECT 2 AS id, 1 AS part, 'c' AS value",
+				false, "lineage");
 		assertEquals("c", scalar(writer, "SELECT value FROM " + relation()));
-		var truncate = assertThrows(IllegalArgumentException.class, () -> begin(writer, MigrationModelExecutionSettings.DEFAULT, model)
-				.materializeIncremental(writer, model, "SELECT 3 AS id, 1 AS part, 'd' AS value", false, "lineage"));
+		var truncate = assertThrows(IllegalArgumentException.class,
+				() -> begin(writer, MigrationModelExecutionSettings.DEFAULT, model).materializeIncremental(writer,
+						model, "SELECT 3 AS id, 1 AS part, 'd' AS value", false, "lineage"));
 		assertTrue(truncate.getMessage().contains("DELETE replacement"));
 		var lineage = assertThrows(IllegalArgumentException.class, () -> begin(writer, DELETE, model)
 				.materializeIncremental(writer, model, "SELECT 3 AS id, 1 AS part, 'd' AS value", false, "changed"));
 		assertTrue(lineage.getMessage().contains("owner"));
-		assertThrows(IllegalArgumentException.class, () -> begin(writer, DELETE, view).materialize(writer, view, "SELECT 2 AS id"));
+		assertThrows(IllegalArgumentException.class,
+				() -> begin(writer, DELETE, view).materialize(writer, view, "SELECT 2 AS id"));
 		assertEquals("c", scalar(writer, "SELECT value FROM " + relation()));
 		writer.rollback();
 	}
 
-	@Test void outputLocksExcludeRunsAcrossConnectionsAndSchemaSpellings() throws Exception {
+	@Test
+	void outputLocksExcludeRunsAcrossConnectionsAndSchemaSpellings() throws Exception {
 		var model = declared();
 		begin(model).materialize(connection, model, "SELECT 1 AS id, 'a'::text AS value");
 		commit();
 		var executor = begin(model);
 		executor.materialize(connection, model, "SELECT 2 AS id, 'b'::text AS value");
 		var other = open();
-		try (var statement = other.createStatement()) { statement.execute("SET search_path TO " + schema); }
+		try (var statement = other.createStatement()) {
+			statement.execute("SET search_path TO " + schema);
+		}
 		var unqualified = new MigrationModel("Order", null, "SELECT 1", MigrationModel.Materialization.TABLE, Map.of(),
 				model.columns(), model.primaryKey());
 		var quick = new MigrationModelExecutionSettings(Replacement.TRUNCATE, Duration.ofMillis(200));
@@ -304,7 +388,8 @@ class PostgresMigrationModelIntegrationTest {
 		assertEquals("c", scalar(other, "SELECT value FROM " + relation()));
 	}
 
-	@Test void defaultLockTimeoutIsThreeSecondsAndReportedInEvidence() throws Exception {
+	@Test
+	void defaultLockTimeoutIsThreeSecondsAndReportedInEvidence() throws Exception {
 		var model = declared();
 		var executor = begin(model);
 		assertEquals("3s", scalar("SHOW lock_timeout"));
@@ -329,7 +414,8 @@ class PostgresMigrationModelIntegrationTest {
 		assertNotEquals("3s", scalar("SHOW lock_timeout"));
 	}
 
-	@Test void laterFailureRollsBackOutputsAndNewMarkers() throws Exception {
+	@Test
+	void laterFailureRollsBackOutputsAndNewMarkers() throws Exception {
 		var first = declared();
 		var second = model("Second", MigrationModel.Materialization.TABLE, List.of(), List.of());
 		var executor = begin(first, second);
@@ -340,10 +426,36 @@ class PostgresMigrationModelIntegrationTest {
 		noStage();
 	}
 
-	@Test void buildsRequireBeginRun() throws Exception {
+	@Test
+	void buildsRequireBeginRun() throws Exception {
 		var executor = MigrationModelExecutorResolver.resolve(connection);
 		var model = declared();
 		executor.validateModels(connection, List.of(model));
-		assertThrows(IllegalStateException.class, () -> executor.materialize(connection, model, "SELECT 1 AS id, 'a' AS value"));
+		assertThrows(IllegalStateException.class,
+				() -> executor.materialize(connection, model, "SELECT 1 AS id, 'a' AS value"));
+	}
+
+	@Test
+	void modelWithoutSchemaIsResolvedOnlyInCurrentSchema() throws Exception {
+		String other = schema + "_b";
+		var unqualified = new MigrationModel("Order", null, "SELECT 1", MigrationModel.Materialization.TABLE, Map.of(),
+				List.of(), List.of());
+		try {
+			sql("CREATE SCHEMA " + schema);
+			sql("CREATE SCHEMA " + other);
+			sql("SET LOCAL search_path TO " + other);
+			begin(unqualified).materialize(connection, unqualified, "SELECT 1 AS id");
+			connection.commit();
+			// The managed table later on the search_path is not current_schema(), so it
+			// is neither taken over nor locked under another key: a new table is built.
+			sql("SET LOCAL search_path TO " + schema + ", " + other);
+			begin(unqualified).materialize(connection, unqualified, "SELECT 2 AS id");
+			assertEquals(2, scalar("SELECT id FROM " + schema + ".\"Order\""));
+			assertEquals(1, scalar("SELECT id FROM " + other + ".\"Order\""));
+		} finally {
+			connection.rollback();
+			sql("DROP SCHEMA IF EXISTS " + other + " CASCADE");
+			connection.commit();
+		}
 	}
 }

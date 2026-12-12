@@ -151,9 +151,8 @@ class PostgresPartitionDdlFactoryTest {
 		assertThrows(IllegalArgumentException.class, () -> factory(DialectHolder.postgreSQL130)
 				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE));
 		PartitionDdlFactory factory = factory(DialectHolder.postgreSQL140);
-		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e FINALIZE",
-				factory.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE).getFirst()
-						.getSqlText());
+		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e FINALIZE", factory
+				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE).getFirst().getSqlText());
 		assertTrue(factory.requiresNoTransaction(DetachMode.FINALIZE));
 	}
 

@@ -108,7 +108,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * Replacement of existing model tables in the MODELS step; see
 	 * {@link ExecuteMigrationModelsCommand#setReplacement}.
 	 */
-	private com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement replacement = com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.TRUNCATE;
+	private com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement replacement = com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.AUTO;
 	/**
 	 * Lock wait limit of the MODELS step, or null for the engine default; see
 	 * {@link ExecuteMigrationModelsCommand#setLockTimeout}.

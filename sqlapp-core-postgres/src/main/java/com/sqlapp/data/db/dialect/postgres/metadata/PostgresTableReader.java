@@ -80,8 +80,8 @@ public class PostgresTableReader extends TableReader {
 
 	/**
 	 * Specific key, set to {@code true} on a partition whose concurrent detach is
-	 * pending ({@code pg_inherits.inhdetachpending}, PostgreSQL 14 or later),
-	 * read with {@link #setReadDetachPending(boolean)}.
+	 * pending ({@code pg_inherits.inhdetachpending}, PostgreSQL 14 or later), read
+	 * with {@link #setReadDetachPending(boolean)}.
 	 */
 	public static final String DETACH_PENDING_SPECIFIC = "postgres.detachPending";
 

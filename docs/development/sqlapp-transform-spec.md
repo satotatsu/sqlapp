@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
 
-Status: delivery 1a approved on 2026-12-12; delivery 1b, delivery 2 and delivery 3 proposed.
+Status: delivery 1a implemented on 2026-12-12; delivery 1b, delivery 2 and delivery 3 proposed.
 The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
 Only the approved 1a scope and its applicable shared requirements and acceptance
 criteria gate the current implementation; proposed deliveries do not.
@@ -83,7 +83,7 @@ Delivery 1 is deliberately split into 1a and 1b. The objective of 1a is a thin
 PostgreSQL implementation of existing model execution, not a new recovery platform.
 The earlier external-journal requirements are superseded by this scope.
 
-Status: delivery 1a approved on 2026-12-12; delivery 1b proposed.
+Status: delivery 1a implemented on 2026-12-12; delivery 1b proposed.
 
 ### Entry points and capability boundary
 

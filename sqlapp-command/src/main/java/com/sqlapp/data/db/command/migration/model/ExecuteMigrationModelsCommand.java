@@ -70,11 +70,11 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 
 	/**
 	 * How an engine that keeps existing tables refills them when a model is rebuilt
-	 * from all rows. TRUNCATE (default) is fast but blocks reads of the table until
-	 * the run ends; DELETE lets snapshot reads continue at a higher cost. Engines
-	 * that cannot honour a non-default value reject it.
+	 * from all rows. AUTO (default) selects the engine's safe operation: TRUNCATE
+	 * on PostgreSQL and DELETE on YugabyteDB/CockroachDB. Explicit unsupported
+	 * operations are rejected before output changes.
 	 */
-	private MigrationModelExecutionSettings.Replacement replacement = MigrationModelExecutionSettings.Replacement.TRUNCATE;
+	private MigrationModelExecutionSettings.Replacement replacement = MigrationModelExecutionSettings.Replacement.AUTO;
 
 	/**
 	 * Longest wait for one lock inside the run transaction, or null for the engine

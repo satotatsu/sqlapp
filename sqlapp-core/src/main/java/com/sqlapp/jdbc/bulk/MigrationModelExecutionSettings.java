@@ -16,12 +16,17 @@ import java.util.Objects;
  */
 public record MigrationModelExecutionSettings(Replacement replacement, Duration lockTimeout) {
 
-	/** TRUNCATE replacement and the engine's default lock timeout. */
-	public static final MigrationModelExecutionSettings DEFAULT = new MigrationModelExecutionSettings(
-			Replacement.TRUNCATE, null);
+	/** The engine's safe replacement and default lock timeout. */
+	public static final MigrationModelExecutionSettings DEFAULT = new MigrationModelExecutionSettings(Replacement.AUTO,
+			null);
 
 	/** How the rows of an existing table are replaced; the table itself is kept. */
 	public enum Replacement {
+		/**
+		 * Resolve to the engine's safe default; execution evidence records the resolved
+		 * operation.
+		 */
+		AUTO,
 		/**
 		 * Fast and reclaims space, but blocks every other access to the table,
 		 * including reads through dependent views, until the run ends.

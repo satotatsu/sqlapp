@@ -422,3 +422,8 @@ credentials, inspect SQL semantics, or simulate database changes.
 - [Type-2 snapshots](snapshot.md)
 - [Migration reports](migration-reports.md)
 - [Runnable example project](example-project.md)
+
+Transform tasks use `replacement = 'AUTO'` by default: PostgreSQL, Aurora
+PostgreSQL and AlloyDB use TRUNCATE; YugabyteDB and CockroachDB use DELETE.
+Explicit unsupported operations fail before output changes. See
+[Migration models](migration-models.md#distributed-postgresql-compatible-engines).

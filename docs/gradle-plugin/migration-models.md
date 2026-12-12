@@ -949,6 +949,10 @@ constraint, such as a CHECK, stays in force: a violating row fails the run.
 
 ### Replacement and locks {#replacement-and-locks}
 
+`replacement` defaults to `AUTO`: PostgreSQL/Aurora PostgreSQL/AlloyDB use
+TRUNCATE, while YugabyteDB/CockroachDB use DELETE. Explicit TRUNCATE on the latter
+two engines is rejected. The table below describes PostgreSQL behavior.
+
 | `replacement` | Behavior |
 |---|---|
 | `TRUNCATE` (default) | Fast and reclaims space. Takes ACCESS EXCLUSIVE, so every other access to the table, including reads through dependent views, waits until the whole run commits or rolls back, not just until that model is built. Uses `RESTRICT` and `CONTINUE IDENTITY`. |
@@ -963,7 +967,7 @@ switched automatically.
 
 ```groovy
 executeMigrationModels {
-    replacement = 'DELETE'      // keep reads running; default TRUNCATE
+    replacement = 'DELETE'      // optional; AUTO uses the engine default
     lockTimeout = 'PT10S'       // ISO-8601; default 3 seconds
 }
 ```
@@ -1041,3 +1045,26 @@ Verification of delivery 1a (2026-12-12): PostgreSQL 10.21 and 17.12 in Docker
 on Linux, Java 25 and the Gradle Wrapper. On each server, the 8 executor unit
 tests, the 11 executor integration tests and the 6 command/pipeline integration
 tests passed, with no skips. Other major versions were not run for 1a.
+
+## Distributed PostgreSQL-compatible engines {#distributed-postgresql-compatible-engines}
+
+YugabyteDB (PG15 YSQL) and CockroachDB 24.3+ support VIEW, TABLE and INCREMENTAL
+models through the same commands. Leave `replacement` unset (`AUTO`) for DELETE;
+explicit TRUNCATE is rejected. The complete model run, including data tests,
+commits or rolls back together. Schema rebuilds remain unsupported.
+
+YSQL requires transactional DDL and advisory locks enabled explicitly on the
+server; sqlapp checks these capabilities without changing server feature flags.
+Its advisory try-locks coordinate output writers within `lockTimeout`.
+CockroachDB requires read-write SERIALIZABLE execution, uses ordinary stage
+tables and an internal `_sqlapp_transform_views` ownership table, and disables
+DDL auto-commit locally to the transaction. It does not acquire advisory locks:
+a conflicting run can fail with SQLSTATE 40001 and must be reviewed before retry.
+No model SQL is automatically replayed. `lockTimeout` bounds database lock waits.
+
+Neither adapter reports a distributed `transactionId` or `statusQuery`. A lost
+commit acknowledgement is uncertain and requires reconciliation; do not use
+PostgreSQL local transaction IDs to infer a distributed commit. See the
+[YSQL guide](../../sqlapp-core-yugabyte/README.md#sqlapp-transform) and
+[CockroachDB guide](../../sqlapp-core-cockroach/README.md#sqlapp-transform) for
+server requirements, tested versions and privilege limits.

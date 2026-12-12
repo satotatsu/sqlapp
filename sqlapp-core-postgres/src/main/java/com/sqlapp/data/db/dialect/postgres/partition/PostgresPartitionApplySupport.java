@@ -137,8 +137,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 
 	private static boolean lockFunction(Connection connection, String function, ParentTableIdentity parent)
 			throws SQLException {
-		try (PreparedStatement statement = connection
-				.prepareStatement("SELECT pg_catalog." + function + "(?, ?)")) {
+		try (PreparedStatement statement = connection.prepareStatement("SELECT pg_catalog." + function + "(?, ?)")) {
 			statement.setInt(1, LOCK_KEY);
 			statement.setInt(2, lockKey(parent.id()));
 			try (ResultSet rs = statement.executeQuery()) {
@@ -185,8 +184,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 	}
 
-	private static void setConfig(Connection connection, String name, String value, boolean local)
-			throws SQLException {
+	private static void setConfig(Connection connection, String name, String value, boolean local) throws SQLException {
 		try (PreparedStatement statement = connection
 				.prepareStatement("SELECT pg_catalog.set_config(?, ?, " + local + ")")) {
 			statement.setString(1, name);
