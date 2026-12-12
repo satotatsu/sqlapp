@@ -42,7 +42,8 @@ public record DdlRiskOptions(DiagnosticPolicy policy, String databaseProduct, St
 	}
 
 	public DdlRiskOptions withPolicy(final DiagnosticPolicy value) {
-		return new DdlRiskOptions(value, databaseProduct, databaseVersion, equalsHandler, sqlFiles, inputNotes, liveData);
+		return new DdlRiskOptions(value, databaseProduct, databaseVersion, equalsHandler, sqlFiles, inputNotes,
+				liveData);
 	}
 
 	public DdlRiskOptions withDatabase(final String product, final String version) {

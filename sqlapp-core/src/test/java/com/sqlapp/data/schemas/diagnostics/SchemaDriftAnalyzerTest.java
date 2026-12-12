@@ -75,8 +75,7 @@ class SchemaDriftAnalyzerTest {
 
 	static List<RuleEvaluation> evaluations(final SchemaDriftResult result, final String ruleId,
 			final RuleOutcome outcome) {
-		return result.evaluations().stream().filter(e -> e.ruleId().equals(ruleId) && e.outcome() == outcome)
-				.toList();
+		return result.evaluations().stream().filter(e -> e.ruleId().equals(ruleId) && e.outcome() == outcome).toList();
 	}
 
 	static DiagnosticFinding only(final SchemaDriftResult result) {
@@ -142,8 +141,8 @@ class SchemaDriftAnalyzerTest {
 		assertTrue(text.policyPassed());
 		final SchemaDriftResult strict = SchemaDriftAnalyzer.analyze(catalog(s -> {
 		}), catalog(s -> customer(s).getColumns().get("status").setDefaultValue("'0'::int")),
-				SchemaDriftOptions.defaults()
-						.withPolicy(new DiagnosticPolicy(SeverityThreshold.ERROR, true, java.util.Map.of(), List.of())));
+				SchemaDriftOptions.defaults().withPolicy(
+						new DiagnosticPolicy(SeverityThreshold.ERROR, true, java.util.Map.of(), List.of())));
 		assertFalse(strict.policyPassed());
 
 		final SchemaDriftResult missing = analyze(s -> customer(s).getColumns().get("status").setDefaultValue(null));
@@ -198,8 +197,8 @@ class SchemaDriftAnalyzerTest {
 
 	@Test
 	void sameIndexUnderAnotherNameIsReportedOnce() {
-		final SchemaDriftResult result = analyze(s -> customer(s).getIndexes().get("ix_customer_name")
-				.setName("customer_name_idx"));
+		final SchemaDriftResult result = analyze(
+				s -> customer(s).getIndexes().get("ix_customer_name").setName("customer_name_idx"));
 		final DiagnosticFinding finding = only(result);
 		assertEquals("DRIFT009", finding.ruleId());
 		assertEquals(DiagnosticSeverity.INFO, finding.effectiveSeverity());
@@ -231,8 +230,8 @@ class SchemaDriftAnalyzerTest {
 
 	@Test
 	void unsetCatalogOfTheExpectedInputIsNotADifference() {
-		final SchemaDriftResult result = analyze(s -> s.getTables().forEach(t -> t.getColumns()
-				.forEach(c -> c.setRemarks(null))));
+		final SchemaDriftResult result = analyze(
+				s -> s.getTables().forEach(t -> t.getColumns().forEach(c -> c.setRemarks(null))));
 		assertTrue(result.findings().isEmpty());
 		final Catalog expected = catalog(s -> {
 		});
@@ -270,8 +269,8 @@ class SchemaDriftAnalyzerTest {
 	void unsupportedObjectTypesAreOutOfScopeNotDropped() {
 		final SchemaDriftResult result = analyze(s -> s.getFunctions().add(new Function("calc")));
 		assertTrue(result.findings().isEmpty());
-		final SchemaDriftItem item = result.items().stream()
-				.filter(i -> i.scope() == DiagnosticScope.OUT_OF_SCOPE).findFirst().orElseThrow();
+		final SchemaDriftItem item = result.items().stream().filter(i -> i.scope() == DiagnosticScope.OUT_OF_SCOPE)
+				.findFirst().orElseThrow();
 		assertEquals(SchemaDriftItemKind.EXTRA, item.kind());
 		assertEquals("FUNCTION", item.target().type());
 		assertEquals("calc", item.target().name());
@@ -320,11 +319,10 @@ class SchemaDriftAnalyzerTest {
 		assertEquals(DiagnosticSeverity.WARNING, only(result).defaultSeverity());
 		assertEquals(DiagnosticSeverity.ERROR, only(result).effectiveSeverity());
 		assertFalse(result.policyPassed());
-		assertThrows(DiagnosticConfigurationException.class,
-				() -> SchemaDriftAnalyzer.analyze(catalog(s -> {
-				}), catalog(s -> {
-				}), SchemaDriftOptions.defaults().withPolicy(new DiagnosticPolicy(SeverityThreshold.ERROR, false,
-						java.util.Map.of("DDL001", DiagnosticSeverity.ERROR), List.of()))));
+		assertThrows(DiagnosticConfigurationException.class, () -> SchemaDriftAnalyzer.analyze(catalog(s -> {
+		}), catalog(s -> {
+		}), SchemaDriftOptions.defaults().withPolicy(new DiagnosticPolicy(SeverityThreshold.ERROR, false,
+				java.util.Map.of("DDL001", DiagnosticSeverity.ERROR), List.of()))));
 	}
 
 	@Test
@@ -353,12 +351,11 @@ class SchemaDriftAnalyzerTest {
 	void tableInputsAndKindMismatch() {
 		final Table expected = customer(catalog(s -> {
 		}).getSchemas().get("public"));
-		final Table actual = customer(catalog(s -> customer(s).getColumns().get("name").setNotNull(true))
-				.getSchemas().get("public"));
+		final Table actual = customer(
+				catalog(s -> customer(s).getColumns().get("name").setNotNull(true)).getSchemas().get("public"));
 		final SchemaDriftResult result = SchemaDriftAnalyzer.analyze(expected, actual);
 		assertEquals("DRIFT003", only(result).ruleId());
-		assertThrows(DdlRiskInputException.class,
-				() -> SchemaDriftAnalyzer.analyze(expected, expected.getSchema()));
+		assertThrows(DdlRiskInputException.class, () -> SchemaDriftAnalyzer.analyze(expected, expected.getSchema()));
 	}
 
 	@Test

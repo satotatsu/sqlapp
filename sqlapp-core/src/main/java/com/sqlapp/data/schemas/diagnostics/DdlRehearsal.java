@@ -35,12 +35,12 @@ import com.sqlapp.data.schemas.diagnostics.DdlRehearsalResult.Status;
 
 /**
  * Runs a migration on an isolated, disposable database: creates the schema
- * before the change, runs the migration statements one by one, reads the
- * result back and compares it with the schema after the change.
+ * before the change, runs the migration statements one by one, reads the result
+ * back and compares it with the schema after the change.
  * <p>
- * Every schema named by the two models must be empty (or missing) in the
- * target before anything runs; objects the rehearsal did not create are never
- * dropped. Product-specific SQL comes from the dialect of the connection.
+ * Every schema named by the two models must be empty (or missing) in the target
+ * before anything runs; objects the rehearsal did not create are never dropped.
+ * Product-specific SQL comes from the dialect of the connection.
  * </p>
  */
 public final class DdlRehearsal {
@@ -61,8 +61,8 @@ public final class DdlRehearsal {
 	 * @throws DiagnosticConfigurationException when the inputs do not fit or the
 	 *                                          target is not empty or not the
 	 *                                          modeled product
-	 * @throws DdlRehearsalException            when the connection or reading
-	 *                                          the schema back fails
+	 * @throws DdlRehearsalException            when the connection or reading the
+	 *                                          schema back fails
 	 */
 	public static DdlRehearsalResult run(final DbCommonObject<?> before, final DbCommonObject<?> after,
 			final DdlRehearsalOptions options) {
@@ -117,7 +117,8 @@ public final class DdlRehearsal {
 
 		DdlRehearsalResult execute() throws SQLException {
 			final DdlRehearsalResult.Database database = checkTarget();
-			// Generate SQL for the connected product and version; the inputs stay unchanged.
+			// Generate SQL for the connected product and version; the inputs stay
+			// unchanged.
 			before = withDialect(before);
 			after = withDialect(after);
 			final SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
@@ -154,18 +155,18 @@ public final class DdlRehearsal {
 							: diffSql(registry, before, after, equalsHandler, GENERATED);
 					if (!runAll(migration, statements)) {
 						status = Status.FAILED;
-						reason = "A statement failed: " + statements.stream()
-								.filter(s -> s.outcome() == StatementOutcome.FAILED).findFirst().orElseThrow().message();
+						reason = "A statement failed: "
+								+ statements.stream().filter(s -> s.outcome() == StatementOutcome.FAILED).findFirst()
+										.orElseThrow().message();
 					}
 				}
 				// READ_BACK (also for the cleanup)
 				normalized = readBack();
 				if (status == null) {
 					// COMPARE
-					drift = SchemaDriftAnalyzer.analyze(after, normalized,
-							SchemaDriftOptions.defaults().withUnsetExpectedMatches(true)
-									.withPolicy(options.driftPolicy()).withInputNotes(List.of("Actual schema read back "
-											+ "from the rehearsal database after the migration.")));
+					drift = SchemaDriftAnalyzer.analyze(after, normalized, SchemaDriftOptions.defaults()
+							.withUnsetExpectedMatches(true).withPolicy(options.driftPolicy()).withInputNotes(List.of(
+									"Actual schema read back " + "from the rehearsal database after the migration.")));
 					if (drift.policyPassed()) {
 						status = Status.PASSED;
 						reason = "Every statement succeeded and the database matches the schema after the change.";
@@ -199,9 +200,9 @@ public final class DdlRehearsal {
 			if (modeled == null) {
 				warnings.add("The Schema model records no product; the rehearsal used " + productName + ".");
 			} else if (!modeled.equalsIgnoreCase(productName)) {
-				throw new DiagnosticConfigurationException("The rehearsal database is " + productName
-						+ ", but the Schema model is for " + modeled + ". Rehearse on the product that the change "
-						+ "will be applied to.");
+				throw new DiagnosticConfigurationException(
+						"The rehearsal database is " + productName + ", but the Schema model is for " + modeled
+								+ ". Rehearse on the product that the change " + "will be applied to.");
 			}
 			final Integer major = majorVersion(before);
 			if (major != null && major != metaData.getDatabaseMajorVersion()) {
@@ -318,8 +319,7 @@ public final class DdlRehearsal {
 				}
 				return catalog;
 			} catch (final SQLException e) {
-				throw new DdlRehearsalException("The rehearsal database could not be read back: " + e.getMessage(),
-						e);
+				throw new DdlRehearsalException("The rehearsal database could not be read back: " + e.getMessage(), e);
 			}
 		}
 
@@ -349,8 +349,8 @@ public final class DdlRehearsal {
 
 		/**
 		 * Drops what the rehearsal created; returns the failure, or {@code null}.
-		 * Objects are dropped in passes until none is left, so that dependent
-		 * objects (views, foreign keys) do not need an order of their own.
+		 * Objects are dropped in passes until none is left, so that dependent objects
+		 * (views, foreign keys) do not need an order of their own.
 		 */
 		private String cleanUp(final SqlFactoryRegistry registry) {
 			try {
@@ -372,8 +372,7 @@ public final class DdlRehearsal {
 							if (!drops.isEmpty() && runAll(drops, results)) {
 								dropped++;
 							} else {
-								lastFailure = drops.isEmpty() ? "No DROP statement for " + object
-										: failure(results);
+								lastFailure = drops.isEmpty() ? "No DROP statement for " + object : failure(results);
 							}
 						}
 						if (dropped == 0) {

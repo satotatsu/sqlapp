@@ -115,6 +115,16 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (getString(rs, "LOB_LENGTH") != null)
 									column.setLength(byteSize(rs, "LOB_LENGTH", "LOB_LENGTH_TYPE"));
 								String area = getString(rs, "LOB_RDAREA");
+								String component = getString(rs, "LOB_COMPONENT_NAME");
+								if (component != null) {
+									if (rs.getInt("LOB_N_LEVEL") != 0 || rs.getInt("LOB_DIV_NO") != 1 || area == null
+											|| column.getSpecifics().putIfAbsent("hirdb.LOB_ATTRIBUTE." + component,
+													area) != null)
+										throw new SQLException(
+												"Nested or partitioned HiRDB UDT LOB allocation is not implemented: "
+														+ key);
+									area = null;
+								}
 								if (area != null) {
 									if (rs.getInt("LOB_DIV_NO") != 1
 											|| column.getSpecifics().containsKey("hirdb.LOB_RDAREA"))
@@ -136,14 +146,14 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (owner != null && !"MASTER".equals(owner) && name != null
 										&& rs.getString("PLUGIN_DESCRIPTION") == null) {
 									Object lobCount = rs.getObject("UDT_LOB_COUNT");
-									if (lobCount == null || ((Number) lobCount).intValue() != 0
-											|| rs.getInt("UDT_ADT_COUNT") > 0
+									if (lobCount == null || rs.getInt("UDT_ADT_COUNT") > 0
 											|| rs.getInt("UDT_LARGE_BINARY_COUNT") > 0)
 										throw new SQLException(
-												"Nested, large-binary, LOB-bearing or unresolved HiRDB UDT columns are not implemented: "
+												"Nested, large-binary or unresolved HiRDB UDT columns are not implemented: "
 														+ key);
 									column.setDataType(com.sqlapp.data.db.datatype.DataType.STRUCT)
 											.setDataTypeName(name).setLength((Long) null).setScale((Integer) null);
+									column.getSpecifics().put("hirdb.UDT_LOB_COUNT", lobCount.toString());
 									column.getSpecifics().put("hirdb.UDT_OWNER", owner);
 									column.getSpecifics().put("hirdb.UDT_NAME", name);
 									unresolved.remove(key);
@@ -160,6 +170,12 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 						});
 				if (!unresolved.isEmpty())
 					throw new SQLException("Unresolved HiRDB column types: " + unresolved.keySet());
+			}
+			for (Column column : result) {
+				String count = column.getSpecifics().remove("hirdb.UDT_LOB_COUNT");
+				if (count != null && Integer.parseInt(count) != column.getSpecifics().keySet().stream()
+						.filter(k -> k.startsWith("hirdb.LOB_ATTRIBUTE.")).count())
+					throw new SQLException("Incomplete HiRDB UDT LOB allocation: " + column.getName());
 			}
 			for (Column column : generated)
 				if (!"Y".equals(column.getSpecifics().get("hirdb.SYSTEM_GENERATED")))

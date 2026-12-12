@@ -7,9 +7,9 @@ import javax.sql.DataSource;
 
 /**
  * Opt-in live-data checks of {@link DdlRiskAnalyzer}. The data source must
- * point at the database that the change will be applied to, in its state
- * before the change. Only read-only counting queries are run; the transaction
- * is rolled back at the end.
+ * point at the database that the change will be applied to, in its state before
+ * the change. Only read-only counting queries are run; the transaction is
+ * rolled back at the end.
  *
  * @param dataSource          connection to the database before the change
  * @param queryTimeoutSeconds query timeout per check, or {@code null} for the

@@ -10,8 +10,7 @@ import com.sqlapp.data.schemas.DbCommonObject;
 /**
  * Result of a DDL rehearsal.
  *
- * @param status         {@code PASSED}, {@code FAILED} or
- *                       {@code INDETERMINATE}
+ * @param status         {@code PASSED}, {@code FAILED} or {@code INDETERMINATE}
  * @param reason         why the status was reached
  * @param database       the connected database and its conditions
  * @param setup          statements that created the schema before the change

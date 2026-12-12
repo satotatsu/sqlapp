@@ -108,7 +108,7 @@ public class HiRDBCatalogReader extends CatalogReader {
 
 	@Override
 	protected UserReader newUserReader() {
-		return null;
+		return new HiRDBUserReader(getDialect());
 	}
 
 	@Override
@@ -133,7 +133,7 @@ public class HiRDBCatalogReader extends CatalogReader {
 
 	@Override
 	protected UserPrivilegeReader newUserPrivilegeReader() {
-		return null;
+		return new HiRDBUserPrivilegeReader(getDialect());
 	}
 
 	@Override

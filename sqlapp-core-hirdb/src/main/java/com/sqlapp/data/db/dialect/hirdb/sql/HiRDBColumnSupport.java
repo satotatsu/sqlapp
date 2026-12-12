@@ -54,7 +54,21 @@ final class HiRDBColumnSupport {
 				throw new IllegalArgumentException("HiRDB SUPPRESS would be ineffective for this column length");
 		}
 		String area = values.get("hirdb.LOB_RDAREA"), recovery = values.get("hirdb.RECOVERY_TYPE");
-		if (type == DataType.BLOB) {
+		var attributes = new java.util.TreeMap<String, String>();
+		values.forEach((key, value) -> {
+			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
+				attributes.put(key.substring("hirdb.LOB_ATTRIBUTE.".length()), value);
+		});
+		if (!attributes.isEmpty()) {
+			if (type != DataType.STRUCT && type != DataType.OTHER || area != null || column.getArrayDimension() != 0)
+				throw new IllegalArgumentException("HiRDB LOB attribute allocation requires a scalar UDT column");
+			attributes.forEach((name, value) -> {
+				if (name.isBlank() || value == null || value.isBlank())
+					throw new IllegalArgumentException("LOB attribute allocation requires attribute and RD area names");
+			});
+			if (recovery != null && !Set.of("A", "P", "N").contains(recovery))
+				throw new IllegalArgumentException("hirdb.RECOVERY_TYPE must be A, P or N");
+		} else if (type == DataType.BLOB) {
 			if (area == null || area.isBlank())
 				throw new IllegalArgumentException("Set hirdb.LOB_RDAREA for a HiRDB BLOB column");
 			if (recovery != null && !Set.of("A", "P", "N").contains(recovery))
@@ -89,7 +103,12 @@ final class HiRDBColumnSupport {
 		var values = column.getSpecifics();
 		if (enabled(column, "SUPPRESS_INF"))
 			builder._add(" SUPPRESS");
-		if (values.get("hirdb.LOB_RDAREA") != null) {
+		var attributes = new java.util.TreeMap<String, String>();
+		values.forEach((key, value) -> {
+			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
+				attributes.put(key.substring("hirdb.LOB_ATTRIBUTE.".length()), value);
+		});
+		if (values.get("hirdb.LOB_RDAREA") != null || !attributes.isEmpty()) {
 			String recovery = values.get("hirdb.RECOVERY_TYPE");
 			if (recovery != null)
 				builder._add(" RECOVERY ")._add(switch (recovery) {
@@ -97,7 +116,15 @@ final class HiRDBColumnSupport {
 				case "P" -> "PARTIAL";
 				default -> "NO";
 				});
-			builder._add(" IN ").name(values.get("hirdb.LOB_RDAREA"));
+			if (attributes.isEmpty())
+				builder._add(" IN ").name(values.get("hirdb.LOB_RDAREA"));
+			else {
+				builder._add(" ALLOCATE(");
+				int i = 0;
+				for (var attribute : attributes.entrySet())
+					builder.comma(i++ > 0).name(attribute.getKey())._add(" IN ").name(attribute.getValue());
+				builder._add(")");
+			}
 		}
 		if (enabled(column, "COMPRESS_COLUMN")) {
 			builder._add(" COMPRESSED");

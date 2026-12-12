@@ -32,6 +32,103 @@ import com.sqlapp.data.schemas.*;
 
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
+	@Test
+	void inheritedAndLobAttributeTypesRecreateAndStoreBytes() throws Exception {
+		try (var f = new Fixture()) {
+			var parent = new Type("SQLAPP_HIRDB_PARENT_T").setSchemaName(f.schema);
+			parent.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var a = new TypeColumn("A").setDataType(DataType.INT);
+			a.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+			parent.getColumns().add(a);
+			var child = new Type("SQLAPP_HIRDB_CHILD_T").setSchemaName(f.schema);
+			child.getSpecifics().putAll(Map.of("hirdb.SOURCE_SCHEMA", f.schema, "hirdb.SOURCE_NAME", parent.getName(),
+					"hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC"));
+			var b = new TypeColumn("B").setDataType(DataType.BLOB).setLength(1024);
+			b.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+			child.getColumns().add(b);
+			f.create(f.sql(parent, SqlType.CREATE), f.sql(parent, SqlType.DROP));
+			f.create(f.sql(child, SqlType.CREATE), f.sql(child, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTypeReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(child.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(parent.getName(), actual.getSpecifics().get("hirdb.SOURCE_NAME"));
+			assertEquals(1, actual.getColumns().size());
+			assertEquals(DataType.BLOB, actual.getColumns().getFirst().getDataType());
+			f.execute(f.sql(child, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			var table = f.table("LOB_UDT");
+			var v = new Column("V").setDataType(DataType.STRUCT).setDataTypeName(child.getName());
+			v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", child.getName(),
+					"hirdb.LOB_ATTRIBUTE.B", "RLOB1", "hirdb.RECOVERY_TYPE", "A"));
+			table.getColumns().add(v);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var tr = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			tr.setSchemaName(f.schema);
+			tr.setObjectName(table.getName());
+			var loaded = tr.getAllFull(f.connection).getFirst();
+			assertEquals("RLOB1", loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE.B"));
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("LOB_UDT") + " VALUES (1," + f.name("CHILD_T") + "())");
+			byte[] bytes = new byte[] { 0, 1, 2, 127, -1 };
+			try (var st = f.connection.prepareStatement("UPDATE " + f.name("LOB_UDT") + " SET V..B=? WHERE ID=1")) {
+				st.setBytes(1, bytes);
+				assertEquals(1, st.executeUpdate());
+			}
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT V..B FROM " + f.name("LOB_UDT"))) {
+				assertTrue(rs.next());
+				assertArrayEquals(bytes, rs.getBytes(1));
+			}
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void dedicatedUserRightsAndTableAccessAreEnforced() throws Exception {
+		try (var f = new Fixture()) {
+			var user = new User("SQLAPP_HIRDB_AUTH")
+					.setPassword("Sqlapp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_USERS WHERE USER_ID='SQLAPP_HIRDB_AUTH'"));
+			f.create(f.sql(user, SqlType.CREATE), f.sql(user, SqlType.DROP));
+			f.cleanup.push("REVOKE DBA FROM SQLAPP_HIRDB_AUTH");
+			for (String right : List.of("SCHEMA", "DBA")) {
+				var grant = new UserPrivilege().setGranteeName(user.getName()).setPrivilege(right)
+						.setState(PrivilegeState.Grant);
+				f.execute(f.sql(grant, SqlType.GRANT));
+				var reader = f.dialect.getCatalogReader().getUserPrivilegeReader();
+				reader.setUserName(user.getName());
+				assertTrue(reader.getAll(f.connection).stream().anyMatch(p -> right.equals(p.getPrivilege())));
+				var ur = f.dialect.getCatalogReader().getUserReader();
+				ur.setObjectName(user.getName());
+				var metadata = ur.getAll(f.connection);
+				assertEquals(1, metadata.size());
+				assertNull(metadata.getFirst().getPassword());
+				assertEquals(right.equals("DBA"), metadata.getFirst().isAdmin());
+				f.execute(f.sql(grant, SqlType.REVOKE));
+				assertFalse(reader.getAll(f.connection).stream().anyMatch(p -> right.equals(p.getPrivilege())));
+			}
+			var table = f.table("AUTH_T");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("AUTH_T") + " VALUES (7)");
+			f.connection.commit();
+			var grant = f.dialect.createTablePrivilege(f.schema, table.getName(), user.getName(), "SELECT");
+			f.execute(f.sql(grant, SqlType.GRANT));
+			try (var c = DriverManager.getConnection(required("HIRDB_JDBC_URL"), user.getName(), user.getPassword());
+					var st = c.createStatement();
+					var rs = st.executeQuery("SELECT ID FROM " + f.name("AUTH_T"))) {
+				assertTrue(rs.next());
+				assertEquals(7, rs.getInt(1));
+			}
+			f.execute(f.sql(grant, SqlType.REVOKE));
+			try (var c = DriverManager.getConnection(required("HIRDB_JDBC_URL"), user.getName(), user.getPassword());
+					var st = c.createStatement()) {
+				assertThrows(SQLException.class, () -> st.executeQuery("SELECT ID FROM " + f.name("AUTH_T")));
+			}
+		}
+	}
+
 	private static final class Fixture implements AutoCloseable {
 		final Connection connection;
 		final HiRDB dialect;

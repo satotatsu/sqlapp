@@ -1120,6 +1120,18 @@ on Linux, Java 25 and the Gradle Wrapper. On each server, the 8 executor unit
 tests, the 11 executor integration tests and the 6 command/pipeline integration
 tests passed, with no skips. Other major versions were not run for 1a.
 
+## HSQLDB execution {#hsqldb-execution}
+
+HSQLDB 2.7+ supports VIEW, TABLE and INCREMENTAL models through the same commands
+and Gradle tasks. The default AUTO replacement uses DELETE; explicit TRUNCATE
+and custom lock timeouts are rejected. DDL is not transactional: each model's
+rows and incremental lineage publish together, but later model/data-test
+failures retain earlier publications. Use a writable auto-commit connection,
+existing schemas and the default case-sensitive collation. Callers coordinate
+other output writers and schema changes. See the
+[HSQLDB Transform guide](../../sqlapp-core-hsql/README.md#sqlapp-transform) for
+supported scalar types, parameter handling, ownership and failure recovery.
+
 ## Distributed PostgreSQL-compatible engines {#distributed-postgresql-compatible-engines}
 
 YugabyteDB (PG15 YSQL) and CockroachDB 24.3+ support VIEW, TABLE and INCREMENTAL

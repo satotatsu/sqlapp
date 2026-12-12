@@ -17,8 +17,8 @@ import com.sqlapp.data.schemas.EqualsHandler;
  * @param statements              statements to rehearse, or {@code null} to
  *                                rehearse the generated diff SQL
  * @param driftPolicy             policy of the comparison after the migration
- * @param equalsHandler           handler of the generated diff, or
- *                                {@code null} for the default
+ * @param equalsHandler           handler of the generated diff, or {@code null}
+ *                                for the default
  * @param keepObjects             whether to keep the created objects for
  *                                inspection
  * @param failOnIndeterminate     whether an indeterminate rehearsal fails the
