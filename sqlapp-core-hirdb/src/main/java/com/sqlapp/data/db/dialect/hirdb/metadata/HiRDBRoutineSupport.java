@@ -25,8 +25,10 @@ import com.sqlapp.jdbc.ExResultSet;
 
 /** Shared decoding for the batched procedure/function parameter joins. */
 final class HiRDBRoutineSupport {
-    private HiRDBRoutineSupport() { }
-    static NamedArgument readParameter(Dialect dialect, ExResultSet rs) throws SQLException {
+	private HiRDBRoutineSupport() {
+	}
+
+	static NamedArgument readParameter(Dialect dialect, ExResultSet rs) throws SQLException {
 		NamedArgument argument = new NamedArgument(getString(rs, "PARAMETER_NAME"));
 		String owner = getString(rs, "UDT_OWNER"), udt = getString(rs, "UDT_NAME");
 		if (udt != null) {
@@ -66,7 +68,8 @@ final class HiRDBRoutineSupport {
 		}
 		int max = rs.getInt("MAX_ELM");
 		if (!rs.wasNull()) {
-			if (max < 2 || max > 30000) throw new SQLException("Invalid HiRDB parameter array bound: " + max);
+			if (max < 2 || max > 30000)
+				throw new SQLException("Invalid HiRDB parameter array bound: " + max);
 			argument.setArrayDimension(1).setArrayDimensionLowerBound(1).setArrayDimensionUpperBound(max);
 		}
 		String charset = getString(rs, "PARMCSET_NAME");
@@ -75,11 +78,17 @@ final class HiRDBRoutineSupport {
 			argument.getSpecifics().put("hirdb.PARMCSET_SCHEMA", getString(rs, "PARMCSET_SCHEMA"));
 		}
 		String mode = getString(rs, "PARAMETER_MODE");
-		argument.setDirection(mode == null || mode.equals("NONE") || mode.equals("IN") ? com.sqlapp.jdbc.sql.ParameterDirection.Input
-		    : switch(mode) { case "OUT", "NOUT" -> com.sqlapp.jdbc.sql.ParameterDirection.Output; case "INOUT" -> com.sqlapp.jdbc.sql.ParameterDirection.Inout; default -> throw new SQLException("Unknown HiRDB parameter mode: " + mode); });
+		argument.setDirection(
+				mode == null || mode.equals("NONE") || mode.equals("IN") ? com.sqlapp.jdbc.sql.ParameterDirection.Input
+						: switch (mode) {
+						case "OUT", "NOUT" -> com.sqlapp.jdbc.sql.ParameterDirection.Output;
+						case "INOUT" -> com.sqlapp.jdbc.sql.ParameterDirection.Inout;
+						default -> throw new SQLException("Unknown HiRDB parameter mode: " + mode);
+						});
 		return argument;
-    }
-    private static String getString(ExResultSet rs, String name) throws SQLException {
-        return com.sqlapp.util.CommonUtils.rtrim(rs.getString(name));
-    }
+	}
+
+	private static String getString(ExResultSet rs, String name) throws SQLException {
+		return com.sqlapp.util.CommonUtils.rtrim(rs.getString(name));
+	}
 }

@@ -218,7 +218,8 @@ class ComputedColumnTransferTest {
 		assertTrue(warnings(toPostgres, TransferSchemaChangeChecks.COMPUTED_UNRESOLVED).isEmpty(),
 				toPostgres.prepared().warnings().toString());
 		// Day, month and year boundaries, ignoring the time of day.
-		computed(postgres, "INSERT INTO items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01 00:00:01')",
+		computed(postgres,
+				"INSERT INTO items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01 00:00:01')",
 				"SELECT days, months, years, since > 9000 FROM items ORDER BY id", "30|2|0|true", "1|1|1|true");
 		assertThrows(java.sql.SQLException.class, () -> sql(postgres,
 				"INSERT INTO items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
@@ -227,16 +228,17 @@ class ComputedColumnTransferTest {
 		run(source, "dbo", mysql, mysqlDatabase);
 		computed(mysql, "INSERT INTO items(id, start_date, end_date) VALUES (2, '2024-12-31', '2025-01-01 00:00:01')",
 				"SELECT days, months, years, since > 9000 FROM items ORDER BY id", "30|2|0|1", "1|1|1|1");
-		assertThrows(java.sql.SQLException.class, () -> sql(mysql,
-				"INSERT INTO items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
+		assertThrows(java.sql.SQLException.class,
+				() -> sql(mysql, "INSERT INTO items(id, start_date, end_date) VALUES (3, '2024-01-01', '2026-01-01')"));
 	}
 
 	@Test
 	void postgresDateSubtraction() throws Exception {
 		final DataSource source = postgres();
-		sql(source, "CREATE TABLE items (id int NOT NULL PRIMARY KEY, start_date date, end_date date,"
-				+ " days int GENERATED ALWAYS AS (end_date - start_date) STORED,"
-				+ " CONSTRAINT ck_period CHECK (end_date - start_date <= 400))",
+		sql(source,
+				"CREATE TABLE items (id int NOT NULL PRIMARY KEY, start_date date, end_date date,"
+						+ " days int GENERATED ALWAYS AS (end_date - start_date) STORED,"
+						+ " CONSTRAINT ck_period CHECK (end_date - start_date <= 400))",
 				"INSERT INTO items(id, start_date, end_date) VALUES (1, '2024-01-31', '2024-03-01')");
 		final String database = "CC_" + id();
 		sql(sqlServer(null), "CREATE DATABASE " + database);
@@ -278,7 +280,10 @@ class ComputedColumnTransferTest {
 				() -> sql(mysql, "INSERT INTO items(id, qty, code) VALUES (3, 1, 'x')"));
 	}
 
-	/** Views and triggers are not transferred; the review names those that use the tables. */
+	/**
+	 * Views and triggers are not transferred; the review names those that use the
+	 * tables.
+	 */
 	@Test
 	void sourceViewsAndTriggersAreNamed() throws Exception {
 		final String database = "CC_" + id();
@@ -316,15 +321,19 @@ class ComputedColumnTransferTest {
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("View big_item_count reads transferred table items"), all);
 		assertTrue(all.contains("Trigger items_audit on table items"), all);
-		// What a rewrite needs: when it fires, the tables it writes and SQL Server's inserted rows.
+		// What a rewrite needs: when it fires, the tables it writes and SQL Server's
+		// inserted rows.
 		assertTrue(all.contains("It fires AFTER INSERT; once per statement; writes audit (not transferred: audit);"
 				+ " it reads the inserted/deleted tables of SQL Server"), all);
 		// A view joining a table that is not transferred cannot be proposed.
-		assertTrue(all.contains("View item_pairs reads transferred table items") && all.contains("not a transferred table"),
-				all);
+		assertTrue(all.contains("View item_pairs reads transferred table items")
+				&& all.contains("not a transferred table"), all);
 		// The proposed views are also a script in the prepared job directory.
-		final String script = java.nio.file.Files.readString(review.prepared().directory().resolve("dependent-views.sql"));
-		assertTrue(script.contains("-- View item_pairs (reads items)\n-- Not converted: dbo.others (not a transferred table)"),
+		final String script = java.nio.file.Files
+				.readString(review.prepared().directory().resolve("dependent-views.sql"));
+		assertTrue(
+				script.contains(
+						"-- View item_pairs (reads items)\n-- Not converted: dbo.others (not a transferred table)"),
 				script);
 		assertTrue(script.contains("\nCREATE VIEW big_items AS SELECT id, qty FROM items WHERE qty > 10;\n"), script);
 		// The proposed views work on the target: run the script.
@@ -383,8 +392,8 @@ class ComputedColumnTransferTest {
 		assertTrue(all.contains("View big_items reads transferred table items"), all);
 		assertTrue(all.contains("Trigger items_touch on table items"), all);
 		assertTrue(all.contains("It fires BEFORE INSERT; for each row; its body is in function touch()."), all);
-		assertTrue(all.contains("Function restock_all uses transferred table items") && all.contains("is written in plpgsql"),
-				all);
+		assertTrue(all.contains("Function restock_all uses transferred table items")
+				&& all.contains("is written in plpgsql"), all);
 		assertEquals(4, all.split("CREATE VIEW ").length - 1, all);
 		createProposedViews(fromPostgres, mysql);
 		try (var connection = mysql.getConnection(); var statement = connection.createStatement()) {

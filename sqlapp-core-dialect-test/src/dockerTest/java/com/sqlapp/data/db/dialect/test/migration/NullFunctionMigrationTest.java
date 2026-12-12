@@ -78,8 +78,7 @@ class NullFunctionMigrationTest {
 			"COALESCE(s, 'none')", "a||none|b", //
 			"NULLIF(s, '')", "a|null|null|b");
 
-	private static String values(final JdbcDatabaseContainer<?> container, final String expression)
-			throws Exception {
+	private static String values(final JdbcDatabaseContainer<?> container, final String expression) throws Exception {
 		try (Connection connection = container.createConnection(""); var statement = connection.createStatement()) {
 			final var values = new ArrayList<String>();
 			try (var rows = statement.executeQuery("SELECT " + expression + " FROM nf ORDER BY id")) {

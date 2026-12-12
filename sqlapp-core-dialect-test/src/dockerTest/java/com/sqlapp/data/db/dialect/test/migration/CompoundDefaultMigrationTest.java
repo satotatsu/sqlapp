@@ -177,8 +177,9 @@ class CompoundDefaultMigrationTest {
 		assertResult(convert(ORACLE, "CAST(12 AS VARCHAR2(10))", DataType.VARCHAR, SQL_SERVER),
 				"CAST(12 AS VARCHAR(10))", Outcome.CONVERTED_EXACT, List.of());
 		// CASE and SQL Server IIF.
-		assertResult(convert(SQL_SERVER, "(case when datediff(day,'2000-01-01',getdate())>(0) then 'a' else 'b' end)",
-				DataType.VARCHAR, ORACLE),
+		assertResult(
+				convert(SQL_SERVER, "(case when datediff(day,'2000-01-01',getdate())>(0) then 'a' else 'b' end)",
+						DataType.VARCHAR, ORACLE),
 				"CASE WHEN (TRUNC(SYSTIMESTAMP) - TRUNC(DATE '2000-01-01')) > (0) THEN 'a' ELSE 'b' END",
 				Outcome.CONVERTED_EXACT, List.of());
 		assertResult(convert(SQL_SERVER, "(iif((1)=(1),(2),NULL))", DataType.INT, POSTGRES),

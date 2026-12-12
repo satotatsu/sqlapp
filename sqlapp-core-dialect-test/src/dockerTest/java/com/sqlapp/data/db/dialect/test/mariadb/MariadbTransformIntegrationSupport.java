@@ -15,30 +15,53 @@ import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModel.Materialization;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
-/** Each class owns a disposable MariaDB; no external connection settings are read. */
+/**
+ * Each class owns a disposable MariaDB; no external connection settings are
+ * read.
+ */
 abstract class MariadbTransformIntegrationSupport extends MySqlFamilyTransformIntegrationSupport {
 	private MariaDBContainer mariadb;
+
 	abstract String image();
-	@BeforeAll void start() {
-		mariadb = ReusableTestcontainers.configure(new MariaDBContainer(image())
-				.withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_nopad_bin",
-						"--default-time-zone=+00:00", "--lower-case-table-names=" + lowerCaseTableNames(),
-						"--sql-mode=STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION")
+
+	@BeforeAll
+	void start() {
+		mariadb = ReusableTestcontainers.configure(new MariaDBContainer(image()).withCommand(
+				"--character-set-server=utf8mb4", "--collation-server=utf8mb4_nopad_bin", "--default-time-zone=+00:00",
+				"--lower-case-table-names=" + lowerCaseTableNames(),
+				"--sql-mode=STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION")
 				.withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true")
 				.withUrlParam("useServerPrepStmts", "true"));
 		ReusableTestcontainers.start(mariadb);
 		try (var connection = connection()) {
 			System.out.println("Transform test server: " + connection.getMetaData().getDatabaseProductVersion());
-		} catch (SQLException failure) { throw new IllegalStateException(failure); }
+		} catch (SQLException failure) {
+			throw new IllegalStateException(failure);
+		}
 	}
-	@AfterAll void stop() { if (mariadb != null) ReusableTestcontainers.stop(mariadb); }
-	@Override protected Connection connection() throws SQLException { return mariadb.createConnection(""); }
-	@Override protected javax.sql.DataSource dataSource() throws SQLException {
+
+	@AfterAll
+	void stop() {
+		if (mariadb != null)
+			ReusableTestcontainers.stop(mariadb);
+	}
+
+	@Override
+	protected Connection connection() throws SQLException {
+		return mariadb.createConnection("");
+	}
+
+	@Override
+	protected javax.sql.DataSource dataSource() throws SQLException {
 		var source = new org.mariadb.jdbc.MariaDbDataSource();
-		source.setUrl(mariadb.getJdbcUrl()); source.setUser(mariadb.getUsername()); source.setPassword(mariadb.getPassword());
+		source.setUrl(mariadb.getJdbcUrl());
+		source.setUser(mariadb.getUsername());
+		source.setPassword(mariadb.getPassword());
 		return source;
 	}
-	@Test void distinguishesSqlNullDefaultsFromLiteralNullAndRejectsTemporalTables() throws Exception {
+
+	@Test
+	void distinguishesSqlNullDefaultsFromLiteralNullAndRejectsTemporalTables() throws Exception {
 		try (var connection = connection()) {
 			var executor = MigrationModelExecutorResolver.resolve(connection);
 			var model = model("default_output", Materialization.TABLE);
@@ -53,7 +76,9 @@ abstract class MariadbTransformIntegrationSupport extends MySqlFamilyTransformIn
 			assertThrows(IllegalArgumentException.class, () -> executor.validateModels(connection, List.of(temporal)));
 		}
 	}
-	@Test void floatInferencePreservesNativeValuesAndUnsafeModesFailBeforeCreatingOutput() throws Exception {
+
+	@Test
+	void floatInferencePreservesNativeValuesAndUnsafeModesFailBeforeCreatingOutput() throws Exception {
 		try (var connection = connection()) {
 			sql(connection, "CREATE TABLE float_input(v FLOAT) ENGINE=InnoDB");
 			sql(connection, "INSERT INTO float_input VALUES(0.1),(1.5)");
@@ -64,7 +89,8 @@ abstract class MariadbTransformIntegrationSupport extends MySqlFamilyTransformIn
 			sql(connection, "SET SESSION sql_mode=CONCAT(@@sql_mode,',EMPTY_STRING_IS_NULL')");
 			var unsafe = new MigrationModel("unsafe_mode_output", "SELECT '' AS value", Materialization.TABLE);
 			assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, unsafe, unsafe.sql()));
-			assertEquals(0, integer(connection, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='unsafe_mode_output'"));
+			assertEquals(0, integer(connection,
+					"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='unsafe_mode_output'"));
 		}
 	}
 }

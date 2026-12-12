@@ -8,8 +8,13 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
 /** Older PG11 YSQL dialects retain metadata support without Transform. */
 public class YugabyteMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
-	@Override public boolean supports(Dialect dialect) {
+	@Override
+	public boolean supports(Dialect dialect) {
 		return dialect instanceof Yugabyte15 && "YugabyteDB".equalsIgnoreCase(dialect.getProductName());
 	}
-	@Override public MigrationModelExecutor create(Dialect dialect) { return new YugabyteMigrationModelExecutor(dialect); }
+
+	@Override
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new YugabyteMigrationModelExecutor(dialect);
+	}
 }

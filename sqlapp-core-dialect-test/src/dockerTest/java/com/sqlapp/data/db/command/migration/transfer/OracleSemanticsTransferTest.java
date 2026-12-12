@@ -28,13 +28,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 
-/** Oracle semantics between products: '' is NULL, DATE keeps the time of day. */
+/**
+ * Oracle semantics between products: '' is NULL, DATE keeps the time of day.
+ */
 class OracleSemanticsTransferTest {
 	private static final PostgreSQLContainer POSTGRES = ReusableTestcontainers
 			.configure(new PostgreSQLContainer("postgres:17"));
 	private static final org.testcontainers.mssqlserver.MSSQLServerContainer SQL_SERVER = ReusableTestcontainers
-			.configure(new org.testcontainers.mssqlserver.MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest")
-					.acceptLicense());
+			.configure(new org.testcontainers.mssqlserver.MSSQLServerContainer(
+					"mcr.microsoft.com/mssql/server:2022-latest").acceptLicense());
 	private static final OracleContainer ORACLE = ReusableTestcontainers.configure(
 			new OracleContainer(System.getProperty("sqlapp.test.oracle.image", "gvenzl/oracle-free:23-slim-faststart"))
 					.withStartupTimeout(java.time.Duration.ofMinutes(10)));
@@ -70,7 +72,8 @@ class OracleSemanticsTransferTest {
 
 	private static List<String> rows(final DataSource source, final String query) throws Exception {
 		final var rows = new ArrayList<String>();
-		try (Connection connection = source.getConnection(); var statement = connection.createStatement();
+		try (Connection connection = source.getConnection();
+				var statement = connection.createStatement();
 				var result = statement.executeQuery(query)) {
 			final int count = result.getMetaData().getColumnCount();
 			while (result.next()) {
@@ -132,7 +135,8 @@ class OracleSemanticsTransferTest {
 		sql(source, "CREATE TABLE " + clean + " (id int PRIMARY KEY, label varchar(10) NOT NULL, note text)",
 				"INSERT INTO " + clean + " VALUES (1, 'a', 'x'), (2, 'b', NULL)");
 		final var cleanReview = review(source, "public", target, schema, clean);
-		assertTrue(warnings(cleanReview, TransferEmptyStrings.CODE).isEmpty(), cleanReview.prepared().warnings().toString());
+		assertTrue(warnings(cleanReview, TransferEmptyStrings.CODE).isEmpty(),
+				cleanReview.prepared().warnings().toString());
 		assertEquals(TransferJobExecutionService.Phase.COMPLETE,
 				new TransferJobExecutionService().execute(cleanReview, Map.of("from", source, "to", target)).phase());
 		assertEquals(List.of("1|a|x", "2|b|null"), rows(target, "SELECT * FROM \"" + clean + "\" ORDER BY 1"));
@@ -156,8 +160,10 @@ class OracleSemanticsTransferTest {
 		final var nullable = warnings(optionalReview, TransferEmptyStrings.CODE);
 		// A single space is not empty and is kept.
 		assertEquals(1, nullable.size(), optionalReview.prepared().warnings().toString());
-		assertTrue(nullable.getFirst().contains("column label: 1 row has an empty string")
-				&& nullable.getFirst().contains("verification treats '' and NULL as equal"), nullable.getFirst());
+		assertTrue(
+				nullable.getFirst().contains("column label: 1 row has an empty string")
+						&& nullable.getFirst().contains("verification treats '' and NULL as equal"),
+				nullable.getFirst());
 		final var outcome = new TransferJobExecutionService().execute(optionalReview,
 				Map.of("from", source, "to", target));
 		assertEquals(TransferJobExecutionService.Phase.COMPLETE, outcome.phase());
@@ -176,7 +182,8 @@ class OracleSemanticsTransferTest {
 		final DataSource target = postgres();
 		final var review = review(source, ORACLE.getUsername().toUpperCase(java.util.Locale.ROOT), target, "public",
 				table);
-		assertTrue(String.join("\n", review.prepared().schemaPreparation().statements().stream().map(s -> s.sql()).toList())
+		assertTrue(String
+				.join("\n", review.prepared().schemaPreparation().statements().stream().map(s -> s.sql()).toList())
 				.toUpperCase(java.util.Locale.ROOT).contains("TIMESTAMP"));
 		assertEquals(TransferJobExecutionService.Phase.COMPLETE,
 				new TransferJobExecutionService().execute(review, Map.of("from", source, "to", target)).phase());

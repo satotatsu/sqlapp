@@ -43,8 +43,12 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
+		if ((difference.getOriginal() instanceof Table originalFixed && HiRDBPhysicalSupport.fixed(originalFixed))
+				|| (difference.getTarget() instanceof Table targetFixed && HiRDBPhysicalSupport.fixed(targetFixed)))
+			throw new UnsupportedOperationException("HiRDB FIX-table ALTER is not implemented");
 		if ((difference.getOriginal() instanceof Table original && original.getTableType() == Table.TableType.Temporary)
-				|| (difference.getTarget() instanceof Table target && target.getTableType() == Table.TableType.Temporary))
+				|| (difference.getTarget() instanceof Table target
+						&& target.getTableType() == Table.TableType.Temporary))
 			throw new UnsupportedOperationException("HiRDB temporary-table ALTER is not implemented");
 		for (String property : difference.toDifference().getChangedProperties(getDialect()).keySet())
 			if (!Set.of("name", "remarks", "columns", "indexes", "constraints").contains(property))
@@ -101,12 +105,15 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		for (String property : changed.keySet())
 			if (!Set.of("name", "remarks", "length", "defaultValue", "arrayDimensionUpperBound").contains(property))
 				throw new UnsupportedOperationException("HiRDB column change is not implemented: " + property);
-		if (!changed.containsKey("length") && !changed.containsKey("defaultValue") && !changed.containsKey("arrayDimensionUpperBound"))
+		if (!changed.containsKey("length") && !changed.containsKey("defaultValue")
+				&& !changed.containsKey("arrayDimensionUpperBound"))
 			return;
 		HiRDBSqlSupport.validateColumn(column);
-		if (changed.containsKey("arrayDimensionUpperBound") && (oldColumn.getArrayDimension()!=1
-				|| column.getArrayDimension()!=1 || column.getArrayDimensionUpperBound()<oldColumn.getArrayDimensionUpperBound()))
-			throw new UnsupportedOperationException("HiRDB ALTER can only widen an existing array's maximum element count");
+		if (changed.containsKey("arrayDimensionUpperBound")
+				&& (oldColumn.getArrayDimension() != 1 || column.getArrayDimension() != 1
+						|| column.getArrayDimensionUpperBound() < oldColumn.getArrayDimensionUpperBound()))
+			throw new UnsupportedOperationException(
+					"HiRDB ALTER can only widen an existing array's maximum element count");
 		var b = createSqlBuilder();
 		b._add("ALTER TABLE ").name(target, getOptions().isDecorateSchemaName())._add(" CHANGE ")
 				.name(column.getName());

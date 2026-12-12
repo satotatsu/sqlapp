@@ -16,37 +16,60 @@ import com.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutor;
 import com.sqlapp.data.db.dialect.test.postgres.PostgresTransformIntegrationSupport;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
-/** Upstream PostgreSQL with explicit test-only JDBC identity; no AWS emulation. */
+/**
+ * Upstream PostgreSQL with explicit test-only JDBC identity; no AWS emulation.
+ */
 abstract class AuroraPostgresTransformIntegrationSupport extends PostgresTransformIntegrationSupport {
 	private static Object invoke(Object target, Method method, Object[] arguments) throws Throwable {
-		try { return method.invoke(target, arguments); }
-		catch (java.lang.reflect.InvocationTargetException failure) { throw failure.getCause(); }
+		try {
+			return method.invoke(target, arguments);
+		} catch (java.lang.reflect.InvocationTargetException failure) {
+			throw failure.getCause();
+		}
 	}
-	@Override protected String productName() { return "Aurora PostgreSQL"; }
-	@Override protected String markerPrefix() { return "sqlapp-aurora-postgres-transform:1"; }
-	@Override protected Connection adaptConnection(Connection nativeConnection) {
-		return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class}, (proxy, method, args) -> {
-			if (method.getName().equals("getMetaData")) {
-				var metadata = nativeConnection.getMetaData();
-				return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {DatabaseMetaData.class}, (p,m,a) -> switch (m.getName()) {
-					case "getDatabaseProductName" -> productName();
-					case "getConnection" -> proxy;
-					default -> invoke(metadata,m,a);
+
+	@Override
+	protected String productName() {
+		return "Aurora PostgreSQL";
+	}
+
+	@Override
+	protected String markerPrefix() {
+		return "sqlapp-aurora-postgres-transform:1";
+	}
+
+	@Override
+	protected Connection adaptConnection(Connection nativeConnection) {
+		return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
+				(proxy, method, args) -> {
+					if (method.getName().equals("getMetaData")) {
+						var metadata = nativeConnection.getMetaData();
+						return Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { DatabaseMetaData.class }, (p, m, a) -> switch (m.getName()) {
+								case "getDatabaseProductName" -> productName();
+								case "getConnection" -> proxy;
+								default -> invoke(metadata, m, a);
+								});
+					}
+					return invoke(nativeConnection, method, args);
 				});
-			}
-			return invoke(nativeConnection,method,args);
-		});
 	}
-	@Override protected javax.sql.DataSource dataSource() throws SQLException {
+
+	@Override
+	protected javax.sql.DataSource dataSource() throws SQLException {
 		var source = super.dataSource();
-		return (javax.sql.DataSource) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {javax.sql.DataSource.class}, (p,m,a) -> {
-			var result = invoke(source,m,a);
-			return m.getName().equals("getConnection") ? adaptConnection((Connection)result) : result;
-		});
+		return (javax.sql.DataSource) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { javax.sql.DataSource.class }, (p, m, a) -> {
+					var result = invoke(source, m, a);
+					return m.getName().equals("getConnection") ? adaptConnection((Connection) result) : result;
+				});
 	}
-	@Test protected void providerAndOwnershipStayDistinctFromOrdinaryPostgres() throws Exception {
+
+	@Test
+	protected void providerAndOwnershipStayDistinctFromOrdinaryPostgres() throws Exception {
 		var nativeConnection = connection.unwrap(org.postgresql.jdbc.PgConnection.class);
-		assertInstanceOf(AuroraPostgresMigrationModelExecutor.class, MigrationModelExecutorResolver.resolve(connection));
+		assertInstanceOf(AuroraPostgresMigrationModelExecutor.class,
+				MigrationModelExecutorResolver.resolve(connection));
 		var postgres = MigrationModelExecutorResolver.resolve(nativeConnection);
 		assertInstanceOf(PostgresMigrationModelExecutor.class, postgres);
 		assertFalse(postgres instanceof AuroraPostgresMigrationModelExecutor);
@@ -55,37 +78,48 @@ abstract class AuroraPostgresTransformIntegrationSupport extends PostgresTransfo
 		assertThrows(IllegalArgumentException.class, () -> postgres.validateModels(nativeConnection, List.of(model)));
 		assertEquals("kept", scalar("SELECT value FROM " + relation()));
 		sql("DROP TABLE " + relation());
-		postgres.beginRun(nativeConnection, List.of(model), com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
+		postgres.beginRun(nativeConnection, List.of(model),
+				com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
 		postgres.materialize(nativeConnection, model, "SELECT 2 AS id, 'native'::text AS value");
 		assertThrows(IllegalArgumentException.class, () -> begin(model));
 		assertEquals("native", scalar("SELECT value FROM " + relation()));
 	}
-	@Test protected void readOnlyTransactionIsRefusedBeforeLocksOrOutputs() throws Exception {
+
+	@Test
+	protected void readOnlyTransactionIsRefusedBeforeLocksOrOutputs() throws Exception {
 		connection.rollback();
 		sql("SET TRANSACTION READ ONLY");
 		var executor = MigrationModelExecutorResolver.resolve(connection);
-		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(connection, List.of(declared()), com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT));
+		assertThrows(IllegalArgumentException.class, () -> executor.beginRun(connection, List.of(declared()),
+				com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT));
 		assertEquals("on", scalar("SHOW transaction_read_only"));
 		assertNull(scalar("SELECT to_regnamespace('" + schema + "')"));
 	}
-	@Test protected void readerRoleChangeAfterBeginRunIsRefusedBeforeStaging() throws Exception {
+
+	@Test
+	protected void readerRoleChangeAfterBeginRunIsRefusedBeforeStaging() throws Exception {
 		var reader = new AtomicBoolean();
-		Connection switched = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class}, (p,m,a) -> {
-			if (m.getName().equals("createStatement")) {
-				var statement = connection.createStatement();
-				return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Statement.class}, (sp,sm,sa) -> {
-					if (sm.getName().equals("executeQuery") && sa[0].toString().startsWith("SELECT pg_catalog.pg_is_in_recovery()") && reader.get())
-						return statement.executeQuery("SELECT true, 'off'");
-					return invoke(statement,sm,sa);
+		Connection switched = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (p, m, a) -> {
+					if (m.getName().equals("createStatement")) {
+						var statement = connection.createStatement();
+						return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Statement.class },
+								(sp, sm, sa) -> {
+									if (sm.getName().equals("executeQuery")
+											&& sa[0].toString().startsWith("SELECT pg_catalog.pg_is_in_recovery()")
+											&& reader.get())
+										return statement.executeQuery("SELECT true, 'off'");
+									return invoke(statement, sm, sa);
+								});
+					}
+					return invoke(connection, m, a);
 				});
-			}
-			return invoke(connection,m,a);
-		});
 		var model = declared();
 		var executor = MigrationModelExecutorResolver.resolve(switched);
 		executor.beginRun(switched, List.of(model), com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT);
 		reader.set(true);
-		assertThrows(IllegalArgumentException.class, () -> executor.materialize(switched, model, "SELECT 1 AS id, 'x' AS value"));
+		assertThrows(IllegalArgumentException.class,
+				() -> executor.materialize(switched, model, "SELECT 1 AS id, 'x' AS value"));
 		assertNull(scalar("SELECT to_regnamespace('" + schema + "')"));
 		noStage();
 	}

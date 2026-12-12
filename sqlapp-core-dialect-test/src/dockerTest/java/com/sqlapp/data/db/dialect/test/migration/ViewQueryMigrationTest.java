@@ -44,9 +44,10 @@ class ViewQueryMigrationTest {
 
 	@Test
 	void joinsAggregatesAndRenamedTables() {
-		final var result = convert("CREATE VIEW dbo.v AS SELECT i.id, o.id AS other, LEN(i.code) AS size,"
-				+ " AVG(i.qty) average FROM dbo.items AS i LEFT OUTER JOIN dbo.others o ON o.id = i.id"
-				+ " WHERE i.code LIKE 'a%' GROUP BY i.id, o.id, LEN(i.code) HAVING COUNT(DISTINCT i.qty) > 1",
+		final var result = convert(
+				"CREATE VIEW dbo.v AS SELECT i.id, o.id AS other, LEN(i.code) AS size,"
+						+ " AVG(i.qty) average FROM dbo.items AS i LEFT OUTER JOIN dbo.others o ON o.id = i.id"
+						+ " WHERE i.code LIKE 'a%' GROUP BY i.id, o.id, LEN(i.code) HAVING COUNT(DISTINCT i.qty) > 1",
 				POSTGRES);
 		assertEquals("SELECT i.id, o.id AS other, LENGTH(i.code) AS size, AVG(i.qty) AS average FROM goods i"
 				+ " LEFT OUTER JOIN others o ON o.id = i.id WHERE i.code LIKE 'a%' GROUP BY i.id, o.id,"
@@ -63,12 +64,10 @@ class ViewQueryMigrationTest {
 	@Test
 	void sameProductKeepsTheQueryUnlessTablesAreRenamed() {
 		final String query = "SELECT TOP 1 id FROM dbo.items";
-		assertEquals(query, ViewQueryMigration.convert(query, tables(), SQL_SERVER, SQL_SERVER, Map.of(), List.of())
-				.targetQuery());
-		assertEquals("SELECT items.id FROM goods items", ViewQueryMigration
-				.convert("SELECT items.id FROM items", tables(), SQL_SERVER, SQL_SERVER, Map.of("items", "goods"),
-						List.of())
-				.targetQuery());
+		assertEquals(query,
+				ViewQueryMigration.convert(query, tables(), SQL_SERVER, SQL_SERVER, Map.of(), List.of()).targetQuery());
+		assertEquals("SELECT items.id FROM goods items", ViewQueryMigration.convert("SELECT items.id FROM items",
+				tables(), SQL_SERVER, SQL_SERVER, Map.of("items", "goods"), List.of()).targetQuery());
 	}
 
 	@Test
@@ -77,23 +76,25 @@ class ViewQueryMigrationTest {
 				+ " WHERE i.id IN (SELECT o.id FROM dbo.others o) AND NOT EXISTS (SELECT 1 AS one FROM dbo.others o2"
 				+ " WHERE o2.id = i.qty) UNION ALL SELECT id, (SELECT MAX(code) FROM dbo.items) AS code FROM dbo.others",
 				POSTGRES);
-		assertEquals("SELECT i.id, COALESCE(i.code, 'none') AS code FROM goods i WHERE i.id IN (SELECT o.id FROM others o)"
-				+ " AND NOT EXISTS (SELECT 1 AS one FROM others o2 WHERE o2.id = i.qty) UNION ALL SELECT id,"
-				+ " (SELECT MAX(code) FROM goods items) AS code FROM others", result.targetQuery(), result.toString());
+		assertEquals(
+				"SELECT i.id, COALESCE(i.code, 'none') AS code FROM goods i WHERE i.id IN (SELECT o.id FROM others o)"
+						+ " AND NOT EXISTS (SELECT 1 AS one FROM others o2 WHERE o2.id = i.qty) UNION ALL SELECT id,"
+						+ " (SELECT MAX(code) FROM goods items) AS code FROM others",
+				result.targetQuery(), result.toString());
 		// MySQL writes NOT EXISTS as exists(...) IS FALSE; SQL Server has no IS FALSE.
-		final var mysql = ViewQueryMigration.convert(
-				"select `i`.`id` AS `id` from `db`.`items` `i` where (exists(select 1 from `db`.`others` `o`"
-						+ " where (`o`.`id` = `i`.`id`)) is false)",
-				tables(), MYSQL, SQL_SERVER, Map.of(), List.of());
+		final var mysql = ViewQueryMigration
+				.convert(
+						"select `i`.`id` AS `id` from `db`.`items` `i` where (exists(select 1 from `db`.`others` `o`"
+								+ " where (`o`.`id` = `i`.`id`)) is false)",
+						tables(), MYSQL, SQL_SERVER, Map.of(), List.of());
 		assertEquals("SELECT i.id AS id FROM items i WHERE NOT (EXISTS (SELECT 1 FROM others o WHERE o.id = i.id))",
 				mysql.targetQuery(), mysql.toString());
 		assertTrue(mysql.differences().isEmpty(), mysql.toString());
 		// Oracle MINUS is EXCEPT elsewhere.
 		final Dialect oracle = DialectResolver.getInstance().getDialect("Oracle", 23, 0, 0);
-		assertEquals("SELECT id FROM others EXCEPT SELECT id FROM goods items", ViewQueryMigration
-				.convert("SELECT id FROM others MINUS SELECT id FROM items", tables(), oracle, POSTGRES,
-						Map.of("items", "goods"), List.of())
-				.targetQuery());
+		assertEquals("SELECT id FROM others EXCEPT SELECT id FROM goods items",
+				ViewQueryMigration.convert("SELECT id FROM others MINUS SELECT id FROM items", tables(), oracle,
+						POSTGRES, Map.of("items", "goods"), List.of()).targetQuery());
 	}
 
 	@Test

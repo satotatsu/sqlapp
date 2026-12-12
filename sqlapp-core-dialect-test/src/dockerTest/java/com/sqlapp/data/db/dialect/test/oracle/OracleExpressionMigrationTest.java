@@ -31,13 +31,12 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.View;
 
 /**
- * SQL Server CHECK conditions, computed columns and DEFAULTs with DATEDIFF, CASE
- * and IIF converted for Oracle, created there and evaluated.
+ * SQL Server CHECK conditions, computed columns and DEFAULTs with DATEDIFF,
+ * CASE and IIF converted for Oracle, created there and evaluated.
  */
 class OracleExpressionMigrationTest {
-	private static final OracleContainer ORACLE = ReusableTestcontainers
-			.configure(new OracleContainer(OracleTestEnvironment.image())
-					.withStartupTimeout(java.time.Duration.ofMinutes(10)));
+	private static final OracleContainer ORACLE = ReusableTestcontainers.configure(
+			new OracleContainer(OracleTestEnvironment.image()).withStartupTimeout(java.time.Duration.ofMinutes(10)));
 
 	private static final PostgreSQLContainer POSTGRES = ReusableTestcontainers
 			.configure(new PostgreSQLContainer("postgres:17"));
@@ -89,8 +88,8 @@ class OracleExpressionMigrationTest {
 							+ " WHERE i.qty > 0",
 					"CREATE VIEW dbo.v_codes AS SELECT code, COUNT(*) AS n, SUM(qty) total FROM dbo.v_items"
 							+ " GROUP BY code HAVING COUNT(*) > 1")) {
-				final var result = ViewQueryMigration.convert(view, List.of(items), SQL_SERVER, oracle, java.util.Map.of(),
-						List.of());
+				final var result = ViewQueryMigration.convert(view, List.of(items), SQL_SERVER, oracle,
+						java.util.Map.of(), List.of());
 				assertNotNull(result.targetQuery(), result.toString());
 				final String name = view.substring(view.indexOf("dbo.") + 4, view.indexOf(" AS "));
 				statement.execute("CREATE VIEW " + oracle.quote(name) + " AS " + result.targetQuery());
@@ -101,7 +100,10 @@ class OracleExpressionMigrationTest {
 		}
 	}
 
-	/** An Oracle view read from Oracle, proposed for PostgreSQL, created there and queried. */
+	/**
+	 * An Oracle view read from Oracle, proposed for PostgreSQL, created there and
+	 * queried.
+	 */
 	@Test
 	void oracleViewsOnPostgres() throws Exception {
 		final View view;
@@ -170,22 +172,18 @@ class OracleExpressionMigrationTest {
 			final String sinceDefault = since.candidate().getDefaultValue();
 			assertNotNull(sinceDefault, since.toString());
 			final String ddl = "CREATE TABLE X_EXPR (ID NUMBER(10) NOT NULL PRIMARY KEY, START_DATE DATE,"
-					+ " END_DATE TIMESTAMP, QTY NUMBER(10), CODE VARCHAR2(10),"
-					+ " DAYS NUMBER GENERATED ALWAYS AS (" + value("DATEDIFF(day, start_date, end_date)", oracle)
-					+ ") VIRTUAL,"
+					+ " END_DATE TIMESTAMP, QTY NUMBER(10), CODE VARCHAR2(10)," + " DAYS NUMBER GENERATED ALWAYS AS ("
+					+ value("DATEDIFF(day, start_date, end_date)", oracle) + ") VIRTUAL,"
 					+ " MONTHS NUMBER GENERATED ALWAYS AS (" + value("DATEDIFF(month, start_date, end_date)", oracle)
-					+ ") VIRTUAL,"
-					+ " YEARS NUMBER GENERATED ALWAYS AS (" + value("DATEDIFF(year, start_date, end_date)", oracle)
-					+ ") VIRTUAL,"
+					+ ") VIRTUAL," + " YEARS NUMBER GENERATED ALWAYS AS ("
+					+ value("DATEDIFF(year, start_date, end_date)", oracle) + ") VIRTUAL,"
 					+ " TIER VARCHAR2(4) GENERATED ALWAYS AS ("
 					+ value("CASE WHEN qty > 10 THEN 'bulk' WHEN qty > 0 THEN 'some' ELSE 'none' END", oracle)
-					+ ") VIRTUAL,"
-					+ " AMOUNT VARCHAR2(4) GENERATED ALWAYS AS (" + value("IIF(qty > 5, 'many', 'few')", oracle)
-					+ ") VIRTUAL,"
-					+ " SINCE NUMBER(10) DEFAULT " + sinceDefault + ","
-					+ " CONSTRAINT CK_PERIOD CHECK (" + check("DATEDIFF(day, start_date, end_date) <= 400", oracle)
-					+ "),"
-					+ " CONSTRAINT CK_CODE CHECK (" + check("CASE code WHEN 'x' THEN 1 ELSE 0 END = 0", oracle) + "))";
+					+ ") VIRTUAL," + " AMOUNT VARCHAR2(4) GENERATED ALWAYS AS ("
+					+ value("IIF(qty > 5, 'many', 'few')", oracle) + ") VIRTUAL," + " SINCE NUMBER(10) DEFAULT "
+					+ sinceDefault + "," + " CONSTRAINT CK_PERIOD CHECK ("
+					+ check("DATEDIFF(day, start_date, end_date) <= 400", oracle) + ")," + " CONSTRAINT CK_CODE CHECK ("
+					+ check("CASE code WHEN 'x' THEN 1 ELSE 0 END = 0", oracle) + "))";
 			try {
 				statement.execute(ddl);
 			} catch (final SQLException e) {
@@ -206,8 +204,7 @@ class OracleExpressionMigrationTest {
 			assertEquals(List.of("30|2|0|bulk|many|Y", "1|1|1|none|few|Y"), rows, ddl);
 			assertThrows(SQLException.class, () -> statement.execute("INSERT INTO X_EXPR(ID, START_DATE, END_DATE)"
 					+ " VALUES (3, DATE '2024-01-01', TIMESTAMP '2026-01-01 00:00:00')"));
-			assertThrows(SQLException.class,
-					() -> statement.execute("INSERT INTO X_EXPR(ID, CODE) VALUES (4, 'x')"));
+			assertThrows(SQLException.class, () -> statement.execute("INSERT INTO X_EXPR(ID, CODE) VALUES (4, 'x')"));
 		}
 	}
 }

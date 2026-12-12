@@ -64,6 +64,17 @@ public class HiRDBTableReader extends TableReader {
 				}
 				table.setRemarks(getString(rs, "TABLE_COMMENT"));
 				table.setTableSpaceName(getString(rs, "RDAREA_NAME"));
+				for (String field : List.of("FREE_AREA", "FREE_PAGE", "ENQ_RESOURCE_SIZE")) {
+					Object value = rs.getObject(field);
+					if (value != null)
+						table.getSpecifics().put("hirdb." + field, value.toString().trim());
+				}
+				String compression = getString(rs, "COMPRESS_TYPE");
+				if (compression != null) {
+					if (!"SD".equals(compression))
+						throw new SQLException("Unsupported HiRDB table compression: " + compression);
+					table.setCompression(true).setCompressionType("SUPPRESS DECIMAL");
+				}
 				int checkCount = rs.getInt("N_CHECK");
 				table.getSpecifics().put("hirdb.N_CHECK", Integer.toString(checkCount));
 				if (checkCount > 0 && ((HiRDB) getDialect()).getMetadataCharset() == null)

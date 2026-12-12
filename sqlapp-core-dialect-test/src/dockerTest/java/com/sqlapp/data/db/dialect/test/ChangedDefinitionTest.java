@@ -97,9 +97,9 @@ class ChangedDefinitionTest {
 	 *
 	 * @return the generated SQL
 	 */
-	private static List<String> replace(final Connection connection, final String schemaName,
-			final List<String> setup, final List<String> before, final List<String> drop, final List<String> after,
-			final List<String> kinds) throws SQLException {
+	private static List<String> replace(final Connection connection, final String schemaName, final List<String> setup,
+			final List<String> before, final List<String> drop, final List<String> after, final List<String> kinds)
+			throws SQLException {
 		execute(connection, setup);
 		execute(connection, before);
 		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
@@ -139,8 +139,8 @@ class ChangedDefinitionTest {
 			try {
 				execute(connection, List.of(sql));
 			} catch (final SQLException failure) {
-				throw new AssertionError("Generated SQL failed on " + dialect.getProductName() + ":\n" + sql.replace("\r", "<CR>")
-						+ "\n\nAll:\n" + String.join("\n;\n", generated), failure);
+				throw new AssertionError("Generated SQL failed on " + dialect.getProductName() + ":\n"
+						+ sql.replace("\r", "<CR>") + "\n\nAll:\n" + String.join("\n;\n", generated), failure);
 			}
 		}
 		return generated;
@@ -179,8 +179,7 @@ class ChangedDefinitionTest {
 		try (Connection connection = java.sql.DriverManager.getConnection(MYSQL.getJdbcUrl(), "root",
 				MYSQL.getPassword())) {
 			final String schema = connection.getCatalog();
-			replace(connection, schema,
-					List.of("CREATE TABLE cd_items (id int)", "CREATE TABLE cd_audit (v int)"),
+			replace(connection, schema, List.of("CREATE TABLE cd_items (id int)", "CREATE TABLE cd_audit (v int)"),
 					List.of("CREATE VIEW cd_view AS SELECT 1 AS x",
 							"CREATE TRIGGER cd_trigger AFTER INSERT ON cd_items FOR EACH ROW INSERT INTO cd_audit VALUES (1)",
 							"CREATE FUNCTION cd_function() RETURNS int DETERMINISTIC NO SQL RETURN 1",

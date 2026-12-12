@@ -394,13 +394,18 @@ class HiRDBObjectsIntegrationTest {
 			f.execute(f.sql(table, SqlType.DROP));
 			f.execute(ddl);
 			f.execute("INSERT INTO " + f.name("ARRAY_T") + " VALUES(1,"
-					+f.dialect.getSqlValueDefinition(array,new int[]{10,20,30})+")");
+					+ f.dialect.getSqlValueDefinition(array, new int[] { 10, 20, 30 }) + ")");
 			assertEquals(20, f.scalar("SELECT VALS[2] FROM " + f.name("ARRAY_T")));
 			f.connection.commit();
-			var widened=actual.clone(); widened.getColumns().get("VALS").setArrayDimensionUpperBound(5);
-			for(var operation:f.dialect.createSqlFactoryRegistry().getSqlFactory(actual,SqlType.ALTER).createDiffSql(actual.diff(widened))) f.execute(operation.getSqlText());
-			f.execute("INSERT INTO "+f.name("ARRAY_T")+" VALUES(2,"+f.dialect.getSqlValueDefinition(widened.getColumns().get("VALS"),new int[]{10,20,30,40,50})+")");
-			assertEquals(50,f.scalar("SELECT VALS[5] FROM "+f.name("ARRAY_T")+" WHERE ID=2")); f.connection.commit();
+			var widened = actual.clone();
+			widened.getColumns().get("VALS").setArrayDimensionUpperBound(5);
+			for (var operation : f.dialect.createSqlFactoryRegistry().getSqlFactory(actual, SqlType.ALTER)
+					.createDiffSql(actual.diff(widened)))
+				f.execute(operation.getSqlText());
+			f.execute("INSERT INTO " + f.name("ARRAY_T") + " VALUES(2," + f.dialect
+					.getSqlValueDefinition(widened.getColumns().get("VALS"), new int[] { 10, 20, 30, 40, 50 }) + ")");
+			assertEquals(50, f.scalar("SELECT VALS[5] FROM " + f.name("ARRAY_T") + " WHERE ID=2"));
+			f.connection.commit();
 		}
 	}
 
@@ -437,6 +442,37 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	void excludedValueIndexesRecreateAndPreserveNullQueries() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("EXCEPT_T");
+			table.getColumns().add(new Column("A").setDataType(DataType.INT));
+			table.getColumns().add(new Column("B").setDataType(DataType.INT));
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var index = new Index("SQLAPP_HIRDB_EXCEPT_IX");
+			index.getColumns().add("A");
+			index.getColumns().add("B");
+			index.getSpecifics().put("hirdb.EXCEPT_VALUES", "Y");
+			table.getIndexes().add(index);
+			f.execute(f.sql(index, SqlType.CREATE));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			var loaded = actual.getIndexes().get(index.getName());
+			assertEquals("Y", loaded.getSpecifics().get("hirdb.EXCEPT_VALUES"));
+			assertEquals("1", loaded.getSpecifics().get("hirdb.N_EXCEPT_VALUES"));
+			f.connection.rollback();
+			f.execute(f.sql(loaded, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("EXCEPT_T") + " VALUES(1,NULL,NULL)");
+			f.execute("INSERT INTO " + f.name("EXCEPT_T") + " VALUES(2,10,NULL)");
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("EXCEPT_T") + " WHERE A IS NULL AND B IS NULL"));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("EXCEPT_T") + " WHERE A=10"));
+			f.connection.commit();
+		}
+	}
+
+	@Test
 	void viewsRecreateWithColumnAliases() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("VIEW_T");
@@ -467,6 +503,278 @@ class HiRDBObjectsIntegrationTest {
 		verifyTemporaryTables(true);
 	}
 
+	@Test
+	void temporaryIndexesRecreateAndEnforceUniqueness() throws Exception {
+		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")));
+		try (var f = new Fixture()) {
+			var table = f.table("TMP_INDEX").setTableType(Table.TableType.Temporary);
+			table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", "P");
+			table.getColumns().add(new Column("V").setDataType(DataType.INT));
+			var unique = new Index("SQLAPP_HIRDB_TMP_UNQ").setUnique(true);
+			unique.getColumns().add(new ReferenceColumn("ID").setOrder(Order.Desc));
+			unique.getColumns().add("V");
+			table.getIndexes().add(unique);
+			var nullable = new Index("SQLAPP_HIRDB_TMP_NULL");
+			nullable.getColumns().add("V");
+			nullable.getSpecifics().put("hirdb.EXCEPT_VALUES", "Y");
+			table.getIndexes().add(nullable);
+			var registry = f.dialect.createSqlFactoryRegistry();
+			var operations = registry.createSql(table, SqlType.CREATE);
+			f.create(operations.getFirst().getSqlText(), f.sql(table, SqlType.DROP));
+			for (var operation : operations.subList(1, operations.size()))
+				f.execute(operation.getSqlText());
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(2, actual.getIndexes().size());
+			assertTrue(actual.getIndexes().get(unique.getName()).isUnique());
+			assertNull(actual.getIndexes().get(unique.getName()).getTableSpaceName());
+			assertEquals(Order.Desc, actual.getIndexes().get(unique.getName()).getColumns().getFirst().getOrder());
+			assertEquals("Y", actual.getIndexes().get(nullable.getName()).getSpecifics().get("hirdb.EXCEPT_VALUES"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			for (var operation : registry.createSql(actual, SqlType.CREATE))
+				f.execute(operation.getSqlText());
+			try (var data = new Fixture()) {
+				data.connection.setAutoCommit(false);
+				data.execute("INSERT INTO " + f.name("TMP_INDEX") + " VALUES(1,10)");
+				assertThrows(SQLException.class,
+						() -> data.execute("INSERT INTO " + f.name("TMP_INDEX") + " VALUES(1,10)"));
+				data.connection.rollback();
+				data.execute("INSERT INTO " + f.name("TMP_INDEX") + " VALUES(2,20)");
+				data.connection.commit();
+				assertEquals(20, data.scalar("SELECT V FROM " + f.name("TMP_INDEX") + " WHERE ID=2"));
+				data.connection.rollback();
+			}
+		}
+	}
+
+	@Test
+	void temporaryPrimaryKeysRecreateAndRejectDuplicateRows() throws Exception {
+		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")));
+		try (var f = new Fixture()) {
+			var table = f.table("TMP_PK").setTableType(Table.TableType.Temporary);
+			table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", "P");
+			var key = new UniqueConstraint("IGNORED").setPrimaryKey(true);
+			key.getColumns().add("ID");
+			table.getConstraints().add(key);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			var loaded = actual.getConstraints().getPrimaryKeyConstraint();
+			assertNotNull(loaded);
+			assertEquals("ID", loaded.getColumns().getFirst().getName());
+			assertNull(loaded.getSpecifics().get("hirdb.RDAREA_NAME"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			try (var data = new Fixture()) {
+				data.connection.setAutoCommit(false);
+				data.execute("INSERT INTO " + f.name("TMP_PK") + " VALUES(1)");
+				data.connection.commit();
+				assertThrows(SQLException.class, () -> data.execute("INSERT INTO " + f.name("TMP_PK") + " VALUES(1)"));
+				data.connection.rollback();
+				assertEquals(1, data.scalar("SELECT COUNT(*) FROM " + f.name("TMP_PK")));
+				data.connection.rollback();
+			}
+		}
+	}
+
+	@Test
+	void physicalTableOptionsRecreateAndPreserveValues() throws Exception {
+		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")));
+		try (var f = new Fixture()) {
+			for (String mode : List.of("FIX", "FREE", "LOCK", "SUP", "TMP")) {
+				var table = f.table("PHY_" + mode);
+				table.getColumns()
+						.add(new Column("D").setDataType(DataType.DECIMAL).setLength(12).setScale(2).setNotNull(true));
+				if (mode.equals("FIX") || mode.equals("TMP")) {
+					table.getSpecifics().put("hirdb.FIX_TABLE", "F");
+					table.getSpecifics().put("hirdb.FREE_AREA", "0");
+					table.getSpecifics().put("hirdb.FREE_PAGE", "0");
+				}
+				if (mode.equals("TMP")) {
+					table.setTableType(Table.TableType.Temporary);
+					table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", "P");
+				}
+				if (mode.equals("FREE")) {
+					table.getSpecifics().put("hirdb.FREE_AREA", "20");
+					table.getSpecifics().put("hirdb.FREE_PAGE", "7");
+				}
+				if (mode.equals("LOCK"))
+					table.getSpecifics().put("hirdb.ENQ_RESOURCE_SIZE", "P");
+				if (mode.equals("SUP"))
+					table.setCompression(true).setCompressionType("SUPPRESS DECIMAL");
+				f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+				var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+				reader.setSchemaName(f.schema);
+				reader.setObjectName(table.getName());
+				var actual = reader.getAllFull(f.connection).getFirst();
+				for (String field : table.getSpecifics().keySet())
+					assertEquals(table.getSpecifics().get(field), actual.getSpecifics().get(field),
+							mode + ": " + field);
+				assertEquals(table.isCompression(), actual.isCompression());
+				assertEquals(table.getCompressionType(), actual.getCompressionType());
+				f.connection.rollback();
+				f.execute(f.sql(table, SqlType.DROP));
+				f.execute(f.sql(actual, SqlType.CREATE));
+				try (var data = new Fixture()) {
+					data.connection.setAutoCommit(false);
+					data.execute("INSERT INTO " + f.name("PHY_" + mode) + " VALUES(1,12.50)");
+					data.connection.commit();
+					try (var statement = data.connection.createStatement();
+							var rows = statement.executeQuery("SELECT D FROM " + f.name("PHY_" + mode))) {
+						assertTrue(rows.next());
+						assertEquals(0, new java.math.BigDecimal("12.50").compareTo(rows.getBigDecimal(1)));
+					}
+					data.connection.rollback();
+				}
+			}
+		}
+	}
+
+	@Test
+	void physicalIndexOptionsRecreate() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("PHY_INDEX");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var index = new Index("SQLAPP_HIRDB_PHY_IX").setUnique(true);
+			index.getColumns().add("ID");
+			table.getIndexes().add(index);
+			index.getSpecifics().put("hirdb.FREE_AREA", "17");
+			index.getSpecifics().put("hirdb.SPLIT_OPT", "U");
+			f.execute(f.sql(index, SqlType.CREATE));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var loaded = reader.getAllFull(f.connection).getFirst().getIndexes().get(index.getName());
+			assertEquals("17", loaded.getSpecifics().get("hirdb.FREE_AREA"));
+			assertEquals("U", loaded.getSpecifics().get("hirdb.SPLIT_OPT"));
+			f.connection.rollback();
+			f.execute(f.sql(loaded, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("PHY_INDEX") + " VALUES(1)");
+			f.connection.commit();
+			assertThrows(SQLException.class, () -> f.execute("INSERT INTO " + f.name("PHY_INDEX") + " VALUES(1)"));
+			f.connection.rollback();
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("PHY_INDEX")));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void typedJdbcBatchPreservesValuesAndRollback() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("JDBC_BATCH");
+			table.getColumns().add(new Column("TXT").setDataType(DataType.VARCHAR).setLength(100));
+			table.getColumns().add(new Column("N").setDataType(DataType.DECIMAL).setLength(38).setScale(12));
+			table.getColumns().add(new Column("TS").setDataType(DataType.TIMESTAMP).setLength(6));
+			table.getColumns().add(new Column("B").setDataType(DataType.BINARY).setLength(20));
+			var primary = new UniqueConstraint("PK").setPrimaryKey(true);
+			primary.getColumns().add("ID");
+			table.getConstraints().add(primary);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			var number = new java.math.BigDecimal("12345678901234567890.123456789012");
+			var time = Timestamp.valueOf("2026-12-12 12:34:56.123456");
+			byte[] bytes = { 0, 1, (byte) 255 };
+			Object[][] values = { { 1, "日本語 O'Reilly", number, time, bytes }, { 2, null, null, null, null } };
+			try (var statement = f.connection
+					.prepareStatement("INSERT INTO " + f.name("JDBC_BATCH") + " VALUES(?,?,?,?,?)")) {
+				for (var row : values) {
+					for (int i = 0; i < table.getColumns().size(); i++) {
+						var column = table.getColumns().get(i);
+						f.dialect.getDbDataTypes().getDbType(column.getDataType()).getJdbcTypeHandler()
+								.setObject(statement, i + 1, row[i], column);
+					}
+					statement.addBatch();
+				}
+				var counts = statement.executeBatch();
+				assertEquals(2, counts.length);
+				for (int count : counts)
+					assertTrue(count == 1 || count == Statement.SUCCESS_NO_INFO);
+				assertNull(statement.getWarnings());
+			}
+			f.connection.commit();
+			try (var statement = f.connection.createStatement();
+					var rows = statement
+							.executeQuery("SELECT ID,TXT,N,TS,B FROM " + f.name("JDBC_BATCH") + " ORDER BY ID")) {
+				for (var row : values) {
+					assertTrue(rows.next());
+					for (int i = 0; i < table.getColumns().size(); i++) {
+						var column = table.getColumns().get(i);
+						var actual = f.dialect.getDbDataTypes().getDbType(column.getDataType()).getJdbcTypeHandler()
+								.getObject(rows, i + 1, column);
+						if (row[i] instanceof byte[] expected)
+							assertArrayEquals(expected, (byte[]) actual);
+						else if (row[i] instanceof java.math.BigDecimal expected)
+							assertEquals(0, expected.compareTo((java.math.BigDecimal) actual));
+						else
+							assertEquals(row[i], actual);
+					}
+				}
+				assertFalse(rows.next());
+			}
+			try (var statement = f.connection
+					.prepareStatement("INSERT INTO " + f.name("JDBC_BATCH") + "(ID) VALUES(?)")) {
+				statement.setInt(1, 3);
+				statement.addBatch();
+				statement.setInt(1, 1);
+				statement.addBatch();
+				assertThrows(SQLException.class, statement::executeBatch);
+			}
+			f.connection.rollback();
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("JDBC_BATCH")));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void primaryAndClusterPhysicalOptionsRecreate() throws Exception {
+		try (var f = new Fixture()) {
+			for (String mode : List.of("PK", "CLS", "PCLS")) {
+				var table = f.table("PH_" + mode);
+				table.getColumns().add(new Column("V").setDataType(DataType.INT).setNotNull(true));
+				if (mode.equals("CLS")) {
+					var index = new Index("CLUSTER").setIndexType(IndexType.Clustered);
+					index.getColumns().add("ID");
+					index.getColumns().add("V");
+					index.getSpecifics().put("hirdb.FREE_AREA", "23");
+					index.getSpecifics().put("hirdb.SPLIT_OPT", "U");
+					table.getIndexes().add(index);
+				} else {
+					var primary = new UniqueConstraint("IGNORED").setPrimaryKey(true);
+					primary.getColumns().add("ID");
+					primary.getColumns().add("V");
+					if (mode.equals("PCLS"))
+						primary.setIndexType(IndexType.Clustered);
+					primary.getSpecifics().put("hirdb.FREE_AREA", "23");
+					primary.getSpecifics().put("hirdb.SPLIT_OPT", "U");
+					table.getConstraints().add(primary);
+				}
+				f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+				var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+				reader.setSchemaName(f.schema);
+				reader.setObjectName(table.getName());
+				var actual = reader.getAllFull(f.connection).getFirst();
+				var options = mode.equals("CLS") ? actual.getIndexes().getFirst().getSpecifics()
+						: actual.getConstraints().getPrimaryKeyConstraint().getSpecifics();
+				assertEquals("23", options.get("hirdb.FREE_AREA"));
+				assertEquals("U", options.get("hirdb.SPLIT_OPT"));
+				f.connection.rollback();
+				f.execute(f.sql(table, SqlType.DROP));
+				f.execute(f.sql(actual, SqlType.CREATE));
+				f.execute("INSERT INTO " + f.name("PH_" + mode) + " VALUES(1,2)");
+				f.connection.commit();
+				assertEquals(2, f.scalar("SELECT V FROM " + f.name("PH_" + mode)));
+				f.connection.rollback();
+			}
+		}
+	}
+
 	private void verifyTemporaryTables(boolean verifyData) throws Exception {
 		try (var f = new Fixture()) {
 			for (String lifetime : List.of("D", "P")) {
@@ -484,12 +792,39 @@ class HiRDBObjectsIntegrationTest {
 				f.execute(f.sql(actual, SqlType.CREATE));
 				if (!verifyData)
 					continue;
-				f.execute("INSERT INTO " + f.name("TMP_" + lifetime) + " VALUES(1)");
-				assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
-				f.connection.commit();
-				assertEquals("P".equals(lifetime) ? 1 : 0,
-						f.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
-				f.connection.rollback();
+				try (var data = new Fixture()) {
+					data.connection.setAutoCommit(false);
+					data.execute("INSERT INTO " + f.name("TMP_" + lifetime) + " VALUES(1)");
+					assertEquals(1, data.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+					data.connection.commit();
+					assertEquals("P".equals(lifetime) ? 1 : 0,
+							data.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+					data.connection.rollback();
+					data.execute("INSERT INTO " + f.name("TMP_" + lifetime) + " VALUES(3)");
+					data.connection.rollback();
+					assertEquals("P".equals(lifetime) ? 1 : 0,
+							data.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+					try (var other = DriverManager.getConnection(required("HIRDB_JDBC_URL"), required("HIRDB_USER"),
+							required("HIRDB_PASSWORD")); var statement = other.createStatement()) {
+						other.setAutoCommit(false);
+						try (var rows = statement.executeQuery("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime))) {
+							assertTrue(rows.next());
+							assertEquals(0, rows.getInt(1));
+						}
+						statement.execute("INSERT INTO " + f.name("TMP_" + lifetime) + " VALUES(2)");
+						other.commit();
+					}
+					try (var reopened = DriverManager.getConnection(required("HIRDB_JDBC_URL"), required("HIRDB_USER"),
+							required("HIRDB_PASSWORD"));
+							var statement = reopened.createStatement();
+							var rows = statement.executeQuery("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime))) {
+						assertTrue(rows.next());
+						assertEquals(0, rows.getInt(1));
+					}
+					assertEquals("P".equals(lifetime) ? 1 : 0,
+							data.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+					data.connection.rollback();
+				}
 			}
 		}
 	}

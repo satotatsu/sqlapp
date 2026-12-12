@@ -30,7 +30,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		setTargetDataSource(getProject().getObjects().newInstance(DataSourceExtension.class));
 		getAllowExecution().convention(false);
 		getFullRefresh().convention(false);
-		getReplacement().convention("TRUNCATE");
+		getReplacement().convention("AUTO");
 		getPreviewLoad().convention(false);
 		getStrictReferences().convention(false);
 		getWorkspaceDirectory()
@@ -55,9 +55,10 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 
 	/**
 	 * How a compatible existing model table is refilled when it is rebuilt from all
-	 * rows: {@code TRUNCATE} (default; blocks reads of the table until the run
-	 * ends) or {@code DELETE} (snapshot reads continue). Engines that cannot honour
-	 * {@code DELETE} reject it.
+	 * rows: {@code AUTO} (default; the engine chooses its safe operation),
+	 * {@code TRUNCATE} or {@code DELETE}. PostgreSQL resolves AUTO to TRUNCATE;
+	 * YugabyteDB and CockroachDB resolve it to DELETE. Unsupported explicit
+	 * operations fail before output changes.
 	 */
 	@Input
 	public abstract Property<String> getReplacement();

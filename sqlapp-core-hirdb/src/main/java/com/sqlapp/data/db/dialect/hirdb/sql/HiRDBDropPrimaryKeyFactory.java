@@ -40,6 +40,8 @@ public class HiRDBDropPrimaryKeyFactory extends SimpleSqlFactory<UniqueConstrain
 			throw new UnsupportedOperationException("HiRDB DROP UNIQUE CONSTRAINT is not supported");
 		if (key.getTable() == null)
 			throw new IllegalArgumentException("HiRDB DROP PRIMARY KEY requires an owning table");
+		if (key.getTable().getTableType() == com.sqlapp.data.schemas.Table.TableType.Temporary)
+			throw new UnsupportedOperationException("HiRDB temporary primary keys cannot be dropped independently");
 		var builder = createSqlBuilder();
 		builder._add("ALTER TABLE ").name(key.getTable(), getOptions().isDecorateSchemaName())
 				._add(" DROP PRIMARY KEY");
