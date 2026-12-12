@@ -25,6 +25,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		getDataTestsEnabled().convention(true);
 		getFullRefresh().convention(false);
 		getReplacement().convention("AUTO");
+		getRebuildStructure().convention(false);
 		getStrictReferences().convention(false);
 	}
 
@@ -86,6 +87,16 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	public abstract Property<String> getLockTimeout();
 
 	/**
+	 * Drop and recreate a model output whose kind or structure changed, together
+	 * with the selected sqlapp-managed views that depend on it, inside the run
+	 * transaction (PostgreSQL only). Indexes, grants, comments and other objects
+	 * that sqlapp does not recreate are lost; they are logged before the run.
+	 * Default false: such a change fails before any output changes.
+	 */
+	@Input
+	public abstract Property<Boolean> getRebuildStructure();
+
+	/**
 	 * Fail before building when model SQL reads a model or source table by name
 	 * without a reference. The YAML key {@code strictReferences} also enables it.
 	 */
@@ -107,6 +118,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
 		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setStrictReferences(getStrictReferences().get());
+		command.setRebuildStructure(getRebuildStructure().get());
 	}
 
 	@Override
