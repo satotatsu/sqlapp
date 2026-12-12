@@ -215,6 +215,19 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		return super.identifier(name);
 	}
 
+	/**
+	 * After {@link #beginRun}, a model without a schema is qualified with the
+	 * current schema resolved there, the schema its lock key is derived from, so
+	 * that no other relation on the search_path, such as a temporary table of the
+	 * same name, is written instead.
+	 */
+	@Override
+	public String relation(MigrationModel model) {
+		if (model.schemaName() == null && currentSchema != null)
+			return qualified(currentSchema, model.name());
+		return super.relation(model);
+	}
+
 	// ---------------------------------------------------------------- run
 
 	@Override
@@ -578,9 +591,30 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		if (!output.canInsert())
 			throw new IllegalArgumentException(
 					"Replacing the rows of " + relation(model) + " needs the INSERT privilege");
+		requireNoReferencingForeignKey(connection, model);
 		execute(connection, truncate ? "TRUNCATE TABLE ONLY " + relation(model) + " CONTINUE IDENTITY RESTRICT"
 				: "DELETE FROM ONLY " + relation(model), Map.of());
 		insertStaged(connection, model, columns);
+	}
+
+	/**
+	 * Checks again, just before the rows are removed, that no foreign key
+	 * references the table. The advisory lock does not stop other sessions from
+	 * adding one after {@link #beginRun} checked, and DELETE would then cascade or
+	 * fail on it.
+	 */
+	private void requireNoReferencingForeignKey(Connection connection, MigrationModel model) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE confrelid = ?::regclass AND contype = 'f')")) {
+			statement.setString(1, relation(model));
+			try (var rows = statement.executeQuery()) {
+				rows.next();
+				if (rows.getBoolean(1))
+					throw new IllegalArgumentException(relation(model) + " is now referenced by a foreign key, added"
+							+ " after the run checked it; sqlapp Transform does not replace the rows of a referenced"
+							+ " table, and the run is rolled back");
+			}
+		}
 	}
 
 	private void insertStaged(Connection connection, MigrationModel model, List<String> columns) throws SQLException {
