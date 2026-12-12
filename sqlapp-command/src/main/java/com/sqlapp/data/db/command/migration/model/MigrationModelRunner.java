@@ -171,6 +171,8 @@ public final class MigrationModelRunner {
 		// A transaction that is not known to have ended must not be touched again:
 		// restoring auto-commit would commit it.
 		boolean ended = !transactional;
+		Result result = null;
+		Throwable thrown = null;
 		if (transactional)
 			connection.setAutoCommit(false);
 		try {
@@ -213,13 +215,13 @@ public final class MigrationModelRunner {
 						rollbackQuietly(connection, failure);
 						throw new MigrationModelTransactionException(
 								MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, runId, attemptId, evidence,
-								failure);
+								redacted(failure, executor));
 					}
 					ended = true;
 				}
 				committed = true;
 			} else if (transactional) {
-				rollback(connection, runId, attemptId, evidence, null);
+				rollback(connection, runId, attemptId, evidence, null, executor);
 				ended = true;
 				for (int i = 0; i < results.size(); i++) {
 					final ModelResult built = results.get(i);
@@ -229,19 +231,57 @@ public final class MigrationModelRunner {
 					}
 				}
 			}
+			result = new Result(results, dataTests, committed, transactional, runId, attemptId, evidence);
 		} catch (MigrationModelTransactionException e) {
+			thrown = e;
 			throw e;
 		} catch (SQLException | RuntimeException e) {
+			thrown = e;
 			if (transactional && !ended) {
-				rollback(connection, runId, attemptId, evidence, e);
+				rollback(connection, runId, attemptId, evidence, e, executor);
 				ended = true;
+			}
+			// Driver messages can quote row values; sqlapp's own checks cannot.
+			if (e instanceof SQLException sql) {
+				thrown = redacted(sql, executor);
+				throw (SQLException) thrown;
 			}
 			throw e;
 		} finally {
-			if (transactional && ended)
-				connection.setAutoCommit(autoCommit);
+			if (transactional && ended) {
+				try {
+					connection.setAutoCommit(autoCommit);
+				} catch (SQLException | RuntimeException restore) {
+					if (thrown != null) {
+						thrown.addSuppressed(redacted(restore, executor));
+					} else {
+						// The run has ended as the result shows; keep the result.
+						throw new MigrationModelTransactionException(
+								MigrationModelTransactionException.Outcome.CONNECTION_RESTORE_FAILED, runId, attemptId,
+								evidence, redacted(restore, executor), result);
+					}
+				}
+			}
 		}
-		return new Result(results, dataTests, committed, transactional, runId, attemptId, evidence);
+		return result;
+	}
+
+	/**
+	 * A copy of a failure that keeps its type category, SQLSTATE, error code and
+	 * stack trace but not the driver message or cause chain, which can quote row
+	 * values. Suppressed failures are copied the same way.
+	 */
+	static SQLException redacted(final Throwable failure, final MigrationModelExecutor executor) {
+		final Exception exception = failure instanceof Exception e ? e : new RuntimeException(failure.getClass().getName());
+		final SQLException sql = failure instanceof SQLException e ? e : null;
+		final SQLException copy = new SQLException(
+				com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(exception, executor),
+				sql == null ? null : sql.getSQLState(), sql == null ? 0 : sql.getErrorCode());
+		copy.setStackTrace(failure.getStackTrace());
+		for (final Throwable suppressed : failure.getSuppressed()) {
+			copy.addSuppressed(redacted(suppressed, executor));
+		}
+		return copy;
 	}
 
 	/**
@@ -251,8 +291,8 @@ public final class MigrationModelRunner {
 	 * @param failure the failure that ended the run, or null
 	 */
 	private static void rollback(final Connection connection, final String runId, final String attemptId,
-			final MigrationModelTransactionEvidence evidence, final Exception failure)
-			throws MigrationModelTransactionException {
+			final MigrationModelTransactionEvidence evidence, final Exception failure,
+			final MigrationModelExecutor executor) throws MigrationModelTransactionException {
 		try {
 			connection.rollback();
 		} catch (SQLException | RuntimeException rollback) {
@@ -260,7 +300,8 @@ public final class MigrationModelRunner {
 			if (failure != null)
 				failure.addSuppressed(rollback);
 			throw new MigrationModelTransactionException(
-					MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, runId, attemptId, evidence, cause);
+					MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, runId, attemptId, evidence,
+					redacted(cause, executor));
 		}
 	}
 
