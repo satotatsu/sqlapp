@@ -265,9 +265,61 @@ class DdlRiskAnalyzerTest {
 	}
 
 	@Test
-	void checkConstraintIsOutOfScopeAsNotImplemented() {
+	void checkConstraintAdditionIsDetected() {
 		final DdlRiskResult result = analyze(t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0"));
-		assertEquals(OutOfScopeReason.RULE_NOT_IMPLEMENTED, result.changes().getFirst().outOfScopeReason());
+		final RuleEvaluation evaluation = only(result, "DDL008");
+		assertEquals(RuleOutcome.RISK_DETECTED, evaluation.outcome());
+		assertEquals(DiagnosticSeverity.WARNING, result.findings().getFirst().defaultSeverity());
+		assertEquals("CHECK_CONSTRAINT", result.findings().getFirst().target().type());
+		assertEquals(2, result.rulesetVersion());
+		assertFalse(result.coverage().uncheckedCategories().contains("CHECK_CONSTRAINT_ADDITION"));
+		assertFalse(result.coverage().uncheckedCategories().contains("FOREIGN_KEY_ADDITION"));
+	}
+
+	private static void addRegion(final Table table) {
+		final Table region = new Table("region");
+		region.getColumns().add(new Column("code").setDataType(DataType.INT).setNotNull(true));
+		table.getSchema().getTables().add(region);
+	}
+
+	private static Consumer<Table> foreignKey(final Consumer<com.sqlapp.data.schemas.ForeignKeyConstraint> custom) {
+		return t -> {
+			addRegion(t);
+			final Table region = t.getSchema().getTables().get("region");
+			custom.accept(t.getConstraints().addForeignKeyConstraint("fk_region", t.getColumns().get("id"),
+					region.getColumns().get("code")));
+		};
+	}
+
+	@Test
+	void foreignKeyAdditionIsDetected() {
+		final DdlRiskResult result = DdlRiskAnalyzer.analyze(catalog(DdlRiskAnalyzerTest::addRegion),
+				catalog(foreignKey(fk -> {
+				})));
+		assertEquals(RuleOutcome.RISK_DETECTED, only(result, "DDL007").outcome());
+		assertEquals(DiagnosticSeverity.WARNING, result.findings().getFirst().defaultSeverity());
+		assertEquals(1, result.findings().size(), result.findings()::toString);
+	}
+
+	@Test
+	void disabledOrNotEnforcedConstraintsAreNoRisk() {
+		final DdlRiskResult disabled = analyze(
+				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnable(false));
+		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(disabled, "DDL008").outcome());
+		assertTrue(disabled.findings().isEmpty());
+		final DdlRiskResult notEnforced = DdlRiskAnalyzer.analyze(catalog(DdlRiskAnalyzerTest::addRegion),
+				catalog(foreignKey(fk -> fk.setEnforced(false))));
+		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(notEnforced, "DDL007").outcome());
+		assertTrue(notEnforced.findings().isEmpty());
+	}
+
+	@Test
+	void foreignKeyActionChangeAloneHasNoApplicableRule() {
+		final DdlRiskResult result = DdlRiskAnalyzer.analyze(catalog(foreignKey(fk -> {
+		})), catalog(foreignKey(fk -> fk.setDeleteRule(com.sqlapp.data.schemas.CascadeRule.Cascade))));
+		assertTrue(result.findings().isEmpty(), result.findings()::toString);
+		assertEquals(OutOfScopeReason.NO_APPLICABLE_RULE, result.changes().stream()
+				.filter(c -> "fk_region".equals(c.target().name())).findFirst().orElseThrow().outOfScopeReason());
 	}
 
 	@Test

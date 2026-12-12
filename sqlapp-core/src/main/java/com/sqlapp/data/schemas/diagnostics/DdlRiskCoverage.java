@@ -25,7 +25,7 @@ public record DdlRiskCoverage(List<String> sqlFilesNotAnalyzed, String handwritt
 		ColumnRenameDetection columnRenameDetection) {
 	/** Product-specific risks that the generic rules do not check. */
 	public static final List<String> UNCHECKED_CATEGORIES = List.of("LOCKING", "TABLE_REWRITE", "ONLINE_DDL",
-			"IMPLICIT_COMMIT", "CHECK_CONSTRAINT_ADDITION", "FOREIGN_KEY_ADDITION", "LIVE_DATA");
+			"IMPLICIT_COMMIT", "LIVE_DATA");
 	/** Fixed caveat about Schema XML inputs. */
 	public static final String COMPLETENESS_NOTE = "A Schema XML file does not prove that the whole database was "
 			+ "extracted; an object missing from the after input is diagnosed as dropped.";

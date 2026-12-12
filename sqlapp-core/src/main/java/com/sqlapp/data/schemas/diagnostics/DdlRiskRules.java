@@ -19,7 +19,7 @@ public final class DdlRiskRules {
 	/** Ruleset ID recorded in results and reports. */
 	public static final String RULESET_ID = "sqlapp-ddl";
 	/** Version of the ruleset as a whole. */
-	public static final int RULESET_VERSION = 1;
+	public static final int RULESET_VERSION = 2;
 
 	public static final DiagnosticRule DROP_TABLE = new DiagnosticRule("DDL001", 1, DiagnosticSeverity.ERROR,
 			"Existing table is dropped", true, List.of("ROW_COUNT"));
@@ -36,9 +36,13 @@ public final class DdlRiskRules {
 	public static final DiagnosticRule ADD_NOT_NULL_COLUMN = new DiagnosticRule("DDL006", 1, DiagnosticSeverity.WARNING,
 			"NOT NULL column is added to an existing table", true, List.of("ROW_COUNT"));
 
+	public static final DiagnosticRule ADD_FOREIGN_KEY = new DiagnosticRule("DDL007", 1, DiagnosticSeverity.WARNING,
+			"Foreign key is added to an existing table", true, List.of("ORPHAN_COUNT"));
+	public static final DiagnosticRule ADD_CHECK = new DiagnosticRule("DDL008", 1, DiagnosticSeverity.WARNING,
+			"CHECK constraint is added to an existing table", true, List.of("CHECK_VIOLATION_COUNT"));
 	/** All rules in ID order. */
 	public static final List<DiagnosticRule> ALL = List.of(DROP_TABLE, DROP_COLUMN, NARROWING_TYPE_CHANGE, SET_NOT_NULL,
-			ADD_UNIQUENESS, ADD_NOT_NULL_COLUMN);
+			ADD_UNIQUENESS, ADD_NOT_NULL_COLUMN, ADD_FOREIGN_KEY, ADD_CHECK);
 
 	private static final Map<String, DiagnosticRule> BY_ID = ALL.stream()
 			.collect(Collectors.toUnmodifiableMap(DiagnosticRule::id, Function.identity()));
