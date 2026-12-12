@@ -157,8 +157,13 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 								dataTestsEnabled ? resolved.dataTests() : List.of(),
 								new MigrationModelExecutionSettings(replacement, lockTimeout), this::beforeCommit));
 			} catch (final MigrationModelTransactionException e) {
-				// No state file, target mapping or publication follows an unknown outcome.
-				throw new CommandException(e.getMessage(), e);
+				if (e.result() == null) {
+					// No state file, target mapping or publication follows an unknown outcome.
+					throw new CommandException(e.getMessage(), e);
+				}
+				// The outcome is known; only the connection is unusable.
+				warn(e.getMessage());
+				result = e.result();
 			}
 			dataTestResults = dataTestsEnabled ? result.dataTests() : null;
 			for (final var model : result.models()) {
