@@ -40,12 +40,15 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 			throw new UnsupportedOperationException("HiRDB PRIMARY CLUSTER KEY must be defined inside CREATE TABLE");
 		if (key.getTable() == null)
 			throw new IllegalArgumentException("HiRDB ADD PRIMARY KEY requires an owning table");
+		if (key.getTable().getTableType() == Table.TableType.Temporary)
+			throw new UnsupportedOperationException("HiRDB temporary primary keys must be defined inside CREATE TABLE");
 		super.addCreateObject(key, builder);
 	}
 
 	@Override
 	public void addObjectDetail(UniqueConstraint key, Table table, AbstractSqlBuilder<?> builder) {
 		HiRDBConstraintSupport.validate(key);
+		HiRDBPhysicalSupport.validateIndex(key.getSpecifics());
 		if (!key.isPrimaryKey())
 			throw new UnsupportedOperationException("Use a unique Index for HiRDB uniqueness");
 		if (table == null || key.getColumns().isEmpty())
@@ -66,5 +69,6 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 		String area = key.getSpecifics().get("hirdb.RDAREA_NAME");
 		if (area != null)
 			builder._add(" IN ").name(area);
+		HiRDBPhysicalSupport.addIndexOptions(key.getSpecifics(), builder);
 	}
 }

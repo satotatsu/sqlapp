@@ -332,3 +332,8 @@ mapOf(
     }
 
 tasks.register<AvailableFontsTask>("availableFonts")
+
+// Keep the engine's safe Transform operation; no database is contacted while configuring.
+// PostgreSQL resolves AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve it to DELETE.
+tasks.named<ExecuteMigrationModelsTask>("executeMigrationModels") { replacement.set("AUTO") }
+tasks.named<RunMigrationPipelineTask>("runMigrationPipeline") { replacement.set("AUTO") }

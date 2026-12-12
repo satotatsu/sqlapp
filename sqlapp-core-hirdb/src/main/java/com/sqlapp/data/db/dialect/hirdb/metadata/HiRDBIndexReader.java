@@ -48,6 +48,7 @@ public class HiRDBIndexReader extends IndexReader {
 	@Override
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		Map<List<String>, Index> result = new LinkedHashMap<>();
+		Map<Index, Integer> excludedColumnCounts = new java.util.IdentityHashMap<>();
 		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
@@ -76,15 +77,36 @@ public class HiRDBIndexReader extends IndexReader {
 					if (options != null)
 						index.getSpecifics().put("hirdb.PLUGIN_DESCRIPTION", options);
 				}
-				if ("Y".equals(getString(rs, "EXCEPT_VALUES")))
-					throw new SQLException("HiRDB plugin or excluded-value index metadata is not implemented: " + name);
+				if ("Y".equals(getString(rs, "EXCEPT_VALUES"))) {
+					if (index.getIndexType() != null)
+						throw new SQLException("Unsupported HiRDB excluded-value index kind: " + name);
+					index.getSpecifics().put("hirdb.EXCEPT_VALUES", "Y");
+					int excludedKeys = rs.getInt("N_EXCEPT_VALUES");
+					if (excludedKeys != 1)
+						throw new SQLException("HiRDB NULL exclusion requires one excluded key: " + excludedKeys);
+					index.getSpecifics().put("hirdb.N_EXCEPT_VALUES", "1");
+					excludedColumnCounts.put(index, rs.getInt("COLUMN_COUNT"));
+				}
 				String order = getString(rs, "ASC_DESC");
+				if (index.getIndexType() != IndexType.Xml) {
+					Object free = rs.getObject("FREE_AREA");
+					if (free != null)
+						index.getSpecifics().put("hirdb.FREE_AREA", free.toString());
+					String split = getString(rs, "SPLIT_OPT");
+					if (split != null)
+						index.getSpecifics().put("hirdb.SPLIT_OPT", split);
+				}
 				if (!"A".equals(order) && !"D".equals(order))
 					throw new SQLException("Unknown HiRDB index order: " + order);
 				index.getColumns().add(new ReferenceColumn(getString(rs, "COLUMN_NAME"))
 						.setOrder("D".equals(order) ? Order.Desc : Order.Asc));
 			}
 		});
+		for (Index index : result.values()) {
+			Integer count = excludedColumnCounts.get(index);
+			if (count != null && count != index.getColumns().size())
+				throw new IllegalStateException("Incomplete HiRDB excluded-value index columns: " + index.getName());
+		}
 		return new ArrayList<>(result.values());
 	}
 }

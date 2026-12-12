@@ -24,34 +24,56 @@ import com.sqlapp.util.AbstractSqlBuilder;
 /** HiRDB native pagination clauses, appended after ORDER BY. */
 public class HiRDBSqlBuilder extends AbstractSqlBuilder<HiRDBSqlBuilder> {
 	private static final long serialVersionUID = 1L;
-	/** Creates a builder.
+
+	/**
+	 * Creates a builder.
+	 * 
 	 * @param dialect owning dialect
 	 */
-	public HiRDBSqlBuilder(Dialect dialect) { super(dialect); }
-	/** Appends LIMIT.
+	public HiRDBSqlBuilder(Dialect dialect) {
+		super(dialect);
+	}
+
+	/**
+	 * Appends LIMIT.
+	 * 
 	 * @param rows maximum result rows
 	 * @return this builder
 	 */
-	public HiRDBSqlBuilder limit(long rows) { return limit(rows, 0); }
-	/** Appends LIMIT/OFFSET.
-	 * @param rows maximum rows
+	public HiRDBSqlBuilder limit(long rows) {
+		return limit(rows, 0);
+	}
+
+	/**
+	 * Appends LIMIT/OFFSET.
+	 * 
+	 * @param rows   maximum rows
 	 * @param offset rows to skip
 	 * @return this builder
 	 */
 	public HiRDBSqlBuilder limit(long rows, long offset) {
-		validate(rows); validate(offset);
+		validate(rows);
+		validate(offset);
 		_add(" LIMIT ")._add(Long.toString(rows));
-		if (offset != 0) _add(" OFFSET ")._add(Long.toString(offset));
+		if (offset != 0)
+			_add(" OFFSET ")._add(Long.toString(offset));
 		return this;
 	}
-	/** Appends LIMIT ALL OFFSET.
+
+	/**
+	 * Appends LIMIT ALL OFFSET.
+	 * 
 	 * @param rows rows to skip
 	 * @return this builder
 	 */
 	public HiRDBSqlBuilder offset(long rows) {
-		validate(rows); _add(" LIMIT ALL OFFSET ")._add(Long.toString(rows)); return this;
+		validate(rows);
+		_add(" LIMIT ALL OFFSET ")._add(Long.toString(rows));
+		return this;
 	}
+
 	private static void validate(long value) {
-		if (value < 0 || value > Integer.MAX_VALUE) throw new IllegalArgumentException("HiRDB row limit/offset must be 0..2147483647");
+		if (value < 0 || value > Integer.MAX_VALUE)
+			throw new IllegalArgumentException("HiRDB row limit/offset must be 0..2147483647");
 	}
 }

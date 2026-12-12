@@ -611,3 +611,52 @@ After authorizing that target and its cleanup, add `-PclickhousePostgresSource=t
 to either ClickHouse compatibility task. The default is false: no PostgreSQL
 server is started. Other conversion tests use embedded HSQLDB/SQLite and the
 owned ClickHouse containers.
+
+## YugabyteDB and CockroachDB Transform
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteTransformIntegrationTest' --tests '*Cockroach*TransformIntegrationTest'
+```
+
+Uses disposable YSQL 2026.1.2.0 (PG15, transactional DDL explicitly enabled) and
+CockroachDB 24.3/25.4 single-node containers. Shared assertions cover all three
+materializations, inferred/declared contracts, lineage, identity preservation,
+constraint failures, competing runs and whole-run commit/rollback. Product tests
+cover transaction-local CockroachDB settings. No existing database is used.
+See the [YSQL guide](../sqlapp-core-yugabyte/README.md#sqlapp-transform) and
+[CockroachDB guide](../sqlapp-core-cockroach/README.md#sqlapp-transform) for
+capability requirements and distributed transaction limitations.
+
+Verified on 2026-12-12: 82 native Transform tests passed, with zero failures or
+skips: YSQL 2026.1.2.0 (11), CockroachDB 24.3 (14), CockroachDB 25.4 (14),
+PostgreSQL 17 (12), Aurora PostgreSQL 17 upstream compatibility (15) and AlloyDB
+Omni 17 (16). Related unit/embedded tests passed 822 cases; 28 existing opt-in or
+disabled cases were skipped. The new adapters were exercised with AUTO defaults,
+explicit TRUNCATE rejection, and default resolution recorded as DELETE.
+
+Additional regression task selections used with the repository Gradle wrapper:
+
+```shell
+./gradlew :sqlapp-core:test --tests '*MigrationModel*Test' :sqlapp-command:test --tests '*migration.model.*Test' --tests '*RunMigrationPipeline*Test' :sqlapp-gradle-plugin:test --tests '*MigrationModelReplacementTaskTest'
+./gradlew :sqlapp-core-postgres:test :sqlapp-core-yugabyte:test :sqlapp-core-cockroach:test :sqlapp-core-h2:test --tests '*MigrationModel*Test' :sqlapp-core-mysql:test --tests '*MySqlMigrationModelExecutorTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteTransformIntegrationTest' --tests '*Cockroach*TransformIntegrationTest' --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest' --tests '*AuroraPostgres17TransformIntegrationTest' --tests '*AlloyDB17TransformIntegrationTest'
+```
+
+Execution used task-local build directories and a task-local Gradle project cache
+to avoid concurrent checkout builds. Earlier runs exposed VIEW comment syntax,
+stage name reuse, ownership-store type and advisory-lock timeout differences;
+these were corrected before the passing matrix. Every test database was a newly
+created disposable local container. No cloud or pre-existing database was used.
+
+Documentation follow-up (2026-12-12): the three pending translation issues
+were resolved, and full Japanese README translations for YugabyteDB and
+CockroachDB were added. Reviewed hashes were updated only for the affected
+pages. The strict translation report now has zero missing guides and zero
+stale/invalid translations; other optional module pages remain English fallbacks.
+All six site-script tests passed. The offline HSQLDB/DuckDB demos and the complete
+Node.js 22 site build passed, including 55,314 local HTML/SVG asset and page
+references. The existing large-bundle warning remains informational. Only the
+ignored build/docs demo outputs and site/.generated staging/build artifacts were
+generated; nothing was published. The standalone Gradle example build was not run.
+This follow-up changes documentation only, with no Java/API or external database
+changes.

@@ -2,5 +2,8 @@
 package com.sqlapp.data.db.dialect.test.mysql;
 
 class MySql80TransformIntegrationTest extends MySqlTransformIntegrationSupport {
-	@Override protected String image() { return "mysql:8.0"; }
+	@Override
+	protected String image() {
+		return "mysql:8.0";
+	}
 }

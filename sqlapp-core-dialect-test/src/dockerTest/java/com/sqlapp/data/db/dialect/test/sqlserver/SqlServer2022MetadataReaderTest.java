@@ -108,7 +108,10 @@ class SqlServer2022MetadataReaderTest {
 		}
 	}
 
-	/** A trigger read from SQL Server is created again from the generated SQL and works. */
+	/**
+	 * A trigger read from SQL Server is created again from the generated SQL and
+	 * works.
+	 */
 	@Test
 	void triggerRoundTrip() throws Exception {
 		try (Connection connection = DriverManager.getConnection(
@@ -125,8 +128,7 @@ class SqlServer2022MetadataReaderTest {
 			final var trigger = reader.getAll(connection).getFirst();
 			assertEquals("STATEMENT", trigger.getActionOrientation());
 			final com.sqlapp.data.db.sql.SqlFactory<com.sqlapp.data.schemas.Trigger> factory = dialect
-					.createSqlFactoryRegistry().getSqlFactory(trigger,
-					com.sqlapp.data.db.sql.SqlType.CREATE);
+					.createSqlFactoryRegistry().getSqlFactory(trigger, com.sqlapp.data.db.sql.SqlType.CREATE);
 			final String create = factory.createSql(trigger).getFirst().getSqlText();
 			assertTrue(!create.toUpperCase(Locale.ROOT).contains("FOR EACH ROW"), create);
 			statement.execute("DROP TRIGGER dbo.trg_items_audit");
@@ -143,8 +145,8 @@ class SqlServer2022MetadataReaderTest {
 	/**
 	 * Widening a collated NOT NULL column and relaxing another column of a
 	 * system-versioned table, read from the database: the generated ALTER runs,
-	 * keeps the collation and nullability, and SQL Server applies it to the
-	 * history table while versioning stays on.
+	 * keeps the collation and nullability, and SQL Server applies it to the history
+	 * table while versioning stays on.
 	 */
 	@Test
 	void temporalColumnChangeKeepsCollationAndNullability() throws Exception {
@@ -187,7 +189,8 @@ class SqlServer2022MetadataReaderTest {
 				assertTrue(name.isNotNull(), table.getName() + "\n" + sql);
 				assertTrue(!table.getColumns().get("note").isNotNull(), table.getName() + "\n" + sql);
 			}
-			try (var rows = statement.executeQuery("SELECT temporal_type_desc FROM sys.tables WHERE name = 'tmp_items'")) {
+			try (var rows = statement
+					.executeQuery("SELECT temporal_type_desc FROM sys.tables WHERE name = 'tmp_items'")) {
 				rows.next();
 				assertEquals("SYSTEM_VERSIONED_TEMPORAL_TABLE", rows.getString(1), sql.toString());
 			}
@@ -216,7 +219,8 @@ class SqlServer2022MetadataReaderTest {
 					+ " name varchar(20) COLLATE Japanese_CI_AS NOT NULL, code varchar(10), note nvarchar(max))");
 			final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 			final String databaseDefault;
-			try (var rows = statement.executeQuery("SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128))")) {
+			try (var rows = statement
+					.executeQuery("SELECT CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128))")) {
 				rows.next();
 				databaseDefault = rows.getString(1);
 			}

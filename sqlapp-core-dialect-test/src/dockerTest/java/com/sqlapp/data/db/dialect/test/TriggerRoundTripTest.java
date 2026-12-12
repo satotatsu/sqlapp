@@ -46,8 +46,8 @@ class TriggerRoundTripTest {
 			.configure(new MariaDBContainer("mariadb:11.8"));
 	private static final MSSQLServerContainer SQL_SERVER = ReusableTestcontainers
 			.configure(new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense());
-	private static final OracleContainer ORACLE = ReusableTestcontainers
-			.configure(new OracleContainer(System.getProperty("sqlapp.test.oracle.image", "gvenzl/oracle-free:23-slim-faststart"))
+	private static final OracleContainer ORACLE = ReusableTestcontainers.configure(
+			new OracleContainer(System.getProperty("sqlapp.test.oracle.image", "gvenzl/oracle-free:23-slim-faststart"))
 					.withStartupTimeout(java.time.Duration.ofMinutes(10)));
 
 	@BeforeAll
@@ -154,7 +154,8 @@ class TriggerRoundTripTest {
 			execute(connection, "INSERT INTO tr_items VALUES (1, 1, NULL), (2, 2, NULL)",
 					"UPDATE tr_items SET qty = 5 WHERE id = 1", "UPDATE tr_items SET note = 'x' WHERE id = 2");
 			// The WHEN condition: only the row whose qty changed is noted.
-			assertEquals(List.of("1|qty changed", "2|x"), rows(connection, "SELECT id, note FROM tr_items ORDER BY id"));
+			assertEquals(List.of("1|qty changed", "2|x"),
+					rows(connection, "SELECT id, note FROM tr_items ORDER BY id"));
 			execute(connection, "DELETE FROM tr_items");
 			assertEquals(List.of("INSERT|1", "INSERT|2", "STATEMENT|0", "UPDATE|1", "UPDATE|2"),
 					rows(connection, "SELECT op, id FROM tr_audit ORDER BY op <> 'INSERT', op, id"));
@@ -208,9 +209,10 @@ class TriggerRoundTripTest {
 					trigger -> "DROP TRIGGER dbo." + trigger.getName());
 			execute(connection, "INSERT INTO dbo.tr_items_view VALUES (1, 1), (2, 2)",
 					"UPDATE dbo.tr_items SET qty = qty + 1", "DELETE FROM dbo.tr_items WHERE id = 2");
-			assertEquals(List.of("1|11", "NEW|1", "NEW|2", "OLD|1", "OLD|2", "OLD|2"), rows(connection,
-					"SELECT CAST(id AS varchar) + '|' + CAST(qty AS varchar) FROM dbo.tr_items UNION ALL"
-							+ " SELECT op + '|' + CAST(id AS varchar) FROM dbo.tr_audit ORDER BY 1"));
+			assertEquals(List.of("1|11", "NEW|1", "NEW|2", "OLD|1", "OLD|2", "OLD|2"),
+					rows(connection,
+							"SELECT CAST(id AS varchar) + '|' + CAST(qty AS varchar) FROM dbo.tr_items UNION ALL"
+									+ " SELECT op + '|' + CAST(id AS varchar) FROM dbo.tr_audit ORDER BY 1"));
 		}
 	}
 

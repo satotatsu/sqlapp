@@ -176,11 +176,11 @@ behavior still require verification with the actual driver.
 
 Only basic table metadata is currently a recreation target. CHECK and foreign-key
 recreation require the encoding and referenced primary-key information described
-above. FIX/partitioned/
-shared table attributes are retained in specifics and table recreation rejects
-them. Other plugin and excluded-value indexes also fail explicitly. Generic JDBC
+above. Basic FIX tables are supported; partitioned/shared table attributes are
+retained in specifics and table recreation rejects them. Other plugin indexes
+also fail explicitly. Basic NULL-exclusion indexes are supported. Generic JDBC
 column metadata is not a complete representation of HiRDB-specific attributes;
-SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and column
+SYSTEM GENERATED/WITH DEFAULT, LOB placement, column compression and column
 recovery settings still require catalog enrichment before round-trip support.
 
 ## Remaining work before claiming server support
@@ -188,13 +188,13 @@ recovery settings still require catalog enrichment before round-trip support.
 | Remaining area | Status / limitation |
 | --- | --- |
 | General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
-| Temporary tables | Basic GLOBAL TEMPORARY TABLE DDL, lifetime metadata and recreation are implemented. Data access requires a temporary-table RD area; the trial lacks one. Constraints/indexes and specialized table kinds remain unsupported. |
-| Physical metadata | FIX/shared/partitioned tables, SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and recovery attributes need enrichment and recreation support. |
+| Temporary tables | GLOBAL TEMPORARY TABLE, basic primary keys and B-tree indexes, lifetime metadata and recreation are implemented. COMMIT/ROLLBACK and session lifetime were verified using a dedicated temporary RD area. CHECK/FK/cluster definitions and specialized table kinds remain unsupported. |
+| Physical metadata | Basic FIX, table PCTFREE/locking/SUPPRESS DECIMAL and B-tree physical options are implemented. Shared/partitioned tables, SYSTEM GENERATED/WITH DEFAULT, LOB placement, column compression and recovery attributes remain unsupported. |
 | Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
 | Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
 | Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
 | Administration | Catalog, privilege and synonym operations are not claimed as supported. |
-| Data transfer | JDBC arrays/XML/interval transfer, bulk warnings/counts and transaction/DDL rollback guarantees need separate verification. |
+| Data transfer | Typed scalar JDBC batch transfer and duplicate-failure rollback were verified for selected types. Arrays/XML/intervals, native bulk loading, warning cases and DDL rollback guarantees remain unverified or unsupported. |
 | Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
 
 Procedure parameters now share the function parameter decoder and are fetched in
@@ -379,19 +379,21 @@ XMLプラグイン索引`SI_IDX`を含むUSER1全体の取得も成功しまし�
 配列リテラルによる挿入と上限3→5への拡張、拡張後の第5要素の挿入・取得も実機確認済みです。
 一時表は`TableType.Temporary`で作成・取得・再生成できます。COMMIT時の動作は
 `hirdb.TMP_COMMIT_ROWS=D`（既定DELETE）／`P`（PRESERVE）で指定します。
-両定義の実機再生成は確認済みです。データ操作は試用環境の一時表用RDエリア不足で
-`KFPA19704-E`となり、COMMIT時のデータ寿命は未検証です。
-一時表の制約・索引・明示RDエリアは未対応として拒否し、ALTERも拒否します。
+両定義の実機再生成と、専用RDエリアを使ったデータ寿命を確認済みです。
+DELETEのCOMMIT時消去、PRESERVEのCOMMIT後保持、ROLLBACK、
+セッション間分離、切断後消去を確認しました。
+一時表の基本主キー・通常／UNIQUE索引にも対応しました。明示RDエリア、
+CHECK・外部キー・クラスタキーは拒否し、ALTERも拒否します。
 未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
 
-The latest 10-00 regression run passed 14 selected real-database tests with no skips.
+The latest 10-00 regression run passed 22 selected real-database tests with no skips,
+including the temporary-table data-lifetime test.
 It excluded XML index creation because its dedicated LOB area had already been
 removed; the schema-wide read-only test still included the existing SI_IDX.
 Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
 and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
-The offline module check passed 63 tests. The temporary-table data-lifetime test
-was excluded from this successful regression; its earlier INSERT attempt failed
-with NO_RDAREA as described below.
+The offline module check passed 71 tests. SQLAPP_HIRDB_TEMP and its dedicated
+32MB file system are intentionally retained for subsequent temporary-data tests.
 
 ## Temporary tables (10-00)
 
@@ -403,18 +405,115 @@ preserving the native lifetime in the Schema model without additional queries.
 Basic CREATE, full metadata extraction, DROP and recreation were verified for
 both lifetimes. The shared-core API and dependencies are unchanged.
 
-Constraints/indexes, explicit RD areas, BLOB and abstract-type temporary columns
-are outside this implementation. Temporary-table ALTER is rejected (10-00 does
+Basic primary keys and B-tree indexes (including UNIQUE and NULL exclusion) are
+supported. Explicit RD areas, CHECK/FK/cluster definitions, BLOB and abstract-type
+temporary columns are outside this implementation. Temporary-table ALTER is rejected (10-00 does
 not support ALTER TABLE on temporary tables). Specialized non-file table kinds
 are still rejected rather than downgraded to permanent tables.
 
-The local data-access attempt failed with KFPA19704-E (NO_RDAREA); no temporary
-RD area was created or existing storage changed. To test INSERT and COMMIT
-lifetime semantics after an administrator prepares a suitable temporary-table
-RD area, explicitly set `HIRDB_ALLOW_TEMPORARY_DATA=true` and select
+The initial data-access attempt failed with KFPA19704-E (NO_RDAREA).
+An administrator subsequently created SQLAPP_HIRDB_TEMP in a dedicated 32MB
+file system, using the existing 4KB buffer without changing server configuration.
+INSERT, DELETE-on-COMMIT, PRESERVE-after-COMMIT, rollback, session isolation and
+disappearance after session closure were then verified on 10-00.
+To run this test with a suitable temporary-table RD area, explicitly set
+`HIRDB_ALLOW_TEMPORARY_DATA=true` and select
 `*temporaryTablesRespectCommitLifetime`. This prerequisite is separate from
 `HIRDB_ALLOW_DDL`. Without it, that data test is skipped, while
 `*temporaryTablesRecreateWithBothLifetimes` still verifies DDL and metadata.
 
 View recreation with modeled column aliases and complete source readback was
 also executed on 10-00, including a SELECT from the recreated view.
+
+## NULL-exclusion indexes (10-00)
+
+Set `index.specifics["hirdb.EXCEPT_VALUES"]` to `Y` on a basic B-tree index.
+The usual CREATE factory emits one NULL per indexed column in
+`EXCEPT VALUES (NULL, ...)`. The owning table must contain the indexed columns;
+NOT NULL and repeating columns are rejected. XML/plugin and cluster-key NULL
+exclusion are not implemented. This is a native index property, not a generic
+WHERE predicate. Invalid flag values fail explicitly.
+
+The existing set-based index query preserves the exclusion flag and checks
+completeness against `COLUMN_COUNT`. `hirdb.N_EXCEPT_VALUES=1` denotes one
+excluded key tuple, even for a multicolumn index. Other counts fail. No per-index
+query or shared-core API/dependency was added. A two-column index was created,
+read, dropped and recreated on 10-00; NULL-only and partially NULL row queries
+returned the expected rows. Physical index-page contents were not inspected.
+
+NULLキー除外索引の取得・DDL生成・実機再生成にも対応しました。
+`hirdb.EXCEPT_VALUES=Y`を指定すると索引列ごとのNULLを生成します。
+除外キー組の数は列数とは別で、`(NULL,NULL)`も`N_EXCEPT_VALUES=1`です。
+NOT NULL列・繰返し列、プラグイン・クラスタキーとの組合せは拒否します。
+
+A local preparation script is available under the ignored
+`.tmp/hirdb-temp-storage` directory for the outstanding temporary-data test.
+It creates only SQLAPP_HIRDB_TEMP in a dedicated 32MB file system using the
+existing 4KB default buffer; it does not edit server configuration. It refuses
+to reinitialize an existing file and records native results in prepare.log.
+Windows Administrator execution is required; sandbox escalation alone does not
+provide that token. The paired cleanup script removes only that RD area and
+leaves file deletion until after catalog verification. The data test now also
+checks rollback, session isolation and disappearance after session closure.
+
+Lifetime tests explicitly disable JDBC auto-commit. With auto-commit enabled,
+DELETE ROWS takes effect after INSERT itself. Data sessions are closed before
+the metadata session drops the tables: 10-00 rejects DROP of an in-use PRESERVE
+table with KFPA19523-E even from the session that used it. An intermediate failed
+test left one dedicated table; it was removed after its session closed. The
+corrected lifetime test cleans up without that error. The dedicated RD area is
+retained for further tests; cleanup.ps1 is available when it is no longer needed.
+
+Temporary primary keys are generated inside CREATE TABLE; standalone ADD/DROP
+is rejected. Ordinary tables cannot reference a temporary table's primary key.
+Temporary indexes use the shared Index model and the existing bulk metadata
+query; they have no explicit RD area. Create indexes before the data session
+uses a PRESERVE table. Round-trip tests on 10-00 cover a descending composite
+UNIQUE index, a NULL-exclusion index and an unnamed primary key, followed by
+duplicate rejection and committed-row retrieval. Data sessions close before DROP.
+No public API, dependency or additional metadata query was introduced.
+
+## Physical table and index definitions (10-00)
+
+The ordinary CREATE factories now retain these optional native settings:
+
+| Schema setting | Native definition / limits |
+| --- | --- |
+| `table.specifics["hirdb.FIX_TABLE"]=F` | CREATE FIX TABLE; also FIX GLOBAL TEMPORARY TABLE |
+| `table.specifics["hirdb.FREE_AREA"]`, `hirdb.FREE_PAGE` | PCTFREE=(page percentage 0..99, segment percentage 0..50); specify both |
+| `table.specifics["hirdb.ENQ_RESOURCE_SIZE"]` | P: LOCK PAGE; R: LOCK ROW; rejected on temporary tables, where native SQL ignores it |
+| `table.compression=true`, `compressionType="SUPPRESS DECIMAL"` | SUPPRESS DECIMAL on a non-FIX table |
+| Index or primary-key `hirdb.FREE_AREA` | PCTFREE=0..99 |
+| Index or primary-key `hirdb.SPLIT_OPT=U` | UNBALANCED SPLIT |
+
+FIX columns must explicitly be NOT NULL in the input Schema: the generator does
+not silently change nullable columns. Variable character, binary/LOB/abstract
+and repeating columns are rejected for FIX. FIX-table ALTER remains unimplemented.
+Only SUPPRESS DECIMAL is accepted as table compression; unsupported compression
+modes and malformed percentages fail explicitly. XML/plugin physical options
+are not inferred from B-tree settings. Shared and partitioned tables still fail.
+
+The existing SQL_TABLES and index-set queries retain these attributes, including
+the backing indexes of PRIMARY KEY, CLUSTER KEY and PRIMARY CLUSTER KEY. No
+additional per-object queries were introduced. Exported Schema models now retain
+physical specifics and use the shared compression fields for SUPPRESS DECIMAL;
+there is no new public API, configuration format or module dependency.
+
+Real 10-00 tests recreate five table variants (permanent FIX, temporary FIX,
+PCTFREE, LOCK PAGE and SUPPRESS DECIMAL), a basic UNIQUE index and three key
+variants, then verify inserted values. Catalog values and executable recreation
+are verified; physical compression ratios, page packing and concurrent lock
+behavior are not measured.
+
+The scalar JDBC test uses sqlapp JdbcTypeHandler binding and reading, not only
+direct driver setters. It covers Japanese text and an apostrophe, a 38-digit
+DECIMAL with 12 fractional digits, TIMESTAMP(6), binary bytes and NULLs. Two-row
+batch counts must be 1 or SUCCESS_NO_INFO with no warnings. A later batch's
+duplicate-key failure propagates and rollback leaves only the committed rows.
+This is scoped DML evidence, not a guarantee of native bulk or DDL transactions.
+
+今回のまとめ対応では、FIX表・FIX一時表、表のPCTFREE／排他単位／DECIMAL抑制、
+通常索引・主キー・クラスタキーのPCTFREE／UNBALANCED SPLITを実装・実機確認しました。
+JDBCバッチでも日本語・高精度DECIMAL・TIMESTAMP(6)・バイナリ・NULLの往復と
+重複エラー後のROLLBACKを確認しています。物理ページの充填率や圧縮率の測定、
+同時実行時のロック検証、共有表・分割表・列単位の高度な属性は引き続き対象外です。
