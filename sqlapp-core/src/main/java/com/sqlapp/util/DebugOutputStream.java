@@ -20,20 +20,22 @@
 package com.sqlapp.util;
 
 import java.io.OutputStream;
+
 /**
  * デバッグ用のOutputStream
  *
  */
-public class DebugOutputStream extends CompositeOutputStream{
-	
+public class DebugOutputStream extends CompositeOutputStream {
+
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param outputStreams
 	 */
-	public DebugOutputStream(OutputStream... outputStreams){
+	public DebugOutputStream(OutputStream... outputStreams) {
 		super();
-		OutputStream[] addOutputStreams=new OutputStream[outputStreams.length+1];
-		addOutputStreams[0]=System.out;
+		OutputStream[] addOutputStreams = new OutputStream[outputStreams.length + 1];
+		addOutputStreams[0] = System.out;
 		System.arraycopy(outputStreams, 0, addOutputStreams, 1, outputStreams.length);
 		this.setOutputStreams(addOutputStreams);
 	}

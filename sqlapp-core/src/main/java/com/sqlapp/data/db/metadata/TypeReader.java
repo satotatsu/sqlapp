@@ -33,56 +33,61 @@ import com.sqlapp.data.schemas.Type;
 import com.sqlapp.data.schemas.TypeColumn;
 import com.sqlapp.util.TripleKeyMap;
 
-public abstract class TypeReader extends AbstractSchemaObjectReader<Type>{
+public abstract class TypeReader extends AbstractSchemaObjectReader<Type> {
 	/**
 	 * タイプ名
 	 */
-	protected static final String TYPE_NAME="type_name";
+	protected static final String TYPE_NAME = "type_name";
 
 	protected TypeReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.TYPES;
 	}
 
 	@Override
-	protected void setMetadataDetail(Connection connection,
-			ParametersContext context, List<Type> typeList) throws SQLException {
-		TripleKeyMap<String, String, String, List<TypeColumn>> columnMap=getTableObjectKeyMap(connection, getColumnReader());
-		for(Type type:typeList){
+	protected void setMetadataDetail(Connection connection, ParametersContext context, List<Type> typeList)
+			throws SQLException {
+		TripleKeyMap<String, String, String, List<TypeColumn>> columnMap = getTableObjectKeyMap(connection,
+				getColumnReader());
+		for (Type type : typeList) {
 			type.setDialect(this.getDialect());
-			List<TypeColumn> columns=columnMap.get(type.getCatalogName(), type.getSchemaName(), type.getName());
-			if (!isEmpty(columns)){
+			List<TypeColumn> columns = columnMap.get(type.getCatalogName(), type.getSchemaName(), type.getName());
+			if (!isEmpty(columns)) {
 				type.getColumns().addAll(columns);
 				columnMap.remove(type.getCatalogName(), type.getSchemaName(), type.getName());
 			}
 		}
 	}
-	
 
-	protected TripleKeyMap<String, String, String, List<TypeColumn>> getTableObjectKeyMap(Connection connection, TypeColumnReader reader){
-		if (reader==null){
+	protected TripleKeyMap<String, String, String, List<TypeColumn>> getTableObjectKeyMap(Connection connection,
+			TypeColumnReader reader) {
+		if (reader == null) {
 			return new TripleKeyMap<String, String, String, List<TypeColumn>>();
 		}
-		List<TypeColumn> ccList=reader.getAllFull(connection);
-		TripleKeyMap<String, String, String, List<TypeColumn>> ccMap=reader.toKeyMap(ccList);
+		List<TypeColumn> ccList = reader.getAllFull(connection);
+		TripleKeyMap<String, String, String, List<TypeColumn>> ccMap = reader.toKeyMap(ccList);
 		return ccMap;
 	}
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.TYPE.getCamelCaseNameLabel();
 	}
 
-	protected TypeColumnReader getColumnReader(){
-		TypeColumnReader reader=newColumnFactory();
-		if (reader!=null){
+	protected TypeColumnReader getColumnReader() {
+		TypeColumnReader reader = newColumnFactory();
+		if (reader != null) {
 			reader.setCatalogName(this.getCatalogName());
 			reader.setSchemaName(this.getSchemaName());
 			reader.setObjectName(this.getObjectName());

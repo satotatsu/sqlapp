@@ -29,8 +29,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Package extends AbstractSchemaObject<Package> implements
-		HasParent<PackageCollection>, Body<PackageBody> {
+public final class Package extends AbstractSchemaObject<Package>
+		implements HasParent<PackageCollection>, Body<PackageBody> {
 	/**
 	 * serialVersionUID
 	 */
@@ -50,10 +50,10 @@ public final class Package extends AbstractSchemaObject<Package> implements
 	public Package(String packageName) {
 		super(packageName);
 	}
-	
+
 	@Override
-	protected Supplier<Package> newInstance(){
-		return ()->new Package();
+	protected Supplier<Package> newInstance() {
+		return () -> new Package();
 	}
 
 	/*
@@ -87,11 +87,11 @@ public final class Package extends AbstractSchemaObject<Package> implements
 	}
 
 	@Override
-	public PackageBody getBody(){
-		if (this.getParent()!=null&&this.getParent().getParent()!=null){
+	public PackageBody getBody() {
+		if (this.getParent() != null && this.getParent().getParent() != null) {
 			return this.getParent().getParent().getPackageBodies().get(this.getName());
 		}
 		return null;
 	}
-	
+
 }

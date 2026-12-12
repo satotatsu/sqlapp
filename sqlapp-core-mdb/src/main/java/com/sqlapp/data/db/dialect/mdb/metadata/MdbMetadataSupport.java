@@ -64,6 +64,25 @@ final class MdbMetadataSupport {
 		return access.getDbIO();
 	}
 
+	/**
+	 * Opens a table, or returns {@code null} for a linked table whose source cannot
+	 * be opened. Metadata of the remaining tables stays readable.
+	 */
+	static io.github.spannm.jackcess.Table table(final Database database, final String name) throws IOException {
+		final var metadata = database.getTableMetaData(name);
+		if (metadata == null) {
+			return null;
+		}
+		if (!metadata.isLinked()) {
+			return database.getTable(name);
+		}
+		try {
+			return database.getTable(name);
+		} catch (final IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	static Collection<String> tableNames(final Database database, final String tableName) throws IOException {
 		return tableName == null || tableName.isEmpty() ? database.getTableNames() : List.of(tableName);
 	}

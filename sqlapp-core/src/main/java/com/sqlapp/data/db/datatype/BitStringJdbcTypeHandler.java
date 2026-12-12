@@ -55,8 +55,7 @@ public class BitStringJdbcTypeHandler implements JdbcTypeHandler, Serializable {
 	}
 
 	@Override
-	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x)
-			throws SQLException {
+	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x) throws SQLException {
 		if (x == null) {
 			setBitNull(stmt, parameterIndex);
 		} else {
@@ -94,7 +93,8 @@ public class BitStringJdbcTypeHandler implements JdbcTypeHandler, Serializable {
 	/**
 	 * 値を"0101"形式のビット文字列に変換します。
 	 *
-	 * Numeric inputs must be finite, nonnegative integers; fractional values are rejected.
+	 * Numeric inputs must be finite, nonnegative integers; fractional values are
+	 * rejected.
 	 *
 	 * @param value  値
 	 * @param length ビット数(0以下なら桁を揃えない)
@@ -118,19 +118,18 @@ public class BitStringJdbcTypeHandler implements JdbcTypeHandler, Serializable {
 			if (length > 0 && builder.length() > length) {
 				final int excess = builder.length() - length;
 				if (builder.substring(0, excess).indexOf("1") >= 0) {
-					throw new IllegalArgumentException(
-							"A bit string value exceeds " + length + " bits: " + builder);
+					throw new IllegalArgumentException("A bit string value exceeds " + length + " bits: " + builder);
 				}
 				return builder.substring(excess);
 			}
 			return pad(builder.toString(), length);
 		}
 		if (value instanceof BitSet) {
-			// Bit i represents 2^i, so the most significant bit is written first, as for numbers.
+			// Bit i represents 2^i, so the most significant bit is written first, as for
+			// numbers.
 			final BitSet bitSet = (BitSet) value;
 			if (length > 0 && bitSet.length() > length) {
-				throw new IllegalArgumentException(
-						"A bit string value exceeds " + length + " bits: " + bitSet);
+				throw new IllegalArgumentException("A bit string value exceeds " + length + " bits: " + bitSet);
 			}
 			final int size = Math.max(length, bitSet.length());
 			final StringBuilder builder = new StringBuilder(size);

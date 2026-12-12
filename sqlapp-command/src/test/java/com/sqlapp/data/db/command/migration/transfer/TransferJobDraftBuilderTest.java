@@ -32,6 +32,51 @@ class TransferJobDraftBuilderTest {
 	}
 
 	@Test
+	void incrementalDraftProposesCursorsAndExplainsThem() throws Exception {
+		var model = new Schema("PUBLIC");
+		model.getTables().add(table("ORDERS", "UPD_DT", DataType.TIMESTAMP, true, "CREATED_AT"));
+		model.getTables().add(table("EVENTS", "NOTE", DataType.VARCHAR, false, "CREATED_AT"));
+		model.getTables().add(table("CODES", "NAME", DataType.VARCHAR, false, null));
+		var keyless = new Table("TAGS");
+		var code = new Column("CODE").setDataType(DataType.VARCHAR).setLength(10).setNotNull(true);
+		keyless.getColumns().add(code);
+		keyless.setPrimaryKey(code);
+		keyless.getColumns().add(new Column("LAST_UPDATED").setDataType(DataType.TIMESTAMP));
+		model.getTables().add(keyless);
+		Path xml = directory.resolve("incremental.xml");
+		model.writeXml(xml.toFile());
+		var snapshot = new BulkMigrationJobDraftBuilder().inspect(xml);
+		var saved = new TransferJobDraftBuilder().saveIncremental(snapshot,
+				List.of("PUBLIC.ORDERS", "PUBLIC.EVENTS", "PUBLIC.CODES", "PUBLIC.TAGS"), 100, null,
+				TransferJobConfiguration.SchemaMode.CREATE_MISSING, directory.resolve("load.yaml"));
+		var job = new TransferJobConfigurationIO().read(saved.file()).configuration();
+		assertEquals(TransferJobConfiguration.TargetPreparation.INCREMENTAL, job.targetPreparation());
+		assertFalse(job.effectiveCreateForeignKeys());
+		assertEquals(new TransferJobConfiguration.Incremental("UPD_DT", "PT10M"), job.incrementalFor("PUBLIC.ORDERS"));
+		assertEquals(new TransferJobConfiguration.Incremental("CREATED_AT", "PT10M"),
+				job.incrementalFor("PUBLIC.EVENTS"));
+		assertEquals(new TransferJobConfiguration.Incremental("ID", null), job.incrementalFor("PUBLIC.CODES"));
+		assertNull(job.incrementalFor("PUBLIC.TAGS"));
+		var text = Files.readString(saved.file());
+		assertTrue(
+				text.contains("# PUBLIC.EVENTS: cursor CREATED_AT: creation time; updated rows are not copied again"),
+				text);
+		assertTrue(text.contains("# PUBLIC.TAGS: no cursor candidate; the whole table is copied on every run;"
+				+ " LAST_UPDATED looks like an update time but allows NULL"), text);
+	}
+
+	private static Table table(String name, String column, DataType type, boolean notNull, String created) {
+		var table = new Table(name);
+		var id = new Column("ID").setDataType(DataType.INT).setNotNull(true);
+		table.getColumns().add(id);
+		table.setPrimaryKey(id);
+		table.getColumns().add(new Column(column).setDataType(type).setNotNull(notNull));
+		if (created != null)
+			table.getColumns().add(new Column(created).setDataType(DataType.TIMESTAMP).setNotNull(true));
+		return table;
+	}
+
+	@Test
 	void authorsCustomGeneratedKeyNamesForBothRoutes() throws Exception {
 		var snapshot = schema();
 		var builder = new TransferJobDraftBuilder();

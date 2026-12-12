@@ -28,8 +28,7 @@ public class BulkMigrationJobRepairResult {
 		for (final BulkMigrationJobTaskRepairResult task : tasks) {
 			Objects.requireNonNull(task, "task");
 			if (!taskIds.add(task.getTaskId())) {
-				throw new IllegalArgumentException("Duplicate repair result task ID: "
-						+ task.getTaskId());
+				throw new IllegalArgumentException("Duplicate repair result task ID: " + task.getTaskId());
 			}
 		}
 		this.planFingerprint = planFingerprint;
@@ -52,40 +51,33 @@ public class BulkMigrationJobRepairResult {
 		return sum(BulkMigrationRepairResult::getAffectedRows);
 	}
 
-	public BulkMigrationJobRepairResult validateAgainst(
-			final BulkMigrationJobRepairPlan plan) {
+	public BulkMigrationJobRepairResult validateAgainst(final BulkMigrationJobRepairPlan plan) {
 		Objects.requireNonNull(plan, "plan").validateUnchanged();
 		if (!plan.getFingerprint().equals(planFingerprint)) {
-			throw new IllegalArgumentException(
-					"Repair result plan differs from the current repair plan");
+			throw new IllegalArgumentException("Repair result plan differs from the current repair plan");
 		}
-		if (!tasks.stream().map(BulkMigrationJobTaskRepairResult::getTaskId).toList()
-				.equals(plan.getTaskIds())) {
-			throw new IllegalArgumentException(
-					"Repair result tasks do not match the repair plan and dependency order");
+		if (!tasks.stream().map(BulkMigrationJobTaskRepairResult::getTaskId).toList().equals(plan.getTaskIds())) {
+			throw new IllegalArgumentException("Repair result tasks do not match the repair plan and dependency order");
 		}
 		return this;
 	}
 
-	public BulkMigrationJobRepairResult validateCompletedPrefixAgainst(
-			final BulkMigrationJobRepairPlan plan, final String failedTaskId) {
+	public BulkMigrationJobRepairResult validateCompletedPrefixAgainst(final BulkMigrationJobRepairPlan plan,
+			final String failedTaskId) {
 		Objects.requireNonNull(plan, "plan").validateUnchanged();
 		if (!plan.getFingerprint().equals(planFingerprint)) {
-			throw new IllegalArgumentException(
-					"Repair result plan differs from the current repair plan");
+			throw new IllegalArgumentException("Repair result plan differs from the current repair plan");
 		}
 		if (failedTaskId == null || failedTaskId.isBlank()) {
 			throw new IllegalArgumentException("failedTaskId must not be empty");
 		}
 		final int failedIndex = plan.getTaskIds().indexOf(failedTaskId);
 		if (failedIndex < 0) {
-			throw new IllegalArgumentException(
-					"Failed task does not belong to the repair plan: " + failedTaskId);
+			throw new IllegalArgumentException("Failed task does not belong to the repair plan: " + failedTaskId);
 		}
 		if (!tasks.stream().map(BulkMigrationJobTaskRepairResult::getTaskId).toList()
 				.equals(plan.getTaskIds().subList(0, failedIndex))) {
-			throw new IllegalArgumentException(
-					"Completed repair tasks must be the plan prefix before the failed task");
+			throw new IllegalArgumentException("Completed repair tasks must be the plan prefix before the failed task");
 		}
 		return this;
 	}

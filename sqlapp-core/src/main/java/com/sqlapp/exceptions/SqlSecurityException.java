@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * SQLセキュリティ例外
+ * 
  * @author SATOH
  *
  */
@@ -29,9 +31,9 @@ public class SqlSecurityException extends SqlappException {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -9041345051937881992L;
-	
-    public SqlSecurityException(String message) {
+
+	public SqlSecurityException(String message) {
 		super(message);
-    }
+	}
 
 }

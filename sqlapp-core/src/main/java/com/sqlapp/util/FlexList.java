@@ -21,50 +21,49 @@ package com.sqlapp.util;
 
 import java.util.ArrayList;
 
-public class FlexList<T> extends ArrayList<T>{
+public class FlexList<T> extends ArrayList<T> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 6878843914817997856L;
-	
+
 	/**
 	 * 位置を指定して値を取得
 	 */
 	@Override
-	public T get(int index){
-		if (this.size()>index){
+	public T get(int index) {
+		if (this.size() > index) {
 			return super.get(index);
 		}
 		return null;
 	}
-	
 
 	/**
 	 * 位置を指定して値をセット
 	 */
 	@Override
-	public T set(int index, T val){
-		if (this.size()>index){
+	public T set(int index, T val) {
+		if (this.size() > index) {
 			return super.set(index, val);
 		}
-		for(int i=this.size();i<index;i++){
+		for (int i = this.size(); i < index; i++) {
 			super.add(null);
 		}
 		super.add(val);
 		return null;
 	}
-	
+
 	@Override
-    public void add(int index, T element) {
-		if (this.size()>index){
-	    	super.add(index, element);
-	    	return;
+	public void add(int index, T element) {
+		if (this.size() > index) {
+			super.add(index, element);
+			return;
 		}
-		for(int i=this.size();i<index;i++){
+		for (int i = this.size(); i < index; i++) {
 			super.add(null);
 		}
-    	super.add(index, element);
-    	return;
-    }
+		super.add(index, element);
+		return;
+	}
 }

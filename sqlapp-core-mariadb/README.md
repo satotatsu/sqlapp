@@ -1,5 +1,119 @@
 # MariaDB dialect enhancement
 
+## Transform models
+
+MariaDB 10.5+ supports VIEW, TABLE and INCREMENTAL through the existing
+`ExecuteMigrationModelsCommand`, `MigrationModelRunner`, Gradle
+`executeMigrationModels` and `runMigrationPipeline` entry points. Add this
+module at runtime; it already includes MariaDB Connector/J. No new mandatory
+model configuration is required. Older MariaDB Dialects retain their existing
+behavior and do not resolve a Transform executor. MySQL and Aurora providers
+remain separate.
+
+Select an existing default database and configure UTC and utf8mb4, for example:
+
+```text
+jdbc:mariadb://localhost:3306/work?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+```
+
+The session must report `time_zone='+00:00'`, `character_set_connection=utf8mb4`,
+enabled `innodb_strict_mode`, STRICT_TRANS_TABLES or STRICT_ALL_TABLES,
+NO_ZERO_DATE, NO_ZERO_IN_DATE, ERROR_FOR_DIVISION_BY_ZERO and
+NO_ENGINE_SUBSTITUTION. ORACLE and EMPTY_STRING_IS_NULL modes are unsupported.
+The executor validates these settings without changing them. Load inputs before
+running models. Database names containing backticks are unsupported; identifiers
+must fit 64 characters. `lower_case_table_names` controls table identity and is
+retained by the inherited Schema reader for PUBLISH selection.
+
+```yaml
+models:
+  - name: order_totals
+    materialized: incremental
+    columns:
+      - {name: id, type: INT}
+      - {name: amount, type: "DECIMAL(12,2)"}
+    primaryKey: [id]
+    query: SELECT id, amount FROM incoming_orders
+```
+
+TABLE replaces rows while retaining the managed table and dependent views.
+INCREMENTAL inserts new keys and updates matching complete primary keys without
+deleting absent keys. Composite and key-only models, empty deltas, parameters,
+`isIncremental`, fixtures and reviewed fullRefresh use the existing model
+semantics. Schema/PK changes are refused even with fullRefresh. VIEW currently
+requires parameter-free SQL and preserves compatible managed views only.
+
+The MySQL-compatible staging/publication algorithm is shared in the existing
+MySQL module; database-independent transaction and publication evidence are in
+core. MariaDB supplies native table factories, `utf8mb4_nopad_bin`, float
+comparison and catalog DEFAULT semantics. This reuses the existing module
+dependency. Strings and keys preserve case and trailing spaces. TINYINT
+inference remains numeric; BOOLEAN accepts 0/1. A SELECT is evaluated once into
+a temporary InnoDB stage, copied into its typed stage and checked for value
+changes before publication. Warning-producing statements and silent rounding,
+truncation, padding, temporal precision loss and invalid/duplicate keys fail.
+Use explicit casts in model SQL for intentional conversions. The scalar type
+and length limits match the [MySQL Transform guide](../sqlapp-core-mysql/README.md).
+FLOAT values are compared as DOUBLE because older MariaDB cannot CAST AS FLOAT.
+
+MariaDB's unquoted catalog `NULL` means DEFAULT NULL and is accepted; the
+string default `'NULL'` and other non-null defaults are refused. Ownership
+markers use the separate `sqlapp-mariadb` namespace and output UUIDs. Lineage
+is stored in each output database's `_sqlapp_transform_state`; rows and lineage
+are published in one internal DML transaction. Missing/changed lineage requires
+reviewed fullRefresh. No unmanaged output is adopted or dropped. Non-InnoDB,
+system-versioned/sequence outputs, extra constraints/indexes, generated/invisible
+columns, triggers, partitions and referencing FKs are refused. Output preflight
+uses seven set-based catalog queries across the selected model set.
+
+DDL commits independently. There is no whole-run rollback, shared snapshot or
+concurrent-writer guarantee: later model/data-test failure does not undo earlier
+publication. A first-build failure may leave a managed empty output/registry.
+`MariadbModelPublicationException` distinguishes uncertain commit, unconfirmed
+rollback, post-publication connection restoration and cleanup failures. On an
+unconfirmed rollback, automatic cleanup and auto-commit restoration are skipped;
+discard the connection and inspect outputs, ownership, lineage and reports
+before retrying. Coordinate output writers and schema changes externally.
+
+```shell
+./gradlew :sqlapp-core-mariadb:test
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*Mariadb*TransformIntegrationTest'
+```
+
+The second command is opt-in and creates/removes disposable 10.5/11.4/11.8
+containers, including an 11.4 run with `lower_case_table_names=1`. It covers
+YAML commands, fixtures/data tests and pipeline PUBLISH to embedded HSQLDB.
+Ordinary module tests do not require a database; existing geometry integration
+tests remain separately opt-in. MariaDB 12.x Transform has not been run on a
+real server.
+
+### 日本語
+
+MariaDB 10.5以降でVIEW／TABLE／INCREMENTALに対応します。既存のコマンド・Gradleタスク・
+pipelineと同じYAMLを使用し、新しい必須設定はありません。旧版MariaDBの挙動は維持し、
+Transform providerだけを対象外とします。接続先DBと入力を事前に用意し、上記のUTC・
+utf8mb4・strict SQL mode・innodb_strict_modeを接続側で設定してください。ORACLE／
+EMPTY_STRING_IS_NULLは非対応です。実行側で接続設定を黙って変更しません。
+
+MySQLと一時表による検証・増分更新・lineage管理を共通化し、MariaDB固有のDDL factory、
+utf8mb4_nopad_bin照合順序、FLOAT比較、DEFAULTのカタログ表現を差し替えます。既存の
+モジュール依存を使い、新規依存は追加しません。文字列キーの大小文字と末尾空白を維持し、
+暗黙の丸め・切捨て・精度落ち・警告を拒否します。意図的な変換はSELECTへ記述してください。
+カタログのNULLは許容しますが、文字列デフォルトの'NULL'は拒否します。
+
+TABLEは管理表の実体と依存VIEWを維持して行を置換し、INCREMENTALは完全なPKで追加・更新して
+デルタにない行を維持します。削除伝播や列／PKの自動変更はありません。VIEWのパラメーターは
+未対応です。所有権はsqlapp-mariadb専用マーカーとUUID、lineageは各DBの予約表で管理します。
+無管理出力を自動取得・DROPせず、system-versioned表などの未対応構造は事前に拒否します。
+
+DDLは個別commitし、全体rollbackは保証しません。各モデルの行とlineageは同じDMLトランザクションで
+公開します。後続モデル／データテストの失敗で先行公開を取り消しません。commit不明・rollback未確認・
+公開後の接続復元／cleanup失敗を例外とレポートで区別し、rollback未確認時はcleanupとauto-commit復元を
+行いません。接続を破棄し、出力・所有権・lineage・レポートを確認してから再実行してください。
+使い捨てDBテストの実行方法と検証対象版は上記のとおりです。12.xの実DB検証は未実施です。
+
+## Existing dialect verification
+
 Real-server tests live in `sqlapp-core-dialect-test` and use Testcontainers.
 Run `:sqlapp-core-dialect-test:mariadbIntegrationTest` for the disposable
 10.5/11.4/11.8 matrix, or `:sqlapp-core-dialect-test:dockerTest` for the general

@@ -34,11 +34,8 @@ import com.sqlapp.util.ToStringBuilder;
  * ユーザー定義型(STRUCT)のカラム
  * 
  */
-public final class TypeColumn extends AbstractColumn<TypeColumn> implements
-		HasParent<TypeColumnCollection>
-	, TypeNameProperty<TypeColumn>
-	, CheckProperty<TypeColumn>
-{
+public final class TypeColumn extends AbstractColumn<TypeColumn>
+		implements HasParent<TypeColumnCollection>, TypeNameProperty<TypeColumn>, CheckProperty<TypeColumn> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 8775419796577781694L;
 
@@ -53,12 +50,12 @@ public final class TypeColumn extends AbstractColumn<TypeColumn> implements
 	public TypeColumn(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<TypeColumn> newInstance(){
-		return ()->new TypeColumn();
+	protected Supplier<TypeColumn> newInstance() {
+		return () -> new TypeColumn();
 	}
-	
+
 	/**
 	 * タイプ名
 	 */
@@ -106,20 +103,18 @@ public final class TypeColumn extends AbstractColumn<TypeColumn> implements
 	}
 
 	@Override
-	protected String getSimpleName(){
+	protected String getSimpleName() {
 		return "column";
 	}
-	
+
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.CHECK.getLabel(), this.getCheck());
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 
@@ -173,7 +168,7 @@ public final class TypeColumn extends AbstractColumn<TypeColumn> implements
 		}
 		return typeName;
 	}
-	
+
 	@Override
 	public TypeColumn setTypeName(String typeName) {
 		this.typeName = typeName;

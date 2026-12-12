@@ -48,10 +48,10 @@ public class View extends Table {
 	}
 
 	@Override
-	protected Supplier<Table> newInstance(){
-		return ()->new View();
+	protected Supplier<Table> newInstance() {
+		return () -> new View();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -73,9 +73,10 @@ public class View extends Table {
 	protected TableXmlReaderHandler getDbObjectXmlReaderHandler() {
 		return new TableXmlReaderHandler(this.newInstance()) {
 			@Override
-			public String getLocalName(){
+			public String getLocalName() {
 				return "view";
 			}
+
 			@Override
 			protected TableCollection toParent(Object parentObject) {
 				TableCollection parent = null;
@@ -89,9 +90,9 @@ public class View extends Table {
 			}
 		};
 	}
-	
+
 	@Override
-	public ViewCollection getParent(){
-		return (ViewCollection)super.getParent();
+	public ViewCollection getParent() {
+		return (ViewCollection) super.getParent();
 	}
 }

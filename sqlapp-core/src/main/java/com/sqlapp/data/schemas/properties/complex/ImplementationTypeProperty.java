@@ -34,10 +34,12 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface ImplementationTypeProperty<T extends DbCommonObject<?>> extends ImplementationTypeNameProperty<T>,ImplementationTypeSchemaNameProperty<T>{
-	
-	default Type getImplementationType(){
-		Type obj= SimpleBeanUtils.getField(this, SchemaProperties.IMPLEMENTATION_TYPE_NAME.getLabel().replaceAll("Name", ""));
+public interface ImplementationTypeProperty<T extends DbCommonObject<?>>
+		extends ImplementationTypeNameProperty<T>, ImplementationTypeSchemaNameProperty<T> {
+
+	default Type getImplementationType() {
+		Type obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.IMPLEMENTATION_TYPE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setImplementationType(obj);
 		}
@@ -45,47 +47,48 @@ public interface ImplementationTypeProperty<T extends DbCommonObject<?>> extends
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setImplementationType(Type value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTypeFromParent(value, (DbCommonObject<?>)this);
+	default T setImplementationType(Type value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTypeFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.IMPLEMENTATION_TYPE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.IMPLEMENTATION_TYPE_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getImplementationTypeSchemaName(){
-		return getImplementationType()==null?null:getImplementationType().getSchemaName();
+	default String getImplementationTypeSchemaName() {
+		return getImplementationType() == null ? null : getImplementationType().getSchemaName();
 	}
 
 	@Override
-	default String getImplementationTypeName(){
-		return getImplementationType()==null?null:getImplementationType().getName();
+	default String getImplementationTypeName() {
+		return getImplementationType() == null ? null : getImplementationType().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setImplementationTypeName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setImplementationType(null);
-		} else{
-			if (this.getImplementationType()==null||!CommonUtils.eq(this.getImplementationTypeName(), name)){
-				Type obj=new Type(name);
+		} else {
+			if (this.getImplementationType() == null || !CommonUtils.eq(this.getImplementationTypeName(), name)) {
+				Type obj = new Type(name);
 				this.setImplementationType(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setImplementationTypeSchemaName(String name) {
-		if (this.getImplementationType()==null||!CommonUtils.eq(this.getImplementationTypeSchemaName(), name)){
-			Type obj=new Type(name);
+		if (this.getImplementationType() == null || !CommonUtils.eq(this.getImplementationTypeSchemaName(), name)) {
+			Type obj = new Type(name);
 			obj.setSchemaName(name);
 			this.setImplementationType(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

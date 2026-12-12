@@ -35,15 +35,13 @@ import com.sqlapp.util.StaxWriter;
  * 
  */
 public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
-		implements HasParent<Catalog>
-	, RowIteratorHandlerProperty
-	, NewElement<Schema, SchemaCollection>{
+		implements HasParent<Catalog>, RowIteratorHandlerProperty, NewElement<Schema, SchemaCollection> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 4540018510759477211L;
-	
+
 	/**
 	 * コンストラクタ
 	 */
@@ -60,11 +58,10 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 	}
 
 	@Override
-	protected Supplier<SchemaCollection> newInstance(){
-		return ()->new SchemaCollection();
+	protected Supplier<SchemaCollection> newInstance() {
+		return () -> new SchemaCollection();
 	}
-	
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -101,7 +98,7 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 	 */
 	@Override
 	public SchemaCollection clone() {
-		return (SchemaCollection)super.clone();
+		return (SchemaCollection) super.clone();
 	}
 
 	/*
@@ -114,13 +111,13 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 		return (Catalog) super.getParent();
 	}
 
-	public Catalog toCatalog(){
-		if (this.getParent()!=null){
+	public Catalog toCatalog() {
+		if (this.getParent() != null) {
 			return this.getParent();
 		}
-		Catalog catalog=new Catalog();
-		if (this.size()>0){
-			Schema schema=this.get(0);
+		Catalog catalog = new Catalog();
+		if (this.size() > 0) {
+			Schema schema = this.get(0);
 			catalog.setProductName(schema.getProductName());
 			catalog.setProductMajorVersion(schema.getProductMajorVersion());
 			catalog.setProductMinorVersion(schema.getProductMinorVersion());
@@ -134,8 +131,7 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 	}
 
 	/**
-	 * @param addDbObjectFilter
-	 *            the addDbObjectFilter to set
+	 * @param addDbObjectFilter the addDbObjectFilter to set
 	 */
 	@Override
 	public void setAddDbObjectPredicate(AddDbObjectPredicate addDbObjectFilter) {
@@ -148,8 +144,7 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.RowIteratorHandlerProperty#setRowIteratorHandler
+	 * @see com.sqlapp.data.schemas.RowIteratorHandlerProperty#setRowIteratorHandler
 	 * (com.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
@@ -158,10 +153,9 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 			schema.setRowIteratorHandler(rowIteratorHandler);
 		}
 	}
-	
+
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 	}
 
 	/**
@@ -174,20 +168,19 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 		}
 		return catalog.getProductVersionInfo();
 	}
-	
-	
+
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
-		for(Schema schema:this){
-			for(Table table:schema.getTables()){
-				List<ForeignKeyConstraint> fks=table.getConstraints().getForeignKeyConstraints();
-				for(ForeignKeyConstraint fk:fks){
-					if (!CommonUtils.eq(fk.getRelatedTableSchemaName(), table.getSchemaName())){
-						Schema refSchema=this.get(fk.getRelatedTableSchemaName());
-						if (refSchema!=null){
-							Table refTable=refSchema.getTables().get(fk.getRelatedTableName());
-							if (refTable!=null){
+		for (Schema schema : this) {
+			for (Table table : schema.getTables()) {
+				List<ForeignKeyConstraint> fks = table.getConstraints().getForeignKeyConstraints();
+				for (ForeignKeyConstraint fk : fks) {
+					if (!CommonUtils.eq(fk.getRelatedTableSchemaName(), table.getSchemaName())) {
+						Schema refSchema = this.get(fk.getRelatedTableSchemaName());
+						if (refSchema != null) {
+							Table refTable = refSchema.getTables().get(fk.getRelatedTableName());
+							if (refTable != null) {
 								refTable.addChildRelation(fk);
 							}
 						}
@@ -204,6 +197,6 @@ public class SchemaCollection extends AbstractNamedObjectCollection<Schema>
 
 	@Override
 	protected Supplier<Schema> getElementSupplier() {
-		return ()->new Schema();
+		return () -> new Schema();
 	}
 }

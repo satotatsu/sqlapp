@@ -24,13 +24,17 @@ public interface IntervalValueProperty<T> {
 	 * get IntervalValue
 	 */
 	Integer getIntervalValue();
+
 	/**
 	 * set IntervalValue
+	 * 
 	 * @param intervalValue
 	 */
 	T setIntervalValue(int intervalValue);
+
 	/**
 	 * intervalValueを設定します
+	 * 
 	 * @param intervalValue
 	 */
 	T setIntervalValue(Number intervalValue);

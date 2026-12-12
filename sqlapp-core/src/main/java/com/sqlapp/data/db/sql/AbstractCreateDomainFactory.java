@@ -39,10 +39,13 @@ public abstract class AbstractCreateDomainFactory<S extends AbstractSqlBuilder<?
 		}
 		if (!domain.getColumns().isEmpty()) {
 			if (!supportsDomainColumns()) {
-				throw new IllegalArgumentException("Multi-column domains are not supported by this SQL factory: " + domain.getName());
+				throw new IllegalArgumentException(
+						"Multi-column domains are not supported by this SQL factory: " + domain.getName());
 			}
-			if (domain.getDataType() != null || domain.getDataTypeName() != null || domain.getDefaultValue() != null || domain.isNotNull()) {
-				throw new IllegalArgumentException("Configure types, defaults and nullability on domain columns: " + domain.getName());
+			if (domain.getDataType() != null || domain.getDataTypeName() != null || domain.getDefaultValue() != null
+					|| domain.isNotNull()) {
+				throw new IllegalArgumentException(
+						"Configure types, defaults and nullability on domain columns: " + domain.getName());
 			}
 			for (var column : domain.getColumns()) {
 				if (column.getDataType() == null && column.getDataTypeName() == null) {
@@ -52,14 +55,16 @@ public abstract class AbstractCreateDomainFactory<S extends AbstractSqlBuilder<?
 		}
 		if (!domain.getChecks().isEmpty()) {
 			if (!supportsDomainChecks()) {
-				throw new IllegalArgumentException("Named domain checks are not supported by this SQL factory: " + domain.getName());
+				throw new IllegalArgumentException(
+						"Named domain checks are not supported by this SQL factory: " + domain.getName());
 			}
 			if (!CommonUtils.isEmpty(domain.getCheck())) {
 				throw new IllegalArgumentException("Use either check or checks for domain: " + domain.getName());
 			}
 			for (var check : domain.getChecks()) {
 				if (check.getExpression() == null || check.getExpression().isBlank()) {
-					throw new IllegalArgumentException("Domain check requires an expression: " + domain.getName() + "." + check.getName());
+					throw new IllegalArgumentException(
+							"Domain check requires an expression: " + domain.getName() + "." + check.getName());
 				}
 			}
 		}
@@ -70,7 +75,9 @@ public abstract class AbstractCreateDomainFactory<S extends AbstractSqlBuilder<?
 		return false;
 	}
 
-	/** Whether a complete definition makes separately modeled components optional. */
+	/**
+	 * Whether a complete definition makes separately modeled components optional.
+	 */
 	protected boolean supportsDomainDefinition() {
 		return false;
 	}

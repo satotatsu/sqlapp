@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface OnCompletionProperty<T>{
+public interface OnCompletionProperty<T> {
 
 	String getOnCompletion();
 

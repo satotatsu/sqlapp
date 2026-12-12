@@ -23,10 +23,11 @@ import com.sqlapp.data.converter.StringConverter;
 
 /**
  * ENUMを表す型
+ * 
  * @author satoh
  *
  */
-public class EnumType extends AbstractValueSetType<EnumType>{
+public class EnumType extends AbstractValueSetType<EnumType> {
 
 	/**
 	 * serialVersionUID
@@ -35,15 +36,16 @@ public class EnumType extends AbstractValueSetType<EnumType>{
 	/**
 	 * Stringのコンバータ
 	 */
-	protected StringConverter converter=new StringConverter();
+	protected StringConverter converter = new StringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public EnumType(){
+	public EnumType() {
 		this(DataType.ENUM.getTypeName());
 	}
-	
-	protected EnumType(String dataTypeName){
+
+	protected EnumType(String dataTypeName) {
 		this.setDataType(DataType.ENUM);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
@@ -53,24 +55,27 @@ public class EnumType extends AbstractValueSetType<EnumType>{
 		setLiteralSuffix("'");
 	}
 
-
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof EnumType)){
+		if (!(obj instanceof EnumType)) {
 			return false;
 		}
 		return true;

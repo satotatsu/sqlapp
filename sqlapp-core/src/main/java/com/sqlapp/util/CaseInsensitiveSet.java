@@ -45,8 +45,7 @@ public class CaseInsensitiveSet extends AbstractStringSet {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity マップの初期サイズ
 	 */
 	public CaseInsensitiveSet(final int capacity) {
 		super(capacity);
@@ -55,8 +54,7 @@ public class CaseInsensitiveSet extends AbstractStringSet {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity マップの初期サイズ
 	 */
 	public CaseInsensitiveSet(final int capacity, final float loadFactor) {
 		super(capacity, loadFactor);
@@ -65,8 +63,7 @@ public class CaseInsensitiveSet extends AbstractStringSet {
 	/**
 	 * デフォルトコンストラクタ
 	 * 
-	 * @param baseSet
-	 *            元になるSet
+	 * @param baseSet 元になるSet
 	 */
 	public CaseInsensitiveSet(final Set<String> baseSet) {
 		super(baseSet);

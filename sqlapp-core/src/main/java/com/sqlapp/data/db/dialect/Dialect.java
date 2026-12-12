@@ -97,8 +97,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * Maps native MySQL-family TIMESTAMP to this dialect's registered instant type.
 	 * A null default expression leaves current-time defaults for manual review.
 	 */
-	protected final ColumnMigration.Result migrateNativeTimestamp(final Column source,
-			final int maxPrecision, final boolean fixedPrecision, final String currentTimeDefault) {
+	protected final ColumnMigration.Result migrateNativeTimestamp(final Column source, final int maxPrecision,
+			final boolean fixedPrecision, final String currentTimeDefault) {
 		if (source.getDataType() != DataType.TIMESTAMPVERSION
 				|| !"TIMESTAMP".equalsIgnoreCase(source.getDataTypeName())) {
 			return ColumnMigration.noRule(source, this);
@@ -107,16 +107,44 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Target-specific type rules used only by explicit column migration. Without
-	 * a rule the result reports that no rule exists.
+	 * Default table conversion retains the remapped Schema without vendor changes.
+	 */
+	public boolean supportsTableMigration() {
+		return false;
+	}
+
+	/**
+	 * Default table conversion retains the remapped Schema without vendor changes.
+	 */
+	protected TableMigration.Result convertTableForMigration(final com.sqlapp.data.schemas.Table source,
+			final com.sqlapp.data.schemas.Table remapped, final Dialect sourceDialect,
+			final java.util.Map<String, String> settings) {
+		if (!settings.isEmpty())
+			throw new IllegalArgumentException("Table migration settings are unsupported by " + getProductName());
+		return new TableMigration.Result(remapped.clone(), java.util.List.of());
+	}
+
+	/**
+	 * Projects an explicitly configured source column without changing Reader
+	 * defaults.
+	 */
+	public Column projectMigrationSourceColumn(final Column source, final java.util.Map<String, String> settings) {
+		if (!settings.isEmpty())
+			throw new IllegalArgumentException("Source migration settings are unsupported by " + getProductName());
+		return source.clone();
+	}
+
+	/**
+	 * Target-specific type rules used only by explicit column migration. Without a
+	 * rule the result reports that no rule exists.
 	 */
 	protected ColumnMigration.Result convertColumnForMigration(final Column source) {
 		return ColumnMigration.noRule(source, this);
 	}
 
 	/**
-	 * Recognition and rendering of column default expressions for migration
-	 * between dialects.
+	 * Recognition and rendering of column default expressions for migration between
+	 * dialects.
 	 *
 	 * @return default expression support of this dialect
 	 */
@@ -162,8 +190,14 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * データ型の登録
+	 * Options required to recreate this dialect from a persisted Schema model. The
+	 * default dialect has no options.
 	 */
+	public Map<String, String> getDialectOptions() {
+		return Map.of();
+	}
+
+	/** Register the supported data types. */
 	protected void registerDataType() {
 		// CHAR
 		getDbDataTypes().addChar(254);
@@ -245,8 +279,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Optional default row converter/formatter for a dialect's value representation.
-	 * Explicit Column converters take precedence. Null preserves the shared default.
+	 * Optional default row converter/formatter for a dialect's value
+	 * representation. Explicit Column converters take precedence. Null preserves
+	 * the shared default.
 	 */
 	public com.sqlapp.data.converter.Converter<?> getColumnValueConverter(final Column column) {
 		return null;
@@ -269,6 +304,18 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	public boolean setDbType(final String productDataType, final Long lengthOrPrecision, final Integer scale,
 			final DataTypeLengthProperties<?> column) {
 		return setDbType(null, productDataType, lengthOrPrecision, scale, column);
+	}
+
+	/**
+	 * Normalizes a Schema column's native type expression. Override when type
+	 * expressions contain case-sensitive identifiers or function names. Existing
+	 * dialects retain the historical Schema normalization.
+	 * 
+	 * @param typeName native type expression
+	 * @return normalized expression
+	 */
+	public String normalizeDataTypeName(final String typeName) {
+		return typeName == null ? null : com.sqlapp.data.schemas.SchemaUtils.normalizeDataType(typeName);
 	}
 
 	public boolean setDbType(final DataType dataType, final String productDataType, final Long lengthOrPrecision,
@@ -307,6 +354,23 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * @param scale             Scale
 	 * @return 条件と一致した型情報
 	 */
+	/**
+	 * A precision taken from elsewhere (metadata, another database) that the type
+	 * cannot hold, such as 14 for DATETIME2 (at most 7), becomes the type's
+	 * maximum, which keeps as much of the value as the type allows during a
+	 * migration. Length types are not limited here: they are replaced by a larger
+	 * type instead.
+	 */
+	private static Long limitToMaxPrecision(final DbDataType<?> dbDataType, final Long precision) {
+		if (precision != null && dbDataType instanceof com.sqlapp.data.db.datatype.PrecisionProperties<?> properties) {
+			final Integer max = properties.getMaxPrecision();
+			if (max != null && precision > max) {
+				return max.longValue();
+			}
+		}
+		return precision;
+	}
+
 	public Optional<TypeInformation> matchDbType(final DataType dataType, String productDataType,
 			Long lengthOrPrecision, Integer scale) {
 		productDataType = normalize(productDataType);
@@ -322,10 +386,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 			TypeInformation typeInformation = optional.get();
 			if (typeInformation.getLength().isEmpty()
 					|| (lengthOrPrecision != null && typeInformation.isSetDefaultLength())) {
-				typeInformation.setLength(lengthOrPrecision);
+				typeInformation.setLength(limitToMaxPrecision(typeInformation.getDbDataType(), lengthOrPrecision));
 			}
-			if (typeInformation.getScale().isEmpty()
-					|| (scale != null && typeInformation.isSetDefaultScale())) {
+			if (typeInformation.getScale().isEmpty() || (scale != null && typeInformation.isSetDefaultScale())) {
 				typeInformation.setScale(scale);
 			}
 			return optional;
@@ -378,9 +441,11 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 
 	private String normalize(String dataTypeName) {
 		String text = trim(dataTypeName);
-		if (text != null && text.matches("(?is)(STRUCT|MAP|UNION)\\s*\\(.*")) return text;
+		if (text != null && text.matches("(?is)(STRUCT|MAP|UNION)\\s*\\(.*"))
+			return text;
 		if (com.sqlapp.data.schemas.SchemaUtils.isQuotedQualifiedTypeName(text)
-				|| com.sqlapp.data.schemas.SchemaUtils.isQuotedUserTypeName(text)) return text;
+				|| com.sqlapp.data.schemas.SchemaUtils.isQuotedUserTypeName(text))
+			return text;
 		text = CommonUtils.unwrap(text, '"');
 		return text.replaceAll("\s+", " ");
 	}
@@ -410,6 +475,16 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 */
 	public String getProductName() {
 		return DefaultDbType;
+	}
+
+	/**
+	 * 文字列の文字数（バイト数ではない）を返すSQL関数名。DDLリスク診断の実データ検査で使用します。
+	 * 文字数を返すことを確認できたDialectだけがオーバーライドします。
+	 * 
+	 * @return 関数名。不明な場合は {@code null}
+	 */
+	public String getCharacterLengthFunction() {
+		return null;
 	}
 
 	/**
@@ -531,11 +606,12 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Returns the default value expression used when an identity column is part
-	 * of an INSERT. Dialects may vary this by the column's generation type.
+	 * Returns the default value expression used when an identity column is part of
+	 * an INSERT. Dialects may vary this by the column's generation type.
 	 *
 	 * @param column identity column
-	 * @return identity value expression, or {@code null} when the column must be omitted
+	 * @return identity value expression, or {@code null} when the column must be
+	 *         omitted
 	 */
 	public String getIdentityInsertDefaultValue(Column column) {
 		return null;
@@ -603,8 +679,10 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return false;
 	}
 
-	/** Returns whether values for a non-identity sequence-backed column may be
-	 * allocated before a multi-row INSERT. */
+	/**
+	 * Returns whether values for a non-identity sequence-backed column may be
+	 * allocated before a multi-row INSERT.
+	 */
 	public boolean supportsSequencePreallocation() {
 		return false;
 	}
@@ -814,9 +892,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Maximum number of rows for which a generated-key result can be mapped back
-	 * to input rows safely. The data session splits only generated-key batches to
-	 * this size. Dialects whose drivers return only the final key from a JDBC batch
+	 * Maximum number of rows for which a generated-key result can be mapped back to
+	 * input rows safely. The data session splits only generated-key batches to this
+	 * size. Dialects whose drivers return only the final key from a JDBC batch
 	 * should return {@code 1}.
 	 */
 	public int getMaxGeneratedKeysBatchSize() {
@@ -865,7 +943,9 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		return false;
 	}
 
-	/** Wraps a multi-row INSERT so that its generated identity values are returned. */
+	/**
+	 * Wraps a multi-row INSERT so that its generated identity values are returned.
+	 */
 	public String handleInsertReturningSql(Table table, Column identityColumn, String sql) {
 		return sql;
 	}
@@ -898,7 +978,8 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		if (isEmpty(target)) {
 			return false;
 		}
-		if (target.length() >= 2 && target.charAt(0) == getOpenQuote() && target.charAt(target.length() - 1) == getCloseQuote()) {
+		if (target.length() >= 2 && target.charAt(0) == getOpenQuote()
+				&& target.charAt(target.length() - 1) == getCloseQuote()) {
 			return true;
 		}
 		return false;
@@ -937,8 +1018,7 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * 必要な識別子をクォートし、内部の終了引用符をエスケープします。
-	 * 既にクォートされている識別子はそのまま返します。
+	 * 必要な識別子をクォートし、内部の終了引用符をエスケープします。 既にクォートされている識別子はそのまま返します。
 	 * 
 	 * @param target
 	 * @return クォートした結果
@@ -961,6 +1041,74 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		final String close = String.valueOf(getCloseQuote());
 		builder.append(getOpenQuote()).append(target.replace(close, close + close)).append(getCloseQuote());
 		return builder.toString();
+	}
+
+	/**
+	 * 値全体を1つの識別子として常にクォートし、内部の終了引用符をエスケープします。
+	 * <p>
+	 * {@link #quote(String)} と異なり、既にクォートされているように見える値や、クォートが不要な値も
+	 * そのまま返しません。信頼できない値を識別子として出力する場合に使用します。
+	 * </p>
+	 * 
+	 * @param target 識別子
+	 * @return クォートした識別子。{@code null} の場合は {@code null}
+	 */
+	public String quoteIdentifier(final String target) {
+		if (target == null) {
+			return null;
+		}
+		return doQuote(target);
+	}
+
+	/**
+	 * 値をSQLの文字列リテラルとして出力します。
+	 * <p>
+	 * 既定では {@code '} で囲み、{@code '} を {@code ''} にエスケープします。バックスラッシュの扱いは
+	 * データベースや接続設定によって異なるため、既定ではバックスラッシュを含む値を拒否します。 扱いが確定できるDialectはオーバーライドしてください。
+	 * </p>
+	 * 
+	 * @param value 値
+	 * @return 文字列リテラル。{@code null} の場合は {@code null}
+	 * @throws IllegalArgumentException 値がNUL文字、または既定の実装でバックスラッシュを含む場合
+	 */
+	public String toStringLiteral(final String value) {
+		if (value == null) {
+			return null;
+		}
+		if (value.indexOf('\\') >= 0) {
+			throw new IllegalArgumentException(
+					"Backslash in a string literal is not supported for " + getProductName() + ".");
+		}
+		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * 標準SQLの文字列リテラルを作成します。{@code '} を {@code ''} にエスケープし、バックスラッシュは
+	 * 通常の文字として扱います。バックスラッシュを特別扱いしないデータベースの {@link #toStringLiteral(String)}
+	 * から使用します。
+	 * 
+	 * @param value 値
+	 * @return 文字列リテラル。{@code null} の場合は {@code null}
+	 * @throws IllegalArgumentException 値がNUL文字を含む場合
+	 */
+	protected String toStandardStringLiteral(final String value) {
+		if (value == null) {
+			return null;
+		}
+		checkStringLiteral(value);
+		return "'" + value.replace("'", "''") + "'";
+	}
+
+	/**
+	 * 文字列リテラルに出力できない文字を検査します。
+	 * 
+	 * @param value 値
+	 * @throws IllegalArgumentException NUL文字を含む場合
+	 */
+	protected void checkStringLiteral(final String value) {
+		if (value.indexOf('\0') >= 0) {
+			throw new IllegalArgumentException("NUL character is not supported in a string literal.");
+		}
 	}
 
 	/**
@@ -1238,6 +1386,30 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether CREATE statements of this dialect keep the index type. Index types
+	 * this returns {@code false} for are dropped when tables from another product
+	 * are created, so the target's default type is used. The default follows
+	 * {@link #supportsIndexType}; dialects whose generators reject unknown types
+	 * instead of ignoring them override it.
+	 *
+	 * @param table     table of the index
+	 * @param index     the index or constraint index
+	 * @param indexType its type
+	 */
+	public boolean keepsIndexType(final Table table, final Index index, final IndexType indexType) {
+		return supportsIndexType(table, index, indexType);
+	}
+
+	/**
+	 * Whether CREATE INDEX of this dialect can state NULLS FIRST or NULLS LAST for
+	 * a key column. When it cannot, the NULLS order of indexes from another product
+	 * is dropped and the target's own order is used.
+	 */
+	public boolean supportsIndexNullsOrder() {
+		return false;
+	}
+
+	/**
 	 * カタログメタデータ読み込みクラスの取得
 	 * 
 	 */
@@ -1352,6 +1524,36 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new SimpleSqlFactoryRegistry(this);
+	}
+
+	/**
+	 * Creates the SQL factory of partition maintenance.
+	 *
+	 * @return the factory, or {@code null} when partition maintenance is not
+	 *         supported by this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return null;
+	}
+
+	/**
+	 * Creates the reader of existing partitions for partition maintenance.
+	 *
+	 * @return the inspector, or {@code null} when partition maintenance is not
+	 *         supported by this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return null;
+	}
+
+	/**
+	 * Creates the database operations of applying partition maintenance.
+	 *
+	 * @return the operations, or {@code null} when applying is not supported by
+	 *         this dialect
+	 */
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return null;
 	}
 
 	/**
@@ -1503,10 +1705,10 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
-	 * Renders statements as a script that this dialect's splitter can split
-	 * again: an optional delimiter switch, the statement, its terminator (';'
-	 * unless the dialect switches delimiters) and an optional delimiter reset.
-	 * Comments and blank text are written as they are.
+	 * Renders statements as a script that this dialect's splitter can split again:
+	 * an optional delimiter switch, the statement, its terminator (';' unless the
+	 * dialect switches delimiters) and an optional delimiter reset. Comments and
+	 * blank text are written as they are.
 	 */
 	private <X> String toText(final Collection<X> sqls, Predicate<X> commentPredicate,
 			Function<X, String> sqlTextFunc) {
@@ -1570,14 +1772,23 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 * <p>
 	 * Consistency checks that read a database while nothing else may change it,
 	 * such as migration verification, otherwise require SERIALIZABLE. A database
-	 * that provides snapshot isolation but does not offer SERIALIZABLE through
-	 * JDBC can return {@code true} so that these checks use REPEATABLE READ.
+	 * that provides snapshot isolation but does not offer SERIALIZABLE through JDBC
+	 * can return {@code true} so that these checks use REPEATABLE READ.
 	 * </p>
 	 *
 	 * @return {@code true} when REPEATABLE READ is snapshot isolation
 	 */
 	public boolean isRepeatableReadSnapshotIsolation() {
 		return false;
+	}
+
+	/**
+	 * Whether standard JDBC table/schema metadata is usable for transfer
+	 * validation. When false, callers use the dialect's native Schema reader
+	 * instead.
+	 */
+	public boolean supportsJdbcTableMetadata() {
+		return true;
 	}
 
 	public boolean matchDataTypeName(final DataType dataType, final String dataTypeName) {
@@ -1632,4 +1843,32 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 		statement.setFetchSize(fetchSize);
 	}
 
+	/** Native stream COPY support, when supplied by this dialect. */
+	public com.sqlapp.jdbc.CopyExecutor getCopyExecutor() {
+		throw new UnsupportedOperationException("Stream COPY is unsupported on " + this);
+	}
+
+	/**
+	 * Whether CREATE INDEX of this dialect writes a WHERE predicate (a partial or
+	 * filtered index). When it does not, a predicate in the Schema is not written.
+	 */
+	public boolean supportsPartialIndexes() {
+		return false;
+	}
+
+	/**
+	 * Whether a generated column can be computed on read (not stored). When it
+	 * cannot, a computed column of another product is created as stored.
+	 */
+	public boolean supportsVirtualGeneratedColumns() {
+		return true;
+	}
+
+	/**
+	 * Whether a computed column is created with a declared type. When it is not,
+	 * the expression decides the type.
+	 */
+	public boolean declaresComputedColumnType() {
+		return true;
+	}
 }

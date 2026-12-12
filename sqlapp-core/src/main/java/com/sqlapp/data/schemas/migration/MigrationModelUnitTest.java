@@ -12,15 +12,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Runs one model query against small inline inputs instead of its real
- * upstream relations. Nothing is materialized.
+ * Runs one model query against small inline inputs instead of its real upstream
+ * relations. Nothing is materialized.
  *
  * @param id           test identifier
  * @param model        model under test
  * @param given        fixture for every model or source the model references,
  *                     keyed by that name
- * @param expectedRows expected result rows as canonical strings in query
- *                     column order
+ * @param expectedRows expected result rows as canonical strings in query column
+ *                     order
  * @param ordered      whether row order is significant
  * @param incremental  run an incremental model as when it adds rows to its
  *                     table: the template parameter isIncremental is true and
@@ -32,7 +32,6 @@ public record MigrationModelUnitTest(String id, String model, Map<String, Fixtur
 			final List<List<String>> expectedRows, final boolean ordered) {
 		this(id, model, given, expectedRows, ordered, false);
 	}
-
 
 	public MigrationModelUnitTest {
 		if (id == null || id.isBlank()) {

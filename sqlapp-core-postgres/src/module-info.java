@@ -21,6 +21,9 @@ module com.sqlapp.core.postgres {
 	requires java.xml;
 	requires java.sql;
 	requires com.sqlapp.core;
+	exports com.sqlapp.data.db.dialect.postgres.model;
+	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		com.sqlapp.data.db.dialect.postgres.model.PostgresMigrationModelExecutorProvider;
 	exports com.sqlapp.data.db.dialect.postgres;
 	exports com.sqlapp.data.db.dialect.postgres.metadata;
 	exports com.sqlapp.data.db.dialect.postgres.resolver;

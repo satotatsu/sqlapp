@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface SaveFilterColumnsProperty<T> {
 	boolean isSaveFilterColumns();
+
 	T setSaveFilterColumns(boolean value);
 }

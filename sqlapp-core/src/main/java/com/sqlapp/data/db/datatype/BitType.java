@@ -19,7 +19,6 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 /**
  * BITを表す型
  * 
@@ -30,6 +29,7 @@ public class BitType extends AbstractLengthType<BitType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */

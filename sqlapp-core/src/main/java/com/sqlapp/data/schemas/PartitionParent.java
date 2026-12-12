@@ -38,13 +38,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class PartitionParent extends AbstractDbObject<PartitionParent>
-	implements SchemaNameProperty<PartitionParent>
-	, TableNameProperty<PartitionParent>
-	, TableProperty<PartitionParent>
-	, LowValueProperty<PartitionParent>
-	, HighValueProperty<PartitionParent>
-	, HasParent<Table> {
+public final class PartitionParent extends AbstractDbObject<PartitionParent> implements
+		SchemaNameProperty<PartitionParent>, TableNameProperty<PartitionParent>, TableProperty<PartitionParent>,
+		LowValueProperty<PartitionParent>, HighValueProperty<PartitionParent>, HasParent<Table> {
 	/**
 	 * serialVersionUID
 	 */
@@ -54,17 +50,17 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 	private String lowValue = null;
 	/** Partition highValue */
 	private String highValue = null;
-	
+
 	public PartitionParent() {
 	}
 
 	protected PartitionParent(Table parent) {
 		this.setParent(parent);
 	}
-	
+
 	@Override
-	protected Supplier<PartitionParent> newInstance(){
-		return ()->new PartitionParent();
+	protected Supplier<PartitionParent> newInstance() {
+		return () -> new PartitionParent();
 	}
 
 	/*
@@ -106,16 +102,20 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 		return (Table) super.getParent();
 	}
 
+	/**
+	 * Returns the schema of the parent table. The XML leaves it out when it is the
+	 * schema of the partition, so without one the schema of the partition is used.
+	 */
 	@Override
 	public String getSchemaName() {
-		if (this.table==null) {
+		if (this.table == null) {
 			return null;
 		}
-		if (this.table.getSchemaName()!=null) {
+		if (this.table.getSchemaName() != null) {
 			return this.table.getSchemaName();
 		}
-		if (this.table!=null) {
-			return this.table.getSchemaName();
+		if (this.getParent() != null) {
+			return this.getParent().getSchemaName();
 		}
 		return null;
 	}
@@ -137,7 +137,7 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 
 	@Override
 	public PartitionParent setHighValue(String highValue) {
-		this.highValue=highValue;
+		this.highValue = highValue;
 		return instance();
 	}
 
@@ -148,42 +148,41 @@ public final class PartitionParent extends AbstractDbObject<PartitionParent>
 
 	@Override
 	public PartitionParent setLowValue(String lowValue) {
-		this.lowValue=lowValue;
+		this.lowValue = lowValue;
 		return instance();
 	}
 
 	@Override
 	public PartitionParent setTableName(String tableName) {
 		if (!CommonUtils.eq(this.table.getName(), tableName)) {
-			String schemaName=this.getSchemaName();
-			this.table=new Table(tableName);
+			String schemaName = this.getSchemaName();
+			this.table = new Table(tableName);
 			this.table.setSchemaName(schemaName);
 		}
 		return instance();
 	}
-	
+
 	@Override
 	public PartitionParent setSchemaName(String name) {
 		if (!CommonUtils.eq(this.table.getSchemaName(), name)) {
-			String tableName=this.getTableName();
-			this.table=new Table(tableName);
+			String tableName = this.getTableName();
+			this.table = new Table(tableName);
 			this.table.setSchemaName(name);
 		}
 		return instance();
 	}
-	
+
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (this.getParent()==null||(!CommonUtils.eq(this.getParent().getSchemaName(), this.getSchemaName()))) {
+		if (this.getParent() == null || (!CommonUtils.eq(this.getParent().getSchemaName(), this.getSchemaName()))) {
 			stax.writeAttribute(SchemaProperties.SCHEMA_NAME, this);
 		}
 		stax.writeAttribute(SchemaProperties.TABLE_NAME, this);
 		stax.writeAttribute(SchemaProperties.LOW_VALUE, this);
 		stax.writeAttribute(SchemaProperties.HIGH_VALUE, this);
 	}
-	
+
 	@Override
 	protected void toString(ToStringBuilder builder) {
 		builder.add(SchemaProperties.SCHEMA_NAME, this.getSchemaName());

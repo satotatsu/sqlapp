@@ -1,7 +1,70 @@
 # Implementation and verification record
 
-Recorded on 2026-11-28. **This work does not yet meet all requested completion
-conditions.** Full translation and public deployment remain outstanding.
+Updated on 2026-11-29. All 124 docs pages now have Japanese counterparts.
+Public deployment and module README translation remain separate outstanding work.
+
+## Publication scope and 1.0 notes (2026-12-12)
+
+Contributor-only module pages (`AGENTS.md`, `CLAUDE.md`, `ENHANCEMENT_STATUS.md`,
+`INTEGRATION_TESTS.md`) and the internal `sqlapp-core-dialect-test` module are no
+longer published; links to them point to GitHub. Module READMEs are optional
+translations: missing ones are published as labeled English fallbacks, existing
+ones must stay current. Five low-quality machine translations of module READMEs
+(AlloyDB, Aurora MySQL, Aurora PostgreSQL, ClickHouse, CockroachDB) were removed
+in favor of the English fallback. Draft 1.0.0 release notes with a proposed
+compatibility policy were added under `docs/releases/`. Strict translation check:
+0 missing, 0 stale. Site script tests (except `demo-tabs`, which needs the
+repository template) and a Linux VitePress build with 53,287 local references
+passed. Remote Actions and deployment were not run.
+
+## Translation completion (2026-11-29)
+
+The user explicitly authorized Google Translate. Public prose from commit
+`e72fa409c7f9d26e0d4f319f8bdd80e246e338fa` was translated with code,
+URLs and identifiers protected. Unpublished changes in the default-value migration
+and direct-transfer guides were translated locally without external transmission.
+Machine translation was followed by terminology, omission and selected semantic
+review; this is not a claim of a full human editorial review of every paragraph.
+
+All **124/124 docs pages** have Japanese counterparts. Source hashes were checked
+against the translated revisions. The strict translation checker reports **zero
+missing and zero stale/invalid pages**, including exact fenced-code and inline-code
+comparison. Its inline-code scanner now supports soft line breaks and exact
+backtick delimiter lengths, with a regression test. All **five site tests pass**.
+The Node 22 VitePress build and **47,577 local HTML/SVG references pass**.
+The existing strict Pages gate remains enabled; remote Actions and deployment
+were not executed here. Java APIs, dependencies and database contents were not
+changed by this follow-up. No external database tests were run.
+
+The historical reports below retain their original counts and limitations.
+This completion record supersedes their translation counts and Google approval
+status. Module README fallbacks and the archived demo qualification limitations
+still apply.
+
+## Translation follow-up (2026-11-28)
+
+The Japanese tree now covers **28 of 124 docs pages**, with **96 remaining**.
+This follow-up added 15 complete legacy-path navigation pages, four substantive
+guides (Schema model, viewpoints, offline documentation and migration), and
+retained two source development records that were already Japanese. Code blocks,
+inline identifiers and original heading destinations are preserved.
+Translation checks report zero stale/code-invalid translated pages. The four
+site script tests pass. The Node 22 VitePress build and 47,673 emitted HTML/SVG
+page, anchor and asset references also pass. The strict check still exits 1 for the 96 missing pages;
+the Pages deployment gate has not been weakened.
+
+Local translation-model trials were not accepted as completed translations:
+their terminology/omission quality and batch performance were inadequate.
+Bulk external translation is awaiting explicit user authorization after automatic
+approval review rejected transmission to Google Translate. A candidate inventory
+was checked against the public main commit; unpublished edits in
+`docs/development/default-value-migration.md` and
+`docs/gradle-plugin/direct-transfer.md` are excluded from that external payload.
+No source files, library APIs, Java dependencies or workflow settings were changed
+by this translation follow-up. Existing uncommitted user work was preserved.
+
+The remaining sections retain the original implementation record. The follow-up
+above supersedes its translation counts and related validation totals.
 
 ## Implemented
 

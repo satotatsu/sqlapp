@@ -34,10 +34,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface TableProperty<T extends DbCommonObject<?>> extends TableNameProperty<T>,TableSchemaNameProperty<T>{
-	
-	default Table getTable(){
-		Table obj= SimpleBeanUtils.getField(this, SchemaProperties.TABLE_NAME.getLabel().replaceAll("Name", ""));
+public interface TableProperty<T extends DbCommonObject<?>> extends TableNameProperty<T>, TableSchemaNameProperty<T> {
+
+	default Table getTable() {
+		Table obj = SimpleBeanUtils.getField(this, SchemaProperties.TABLE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setTable(obj);
 		}
@@ -45,49 +45,49 @@ public interface TableProperty<T extends DbCommonObject<?>> extends TableNamePro
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setTable(Table value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTableFromParent(value, (DbCommonObject<?>)this);
+	default T setTable(Table value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTableFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.TABLE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getTableSchemaName(){
-		return getTable()==null?null:getTable().getSchemaName();
+	default String getTableSchemaName() {
+		return getTable() == null ? null : getTable().getSchemaName();
 	}
 
 	@Override
-	default String getTableName(){
-		return getTable()==null?null:getTable().getName();
+	default String getTableName() {
+		return getTable() == null ? null : getTable().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setTableName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setTable(null);
-		} else{
-			if (this.getTable()==null||!CommonUtils.eq(this.getTableName(), name)){
-				Table obj=new Table(name);
+		} else {
+			if (this.getTable() == null || !CommonUtils.eq(this.getTableName(), name)) {
+				Table obj = new Table(name);
 				obj.setSchemaName(this.getTableSchemaName());
 				this.setTable(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setTableSchemaName(String name) {
-		if (this.getTable()==null||!CommonUtils.eq(this.getTableSchemaName(), name)){
-			Table obj=new Table();
+		if (this.getTable() == null || !CommonUtils.eq(this.getTableSchemaName(), name)) {
+			Table obj = new Table();
 			obj.setName(this.getTableName());
 			obj.setSchemaName(name);
 			this.setTable(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

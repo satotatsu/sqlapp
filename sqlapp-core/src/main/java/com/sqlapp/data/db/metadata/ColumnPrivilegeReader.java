@@ -25,24 +25,26 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.ColumnPrivilege;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * ColumnPrivilegeのメタデータ
+ * 
  * @author satoh
  *
  */
-public abstract class ColumnPrivilegeReader extends AbstractCatalogObjectMetadataReader<ColumnPrivilege>{
+public abstract class ColumnPrivilegeReader extends AbstractCatalogObjectMetadataReader<ColumnPrivilege> {
 	/**
 	 * テーブル名
 	 */
-	private String tableName=null;
+	private String tableName = null;
 	/**
 	 * カラム名
 	 */
-	private String columnName=null;
+	private String columnName = null;
 	/**
 	 * スキーマ名
 	 */
-	private String schemaName=null;
+	private String schemaName = null;
 
 	public String getColumnName() {
 		return columnName;
@@ -79,35 +81,35 @@ public abstract class ColumnPrivilegeReader extends AbstractCatalogObjectMetadat
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.COLUMN_PRIVILEGES;
 	}
-	
+
 	/**
 	 * カタログ名、スキーマ名、テーブル名、カラム名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getTableName()));
-		context.put(getColumnNameLabel(), nativeCaseString(connection,  this.getColumnName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getTableName()));
+		context.put(getColumnNameLabel(), nativeCaseString(connection, this.getColumnName()));
 		return context;
 	}
 
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return "tableName";
 	}
 
-	protected String getColumnNameLabel(){
+	protected String getColumnNameLabel() {
 		return "columnName";
 	}
 
-	protected String getTableName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getTableName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
 
-	protected String getColumnName(ParametersContext context){
-		return (String)context.get(getColumnNameLabel());
+	protected String getColumnName(ParametersContext context) {
+		return (String) context.get(getColumnNameLabel());
 	}
 
 }

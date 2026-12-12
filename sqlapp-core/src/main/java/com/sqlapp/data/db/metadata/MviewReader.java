@@ -36,7 +36,7 @@ public abstract class MviewReader extends TableReader {
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.MVIEWS;
 	}
 

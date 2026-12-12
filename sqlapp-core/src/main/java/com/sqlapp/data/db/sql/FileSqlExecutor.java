@@ -38,23 +38,23 @@ public class FileSqlExecutor implements SqlExecutor {
 	private final String encoding;
 
 	private final boolean append;
-	
-	public FileSqlExecutor(File file, String encoding, final boolean append){
-		this.file=file;
-		this.encoding=encoding;
-		this.append=append;
+
+	public FileSqlExecutor(File file, String encoding, final boolean append) {
+		this.file = file;
+		this.encoding = encoding;
+		this.append = append;
 	}
 
-	public FileSqlExecutor(File file, String encoding){
+	public FileSqlExecutor(File file, String encoding) {
 		this(file, encoding, false);
 	}
 
 	@Override
 	public void execute(SqlOperation... operations) throws Exception {
-		try(OutputStream os=new FileOutputStream(file, append);
-			OutputStreamWriter writer = new OutputStreamWriter(os, encoding);
-			BufferedWriter bw=new BufferedWriter(writer);){
-			WriterSqlExecutor internal=new WriterSqlExecutor(bw);
+		try (OutputStream os = new FileOutputStream(file, append);
+				OutputStreamWriter writer = new OutputStreamWriter(os, encoding);
+				BufferedWriter bw = new BufferedWriter(writer);) {
+			WriterSqlExecutor internal = new WriterSqlExecutor(bw);
 			internal.execute(operations);
 		}
 	}

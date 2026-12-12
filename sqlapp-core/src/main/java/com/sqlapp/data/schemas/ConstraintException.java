@@ -18,12 +18,14 @@
  */
 
 package com.sqlapp.data.schemas;
+
 /**
  * 制約違反の例外
+ * 
  * @author satoh
  *
  */
-public class ConstraintException extends DataException{
+public class ConstraintException extends DataException {
 
 	/**
 	 * serialVersionUID

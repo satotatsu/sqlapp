@@ -26,8 +26,7 @@ import com.sqlapp.util.ResourceFinder.ResourceInfo;
 public interface ResourceSearcher extends Searcher<ResourceInfo> {
 
 	/**
-	 * @param extensionSets
-	 *            the extensionSets to set
+	 * @param extensionSets the extensionSets to set
 	 */
 	void setExtensionSets(Set<String> extensionSets);
 }

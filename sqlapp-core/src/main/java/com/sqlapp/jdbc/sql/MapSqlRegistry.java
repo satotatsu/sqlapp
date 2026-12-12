@@ -74,17 +74,14 @@ public class MapSqlRegistry extends AbstractSqlRegistry {
 		map.put(sqlId, CommonUtils.list(sql));
 	}
 
-	private ConcurrentMap<String, List<String>> getDialectMap(
-			String databaseProductName) {
-		if (databaseProductName==null){
-			databaseProductName=Dialect.DefaultDbType;
+	private ConcurrentMap<String, List<String>> getDialectMap(String databaseProductName) {
+		if (databaseProductName == null) {
+			databaseProductName = Dialect.DefaultDbType;
 		}
-		ConcurrentMap<String, List<String>> map = dialectSqlIdMap
-				.get(databaseProductName);
+		ConcurrentMap<String, List<String>> map = dialectSqlIdMap.get(databaseProductName);
 		if (map == null) {
 			map = concurrentMap();
-			ConcurrentMap<String, List<String>> org = dialectSqlIdMap.putIfAbsent(
-					databaseProductName, map);
+			ConcurrentMap<String, List<String>> org = dialectSqlIdMap.putIfAbsent(databaseProductName, map);
 			return org != null ? org : map;
 		}
 		return map;

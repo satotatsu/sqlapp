@@ -85,9 +85,8 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 	}
 
 	/**
-	 * A finite value beyond the float range is an error, as for the integral
-	 * types, instead of silently becoming Infinity. NaN and Infinity themselves
-	 * are kept.
+	 * A finite value beyond the float range is an error, as for the integral types,
+	 * instead of silently becoming Infinity. NaN and Infinity themselves are kept.
 	 */
 	private static Float toFloat(final double number, final Object original) {
 		final float result = (float) number;

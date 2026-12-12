@@ -23,10 +23,12 @@ import com.sqlapp.data.interval.IntervalHourToMinute;
 
 /**
  * IntervalHourToMinute配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalHourToMinuteArrayConverter extends AbstractArrayConverter<IntervalHourToMinute[],IntervalHourToMinute>{
+public class IntervalHourToMinuteArrayConverter
+		extends AbstractArrayConverter<IntervalHourToMinute[], IntervalHourToMinute> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +46,7 @@ public class IntervalHourToMinuteArrayConverter extends AbstractArrayConverter<I
 
 	@Override
 	protected void setArray(IntervalHourToMinute[] array, int i, IntervalHourToMinute value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

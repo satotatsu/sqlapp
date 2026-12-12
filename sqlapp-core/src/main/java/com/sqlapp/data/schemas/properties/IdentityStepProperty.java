@@ -23,6 +23,6 @@ public interface IdentityStepProperty<T> {
 	Long getIdentityStep();
 
 	T setIdentityStep(long value);
-	
+
 	T setIdentityStep(Number value);
 }

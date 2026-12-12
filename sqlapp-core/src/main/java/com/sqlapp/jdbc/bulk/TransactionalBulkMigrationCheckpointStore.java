@@ -3,7 +3,9 @@ package com.sqlapp.jdbc.bulk;
 
 import java.sql.Connection;
 
-/** Marker for a checkpoint store participating in the target JDBC transaction. */
+/**
+ * Marker for a checkpoint store participating in the target JDBC transaction.
+ */
 public interface TransactionalBulkMigrationCheckpointStore extends BulkMigrationCheckpointStore {
 	boolean participatesIn(Connection connection);
 }

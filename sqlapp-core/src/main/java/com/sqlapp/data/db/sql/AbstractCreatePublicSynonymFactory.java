@@ -31,6 +31,4 @@ import com.sqlapp.util.AbstractSqlBuilder;
 public abstract class AbstractCreatePublicSynonymFactory<S extends AbstractSqlBuilder<?>>
 		extends AbstractCreateNamedObjectFactory<PublicSynonym, S> {
 
-
-
 }

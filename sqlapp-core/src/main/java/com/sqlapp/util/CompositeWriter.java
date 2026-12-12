@@ -21,29 +21,30 @@ package com.sqlapp.util;
 
 import java.io.IOException;
 import java.io.Writer;
+
 /**
  * 複数のWriterを束ねるWriter
  *
  */
-public class CompositeWriter extends Writer{
+public class CompositeWriter extends Writer {
 
 	private Writer[] writers;
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	protected CompositeWriter(){
+	protected CompositeWriter() {
 	}
-	
+
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param writers
 	 */
-	public CompositeWriter(Writer... writers){
-		this.writers=writers;
+	public CompositeWriter(Writer... writers) {
+		this.writers = writers;
 	}
-	
-	
+
 	/**
 	 * @param writers the writers to set
 	 */
@@ -51,63 +52,66 @@ public class CompositeWriter extends Writer{
 		this.writers = writers;
 	}
 
-
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.Writer#write(char[], int, int)
 	 */
 	@Override
 	public void write(char[] cbuf, int off, int len) throws IOException {
-		int size=writers.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+		int size = writers.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				writers[i].write(cbuf, off, len);
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.io.Writer#flush()
 	 */
 	@Override
 	public void flush() throws IOException {
-		int size=writers.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+		int size = writers.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				writers[i].flush();
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
 	}
 
 	@Override
 	public void close() throws IOException {
-		int size=writers.length;
-		IOException ioe=null;
-		for(int i=0;i<size;i++){
-			try{
+		int size = writers.length;
+		IOException ioe = null;
+		for (int i = 0; i < size; i++) {
+			try {
 				writers[i].close();
-			}catch(IOException e){
-				if (ioe==null){
-					ioe=e;
+			} catch (IOException e) {
+				if (ioe == null) {
+					ioe = e;
 				}
 			}
 		}
-		if (ioe!=null){
+		if (ioe != null) {
 			throw ioe;
 		}
 	}

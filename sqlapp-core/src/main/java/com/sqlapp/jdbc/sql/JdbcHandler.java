@@ -295,8 +295,7 @@ public class JdbcHandler {
 	protected static long getUpdateCount(final Statement statement) throws SQLException {
 		try {
 			return statement.getLargeUpdateCount();
-		} catch (SQLFeatureNotSupportedException | UnsupportedOperationException
-				| AbstractMethodError e) {
+		} catch (SQLFeatureNotSupportedException | UnsupportedOperationException | AbstractMethodError e) {
 			return statement.getUpdateCount();
 		}
 	}

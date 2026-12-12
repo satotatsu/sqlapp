@@ -26,7 +26,7 @@ import com.sqlapp.data.schemas.FunctionReturning;
  * @author satoh
  * 
  */
-public interface FunctionReturningProperty<T> extends FunctionReturningGetter{
+public interface FunctionReturningProperty<T> extends FunctionReturningGetter {
 
 	T setReturning(FunctionReturning value);
 }

@@ -46,6 +46,19 @@ import com.sqlapp.data.schemas.Table;
  */
 public class PostgresAlterTableFactory extends AbstractAlterTableFactory<PostgresSqlBuilder> {
 
+	/**
+	 * Stops at a partition change that no SQL is generated for, such as a changed
+	 * bound, or writes a warning for it; see {@link PostgresPartitionChanges}.
+	 */
+	@Override
+	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
+		final List<SqlOperation> warnings = PostgresPartitionChanges.check(difference,
+				PostgresPartitionChanges.find(difference.getOriginal(Table.class), difference.getTarget(Table.class)));
+		final List<SqlOperation> result = super.createDiffSql(difference);
+		result.addAll(0, warnings);
+		return result;
+	}
+
 	@Override
 	protected void addAddColumn(Table originalTable, Table table, DbObjectDifference diff, List<SqlOperation> result) {
 		Column column = diff.getTarget(Column.class);

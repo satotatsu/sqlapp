@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * OperatorBindingArgument Collection
  * 
  */
-public class OperatorBindingArgumentCollection extends
-		AbstractDbObjectCollection<OperatorBindingArgument> implements UnOrdered,
-		HasParent<OperatorBinding>
-, NewElement<OperatorBindingArgument, OperatorBindingArgumentCollection>{
+public class OperatorBindingArgumentCollection extends AbstractDbObjectCollection<OperatorBindingArgument> implements
+		UnOrdered, HasParent<OperatorBinding>, NewElement<OperatorBindingArgument, OperatorBindingArgumentCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -46,17 +44,16 @@ public class OperatorBindingArgumentCollection extends
 	public OperatorBindingArgumentCollection(OperatorBinding parent) {
 		super(parent);
 	}
-	
+
 	@Override
-	protected Supplier<OperatorBindingArgumentCollection> newInstance(){
-		return ()->new OperatorBindingArgumentCollection();
-	}
-	
-	@Override
-	public OperatorBindingArgumentCollection clone(){
-		return (OperatorBindingArgumentCollection)super.clone();
+	protected Supplier<OperatorBindingArgumentCollection> newInstance() {
+		return () -> new OperatorBindingArgumentCollection();
 	}
 
+	@Override
+	public OperatorBindingArgumentCollection clone() {
+		return (OperatorBindingArgumentCollection) super.clone();
+	}
 
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
@@ -73,7 +70,7 @@ public class OperatorBindingArgumentCollection extends
 	protected String getSimpleName() {
 		return "arguments";
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -81,7 +78,7 @@ public class OperatorBindingArgumentCollection extends
 	 */
 	@Override
 	public OperatorBinding getParent() {
-		return (OperatorBinding)super.getParent();
+		return (OperatorBinding) super.getParent();
 	}
 
 	@Override
@@ -91,7 +88,7 @@ public class OperatorBindingArgumentCollection extends
 
 	@Override
 	protected Supplier<OperatorBindingArgument> getElementSupplier() {
-		return ()->new OperatorBindingArgument();
+		return () -> new OperatorBindingArgument();
 	}
 
 }

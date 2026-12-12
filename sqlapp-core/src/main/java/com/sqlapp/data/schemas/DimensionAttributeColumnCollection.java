@@ -28,10 +28,9 @@ import com.sqlapp.util.SeparatedStringBuilder;
  * DimensionAttributeColumnCollection
  * 
  */
-public class DimensionAttributeColumnCollection extends
-		AbstractSchemaObjectCollection<DimensionAttributeColumn> implements
-		HasParent<DimensionAttribute>
-	, NewElement<DimensionAttributeColumn, DimensionAttributeColumnCollection>{
+public class DimensionAttributeColumnCollection extends AbstractSchemaObjectCollection<DimensionAttributeColumn>
+		implements HasParent<DimensionAttribute>,
+		NewElement<DimensionAttributeColumn, DimensionAttributeColumnCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -44,15 +43,15 @@ public class DimensionAttributeColumnCollection extends
 	}
 
 	@Override
-	protected Supplier<DimensionAttributeColumnCollection> newInstance(){
-		return ()->new DimensionAttributeColumnCollection();
+	protected Supplier<DimensionAttributeColumnCollection> newInstance() {
+		return () -> new DimensionAttributeColumnCollection();
 	}
-	
+
 	@Override
-	public DimensionAttributeColumnCollection clone(){
-		return (DimensionAttributeColumnCollection)super.clone();
+	public DimensionAttributeColumnCollection clone() {
+		return (DimensionAttributeColumnCollection) super.clone();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return SchemaObjectProperties.DIMENSION_ATTRIBUTE_COLUMNS.getLabel();
@@ -78,7 +77,7 @@ public class DimensionAttributeColumnCollection extends
 
 	@Override
 	public DimensionAttribute getParent() {
-		return (DimensionAttribute)super.getParent();
+		return (DimensionAttribute) super.getParent();
 	}
 
 	/**
@@ -119,7 +118,7 @@ public class DimensionAttributeColumnCollection extends
 
 	@Override
 	protected Supplier<DimensionAttributeColumn> getElementSupplier() {
-		return ()->new DimensionAttributeColumn();
+		return () -> new DimensionAttributeColumn();
 	}
 
 }

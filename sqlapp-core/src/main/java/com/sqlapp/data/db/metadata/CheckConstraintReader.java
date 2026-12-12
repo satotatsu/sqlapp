@@ -21,12 +21,14 @@ package com.sqlapp.data.db.metadata;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.CheckConstraint;
+
 /**
  * チェック制約読み込み抽象クラス
+ * 
  * @author satoh
  *
  */
-public abstract class CheckConstraintReader extends ConstraintReader<CheckConstraint>{
+public abstract class CheckConstraintReader extends ConstraintReader<CheckConstraint> {
 
 	protected CheckConstraintReader(Dialect dialect) {
 		super(dialect);

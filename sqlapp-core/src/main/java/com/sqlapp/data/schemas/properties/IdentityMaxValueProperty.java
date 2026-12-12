@@ -23,6 +23,6 @@ public interface IdentityMaxValueProperty<T> {
 	Long getIdentityMaxValue();
 
 	T setIdentityMaxValue(long value);
-	
+
 	T setIdentityMaxValue(Number value);
 }

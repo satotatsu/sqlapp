@@ -454,7 +454,8 @@ public enum DataFormat {
 	}
 
 	public Iterable<Map<String, Object>> createMapIterable(InputStream inputStream) {
-		if (isParquet()) throw new IllegalArgumentException("Parquet requires a seekable File or Path and a row iterator.");
+		if (isParquet())
+			throw new IllegalArgumentException("Parquet requires a seekable File or Path and a row iterator.");
 		if (isJson()) {
 			return new JsonMapIterable(inputStream);
 		}
@@ -472,7 +473,8 @@ public enum DataFormat {
 	}
 
 	public Iterable<Map<String, Object>> createMapIterable(Reader reader) {
-		if (isParquet()) throw new IllegalArgumentException("Parquet is binary; use a File or Path row iterator.");
+		if (isParquet())
+			throw new IllegalArgumentException("Parquet is binary; use a File or Path row iterator.");
 		if (isJson()) {
 			return new JsonMapIterable(reader);
 		}
@@ -565,16 +567,16 @@ public enum DataFormat {
 	 * Creates a configured row iterator handler for this format.
 	 */
 	public RowIteratorHandler createRowIteratorHandler(final File file, final String csvEncoding,
-			final int csvSkipHeaderRowsSize, final int excelSkipHeaderRowsSize,
-			final JsonConverter jsonConverter, final YamlConverter yamlConverter,
-			final TomlConverter tomlConverter, final RowValueConverter valueConverter) {
+			final int csvSkipHeaderRowsSize, final int excelSkipHeaderRowsSize, final JsonConverter jsonConverter,
+			final YamlConverter yamlConverter, final TomlConverter tomlConverter,
+			final RowValueConverter valueConverter) {
 		Objects.requireNonNull(file, "file");
 		if (isParquet()) {
 			return new ParquetRowIteratorHandler(file, valueConverter);
 		}
 		if (isCsv()) {
-			final CsvRowIteratorHandler handler = new CsvRowIteratorHandler(file, csvEncoding,
-					csvSkipHeaderRowsSize, valueConverter);
+			final CsvRowIteratorHandler handler = new CsvRowIteratorHandler(file, csvEncoding, csvSkipHeaderRowsSize,
+					valueConverter);
 			handler.setPreserveColumnTypes(true);
 			return handler;
 		}

@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ConstraintsProperty<T> extends ConstraintsGetter{
+public interface ConstraintsProperty<T> extends ConstraintsGetter {
 }

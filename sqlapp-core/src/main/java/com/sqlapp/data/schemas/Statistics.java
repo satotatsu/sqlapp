@@ -29,90 +29,89 @@ import com.sqlapp.util.CommonUtils;
 
 public enum Statistics {
 
-	ROWS(){
+	ROWS() {
 	},
-	DATA_LENGTH_MBYTES(){
+	DATA_LENGTH_MBYTES() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj){
-			Long value=DATA_LENGTH.getValue(obj);
-			if (value==null) {
+		public <T> T getValue(StatisticsProperty<?> obj) {
+			Long value = DATA_LENGTH.getValue(obj);
+			if (value == null) {
 				return null;
 			}
-			Long ret= value.longValue()/CommonUtils.LEN_1MB;
-			return (T)ret;
+			Long ret = value.longValue() / CommonUtils.LEN_1MB;
+			return (T) ret;
 		}
 	},
-	DATA_LENGTH_GBYTES(){
+	DATA_LENGTH_GBYTES() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj){
-			Long value=DATA_LENGTH.getValue(obj);
-			if (value==null) {
+		public <T> T getValue(StatisticsProperty<?> obj) {
+			Long value = DATA_LENGTH.getValue(obj);
+			if (value == null) {
 				return null;
 			}
-			Long ret= value.longValue()/CommonUtils.LEN_1GB;
-			return (T)ret;
+			Long ret = value.longValue() / CommonUtils.LEN_1GB;
+			return (T) ret;
 		}
-	}
-	,AVG_ROW_LENGTH(){
-	}
-	,AVG_COMPRESSED_ROW_LENGTH(){
-	}
-	,AVG_ROW_COMPRESSION_RAITO(){
+	},
+	AVG_ROW_LENGTH() {
+	},
+	AVG_COMPRESSED_ROW_LENGTH() {
+	},
+	AVG_ROW_COMPRESSION_RAITO() {
 		@Override
 		protected Class<?> getType() {
 			return Float.class;
 		}
-	}
-	,ROW_COMPRESSED(){
+	},
+	ROW_COMPRESSED() {
 		@Override
 		protected Class<?> getType() {
 			return Float.class;
 		}
-	}
-	,DATA_LENGTH(){
+	},
+	DATA_LENGTH() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj){
-			Long ret=getValueInternal(obj);
-			if (ret!=null) {
-				return (T)ret;
+		public <T> T getValue(StatisticsProperty<?> obj) {
+			Long ret = getValueInternal(obj);
+			if (ret != null) {
+				return (T) ret;
 			}
-			Long value1=ROWS.getValue(obj);
-			Long value2=AVG_ROW_LENGTH.getValue(obj);
-			if (value1!=null&&value2!=null) {
-				ret=value1.longValue()*value2.longValue();
-				return (T)ret;
+			Long value1 = ROWS.getValue(obj);
+			Long value2 = AVG_ROW_LENGTH.getValue(obj);
+			if (value1 != null && value2 != null) {
+				ret = value1.longValue() * value2.longValue();
+				return (T) ret;
 			}
 			return null;
 		}
-	}
-	,MAX_DATA_LENGTH(){
-	}
-	,INDEX_LENGTH(){
-	}
-	,LOB_LENGTH(){
-	}
-	;
+	},
+	MAX_DATA_LENGTH() {
+	},
+	INDEX_LENGTH() {
+	},
+	LOB_LENGTH() {
+	};
 
-	public <T> T getValue(final StatisticsProperty<?> obj){
+	public <T> T getValue(final StatisticsProperty<?> obj) {
 		return getValueInternal(obj);
 	}
 
-	public String getFormatedValue(final StatisticsProperty<?> obj, final Locale locale){
-		final Object value= getValueInternal(obj);
-		if (value==null) {
+	public String getFormatedValue(final StatisticsProperty<?> obj, final Locale locale) {
+		final Object value = getValueInternal(obj);
+		if (value == null) {
 			return "";
 		}
-		if (value instanceof Integer||value instanceof Long) {
+		if (value instanceof Integer || value instanceof Long) {
 			final NumberFormat format;
-			if (locale==null) {
-				format=NumberFormat.getInstance();
+			if (locale == null) {
+				format = NumberFormat.getInstance();
 			} else {
-				format=NumberFormat.getNumberInstance(locale);
+				format = NumberFormat.getNumberInstance(locale);
 			}
-			synchronized(format){
+			synchronized (format) {
 				return format.format(value);
 			}
 		}
@@ -120,39 +119,41 @@ public enum Statistics {
 	}
 
 	@SuppressWarnings("unchecked")
-	protected <T> T getValueInternal(final StatisticsProperty<?> obj){
-		return obj.getStatistics().get(this.toString(), (Class<T>)getType());
+	protected <T> T getValueInternal(final StatisticsProperty<?> obj) {
+		return obj.getStatistics().get(this.toString(), (Class<T>) getType());
 	}
-	
+
 	protected Class<?> getType() {
 		return Long.class;
 	}
-	
+
 	public void setValue(ExResultSet rs, String columnKey, StatisticsProperty<?> obj) throws SQLException {
 		setValue(rs, columnKey, this.toString(), obj);
 	}
 
 	public void setValue(StatisticsProperty<?> obj, Object value) {
-		String statisticsKey=this.toString();
+		String statisticsKey = this.toString();
 		obj.getStatistics().remove(statisticsKey);
 		obj.getStatistics().put(statisticsKey, value);
 	}
-	
-	protected void setValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj) throws SQLException {
-		Class<?> clazz=getType();
-		if (clazz==Long.class) {
+
+	protected void setValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj)
+			throws SQLException {
+		Class<?> clazz = getType();
+		if (clazz == Long.class) {
 			setLongValue(rs, columnKey, statisticsKey, obj);
-		}else if (clazz==Float.class) {
+		} else if (clazz == Float.class) {
 			setFloatValue(rs, columnKey, statisticsKey, obj);
 		}
 	}
 
-	protected void setLongValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj) throws SQLException {
-		Long value=rs.getLongValue(columnKey);
-		if (value==null) {
+	protected void setLongValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj)
+			throws SQLException {
+		Long value = rs.getLongValue(columnKey);
+		if (value == null) {
 			obj.getStatistics().remove(statisticsKey);
-		}else {
-			if (value.compareTo(0L)<0) {
+		} else {
+			if (value.compareTo(0L) < 0) {
 				obj.getStatistics().remove(statisticsKey);
 			} else {
 				obj.getStatistics().put(statisticsKey, value);
@@ -160,12 +161,13 @@ public enum Statistics {
 		}
 	}
 
-	protected void setFloatValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj) throws SQLException {
-		Float value=rs.getFloatValue(columnKey);
-		if (value==null) {
+	protected void setFloatValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj)
+			throws SQLException {
+		Float value = rs.getFloatValue(columnKey);
+		if (value == null) {
 			obj.getStatistics().remove(statisticsKey);
-		}else {
-			if (value.compareTo(0f)<0) {
+		} else {
+			if (value.compareTo(0f) < 0) {
 				obj.getStatistics().remove(statisticsKey);
 			} else {
 				obj.getStatistics().put(statisticsKey, value);

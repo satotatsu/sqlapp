@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TableLinksProperty<T> extends TableLinksGetter{
+public interface TableLinksProperty<T> extends TableLinksGetter {
 }

@@ -19,8 +19,8 @@ part was the model itself.
 |---|---|---|
 | Execution engine | DuckDB first; the target database later as a second engine | One SQL dialect for model SQL regardless of source and target products; reads CSV/Parquet in place; unit tests and previews need no server |
 | Template language | The existing sqlapp comment-template, not Jinja | Reuses the parser, parameters and conventions users already know; model files stay executable SQL |
-| Dependencies | Only from `/*$ref('name')*/placeholder` | sqlapp has no full SQL parser; explicit references are unambiguous across dialects |
-| Reference resolution | A text pass before the template parser | No change to the shared, compatibility-sensitive template parser |
+| Dependencies | Only from `/*$ref*/placeholder` and `/*$source*/placeholder` (long forms `/*$ref('name')*/placeholder` and `/*$source('name')*/placeholder`) | sqlapp has no full SQL parser; explicit references are unambiguous across dialects. The short form takes the name from the placeholder, so the name is written once and the file runs as written |
+| Reference resolution | A lexical pass before the template parser that skips comments, string literals, quoted identifiers and dollar-quoted strings | No change to the shared, compatibility-sensitive template parser; commented-out references are not dependencies |
 | Dialect SQL | `MigrationModelExecutor` SPI in `sqlapp-core`, implemented per dialect | CREATE/REPLACE semantics and file readers differ by product and belong to the dialect module |
 | State selection | Reuses `MigrationNodeManifest` and `MigrationNodeStateSelector` | Same artifact and semantics as bulk migration tasks |
 | Unit tests | Resolved to `MigrationTransformationTest` and run by the existing runner | One comparison rule for all transformation tests |
@@ -94,9 +94,9 @@ file in `sqlapp-command`. No external database is involved.
      of the successful model run are written into the run directory as the
      contract mapping, and a derived publish job points at it, so a previous
      mapping can never be published. Each run has its own directory and a
-     report rewritten after each step. There is no resume: restarting a step
-     would need proof that the engine still holds exactly this run's loaded
-     data and models, which the engine does not record yet.
+     report rewritten after each step. Resuming came later (see Pipeline
+     resume below); it relies on the latest-run and engine-identity rules
+     instead of proof of the engine contents.
    - Data tests (implemented 2026-11-22): `dataTests` on a model, with the
      rules notNull, unique, acceptedValues, relationships, expression,
      rowCount and sql. Each rule is compiled into a failing-rows query and
@@ -108,6 +108,55 @@ file in `sqlapp-command`. No external database is involved.
      category only, since driver messages can quote values. Every test runs
      with `modifiedOnly` too, so a changed test is never skipped. The
      pipeline runs them as the DATA_TESTS step between MODELS and PUBLISH.
+   - Pipeline resume (decided 2026-11-29): `resumeRun` starts a new run that
+     carries over the leading steps of the latest failed run that succeeded
+     with unchanged definitions (LOAD, then MODELS with DATA_TESTS) and runs
+     the rest with the current, approved definitions. Unlike `dbt retry`,
+     which looks only at the previous results, a changed definition is never
+     treated as done. Only the latest run, only a FAILED run, and only on the
+     engine recorded in its report (`engineIdentity`); `fullRefresh` cannot be
+     combined with carried models. PUBLISH always runs.
+   - Reloading the engine (decided 2026-11-29): full reloads use the existing
+     STAGED_REPLACE with a DuckDB provider, not a new snapshot-diff load.
+     Row hashes are computed in Java after reading, so a Teleport-style diff
+     would read and transfer every row anyway and save only engine writes.
+     DuckDB cannot delete a referenced row in the transaction that deleted
+     the referencing rows, so engine tables are created without foreign keys
+     (`createForeignKeys: false`); relationships are checked by data tests.
+   - Incremental loads (decided 2026-11-29): `targetPreparation: INCREMENTAL`
+     with a cursor per table, like a Fivetran or Airbyte cursor sync but with
+     a window: the window of the source (a `rowFilter` on the keyset source)
+     is staged and verified, then one transaction replaces the target rows at
+     or above max(cursor) − lookback, and the rows whose key the stage holds,
+     and verifies the window against the stage. Plain upsert was rejected
+     because a source row deleted inside the window would fail verification
+     on every run. A first version deleted the window and then copied in
+     chunks; a failed copy could lose rows, because the copy runs in key order
+     and an early row with a recent cursor raised the next bound. The staged
+     window keeps the target unchanged on failure, so the bound from the
+     target needs no state file. A table without a cursor has the whole table
+     as window, which is a full staged replacement. Drafts propose cursors from names and types
+     (`TransferIncrementalDefaults`); nothing is inferred at run time.
+   - Several load jobs (decided 2026-11-30): `load` takes a list, so tables
+     can load differently while `targetPreparation` stays per job. A
+     per-table override inside a job was rejected: STAGED_REPLACE and
+     INCREMENTAL would share one job's review, execution and retained
+     stages. Jobs run in order inside LOAD, each reported under `jobs`; a
+     resume carries the leading jobs that succeeded unchanged. A table may
+     be loaded by one job only. One job keeps the earlier report and
+     fingerprint.
+     Jobs read the source in separate snapshots, so related tables belong
+     in one job; the pipeline warns about source foreign keys across jobs.
+     Splitting tables without a cursor into a STAGED_REPLACE job was
+     dropped: an INCREMENTAL job already replaces them whole, in the same
+     snapshot and transaction as the windows.
+   - Failure messages (decided 2026-11-29): a failed model statement follows
+     the same rule as a failed test query. `MigrationModelFailures` reports
+     the error kind, exception type, SQLSTATE and error code; the executor
+     decides through `describeFailure` which messages name only the SQL and
+     can be kept whole (DuckDB: Parser, Syntax, Catalog, Binder, Not
+     implemented, Permission). Data errors such as Conversion or Constraint
+     errors never show the driver message.
    - Commit rule (decided 2026-11-23): a run builds the selected models in
      dependency order and runs every data test on the same connection in the
      same transaction; it commits only when every model was built and no
@@ -165,3 +214,23 @@ file in `sqlapp-command`. No external database is involved.
 - A run report artifact (per-model status, timings, fingerprints) is not written
   yet; results are available from the command object and the task log.
 - Row counts are not collected, to avoid an extra scan per model.
+
+## PostgreSQL implementation status
+
+`PostgresMigrationModelExecutor` and its SPI provider in `sqlapp-core-postgres`
+support PostgreSQL 9.5+. They reuse the shared Runner, model plan, fingerprints,
+unit/data tests and pipeline. Typed DDL uses the shared Schema model and SQL
+factory; staging, catalog preflight, lossless cast checks and UPSERT remain in
+the PostgreSQL module. The Runner owns commits. Savepoint rollback removes
+TEMP on model failure; run-wide rollback also restores output and lineage.
+Selected output metadata (kind, fingerprint, columns, PK and unsafe features)
+is fetched in one catalog query and cached for this executor/run/connection.
+Incremental merge verifies both staged rows and existing target declarations.
+Rebuild uses DROP RESTRICT, not renames. See [PostgreSQL models](../gradle-plugin/migration-models.md#postgresql-models)
+for dependencies, restrictions and opt-in real-engine tests. One run still uses
+one engine; selecting an engine per model is not implemented.
+
+Some older extension items above are historical: YAML data tests, incremental
+UPSERT, pipeline reports and resume are already implemented. Standalone model
+execution exposes command results and state. Compilation or skipped integration
+tests are not evidence of a successful PostgreSQL run.

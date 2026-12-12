@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class SequenceCollection extends
-		AbstractSchemaObjectCollection<Sequence> implements HasParent<Schema>
-, NewElement<Sequence, SequenceCollection>{
+public final class SequenceCollection extends AbstractSchemaObjectCollection<Sequence>
+		implements HasParent<Schema>, NewElement<Sequence, SequenceCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -47,10 +46,10 @@ public final class SequenceCollection extends
 	protected SequenceCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<SequenceCollection> newInstance(){
-		return ()->new SequenceCollection();
+	protected Supplier<SequenceCollection> newInstance() {
+		return () -> new SequenceCollection();
 	}
 
 	/**
@@ -74,7 +73,7 @@ public final class SequenceCollection extends
 	 */
 	@Override
 	public SequenceCollection clone() {
-		return (SequenceCollection)super.clone();
+		return (SequenceCollection) super.clone();
 	}
 
 	/*
@@ -94,6 +93,6 @@ public final class SequenceCollection extends
 
 	@Override
 	protected Supplier<Sequence> getElementSupplier() {
-		return ()->new Sequence();
+		return () -> new Sequence();
 	}
 }

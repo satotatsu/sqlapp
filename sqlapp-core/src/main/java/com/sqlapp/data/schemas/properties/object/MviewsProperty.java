@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface MviewsProperty<T> extends MviewsGetter{
+public interface MviewsProperty<T> extends MviewsGetter {
 }

@@ -62,7 +62,7 @@ public abstract class RoutineArgumentReader<T extends ArgumentRoutine<?>>
 			c.add(val);
 		}
 	}
-	
+
 	@Override
 	public void load(Connection connection, T obj) {
 		List<NamedArgument> list = getAll(connection);
@@ -78,30 +78,33 @@ public abstract class RoutineArgumentReader<T extends ArgumentRoutine<?>>
 		return obj.getArguments();
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractDBMetadataFactory#defaultParametersContext(java.sql.Connection)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.data.db.dialect.metadata.AbstractDBMetadataFactory#
+	 * defaultParametersContext(java.sql.Connection)
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put("schemaName", nativeCaseString(connection,  this.getSchemaName()));
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getObjectName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put("schemaName", nativeCaseString(connection, this.getSchemaName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
-	
+
 	@Override
 	protected String getNameLabel() {
 		return "routineName";
 	}
-	
-	protected NamedArgument createObject(){
-		NamedArgument obj=new NamedArgument();
+
+	protected NamedArgument createObject() {
+		NamedArgument obj = new NamedArgument();
 		obj.setDialect(this.getDialect());
 		return obj;
 	}
 
-	protected NamedArgument createObject(String name){
-		NamedArgument obj=new NamedArgument(name);
+	protected NamedArgument createObject(String name) {
+		NamedArgument obj = new NamedArgument(name);
 		obj.setDialect(this.getDialect());
 		return obj;
 	}

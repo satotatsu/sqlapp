@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface TemporaryTableSpaceProperty<T extends DbCommonObject<?>> extends TemporaryTableSpaceNameProperty<T>{
+public interface TemporaryTableSpaceProperty<T extends DbCommonObject<?>> extends TemporaryTableSpaceNameProperty<T> {
 
-	default TableSpace getTemporaryTableSpace(){
-		TableSpace obj= SimpleBeanUtils.getField(this, SchemaProperties.TEMPORARY_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
+	default TableSpace getTemporaryTableSpace() {
+		TableSpace obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.TEMPORARY_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setTemporaryTableSpace(obj);
 		}
@@ -44,31 +45,32 @@ public interface TemporaryTableSpaceProperty<T extends DbCommonObject<?>> extend
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setTemporaryTableSpace(TableSpace value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>)this);
+	default T setTemporaryTableSpace(TableSpace value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getTableSpaceFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.TEMPORARY_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.TEMPORARY_TABLE_SPACE_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getTemporaryTableSpaceName(){
-		return getTemporaryTableSpace()==null?null:getTemporaryTableSpace().getName();
+	default String getTemporaryTableSpaceName() {
+		return getTemporaryTableSpace() == null ? null : getTemporaryTableSpace().getName();
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setTemporaryTableSpaceName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setTemporaryTableSpace(null);
-		} else{
-			if (this.getTemporaryTableSpace()==null||!CommonUtils.eq(this.getTemporaryTableSpaceName(), name)){
-				TableSpace tableSpace=new TableSpace(name);
+		} else {
+			if (this.getTemporaryTableSpace() == null || !CommonUtils.eq(this.getTemporaryTableSpaceName(), name)) {
+				TableSpace tableSpace = new TableSpace(name);
 				this.setTemporaryTableSpace(tableSpace);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

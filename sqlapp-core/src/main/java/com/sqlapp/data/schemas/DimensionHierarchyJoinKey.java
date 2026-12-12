@@ -38,27 +38,25 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarchyJoinKey>
-		implements HasParent<DimensionHierarchyJoinKeyCollection>
-	, LevelNameProperty<DimensionHierarchyJoinKey>
-	, DimensionHierarchyJoinKeyColumnsProperty<DimensionLevel>
-	{
+		implements HasParent<DimensionHierarchyJoinKeyCollection>, LevelNameProperty<DimensionHierarchyJoinKey>,
+		DimensionHierarchyJoinKeyColumnsProperty<DimensionLevel> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
-	
+
 	private DimensionLevel level;
 
-	private DimensionHierarchyJoinKeyColumnCollection columns=new DimensionHierarchyJoinKeyColumnCollection(this);
-	
+	private DimensionHierarchyJoinKeyColumnCollection columns = new DimensionHierarchyJoinKeyColumnCollection(this);
+
 	public DimensionHierarchyJoinKey() {
 
 	}
-	
+
 	@Override
-	protected Supplier<DimensionHierarchyJoinKey> newInstance(){
-		return ()->new DimensionHierarchyJoinKey();
+	protected Supplier<DimensionHierarchyJoinKey> newInstance() {
+		return () -> new DimensionHierarchyJoinKey();
 	}
 
 	/**
@@ -66,7 +64,7 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	 */
 	protected DimensionHierarchyJoinKey setColumns(DimensionHierarchyJoinKeyColumnCollection columns) {
 		this.columns = columns;
-		if (columns!=null){
+		if (columns != null) {
 			columns.setParent(this);
 		}
 		return instance();
@@ -85,14 +83,13 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(this.getColumns())) {
 			getColumns().writeXml(stax);
 		}
 		super.writeXmlOptionalValues(stax);
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return "joinKey";
@@ -115,8 +112,7 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 		if (!equals(SchemaProperties.LEVEL_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.DIMENSION_HIERARCHY_JOIN_KEY_COLUMNS, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.DIMENSION_HIERARCHY_JOIN_KEY_COLUMNS, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -133,13 +129,13 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	public DimensionLevel getLevel() {
 		return level;
 	}
-	
+
 	/**
 	 * @return the level
 	 */
 	@Override
 	public String getLevelName() {
-		if (this.level==null){
+		if (this.level == null) {
 			return null;
 		}
 		return level.getName();
@@ -158,17 +154,17 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	 */
 	@Override
 	public DimensionHierarchyJoinKey setLevelName(String levelName) {
-		if (levelName==null){
-			this.level=null;
+		if (levelName == null) {
+			this.level = null;
 			return this.instance();
 		}
-		if (this.level==null){
-			DimensionLevel level=new DimensionLevel(levelName);
-			this.level=level;
-		} else{
-			if (!CommonUtils.eq(this.level.getName(), levelName)){
-				DimensionLevel level=new DimensionLevel(levelName);
-				this.level=level;
+		if (this.level == null) {
+			DimensionLevel level = new DimensionLevel(levelName);
+			this.level = level;
+		} else {
+			if (!CommonUtils.eq(this.level.getName(), levelName)) {
+				DimensionLevel level = new DimensionLevel(levelName);
+				this.level = level;
 			}
 		}
 		return this.instance();
@@ -183,8 +179,7 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.LEVEL_NAME.getLabel(), this.getLevelName());
 	}
@@ -197,16 +192,16 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	@Override
 	protected void validate() {
 		super.validate();
-		Dimension dimension=this.getAncestor(Dimension.class);
-		if (dimension==null){
+		Dimension dimension = this.getAncestor(Dimension.class);
+		if (dimension == null) {
 			return;
 		}
-		if (this.getLevel()==null){
+		if (this.getLevel() == null) {
 			return;
 		}
-		DimensionLevel level=dimension.getLevels().get(this.getLevel().getName());
-		if (level!=null){
-			this.level=level;
+		DimensionLevel level = dimension.getLevels().get(this.getLevel().getName());
+		if (level != null) {
+			this.level = level;
 		}
 	}
 
@@ -214,6 +209,5 @@ public class DimensionHierarchyJoinKey extends AbstractDbObject<DimensionHierarc
 	public int compareTo(DimensionHierarchyJoinKey o) {
 		return 0;
 	}
-
 
 }

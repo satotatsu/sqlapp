@@ -102,8 +102,8 @@ class NodeRegressionTest {
 		SqlParameterCollection parameters = node.eval(context);
 		assertEquals("x = ? x = ? x = ?", parameters.getSql().trim().replaceAll("\\s+", " "));
 		assertEquals(3, parameters.getParameterSize());
-		assertEquals(List.of(1, 2, 3), parameters.getBindParameters().stream()
-				.map(holder -> holder.getBindParameter().getValue()).toList());
+		assertEquals(List.of(1, 2, 3),
+				parameters.getBindParameters().stream().map(holder -> holder.getBindParameter().getValue()).toList());
 		assertNotSame(parameters.getBindParameters().get(0).getBindParameter(),
 				parameters.getBindParameters().get(1).getBindParameter());
 	}
@@ -124,7 +124,8 @@ class NodeRegressionTest {
 			List<Integer> values = IntStream.rangeClosed(1, size).boxed().toList();
 			ParametersContext context = new ParametersContext();
 			context.put("ids", values);
-			context.putOperator("ids", "NOT IN".equals(operator) ? SqlComparisonOperator.NOT_IN : SqlComparisonOperator.IN);
+			context.putOperator("ids",
+					"NOT IN".equals(operator) ? SqlComparisonOperator.NOT_IN : SqlComparisonOperator.IN);
 			SqlParameterCollection parameters = node.eval(context);
 			String expected = IntStream.range(0, (size + 999) / 1000).mapToObj(group -> {
 				int count = Math.min(1000, size - group * 1000);

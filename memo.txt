@@ -19,3 +19,212 @@ gradlew :sqlapp-core-sqlserver:publish -x test
 gradlew :sqlapp-core-sybase:publish -x test
 gradlew :sqlapp-core-virtica:publish -x test
 gradlew :sqlapp-core-phoenix:publish -x test
+
+2026-12-04: EXPLAIN API follow-up
+- Keep EXPLAIN out of SqlType for now. It wraps arbitrary SQL rather than a Schema operation.
+- Continue using dialect builders (e.g. PostgresExplainBuilder); keep ANALYZE opt-in.
+- Revisit a shared API only when several dialects need common plan retrieval and result handling.
+- Preserve bind parameters and separate result-set production from read-only/side-effect semantics.
+- Do not introduce ExplainRequest or change isSelect() merely for this feature.
+
+2026-12-07: Partition maintenance status and open items
+- Done for PostgreSQL 10 and later (listed dialects only): plan (core, command,
+  Gradle planPartitionMaintenance) and apply of missing current/future partitions
+  (PartitionApplier, PostgresPartitionApplySupport, applyPartitionMaintenance).
+  Real-engine results are in the verification notes below. Expired partitions
+  are only reported.
+- Child partitions written as PARTITION OF and the error on changed partition
+  bounds in schema diffs were fixed in a separate task.
+- Not verified:
+  - TCP failure and failover during apply; only JDBC-boundary fault injection.
+  - Detailed apply cases ran on PostgreSQL 18.4; 10.23 and 11.22 covered
+    ordinary create and re-apply only.
+  - applyPartitionMaintenance from Gradle on a real engine (the command was).
+- Physical copies of a cluster keep the same system_identifier; do not use
+  them side by side as apply targets (DatabaseIdentity cannot tell them apart).
+- Products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) stay disabled
+  until checked; add each to Postgres100#PARTITION_MAINTENANCE_DIALECTS.
+  CockroachDB has no PARTITION OF and is not supported.
+- Approved plans need pg_control_system(). Without EXECUTE the identity is
+  incomplete and apply from a saved plan is refused. A database minor version
+  change also makes a saved plan fail the check (stateFingerprint). Document both.
+- Timeouts: 1 ms to 1 day. The 1-day upper bound is a limit of this version,
+  separate from the finiteness check. lock_timeout and statement_timeout are per
+  lock and per statement, not per table.
+- DEFERRED_CONCURRENT fails the run by default;
+  PartitionApplyResult#isSuccessful(Set) allows changing only the exit decision.
+- PostgresMetadataSession fixes DateStyle/TimeZone only around the table query
+  (partition bounds). Column defaults and other pg_get_expr text read later
+  still use the connection settings.
+- Expiry stage 1 (NORMAL DETACH) is implemented and verified on PG 10/11/18
+  (26 acceptance cases, including foreign-table children with file_fdw after
+  the reader fix; TCP failure and OS clock skew were not tested):
+  - policy `expiry: {action: DETACH, mode: NORMAL, maxPerRun}` (needs retention;
+    maxPerRun 1 by default, per table); executor allowedExpiryOperations (none
+    by default) and maxClockSkew (PT5M by default, cannot be turned off).
+  - Runs after a successful create, in its own transaction, under the same run
+    lock; replans, checks the approved plan (detach operations), schema USAGE
+    plus owner privileges, the child state by OID (ATTACHED, relkind r), records
+    the targets before the DDL, then commits. Unknown commit: verified by OID
+    through a new connection (VERIFIED_APPLIED / VERIFIED_NOT_APPLIED /
+    NEEDS_REVIEW).
+  - NOT_ALLOWED and every other non-success fail the run; deferredByLimit
+    does not fail it and is always shown.
+  - A fixed baseTime never runs expiry. Clock: clock_timestamp() against the
+    apply clock, round trip bounded by maxClockSkew, checked once a run.
+  - Partitions from MINVALUE are only reported (EXPIRED_NOT_AUTOMATIC).
+    Foreign and partitioned children are only reported at plan time
+    (EXPIRED_NOT_AUTOMATIC) and refused again at apply (NOT_ORDINARY).
+    Partition maintenance reads foreign tables too (TableReader#setReadForeignTables,
+    PostgreSQL relkind f), so a foreign partition is no longer planned again
+    (the 42P17 duplicate CREATE). Other readers are unchanged (off by default).
+- Expiry stage 2 (DETACH CONCURRENTLY, pending detection) is implemented and
+  verified on PG 18.4 / 14.x / 11.22 (21 real-engine cases and Gradle; settings
+  and advisory locks checked on the pooled connection after return):
+  - mode CONCURRENTLY needs DETACH_CONCURRENTLY (PG14+, else UNSUPPORTED_OPERATION)
+    and no default partition (CONCURRENT_DETACH_WITH_DEFAULT, an ERROR that stops
+    the table, as other unsupported cases do); never falls back to NORMAL.
+  - Checks run in a transaction under a session advisory lock (same key as the
+    xact lock); the DDL runs with auto commit and session timeouts; afterwards
+    unlock, put the settings back and read them again, or discard the connection.
+  - Any pending detach of the table (both modes) gives PENDING_DETACH and starts
+    nothing. A failed concurrent detach is read back: DETACH_PENDING gives
+    PENDING_DETACH, ATTACHED stays FAILED; a lost connection is verified through
+    a new connection with the lock wait.
+- Expiry stage 3 (record-based FINALIZE) is implemented and verified on PG 18.4
+  and 14.22 with HikariCP pool 1/2 (23 cases and Gradle; failure cases on 18.4):
+  - policy `expiry.finalizePending: true` plus executor allowedExpiryOperations
+    FINALIZE; the plan reads inhdetachpending (TableReader#setReadDetachPending)
+    and lists FINALIZE_PARTITION first; it counts toward maxPerRun. Without
+    finalizePending a pending detach is a DETACH_PENDING warning and blocks new
+    detaches.
+  - Order: recovery (session lock, replan, strict approved-plan check, pending list,
+    state by OID, schema USAGE, records) -> replan -> create -> new detaches.
+  - Records: every run directory under the same runs directory, any outcome;
+    match by DB identity, parent OID, child OID, name, typed bounds and mode
+    CONCURRENTLY. Missing, unreadable or different records: no finish, the
+    reason and the manual FINALIZE are in the recovery result.
+  - A refused recovery (NOT_ALLOWED, NOT_APPLIED) lets the creation run and
+    fails the run; a recovery that ran its DDL and did not succeed stops every
+    other operation of the table.
+  - Approved plan after a finish: creation compared without the state
+    fingerprint (the finish changed it) and with nothing left to finish; detaches
+    compared after cutting them to maxPerRun minus the finishes, which is what
+    the plan made before the finish listed.
+  - Records in another runs directory are not seen: such a detach is finished
+    by hand.
+- DROP and archive later.
+- User documentation (docs/gradle-plugin/partition-maintenance.md and the ja
+  translation) covers plan, apply, expiry (NORMAL, CONCURRENTLY) and FINALIZE.
+  The ja task-reference keeps its older manifest hash because of earlier drift.
+- Pending decisions:
+  - Partition keys that mix columns and expressions: expression elements are kept
+    as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
+  - Date converters still drop unread trailing text in the lenient prefix
+    fallback of AbstractJava8DateConverter#parseDate. Partition bounds no longer
+    use the converters (StrictPartitionValueParser), but other uses still do.
+    Decide whether to fail there (conflicts with "convert as much as possible").
+  - SQL Server RANGE LEFT/RIGHT does not match the PartitionBound RANGE rule
+    (lower inclusive, upper exclusive). Handle when SQL Server is supported.
+
+Partition maintenance verification (2026-12-05 / 2026-12-06, Asia/Tokyo)
+- Disposable PostgreSQL 10.23, 11.22 and 18.4: command YAML/JSON, four monthly creates,
+  generated DDL/routing, zero creates on replan, normal DETACH, ISO DateStyle/UTC
+  metadata normalization and settings restoration (success/injected exception),
+  product/version and 63-byte UTF-8 identifier limit: passed (3 parameterized cases).
+- Existing command/Gradle property tests: 9 passed on 2026-12-05.
+- Cross-schema reproducer initially failed (42P17); after readCatalog fix, the
+  unchanged PostgreSQL 18.4 test passed on 2026-12-06 (NO_CHANGE, zero creates).
+- Independent sample build.gradle using current plugin classes and repository
+  Gradle Wrapper, PostgreSQL 18.4: planPartitionMaintenance wrote JSON, recognized
+  children.december, planned January-March and reported children.old as expired.
+  Repeat execution was not UP-TO-DATE. Missing target wrote VALIDATION_FAILED JSON
+  and failed Gradle with exit 1. Fixture partition count stayed at two.
+- Temporary harness setup initially needed an init-script guard for build-logic;
+  PowerShell -P arguments needed quoting. Neither was a product failure.
+- JDBC rejects non-ISO DateStyle; restoration was tested with ISO, DMY.
+- No external/production database used; disposable containers removed.
+- Temporary .tmp-partition-verification directory removed after review; no credentials
+  or personal classpaths retained. No implementation changes for verification.
+- Still unverified: DETACH CONCURRENTLY and the future apply executor, archive,
+  concurrency/fault recovery. Gradle real-engine check covered PostgreSQL 18.4 only.
+Partition apply real-engine review (2026-12-06, Asia/Tokyo)
+- 26 cases: 18 passed, 8 failed (seven defects). Detailed cases: PostgreSQL 18.4;
+  ordinary create/reapply also passed on PostgreSQL 10.23 and 11.22.
+- Blockers: uncertain-commit cleanup can implicitly commit pending DDL;
+  initial metadata read has no configured timeout; existing caller transaction is
+  rolled back; sub-millisecond timeout becomes unlimited (0ms).
+- Additional defects: timestamptz verification compares offsets as strings;
+  NO_CHANGE approval skips parent OID; failed verification lock leaves timeout changed.
+- Passed: ordinary/core/command/file recording, concurrent defer, DDL-time 55P03/57014,
+  DEFAULT conflict 23514 with full rollback, three permission-denial cases,
+  approval/policy/state rejection, record failure before DDL, date commit reconciliation.
+- PostgreSQL 18.4 general role could read pg_control_system by default. Revoking
+  PUBLIC EXECUTE made identity incomplete without aborting the transaction; grant restored it.
+- Commit-failure tests used live DB with JDBC boundary injection, not TCP/failover.
+- Initial pre-timeout lock wait required canceling the owned test backend; subsequent
+  cases had a test-only database 3s guard. Implementation sources were not modified.
+- Reproducer, Gradle init script, XML results and evidence retained outside the repo:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-apply-20261206-8c2ebbcf/
+- Workspace .tmp-partition-apply-verification removed; owned containers stopped.
+- Full older-version safety matrix and real Gradle apply task execution remain unverified.
+Partition apply fix recheck (2026-12-06, Asia/Tokyo)
+- Focused PostgreSQL 18.4 tests, Java 25 / repository Gradle Wrapper; no implementation edits.
+- Fixed: abort before reconciliation ends the server backend and prevents implicit commit;
+  caller transaction preserved by rejection; sub-ms timeout rejected/rounded safely;
+  timestamptz bound verification, NO_CHANGE parent OID check, lock timeout restoration.
+- Old pending-commit test now returns VERIFIED_NOT_APPLIED instead of COMMIT_UNCERTAIN;
+  this is expected after successful abort and is not a defect.
+- Remaining #2: initial read timeout fires and returns FAILED, but wrapped SQLExceptions
+  are classified OTHER with null SQLSTATE (expected 55P03/LOCK_TIMEOUT or 57014/STATEMENT_TIMEOUT).
+- HikariCP 7.0.2 command: inner-driver 08006 injection passed pending/after-commit
+  cases with pool size 1; old backend ended before reconnect and was not reused.
+- Conditional pool issues, when failure is raised outside Hikari's own commit handler:
+  abort ends physical backend but pool slot remains borrowed until command cleanup;
+  size 1 cannot reconnect (active=1, acquisition timeout), leaving COMMIT_UNCERTAIN.
+  Cleanup close throws 08003 and masks the main outcome. Size 2 can reconcile and
+  replacement connections are usable, active=0 after cleanup, but still throws.
+- Live JDBC-boundary injections only, no TCP/failover tests. Containers stopped.
+- Reproducers / XML / evidence outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-recheck-20261206-8b3e8144/
+- Workspace .tmp-partition-apply-recheck removed after verification.
+Partition apply final recheck (2026-12-06, Asia/Tokyo)
+- PostgreSQL 18.4 / HikariCP 7.0.2 / Java 25 / repository Gradle Wrapper:
+  9 focused real-engine cases passed, zero failures.
+- Initial and post-advisory-lock metadata reads preserve LOCK_TIMEOUT/55P03 and
+  STATEMENT_TIMEOUT/57014 through RuntimeException wrapping.
+- Hikari outer-wrapper commit faults, maximum pool sizes 1 and 2: abort/close
+  releases borrowed slot before reconnect (active=0); old backend gone;
+  replacement connection usable; no active connection leak.
+- Committed case: VERIFIED_APPLIED and command success. Pending case:
+  VERIFIED_NOT_APPLIED and expected CommandException. Cleanup does not mask result.
+- Raw abort test verifies backend gone before reconnect and no autoCommit restore.
+- Physical close can emit Hikari 08003 warnings, but command outcome remains correct.
+- JDBC boundary fault injection, not TCP/failover. No implementation changes.
+- Reproducer/XML/commands outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-partition-final-20261206-2413e701/
+- Workspace temporary directory removed; owned containers stopped.
+NORMAL DETACH real-engine verification (2026-12-07, Asia/Tokyo)
+- Main acceptance run: 26 cases, 24 passed, 2 failed (known foreign-partition visibility).
+- PostgreSQL 10.23 / 11.22 / 18.4 x HikariCP 7.0.2 pool 1/2 basic matrix passed:
+  oldest of three expired children detached per run, rows retained, deferred 2 then 1.
+- PostgreSQL 18.4 detailed checks passed: runtime permission gate, creation retained
+  after expiry failure, detach-only with/without approval, approval drift rejection,
+  parent-owner/child-owner distinction, missing child-schema USAGE, parent FK rejection
+  (23503) and rollback, child lock timeout, pending concurrent detach rejection,
+  partitioned child NOT_ORDINARY, MINVALUE report-only, start/final record contents.
+- Additional 4-case expiry commit fault matrix passed (pools 1/2, before/after commit).
+  JDBC boundary injection, not TCP/failover. Two cases repeat main-run coverage.
+- Clock skew test used a temporary server-side pg_catalog.clock_timestamp() replacement
+  (+1 hour), restored afterwards. This was not OS/libfaketime manipulation.
+- Independent Gradle applyPartitionMaintenance sample with allowedExpiryOperations
+  DETACH passed on real PostgreSQL 18.4: exit 0, expiry APPLIED, deferred=2, row retained.
+- Remaining known gap: relkind f excluded by Postgres100TableReader#setRelkind(r,p).
+  Expired foreign child absent from plan; current foreign child triggers duplicate
+  CREATE rejected with 42P17. Two reproducer failures retained. Reader completeness
+  remains unresolved; foreign auto-DETACH was not implemented by this verification.
+- Direct FK to detached child stays valid; it differs from a parent FK that would
+  lose its referenced row after detach.
+- Implementation unchanged, no commit. Owned containers stopped, workspace temporary
+  directory removed. Evidence/reproducer/XML/sample stored outside repository:
+  C:/Users/satot/AppData/Local/Temp/sqlapp-normal-detach-20261207-3bab66e4/

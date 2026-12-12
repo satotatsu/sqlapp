@@ -32,7 +32,10 @@ public abstract class AbstractCachedEvaluator implements CachedEvaluator {
 
 	protected abstract String getCacheKey(String expression, Map<?, ?> context);
 
-	/** Returns the current cache generation; callers must not retain it across invalidation. */
+	/**
+	 * Returns the current cache generation; callers must not retain it across
+	 * invalidation.
+	 */
 	protected Map<String, Evaluator> getEvaluatorMap() {
 		return evaluatorMap;
 	}
@@ -47,6 +50,16 @@ public abstract class AbstractCachedEvaluator implements CachedEvaluator {
 	}
 
 	protected abstract Evaluator createEvalExecutor(String expression);
+
+	/**
+	 * Compiles the expression without evaluating it, so that syntax errors are
+	 * reported before any data is processed.
+	 *
+	 * @param expression expression
+	 */
+	public void compile(String expression) {
+		createEvalExecutor(expression);
+	}
 
 	@Override
 	public <T> T eval(String expression, ParametersContext context) {

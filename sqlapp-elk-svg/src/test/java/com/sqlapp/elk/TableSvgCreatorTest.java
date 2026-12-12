@@ -187,7 +187,7 @@ class TableSvgCreatorTest {
 		assertEquals("svg", factory.newDocumentBuilder().parse(new InputSource(new StringReader(svg)))
 				.getDocumentElement().getLocalName());
 		assertTrue(svg.contains("class='relation inherits'"));
-		assertTrue(svg.contains("marker-end='url(#inherits)'"));
+		assertTrue(svg.contains("marker-end='url(#sqlapp-elk-inherits)'"));
 		assertTrue(svg.contains("refX='12' refY='6' orient='auto'"));
 		assertTrue(svg.contains("d='M0,0 L12,6 L0,12 Z'"));
 		assertFalse(svg.contains("NaN"));
@@ -262,14 +262,14 @@ class TableSvgCreatorTest {
 				.getDocumentElement().getLocalName());
 		assertTrue(svg.contains("FK_RECEIPT_ALLOCATIONS_RECEIPT"));
 		assertTrue(svg.contains(
-				"<marker id=\"many\" markerWidth=\"14\" markerHeight=\"14\" refX=\"2\" refY=\"7\" orient=\"0\">"));
+				"<marker id=\"sqlapp-elk-many\" markerWidth=\"14\" markerHeight=\"14\" refX=\"2\" refY=\"7\" orient=\"0\">"));
 		assertTrue(svg.contains("M13,2  L2,7"));
 		assertFalse(svg.contains("NaN"));
 		assertFalse(svg.contains("Infinity"));
 		double receiptsY = tableY(svg, "RECEIPTS");
 		double allocationsY = tableY(svg, "RECEIPT_ALLOCATIONS");
-		Matcher relationPath = Pattern
-				.compile("<path d='M[^,]+,([0-9.]+).*marker-start='url\\(#one\\)' marker-end='url\\(#many\\)'")
+		Matcher relationPath = Pattern.compile(
+				"<path d='M[^,]+,([0-9.]+).*marker-start='url\\(#sqlapp-elk-one\\)' marker-end='url\\(#sqlapp-elk-many\\)'")
 				.matcher(svg);
 		assertTrue(relationPath.find());
 		double relationY = Double.parseDouble(relationPath.group(1));
@@ -303,7 +303,8 @@ class TableSvgCreatorTest {
 		String svg = new TableSvgCreator(SVGDrawMode.NORMAL).generateSvg(schema.getTables()).getImage();
 
 		Map<Double, Set<Double>> sourcePorts = new HashMap<>();
-		Matcher paths = Pattern.compile("<path d='M([0-9.]+),([0-9.]+).*?stroke='#333'").matcher(svg);
+		Matcher paths = Pattern.compile("<path d='M([0-9.]+),([0-9.]+)[^>]*?marker-start='url\\(#sqlapp-elk-one")
+				.matcher(svg);
 		while (paths.find()) {
 			sourcePorts.computeIfAbsent(Double.parseDouble(paths.group(1)), k -> new HashSet<>())
 					.add(Double.parseDouble(paths.group(2)));
@@ -313,8 +314,8 @@ class TableSvgCreatorTest {
 		Files.createDirectories(output.getParent());
 		Files.writeString(output, svg, StandardCharsets.UTF_8);
 		assertEquals(6, sourcePorts.values().stream().mapToLong(Set::size).sum());
-		assertEquals(6, count(svg, "marker-start='url(#oneCompact)'"));
-		assertEquals(6, count(svg, "marker-end='url(#many)'"));
+		assertEquals(6, count(svg, "marker-start='url(#sqlapp-elk-oneCompact)'"));
+		assertEquals(6, count(svg, "marker-end='url(#sqlapp-elk-many)'"));
 	}
 
 	@Test
@@ -325,7 +326,7 @@ class TableSvgCreatorTest {
 
 		assertFalse(svg.contains("NaN"));
 		assertFalse(svg.contains("Infinity"));
-		assertTrue(svg.contains("marker-start='url(#oneCompact)'"));
+		assertTrue(svg.contains("marker-start='url(#sqlapp-elk-oneCompact)'"));
 
 		Path output = Path.of("./build/test-results/catalog-relation-ports.svg");
 		Files.createDirectories(output.getParent());

@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.NullsOrder;
 
 public interface NullsOrderProperty<T> {
-	
+
 	NullsOrder getNullsOrder();
 
 	T setNullsOrder(NullsOrder nullsOrder);
 
-	default T setNullsOrder(String nullsOrder){
+	default T setNullsOrder(String nullsOrder) {
 		return this.setNullsOrder(NullsOrder.parse(nullsOrder));
 	}
 }

@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class ProcedureCollection extends
-		AbstractSchemaObjectCollection<Procedure> implements HasParent<Schema>
-, NewElement<Procedure, ProcedureCollection>{
+public final class ProcedureCollection extends AbstractSchemaObjectCollection<Procedure>
+		implements HasParent<Schema>, NewElement<Procedure, ProcedureCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,10 +47,10 @@ public final class ProcedureCollection extends
 	protected ProcedureCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<ProcedureCollection> newInstance(){
-		return ()->new ProcedureCollection();
+	protected Supplier<ProcedureCollection> newInstance() {
+		return () -> new ProcedureCollection();
 	}
 
 	/*
@@ -77,7 +76,7 @@ public final class ProcedureCollection extends
 	 */
 	@Override
 	public ProcedureCollection clone() {
-		return (ProcedureCollection)super.clone();
+		return (ProcedureCollection) super.clone();
 	}
 
 	/*
@@ -97,6 +96,6 @@ public final class ProcedureCollection extends
 
 	@Override
 	protected Supplier<Procedure> getElementSupplier() {
-		return ()->new Procedure();
+		return () -> new Procedure();
 	}
 }

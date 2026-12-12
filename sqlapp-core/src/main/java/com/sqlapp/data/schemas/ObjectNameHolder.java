@@ -63,14 +63,12 @@ public class ObjectNameHolder {
 	}
 
 	/**
-	 * @param objectName
-	 *            the objectName to set
+	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
 		if (objectName != null) {
 			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*",
-						".*"));
+				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
 			} else {
 				objectNamePattern = null;
 			}

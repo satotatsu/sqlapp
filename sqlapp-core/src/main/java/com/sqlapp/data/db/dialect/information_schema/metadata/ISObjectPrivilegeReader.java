@@ -48,8 +48,7 @@ public class ISObjectPrivilegeReader extends ObjectPrivilegeReader {
 	}
 
 	@Override
-	protected List<ObjectPrivilege> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<ObjectPrivilege> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<ObjectPrivilege> result = list();
@@ -76,8 +75,7 @@ public class ISObjectPrivilegeReader extends ObjectPrivilegeReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(ISObjectPrivilegeReader.class).getString(
-				"objectPrivileges.sql");
+		SqlNode node = getSqlNodeCache(ISObjectPrivilegeReader.class).getString("objectPrivileges.sql");
 		return node;
 	}
 }

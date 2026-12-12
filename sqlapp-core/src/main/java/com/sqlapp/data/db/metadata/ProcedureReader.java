@@ -24,26 +24,30 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Procedure;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class ProcedureReader extends RoutineReader<Procedure>{
+public abstract class ProcedureReader extends RoutineReader<Procedure> {
 	/**
 	 * プロシージャ名
 	 */
-	protected static final String PROCEDURE_NAME="procedure_name";
+	protected static final String PROCEDURE_NAME = "procedure_name";
 
 	protected ProcedureReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PROCEDURES;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.PROCEDURE.getCamelCaseNameLabel();
 	}
 }

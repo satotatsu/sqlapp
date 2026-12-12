@@ -17,8 +17,7 @@ import com.sqlapp.util.ToStringBuilder;
 /**
  * Named NOT NULL constraint on one table column.
  */
-public final class NotNullConstraint extends Constraint
-		implements ReferenceColumnsProperty<NotNullConstraint> {
+public final class NotNullConstraint extends Constraint implements ReferenceColumnsProperty<NotNullConstraint> {
 	private static final long serialVersionUID = 1L;
 	private static final String NO_INHERIT = "noInherit";
 	private static final String VALIDATED = "validated";
@@ -64,7 +63,8 @@ public final class NotNullConstraint extends Constraint
 		columns.clear();
 		if (column != null) {
 			columns.add(new ReferenceColumn(column));
-			if (isEnable()) column.setNotNull(true);
+			if (isEnable())
+				column.setNotNull(true);
 		}
 		return this;
 	}
@@ -103,8 +103,7 @@ public final class NotNullConstraint extends Constraint
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		if (noInherit) {
 			stax.writeAttribute(NO_INHERIT, true);
@@ -115,8 +114,7 @@ public final class NotNullConstraint extends Constraint
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		columns.writeXml(stax);
 	}
@@ -130,18 +128,13 @@ public final class NotNullConstraint extends Constraint
 			return false;
 		}
 		NotNullConstraint val = (NotNullConstraint) obj;
-		return noInherit == val.noInherit
-				&& validated == val.validated
-				&& eqColumnName(columns, val.columns)
+		return noInherit == val.noInherit && validated == val.validated && eqColumnName(columns, val.columns)
 				&& equalsHandler.equalsResult(this, obj);
 	}
 
-	private boolean eqColumnName(ReferenceColumnCollection left,
-			ReferenceColumnCollection right) {
+	private boolean eqColumnName(ReferenceColumnCollection left, ReferenceColumnCollection right) {
 		return left.size() == right.size()
-				&& (left.isEmpty()
-						|| java.util.Objects.equals(left.get(0).getName(),
-								right.get(0).getName()));
+				&& (left.isEmpty() || java.util.Objects.equals(left.get(0).getName(), right.get(0).getName()));
 	}
 
 	@Override
@@ -169,37 +162,28 @@ public final class NotNullConstraint extends Constraint
 	}
 
 	@Override
-	protected AbstractNamedObjectXmlReaderHandler<Constraint>
-			getDbObjectXmlReaderHandler() {
-		return new AbstractNamedObjectXmlReaderHandler<Constraint>(
-				NotNullConstraint::new) {
+	protected AbstractNamedObjectXmlReaderHandler<Constraint> getDbObjectXmlReaderHandler() {
+		return new AbstractNamedObjectXmlReaderHandler<Constraint>(NotNullConstraint::new) {
 			@Override
 			protected void initializeSetValue() {
 				super.initializeSetValue();
-				register(NO_INHERIT,
-						new AbstractSetValue<Constraint, Object>() {
-							@Override
-							public void setValue(Constraint target,
-									String name, Object value) {
-								((NotNullConstraint) target).setNoInherit(Boolean.parseBoolean(
-										String.valueOf(value)));
-							}
-						});
-				register(VALIDATED,
-						new AbstractSetValue<Constraint, Object>() {
-							@Override
-							public void setValue(Constraint target,
-									String name, Object value) {
-								((NotNullConstraint) target).setValidated(Boolean.parseBoolean(
-										String.valueOf(value)));
-							}
-						});
+				register(NO_INHERIT, new AbstractSetValue<Constraint, Object>() {
+					@Override
+					public void setValue(Constraint target, String name, Object value) {
+						((NotNullConstraint) target).setNoInherit(Boolean.parseBoolean(String.valueOf(value)));
+					}
+				});
+				register(VALIDATED, new AbstractSetValue<Constraint, Object>() {
+					@Override
+					public void setValue(Constraint target, String name, Object value) {
+						((NotNullConstraint) target).setValidated(Boolean.parseBoolean(String.valueOf(value)));
+					}
+				});
 			}
 
 			@Override
 			protected ConstraintCollection toParent(Object parentObject) {
-				return parentObject instanceof ConstraintCollection
-						? (ConstraintCollection) parentObject : null;
+				return parentObject instanceof ConstraintCollection ? (ConstraintCollection) parentObject : null;
 			}
 		};
 	}

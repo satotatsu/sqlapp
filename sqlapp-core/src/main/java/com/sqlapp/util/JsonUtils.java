@@ -32,8 +32,7 @@ import org.apache.logging.log4j.Logger;
  * 
  */
 public class JsonUtils {
-	protected static final Logger LOGGER = LogManager
-			.getLogger(JsonUtils.class);
+	protected static final Logger LOGGER = LogManager.getLogger(JsonUtils.class);
 
 	/**
 	 * JSON(UTC日付)変換用のインスタンス
@@ -67,8 +66,7 @@ public class JsonUtils {
 	/**
 	 * オブジェクトからJSON文字列に変換します
 	 * 
-	 * @param value
-	 *            変換前のオブジェクト
+	 * @param value 変換前のオブジェクト
 	 * @return 変換後のJSON文字列
 	 */
 	public static String toJsonString(Object value) {
@@ -78,10 +76,8 @@ public class JsonUtils {
 	/**
 	 * JSON文字列からオブジェクトに変換します
 	 * 
-	 * @param value
-	 *            変換前のJSON文字列
-	 * @param clazz
-	 *            変換後のクラス
+	 * @param value 変換前のJSON文字列
+	 * @param clazz 変換後のクラス
 	 * @return 変換後のオブジェクト
 	 */
 	public static <T> T fromJsonString(String value, Class<T> clazz) {
@@ -91,10 +87,8 @@ public class JsonUtils {
 	/**
 	 * InputStreamからオブジェクトに変換します
 	 * 
-	 * @param value
-	 *            変換前のJSON文字列を含むストリーム
-	 * @param clazz
-	 *            変換後のクラス
+	 * @param value 変換前のJSON文字列を含むストリーム
+	 * @param clazz 変換後のクラス
 	 * @return 変換後のオブジェクト
 	 */
 	public static <T> T fromJsonString(InputStream value, Class<T> clazz) {

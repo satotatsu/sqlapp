@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface HierachyProperty<T> {
-	
+
 	boolean isHierachy();
 
 	T setHierachy(boolean value);

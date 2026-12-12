@@ -11,9 +11,11 @@ import com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore;
  * How a {@link JdbcTreeDataSession} continues after periodic commits and after
  * an interrupted execution.
  *
- * <p>Root SELECT statements are free-form SQL, so the session cannot rewrite them
- * to skip processed roots. Instead the SQL cooperates and the session guarantees
- * consistency:</p>
+ * <p>
+ * Root SELECT statements are free-form SQL, so the session cannot rewrite them
+ * to skip processed roots. Instead the SQL cooperates and the session
+ * guarantees consistency:
+ * </p>
  * <ul>
  * <li>{@link #none()} (default): no restart support. Periodic commits require a
  * root cursor that stays open across commits.</li>
@@ -21,9 +23,9 @@ import com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore;
  * already processed (for example with {@code NOT EXISTS}). The session may
  * re-execute it after a commit.</li>
  * <li>{@link #checkpoint(String, List, TransactionalBulkMigrationCheckpointStore)}:
- * the root rows are ordered by declared unique key columns. The last processed key
- * is saved in the same transaction as the business changes and is available to the
- * root SQL as the {@code checkpoint} variable.</li>
+ * the root rows are ordered by declared unique key columns. The last processed
+ * key is saved in the same transaction as the business changes and is available
+ * to the root SQL as the {@code checkpoint} variable.</li>
  * </ul>
  */
 public sealed interface JdbcTreeDataRestart {
@@ -45,10 +47,12 @@ public sealed interface JdbcTreeDataRestart {
 	/**
 	 * Restarts from the last committed root key.
 	 *
-	 * <p>The root SELECT must return the key columns in strictly increasing order
-	 * and must use the {@code checkpoint} variable, which is {@code null} on the
-	 * first run and otherwise a map of the last processed key values by column
-	 * name, for example:</p>
+	 * <p>
+	 * The root SELECT must return the key columns in strictly increasing order and
+	 * must use the {@code checkpoint} variable, which is {@code null} on the first
+	 * run and otherwise a map of the last processed key values by column name, for
+	 * example:
+	 * </p>
 	 *
 	 * <pre>
 	 * WHERE 1=1
@@ -57,10 +61,12 @@ public sealed interface JdbcTreeDataRestart {
 	 * ORDER BY c.ID
 	 * </pre>
 	 *
-	 * <p>The session rejects rows that are not strictly increasing, saves the last
-	 * key before every commit in the same transaction, and rejects a checkpoint whose
+	 * <p>
+	 * The session rejects rows that are not strictly increasing, saves the last key
+	 * before every commit in the same transaction, and rejects a checkpoint whose
 	 * root SQL or key columns changed. A completed checkpoint processes no further
-	 * roots until it is deleted from the store.</p>
+	 * roots until it is deleted from the store.
+	 * </p>
 	 *
 	 * @param jobId      checkpoint identity
 	 * @param keyColumns root table columns that identify and order root rows

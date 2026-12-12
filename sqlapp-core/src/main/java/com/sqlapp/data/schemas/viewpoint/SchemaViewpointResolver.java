@@ -22,8 +22,7 @@ public class SchemaViewpointResolver {
 	public Resolution resolve(Catalog catalog, SchemaViewpoints definitions, String viewpointId) {
 		validateHeader(definitions);
 		SchemaViewpoint viewpoint = uniqueViewpoint(definitions, viewpointId);
-		Set<String> viewpointReferences = viewpoint.getTables() == null
-				? new LinkedHashSet<>()
+		Set<String> viewpointReferences = viewpoint.getTables() == null ? new LinkedHashSet<>()
 				: new LinkedHashSet<>(viewpoint.getTables());
 		if (viewpointReferences.isEmpty()) {
 			throw new IllegalArgumentException("Viewpoint contains no tables: " + viewpointId);
@@ -38,8 +37,7 @@ public class SchemaViewpointResolver {
 			throw new IllegalArgumentException("Unsupported schema viewpoints format.");
 		}
 		if (definitions.getVersion() != SchemaViewpoints.CURRENT_VERSION) {
-			throw new IllegalArgumentException("Unsupported schema viewpoints version: "
-					+ definitions.getVersion());
+			throw new IllegalArgumentException("Unsupported schema viewpoints version: " + definitions.getVersion());
 		}
 	}
 

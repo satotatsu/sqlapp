@@ -61,7 +61,7 @@ public class PostgresTableReader extends TableReader {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		ParametersContext clone = context.clone();
 		if (!CommonUtils.isEmpty(this.relkind)) {
-			clone.put("relkind", this.relkind);
+			clone.put("relkind", relkinds());
 		}
 		final DoubleKeyMap<String, String, Table> result = CommonUtils.doubleKeyMap();
 		execute(connection, node, clone, new ResultSetNextHandler() {
@@ -72,7 +72,41 @@ public class PostgresTableReader extends TableReader {
 			}
 		});
 		setInherits(connection, context, result);
+		if (isReadDetachPending()) {
+			markDetachPending(connection, result);
+		}
 		return result.toList();
+	}
+
+	/**
+	 * Specific key, set to {@code true} on a partition whose concurrent detach is
+	 * pending ({@code pg_inherits.inhdetachpending}, PostgreSQL 14 or later), read
+	 * with {@link #setReadDetachPending(boolean)}.
+	 */
+	public static final String DETACH_PENDING_SPECIFIC = "postgres.detachPending";
+
+	private static void markDetachPending(Connection connection, DoubleKeyMap<String, String, Table> tables) {
+		if (tables.size() == 0) {
+			return;
+		}
+		try {
+			if (connection.getMetaData().getDatabaseMajorVersion() < 14) {
+				return;
+			}
+			try (java.sql.PreparedStatement statement = connection.prepareStatement("SELECT n.nspname, c.relname "
+					+ "FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid "
+					+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE i.inhdetachpending");
+					java.sql.ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					Table table = tables.get(rs.getString(1), rs.getString(2));
+					if (table != null) {
+						table.getSpecifics().put(DETACH_PENDING_SPECIFIC, "true");
+					}
+				}
+			}
+		} catch (java.sql.SQLException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	protected void setInherits(Connection connection, ParametersContext context,
@@ -106,6 +140,9 @@ public class PostgresTableReader extends TableReader {
 	protected Table createTable(ExResultSet rs) throws SQLException {
 		Table obj = createTable(getString(rs, TABLE_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
+		if (isReadForeignTables() && "FOREIGN TABLE".equals(getString(rs, "table_type"))) {
+			obj.getSpecifics().put(FOREIGN_TABLE_SPECIFIC, "true");
+		}
 		obj.setRemarks(getString(rs, "remarks"));
 		obj.setId(getString(rs, "table_id"));
 		this.setSpecifics(rs, "relhasoids", "oids", obj);
@@ -138,6 +175,25 @@ public class PostgresTableReader extends TableReader {
 			throws SQLException {
 		super.setMetadataDetail(connection, context, list);
 	}
+
+	/**
+	 * @return the kinds of relation read, with {@code f} (foreign table) when
+	 *         {@link #isReadForeignTables()}
+	 */
+	protected String[] relkinds() {
+		if (!isReadForeignTables() || java.util.Arrays.asList(relkind).contains("f")) {
+			return relkind;
+		}
+		String[] kinds = java.util.Arrays.copyOf(relkind, relkind.length + 1);
+		kinds[relkind.length] = "f";
+		return kinds;
+	}
+
+	/**
+	 * Specific key, set to {@code true} on a foreign table read with
+	 * {@link #setReadForeignTables(boolean)}.
+	 */
+	public static final String FOREIGN_TABLE_SPECIFIC = "postgres.foreignTable";
 
 	public void setRelkind(String... relkind) {
 		this.relkind = relkind;

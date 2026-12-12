@@ -44,7 +44,7 @@ import com.sqlapp.data.db.command.properties.DmlBatchSizeProperty;
 import com.sqlapp.data.db.command.properties.FileDirectoryProperty;
 import com.sqlapp.data.db.command.properties.FilesProperty;
 import com.sqlapp.data.db.command.properties.PlaceholderProperty;
-import com.sqlapp.data.db.command.properties.QueryCommitIntervalProperty;
+import com.sqlapp.data.db.command.properties.BatchesPerCommitProperty;
 import com.sqlapp.data.db.command.properties.SqlTypeProperty;
 import com.sqlapp.data.db.command.properties.TableOptionsProperty;
 import com.sqlapp.data.db.dialect.Dialect;
@@ -81,9 +81,13 @@ import lombok.Setter;
 @Setter
 public class ImportDataCommand extends AbstractExportCommand
 		implements PlaceholderProperty, TableOptionsProperty, SqlTypeProperty, FileDirectoryProperty, FilesProperty,
-		QueryCommitIntervalProperty, DirectoryProperty, CommitPerTableProperty, DmlBatchSizeProperty {
+		BatchesPerCommitProperty, DirectoryProperty, CommitPerTableProperty, DmlBatchSizeProperty {
 
-	private long queryCommitInterval = Long.MAX_VALUE;
+	/**
+	 * Number of JDBC batch executions between commits (rows per commit are
+	 * dmlBatchSize * batchesPerCommit). Long.MAX_VALUE commits only at the end.
+	 */
+	private long batchesPerCommit = Long.MAX_VALUE;
 	/**
 	 * Input files
 	 */
@@ -150,8 +154,6 @@ public class ImportDataCommand extends AbstractExportCommand
 				tfs.addAll(sorted);
 			}
 			connection.setAutoCommit(false);
-			final CommitCountHolder commitCountHandler = new CommitCountHolder(queryCommitInterval,
-					conn -> commit(conn));
 			for (final TableFilesPair tf : tfs) {
 				final LocalDateTime startLocalTime = LocalDateTime.now();
 				long start = System.currentTimeMillis();
@@ -161,7 +163,8 @@ public class ImportDataCommand extends AbstractExportCommand
 				long ret;
 				if (this.getTableOptions().getCommitPerTable().test(tf.getTable())) {
 					ret = executeImport(connection, dialect, tf.getTable(), tf.getFiles());
-					commitCountHandler.commit(connection);
+					// commitPerTable commits every table, independently of batchesPerCommit.
+					commit(connection);
 				} else {
 					ret = executeImport(connection, dialect, tf.getTable(), tf.getFiles());
 				}
@@ -170,7 +173,6 @@ public class ImportDataCommand extends AbstractExportCommand
 				info(MESSAGE_SEPARATOR_START, tf.getTable().getName(), " ", ret, " rows import completed. end=[",
 						endLocalTime, "]. [", (end - start), " ms].", MESSAGE_SEPARATOR_END);
 			}
-			commitCountHandler.finalCommit(connection);
 		});
 	}
 
@@ -218,7 +220,7 @@ public class ImportDataCommand extends AbstractExportCommand
 		final int batchSize = this.getTableOptions().getDmlBatchSize().apply(table);
 		final List<Row> batchRows = CommonUtils.list(batchSize);
 		long counter = 0;
-		final CommitCountHolder commitCountHandler = new CommitCountHolder(queryCommitInterval, conn -> commit(conn));
+		final CommitCountHolder commitCountHandler = new CommitCountHolder(batchesPerCommit, conn -> commit(conn));
 		Iterator<Row> rows = null;
 		Throwable failure = null;
 		try {
@@ -294,7 +296,7 @@ public class ImportDataCommand extends AbstractExportCommand
 		}).collect(Collectors.toList());
 		readImportFiles(table, files);
 		final JdbcBatchIterateHander handler = new JdbcBatchIterateHander(sqlNodes,
-				this.getTableOptions().getDmlBatchSize().apply(table), this.getQueryCommitInterval());
+				this.getTableOptions().getDmlBatchSize().apply(table), this.getBatchesPerCommit());
 		try (handler) {
 			handler.setValueConverter(r -> {
 				final ParametersContext context = new ParametersContext();

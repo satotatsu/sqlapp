@@ -25,9 +25,8 @@ import java.util.function.Supplier;
  * Domainのコレクション
  * 
  */
-public final class DomainCollection extends
-		AbstractSchemaObjectCollection<Domain> implements HasParent<Schema>
-, NewElement<Domain, DomainCollection>{
+public final class DomainCollection extends AbstractSchemaObjectCollection<Domain>
+		implements HasParent<Schema>, NewElement<Domain, DomainCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -51,15 +50,15 @@ public final class DomainCollection extends
 	}
 
 	@Override
-	protected Supplier<DomainCollection> newInstance(){
-		return ()->new DomainCollection();
+	protected Supplier<DomainCollection> newInstance() {
+		return () -> new DomainCollection();
 	}
-	
+
 	@Override
-	public DomainCollection clone(){
-		return (DomainCollection)super.clone();
+	public DomainCollection clone() {
+		return (DomainCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -93,6 +92,6 @@ public final class DomainCollection extends
 
 	@Override
 	protected Supplier<Domain> getElementSupplier() {
-		return ()->new Domain();
+		return () -> new Domain();
 	}
 }

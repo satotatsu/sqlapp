@@ -9,8 +9,8 @@ When changing versions, follow [Upgrading sqlapp](upgrading.md) to verify the
 resolved dependency graph, Schema XML, generated SQL, and database-changing
 workflows before updating a reviewed baseline.
 
-Examples on this page use version `0.80.0`, matching the current project
-version.
+Examples on this page use the `<sqlapp-version>` placeholder (`YOUR_SQLAPP_VERSION`
+in Maven XML); replace it with a released version.
 
 ## Choose by use case
 
@@ -24,8 +24,8 @@ version.
 | Reuse sqlapp test helpers | `sqlapp-core-test` in the test configuration only |
 
 `sqlapp-command` exposes `sqlapp-core` and `sqlapp-elk-svg` transitively.
-The Gradle plugin exposes `sqlapp-command` and includes the Access/MDB and
-SQLite dialects as implementation dependencies. Other target database dialects
+The Gradle plugin exposes `sqlapp-command` and includes the Access/MDB,
+SQLite, DuckDB and ClickHouse dialects as implementation dependencies. Other target database dialects
 must be selected by the consuming build.
 
 ## Files published for a module
@@ -57,7 +57,7 @@ The normal consumer entry point is the plugin ID:
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 ```
 
@@ -89,7 +89,7 @@ the [compatibility matrix](compatibility.md).
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -101,8 +101,8 @@ for database-specific SQL.
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -116,8 +116,8 @@ and security maintenance visible in the consuming build.
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-command:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-command:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -131,11 +131,11 @@ to document or constrain that dependency separately.
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -148,7 +148,7 @@ the Java plugin, configure an explicit task runtime as described in the
 
 ```groovy
 dependencies {
-    testImplementation 'com.sqlapp:sqlapp-core-test:0.80.0'
+    testImplementation 'com.sqlapp:sqlapp-core-test:<sqlapp-version>'
 }
 ```
 
@@ -161,7 +161,7 @@ application runtime classpath.
 |---|---|---|
 | `sqlapp-core` | Schema model, common converters, JDBC and SQL foundations | None |
 | `sqlapp-command` | File handling, HTML, data, generation, synchronization, and migration commands | `sqlapp-core`, `sqlapp-elk-svg` |
-| `sqlapp-gradle-plugin` | Plugin implementation for ID `com.sqlapp.db` | `sqlapp-command`; also includes MDB and SQLite dialects |
+| `sqlapp-gradle-plugin` | Plugin implementation for ID `com.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |
 
@@ -181,11 +181,17 @@ recommended.
 
 | Database family | Artifact | Current bundled JDBC implementation dependency |
 |---|---|---|
+| ClickHouse | `sqlapp-core-clickhouse` | None; applications supply the ClickHouse JDBC driver; see [scope](../sqlapp-core-clickhouse/README.md) |
 | IBM Db2 | `sqlapp-core-db2` | None |
-| DuckDB | `sqlapp-core-duckdb` | DuckDB JDBC (`org.duckdb:duckdb_jdbc`); see [scope and limits](../sqlapp-core-duckdb/README.md) |
+| IBM Db2 for i (experimental) | `sqlapp-core-db2-i` | None; also depends on `sqlapp-core-db2`; [real-server verification pending](../sqlapp-core-db2-i/README.md) |
+| IBM Db2 for z/OS (experimental) | `sqlapp-core-db2-zos` | None; also depends on `sqlapp-core-db2`; [real-server verification pending](../sqlapp-core-db2-zos/README.md) |
+| Databricks | `sqlapp-core-databricks` | None; applications supply Databricks JDBC; see [scope and limits](../sqlapp-core-databricks/README.md) |
+| Dr.Sum (experimental) | `sqlapp-core-drsum` | None; supply `dwodsjd4.jar` from the Dr.Sum Development Kit; [server verification pending](../sqlapp-core-drsum/README.md) |
+| DuckDB | `sqlapp-core-duckdb` | None; applications supply DuckDB JDBC (`org.duckdb:duckdb_jdbc`); see [scope and limits](../sqlapp-core-duckdb/README.md) |
 | Firebird | `sqlapp-core-firebird` | Jaybird |
 | H2 | `sqlapp-core-h2` | None |
 | HSQLDB | `sqlapp-core-hsql` | HSQLDB JDBC driver |
+| HiRDB (experimental) | `sqlapp-core-hirdb` | None; supply the driver from a licensed HiRDB installation; [server verification pending](../sqlapp-core-hirdb/README.md) |
 | Informix | `sqlapp-core-informix` | None |
 | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess |
 | MariaDB | `sqlapp-core-mariadb` | MariaDB Connector/J; also depends on the MySQL dialect |
@@ -205,9 +211,6 @@ recommended.
 | Sybase ASE | `sqlapp-core-sybase` | None |
 | Symfoware Server (Postgres) | `sqlapp-core-postgres` | PostgreSQL JDBC identification; vendor behavior unverified |
 | Vertica | `sqlapp-core-vertica` | Vertica JDBC driver |
-
-The Vertica artifact ID is currently spelled `sqlapp-core-virtica`; use that
-published identifier even though the database product is spelled “Vertica”.
 
 `sqlapp-core-dialect-test` is an internal integration-test project. It is not
 part of the Maven Central aggregation and should not be used as an application
@@ -235,12 +238,12 @@ The same PostgreSQL Java API setup in Maven is:
   <dependency>
     <groupId>com.sqlapp</groupId>
     <artifactId>sqlapp-core</artifactId>
-    <version>0.80.0</version>
+    <version>YOUR_SQLAPP_VERSION</version>
   </dependency>
   <dependency>
     <groupId>com.sqlapp</groupId>
     <artifactId>sqlapp-core-postgres</artifactId>
-    <version>0.80.0</version>
+    <version>YOUR_SQLAPP_VERSION</version>
     <scope>runtime</scope>
   </dependency>
   <dependency>
@@ -255,7 +258,7 @@ The same PostgreSQL Java API setup in Maven is:
 Maven runtime scope is appropriate only when application source does not import
 dialect or driver classes directly.
 
-See [Maven getting started](getting-started/maven.md) for a complete Java 21
+See [Maven getting started](getting-started/maven.md) for a complete Java 25
 POM, command API selection, dependency-tree checks, and service-discovery
 considerations for packaged applications.
 

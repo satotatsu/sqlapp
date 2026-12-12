@@ -36,7 +36,7 @@ import com.sqlapp.util.HashCodeBuilder;
  * @author satoh
  * 
  */
-public final class DbInfo implements Map<String,String>, Serializable, Cloneable {
+public final class DbInfo implements Map<String, String>, Serializable, Cloneable {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -49,41 +49,42 @@ public final class DbInfo implements Map<String,String>, Serializable, Cloneable
 	public String get(String key) {
 		return innerMap.get(key);
 	}
-	
+
 	public <T> T get(String key, Class<T> clazz) {
 		return Converters.getDefault().convertObject(get(key), clazz);
 	}
-	
+
 	/**
 	 * 指定したDBの指定したDB情報との差分を取得します。
+	 * 
 	 * @param dbInfo
 	 */
-	public Map<String, DiffValue> getDiffDbInfo(DbInfo dbInfo){
-		if (dbInfo==null){
+	public Map<String, DiffValue> getDiffDbInfo(DbInfo dbInfo) {
+		if (dbInfo == null) {
 			return getDiffDbInfo(this, null);
 		}
 		return getDiffDbInfo(this, dbInfo);
 	}
-	
-	private Map<String, DiffValue> getDiffDbInfo(Map<String, String> originalMap, Map<String, String> targetMap){
-		Map<String, DiffValue> map=CommonUtils.linkedMap();
-		Set<String> keys=CommonUtils.linkedSet();
-		if (originalMap!=null){
+
+	private Map<String, DiffValue> getDiffDbInfo(Map<String, String> originalMap, Map<String, String> targetMap) {
+		Map<String, DiffValue> map = CommonUtils.linkedMap();
+		Set<String> keys = CommonUtils.linkedSet();
+		if (originalMap != null) {
 			keys.addAll(originalMap.keySet());
 		}
-		if (targetMap!=null){
+		if (targetMap != null) {
 			keys.addAll(targetMap.keySet());
 		}
-		for(String key:keys){
-			String original=null;
-			String target=null;
-			if (originalMap!=null){
-				original=originalMap.get(key);
+		for (String key : keys) {
+			String original = null;
+			String target = null;
+			if (originalMap != null) {
+				original = originalMap.get(key);
 			}
-			if (targetMap!=null){
-				target=targetMap.get(key);
+			if (targetMap != null) {
+				target = targetMap.get(key);
 			}
-			DiffValue diffValue=new DiffValue(original, target, State.getState(original, target));
+			DiffValue diffValue = new DiffValue(original, target, State.getState(original, target));
 			map.put(key, diffValue);
 		}
 		return map;
@@ -159,7 +160,7 @@ public final class DbInfo implements Map<String,String>, Serializable, Cloneable
 		builder.append("}");
 		return builder.toString();
 	}
-	
+
 	public static class DiffValue implements Serializable, Cloneable {
 		/**
 		 * serialVersionUID
@@ -169,34 +170,36 @@ public final class DbInfo implements Map<String,String>, Serializable, Cloneable
 		private final String original;
 		/** 変更後の値 */
 		private final String target;
-		/**変更状態*/
+		/** 変更状態 */
 		private final State state;
-		
-		protected DiffValue(String original, String target, State state){
-			this.original=original;
-			this.target=target;
-			this.state=state;
+
+		protected DiffValue(String original, String target, State state) {
+			this.original = original;
+			this.target = target;
+			this.state = state;
 		}
-		
+
 		/**
 		 * @return the original
 		 */
 		public String getOriginal() {
 			return original;
 		}
+
 		/**
 		 * @return the target
 		 */
 		public String getTarget() {
 			return target;
 		}
+
 		/**
 		 * @return the state
 		 */
 		public State getState() {
 			return state;
 		}
-		
+
 		/*
 		 * (non-Javadoc)
 		 * 
@@ -205,11 +208,11 @@ public final class DbInfo implements Map<String,String>, Serializable, Cloneable
 		@Override
 		public String toString() {
 			StringBuilder builder = new StringBuilder();
-			if (state==State.Added){
+			if (state == State.Added) {
 				builder.append("+:");
-			} else if (state==State.Modified){
+			} else if (state == State.Modified) {
 				builder.append("c:");
-			} else if (state==State.Deleted){
+			} else if (state == State.Deleted) {
 				builder.append("+:");
 			}
 			builder.append("(");
@@ -252,13 +255,13 @@ public final class DbInfo implements Map<String,String>, Serializable, Cloneable
 	}
 
 	public String put(String key, Object value) {
-		if (value==null){
+		if (value == null) {
 			return this.innerMap.put(key, null);
-		} else{
+		} else {
 			return this.innerMap.put(key, value.toString());
 		}
 	}
-	
+
 	@Override
 	public String remove(Object key) {
 		return this.innerMap.remove(key);

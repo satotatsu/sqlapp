@@ -39,9 +39,72 @@ The Access-specific SQL generator supports:
 - truncate semantics through `DELETE FROM`, because Access has no `TRUNCATE`
 - Access cascade-rule capability reporting and mixed-case identifiers
 
-Generated SQL is intended for UCanAccess 5.2.0 and Access `.mdb`/`.accdb`
+Generated SQL is intended for UCanAccess 5.4.0 and Access `.mdb`/`.accdb`
 files. UCanAccess accepts multi-row `VALUES` even though older native Access
 interfaces do not expose all of the same syntax.
+
+## UCanAccess 5.4.0
+
+The module uses UCanAccess 5.4.0 (Jackcess 5.2.0 and HSQLDB 2.7.4, unchanged).
+The module's regression tests pass unchanged on 5.3.0 and 5.4.0; the notes for
+5.3.0 and 5.2.0 below still apply unless stated here.
+
+- **SELECT without FROM.** The MDB dialect reports no dummy table, so generic
+  SQL (for example `fromSysDummy()`) selects without FROM, as Access does.
+  UCanAccess 5.3.0 rejected such statements; 5.4.0 accepts them. Conditional
+  INSERT keeps its `FROM (VALUES(0))` source and works with both versions.
+- **JDBC metadata.** `getCatalog()` returns `null` (5.3.0: `PUBLIC`),
+  `getDatabaseProductVersion()` returns the Access file format such as
+  `Access 2010`, and the driver name is `UCanAccess`. The dialect resolver
+  matches the product name and the catalog reader reports a fixed catalog, so
+  neither is affected.
+- **Linked ODBC tables** are skipped by UCanAccess; they are reported as
+  `access.unresolved` linked tables (see below).
+- **Access expression semantics** follow Access more closely: `&` binds below
+  `+` (`1 & 2 + 3` is `"15"`), `-2^2` is 4, and `CLng` rejects text with
+  trailing characters.
+- **Complex columns** (multi-value, attachment, version history) return text
+  from `getString`. The text loses structure, so migrations keep reading them
+  through Jackcess.
+- **Encrypted databases** open in UCanAccess without a custom opener when
+  Jackcess Encrypt and Bouncy Castle are on the classpath. The direct Jackcess
+  paths of this module (`MdbFileLoader`, `MdbJackcessSupport`) do not open
+  encrypted files yet.
+
+## UCanAccess 5.3.0
+
+UCanAccess 5.3.0 kept Jackcess 5.2.0 and HSQLDB 2.7.4 from 5.2.0. The module's
+regression tests passed unchanged, so the UCanAccess 5.2.0 behavior described
+below still applies unless stated here.
+
+- **Tables missing from the SQL mirror.** UCanAccess opens a file even when it
+  cannot create a table (for example a linked table whose source is missing)
+  and, since 5.3.0, when it cannot read a table's data; it drops such a table
+  from its SQL mirror instead of failing the connection. JDBC metadata reading
+  no longer omits these tables silently: the table reader adds them with the
+  `access.unresolved` specific, physical columns, keys and indexes read from the
+  file. Local tables get a row iterator that reads directly from the file;
+  linked tables carry `access.linkedDatabase` and `access.linkedTable`. SQL
+  through the UCanAccess connection still cannot reach them.
+  `MdbUnresolvedTables.find(connection)` lists them. A data-scanning migration
+  assessment opens the file through UCanAccess (mirror on disk) and reports
+  local tables it skipped as `access.ucanaccess-unresolved-table`.
+- **Linked tables during metadata reads.** Jackcess 5.2.0 does not resolve
+  linked databases by default. Key, index and column readers now skip a linked
+  table they cannot open instead of failing the whole metadata read.
+- **CURRENCY range.** A `CURRENCY` column created through UCanAccess DDL now
+  holds the full Access Currency range (±922337203685477.5807). UCanAccess 5.2.0
+  rejected values beyond eight integer digits in `.accdb` files.
+- **JDBC update/delete speed.** UCanAccess finds rows for UPDATE and DELETE by
+  index instead of scanning the table. In a local measurement, deleting 500 rows
+  by primary key from a 10,000-row table through a JDBC batch took about 52 s
+  with 5.2.0 and about 0.1 to 0.2 s with 5.3.0; 5,000 of 50,000 rows took 0.4 to
+  1.4 s. The direct Jackcess writer remains two to three times faster, but JDBC
+  is now practical where transactions are needed.
+- **Access expression semantics.** `Mod`, `\` (integer division), `$` string
+  functions, Access-style division and banker's rounding in `CInt`, `CLng`,
+  `CCur` and `Round` follow Access more closely, so saved queries executed
+  through UCanAccess are closer to the results Access itself returns.
 
 ## Current limitation
 

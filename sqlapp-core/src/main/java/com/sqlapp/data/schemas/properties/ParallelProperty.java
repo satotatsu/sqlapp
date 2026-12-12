@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface ParallelProperty<T> {
-	
+
 	Boolean getParallel();
 
 	T setParallel(Boolean parallel);

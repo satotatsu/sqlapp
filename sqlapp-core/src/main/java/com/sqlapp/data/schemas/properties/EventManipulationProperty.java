@@ -26,10 +26,11 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * EventManipulation IF
+ * 
  * @author satoh
  *
  */
-public interface EventManipulationProperty<T>{
+public interface EventManipulationProperty<T> {
 
 	Set<String> getEventManipulation();
 
@@ -42,13 +43,13 @@ public interface EventManipulationProperty<T>{
 		if (this.getEventManipulation() == null) {
 			this.setEventManipulation(CommonUtils.upperTreeSet());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getEventManipulation().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -56,14 +57,13 @@ public interface EventManipulationProperty<T>{
 		if (this.getEventManipulation() == null) {
 			this.setEventManipulation(CommonUtils.upperTreeSet());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getEventManipulation().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
-
 
 }

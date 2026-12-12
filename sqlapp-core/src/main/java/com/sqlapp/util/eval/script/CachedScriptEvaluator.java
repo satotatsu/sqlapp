@@ -39,7 +39,8 @@ public class CachedScriptEvaluator extends AbstractCachedEvaluator {
 	}
 
 	/**
-	 * @throws IllegalArgumentException if no script engine is registered for the name
+	 * @throws IllegalArgumentException if no script engine is registered for the
+	 *                                  name
 	 */
 	public CachedScriptEvaluator(String engineName) {
 		this.engineName = engineName;

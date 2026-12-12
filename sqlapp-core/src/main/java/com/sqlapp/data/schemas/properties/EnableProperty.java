@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface EnableProperty<T> {
-	
+
 	boolean isEnable();
 
 	T setEnable(boolean value);

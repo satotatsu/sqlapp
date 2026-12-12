@@ -32,8 +32,7 @@ public interface LastAlteredAtProperty<T> {
 	/**
 	 * 最終更新日時を設定します
 	 * 
-	 * @param lastAlteredAt
-	 *            the lastAlteredAt to set
+	 * @param lastAlteredAt the lastAlteredAt to set
 	 */
 	T setLastAlteredAt(Timestamp lastAlteredAt);
 }

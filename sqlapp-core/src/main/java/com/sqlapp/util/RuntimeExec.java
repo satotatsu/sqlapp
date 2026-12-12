@@ -34,57 +34,57 @@ import java.util.Map;
  */
 public class RuntimeExec {
 
-	private ProcessBuilder processBuilder=null;
-	private String charsetName=null;
+	private ProcessBuilder processBuilder = null;
+	private String charsetName = null;
 
-	private List<String> stdout=null;
+	private List<String> stdout = null;
 
-	private List<String> stderr=null;
+	private List<String> stderr = null;
 
-	public RuntimeExec(String... commands){
-		processBuilder=new ProcessBuilder(commands);
+	public RuntimeExec(String... commands) {
+		processBuilder = new ProcessBuilder(commands);
 	}
 
-	public RuntimeExec(List<String> command){
-		processBuilder=new ProcessBuilder(command);
+	public RuntimeExec(List<String> command) {
+		processBuilder = new ProcessBuilder(command);
 	}
-	
-	public void setCharset(String charsetName){
-		this.charsetName=charsetName;
+
+	public void setCharset(String charsetName) {
+		this.charsetName = charsetName;
 	}
 
 	/**
 	 * 標準出力
 	 */
-	public List<String> stdout(){
+	public List<String> stdout() {
 		return stdout;
 	}
 
 	/**
 	 * 標準エラー
 	 */
-	public List<String> stderr(){
+	public List<String> stderr() {
 		return stderr;
 	}
 
-	public Map<String, String> environment(){
+	public Map<String, String> environment() {
 		return processBuilder.environment();
 	}
 
-	public int exec(){
-		Process process=null;
+	public int exec() {
+		Process process = null;
 		try {
-			process=processBuilder.start();
+			process = processBuilder.start();
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
-		StreamReaderThread stdoutThread=new StreamReaderThread(process.getInputStream(), charsetName);
-		StreamReaderThread stderrThread=new StreamReaderThread(process.getErrorStream(), charsetName);
+		StreamReaderThread stdoutThread = new StreamReaderThread(process.getInputStream(), charsetName);
+		StreamReaderThread stderrThread = new StreamReaderThread(process.getErrorStream(), charsetName);
 		stdoutThread.start();
 		stderrThread.start();
-		int ret=0;
+		int ret = 0;
 		try {
-			ret=process.waitFor();
+			ret = process.waitFor();
 		} catch (InterruptedException e) {
 			throw new RuntimeException(e);
 		}
@@ -94,44 +94,45 @@ public class RuntimeExec {
 		} catch (InterruptedException e) {
 			throw new RuntimeException(e);
 		}
-		stdout=stdoutThread.getResult();
-		stderr=stderrThread.getResult();
+		stdout = stdoutThread.getResult();
+		stderr = stderrThread.getResult();
 		return ret;
 	}
 
 	/**
 	 * 標準出力、エラー読み取りスレッドクラス
 	 */
-	static class StreamReaderThread extends Thread{
-		private BufferedReader reader=null;
-		private List<String> result=new ArrayList<String>();
+	static class StreamReaderThread extends Thread {
+		private BufferedReader reader = null;
+		private List<String> result = new ArrayList<String>();
 		private IOException failure;
-		
-		public List<String> getResult(){
+
+		public List<String> getResult() {
 			if (failure != null) {
 				throw new RuntimeException("Failed to read process output.", failure);
 			}
 			return result;
 		}
-		public StreamReaderThread(InputStream stream, String charsetName){
+
+		public StreamReaderThread(InputStream stream, String charsetName) {
 			try {
-				if (charsetName==null) {
-					reader=new BufferedReader(new InputStreamReader(stream));
+				if (charsetName == null) {
+					reader = new BufferedReader(new InputStreamReader(stream));
 				} else {
-					reader=new BufferedReader(new InputStreamReader(stream, charsetName));					
+					reader = new BufferedReader(new InputStreamReader(stream, charsetName));
 				}
 			} catch (UnsupportedEncodingException e) {
 				throw new RuntimeException(e);
 			}
 		}
 
-		public StreamReaderThread(InputStream stream){
-			reader=new BufferedReader(new InputStreamReader(stream));
+		public StreamReaderThread(InputStream stream) {
+			reader = new BufferedReader(new InputStreamReader(stream));
 		}
-		
+
 		@Override
-		public void run(){
-			String line=null;
+		public void run() {
+			String line = null;
 			try (BufferedReader input = reader) {
 				while ((line = input.readLine()) != null) {
 					result.add(line);

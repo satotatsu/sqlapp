@@ -143,7 +143,9 @@ public class SqlSignature {
 		setColumnSelectionStrategy(columnSelectionStrategy, true);
 	}
 
-	/** Select available key columns, allowing keyless condition-based operations. */
+	/**
+	 * Select available key columns, allowing keyless condition-based operations.
+	 */
 	void setColumnSelectionStrategy(ColumnSelectionStrategy columnSelectionStrategy, boolean required) {
 		this.columnSelectionStrategy = columnSelectionStrategy;
 		if (columnSelectionStrategy != null) {

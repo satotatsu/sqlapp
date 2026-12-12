@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Polygon;
 
 /**
  * Polygon配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class PolygonArrayConverter extends AbstractArrayConverter<Polygon[],Polygon>{
+public class PolygonArrayConverter extends AbstractArrayConverter<Polygon[], Polygon> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class PolygonArrayConverter extends AbstractArrayConverter<Polygon[],Poly
 
 	@Override
 	protected void setArray(Polygon[] array, int i, Polygon value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

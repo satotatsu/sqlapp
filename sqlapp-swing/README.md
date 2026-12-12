@@ -17,7 +17,7 @@ not a standalone executable. Build and run on the same Windows architecture;
 the Java 25 toolchain must match the build JVM architecture.
 
 Both ZIP and installer tasks first run `verifyDesktopImage`: it compares the
-packaged JARs with the input JARs, checks launcher settings, and uses the bundled
+packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
 Java to check JDBC service discovery, SQLite native loading with an in-memory
 query, HSQLDB and UI-library initialization. Run it separately with
 `./gradlew.bat :sqlapp-swing:verifyDesktopImage`. These headless checks do not
@@ -45,10 +45,15 @@ with all modules and service bindings from the Java 25 JDK, deliberately keeping
 optional JDBC-driver functionality instead of inferring a minimal runtime from
 the bundled drivers. Native access uses the same JVM options as Gradle `run`.
 Dependency JARs, their service descriptors, native libraries and embedded license
-notices remain intact. sqlapp license texts are included under `app/legal/sqlapp`;
-the runtime retains its own legal notices. Before publishing, review the chosen
-JDK and dependency redistribution terms and provide any additional required
-source/notice material. Rebuild packages when the bundled Java needs updating.
+notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
+complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
+`app/legal/sqlapp` and verified by `verifyDesktopImage`;
+the runtime retains its own legal notices. Third-party notices and supplemental
+license texts are included under `app/legal/third-party`, with an offline index
+in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
+module notices are also preserved under `app/legal/java`. Before publishing,
+provide any required corresponding source and build material alongside the
+release. Rebuild packages when the bundled Java needs updating.
 
 The **JDBC drivers** screen downloads drivers such as Oracle's from Maven
 (saved under `~/.sqlapp/drivers` and loaded at every start) and still accepts
@@ -57,6 +62,17 @@ do not use the installation folder for working data. No database is contacted
 by the packaging tasks. Existing `run`, `installDist` and `distZip` remain
 available; the latter distributions require Java 25 on the recipient's machine.
 Single-JAR packaging is not part of these native distribution tasks.
+
+The Java-required `installDist`, `distZip` and `distTar` distributions also
+include these three files under `legal/sqlapp`. Run
+`./gradlew.bat :sqlapp-swing:verifyDistributionLicenses` to check the installed
+distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
+Both checks run as part of `check`. Third-party notices are also included in
+these Java-required distributions under `legal/third-party`. Missing sqlapp
+license files, unreviewed runtime dependencies, or changed/missing third-party
+notices fail packaging. See [the license maintenance instructions](https://github.com/satotatsu/sqlapp/blob/main/sqlapp-swing/legal/README.md)
+for the reviewed inventory, provenance, dependency updates and source-delivery
+scope. License texts are available offline; packaging does not fetch them.
 
 Run on a Java 25 graphical desktop from the repository root:
 
@@ -1103,9 +1119,16 @@ Select **Before Schema XML** (current structure) and **After Schema XML**
 (desired structure), then click **Compare**. The target Schema's database
 product/version selects the existing sqlapp SQL factory. Both files must have
 a single `schema` root, use the same database product, and contain no row data.
-The initial runtime includes HSQLDB, PostgreSQL, MySQL, Oracle, SQL Server and
-SQLite dialects. Additional dialects can be added to the module's runtime
-dependencies without introducing GUI-specific SQL generation.
+The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
+MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
+Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
+Aurora PostgreSQL, Aurora MySQL, EDB Postgres Advanced Server, AlloyDB,
+YugabyteDB, CockroachDB, SAP HANA, Spanner, Databricks, Sybase, Vertica
+and Phoenix. These use the shared SQL generators without GUI-specific SQL
+generation. Dialect availability does not install a JDBC driver: use
+**JDBC drivers** for drivers not bundled with the application. Adding dialects
+does not imply that every migration feature is supported by every database;
+the shared planners retain their dialect-specific capability checks.
 
 Comparison runs in the background without opening database connections.
 **Save review** writes the displayed text in UTF-8. This is a review artifact,
@@ -1817,6 +1840,13 @@ hard-link aliases. No database connection or SQL execution is started by saving
 or editing, and the shared transfer job is unchanged. Input changes or another
 result clear the saved-file handoff. A save failure leaves the review available.
 
+When source views use the transferred tables, the **Dependent views** tab shows
+the prepared job's `dependent-views.sql`: the proposed `CREATE VIEW` statements in
+dependency order, differences as comments and the views that could not be
+converted with the reason. It offers the same **Save SQL draft…** (proposing
+`dependent-views.sql`) and **Edit saved SQL…**. The transfer does not run the
+script; check it and run it on the target after the copy.
+
 Execution-result drafts include the full planned SQL, execution phase, completed
 statement count and uncertain attempt. Some statements may already be applied;
 inspect and repair the target before retrying. The draft is not a resume script
@@ -2186,6 +2216,71 @@ No file or database connection is opened. Filtering/navigation does not approve
 execution, retry, resume, rollback or target cleanup. Inspect the retained
 uncertainty and target state before correcting settings and reviewing again.
 Existing job YAML, result formats, public APIs and Gradle properties are unchanged.
+
+## Review converted column defaults
+
+When a review converts column DEFAULT expressions for another product, a
+**Column defaults** tab lists each converted column with its source and target
+DEFAULT, outcome, differences (time basis, evaluation point, precision), copy
+impact and findings. **Open** rows were omitted from the target SQL and remain to
+be corrected or accepted before cutover; **Review** rows were translated with
+differences or set by an override; **OK** rows were converted without known
+differences. The tab title shows the open count, and the **Status** filter narrows
+the list without changing the plan. Summary adds the open and converted counts,
+and Warnings classifies `[SCHEMA_DEFAULT_UNRESOLVED]` as **Target / Column
+defaults** and `[SCHEMA_DEFAULT_CONVERTED]` as **Target / Converted defaults**.
+To act on a finding, map the expression or function under
+`defaultConversion.expressions` or `defaultConversion.functions` (applies to every
+matching column), or set `replace` or `remove: true` under
+`defaultConversion.columns`, in the job YAML and review again. Mapped defaults
+appear as **Review** with the outcome `Mapped by job setting`. Import results show
+the coded warnings only, because the structured report belongs to the review.
+
+After a direct transfer review, the tab can also save a decision for the selected
+column to the job's `defaultConversion.columns`:
+
+- **Use candidate** saves the **Withheld candidate**, the translation that was
+  found but not applied because a difference is unresolved under `strict` or
+  `defaultConversion.differences`, as `replace`.
+- **Replace…** asks for target DEFAULT SQL, starting from the candidate, the
+  target DEFAULT or the source DEFAULT, and saves it as `replace`.
+- **Remove DEFAULT** saves `remove: true`.
+
+A decision replaces an earlier one for the same column; other settings in the job
+are kept. The SQL is used as written and not verified. Saving clears the review,
+so review again to apply the decision. File imports keep the tab read-only;
+change the original job and export a new package instead.
+
+When column DEFAULTs use sequences, a read-only **Sequences** tab lists each of
+them: **Plan** (Create, Use existing, or Use existing (differs)), increment, the
+source's next value and the columns that use it. **Differences** lists where an
+existing target sequence's increment, limit or CYCLE differs from the source; alter
+or drop such a sequence before cutover. The title counts the differing sequences
+and the sequences to create. After a direct
+transfer or file import, **After copy** shows how each was synchronized (raised
+past the copied keys, already past them, not found, or not synchronized because
+the target cannot raise it) with the resulting **Next value**. Summary notes how
+many sequences are created and used. Warnings classifies
+`[SCHEMA_SEQUENCE_EXISTING]` as **Target / Sequences** and `[SCHEMA_INDEX_TYPE]`
+(index types or NULLS FIRST/LAST the target cannot state) as
+**Target / Index types**.
+
+CHECK constraints converted for another product appear in Warnings as
+**Target / Converted checks** (`[SCHEMA_CHECK_CONVERTED]`, with the difference
+such as text collation) and **Target / Check constraints**
+(`[SCHEMA_CHECK_UNRESOLVED]`, a condition that is not created on the target and
+must be created by hand before cutover). Filtered indexes that the target cannot
+write (`[SCHEMA_INDEX_PREDICATE_UNRESOLVED]`, `[SCHEMA_INDEX_PREDICATE_DROPPED]`)
+appear as **Target / Filtered indexes**. Computed columns appear as
+**Target / Converted computed columns** (`[SCHEMA_COMPUTED_CONVERTED]`) and
+**Target / Computed columns** (`[SCHEMA_COMPUTED_UNRESOLVED]`, created as a
+regular column that keeps the copied values), source views, triggers, procedures and
+functions that use the transferred tables (`[SCHEMA_DEPENDENT_OBJECT]`) as
+**Source / Views and triggers**, decimal columns without a declared precision as
+**Target / Decimal precision** (`[SCHEMA_NUMERIC_PRECISION]`), and source
+collations not carried to another product as **Target / Collations**
+(`[SCHEMA_COLLATION]`), and empty strings that an Oracle target stores as NULL
+as **Source / Empty strings** (`[DATA_EMPTY_STRING]`).
 
 ## Filter warnings and retain package context after import
 

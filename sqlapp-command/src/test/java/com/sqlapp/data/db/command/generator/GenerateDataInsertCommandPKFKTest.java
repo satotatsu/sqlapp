@@ -43,7 +43,7 @@ public class GenerateDataInsertCommandPKFKTest extends AbstractGeneratorCommandT
 			command.setDataSource(ds);
 			command.setIncludeTables("CUSTOMERS", "ACCOUNTS_RECEIVABLE");
 			command.setDmlBatchSize(batchSize);
-			command.setQueryCommitInterval(batchSize);
+			command.setBatchesPerCommit(batchSize);
 			command.setOutputDirectory(testProjectDir);
 			command.setCloseDataSource(false);
 			dropTables(command, "CUSTOMERS", "ACCOUNTS_RECEIVABLE");

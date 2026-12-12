@@ -7,6 +7,63 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+
+## Transform replacement defaults
+
+`MigrationModelExecutionSettings.DEFAULT`, model commands and Gradle tasks now
+use `Replacement.AUTO` instead of an explicit `TRUNCATE`. PostgreSQL, Aurora
+PostgreSQL and AlloyDB resolve AUTO to TRUNCATE; YugabyteDB and CockroachDB resolve
+it to DELETE. Execution evidence records the resolved operation. Explicit
+TRUNCATE is rejected on the latter engines. No model YAML change is required.
+Update exhaustive switches over `Replacement`, default-value assertions and
+custom executors that inspect settings. `isDefault()` now identifies AUTO with
+the default lock timeout; an explicit replacement is an override.
+
+## Transform publication outcomes
+
+MySQL and MariaDB Transform publication exceptions now share
+`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome`. The
+MySQL-specific exception class and the meaning of `outcome()` and `target()`
+are retained, but the enum's binary name and the return type of `outcome()`
+have moved from `MySqlModelPublicationException.Outcome` to the shared type.
+Update explicit imports to the shared enum and recompile consumers with all
+updated sqlapp modules. Existing model YAML and MySQL ownership/lineage markers
+are unchanged; MariaDB uses its own ownership namespace.
+
+## Schema diff
+
+The schema diff no longer guesses column renames. When one column disappears and
+another appears at the same position, the diff now reports a DROP and an ADD, and
+`generateDiffSql` generates them, instead of a `RENAME COLUMN`. A wrong guess used to
+keep the old values in a column with a different meaning; a DROP is now visible, and
+`diagnoseDdlRisk` reports it as `DDL002`. Most databases cannot add a column in the
+middle of a table, so the position was weak evidence for a rename.
+
+To keep the previous behavior, set the rename detection of the equals handler to
+`INFER`:
+
+```groovy
+generateDiffSql {
+    equalsHandler {
+        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+    }
+}
+```
+
+In Java, use `new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER)`.
+With `NONE`, the Firebird and H2 ALTER factories no longer reject a table diff that
+has both a dropped and an added column. With `INFER`, the previous ambiguity checks
+still apply.
+
+To rename columns without guessing, declare the renames in a YAML file and set
+`columnRenameDetection` to `EXPLICIT` with `columnRenamesFile` on `generateDiffSql`,
+`diffSchemaXml` and `diagnoseDdlRisk`. Only the declared pairs become renames; see
+[column rename declarations](gradle-plugin/column-renames.md).
+
+The diff now also compares the scale of types that have one, such as DECIMAL and
+NUMERIC. A change of only the scale used to be ignored and is now a difference that
+generates SQL.
+
 ## SQL generation
 
 The generic JDBC column reader now rejects generated columns when their expression
@@ -96,10 +153,10 @@ and dialect artifacts.
 
 ```groovy
 plugins {
-    id 'com.sqlapp.db' version '0.80.0'
+    id 'com.sqlapp.db' version '<sqlapp-version>'
 }
 
-def sqlappVersion = '0.80.0'
+def sqlappVersion = '<sqlapp-version>'
 
 dependencies {
     implementation "com.sqlapp:sqlapp-core:${sqlappVersion}"
@@ -112,7 +169,7 @@ so keep it visibly aligned with the dependency property.
 
 ```xml
 <properties>
-  <sqlapp.version>0.80.0</sqlapp.version>
+  <sqlapp.version>YOUR_SQLAPP_VERSION</sqlapp.version>
 </properties>
 ```
 

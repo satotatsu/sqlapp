@@ -23,5 +23,5 @@ import javax.xml.stream.XMLStreamException;
 
 @FunctionalInterface
 public interface SetValue<S, T> {
-	void setValue(S target, String name, T setValue) throws XMLStreamException ;
+	void setValue(S target, String name, T setValue) throws XMLStreamException;
 }

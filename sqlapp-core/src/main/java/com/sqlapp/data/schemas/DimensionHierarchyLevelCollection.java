@@ -28,8 +28,7 @@ import com.sqlapp.util.SeparatedStringBuilder;
  * 
  */
 public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollection<DimensionHierarchyLevel> implements
-		HasParent<DimensionHierarchy>
-, NewElement<DimensionHierarchyLevel, DimensionHierarchyLevelCollection>{
+		HasParent<DimensionHierarchy>, NewElement<DimensionHierarchyLevel, DimensionHierarchyLevelCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -49,15 +48,15 @@ public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollec
 	}
 
 	@Override
-	protected Supplier<DimensionHierarchyLevelCollection> newInstance(){
-		return ()->new DimensionHierarchyLevelCollection();
+	protected Supplier<DimensionHierarchyLevelCollection> newInstance() {
+		return () -> new DimensionHierarchyLevelCollection();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return SchemaObjectProperties.DIMENSION_HIERARCHY_LEVELS.getLabel();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionHierarchyLevelCollection)) {
@@ -69,16 +68,16 @@ public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollec
 		return equalsHandler.equalsResult(this, obj);
 	}
 
-	public String getSchemaName(){
-		if (this.getParent()==null){
+	public String getSchemaName() {
+		if (this.getParent() == null) {
 			return null;
 		}
-		if (this.getParent().getParent()==null){
+		if (this.getParent().getParent() == null) {
 			return null;
 		}
 		return this.getParent().getParent().getSchemaName();
 	}
-	
+
 	@Override
 	public DimensionHierarchyLevelCollection clone() {
 		DimensionHierarchyLevelCollection c = new DimensionHierarchyLevelCollection();
@@ -88,7 +87,7 @@ public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollec
 
 	@Override
 	public DimensionHierarchy getParent() {
-		return (DimensionHierarchy)super.getParent();
+		return (DimensionHierarchy) super.getParent();
 	}
 
 	@Override
@@ -110,7 +109,7 @@ public class DimensionHierarchyLevelCollection extends AbstractNamedObjectCollec
 
 	@Override
 	protected Supplier<DimensionHierarchyLevel> getElementSupplier() {
-		return ()->new DimensionHierarchyLevel();
+		return () -> new DimensionHierarchyLevel();
 	}
 
 }

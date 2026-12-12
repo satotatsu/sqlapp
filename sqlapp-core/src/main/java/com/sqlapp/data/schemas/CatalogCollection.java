@@ -28,8 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
-		implements RowIteratorHandlerProperty
-	, NewElement<Catalog, CatalogCollection>{
+		implements RowIteratorHandlerProperty, NewElement<Catalog, CatalogCollection> {
 
 	/**
 	 * serialVersionUID
@@ -37,15 +36,15 @@ public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 	private static final long serialVersionUID = 7610072723986900125L;
 
 	@Override
-	protected Supplier<CatalogCollection> newInstance(){
-		return ()->new CatalogCollection();
+	protected Supplier<CatalogCollection> newInstance() {
+		return () -> new CatalogCollection();
 	}
 
 	@Override
-	public CatalogCollection clone(){
-		return (CatalogCollection)super.clone();
+	public CatalogCollection clone() {
+		return (CatalogCollection) super.clone();
 	}
-	
+
 	@Override
 	protected AbstractBaseDbObjectCollectionXmlReaderHandler<CatalogCollection> getDbObjectXmlReaderHandler() {
 		return new AbstractBaseDbObjectCollectionXmlReaderHandler<CatalogCollection>(newInstance()) {
@@ -54,10 +53,9 @@ public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 				super.initializeSetValue();
 				setChild(newElement().getDbObjectXmlReaderHandler());
 			}
-			
+
 			@Override
-			protected CatalogCollection getInstance(Object parentObject,
-					CatalogCollection obj) {
+			protected CatalogCollection getInstance(Object parentObject, CatalogCollection obj) {
 				if (parentObject instanceof CatalogCollection) {
 					return ((CatalogCollection) parentObject);
 				}
@@ -69,8 +67,7 @@ public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.RowIteratorHandlerProperty#setRowIteratorHandler
+	 * @see com.sqlapp.data.schemas.RowIteratorHandlerProperty#setRowIteratorHandler
 	 * (com.sqlapp.data.schemas.RowIteratorHandler)
 	 */
 	@Override
@@ -95,12 +92,12 @@ public class CatalogCollection extends AbstractBaseDbObjectCollection<Catalog>
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
+
 	@Override
-	public Catalog newElement(){
-		Catalog catalog=new Catalog();
+	public Catalog newElement() {
+		Catalog catalog = new Catalog();
 		catalog.setParent(this);
 		return catalog;
 	}
-	
+
 }

@@ -29,12 +29,14 @@ class BitStringJdbcTypeHandlerTest {
 	@Test
 	void invalidNumbersFailBeforeStatementBinding() {
 		List<String> calls = new ArrayList<>();
-		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[] {PreparedStatement.class},
-				(proxy, method, args) -> { calls.add(method.getName()); return null; });
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
+					calls.add(method.getName());
+					return null;
+				});
 		var handler = new BitStringJdbcTypeHandler();
-		for (Number value : List.of(new BigDecimal("1.5"), new BigDecimal("-0.5"),
-				-1, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+		for (Number value : List.of(new BigDecimal("1.5"), new BigDecimal("-0.5"), -1, Double.NaN,
+				Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
 			assertThrows(IllegalArgumentException.class, () -> handler.setObject(statement, 1, value));
 		}
 		assertEquals(List.of(), calls);
@@ -54,8 +56,7 @@ class BitStringJdbcTypeHandlerTest {
 	@Test
 	void rightAlignedBytesDropOnlyZeroPadding() {
 		assertEquals("0101", BitStringJdbcTypeHandler.toBitString(new byte[] { 0x05 }, 4));
-		assertEquals("0000000100000001",
-				BitStringJdbcTypeHandler.toBitString(new byte[] { 0x01, 0x01 }, 0));
+		assertEquals("0000000100000001", BitStringJdbcTypeHandler.toBitString(new byte[] { 0x01, 0x01 }, 0));
 		assertEquals("100000001", BitStringJdbcTypeHandler.toBitString(new byte[] { 0x01, 0x01 }, 9));
 		assertThrows(IllegalArgumentException.class,
 				() -> BitStringJdbcTypeHandler.toBitString(new byte[] { (byte) 0xF0 }, 4));

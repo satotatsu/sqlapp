@@ -25,25 +25,27 @@ import com.sqlapp.data.converter.StringConverter;
 
 /**
  * XMLを表す型
+ * 
  * @author satoh
  *
  */
-public class SqlXmlType extends AbstractLengthType<SqlXmlType>{
+public class SqlXmlType extends AbstractLengthType<SqlXmlType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<String> converter=new StringConverter();
+	protected Converter<String> converter = new StringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public SqlXmlType(){
+	public SqlXmlType() {
 		this(DataType.SQLXML.getTypeName());
 	}
 
-	protected SqlXmlType(String dataTypeName){
+	protected SqlXmlType(String dataTypeName) {
 		this.setDataType(DataType.SQLXML);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), new DefaultConverter()));
@@ -56,7 +58,7 @@ public class SqlXmlType extends AbstractLengthType<SqlXmlType>{
 	/**
 	 * XMLをVarcharとして扱う設定。値とNULLをVARCHARのJDBC型コードでバインドします。
 	 */
-	public SqlXmlType setAsVarchar(){
+	public SqlXmlType setAsVarchar() {
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(DataType.VARCHAR.getJdbcType(), converter));
 		return this;
 	}
@@ -64,30 +66,32 @@ public class SqlXmlType extends AbstractLengthType<SqlXmlType>{
 	/**
 	 * XMLをNVarcharとして扱う設定
 	 */
-	public SqlXmlType setAsNVarchar(){
+	public SqlXmlType setAsNVarchar() {
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(DataType.NVARCHAR.getJdbcType(), converter));
-        setDefaultValueLiteral("'0'");
 		return this;
 	}
 
-	
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SqlXmlType)){
+		if (!(obj instanceof SqlXmlType)) {
 			return false;
 		}
 		return true;

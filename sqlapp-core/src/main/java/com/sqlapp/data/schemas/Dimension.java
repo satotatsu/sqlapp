@@ -37,12 +37,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Dimension extends AbstractSchemaObject<Dimension> implements
-		HasParent<DimensionCollection>
-	, DimensionLevelsProperty<Dimension>
-	, DimensionHierarchiesProperty<Dimension>
-	, DimensionAttributesProperty<Dimension>
-	{
+public final class Dimension extends AbstractSchemaObject<Dimension>
+		implements HasParent<DimensionCollection>, DimensionLevelsProperty<Dimension>,
+		DimensionHierarchiesProperty<Dimension>, DimensionAttributesProperty<Dimension> {
 	/**
 	 * serialVersionUID
 	 */
@@ -62,21 +59,22 @@ public final class Dimension extends AbstractSchemaObject<Dimension> implements
 	public Dimension(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Dimension> newInstance(){
-		return ()->new Dimension();
+	protected Supplier<Dimension> newInstance() {
+		return () -> new Dimension();
 	}
-	
+
 	/**
 	 * DimensionLevelコレクション
 	 */
 	private DimensionLevelCollection levels = new DimensionLevelCollection(this);
-	
+
 	/** DimensionHierarchyCollectionの変数名 */
-	private DimensionHierarchyCollection hierarchies=new DimensionHierarchyCollection(this);
+	private DimensionHierarchyCollection hierarchies = new DimensionHierarchyCollection(this);
 	/** DimensionAttributeCollectionの変数名 */
-	private DimensionAttributeCollection attributes=new DimensionAttributeCollection(this);
+	private DimensionAttributeCollection attributes = new DimensionAttributeCollection(this);
+
 	/**
 	 * 新規にDimensionLevelを作成します
 	 * 
@@ -102,21 +100,18 @@ public final class Dimension extends AbstractSchemaObject<Dimension> implements
 			return false;
 		}
 		Dimension val = (Dimension) obj;
-		if (!equals(SchemaObjectProperties.DIMENSION_LEVELS, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.DIMENSION_LEVELS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.DIMENSION_HIERARCHIES, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.DIMENSION_HIERARCHIES, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.DIMENSION_ATTRIBUTES, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.DIMENSION_ATTRIBUTES, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
+
 	@Override
 	public DimensionCollection getParent() {
 		return (DimensionCollection) super.getParent();
@@ -160,14 +155,12 @@ public final class Dimension extends AbstractSchemaObject<Dimension> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(this.getLevels())) {
 			getLevels().writeXml(stax);
 		}
@@ -180,25 +173,25 @@ public final class Dimension extends AbstractSchemaObject<Dimension> implements
 		super.writeXmlOptionalValues(stax);
 	}
 
-	protected Dimension setLevels(DimensionLevelCollection levels){
-		this.levels=levels;
-		if (levels!=null){
+	protected Dimension setLevels(DimensionLevelCollection levels) {
+		this.levels = levels;
+		if (levels != null) {
 			levels.setParent(this);
 		}
 		return instance();
 	}
-	
-	protected Dimension setHierarchies(DimensionHierarchyCollection hierarchies){
-		this.hierarchies=hierarchies;
-		if (hierarchies!=null){
+
+	protected Dimension setHierarchies(DimensionHierarchyCollection hierarchies) {
+		this.hierarchies = hierarchies;
+		if (hierarchies != null) {
 			hierarchies.setParent(this);
 		}
 		return instance();
 	}
 
-	protected Dimension setAttributes(DimensionAttributeCollection attributes){
-		this.attributes=attributes;
-		if (attributes!=null){
+	protected Dimension setAttributes(DimensionAttributeCollection attributes) {
+		this.attributes = attributes;
+		if (attributes != null) {
 			attributes.setParent(this);
 		}
 		return instance();

@@ -3,6 +3,68 @@
 This project contains opt-in integration tests that run sqlapp dialects
 against real database engines provided by Testcontainers.
 
+## MySQL and MariaDB Transform
+
+MariaDB uses the same staging/publication assertions with engine-specific
+container setup and additional DEFAULT, FLOAT and system-versioning cases:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*Mariadb*TransformIntegrationTest'
+```
+
+This creates/removes disposable 10.5/11.4/11.8 MariaDB containers, including an
+11.4 case-folding run. It uses no existing database or external credentials.
+See the [MariaDB guide](../sqlapp-core-mariadb/README.md).
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
+```
+
+Starts disposable `mysql:8.0` and `mysql:8.4` containers; the latter is also run
+with `lower_case_table_names=1`. Covers VIEW/TABLE/INCREMENTAL, conversion
+validation, publication failures, YAML commands and pipeline PUBLISH to embedded
+HSQLDB. No pre-existing database is used. See the [MySQL guide](../sqlapp-core-mysql/README.md)
+for session requirements and transaction limits.
+
+## Aurora MySQL Transform: upstream compatibility only
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraMySql*TransformIntegrationTest'
+```
+
+Runs the shared Transform contract on disposable local MySQL 8.0/8.4 containers
+with test-only Aurora JDBC identity, including an 8.4 case-folding run. Covers
+VIEW/TABLE/INCREMENTAL, YAML commands and PUBLISH, ownership separation and
+reader rejection after cached preflight. It does not connect to AWS or emulate
+Aurora service behavior. See the [Aurora MySQL guide](../sqlapp-core-aurora-mysql/README.md).
+
+## Aurora PostgreSQL Transform: upstream compatibility only
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraPostgres*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
+```
+
+Uses disposable PostgreSQL 14.22/15.17/16.13/17.9 containers and a test-only JDBC
+identity wrapper. Native SQL, transactions, roles, output locks and command/
+pipeline publication are checked against the shared PostgreSQL contract. Test
+schemas and the privilege-test role are created/deleted only inside each owned
+container. Neither command contacts AWS or existing databases, and no Aurora
+service behavior is emulated. See the [Aurora PostgreSQL guide](../sqlapp-core-aurora-postgres/README.md).
+
+## AlloyDB Transform: official Omni engines
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AlloyDB*TransformIntegrationTest'
+```
+
+Creates/removes official `google/alloydbomni:15.17.0`, `16.8.0` and `17.9.0`
+containers with 256 MiB shared memory, private schemas and a temporary test role.
+Uses actual automatic AlloyDB identification and the shared PostgreSQL Transform
+contract, including command/PUBLISH, locks, transaction status and rollback.
+It does not contact managed Google Cloud AlloyDB or existing databases. See the
+[AlloyDB guide](../sqlapp-core-alloydb/README.md) for boundaries and prerequisites.
+
 ## Test separation
 
 Docker tests use the `dockerTest` source set and task. They are intentionally
@@ -14,6 +76,50 @@ Compile the Docker tests without starting containers:
 ```shell
 ./gradlew :sqlapp-core-dialect-test:compileDockerTestJava
 ```
+
+ClickHouse metadata/XML/DDL, native transfer and migration-model tests run here,
+using fixed disposable 24.8.14.39 and 25.8.33.6 images:
+
+```shell
+./gradlew :sqlapp-core-dialect-test:clickhouseCompatibilityTest
+```
+
+Select `clickhouse248CompatibilityTest` or `clickhouse258CompatibilityTest` for
+one baseline. Each baseline automatically starts the other version for native
+cross-version transfer, so the complete matrix verifies both directions.
+The containers are stopped after each class, including on failure; tests also
+check that their random test databases were dropped. No external JDBC URL,
+credentials or host volume is accepted. No connection environment variables or
+manual container startup are needed. ClickHouse-only tests can also be selected
+from `dockerTest` with `--tests 'com.sqlapp.data.db.dialect.test.clickhouse.*'`;
+that path defaults to the 25.8 baseline. Unit tests remain in sqlapp-core-clickhouse.
+Pipeline cases use embedded HSQLDB sources/targets to verify initial LOAD,
+declared text/decimal publication, per-model failure evidence, failed data tests,
+partial-load retry refusal and explicit recovery, resume, incremental models
+without LOAD, and transactional staged target replacement. TABLE_REPLACE tests
+also cover repeated LOAD refreshes, native index/projection cloning, dependency
+and row-policy rejection, UUID drift/cleanup guards, copy failure preserving old
+rows, and a lost exchange response after partial multi-table publication. State
+journals retain per-table evidence and uncertain exchanges retain old stages.
+Structured-type cases create Array/Map/named Tuple columns from the shared model,
+read and preserve them through XML, clear native type names, regenerate the table
+and check copied values on both fixed ClickHouse baselines.
+Nested ALTER cases also widen Array/Map/named Tuple element types through native
+and structure-only model differences, then check both metadata and existing rows.
+INSERT_ROWS cases execute one typed SELECT/UNION ALL insertion for multiple rows
+and compare complete native RowBinary values, including Variant/Dynamic tags,
+aggregate states, NULL/empty values, invalid UTF-8, padding, nanoseconds and generated
+columns. A mismatched type header in the last row is rejected before execution.
+Scalar-only INSERT_ROWS is also executed against both pinned servers.
+Model-publication fault injection covers lost EXCHANGE/RENAME responses (TABLE,
+VIEW and incremental models), failures before exchange, confirmed-publication
+cleanup failures, unacknowledged stage creation, target UUID/DDL drift and cleanup
+refusal after stage ownership changes. Old data and safe UUID evidence survive;
+fresh runs do not remove recovery stages from earlier attempts.
+Model-publication preflight also rejects dependent materialized views and row
+policies before any selected model changes, and rechecks after staging. Dedicated
+cases verify late changes, unaffected existing rows/policies/triggers, exact
+database/table matching and a constant catalog-query count for larger selections.
 
 The MariaDB metadata/XML/DDL round-trip tests use Testcontainers like the other
 Docker tests. `dockerTest` runs them on MariaDB 11.8. Run the fixed
@@ -48,6 +154,17 @@ Run only the PostgreSQL JDBC tree session test:
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest \
   --tests com.sqlapp.data.db.dialect.test.postgres.PostgresJdbcTreeDataSessionTest
+```
+
+Run only the PostgreSQL partition round trip (read, XML, `CREATE ... PARTITION OF`
+in another schema, read again, INSERT routing and DROP order, and the comparison
+with XML whose partition bounds changed: an error listing every change, no change
+for the same instants written with another offset, and `skipPartitionChanges`
+warnings) on PostgreSQL 10.23, 11.22 and 18.4 (Debian bullseye images for 10 and 11):
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest \
+  --tests com.sqlapp.data.db.dialect.test.postgres.PostgresPartitionOfRoundTripTest
 ```
 
 Run only the Oracle JDBC tree session test:
@@ -378,9 +495,9 @@ The placement regression passed **64 cases per baseline** (128 real-engine
 passes), plus 10 Yugabyte module passes and one optional external skip.
 PostgreSQL, command and Gradle plugin checks retained 880 passes through
 up-to-date tasks; Yugabyte assembly succeeded. See the
-[placement command and evidence](../docs/compatibility.md#ysql-placement-metadata-and-create-ddl),
+[placement command and evidence](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl),
 [current support and version boundaries](../sqlapp-core-yugabyte/README.md),
-and the preceding [broader regression](../docs/compatibility.md#whole-schema-and-data-acceptance-on-ysql).
+and the preceding [broader regression](../docs/compatibility-history.md#whole-schema-and-data-acceptance-on-ysql).
 
 The matrix qualifies these single-node builds and scenarios. It does not
 establish historical PostgreSQL, arbitrary YugabyteDB releases, multi-node
@@ -487,3 +604,10 @@ and INSERT/UPSERT rollback, plus owned UPSERT commit visibility and autocommit
 restoration. Executed on 2026-11-03: MySQL 8.0.46 and 8.4.11 each passed six
 tests with no failures/errors/skips. The tests do not contact or emulate Aurora.
 See [scope and limitations](../sqlapp-core-aurora-mysql/README.md).
+
+The PostgreSQL source-conversion case is opt-in and starts a separate disposable
+`postgres:17.9` container with test-only credentials and its own random database.
+After authorizing that target and its cleanup, add `-PclickhousePostgresSource=true`
+to either ClickHouse compatibility task. The default is false: no PostgreSQL
+server is started. Other conversion tests use embedded HSQLDB/SQLite and the
+owned ClickHouse containers.

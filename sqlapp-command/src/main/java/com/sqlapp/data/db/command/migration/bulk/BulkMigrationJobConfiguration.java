@@ -56,6 +56,12 @@ public class BulkMigrationJobConfiguration {
 		 * Key columns cannot change type.
 		 */
 		private Map<String, String> columnTypes = new LinkedHashMap<>();
+		/**
+		 * Optional source computed columns, by source column name, whose target column
+		 * is a regular column: their source values are copied and verified instead of
+		 * being left to the target to compute.
+		 */
+		private List<String> writeComputedColumns = new ArrayList<>();
 		/** Reject execution when the target already contains rows. */
 		private boolean requireEmptyTarget;
 		/**
@@ -63,6 +69,12 @@ public class BulkMigrationJobConfiguration {
 		 */
 		private boolean fullScan;
 		private List<String> keysetColumns = new ArrayList<>();
+		/**
+		 * Optional {@code column >= lowerBound} limit of the rows that are copied and
+		 * verified, on the source and on the target; see
+		 * {@link com.sqlapp.jdbc.bulk.BulkMigrationRowFilter}.
+		 */
+		private RowFilter rowFilter;
 		private String migrationId;
 		private int chunkSize = 10_000;
 		private BulkMigrationMode mode = BulkMigrationMode.UPSERT;
@@ -83,6 +95,14 @@ public class BulkMigrationJobConfiguration {
 		private String stagingTableName;
 		private Bulk bulk = new Bulk();
 		private Retry retry = new Retry();
+	}
+
+	/** Rows at or above a lower bound of a NOT NULL source column. */
+	@Getter
+	@Setter
+	public static class RowFilter {
+		private String column;
+		private String lowerBound;
 	}
 
 	/** Vendor-neutral bulk copy controls. */

@@ -65,8 +65,7 @@ public abstract class AbstractDeleteTableFactory<S extends AbstractSqlBuilder<?>
 		addDeleteAfter(table, sqlSignature, builder);
 	}
 
-	protected void addDeleteAfter(final Table table,
-			final SqlSignature sqlSignature, final S builder) {
+	protected void addDeleteAfter(final Table table, final SqlSignature sqlSignature, final S builder) {
 	}
 
 	protected boolean addWhereBeforeConditions() {

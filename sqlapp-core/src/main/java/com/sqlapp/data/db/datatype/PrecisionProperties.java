@@ -19,35 +19,39 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 public interface PrecisionProperties<T> {
 
 	/**
 	 * Default Precisionを取得します
+	 * 
 	 * @return Default Precision
 	 */
 	Integer getDefaultPrecision();
 
 	/**
 	 * Default Precisionを設定します
+	 * 
 	 * @param defaultPrecision
 	 */
 	T setDefaultPrecision(Integer defaultPrecision);
 
 	/**
 	 * MAX Precisionを取得します
+	 * 
 	 * @return MAX Precision
 	 */
 	Integer getMaxPrecision();
 
 	/**
 	 * MAX Precisionを設定します
+	 * 
 	 * @param maxPrecision
 	 */
 	T setMaxPrecision(Integer maxPrecision);
 
 	/**
 	 * 最大値とデフォルト値を考慮したprecisionを取得します
+	 * 
 	 * @param precision
 	 * @return 最大値とデフォルト値を考慮したprecision
 	 */

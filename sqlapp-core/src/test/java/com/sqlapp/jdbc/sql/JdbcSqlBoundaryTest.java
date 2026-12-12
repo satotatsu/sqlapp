@@ -65,7 +65,8 @@ class JdbcSqlBoundaryTest {
 	void unselectedIncludeKeepsClientPagingAndPlainNodesExecute() throws Exception {
 		MapSqlRegistry registry = new MapSqlRegistry();
 		registry.put("page", "OFFSET /*_offset*/0 ROWS FETCH NEXT /*_row*/10 ROWS ONLY");
-		registry.put("query", "SELECT v FROM (VALUES(1),(2),(3),(4)) t(v) ORDER BY v /*if enabled*/ /*include 'page'*/ /*end*/");
+		registry.put("query",
+				"SELECT v FROM (VALUES(1),(2),(3),(4)) t(v) ORDER BY v /*if enabled*/ /*include 'page'*/ /*end*/");
 		try (Connection connection = database()) {
 			List<Integer> rows = new ArrayList<>();
 			ParametersContext context = new ParametersContext();
@@ -81,15 +82,24 @@ class JdbcSqlBoundaryTest {
 
 	private static class Stream extends ByteArrayInputStream {
 		int closes;
-		Stream() { super(new byte[] { 1 }); }
+
+		Stream() {
+			super(new byte[] { 1 });
+		}
+
 		@Override
-		public void close() { closes++; }
+		public void close() {
+			closes++;
+		}
 	}
 
 	private Object defaultValue(Class<?> type) {
-		if (type == boolean.class) return false;
-		if (type == int.class) return 0;
-		if (type == long.class) return -1L;
+		if (type == boolean.class)
+			return false;
+		if (type == int.class)
+			return 0;
+		if (type == long.class)
+			return -1L;
 		return null;
 	}
 
@@ -103,11 +113,13 @@ class JdbcSqlBoundaryTest {
 					new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
 						if (method.getName().equals("setBinaryStream")) {
 							assertEquals(0, ((Stream) args[1]).closes);
-							if (args[1] == streams.get(2)) assertEquals(1, streams.get(0).closes);
+							if (args[1] == streams.get(2))
+								assertEquals(1, streams.get(0).closes);
 						} else if (method.getName().equals("addBatch")) {
 							pending.incrementAndGet();
 						} else if (method.getName().equals("executeBatch")) {
-							if (executions.incrementAndGet() == 2 && fail) throw new SQLException("batch failure");
+							if (executions.incrementAndGet() == 2 && fail)
+								throw new SQLException("batch failure");
 							int[] counts = new int[pending.getAndSet(0)];
 							java.util.Arrays.fill(counts, 1);
 							return counts;
@@ -115,11 +127,14 @@ class JdbcSqlBoundaryTest {
 						return defaultValue(method.getReturnType());
 					});
 			Connection connection = connection(statement, false);
-			JdbcBatchUpdateHandler handler = new JdbcBatchUpdateHandler(parse("INSERT INTO t(v) VALUES (/*payload*/0)"));
+			JdbcBatchUpdateHandler handler = new JdbcBatchUpdateHandler(
+					parse("INSERT INTO t(v) VALUES (/*payload*/0)"));
 			handler.setBatchSize(2);
 			List<Map<String, Stream>> contexts = streams.stream().map(stream -> Map.of("payload", stream)).toList();
-			if (fail) assertThrows(SQLException.class, () -> handler.execute(connection, contexts));
-			else handler.execute(connection, contexts);
+			if (fail)
+				assertThrows(SQLException.class, () -> handler.execute(connection, contexts));
+			else
+				handler.execute(connection, contexts);
 			streams.forEach(stream -> assertEquals(1, stream.closes));
 		}
 	}
@@ -127,7 +142,8 @@ class JdbcSqlBoundaryTest {
 	private Connection connection(PreparedStatement statement, boolean callable) {
 		return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
 				(proxy, method, args) -> method.getName().equals(callable ? "prepareCall" : "prepareStatement")
-						? statement : defaultValue(method.getReturnType()));
+						? statement
+						: defaultValue(method.getReturnType()));
 	}
 
 	@Test
@@ -137,8 +153,10 @@ class JdbcSqlBoundaryTest {
 			SQLException injected = new SQLException("injected " + path);
 			PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] { CallableStatement.class }, (proxy, method, args) -> {
-						if (method.getName().equals("close")) closes.incrementAndGet();
-						if (method.getName().equals(path.equals("fetchSize") ? "setFetchSize" : "setInt")) throw injected;
+						if (method.getName().equals("close"))
+							closes.incrementAndGet();
+						if (method.getName().equals(path.equals("fetchSize") ? "setFetchSize" : "setInt"))
+							throw injected;
 						return defaultValue(method.getReturnType());
 					});
 			Connection connection = connection(statement, path.equals("callable"));

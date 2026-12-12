@@ -29,9 +29,8 @@ public class BulkMigrationRetryOption implements Serializable {
 	@lombok.Singular("errorCode")
 	List<Integer> errorCodes;
 
-	private BulkMigrationRetryOption(final int maxRetries,
-			final long initialBackoffMillis, final double backoffMultiplier,
-			final long maxBackoffMillis, final boolean retryTransientExceptions,
+	private BulkMigrationRetryOption(final int maxRetries, final long initialBackoffMillis,
+			final double backoffMultiplier, final long maxBackoffMillis, final boolean retryTransientExceptions,
 			final List<String> sqlStates, final List<Integer> errorCodes) {
 		this.maxRetries = maxRetries;
 		this.initialBackoffMillis = initialBackoffMillis;
@@ -55,8 +54,7 @@ public class BulkMigrationRetryOption implements Serializable {
 			throw new IllegalArgumentException("backoffMultiplier must be finite and at least one");
 		}
 		if (maxBackoffMillis < initialBackoffMillis) {
-			throw new IllegalArgumentException(
-					"maxBackoffMillis must not be less than initialBackoffMillis");
+			throw new IllegalArgumentException("maxBackoffMillis must not be less than initialBackoffMillis");
 		}
 		for (final String state : sqlStates) {
 			if (state == null || state.isBlank()) {
@@ -69,8 +67,7 @@ public class BulkMigrationRetryOption implements Serializable {
 		if (retriesAlreadyAttempted >= maxRetries || BulkUpsertTransaction.hasCompletionFailure(failure)) {
 			return false;
 		}
-		for (SQLException current = failure; current != null;
-				current = current.getNextException()) {
+		for (SQLException current = failure; current != null; current = current.getNextException()) {
 			if (retryTransientExceptions && current instanceof SQLTransientException
 					|| current.getSQLState() != null && sqlStates.contains(current.getSQLState())
 					|| errorCodes.contains(current.getErrorCode())) {
@@ -84,9 +81,7 @@ public class BulkMigrationRetryOption implements Serializable {
 		if (retryNumber <= 0) {
 			throw new IllegalArgumentException("retryNumber must be positive");
 		}
-		final double calculated = initialBackoffMillis
-				* Math.pow(backoffMultiplier, retryNumber - 1d);
-		return calculated >= maxBackoffMillis || !Double.isFinite(calculated)
-				? maxBackoffMillis : (long) calculated;
+		final double calculated = initialBackoffMillis * Math.pow(backoffMultiplier, retryNumber - 1d);
+		return calculated >= maxBackoffMillis || !Double.isFinite(calculated) ? maxBackoffMillis : (long) calculated;
 	}
 }

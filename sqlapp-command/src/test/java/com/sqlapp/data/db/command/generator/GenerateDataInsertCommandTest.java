@@ -37,7 +37,7 @@ public class GenerateDataInsertCommandTest extends AbstractGeneratorCommandTest 
 			GenerateDataConfigAndInsertCommand command = new GenerateDataConfigAndInsertCommand();
 			command.setDataSource(ds);
 			command.setDmlBatchSize(2);
-			command.setQueryCommitInterval(4);
+			command.setBatchesPerCommit(4);
 			command.setCloseDataSource(false);
 			command.setOutputDirectory(testProjectDir);
 			command.setIncludeTables("TAB1");
@@ -60,7 +60,7 @@ public class GenerateDataInsertCommandTest extends AbstractGeneratorCommandTest 
 			GenerateDataInsertCommand command = new GenerateDataInsertCommand();
 			command.setDataSource(ds);
 			command.setDmlBatchSize(5);
-			command.setQueryCommitInterval(4);
+			command.setBatchesPerCommit(4);
 			command.setUseSchemaNameDirectory(true);
 			command.setCommitLogEnabled(true);
 			command.setDirectory(new File("./src/test/resources/com/sqlapp/data/db/command/generator/test1"));

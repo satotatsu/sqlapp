@@ -57,20 +57,18 @@ final class BulkUpsertDuplicateTracker {
 			}
 			switch (strategy) {
 			case ERROR -> throw new IllegalArgumentException(
-					"Duplicate bulk upsert key at source rows " + current.firstRow()
-							+ " and " + rowNumber);
-			case KEEP_FIRST -> { }
-			case KEEP_LAST -> retainCandidate(key, candidate, current.firstRow(), emit,
-					output, outputIndexes);
+					"Duplicate bulk upsert key at source rows " + current.firstRow() + " and " + rowNumber);
+			case KEEP_FIRST -> {
+			}
+			case KEEP_LAST -> retainCandidate(key, candidate, current.firstRow(), emit, output, outputIndexes);
 			case CUSTOM -> {
 				final Row selected = selector.select(current.row(), candidate);
 				if (selected != current.row() && selected != candidate) {
-					throw new IllegalArgumentException("duplicateRowSelector must return retained "
-							+ "or candidate at source row " + rowNumber);
+					throw new IllegalArgumentException(
+							"duplicateRowSelector must return retained " + "or candidate at source row " + rowNumber);
 				}
 				if (selected == candidate) {
-					retainCandidate(key, candidate, current.firstRow(), emit,
-							output, outputIndexes);
+					retainCandidate(key, candidate, current.firstRow(), emit, output, outputIndexes);
 				}
 			}
 			}
@@ -78,9 +76,8 @@ final class BulkUpsertDuplicateTracker {
 		return output;
 	}
 
-	private void retainCandidate(final Key key, final Row candidate, final long firstRow,
-			final boolean emit, final List<Row> output,
-			final Map<Key, Integer> outputIndexes) {
+	private void retainCandidate(final Key key, final Row candidate, final long firstRow, final boolean emit,
+			final List<Row> output, final Map<Key, Integer> outputIndexes) {
 		retained.put(key, retained(candidate, firstRow));
 		if (!emit) {
 			return;
@@ -95,8 +92,7 @@ final class BulkUpsertDuplicateTracker {
 	}
 
 	private Retained retained(final Row row, final long firstRow) {
-		return new Retained(strategy == BulkUpsertDuplicateKeyStrategy.CUSTOM ? row : null,
-				firstRow);
+		return new Retained(strategy == BulkUpsertDuplicateKeyStrategy.CUSTOM ? row : null, firstRow);
 	}
 
 	private Key key(final Row row) {
@@ -110,7 +106,8 @@ final class BulkUpsertDuplicateTracker {
 		return new Key(values);
 	}
 
-	private record Retained(Row row, long firstRow) { }
+	private record Retained(Row row, long firstRow) {
+	}
 
 	private static final class Key {
 		private final Object[] values;

@@ -37,8 +37,8 @@ import com.sqlapp.util.xml.StaxElementHandler;
  * @author satoh
  * 
  */
-public final class Rule extends AbstractSchemaObject<Rule> implements
-		HasParent<RuleCollection>, TableNameProperty<Rule> {
+public final class Rule extends AbstractSchemaObject<Rule>
+		implements HasParent<RuleCollection>, TableNameProperty<Rule> {
 	/**
 	 * serialVersionUID
 	 */
@@ -62,10 +62,10 @@ public final class Rule extends AbstractSchemaObject<Rule> implements
 	public Rule(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Rule> newInstance(){
-		return ()->new Rule();
+	protected Supplier<Rule> newInstance() {
+		return () -> new Rule();
 	}
 
 	/*
@@ -113,8 +113,7 @@ public final class Rule extends AbstractSchemaObject<Rule> implements
 	}
 
 	/**
-	 * @param tableName
-	 *            the tableName to set
+	 * @param tableName the tableName to set
 	 */
 	@Override
 	public Rule setTableName(String tableName) {
@@ -129,8 +128,7 @@ public final class Rule extends AbstractSchemaObject<Rule> implements
 	}
 
 	/**
-	 * @param table
-	 *            the table to set
+	 * @param table the table to set
 	 */
 	public void setTable(Table table) {
 		if (table != null) {
@@ -168,8 +166,7 @@ public final class Rule extends AbstractSchemaObject<Rule> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), this.getTableName());
 		super.writeXmlOptionalAttributes(stax);
 	}
@@ -193,8 +190,7 @@ public final class Rule extends AbstractSchemaObject<Rule> implements
 				StaxElementHandler handler = new TableXmlReaderHandler();
 				register(handler.getLocalName(), new AbstractSetValue<Rule, Object>() {
 					@Override
-					public void setValue(Rule target, String name, Object value)
-							throws XMLStreamException {
+					public void setValue(Rule target, String name, Object value) throws XMLStreamException {
 						if (value instanceof String) {
 							target.setTableName((String) value);
 						} else if (value instanceof Table) {

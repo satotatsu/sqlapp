@@ -160,9 +160,13 @@ class DirectTransferPanelTest {
 				new TransferJobExecutionService.Review(base.review().definitionFile(), prepared,
 						base.review().sourceIdentity(), base.review().targetIdentity()),
 				base.report(), draft);
+		java.nio.file.Files.writeString(directory.resolve("dependent-views.sql"),
+				"CREATE VIEW active_items AS SELECT id FROM items;\n");
 		var ref = new AtomicReference<DirectTransferPanel>();
 		var ready = new CountDownLatch(1);
 		var saved = new CountDownLatch(1);
+		var viewsSaved = new CountDownLatch(1);
+		var viewFile = directory.resolve("views.sql");
 		var calls = new AtomicInteger();
 		var opened = new AtomicReference<Path>();
 		var file = directory.resolve("draft.sql");
@@ -185,6 +189,20 @@ class DirectTransferPanelTest {
 		SwingUtilities.invokeAndWait(() -> {
 			var panel = ref.get();
 			assertEquals(draft, panel.schemaSql.editor.getText());
+			// The proposed views of the prepared job are shown and can be saved.
+			assertTrue(panel.results.indexOfComponent(panel.viewSql) >= 0);
+			assertTrue(panel.viewSql.editor.getText().contains("CREATE VIEW active_items AS SELECT id FROM items;"));
+			assertTrue(panel.viewSql.editor.getText().contains("The transfer does not run this script."));
+			assertFalse(panel.viewSql.editor.isEditable());
+			assertTrue(panel.viewDraft.save.isEnabled());
+			onEnabled(panel.review, viewsSaved);
+			panel.viewDraft.saveTo(viewFile);
+		});
+		assertTrue(viewsSaved.await(5, TimeUnit.SECONDS));
+		assertTrue(java.nio.file.Files.readString(viewFile).contains("CREATE VIEW active_items"));
+		SwingUtilities.invokeAndWait(() -> {
+			var panel = ref.get();
+			assertTrue(panel.viewDraft.edit.isEnabled());
 			onEnabled(panel.review, saved);
 			panel.schemaDraft.saveTo(file);
 			assertTrue(panel.isBusy());
@@ -200,6 +218,8 @@ class DirectTransferPanelTest {
 			panel.target.jdbcUrl.setText("jdbc:changed");
 			assertFalse(panel.schemaDraft.save.isEnabled());
 			assertFalse(panel.schemaDraft.edit.isEnabled());
+			assertEquals(-1, panel.results.indexOfComponent(panel.viewSql));
+			assertFalse(panel.viewDraft.save.isEnabled());
 		});
 		assertEquals(1, calls.get());
 	}
@@ -364,6 +384,7 @@ class DirectTransferPanelTest {
 			assertTrue(panel.schemaSql.editor.getText().contains("CREATE TABLE"));
 			assertFalse(panel.schemaSql.editor.isEditable());
 			assertTrue(panel.results.indexOfComponent(panel.schemaSql) >= 0);
+			assertEquals(-1, panel.results.indexOfComponent(panel.viewSql));
 			assertTrue(panel.results.indexOfComponent(panel.gradle) >= 0);
 			assertFalse(panel.gradle.editor.isEditable());
 			assertTrue(panel.gradle.editor.getText().contains("-PconfigurationFingerprint=" + HASH));
@@ -758,5 +779,41 @@ class DirectTransferPanelTest {
 			if (Boolean.TRUE.equals(event.getNewValue()))
 				done.countDown();
 		});
+	}
+
+	@Test
+	void columnDefaultDecisionsAreSavedToTheSelectedJob() throws Exception {
+		final var io = new TransferJobConfigurationIO();
+		final var file = directory.resolve("transfer.yaml");
+		java.nio.file.Files.writeString(file, """
+				formatVersion: 1
+				source: source
+				target: target
+				tables: [PUBLIC.ORDERS]
+				schemaMode: CREATE_MISSING
+				defaultConversion:
+				  strict: true
+				  columns:
+				    - {table: ORDERS, column: CODE, remove: true}
+				""");
+		SwingUtilities.invokeAndWait(() -> {
+			var panel = new DirectTransferPanel((action, request, from, to) -> reviewed(), ignored -> null);
+			configure(panel);
+			panel.job.setText(file.toString());
+			panel.saveDefaultDecision("ORDERS", "CREATED", "LOCALTIMESTAMP");
+			assertTrue(panel.status.getText().contains("Saved replace: LOCALTIMESTAMP for ORDERS.CREATED"),
+					panel.status.getText());
+			panel.saveDefaultDecision("ORDERS", "CODE", "'X'");
+			panel.saveDefaultDecision("ORDERS", "NOTE", null);
+			assertTrue(panel.status.getText().contains("remove: true"), panel.status.getText());
+			panel.job.setText(directory.resolve("missing.yaml").toString());
+			panel.saveDefaultDecision("ORDERS", "CREATED", "1");
+			assertTrue(panel.status.getText().contains("was not saved"), panel.status.getText());
+		});
+		final var settings = io.read(file).configuration().defaultConversion();
+		assertTrue(settings.strictConversion());
+		assertEquals(List.of(new TransferJobConfiguration.ColumnDefault("ORDERS", "CODE", "'X'", null),
+				new TransferJobConfiguration.ColumnDefault("ORDERS", "CREATED", "LOCALTIMESTAMP", null),
+				new TransferJobConfiguration.ColumnDefault("ORDERS", "NOTE", null, true)), settings.columns());
 	}
 }

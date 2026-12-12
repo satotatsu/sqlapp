@@ -40,19 +40,19 @@ public class DimensionHierarchyLevel extends AbstractNamedObject<DimensionHierar
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
-	
+
 	private DimensionLevel level;
-	
+
 	protected DimensionHierarchyLevel() {
 	}
-	
+
 	public DimensionHierarchyLevel(String name) {
 		this.setName(name);
 	}
 
 	@Override
-	protected Supplier<DimensionHierarchyLevel> newInstance(){
-		return ()->new DimensionHierarchyLevel();
+	protected Supplier<DimensionHierarchyLevel> newInstance() {
+		return () -> new DimensionHierarchyLevel();
 	}
 
 	@Override
@@ -87,13 +87,13 @@ public class DimensionHierarchyLevel extends AbstractNamedObject<DimensionHierar
 	public DimensionLevel getLevel() {
 		return level;
 	}
-	
+
 	/**
 	 * @return the level
 	 */
 	@Override
 	public String getName() {
-		if (this.level==null){
+		if (this.level == null) {
 			return null;
 		}
 		return level.getName();
@@ -104,24 +104,23 @@ public class DimensionHierarchyLevel extends AbstractNamedObject<DimensionHierar
 	 */
 	@Override
 	public DimensionHierarchyLevel setName(String levelName) {
-		if (levelName==null){
-			this.level=null;
+		if (levelName == null) {
+			this.level = null;
 		}
-		if (this.level==null){
-			DimensionLevel level=new DimensionLevel(levelName);
-			this.level=level;
-		} else{
-			if (!CommonUtils.eq(this.level.getName(), levelName)){
-				DimensionLevel level=new DimensionLevel(levelName);
-				this.level=level;
+		if (this.level == null) {
+			DimensionLevel level = new DimensionLevel(levelName);
+			this.level = level;
+		} else {
+			if (!CommonUtils.eq(this.level.getName(), levelName)) {
+				DimensionLevel level = new DimensionLevel(levelName);
+				this.level = level;
 			}
 		}
 		return this.instance();
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
@@ -133,16 +132,16 @@ public class DimensionHierarchyLevel extends AbstractNamedObject<DimensionHierar
 	@Override
 	protected void validate() {
 		super.validate();
-		Dimension dimension=this.getAncestor(Dimension.class);
-		if (dimension==null){
+		Dimension dimension = this.getAncestor(Dimension.class);
+		if (dimension == null) {
 			return;
 		}
-		if (this.getLevel()==null){
+		if (this.getLevel() == null) {
 			return;
 		}
-		DimensionLevel level=dimension.getLevels().get(this.getLevel().getName());
-		if (level!=null){
-			this.level=level;
+		DimensionLevel level = dimension.getLevels().get(this.getLevel().getName());
+		if (level != null) {
+			this.level = level;
 		}
 	}
 

@@ -27,8 +27,7 @@ import java.util.Map;
 import com.sqlapp.util.CommonUtils;
 import com.sqlapp.util.ToStringBuilder;
 
-public final class DbInfoEntry implements Serializable,
-		Comparable<DbInfoEntry>, Cloneable {
+public final class DbInfoEntry implements Serializable, Comparable<DbInfoEntry>, Cloneable {
 	/**
 	 * serialVersionUID
 	 */
@@ -53,8 +52,7 @@ public final class DbInfoEntry implements Serializable,
 	}
 
 	/**
-	 * @param keyValues
-	 *            the keyValues to set
+	 * @param keyValues the keyValues to set
 	 */
 	public void setKeyValues(Map<String, String> keyValues) {
 		this.keyValues = keyValues;
@@ -68,8 +66,7 @@ public final class DbInfoEntry implements Serializable,
 	}
 
 	/**
-	 * @param productName
-	 *            the productName to set
+	 * @param productName the productName to set
 	 */
 	public void setProductName(String productName) {
 		this.productName = productName;

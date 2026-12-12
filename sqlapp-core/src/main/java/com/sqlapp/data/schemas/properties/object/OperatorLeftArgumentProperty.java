@@ -22,7 +22,7 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.OperatorArgument;
 
 public interface OperatorLeftArgumentProperty<T> {
-	
+
 	OperatorArgument getLeftArgument();
 
 	T setLeftArgument(OperatorArgument value);

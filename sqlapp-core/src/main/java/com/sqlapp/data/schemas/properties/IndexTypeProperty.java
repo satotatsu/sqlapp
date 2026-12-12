@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.IndexType;
 
 public interface IndexTypeProperty<T> {
-	
+
 	IndexType getIndexType();
 
 	T setIndexType(IndexType indexType);
 
-	default T setIndexType(String indexType){
+	default T setIndexType(String indexType) {
 		return setIndexType(IndexType.parse(indexType));
 	}
 }

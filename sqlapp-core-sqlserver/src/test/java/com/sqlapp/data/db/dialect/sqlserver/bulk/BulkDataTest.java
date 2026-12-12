@@ -39,6 +39,17 @@ class BulkDataTest {
 	}
 
 	@Test
+	void sendsDecimalWithoutPrecisionWithAValidPrecisionAndScale() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("amount").setDataType(DataType.NUMERIC));
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			// Bulk copy rejects precision 0 and rounds to the scale it is given.
+			assertEquals(38, data.getPrecision(1));
+			assertEquals(19, data.getScale(1));
+		}
+	}
+
+	@Test
 	void includesIdentityWhenRequested() throws Exception {
 		final Table table = createTable();
 		try (BulkData data = new BulkData(table, BulkOption.builder().keepIdentity(true).build())) {

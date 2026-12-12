@@ -26,6 +26,7 @@ public class Postgres180CreateNotNullConstraintFactory
 
 	@Override
 	public List<SqlOperation> createSql(NotNullConstraint constraint) {
+		validateConstraintEnforcement(constraint);
 		List<SqlOperation> result = list();
 		AbstractSqlBuilder<?> builder = createSqlBuilder();
 		addCreateObject(constraint, builder);
@@ -35,12 +36,14 @@ public class Postgres180CreateNotNullConstraintFactory
 
 	@Override
 	public void addCreateObject(NotNullConstraint constraint, AbstractSqlBuilder<?> builder) {
+		validateConstraintEnforcement(constraint);
 		builder.alter().table().name(constraint.getTable(), getOptions().isDecorateSchemaName()).add();
 		addObjectDetail(constraint, constraint.getTable(), builder);
 	}
 
 	@Override
 	public void addObjectDetail(NotNullConstraint constraint, Table table, AbstractSqlBuilder<?> builder) {
+		validateConstraintEnforcement(constraint);
 		builder.constraint().space().name(constraint.getName()).space().notNull().space()
 				.name(constraint.getColumnName());
 		if (constraint.isNoInherit()) {

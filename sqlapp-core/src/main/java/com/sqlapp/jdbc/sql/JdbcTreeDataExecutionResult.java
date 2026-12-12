@@ -22,19 +22,38 @@ package com.sqlapp.jdbc.sql;
 import java.util.List;
 import com.sqlapp.data.db.sql.SqlType;
 
-/** Immutable JDBC-reported execution evidence. Counts do not include triggers or implicit cascades. */
+/**
+ * Immutable JDBC-reported execution evidence. Counts do not include triggers or
+ * implicit cascades.
+ */
 public record JdbcTreeDataExecutionResult(boolean successful, List<OperationResult> operations,
-		long completedRootBatches, long committedRootBatches, long commits,
-		TransactionOutcome remainingTransaction, FailureContext failure) {
+		long completedRootBatches, long committedRootBatches, long commits, TransactionOutcome remainingTransaction,
+		FailureContext failure) {
 	public JdbcTreeDataExecutionResult {
 		operations = List.copyOf(operations);
 	}
 
-	public enum TransactionOutcome { NOT_REQUIRED, COMMITTED, ROLLED_BACK, UNKNOWN }
-	public enum Phase { BUSINESS, SQL, COMMIT, CLEANUP }
-	public record TableIdentity(String catalog, String schema, String table) { }
-	public record FailureContext(Phase phase, TableIdentity table, SqlType operation) { }
-	/** Known rows are a lower bound when unknownCounts or unreportedCounts are nonzero. */
-	public record Counts(long knownAffectedRows, long unknownCounts, long failedCounts, long unreportedCounts) { }
-	public record OperationResult(TableIdentity table, SqlType operation, Counts executed, Counts committed) { }
+	public enum TransactionOutcome {
+		NOT_REQUIRED, COMMITTED, ROLLED_BACK, UNKNOWN
+	}
+
+	public enum Phase {
+		BUSINESS, SQL, COMMIT, CLEANUP
+	}
+
+	public record TableIdentity(String catalog, String schema, String table) {
+	}
+
+	public record FailureContext(Phase phase, TableIdentity table, SqlType operation) {
+	}
+
+	/**
+	 * Known rows are a lower bound when unknownCounts or unreportedCounts are
+	 * nonzero.
+	 */
+	public record Counts(long knownAffectedRows, long unknownCounts, long failedCounts, long unreportedCounts) {
+	}
+
+	public record OperationResult(TableIdentity table, SqlType operation, Counts executed, Counts committed) {
+	}
 }

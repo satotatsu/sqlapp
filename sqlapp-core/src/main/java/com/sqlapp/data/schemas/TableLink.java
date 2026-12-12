@@ -36,8 +36,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class TableLink extends AbstractObjectLink<TableLink> implements
-		HasParent<TableLinkCollection>, TableNameProperty<TableLink> {
+public final class TableLink extends AbstractObjectLink<TableLink>
+		implements HasParent<TableLinkCollection>, TableNameProperty<TableLink> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = -2088739233867759868L;
 	/** リンク先のテーブル名 */
@@ -59,8 +59,8 @@ public final class TableLink extends AbstractObjectLink<TableLink> implements
 	}
 
 	@Override
-	protected Supplier<TableLink> newInstance(){
-		return ()->new TableLink();
+	protected Supplier<TableLink> newInstance() {
+		return () -> new TableLink();
 	}
 
 	@Override
@@ -101,8 +101,7 @@ public final class TableLink extends AbstractObjectLink<TableLink> implements
 	 * @throws XMLStreamException
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), this.getTableName());
 	}

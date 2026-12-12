@@ -25,48 +25,53 @@ import com.sqlapp.data.geometry.Box;
 
 /**
  * Boxを表す型
+ * 
  * @author satoh
  *
  */
-public class BoxType extends AbstractNoSizeType<BoxType>{
+public class BoxType extends AbstractNoSizeType<BoxType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Box> converter=Converters.getDefault().getConverter(Box.class);
+	protected Converter<Box> converter = Converters.getDefault().getConverter(Box.class);
+
 	/**
 	 * コンストラクタ
 	 */
-	public BoxType(){
+	public BoxType() {
 		this(DataType.BOX.getTypeName());
 	}
 
-	protected BoxType(String dataTypeName){
+	protected BoxType(String dataTypeName) {
 		this.setDataType(DataType.BOX);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		initialize(dataTypeName);
 	}
-	
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof BoxType)){
+		if (!(obj instanceof BoxType)) {
 			return false;
 		}
 		return true;

@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface UsersProperty<T> extends UsersGetter{
+public interface UsersProperty<T> extends UsersGetter {
 }

@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.function;
 import java.io.Serializable;
 import java.util.function.Function;
 
-public interface SerializableFunction<S,T> extends Function<S,T>, Serializable{
-	
+public interface SerializableFunction<S, T> extends Function<S, T>, Serializable {
+
 }

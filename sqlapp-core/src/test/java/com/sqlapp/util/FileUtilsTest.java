@@ -54,8 +54,7 @@ class FileUtilsTest {
 	void pathOverloadPropagatesInvalidParentFailure() throws IOException {
 		Path file = tempDir.toPath().resolve("ordinary-file");
 		Files.writeString(file, "data");
-		assertThrows(RuntimeException.class,
-				() -> FileUtils.createParentDirectory(file.resolve("child.txt")));
+		assertThrows(RuntimeException.class, () -> FileUtils.createParentDirectory(file.resolve("child.txt")));
 	}
 
 }

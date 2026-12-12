@@ -288,8 +288,52 @@ class BulkMigrationJobLeaseManagerTest {
 				Clock.fixed(NOW, ZoneOffset.UTC));
 		try (var handle = manager.acquire("job", "plan");
 				var heartbeat = handle.startHeartbeat(Duration.ofSeconds(10))) {
-			heartbeat.renewAndCheck();
+			new BulkMigrationJobLeaseChunkListener(handle, heartbeat).beforeCheckpointCommit("job");
 			assertEquals(1, renewals.get());
+		}
+	}
+
+	@Test
+	void commitFenceRejectsAReplacedAcquisitionAndRetainsFailure() throws Exception {
+		final var store = new InMemoryBulkMigrationJobLeaseStore();
+		final var manager = new BulkMigrationJobLeaseManager(store, "owner", Duration.ofSeconds(30),
+				Clock.fixed(NOW, ZoneOffset.UTC));
+		try (var handle = manager.acquire("job", "plan");
+				var heartbeat = handle.startHeartbeat(Duration.ofSeconds(10))) {
+			store.release(handle.getLease());
+			assertTrue(store.tryAcquire(new BulkMigrationJobLease("job", "plan", "owner", NOW.plusSeconds(30)), NOW));
+			final var listener = new BulkMigrationJobLeaseChunkListener(handle, heartbeat);
+			assertThrows(BulkMigrationJobLeaseUnavailableException.class, () -> listener.beforeCheckpointCommit("job"));
+			assertThrows(BulkMigrationJobLeaseLostException.class, heartbeat::check);
+		}
+	}
+
+	@Test
+	void defaultCommitFenceExtendsExpiryAndReportsTheStoredDeadline() throws Exception {
+		final var instant = new java.util.concurrent.atomic.AtomicReference<>(NOW);
+		final Clock clock = new Clock() {
+			@Override
+			public java.time.ZoneId getZone() {
+				return ZoneOffset.UTC;
+			}
+
+			@Override
+			public Clock withZone(java.time.ZoneId zone) {
+				return Clock.fixed(instant.get(), zone);
+			}
+
+			@Override
+			public Instant instant() {
+				return instant.get();
+			}
+		};
+		final var store = new InMemoryBulkMigrationJobLeaseStore();
+		final var manager = new BulkMigrationJobLeaseManager(store, "owner", Duration.ofSeconds(30), clock);
+		try (var handle = manager.acquire("job", "plan")) {
+			instant.set(NOW.plusSeconds(25));
+			new BulkMigrationJobLeaseChunkListener(handle).beforeCheckpointCommit("job");
+			assertEquals(NOW.plusSeconds(55), handle.getLease().expiresAt());
+			assertEquals(handle.getLease(), store.load("job").orElseThrow());
 		}
 	}
 }

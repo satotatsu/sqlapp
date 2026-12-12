@@ -5,18 +5,15 @@ import java.sql.SQLException;
 import java.util.Objects;
 
 /** Renews a migration job lease before and after every durable chunk. */
-public final class BulkMigrationJobLeaseChunkListener
-		implements ChunkedBulkMigrationListener {
+public final class BulkMigrationJobLeaseChunkListener implements ChunkedBulkMigrationListener {
 	private final BulkMigrationJobLeaseManager.LeaseHandle handle;
 	private final BulkMigrationJobLeaseHeartbeat heartbeat;
 
-	public BulkMigrationJobLeaseChunkListener(
-			final BulkMigrationJobLeaseManager.LeaseHandle handle) {
+	public BulkMigrationJobLeaseChunkListener(final BulkMigrationJobLeaseManager.LeaseHandle handle) {
 		this(handle, null);
 	}
 
-	public BulkMigrationJobLeaseChunkListener(
-			final BulkMigrationJobLeaseManager.LeaseHandle handle,
+	public BulkMigrationJobLeaseChunkListener(final BulkMigrationJobLeaseManager.LeaseHandle handle,
 			final BulkMigrationJobLeaseHeartbeat heartbeat) {
 		this.handle = Objects.requireNonNull(handle, "handle");
 		this.heartbeat = heartbeat;
@@ -37,6 +34,16 @@ public final class BulkMigrationJobLeaseChunkListener
 		if (heartbeat != null) {
 			heartbeat.renewAndCheck();
 		} else {
+			handle.renew();
+		}
+	}
+
+	@Override
+	public void beforeCheckpointCommit(final String migrationId, final java.sql.Connection transaction)
+			throws SQLException {
+		if (heartbeat != null) {
+			heartbeat.fenceWithin(transaction);
+		} else if (!handle.fenceWithin(transaction)) {
 			handle.renew();
 		}
 	}

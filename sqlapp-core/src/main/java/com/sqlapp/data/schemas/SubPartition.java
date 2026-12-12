@@ -34,9 +34,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class SubPartition extends AbstractPartition<SubPartition> implements 
-		HasParent<SubPartitionCollection>
-	{
+public final class SubPartition extends AbstractPartition<SubPartition> implements HasParent<SubPartitionCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -47,7 +45,6 @@ public final class SubPartition extends AbstractPartition<SubPartition> implemen
 	 */
 	public SubPartition() {
 	}
-	
 
 	/**
 	 * コンストラクタ
@@ -59,8 +56,8 @@ public final class SubPartition extends AbstractPartition<SubPartition> implemen
 	}
 
 	@Override
-	protected Supplier<SubPartition> newInstance(){
-		return ()->new SubPartition();
+	protected Supplier<SubPartition> newInstance() {
+		return () -> new SubPartition();
 	}
 
 	@Override
@@ -73,7 +70,6 @@ public final class SubPartition extends AbstractPartition<SubPartition> implemen
 		return "subPartition";
 	}
 
-	
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -95,14 +91,12 @@ public final class SubPartition extends AbstractPartition<SubPartition> implemen
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 	}
 

@@ -30,7 +30,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author tatsuo satoh
  * 
  */
-public abstract class AbstractDto implements Serializable,Cloneable {
+public abstract class AbstractDto implements Serializable, Cloneable {
 
 	/**
 	 * serialVersionUID
@@ -83,11 +83,11 @@ public abstract class AbstractDto implements Serializable,Cloneable {
 		}
 		return true;
 	}
-	
+
 	@Override
-	public AbstractDto clone(){
+	public AbstractDto clone() {
 		try {
-			return (AbstractDto)super.clone();
+			return (AbstractDto) super.clone();
 		} catch (final CloneNotSupportedException e) {
 			throw new InternalError(e);
 		}

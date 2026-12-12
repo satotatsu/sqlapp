@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalMinute;
 
 /**
  * IntervalMinute配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalMinuteArrayConverter extends AbstractArrayConverter<IntervalMinute[],IntervalMinute>{
+public class IntervalMinuteArrayConverter extends AbstractArrayConverter<IntervalMinute[], IntervalMinute> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalMinuteArrayConverter extends AbstractArrayConverter<Interva
 
 	@Override
 	protected void setArray(IntervalMinute[] array, int i, IntervalMinute value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

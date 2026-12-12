@@ -20,12 +20,14 @@
 package com.sqlapp.data.interval;
 
 import static com.sqlapp.util.CommonUtils.isEmpty;
+
 /**
  * INTERVAL MINUTE型
+ * 
  * @author satoh
  *
  */
-public class IntervalMinute extends Interval{
+public class IntervalMinute extends Interval {
 
 	/**
 	 * serialVersionUID
@@ -33,80 +35,84 @@ public class IntervalMinute extends Interval{
 	private static final long serialVersionUID = -5794364986820692508L;
 
 	/**
-     * コンストラクタ
-     */
-	public IntervalMinute(){
-    }
+	 * コンストラクタ
+	 */
+	public IntervalMinute() {
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param minutes
 	 */
-    public IntervalMinute(final int minutes){
-        super(0, 0
-        		, 0, 0
-        		, minutes, 0
-        		, 0);
-    }
+	public IntervalMinute(final int minutes) {
+		super(0, 0, 0, 0, minutes, 0, 0);
+	}
 
 	/**
 	 * @return the minutes
 	 */
-    @Override
+	@Override
 	public int getMinutes() {
 		return super.getMinutesFull();
 	}
 
-    /**
-     * IntervalからIntervalMinuteへの変換
-     * @param interval
-     */
-    public static IntervalMinute toMinuteType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalMinuteへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalMinute toMinuteType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-		IntervalMinute result=new IntervalMinute(value.getMinutesFull());
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
+		IntervalMinute result = new IntervalMinute(value.getMinutesFull());
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
 
-    /**
-     * 文字列からIntervalMinuteの構築
-     * @param val
-     */
-    public static IntervalMinute parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, MINUTE, MINUTE);
-    	}
-    	return toMinuteType(interval);
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalMinute clone(){
-		return (IntervalMinute)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
-    	builder.append(this.getMinutesFull());
-    	builder.append("");
-    	return builder.toString();
-    }
+	/**
+	 * 文字列からIntervalMinuteの構築
+	 * 
+	 * @param val
+	 */
+	public static IntervalMinute parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, MINUTE, MINUTE);
+		}
+		return toMinuteType(interval);
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalMinute clone() {
+		return (IntervalMinute) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
+		builder.append(this.getMinutesFull());
+		builder.append("");
+		return builder.toString();
+	}
 }

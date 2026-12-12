@@ -48,8 +48,7 @@ public class ClassFinder extends AbstractClassFinder<Class<?>> {
 	/**
 	 * 指定されたパッケージからクラスファイルを取得します
 	 * 
-	 * @param packageName
-	 *            パッケージ名
+	 * @param packageName パッケージ名
 	 */
 	@SuppressWarnings("unchecked")
 	public <T> List<Class<? extends T>> find(String packageName) {
@@ -61,8 +60,7 @@ public class ClassFinder extends AbstractClassFinder<Class<?>> {
 	/**
 	 * 指定されたパッケージから再帰的にクラスファイルを取得します
 	 * 
-	 * @param packageName
-	 *            パッケージ名
+	 * @param packageName パッケージ名
 	 */
 	@SuppressWarnings("unchecked")
 	public <T> List<Class<? extends T>> findRecursive(String packageName) {

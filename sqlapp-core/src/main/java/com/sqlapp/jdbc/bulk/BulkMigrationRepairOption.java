@@ -26,20 +26,16 @@ public class BulkMigrationRepairOption implements Serializable {
 	@Builder.Default
 	private final Map<String, String> columnMappings = Map.of();
 	@Builder.Default
-	private final BulkUpsertOption bulkUpsertOption = BulkUpsertOption.builder()
-			.useTransaction(true).build();
+	private final BulkUpsertOption bulkUpsertOption = BulkUpsertOption.builder().useTransaction(true).build();
 
-	private BulkMigrationRepairOption(final boolean verifyExpectedHashes,
-			final long maxBufferedRows, final Map<String, String> columnMappings,
-			final BulkUpsertOption bulkUpsertOption) {
+	private BulkMigrationRepairOption(final boolean verifyExpectedHashes, final long maxBufferedRows,
+			final Map<String, String> columnMappings, final BulkUpsertOption bulkUpsertOption) {
 		if (maxBufferedRows < 0) {
 			throw new IllegalArgumentException("maxBufferedRows must not be negative");
 		}
 		this.verifyExpectedHashes = verifyExpectedHashes;
 		this.maxBufferedRows = maxBufferedRows;
-		this.columnMappings = Map.copyOf(java.util.Objects.requireNonNull(columnMappings,
-				"columnMappings"));
-		this.bulkUpsertOption = java.util.Objects.requireNonNull(bulkUpsertOption,
-				"bulkUpsertOption");
+		this.columnMappings = Map.copyOf(java.util.Objects.requireNonNull(columnMappings, "columnMappings"));
+		this.bulkUpsertOption = java.util.Objects.requireNonNull(bulkUpsertOption, "bulkUpsertOption");
 	}
 }

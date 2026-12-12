@@ -96,8 +96,7 @@ public class SchemaUtils {
 	 * @return {@code true} when both tables identify the same table
 	 */
 	public static boolean isSameTable(final Table left, final Table right) {
-		return left != null && right != null
-				&& CommonUtils.eqIgnoreCase(left.getCatalogName(), right.getCatalogName())
+		return left != null && right != null && CommonUtils.eqIgnoreCase(left.getCatalogName(), right.getCatalogName())
 				&& CommonUtils.eqIgnoreCase(left.getSchemaName(), right.getSchemaName())
 				&& CommonUtils.eqIgnoreCase(left.getName(), right.getName());
 	}
@@ -819,6 +818,9 @@ public class SchemaUtils {
 		if (obj == null) {
 			return null;
 		}
+		if (obj instanceof AbstractBaseDbObject<?>) {
+			return ((AbstractBaseDbObject<?>) obj).getDialect();
+		}
 		if (obj.getProductName() != null) {
 			return DialectResolver.getInstance().getDialect(obj.getProductName(), obj.getProductMajorVersion(),
 					obj.getProductMinorVersion());
@@ -1353,18 +1355,27 @@ public class SchemaUtils {
 		return builder.toString();
 	}
 
-	/** Preserves a quoted, unqualified user type while retaining builtin type aliases. */
+	/**
+	 * Preserves a quoted, unqualified user type while retaining builtin type
+	 * aliases.
+	 */
 	public static boolean isQuotedUserTypeName(String value) {
-		if (value == null) return false;
+		if (value == null)
+			return false;
 		String text = trim(value);
-		if (!text.matches("\"(?:[^\"]|\"\")*\"")) return false;
+		if (!text.matches("\"(?:[^\"]|\"\")*\""))
+			return false;
 		String name = text.substring(1, text.length() - 1).replace("\"\"", "\"");
 		return com.sqlapp.data.db.datatype.DataType.toType(name) == com.sqlapp.data.db.datatype.DataType.OTHER;
 	}
 
-	/** Returns whether a type name contains quoted identifiers and an unquoted qualification dot. */
+	/**
+	 * Returns whether a type name contains quoted identifiers and an unquoted
+	 * qualification dot.
+	 */
 	public static boolean isQuotedQualifiedTypeName(String value) {
-		if (value == null) return false;
+		if (value == null)
+			return false;
 		boolean identifier = false;
 		boolean literal = false;
 		boolean quoted = false;
@@ -1372,10 +1383,16 @@ public class SchemaUtils {
 		for (int i = 0; i < value.length(); i++) {
 			char current = value.charAt(i);
 			if (current == '\'' && !identifier) {
-				if (literal && i + 1 < value.length() && value.charAt(i + 1) == '\'') { i++; continue; }
+				if (literal && i + 1 < value.length() && value.charAt(i + 1) == '\'') {
+					i++;
+					continue;
+				}
 				literal = !literal;
 			} else if (current == '"' && !literal) {
-				if (identifier && i + 1 < value.length() && value.charAt(i + 1) == '"') { i++; continue; }
+				if (identifier && i + 1 < value.length() && value.charAt(i + 1) == '"') {
+					i++;
+					continue;
+				}
 				identifier = !identifier;
 				quoted = true;
 			} else if (current == '.' && !identifier && !literal) {

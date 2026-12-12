@@ -92,7 +92,9 @@ public class LengthColumnTypeMatcher implements ColumnTypeMatcher, DefaultLength
 		}
 	}
 
-	/** Preserves subclass overrides; subclass fields follow Object.clone semantics. */
+	/**
+	 * Preserves subclass overrides; subclass fields follow Object.clone semantics.
+	 */
 	@Override
 	public ColumnTypeMatcher copy() {
 		try {

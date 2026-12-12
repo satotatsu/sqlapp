@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.TableCollection;
 
 public interface TablesGetter {
-	
+
 	TableCollection getTables();
 }

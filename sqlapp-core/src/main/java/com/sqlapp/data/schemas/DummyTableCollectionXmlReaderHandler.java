@@ -25,11 +25,11 @@ package com.sqlapp.data.schemas;
  * @author satoh
  * 
  */
-class DummyTableCollectionXmlReaderHandler extends
-		AbstractBaseDbObjectCollectionXmlReaderHandler<DummyTableCollection> {
+class DummyTableCollectionXmlReaderHandler
+		extends AbstractBaseDbObjectCollectionXmlReaderHandler<DummyTableCollection> {
 
 	protected DummyTableCollectionXmlReaderHandler() {
-		super(()->new DummyTableCollection());
+		super(() -> new DummyTableCollection());
 	}
 
 	@Override
@@ -39,8 +39,7 @@ class DummyTableCollectionXmlReaderHandler extends
 	}
 
 	@Override
-	protected DummyTableCollection getInstance(Object parentObject,
-			DummyTableCollection obj) {
+	protected DummyTableCollection getInstance(Object parentObject, DummyTableCollection obj) {
 		return obj;
 	}
 }

@@ -36,12 +36,14 @@ import com.sqlapp.util.ResourceFinder.ResourceInfo;
  */
 public class VfsResourceSearcher extends AbstractResourceSearcher {
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.util.ClassSearcher#search(java.lang.String, java.net.URL, boolean)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.util.ClassSearcher#search(java.lang.String, java.net.URL,
+	 * boolean)
 	 */
 	@Override
-	public <T> List<ResourceInfo> search(String packageName, URL url,
-			boolean recursive) {
+	public <T> List<ResourceInfo> search(String packageName, URL url, boolean recursive) {
 		List<ResourceInfo> classes = CommonUtils.list();
 		URLConnection urlConnection;
 		try {
@@ -55,8 +57,8 @@ public class VfsResourceSearcher extends AbstractResourceSearcher {
 			if (!isClassFile(file.getAbsolutePath())) {
 				return classes;
 			}
-			ResourceInfo resourceInfo = new ResourceInfo(file.toURI(),
-					this.getClassLoader(), packageName, file.getName());
+			ResourceInfo resourceInfo = new ResourceInfo(file.toURI(), this.getClassLoader(), packageName,
+					file.getName());
 			if (this.getFilter().test(resourceInfo)) {
 				classes.add(resourceInfo);
 			}
@@ -70,15 +72,15 @@ public class VfsResourceSearcher extends AbstractResourceSearcher {
 				if (!isResourceFile(file.getName())) {
 					continue;
 				}
-				ResourceInfo resourceInfo = new ResourceInfo(file.toURI(),
-						this.getClassLoader(), packageName, file.getName());
+				ResourceInfo resourceInfo = new ResourceInfo(file.toURI(), this.getClassLoader(), packageName,
+						file.getName());
 				if (this.getFilter().test(resourceInfo)) {
 					classes.add(resourceInfo);
 				}
 			} else {
 				if (recursive) {
-					List<ResourceInfo> cls = search(packageName + "."
-							+ file.getName(), VfsUtils.toURL(child), recursive);
+					List<ResourceInfo> cls = search(packageName + "." + file.getName(), VfsUtils.toURL(child),
+							recursive);
 					classes.addAll(cls);
 				}
 			}

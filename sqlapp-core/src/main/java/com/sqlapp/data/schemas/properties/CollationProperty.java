@@ -26,22 +26,23 @@ import com.sqlapp.util.SimpleBeanUtils;
 
 /**
  * Collation IF
+ * 
  * @author satoh
  *
  */
 public interface CollationProperty<T> {
 
-	default String getCollation(){
-		if (this instanceof DataTypeProperty){
-			DataTypeProperty<?> prop=(DataTypeProperty<?>)this;
-			if (prop.getDataType()!=null&&!prop.getDataType().isCharacter()){
+	default String getCollation() {
+		if (this instanceof DataTypeProperty) {
+			DataTypeProperty<?> prop = (DataTypeProperty<?>) this;
+			if (prop.getDataType() != null && !prop.getDataType().isCharacter()) {
 				return null;
 			}
 		}
-		String value= SimpleBeanUtils.getField(this, SchemaProperties.COLLATION.getLabel());
-		if (value==null){
-			if (this instanceof DbCommonObject){
-				DbCommonObject<?> dbObj=(DbCommonObject<?>)this;
+		String value = SimpleBeanUtils.getField(this, SchemaProperties.COLLATION.getLabel());
+		if (value == null) {
+			if (this instanceof DbCommonObject) {
+				DbCommonObject<?> dbObj = (DbCommonObject<?>) this;
 				return SchemaUtils.getParentCollation(dbObj);
 			}
 		}

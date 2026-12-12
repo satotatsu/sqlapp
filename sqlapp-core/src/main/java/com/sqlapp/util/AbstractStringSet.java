@@ -28,8 +28,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-public abstract class AbstractStringSet implements Set<String>, Serializable,
-		Cloneable {
+public abstract class AbstractStringSet implements Set<String>, Serializable, Cloneable {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 610779830671683832L;
@@ -46,8 +45,7 @@ public abstract class AbstractStringSet implements Set<String>, Serializable,
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity マップの初期サイズ
 	 */
 	public AbstractStringSet(final int capacity) {
 		inner = set(capacity);
@@ -56,8 +54,7 @@ public abstract class AbstractStringSet implements Set<String>, Serializable,
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity   マップの初期サイズ
 	 * @param loadFactor
 	 */
 	public AbstractStringSet(final int capacity, final float loadFactor) {
@@ -67,8 +64,7 @@ public abstract class AbstractStringSet implements Set<String>, Serializable,
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param baseSet
-	 *            元になるSet
+	 * @param baseSet 元になるSet
 	 */
 	public AbstractStringSet(final Set<String> baseSet) {
 		inner = baseSet;

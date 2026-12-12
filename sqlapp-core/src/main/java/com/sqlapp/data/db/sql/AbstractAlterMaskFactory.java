@@ -28,7 +28,6 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractAlterMaskFactory<S extends AbstractSqlBuilder<?>>
-		extends SimpleAlterSqlFactory<Mask, S> {
+public abstract class AbstractAlterMaskFactory<S extends AbstractSqlBuilder<?>> extends SimpleAlterSqlFactory<Mask, S> {
 
 }

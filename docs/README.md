@@ -1,5 +1,7 @@
 # sqlapp documentation
 
+Working with AI? Start with the [reading order and implementation/test map](development/ai-guide.md).
+
 Use this page to choose the shortest path through the sqlapp documentation.
 sqlapp can be used as a Gradle plugin, as Java libraries, or as command classes
 embedded in another tool.
@@ -30,7 +32,9 @@ references at the documentation root. Old page paths retain links to the current
 | Try sqlapp without a database | [Offline customer/order demo](getting-started/offline-demo.md) | [HTML documentation](schema/html-documentation.md) |
 | Compare Schema XML, review/apply Schema migrations or inspect data plans in a desktop GUI | [Swing migration review](../sqlapp-swing/README.md) | [Versioned migrations](gradle-plugin/versioned-migrations.md) |
 | Add sqlapp tasks to a Gradle build | [Gradle plugin getting started](gradle-plugin/getting-started.md) | [Task reference](gradle-plugin/task-reference.md) |
-| Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) |
+| Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | Use the Schema model or SQL APIs from Java | [Java API getting started](getting-started/java-api.md) | [Published artifacts](artifacts.md) |
 | Add sqlapp libraries to Maven | [Maven getting started](getting-started/maven.md) | [Java API getting started](getting-started/java-api.md) |
 | Choose a database dialect and JDBC driver | [Published artifacts](artifacts.md) | [Compatibility matrix](compatibility.md) |
@@ -39,8 +43,8 @@ references at the documentation root. Old page paths retain links to the current
 | Upgrade sqlapp dependencies | [Upgrading sqlapp](upgrading.md) | [Compatibility matrix](compatibility.md) |
 | Contribute to sqlapp | [Architecture](development/architecture.md) | [Building and testing](development/build-and-test.md) and [CONTRIBUTING](../CONTRIBUTING.md) |
 
-Examples currently use sqlapp `0.80.0` or an explicit
-`<sqlapp-version>` placeholder. Keep the plugin, core, command, renderer, and
+Examples use the `<sqlapp-version>` placeholder; replace it with a released
+version. Keep the plugin, core, command, renderer, and
 dialect modules on the same sqlapp version.
 
 ## Gradle plugin
@@ -77,14 +81,14 @@ for `com.sqlapp.db`. The focused guides are:
   runtime classpath, dialect selection, DataSource files, paths, and outputs.
 
 The companion
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
-contains runnable Groovy DSL configurations. The
+[`sqlapp-gradle-example`](../examples/gradle/README.md)
+contains runnable Kotlin DSL configurations. The
 [example map](gradle-plugin/example-project.md) connects its tasks and files to
 the relevant guides.
 
 ## Java libraries
 
-- [Maven getting started](getting-started/maven.md) provides a complete Java 21
+- [Maven getting started](getting-started/maven.md) provides a complete Java 25
   POM, dependency scopes, dependency-tree checks, and packaging guidance.
 - [Java API getting started](getting-started/java-api.md) shows Schema model
   construction, XML round trips, JDBC dialect resolution, SQL generation, and
@@ -100,6 +104,8 @@ the relevant guides.
   Log4j, and Gradle output and lists safe diagnostic evidence.
 - [Upgrading sqlapp](upgrading.md) provides dependency, Schema XML, generated
   SQL, database-workflow, and rollback checks for a version change.
+- [Release notes](releases/README.md) list what each sqlapp release adds and
+  changes, starting with 1.0.0.
 - [Published artifacts and dependency selection](artifacts.md) lists the core,
   command, renderer, test, plugin, and database-dialect artifacts with Gradle
   and Maven examples, plus the files attached to each module publication.
@@ -151,7 +157,7 @@ transaction boundaries, and restart behavior before production use.
 
 - [Architecture](development/architecture.md) explains module boundaries, the Schema model,
   dialect discovery, command and Gradle layers, and dependency direction.
-- [Building and testing](development/build-and-test.md) gives the Java 21 setup, focused
+- [Building and testing](development/build-and-test.md) gives the Java 25 setup, focused
   Gradle commands, integration-test boundaries, and dependency diagnostics.
 - [Roadmap](development/roadmap.md) records current feature direction and known work areas.
 - [CONTRIBUTING](../CONTRIBUTING.md) contains repository contribution and

@@ -484,4 +484,19 @@ public class SqlServer2000 extends Dialect {
 	public boolean isDdlRollbackable() {
 		return true;
 	}
+
+	/**
+	 * SQL Serverは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 * ただし行末のバックスラッシュは行の継続として扱われるため、バックスラッシュの直後に改行がある値は 改行が取り除かれます（リテラルの外には出ません）。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
+
+	/** A computed column is {@code name AS (expression)}; its type follows the expression. */
+	@Override
+	public boolean declaresComputedColumnType() {
+		return false;
+	}
 }

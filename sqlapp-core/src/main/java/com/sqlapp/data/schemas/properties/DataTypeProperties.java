@@ -26,5 +26,5 @@ package com.sqlapp.data.schemas.properties;
  * 
  * @param <T>
  */
-public interface DataTypeProperties<T> extends DataTypeProperty<T>,DataTypeNameProperty<T>{
+public interface DataTypeProperties<T> extends DataTypeProperty<T>, DataTypeNameProperty<T> {
 }

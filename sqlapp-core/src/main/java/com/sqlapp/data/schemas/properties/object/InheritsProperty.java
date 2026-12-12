@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface InheritsProperty<T> extends InheritsGetter{
+public interface InheritsProperty<T> extends InheritsGetter {
 }

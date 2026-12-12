@@ -13,8 +13,8 @@ import java.util.Map;
  * must return one row per failure.
  */
 public record MigrationDataTest(String id, Type type, Severity severity, String catalogName, String schemaName,
-		String tableName, List<String> columns, String sql, Map<String, Object> parameters, long warnIf,
-		long errorIf, int maximumSamples) {
+		String tableName, List<String> columns, String sql, Map<String, Object> parameters, long warnIf, long errorIf,
+		int maximumSamples) {
 
 	public MigrationDataTest {
 		if (id == null || id.isBlank()) {

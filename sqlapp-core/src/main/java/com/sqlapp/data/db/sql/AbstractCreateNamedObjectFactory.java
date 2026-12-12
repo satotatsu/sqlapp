@@ -55,9 +55,9 @@ public abstract class AbstractCreateNamedObjectFactory<T extends AbstractNamedOb
 		} else {
 			builder.create().space();
 			builder._add(obj.getClass().getSimpleName().toUpperCase());
-			if (obj instanceof AbstractSchemaObject){
-				builder.name((AbstractSchemaObject<?>)obj, this.getOptions().isDecorateSchemaName());
-			} else{
+			if (obj instanceof AbstractSchemaObject) {
+				builder.name((AbstractSchemaObject<?>) obj, this.getOptions().isDecorateSchemaName());
+			} else {
 				builder.name(obj);
 			}
 			builder.as()._add(text);
@@ -67,7 +67,8 @@ public abstract class AbstractCreateNamedObjectFactory<T extends AbstractNamedOb
 	protected void addOptions(final T obj, List<SqlOperation> sqlList) {
 
 	}
-	protected void addOtherDefinitions(final T table, List<SqlOperation> result){
-		
+
+	protected void addOtherDefinitions(final T table, List<SqlOperation> result) {
+
 	}
 }

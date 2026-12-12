@@ -108,14 +108,12 @@ public final class DrSumSqlSupport {
 			throw new IllegalArgumentException("Dr.Sum column requires a known data type. column=" + name
 					+ ", dataTypeName=" + column.getDataTypeName());
 		}
-		if (type.isCharacter() && column.getLength() != null
-				&& column.getLength() > DrSum.MAX_VARCHAR_LENGTH) {
+		if (type.isCharacter() && column.getLength() != null && column.getLength() > DrSum.MAX_VARCHAR_LENGTH) {
 			throw new IllegalArgumentException("Dr.Sum VARCHAR length must not exceed " + DrSum.MAX_VARCHAR_LENGTH
 					+ ". column=" + name + ", length=" + column.getLength());
 		}
 		if (type.isBinary()) {
-			throw new IllegalArgumentException(
-					"Dr.Sum has no binary data type. column=" + name + ", dataType=" + type);
+			throw new IllegalArgumentException("Dr.Sum has no binary data type. column=" + name + ", dataType=" + type);
 		}
 	}
 
@@ -140,7 +138,8 @@ public final class DrSumSqlSupport {
 	static void validateIndex(final Index index) {
 		if (index.isUnique()) {
 			throw new IllegalArgumentException(
-					"Dr.Sum search indexes cannot be unique; use a UNIQUE constraint instead. index=" + index.getName());
+					"Dr.Sum search indexes cannot be unique; use a UNIQUE constraint instead. index="
+							+ index.getName());
 		}
 		if (index.getColumns().size() != 1) {
 			throw new IllegalArgumentException(
@@ -193,8 +192,9 @@ public final class DrSumSqlSupport {
 		if (fractional != null) {
 			final Long digits = column.getLength();
 			if (digits != null && (digits < 0 || digits > DrSum.MAX_FRACTIONAL_SECONDS)) {
-				throw new IllegalArgumentException("Dr.Sum " + fractional
-						+ " fractional second digits must be 0 to 6. column=" + column.getName() + ", digits=" + digits);
+				throw new IllegalArgumentException(
+						"Dr.Sum " + fractional + " fractional second digits must be 0 to 6. column=" + column.getName()
+								+ ", digits=" + digits);
 			}
 			builder._add(fractional);
 			if (digits != null) {
@@ -235,12 +235,10 @@ public final class DrSumSqlSupport {
 	/** Validates a Dr.Sum comment (at most 1,023 characters, no tab or newline). */
 	static String validateComment(final String comment, final String target) {
 		if (comment.length() > 1023) {
-			throw new IllegalArgumentException(
-					"Dr.Sum comment must not exceed 1023 characters. target=" + target);
+			throw new IllegalArgumentException("Dr.Sum comment must not exceed 1023 characters. target=" + target);
 		}
 		if (comment.indexOf('\t') >= 0 || comment.indexOf('\n') >= 0 || comment.indexOf('\r') >= 0) {
-			throw new IllegalArgumentException(
-					"Dr.Sum comment must not contain tabs or line breaks. target=" + target);
+			throw new IllegalArgumentException("Dr.Sum comment must not contain tabs or line breaks. target=" + target);
 		}
 		return comment;
 	}

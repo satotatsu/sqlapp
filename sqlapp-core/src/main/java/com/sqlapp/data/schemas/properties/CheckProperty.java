@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface CheckProperty<T>{
+public interface CheckProperty<T> {
 	String getCheck();
 
 	T setCheck(String value);

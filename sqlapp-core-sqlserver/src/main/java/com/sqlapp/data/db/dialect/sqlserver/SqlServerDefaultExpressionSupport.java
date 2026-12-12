@@ -10,6 +10,10 @@ import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpression;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.EvaluationPoint;
@@ -172,5 +176,143 @@ public class SqlServerDefaultExpressionSupport extends StandardDefaultExpression
 			return !lower.contains("sysdatetime") && !lower.contains("sysutcdatetime");
 		}
 		return true;
+	}
+
+	@Override
+	protected Map<String, UuidSemantics> uuidFunctions() {
+		final Map<String, UuidSemantics> functions = new java.util.HashMap<>();
+		functions.put("newid", UuidSemantics.of(Version.RANDOM, Form.NATIVE));
+		if (getDialect() instanceof SqlServer2005) {
+			functions.put("newsequentialid", UuidSemantics.of(Version.PRODUCT_SPECIFIC, Form.NATIVE));
+		}
+		return functions;
+	}
+
+	/** Converting {@code uniqueidentifier} to text yields upper-case digits. */
+	@Override
+	public boolean uuidTextUppercase() {
+		return true;
+	}
+
+	@Override
+	public List<UuidCandidate> uuidCandidates(final Form form) {
+		final String text = "CONVERT(varchar(36),newid())";
+		return switch (form) {
+		case NATIVE -> getDialect() instanceof SqlServer2005
+				? List.of(new UuidCandidate("newid()", UuidSemantics.of(Version.RANDOM, form)),
+						new UuidCandidate("newsequentialid()", UuidSemantics.of(Version.PRODUCT_SPECIFIC, form)))
+				: List.of(new UuidCandidate("newid()", UuidSemantics.of(Version.RANDOM, form)));
+		case TEXT -> List.of(new UuidCandidate("lower(" + text + ")", new UuidSemantics(Version.RANDOM, form, false)),
+				new UuidCandidate(text, new UuidSemantics(Version.RANDOM, form, true)));
+		case HEX -> List.of(
+				new UuidCandidate("lower(replace(" + text + ",'-',''))",
+						new UuidSemantics(Version.RANDOM, form, false)),
+				new UuidCandidate("replace(" + text + ",'-','')", new UuidSemantics(Version.RANDOM, form, true)));
+		case BINARY ->
+			List.of(new UuidCandidate("CONVERT(binary(16),newid())", UuidSemantics.of(Version.RANDOM, form)));
+		};
+	}
+
+	@Override
+	protected DefaultExpression.SequenceNextValue parseSequence(final List<Token> tokens) {
+		return nextValueFor(tokens);
+	}
+
+	/** Sequences exist from SQL Server 2012. */
+	@Override
+	public String sequenceNextValue(final String schema, final String name) {
+		return getDialect() instanceof SqlServer2012 ? "NEXT VALUE FOR " + qualifiedName(schema, name) : null;
+	}
+
+	/**
+	 * The login name, which is what CURRENT_USER or USER returns in most other
+	 * products.
+	 */
+	@Override
+	public String currentUser() {
+		return "SUSER_SNAME()";
+	}
+
+	@Override
+	public Concatenation concatenate(final java.util.List<String> operands, final boolean ignoreNull) {
+		return ignoreNull ? new Concatenation("CONCAT(" + String.join(", ", operands) + ")", true)
+				: new Concatenation("(" + String.join(" + ", operands) + ")", false);
+	}
+
+	@Override
+	public boolean pipesConcatenate() {
+		return false;
+	}
+
+	@Override
+	public boolean plusConcatenatesText() {
+		return true;
+	}
+
+	@Override
+	public String characterLengthFunction() {
+		return "LEN";
+	}
+
+	@Override
+	public String substringFunction() {
+		return "SUBSTRING";
+	}
+
+	@Override
+	public String ceilingFunction() {
+		return "CEILING";
+	}
+
+	@Override
+	public boolean roundNeedsDigits() {
+		return true;
+	}
+
+	@Override
+	public String modulo(final String left, final String right) {
+		return left + " % " + right;
+	}
+
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return "DATEADD(" + unit.name() + ", " + amount + ", " + sql + ")";
+	}
+
+	@Override
+	public boolean numberAddsDays() {
+		return true;
+	}
+
+	@Override
+	public boolean likeCharacterClasses() {
+		return true;
+	}
+
+	/** Filtered indexes allow only simple comparisons, IN and IS [NOT] NULL. */
+	@Override
+	public boolean indexPredicateAllowsExpressions() {
+		return false;
+	}
+
+	/** CONVERT(varchar, x) and CAST(x AS varchar) are 30 characters long. */
+	@Override
+	public Long defaultCastLength() {
+		return 30L;
+	}
+
+	@Override
+	public boolean convertTypeFirst() {
+		return true;
+	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		return "DATEDIFF(" + unit.name().toLowerCase(java.util.Locale.ROOT) + ", " + start + ", " + end + ")";
+	}
+
+	@Override
+	public String dateLiteral(final String iso) {
+		return "CAST('" + iso + "' AS date)";
 	}
 }

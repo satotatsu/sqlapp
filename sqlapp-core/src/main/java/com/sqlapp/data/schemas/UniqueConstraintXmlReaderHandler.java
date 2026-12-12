@@ -28,7 +28,7 @@ package com.sqlapp.data.schemas;
 class UniqueConstraintXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<UniqueConstraint> {
 
 	public UniqueConstraintXmlReaderHandler() {
-		super(()->new UniqueConstraint());
+		super(() -> new UniqueConstraint());
 	}
 
 	@Override

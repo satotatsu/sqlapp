@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface PartitionFunctionProperty<T extends DbCommonObject<?>> extends PartitionFunctionNameProperty<T>{
+public interface PartitionFunctionProperty<T extends DbCommonObject<?>> extends PartitionFunctionNameProperty<T> {
 
-	default PartitionFunction getPartitionFunction(){
-		PartitionFunction obj= SimpleBeanUtils.getField(this, SchemaProperties.PARTITION_FUNCTION_NAME.getLabel().replaceAll("Name", ""));
+	default PartitionFunction getPartitionFunction() {
+		PartitionFunction obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.PARTITION_FUNCTION_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setPartitionFunction(obj);
 		}
@@ -44,31 +45,32 @@ public interface PartitionFunctionProperty<T extends DbCommonObject<?>> extends 
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setPartitionFunction(PartitionFunction value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getPartitionFunctionFromParent(value, (DbCommonObject<?>)this);
+	default T setPartitionFunction(PartitionFunction value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getPartitionFunctionFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.PARTITION_FUNCTION_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.PARTITION_FUNCTION_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getPartitionFunctionName(){
-		return getPartitionFunction()==null?null:getPartitionFunction().getName();
+	default String getPartitionFunctionName() {
+		return getPartitionFunction() == null ? null : getPartitionFunction().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setPartitionFunctionName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setPartitionFunction(null);
-		} else{
-			if (this.getPartitionFunction()==null||!CommonUtils.eq(this.getPartitionFunctionName(), name)){
-				PartitionFunction obj=new PartitionFunction(name);
+		} else {
+			if (this.getPartitionFunction() == null || !CommonUtils.eq(this.getPartitionFunctionName(), name)) {
+				PartitionFunction obj = new PartitionFunction(name);
 				this.setPartitionFunction(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

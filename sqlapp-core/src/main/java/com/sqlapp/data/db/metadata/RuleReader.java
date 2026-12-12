@@ -24,26 +24,30 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Rule;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class RuleReader extends AbstractSchemaObjectReader<Rule>{
+public abstract class RuleReader extends AbstractSchemaObjectReader<Rule> {
 	/**
 	 * ルール名
 	 */
-	protected final static String RULE_NAME="rule_name";
-	
+	protected final static String RULE_NAME = "rule_name";
+
 	protected RuleReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.RULES;
 	}
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.RULE.getCamelCaseNameLabel();
 	}
 

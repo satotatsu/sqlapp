@@ -37,8 +37,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class ColumnPrivilege extends
-		AbstractObjectPrivilege<ColumnPrivilege> implements
+public final class ColumnPrivilege extends AbstractObjectPrivilege<ColumnPrivilege> implements
 		HasParent<ColumnPrivilegeCollection>, TableNameProperty<ColumnPrivilege>, ColumnNameProperty<ColumnPrivilege> {
 	/**
 	 * serialVersionUID
@@ -48,8 +47,8 @@ public final class ColumnPrivilege extends
 	private String columnName;
 
 	@Override
-	protected Supplier<ColumnPrivilege> newInstance(){
-		return ()->new ColumnPrivilege();
+	protected Supplier<ColumnPrivilege> newInstance() {
+		return () -> new ColumnPrivilege();
 	}
 
 	@Override
@@ -141,8 +140,7 @@ public final class ColumnPrivilege extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override

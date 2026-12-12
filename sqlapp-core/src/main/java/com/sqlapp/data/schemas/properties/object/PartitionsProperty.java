@@ -19,6 +19,6 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface PartitionsProperty<T> extends PartitionsGetter{
+public interface PartitionsProperty<T> extends PartitionsGetter {
 
 }

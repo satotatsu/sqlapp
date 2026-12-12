@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.Setting;
 
-public abstract class SettingReader extends AbstractCatalogNamedObjectMetadataReader<Setting>{
+public abstract class SettingReader extends AbstractCatalogNamedObjectMetadataReader<Setting> {
 
 	protected SettingReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.SETTINGS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.SETTING.getCamelCaseNameLabel();
 	}
 

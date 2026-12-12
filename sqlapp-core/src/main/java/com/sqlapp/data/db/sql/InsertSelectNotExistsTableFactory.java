@@ -27,6 +27,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public class InsertSelectNotExistsTableFactory extends AbstractInsertSelectNotExistsTableFactory<AbstractSqlBuilder<?>> {
+public class InsertSelectNotExistsTableFactory
+		extends AbstractInsertSelectNotExistsTableFactory<AbstractSqlBuilder<?>> {
 
 }

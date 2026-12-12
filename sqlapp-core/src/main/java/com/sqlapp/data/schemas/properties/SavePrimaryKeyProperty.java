@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface SavePrimaryKeyProperty<T> {
 	boolean isSavePrimaryKey();
+
 	T setSavePrimaryKey(boolean value);
 }

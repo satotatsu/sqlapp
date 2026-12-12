@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Directory;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class DirectoryReader extends AbstractCatalogNamedObjectMetadataReader<Directory>{
+public abstract class DirectoryReader extends AbstractCatalogNamedObjectMetadataReader<Directory> {
 
 	protected DirectoryReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.DIRECTORIES;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.DIRECTORY.getCamelCaseNameLabel();
 	}
 

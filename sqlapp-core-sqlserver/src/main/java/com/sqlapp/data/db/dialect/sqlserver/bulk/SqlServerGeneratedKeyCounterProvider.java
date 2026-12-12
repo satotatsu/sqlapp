@@ -79,4 +79,56 @@ public class SqlServerGeneratedKeyCounterProvider implements GeneratedKeyCounter
 		}
 		return builder.name(table.getName()).toString();
 	}
+
+	@Override
+	public boolean supportsSequences(final Dialect dialect) {
+		return dialect instanceof com.sqlapp.data.db.dialect.sqlserver.SqlServer2012;
+	}
+
+	/**
+	 * {@code last_used_value} (2017+) is NULL until the first value was handed out;
+	 * the start value is next then. Without it, {@code current_value} is used,
+	 * which is at most one increment short and therefore never makes a restart move
+	 * the sequence back.
+	 */
+	@Override
+	public BigInteger sequenceNext(final Connection connection, final Dialect dialect, final String schema,
+			final String name) throws SQLException {
+		final String qualified = sequenceName(dialect, schema, name);
+		try (var statement = connection.prepareStatement("SELECT CAST(current_value AS DECIMAL(38)),"
+				+ " CAST(increment AS DECIMAL(38)), CAST(start_value AS DECIMAL(38)),"
+				+ " CAST(last_used_value AS DECIMAL(38)) FROM sys.sequences WHERE object_id = OBJECT_ID(?)")) {
+			statement.setString(1, qualified);
+			try (var rows = statement.executeQuery()) {
+				if (!rows.next()) {
+					return null;
+				}
+				final BigDecimal lastUsed = rows.getBigDecimal(4);
+				return lastUsed == null ? rows.getBigDecimal(3).toBigIntegerExact()
+						: lastUsed.add(rows.getBigDecimal(2)).toBigIntegerExact();
+			}
+		} catch (final SQLException olderThan2017) {
+			try (var statement = connection.prepareStatement(
+					"SELECT CAST(current_value AS DECIMAL(38)) FROM sys.sequences WHERE object_id = OBJECT_ID(?)")) {
+				statement.setString(1, qualified);
+				try (var rows = statement.executeQuery()) {
+					return rows.next() ? rows.getBigDecimal(1).toBigIntegerExact() : null;
+				}
+			}
+		}
+	}
+
+	@Override
+	public List<String> restartSequence(final Connection connection, final Dialect dialect, final String schema,
+			final String name, final BigInteger next) throws SQLException {
+		final String sql = "ALTER SEQUENCE " + sequenceName(dialect, schema, name) + " RESTART WITH " + next;
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+		return List.of(sql);
+	}
+
+	private static String sequenceName(final Dialect dialect, final String schema, final String name) {
+		return (schema == null ? "" : dialect.quoteIdentifier(schema) + ".") + dialect.quoteIdentifier(name);
+	}
 }

@@ -23,10 +23,11 @@ import java.time.ZoneId;
 
 /**
  * ZoneId配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class ZoneIdArrayConverter extends AbstractArrayConverter<ZoneId[],ZoneId>{
+public class ZoneIdArrayConverter extends AbstractArrayConverter<ZoneId[], ZoneId> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class ZoneIdArrayConverter extends AbstractArrayConverter<ZoneId[],ZoneId
 
 	@Override
 	protected void setArray(ZoneId[] array, int i, ZoneId value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

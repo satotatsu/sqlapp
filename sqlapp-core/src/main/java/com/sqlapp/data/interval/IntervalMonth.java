@@ -23,82 +23,88 @@ import static com.sqlapp.util.CommonUtils.isEmpty;
 
 /**
  * INTERVAL MONTH型
+ * 
  * @author satoh
  *
  */
-public class IntervalMonth extends Interval{
+public class IntervalMonth extends Interval {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 4867783820152641027L;
-    /**
-     * コンストラクタ
-     */
-	public IntervalMonth(){
-    }
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 */
+	public IntervalMonth() {
+	}
+
+	/**
+	 * コンストラクタ
+	 * 
 	 * @param months
 	 */
-    public IntervalMonth(int months){
-        super(0, months
-        		, 0, 0
-        		, 0, 0
-        		, 0);
-    }
+	public IntervalMonth(int months) {
+		super(0, months, 0, 0, 0, 0, 0);
+	}
 
-    /**
-     * IntervalからIntervalMonthへの変換
-     * @param interval
-     */
-    public static IntervalMonth toMonthType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalMonthへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalMonth toMonthType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-		IntervalMonth result=new IntervalMonth(value.getMonthsFull());
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
+		IntervalMonth result = new IntervalMonth(value.getMonthsFull());
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
 
-    /**
-     * 文字列からIntervalMonthの構築
-     * @param val
-     */
-    public static IntervalMonth parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, YEAR, MONTH);
-    	}
-    	return toMonthType(interval);
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalMonth clone(){
-		return (IntervalMonth)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
-    	builder.append(getMonthsFull());
-    	builder.append("");
-    	return builder.toString();
-    }
+	/**
+	 * 文字列からIntervalMonthの構築
+	 * 
+	 * @param val
+	 */
+	public static IntervalMonth parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, YEAR, MONTH);
+		}
+		return toMonthType(interval);
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalMonth clone() {
+		return (IntervalMonth) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
+		builder.append(getMonthsFull());
+		builder.append("");
+		return builder.toString();
+	}
 }

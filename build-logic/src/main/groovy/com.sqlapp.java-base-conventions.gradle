@@ -1,0 +1,90 @@
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+
+plugins {
+	id('java-library')
+	id('jacoco')
+	id('eclipse')
+}
+
+def defaultEncoding = project.property('defaultEncoding').toString()
+
+java {
+	withJavadocJar();
+	withSourcesJar();
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25);
+	}
+}
+
+tasks.named('javadoc', Javadoc) {
+	options {
+		author=false
+		locale='en_US'
+		encoding=defaultEncoding
+		docEncoding=defaultEncoding
+		charSet=defaultEncoding
+		// Avoid bundling the same multi-megabyte web fonts in every module's Javadoc.
+		addBooleanOption('-no-fonts', true)
+	}
+	if(JavaVersion.current().isJava9Compatible()) {
+		options.addBooleanOption('html5', true)
+	}
+	failOnError=false
+	source = sourceSets.main.allJava
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = defaultEncoding
+}
+['compileJava', 'compileTestJava'].each { taskName ->
+	tasks.named(taskName, JavaCompile) {
+		options.compilerArgs = ['-Xlint:unchecked', '-Xlint:deprecation', '-parameters']
+	}
+}
+
+eclipse {
+	project {
+		buildCommand 'org.eclipse.buildship.core.gradleprojectbuilder'
+		natures 'org.eclipse.buildship.core.gradleprojectnature'
+	}
+	classpath {
+		downloadSources = true
+		downloadJavadoc = true
+	}
+	// Eclipse から "Refresh Gradle Project" を呼び出した時に実行されるタスク
+	synchronizationTasks 'cleanEclipse', 'eclipse'
+}
+
+dependencies {
+	// For test
+	testImplementation("org.hamcrest:hamcrest-library:3.0")
+
+	testImplementation("cglib:cglib-nodep:3.3.0")
+	testImplementation 'org.objenesis:objenesis:3.4'
+
+
+	testImplementation(platform('org.junit:junit-bom:6.1.0'))
+	testImplementation('org.junit.jupiter:junit-jupiter')
+	testRuntimeOnly('org.junit.platform:junit-platform-launcher')
+}
+
+tasks.named('test', Test) {
+	useJUnitPlatform()
+}
+
+tasks.withType(Test).configureEach {
+	testLogging {
+		events 'skipped', 'failed'
+		exceptionFormat = 'full'
+		info {
+			events 'skipped', 'passed', 'failed', 'standardOut', 'standardError'
+			showStandardStreams = true
+		}
+	}
+}
+
+jacoco { toolVersion = '0.8.16' }

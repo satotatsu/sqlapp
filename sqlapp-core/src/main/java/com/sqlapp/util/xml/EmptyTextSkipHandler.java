@@ -48,8 +48,8 @@ public class EmptyTextSkipHandler extends AbstractStaxElementHandler {
 			if (isEmpty(text)) {
 				return true;
 			}
-			for(int i=0;i<text.length();i++){
-				if (!Character.isWhitespace(text.charAt(i))){
+			for (int i = 0; i < text.length(); i++) {
+				if (!Character.isWhitespace(text.charAt(i))) {
 					return false;
 				}
 			}
@@ -63,21 +63,18 @@ public class EmptyTextSkipHandler extends AbstractStaxElementHandler {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util
 	 * .StaxReader)
 	 */
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		if (reader.hasNext()) {
 			reader.next();
 		}
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 	}
 }

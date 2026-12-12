@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface PasswordProperty<T>{
+public interface PasswordProperty<T> {
 	/**
 	 * パスワードを取得します
 	 * 

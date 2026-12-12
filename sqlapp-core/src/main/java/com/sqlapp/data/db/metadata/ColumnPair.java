@@ -23,6 +23,7 @@ import com.sqlapp.util.ToStringBuilder;
 
 /**
  * Foreign Key Constraint 生成時に一時的に使用するクラス
+ * 
  * @author satoh
  *
  */
@@ -32,10 +33,10 @@ public class ColumnPair {
 	public String refTableName;
 	public String refSchemaName;
 	public String refCatalogName;
-	
+
 	@Override
-	public String toString(){
-		ToStringBuilder builder=new ToStringBuilder();
+	public String toString() {
+		ToStringBuilder builder = new ToStringBuilder();
 		builder.add("columnName", columnName);
 		builder.add("refColumnName", refColumnName);
 		builder.add("refTableName", refTableName);

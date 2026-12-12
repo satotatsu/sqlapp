@@ -28,5 +28,6 @@ package com.sqlapp.data.schemas.properties;
 public interface PartitionParentNameProperty<T> {
 
 	String getPartitionParentName();
+
 	T setPartitionParentName(String value);
 }

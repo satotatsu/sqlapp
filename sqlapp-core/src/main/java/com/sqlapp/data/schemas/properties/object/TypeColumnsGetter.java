@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.TypeColumnCollection;
 
 public interface TypeColumnsGetter {
-	
+
 	TypeColumnCollection getColumns();
 }

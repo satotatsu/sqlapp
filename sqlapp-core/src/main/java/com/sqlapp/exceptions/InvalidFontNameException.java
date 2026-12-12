@@ -22,26 +22,26 @@ package com.sqlapp.exceptions;
 import com.sqlapp.util.FontUtils;
 import com.sqlapp.util.OutputTextBuilder;
 
-public class InvalidFontNameException extends CommandException{
+public class InvalidFontNameException extends CommandException {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 4226531603314837670L;
-	
+
 	private String fontname;
 
 	public InvalidFontNameException(String fontname) {
-        super(createMessage(fontname));
-		this.fontname=fontname;
-    }
+		super(createMessage(fontname));
+		this.fontname = fontname;
+	}
 
-	private static String createMessage(String fontname){
-		StringBuilder builder=new StringBuilder();
-		builder.append("fontname="+fontname);
+	private static String createMessage(String fontname) {
+		StringBuilder builder = new StringBuilder();
+		builder.append("fontname=" + fontname);
 		builder.append("\n");
 		builder.append("Available font=\n");
-		OutputTextBuilder textBuilder=new OutputTextBuilder();
+		OutputTextBuilder textBuilder = new OutputTextBuilder();
 		textBuilder.append(FontUtils.getFontNamesAsTable());
 		builder.append(textBuilder.toString());
 		return builder.toString();
@@ -61,6 +61,4 @@ public class InvalidFontNameException extends CommandException{
 		this.fontname = fontname;
 	}
 
-
-	
 }

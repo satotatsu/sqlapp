@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface SchemaPrivilegesProperty<T> extends SchemaPrivilegesGetter{
+public interface SchemaPrivilegesProperty<T> extends SchemaPrivilegesGetter {
 }

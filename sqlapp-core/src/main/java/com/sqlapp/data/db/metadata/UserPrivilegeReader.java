@@ -25,16 +25,18 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.UserPrivilege;
+
 /**
  * ユーザー権限
+ * 
  * @author satoh
  *
  */
-public abstract class UserPrivilegeReader extends AbstractCatalogObjectMetadataReader<UserPrivilege>{
+public abstract class UserPrivilegeReader extends AbstractCatalogObjectMetadataReader<UserPrivilege> {
 	/**
 	 * オブジェクト名
 	 */
-	private String userName=null;
+	private String userName = null;
 
 	public String getUserName() {
 		return userName;
@@ -49,7 +51,7 @@ public abstract class UserPrivilegeReader extends AbstractCatalogObjectMetadataR
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.USER_PRIVILEGES;
 	}
 
@@ -57,17 +59,17 @@ public abstract class UserPrivilegeReader extends AbstractCatalogObjectMetadataR
 	 * カタログ名、スキーマ名、ディレクトリ名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName());
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getUserName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
+		context.put(getNameLabel(), nativeCaseString(connection, this.getUserName()));
 		return context;
 	}
 
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return "userName";
 	}
 
-	protected String getObjectName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getObjectName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
 }

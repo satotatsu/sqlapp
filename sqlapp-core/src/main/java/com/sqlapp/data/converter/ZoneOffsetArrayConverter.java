@@ -23,10 +23,11 @@ import java.time.ZoneOffset;
 
 /**
  * ZoneOffset配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class ZoneOffsetArrayConverter extends AbstractArrayConverter<ZoneOffset[],ZoneOffset>{
+public class ZoneOffsetArrayConverter extends AbstractArrayConverter<ZoneOffset[], ZoneOffset> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class ZoneOffsetArrayConverter extends AbstractArrayConverter<ZoneOffset[
 
 	@Override
 	protected void setArray(ZoneOffset[] array, int i, ZoneOffset value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

@@ -41,8 +41,7 @@ public class VfsClassSearcher extends AbstractClassSearcher {
 	 * boolean)
 	 */
 	@Override
-	public <T> List<Class<?>> search(String packageName, URL url,
-			boolean recursive) {
+	public <T> List<Class<?>> search(String packageName, URL url, boolean recursive) {
 		List<Class<?>> classes = CommonUtils.list();
 		URLConnection urlConnection;
 		try {
@@ -58,9 +57,7 @@ public class VfsClassSearcher extends AbstractClassSearcher {
 			}
 			try {
 				@SuppressWarnings("unchecked")
-				Class<T> clazz = (Class<T>) loadDiscoveryClass(
-								packageName + "."
-										+ fileNameToClassName(file.getName()));
+				Class<T> clazz = (Class<T>) loadDiscoveryClass(packageName + "." + fileNameToClassName(file.getName()));
 				if (this.getFilter().test(clazz)) {
 					classes.add(clazz);
 				}
@@ -83,10 +80,7 @@ public class VfsClassSearcher extends AbstractClassSearcher {
 				try {
 					@SuppressWarnings("unchecked")
 					Class<T> clazz = (Class<T>) loadDiscoveryClass(
-									packageName
-											+ "."
-											+ fileNameToClassName(file
-													.getName()));
+							packageName + "." + fileNameToClassName(file.getName()));
 					if (this.getFilter().test(clazz)) {
 						classes.add(clazz);
 					}
@@ -97,9 +91,7 @@ public class VfsClassSearcher extends AbstractClassSearcher {
 				}
 			} else {
 				if (recursive) {
-					List<Class<?>> cls = search(
-							packageName + "." + file.getName(),
-							VfsUtils.toURL(child), recursive);
+					List<Class<?>> cls = search(packageName + "." + file.getName(), VfsUtils.toURL(child), recursive);
 					classes.addAll(cls);
 				}
 			}

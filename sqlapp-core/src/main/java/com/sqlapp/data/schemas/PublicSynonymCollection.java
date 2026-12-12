@@ -27,10 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class PublicSynonymCollection extends
-		AbstractNamedObjectCollection<PublicSynonym> implements
-		HasParent<Catalog>
-, NewElement<PublicSynonym, PublicSynonymCollection>{
+public final class PublicSynonymCollection extends AbstractNamedObjectCollection<PublicSynonym>
+		implements HasParent<Catalog>, NewElement<PublicSynonym, PublicSynonymCollection> {
 
 	/**
 	 * serialVersionUID
@@ -49,10 +47,10 @@ public final class PublicSynonymCollection extends
 	protected PublicSynonymCollection(Catalog catalog) {
 		super(catalog);
 	}
-	
+
 	@Override
-	protected Supplier<PublicSynonymCollection> newInstance(){
-		return ()->new PublicSynonymCollection();
+	protected Supplier<PublicSynonymCollection> newInstance() {
+		return () -> new PublicSynonymCollection();
 	}
 
 	@Override
@@ -73,7 +71,7 @@ public final class PublicSynonymCollection extends
 	 */
 	@Override
 	public PublicSynonymCollection clone() {
-		return (PublicSynonymCollection)super.clone();
+		return (PublicSynonymCollection) super.clone();
 	}
 
 	/*
@@ -93,6 +91,6 @@ public final class PublicSynonymCollection extends
 
 	@Override
 	protected Supplier<PublicSynonym> getElementSupplier() {
-		return ()->new PublicSynonym();
+		return () -> new PublicSynonym();
 	}
 }

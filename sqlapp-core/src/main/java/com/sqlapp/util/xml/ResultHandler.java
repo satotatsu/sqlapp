@@ -54,15 +54,13 @@ public class ResultHandler extends AbstractStaxElementHandler {
 
 	@SuppressWarnings("unchecked")
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		result.add(childObject);
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		while (reader.hasNext()) {
 			callChilds(reader, parentObject);
 		}
@@ -77,8 +75,7 @@ public class ResultHandler extends AbstractStaxElementHandler {
 	}
 
 	/**
-	 * @param result
-	 *            the result to set
+	 * @param result the result to set
 	 */
 	public void setResult(List<Object> result) {
 		this.result = result;

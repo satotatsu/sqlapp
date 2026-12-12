@@ -19,9 +19,9 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
 
 /**
- * Streams an ordered JDBC source into the fastest available SCD2 executor.
- * A dialect set-based provider avoids reading current target rows; otherwise
- * the bounded-memory prepared-statement fallback compares both ordered streams.
+ * Streams an ordered JDBC source into the fastest available SCD2 executor. A
+ * dialect set-based provider avoids reading current target rows; otherwise the
+ * bounded-memory prepared-statement fallback compares both ordered streams.
  */
 public final class JdbcStreamingMigrationSnapshotExecutor {
 	private JdbcStreamingMigrationSnapshotExecutor() {
@@ -31,8 +31,8 @@ public final class JdbcStreamingMigrationSnapshotExecutor {
 			final Connection targetConnection, final Table sourceTable, final Table targetTable,
 			final MigrationSnapshotDefinition definition, final Instant effectiveAt, final int fetchSize,
 			final int batchSize) throws SQLException {
-		return execute(sourceConnection, targetConnection, sourceTable, targetTable, definition, effectiveAt,
-				fetchSize, batchSize, MigrationSnapshotExecutionGuard.NO_OP);
+		return execute(sourceConnection, targetConnection, sourceTable, targetTable, definition, effectiveAt, fetchSize,
+				batchSize, MigrationSnapshotExecutionGuard.NO_OP);
 	}
 
 	public static MigrationSnapshotExecutionResult execute(final Connection sourceConnection,
@@ -52,18 +52,18 @@ public final class JdbcStreamingMigrationSnapshotExecutor {
 		validateColumns(targetTable, columns, "target");
 		final Dialect sourceDialect = DialectResolver.getInstance().getDialect(sourceConnection);
 		final Dialect targetDialect = DialectResolver.getInstance().getDialect(targetConnection);
-		try (var source = new RowStream(sourceConnection, selectSql(sourceDialect, sourceTable, definition, columns, false),
-				columns, fetchSize)) {
+		try (var source = new RowStream(sourceConnection,
+				selectSql(sourceDialect, sourceTable, definition, columns, false), columns, fetchSize)) {
 			try {
 				final var setBased = SetBasedMigrationSnapshotResolver.find(targetDialect);
 				if (setBased.isPresent()) {
-					return setBased.get().execute(targetConnection, targetTable, definition, effectiveAt, source, batchSize,
-							guard);
+					return setBased.get().execute(targetConnection, targetTable, definition, effectiveAt, source,
+							batchSize, guard);
 				}
 				try (var current = new RowStream(targetConnection,
 						selectSql(targetDialect, targetTable, definition, columns, true), columns, fetchSize)) {
-					return JdbcBatchMigrationSnapshotExecutor.executeStreaming(targetConnection, targetTable, definition,
-							effectiveAt, source, current, batchSize, guard);
+					return JdbcBatchMigrationSnapshotExecutor.executeStreaming(targetConnection, targetTable,
+							definition, effectiveAt, source, current, batchSize, guard);
 				}
 			} catch (CursorFailure e) {
 				throw e.sqlException;
@@ -75,13 +75,13 @@ public final class JdbcStreamingMigrationSnapshotExecutor {
 			final MigrationSnapshotDefinition definition, final List<String> columns, final boolean currentOnly) {
 		final StringBuilder sql = new StringBuilder("SELECT ")
 				.append(columns.stream().map(dialect::quote).collect(java.util.stream.Collectors.joining(", ")))
-				.append(" FROM ").append(dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName()));
+				.append(" FROM ")
+				.append(dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName()));
 		if (currentOnly) {
 			sql.append(" WHERE ").append(dialect.quote(definition.validToColumn())).append(" IS NULL");
 		}
-		sql.append(" ORDER BY ")
-				.append(definition.keyColumns().stream().map(dialect::quote)
-						.collect(java.util.stream.Collectors.joining(", ")));
+		sql.append(" ORDER BY ").append(definition.keyColumns().stream().map(dialect::quote)
+				.collect(java.util.stream.Collectors.joining(", ")));
 		return sql.toString();
 	}
 
@@ -99,8 +99,8 @@ public final class JdbcStreamingMigrationSnapshotExecutor {
 		private final ResultSet resultSet;
 		private boolean iteratorCreated;
 
-		private RowStream(final Connection connection, final String sql, final List<String> columns, final int fetchSize)
-				throws SQLException {
+		private RowStream(final Connection connection, final String sql, final List<String> columns,
+				final int fetchSize) throws SQLException {
 			this.columns = List.copyOf(columns);
 			this.statement = connection.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
 			try {

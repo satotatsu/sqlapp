@@ -77,6 +77,19 @@ public enum ValueSelectStrategy {
 				: new WeightedSelectionFunction(values, weightExpression, evaluator, random);
 	}
 
+	/**
+	 * @param weightEvaluator evaluates the weight expression for a row
+	 */
+	public AbstractValueSelectionFunction createValueSelectionFunction(List<Map<String, Object>> values,
+			String weightExpression, java.util.function.BiFunction<String, Map<String, Object>, Object> weightEvaluator,
+			java.util.Random random) {
+		if (this == NEXT_VALUE) {
+			return new SimpleValueSelectionFunction(values);
+		}
+		return CommonUtils.isEmpty(weightExpression) ? new RandomValueSelectionFunction(values, random)
+				: new WeightedSelectionFunction(values, weightExpression, weightEvaluator, random);
+	}
+
 	public static String[] stringValues() {
 		final String[] values = new String[values().length];
 		int i = 0;

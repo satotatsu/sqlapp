@@ -109,7 +109,10 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 
 	private Set<String> evaluatedParameterNames = CommonUtils.linkedSet();
 
-	/** Records a parameter used to emit SQL or bind a value; declarations alone do not count. */
+	/**
+	 * Records a parameter used to emit SQL or bind a value; declarations alone do
+	 * not count.
+	 */
 	public void registerEvaluatedParameter(String name) {
 		if (name != null) {
 			if (evaluatedParameterNames == null) {
@@ -644,8 +647,8 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 			if (getFetchSize() != null) {
 				statement.setFetchSize(getFetchSize().intValue());
 			}
-			statement.setFetchDirection(
-					getFetchDirection() != null ? getFetchDirection().getValue() : FetchDirection.getDefault().getValue());
+			statement.setFetchDirection(getFetchDirection() != null ? getFetchDirection().getValue()
+					: FetchDirection.getDefault().getValue());
 			return statement;
 		} catch (SQLException | RuntimeException | Error failure) {
 			FileUtils.close(statement);
@@ -710,8 +713,10 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 	 */
 	private void setParameters(final PreparedStatement statement, final Dialect dialect,
 			final BindParameter bindParameter, final int index) throws SQLException {
-		if (bindParameter.getColumn() != null && bindParameter.getColumn().getDataType() == bindParameter.getDataType()) {
-			JdbcParameterBinder.bindColumn(statement, dialect, bindParameter.getColumn(), index, bindParameter.getValue());
+		if (bindParameter.getColumn() != null
+				&& bindParameter.getColumn().getDataType() == bindParameter.getDataType()) {
+			JdbcParameterBinder.bindColumn(statement, dialect, bindParameter.getColumn(), index,
+					bindParameter.getValue());
 			return;
 		}
 		JdbcParameterBinder.bind(statement, dialect, bindParameter.getDataType(), index, bindParameter.getValue());

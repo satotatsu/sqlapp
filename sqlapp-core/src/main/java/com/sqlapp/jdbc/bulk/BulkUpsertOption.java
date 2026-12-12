@@ -47,12 +47,10 @@ public class BulkUpsertOption implements Serializable {
 	@Builder.Default
 	private final BulkOption bulkOption = BulkOption.defaults();
 
-	private BulkUpsertOption(final List<String> keyColumns,
-			final List<String> updateColumns, final boolean updateWhenMatched,
-			final boolean insertWhenNotMatched, final boolean useTransaction,
+	private BulkUpsertOption(final List<String> keyColumns, final List<String> updateColumns,
+			final boolean updateWhenMatched, final boolean insertWhenNotMatched, final boolean useTransaction,
 			final BulkUpsertDuplicateKeyStrategy duplicateKeyStrategy,
-			final BulkUpsertDuplicateRowSelector duplicateRowSelector,
-			final String duplicateRowSelectorFingerprint,
+			final BulkUpsertDuplicateRowSelector duplicateRowSelector, final String duplicateRowSelectorFingerprint,
 			final String stagingTableName, final BulkOption bulkOption) {
 		this.keyColumns = columns(keyColumns, "keyColumns");
 		this.updateColumns = columns(updateColumns, "updateColumns");
@@ -72,10 +70,8 @@ public class BulkUpsertOption implements Serializable {
 
 	private static List<String> columns(final List<String> values, final String role) {
 		final List<String> columns = List.copyOf(values);
-		if (columns.stream().anyMatch(value -> value.isBlank())
-				|| new HashSet<>(columns).size() != columns.size()) {
-			throw new IllegalArgumentException(
-					role + " must contain unique non-empty column names");
+		if (columns.stream().anyMatch(value -> value.isBlank()) || new HashSet<>(columns).size() != columns.size()) {
+			throw new IllegalArgumentException(role + " must contain unique non-empty column names");
 		}
 		return columns;
 	}
@@ -86,17 +82,14 @@ public class BulkUpsertOption implements Serializable {
 		}
 		if (duplicateKeyStrategy == BulkUpsertDuplicateKeyStrategy.CUSTOM) {
 			if (duplicateRowSelector == null) {
-				throw new IllegalArgumentException(
-						"duplicateRowSelector is required for CUSTOM duplicate keys");
+				throw new IllegalArgumentException("duplicateRowSelector is required for CUSTOM duplicate keys");
 			}
-			if (duplicateRowSelectorFingerprint == null
-					|| duplicateRowSelectorFingerprint.isBlank()) {
+			if (duplicateRowSelectorFingerprint == null || duplicateRowSelectorFingerprint.isBlank()) {
 				throw new IllegalArgumentException(
 						"duplicateRowSelectorFingerprint is required for CUSTOM duplicate keys");
 			}
 		} else if (duplicateRowSelector != null
-				|| (duplicateRowSelectorFingerprint != null
-						&& !duplicateRowSelectorFingerprint.isBlank())) {
+				|| (duplicateRowSelectorFingerprint != null && !duplicateRowSelectorFingerprint.isBlank())) {
 			throw new IllegalArgumentException(
 					"duplicateRowSelector and its fingerprint require CUSTOM duplicate keys");
 		}

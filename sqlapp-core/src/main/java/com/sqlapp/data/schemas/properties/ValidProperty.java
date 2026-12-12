@@ -27,9 +27,8 @@ public interface ValidProperty<T> {
 	boolean isValid();
 
 	/**
-	 * @param Valid
-	 *            the Valid to set
+	 * @param Valid the Valid to set
 	 */
 	T setValid(boolean value);
-	
+
 }

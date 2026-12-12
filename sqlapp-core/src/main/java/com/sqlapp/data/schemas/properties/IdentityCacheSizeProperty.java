@@ -23,6 +23,6 @@ public interface IdentityCacheSizeProperty<T> {
 	Integer getIdentityCacheSize();
 
 	T setIdentityCacheSize(int value);
-	
+
 	T setIdentityCacheSize(Number value);
 }

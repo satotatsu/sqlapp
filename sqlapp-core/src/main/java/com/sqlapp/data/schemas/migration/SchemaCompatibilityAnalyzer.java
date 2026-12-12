@@ -30,8 +30,8 @@ public final class SchemaCompatibilityAnalyzer {
 		for (final Table expectedTable : expected.getTables()) {
 			final Table actualTable = actual.getTables().get(expectedTable.getName());
 			if (actualTable == null) {
-				changes.add(change(SchemaCompatibility.BREAKING, expectedTable.getName(), "table", "present",
-						"missing", "Required table is missing"));
+				changes.add(change(SchemaCompatibility.BREAKING, expectedTable.getName(), "table", "present", "missing",
+						"Required table is missing"));
 				continue;
 			}
 			compareColumns(expectedTable, actualTable, changes);
@@ -39,8 +39,8 @@ public final class SchemaCompatibilityAnalyzer {
 		}
 		for (final Table actualTable : actual.getTables()) {
 			if (!expected.getTables().contains(actualTable.getName())) {
-				changes.add(change(SchemaCompatibility.COMPATIBLE, actualTable.getName(), "table", "absent",
-						"present", "Additional table does not break the migration contract"));
+				changes.add(change(SchemaCompatibility.COMPATIBLE, actualTable.getName(), "table", "absent", "present",
+						"Additional table does not break the migration contract"));
 			}
 		}
 		SchemaCompatibility result = SchemaCompatibility.COMPATIBLE;
@@ -65,10 +65,11 @@ public final class SchemaCompatibilityAnalyzer {
 						text(actual.getDataType()), "Column data type differs"));
 			}
 			if (expected.isIdentity() != actual.isIdentity()) {
-				changes.add(change(SchemaCompatibility.BREAKING, id, "identity", Boolean.toString(expected.isIdentity()),
-						Boolean.toString(actual.isIdentity()), "Identity generation differs"));
-			} else if (expected.isIdentity() && !Objects.equals(expected.getIdentityGenerationType(),
-					actual.getIdentityGenerationType())) {
+				changes.add(
+						change(SchemaCompatibility.BREAKING, id, "identity", Boolean.toString(expected.isIdentity()),
+								Boolean.toString(actual.isIdentity()), "Identity generation differs"));
+			} else if (expected.isIdentity()
+					&& !Objects.equals(expected.getIdentityGenerationType(), actual.getIdentityGenerationType())) {
 				changes.add(change(SchemaCompatibility.BREAKING, id, "identityGenerationType",
 						text(expected.getIdentityGenerationType()), text(actual.getIdentityGenerationType()),
 						"Identity ALWAYS/BY DEFAULT behavior differs"));
@@ -92,8 +93,8 @@ public final class SchemaCompatibilityAnalyzer {
 				final boolean generated = actual.isIdentity() || actual.getDefaultValue() != null;
 				final SchemaCompatibility level = actual.isNotNull() && !generated ? SchemaCompatibility.BREAKING
 						: SchemaCompatibility.COMPATIBLE;
-				changes.add(change(level, actualTable.getName() + "." + actual.getName(), "column", "absent",
-						"present", actual.isNotNull() && !generated ? "Additional mandatory column requires a supplied value"
+				changes.add(change(level, actualTable.getName() + "." + actual.getName(), "column", "absent", "present",
+						actual.isNotNull() && !generated ? "Additional mandatory column requires a supplied value"
 								: generated ? "Additional generated column is compatible"
 										: "Additional nullable column is compatible"));
 			}

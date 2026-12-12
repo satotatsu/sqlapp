@@ -209,6 +209,15 @@ the JDBC driver cannot return every generated key in input order.
   retrieval is covered against a newly created Access 2010 database. The
   supplied `AccessSample.accdb` is metadata-read tested, but its Japanese index
   collation is read-only with the current Jackcess version.
+- MDB/Access moved to UCanAccess 5.3.0 (Jackcess and HSQLDB unchanged). Tables
+  that UCanAccess leaves out of its SQL mirror (creation failure, or unreadable
+  data since 5.3.0) are added to JDBC metadata with `access.unresolved` instead
+  of being omitted; broken linked tables no longer abort metadata reads. See
+  `sqlapp-core-mdb/README.md` ("UCanAccess 5.3.0").
+- MDB/Access moved to UCanAccess 5.4.0 (Jackcess and HSQLDB unchanged). SELECT
+  without FROM, which the MDB dialect generates because it has no dummy table,
+  now works; JDBC metadata reports a null catalog and the Access file format as
+  product version. See `sqlapp-core-mdb/README.md` ("UCanAccess 5.4.0").
 
 - H2 2.x exposes linked-table identity through `INFORMATION_SCHEMA.TABLES`,
   but not its connection definition. The Reader recovers the TableLink object;

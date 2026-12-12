@@ -23,5 +23,6 @@ package com.sqlapp.data.schemas.properties;
  * DB製品情報IF
  * 
  */
-public interface ProductProperties<T> extends ProductNameProperty<T>, ProductMajorVersionProperty<T>, ProductMinorVersionProperty<T>, ProductRevisionProperty<T>{
+public interface ProductProperties<T> extends ProductNameProperty<T>, ProductMajorVersionProperty<T>,
+		ProductMinorVersionProperty<T>, ProductRevisionProperty<T> {
 }

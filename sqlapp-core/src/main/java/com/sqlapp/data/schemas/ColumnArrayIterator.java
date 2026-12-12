@@ -23,13 +23,14 @@ import java.util.function.BiFunction;
 
 public final class ColumnArrayIterator {
 	private final Column[] columns;
-	public ColumnArrayIterator(Column[] columns){
-		this.columns=columns;
+
+	public ColumnArrayIterator(Column[] columns) {
+		this.columns = columns;
 	}
-	
+
 	public boolean forEach(BiFunction<Integer, Column, Boolean> cons) {
-		for(int i=0;i<columns.length;i++) {
-			boolean bool=cons.apply(i, columns[i]);
+		for (int i = 0; i < columns.length; i++) {
+			boolean bool = cons.apply(i, columns[i]);
 			if (!bool) {
 				return false;
 			}

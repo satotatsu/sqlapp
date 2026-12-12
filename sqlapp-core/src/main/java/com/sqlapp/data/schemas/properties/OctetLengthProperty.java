@@ -27,12 +27,14 @@ public interface OctetLengthProperty<T> {
 
 	/**
 	 * オクテット長を設定します
+	 * 
 	 * @param maxLength
 	 */
 	T setOctetLength(long octetLength);
 
 	/**
 	 * オクテット長を設定します
+	 * 
 	 * @param maxLength
 	 */
 	T setOctetLength(Number octetLength);

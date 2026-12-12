@@ -13,7 +13,6 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelSource;
 import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
-import com.sqlapp.jdbc.sql.JdbcHandler;
 import com.sqlapp.jdbc.sql.SqlParser;
 
 /**
@@ -40,7 +39,9 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 		return qualified(source.schemaName(), source.tableName());
 	}
 
-	/** Relation expression that reads a data file; unsupported unless overridden. */
+	/**
+	 * Relation expression that reads a data file; unsupported unless overridden.
+	 */
 	protected String fileRelation(final MigrationModelSource source) {
 		throw new UnsupportedOperationException(
 				dialect.getProductName() + " cannot read a file source directly: " + source.name());
@@ -92,6 +93,23 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 		return schemaName == null ? identifier(name) : identifier(schemaName) + "." + identifier(name);
 	}
 
+	/** Fixtures for engines without the shared VALUES table-constructor syntax. */
+	protected String unionFixtureRelation(final MigrationModelUnitTest.Fixture fixture) {
+		if (fixture.sql() != null)
+			return "(" + fixture.sql().strip() + ")";
+		final List<String> rows = new java.util.ArrayList<>();
+		for (var row : fixture.rows()) {
+			final List<String> values = new java.util.ArrayList<>();
+			for (int i = 0; i < fixture.columns().size(); i++)
+				values.add(literal(row.get(i)) + " AS " + identifier(fixture.columns().get(i)));
+			rows.add("SELECT " + String.join(",", values));
+		}
+		if (rows.isEmpty())
+			rows.add("SELECT " + fixture.columns().stream().map(name -> "NULL AS " + identifier(name))
+					.collect(java.util.stream.Collectors.joining(",")) + " WHERE 1=0");
+		return "(" + String.join(" UNION ALL ", rows) + ")";
+	}
+
 	/** Always-quoted identifier, so case and reserved words are preserved. */
 	@Override
 	public String identifier(final String name) {
@@ -106,6 +124,14 @@ public abstract class AbstractMigrationModelExecutor implements MigrationModelEx
 			throws SQLException {
 		final ParametersContext context = new ParametersContext();
 		context.putAll(parameters);
-		new JdbcHandler(SqlParser.getInstance().parse(dialect, sql)).execute(connection, context);
+		try (var evaluated = SqlParser.getInstance().parse(dialect, sql).eval(context)) {
+			prepareParameters(evaluated);
+			try (var statement = evaluated.createStatement(connection)) {
+				evaluated.setBind(statement);
+				statement.execute();
+			}
+		} catch (java.io.IOException e) {
+			throw new SQLException("Could not close evaluated model parameters", e);
+		}
 	}
 }

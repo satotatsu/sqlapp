@@ -25,10 +25,11 @@ import java.util.Set;
 
 /**
  * セットの読み込みクラス
+ * 
  * @author satoh
  *
  */
-public class UpperSetHandler extends SetHandler{
+public class UpperSetHandler extends SetHandler {
 
 	@Override
 	protected Set<String> createNewInstance() {

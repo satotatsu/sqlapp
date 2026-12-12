@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TableSpaceFilesProperty<T> extends TableSpaceFilesGetter{
+public interface TableSpaceFilesProperty<T> extends TableSpaceFilesGetter {
 }

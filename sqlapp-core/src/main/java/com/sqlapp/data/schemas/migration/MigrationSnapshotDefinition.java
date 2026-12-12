@@ -15,8 +15,7 @@ public record MigrationSnapshotDefinition(String id, String tableId, List<String
 		}
 		keyColumns = columns("keyColumns", keyColumns, false);
 		trackedColumns = columns("trackedColumns", trackedColumns, false);
-		if (validFromColumn == null || validFromColumn.isBlank() || validToColumn == null
-				|| validToColumn.isBlank()) {
+		if (validFromColumn == null || validFromColumn.isBlank() || validToColumn == null || validToColumn.isBlank()) {
 			throw new IllegalArgumentException("validFromColumn and validToColumn are required");
 		}
 		currentColumn = currentColumn == null || currentColumn.isBlank() ? null : currentColumn;
@@ -26,7 +25,8 @@ public record MigrationSnapshotDefinition(String id, String tableId, List<String
 		}
 		for (final String system : List.of(validFromColumn, validToColumn)) {
 			if (!names.add(system)) {
-				throw new IllegalArgumentException("Snapshot system columns must be distinct from data columns: " + system);
+				throw new IllegalArgumentException(
+						"Snapshot system columns must be distinct from data columns: " + system);
 			}
 		}
 		if (currentColumn != null && !names.add(currentColumn)) {

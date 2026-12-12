@@ -1,0 +1,155 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.11/postgresql-42.7.11-sources.jar
+
+Source: org/postgresql/Driver.java
+/*
+ * Copyright (c) 2003, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/PGEnvironment.java
+/*
+ * Copyright (c) 2021, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/PGProperty.java
+/*
+ * Copyright (c) 2004, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/copy/CopyDual.java
+/*
+ * Copyright (c) 2016, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/copy/CopyIn.java
+/*
+ * Copyright (c) 2009, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/AsciiStringInterner.java
+/*
+ * Copyright (c) 2020, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/CachedQuery.java
+/*
+ * Copyright (c) 2015, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/CommandCompleteParser.java
+/*
+ * Copyright (c) 2018, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/ConnectionFactory.java
+// Copyright (c) 2004, Open Cloud Limited.
+
+Source: org/postgresql/core/JavaVersion.java
+/*
+ * Copyright (c) 2017, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/Parser.java
+/*
+ * Copyright (c) 2006, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/PgMessageType.java
+/*
+ * Copyright (c) 2025, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/QueryExecutorCloseAction.java
+/*
+ * Copyright (c) 2023, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/TypeInfo.java
+/*
+ * Copyright (c) 2008, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/core/v3/ChannelBinding.java
+/*
+ * Copyright (c) 2024, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/ds/PGPooledConnection.java
+/*
+ * Copyright (c) 2004, PostgreSQL Global Development Group.
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/hostchooser/GlobalHostStatusTracker.java
+/*
+ * Copyright (c) 2014, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/jdbc/AbstractBlobClob.java
+/*
+ * Copyright (c) 2005, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/jdbc/EscapeSyntaxCallMode.java
+/*
+ * Copyright (c) 2019, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/util/ByteConverter.java
+/*
+ * Copyright (c) 2011, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/util/ClassUtils.java
+/*
+ * Copyright (c) 2026, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/util/HostSpec.java
+/*
+ * Copyright (c) 2012, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+
+Source: org/postgresql/util/LazyCleanerImpl.java
+/* changes were made to move it into the org.postgresql.util package
+ *
+ * Copyright 2022 Juan Lopes
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+Source: org/postgresql/xa/PGXADataSourceFactory.java
+/*
+ * Copyright (c) 2007, PostgreSQL Global Development Group
+ * See the LICENSE file in the project root for more information.
+ */
+

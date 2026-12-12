@@ -33,10 +33,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class RoutinePrivilege extends
-		AbstractObjectPrivilege<RoutinePrivilege> implements
-		HasParent<RoutinePrivilegeCollection>
-	,HierachyProperty<RoutinePrivilege>{
+public final class RoutinePrivilege extends AbstractObjectPrivilege<RoutinePrivilege>
+		implements HasParent<RoutinePrivilegeCollection>, HierachyProperty<RoutinePrivilege> {
 	/**
 	 * serialVersionUID
 	 */
@@ -44,11 +42,13 @@ public final class RoutinePrivilege extends
 	/**
 	 * 今後作成されるサブオブジェクトも含めてすべて権限を与える
 	 */
-	private boolean hierachy = (Boolean)SchemaProperties.HIERACHY.getDefaultValue();
+	private boolean hierachy = (Boolean) SchemaProperties.HIERACHY.getDefaultValue();
+
 	@Override
-	protected Supplier<RoutinePrivilege> newInstance(){
-		return ()->new RoutinePrivilege();
+	protected Supplier<RoutinePrivilege> newInstance() {
+		return () -> new RoutinePrivilege();
 	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -101,7 +101,6 @@ public final class RoutinePrivilege extends
 		super.toString(builder);
 		builder.add(SchemaProperties.HIERACHY, this.isHierachy());
 	}
-
 
 	@Override
 	protected String getObjectNameLabel() {

@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * DefaultValue IF
+ * 
  * @author satoh
  *
  */
 public interface DefaultValueProperty<T> {
 
 	String getDefaultValue();
+
 	T setDefaultValue(String defaultValue);
 }

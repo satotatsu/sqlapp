@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * String配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class StringArrayConverter extends AbstractArrayConverter<String[],String>{
+public class StringArrayConverter extends AbstractArrayConverter<String[], String> {
 
 	/**
 	 * serialVersionUID
@@ -42,7 +43,7 @@ public class StringArrayConverter extends AbstractArrayConverter<String[],String
 
 	@Override
 	protected void setArray(String[] array, int i, String value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

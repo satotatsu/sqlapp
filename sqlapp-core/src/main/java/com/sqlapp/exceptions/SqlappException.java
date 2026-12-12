@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * 共通例外クラス
+ * 
  * @author SATOH
  *
  */
@@ -28,19 +30,19 @@ public class SqlappException extends RuntimeException {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 1210212627168195343L;
-	
-    public SqlappException() {
-    }
 
-    public SqlappException(String message) {
+	public SqlappException() {
+	}
+
+	public SqlappException(String message) {
 		super(message);
-    }
+	}
 
-    public SqlappException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public SqlappException(String message, Throwable cause) {
+		super(message, cause);
+	}
 
-    public SqlappException(Throwable t) {
-        super(t.getMessage(), t);
-    }
+	public SqlappException(Throwable t) {
+		super(t.getMessage(), t);
+	}
 }

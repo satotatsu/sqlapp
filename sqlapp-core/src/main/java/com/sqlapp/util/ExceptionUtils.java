@@ -21,8 +21,9 @@ package com.sqlapp.util;
 
 public class ExceptionUtils {
 
-	public static UnsupportedOperationException createUnsupportedOperationException(Class<?> clazz, String method){
-		UnsupportedOperationException e=new UnsupportedOperationException(""+clazz+" does not support "+method+".");
+	public static UnsupportedOperationException createUnsupportedOperationException(Class<?> clazz, String method) {
+		UnsupportedOperationException e = new UnsupportedOperationException(
+				"" + clazz + " does not support " + method + ".");
 		return e;
 	}
 }

@@ -24,6 +24,6 @@ import java.util.function.Predicate;
 
 import com.sqlapp.data.schemas.Table;
 
-public interface TablePredicate extends Predicate<Table>, Serializable{
-	
+public interface TablePredicate extends Predicate<Table>, Serializable {
+
 }

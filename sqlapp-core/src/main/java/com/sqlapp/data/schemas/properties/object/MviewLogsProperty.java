@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface MviewLogsProperty<T> extends MviewLogsGetter{
+public interface MviewLogsProperty<T> extends MviewLogsGetter {
 }

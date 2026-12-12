@@ -54,6 +54,7 @@ import com.sqlapp.util.ToStringBuilder;
 public final class ForeignKeyConstraint extends AbstractColumnConstraint<ForeignKeyConstraint>
 		implements UpdateRuleProperty<ForeignKeyConstraint>, DeleteRuleProperty<ForeignKeyConstraint>,
 		RelatedTableSchemaNameProperty<ForeignKeyConstraint>, RelatedTableNameProperty<ForeignKeyConstraint>,
+		com.sqlapp.data.schemas.properties.RelatedTableCatalogNameProperty,
 		RelatedColumnsProperty<ForeignKeyConstraint>, MatchOptionProperty<ForeignKeyConstraint> {
 
 	/**
@@ -125,12 +126,28 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		if (relatedColumns == null) {
 			return null;
 		}
+		// A same-named table in the owner's catalog must not replace a bound
+		// reference to another catalog, including a metadata-only target stub.
+		if (externalRelatedCatalogName() != null)
+			return relatedColumns.getTable();
 		Table table = SchemaUtils.getTableOnlyFromParent(this.getRelatedTableSchemaName(), this.getRelatedTableName(),
 				this);
 		if (table == null) {
 			table = relatedColumns.getTable();
 		}
 		return table;
+	}
+
+	private String externalRelatedCatalogName() {
+		Table target = relatedColumns == null ? null : relatedColumns.getTable();
+		String catalog = target == null ? null : target.getCatalogName();
+		return catalog == null || getCatalogName() == null || java.util.Objects.equals(catalog, getCatalogName()) ? null
+				: catalog;
+	}
+
+	@Override
+	public String getRelatedTableCatalogName() {
+		return externalRelatedCatalogName();
 	}
 
 	/**
@@ -180,6 +197,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 			return false;
 		}
 		ForeignKeyConstraint val = (ForeignKeyConstraint) obj;
+		if (!equals(SchemaProperties.RELATED_TABLE_CATALOG_NAME, val, equalsHandler))
+			return false;
 		if (!equals(SchemaProperties.RELATED_TABLE_SCHEMA_NAME, val, equalsHandler)) {
 			return false;
 		}
@@ -280,6 +299,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		stax.indent();
 		stax.writeStartElement(RELATED_TABLE);
 		stax.writeAttribute(SchemaProperties.NAME.getLabel(), this.getRelatedTableName());
+		if (externalRelatedCatalogName() != null)
+			stax.writeAttribute(SchemaProperties.CATALOG_NAME.getLabel(), externalRelatedCatalogName());
 		if (!CommonUtils.eq(this.getTable().getSchemaName(), this.getRelatedTableSchemaName())) {
 			stax.writeAttribute(SchemaProperties.SCHEMA_NAME.getLabel(), this.getRelatedTableSchemaName());
 		}
@@ -405,8 +426,9 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 			if (column.getTableName() != null) {
 				this.setRelatedTableName(column.getTableName());
 			}
-			this.relatedColumns.add(column);
 		}
+		// Explicit target columns must retain their owner, even when local names match.
+		this.relatedColumns.addAll(relatedColumns);
 		return this;
 	}
 
@@ -417,7 +439,7 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		if (relatedColumn.getTableName() != null) {
 			this.setRelatedTableName(relatedColumn.getTableName());
 		}
-		relatedColumns.add(relatedColumn);
+		relatedColumns.addAll(relatedColumn);
 		return this;
 	}
 
@@ -450,6 +472,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 			return false;
 		}
 		ForeignKeyConstraint con = (ForeignKeyConstraint) obj;
+		if (!java.util.Objects.equals(externalRelatedCatalogName(), con.externalRelatedCatalogName()))
+			return false;
 		if (!CommonUtils.eq(this.getName(), con.getName())) {
 			if (this.getParent() != null && con.getParent() != null) {
 				if (this.getParent().contains(con.getName()) || con.getParent().contains(this.getName())) {

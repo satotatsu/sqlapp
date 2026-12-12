@@ -44,8 +44,7 @@ public class ExcludeFilterEqualsHandler extends EqualsHandler {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param names
-	 *            比較対象から除きたいプロパティ名
+	 * @param names 比較対象から除きたいプロパティ名
 	 */
 	public ExcludeFilterEqualsHandler(String... names) {
 		this.excludeProperties = CommonUtils.set(names);
@@ -58,23 +57,23 @@ public class ExcludeFilterEqualsHandler extends EqualsHandler {
 	 * java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object)
 	 */
 	@Override
-	public boolean valueEquals(String propertyName, Object object1, Object object2,
-			Object value1, Object value2, BooleanSupplier p) {
+	public boolean valueEquals(String propertyName, Object object1, Object object2, Object value1, Object value2,
+			BooleanSupplier p) {
 		if (excludeProperties.contains(propertyName)) {
 			return true;
 		}
 		return super.valueEquals(propertyName, object1, object2, value1, value2, p);
 	}
 
-	public void setExcludeProperties(String... names){
+	public void setExcludeProperties(String... names) {
 		this.excludeProperties = CommonUtils.set(names);
 	}
-	
+
 	@Override
-	public ExcludeFilterEqualsHandler clone(){
-		ExcludeFilterEqualsHandler clone= (ExcludeFilterEqualsHandler)super.clone();
-		if (this.excludeProperties!=null){
-			clone.excludeProperties=CommonUtils.set(this.excludeProperties);
+	public ExcludeFilterEqualsHandler clone() {
+		ExcludeFilterEqualsHandler clone = (ExcludeFilterEqualsHandler) super.clone();
+		if (this.excludeProperties != null) {
+			clone.excludeProperties = CommonUtils.set(this.excludeProperties);
 		}
 		return clone;
 	}

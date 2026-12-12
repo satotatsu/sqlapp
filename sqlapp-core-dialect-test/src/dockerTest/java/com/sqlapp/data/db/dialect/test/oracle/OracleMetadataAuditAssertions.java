@@ -49,7 +49,9 @@ final class OracleMetadataAuditAssertions {
 				ddlCount.set(0);
 				reader.setObjectName(null);
 				var tables = reader.getAllFull(ddlCounted);
-				assertEquals(9, single); // Eight catalog queries plus one batched complete-DDL query.
+				// Eight partition catalog queries, the batched complete-DDL query and the
+				// table query, which joins ALL_PART_TABLES for the partition compression.
+				assertEquals(10, single);
 				assertEquals(1, ddlCount.get(), "Complete DDL must be fetched in one query for multiple tables");
 				assertEquals(single, count.get(),
 						"Partition query count must stay constant for multiple tables and indexes");

@@ -24,51 +24,57 @@ import com.sqlapp.data.converter.GeometryConverter;
 
 /**
  * GEOMETORYを表す型
+ * 
  * @author satoh
  *
  */
-public class GeometryType extends AbstractNoSizeType<GeometryType>{
+public class GeometryType extends AbstractNoSizeType<GeometryType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new GeometryConverter();
+	protected Converter<?> converter = new GeometryConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public GeometryType(){
+	public GeometryType() {
 		this(DataType.GEOMETRY.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public GeometryType(String dataTypeName){
+	public GeometryType(String dataTypeName) {
 		this.setDataType(DataType.GEOMETRY);
 		this.initialize(dataTypeName);
 		this.setConverter(converter);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof GeometryType)){
+		if (!(obj instanceof GeometryType)) {
 			return false;
 		}
 		return true;

@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import org.eclipse.elk.alg.layered.options.LayeredOptions;
 import org.eclipse.elk.core.IGraphLayoutEngine;
@@ -77,41 +78,58 @@ public class TableSvgCreator {
 	public static final double COLUMN_TYPE_PADDING = 20;
 	public static final double COLUMN_SUFFIX_WIDTH = 20;
 	public static final double FONT_SIZE = 12;
+	/** Font size of relation labels, matching the edge-label CSS class. */
+	public static final double EDGE_LABEL_FONT_SIZE = 10;
+	/** Height reserved per relation label line: 1.2em of the label font size. */
+	public static final double EDGE_LABEL_LINE_HEIGHT = 12;
+	/**
+	 * Baseline of the first label line, measured from the top of the reserved label
+	 * area.
+	 */
+	private static final double EDGE_LABEL_BASELINE = 9;
+	/**
+	 * Shortest horizontal run before and after the vertical leg of a cross-schema
+	 * relation.
+	 */
+	private static final double CROSS_SCHEMA_MIN_RUN = 10;
 
 	private static String SVG_DEFS = """
 			<defs>
-				<marker id="manyLeft" markerWidth="18" markerHeight="18" refX="0" refY="9" orient="auto">
+				<marker id="{id}manyLeft" markerWidth="18" markerHeight="18" refX="0" refY="9" orient="auto">
 				    <path d="
 				        M17,3  L3,9
 				        M17,9  L3,9
 				        M17,15 L3,9"
 				        fill="none" stroke="#444" stroke-width="1.4"/>
 				</marker>
-				<marker id="manyRight" markerWidth="18" markerHeight="18" refX="0" refY="9" orient="auto">
+				<marker id="{id}manyRight" markerWidth="18" markerHeight="18" refX="0" refY="9" orient="auto">
 				    <path d="
 				        M1,3  L15,9
 				        M1,9  L15,9
 				        M1,15 L15,9"
 				        fill="none" stroke="#444" stroke-width="1.4"/>
 				</marker>
-				<marker id="many" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="0">
+				<marker id="{id}many" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="0">
 				    <path d="
 				        M13,2  L2,7
 				        M13,7  L2,7
 				        M13,12 L2,7"
 				        fill="none" stroke="#444" stroke-width="1.2"/>
 				</marker>
-				<marker id='one' markerWidth='15' markerHeight='15' refX='0' refY='7.5' orient='auto'>
+				<marker id='{id}manyAuto' markerWidth='14' markerHeight='14' refX='2' refY='7' orient='auto'>
+					<path d='M13,2 L2,7 M13,7 L2,7 M13,12 L2,7' fill='none' stroke='#444' stroke-width='1.2'/>
+				</marker>
+				<marker id='{id}one' markerWidth='15' markerHeight='15' refX='0' refY='7.5' orient='auto'>
 					<path d='M6,0 L6,15 M11,0 L11,15' fill='none' stroke='#444' stroke-width='1.5'/>
 				</marker>
-				<marker id='oneCompact' markerWidth='10' markerHeight='8' refX='0' refY='4' orient='auto'>
+				<marker id='{id}oneCompact' markerWidth='10' markerHeight='8' refX='0' refY='4' orient='auto'>
 					<path d='M4,0 L4,8 M7,0 L7,8' fill='none' stroke='#444' stroke-width='1.2'/>
 				</marker>
-				<marker id='manyCompact' markerWidth='10' markerHeight='8' refX='1' refY='4' orient='0'>
+				<marker id='{id}manyCompact' markerWidth='10' markerHeight='8' refX='1' refY='4' orient='0'>
 					<path d='M9,0 L1,4 M9,4 L1,4 M9,8 L1,4'
 						fill='none' stroke='#444' stroke-width='1.1'/>
 				</marker>
-				<marker id='inherits' markerWidth='12' markerHeight='12' refX='12' refY='6' orient='auto'>
+				<marker id='{id}inherits' markerWidth='12' markerHeight='12' refX='12' refY='6' orient='auto'>
 					<path d='M0,0 L12,6 L0,12 Z' fill='#fff' stroke='#555' stroke-width='1.5'/>
 				</marker>
 			</defs>
@@ -137,7 +155,16 @@ public class TableSvgCreator {
 			</style>
 			""";
 
+	/** Default prefix of the SVG element ids this creator writes. */
+	public static final String DEFAULT_ID_PREFIX = "sqlapp-elk-";
+
+	private static final Pattern ID_PREFIX_PATTERN = Pattern.compile("(?:[A-Za-z_][A-Za-z0-9_.-]*)?");
+
+	private static final Pattern ID_UNSAFE_CHARACTERS = Pattern.compile("[^\\p{L}\\p{N}_-]");
+
 	private double padding = 30.0;
+
+	private String idPrefix = DEFAULT_ID_PREFIX;
 	private static final double PORT_FANOUT_LENGTH = 18.0;
 	private static final double TARGET_APPROACH_LENGTH = 30.0;
 	// Marker depth plus a gap that keeps the open end clear of the table border.
@@ -440,7 +467,7 @@ public class TableSvgCreator {
 		// 【修正】widthがtotalHeightになっていたバグを修正
 		svg.append(String.format(Locale.ROOT, "<svg xmlns='http://www.w3.org/2000/svg' width='%f' height='%f'>",
 				totalHolder.totalWidth, totalHolder.totalHeight));
-		svg.append(SVG_DEFS);
+		svg.append(svgDefs());
 		svg.append(SVG_STYLE);
 		drawSchemas(svg, schemaNodes, withOffset);
 		drawCrossSchemaRelations(svg, crossSchemaRelations);
@@ -453,28 +480,42 @@ public class TableSvgCreator {
 		for (CrossSchemaRelation relation : relations) {
 			ElkNode referencedNode = relation.referencedTable.getNode();
 			ElkNode referencingNode = relation.referencingTable.getNode();
-			double referencedCenterX = getAbsoluteX(relation.referencedSchema, relation.referencedTable)
-					+ referencedNode.getWidth() / 2.0;
-			double referencingCenterX = getAbsoluteX(relation.referencingSchema, relation.referencingTable)
-					+ referencingNode.getWidth() / 2.0;
-			boolean referencedIsLeft = referencedCenterX <= referencingCenterX;
-
-			double startX = getAbsoluteX(relation.referencedSchema, relation.referencedTable)
-					+ (referencedIsLeft ? referencedNode.getWidth() : 0.0);
+			double referencedLeft = getAbsoluteX(relation.referencedSchema, relation.referencedTable);
+			double referencedRight = referencedLeft + referencedNode.getWidth();
+			double referencingLeft = getAbsoluteX(relation.referencingSchema, relation.referencingTable);
+			double referencingRight = referencingLeft + referencingNode.getWidth();
 			double startY = getAbsoluteY(relation.referencedSchema, relation.referencedTable) + EdgeUtils
 					.calulucateY(relation.referencedTable, relation.foreignKeyConstraint.getRelatedColumns());
-			double endX = getAbsoluteX(relation.referencingSchema, relation.referencingTable)
-					+ (referencedIsLeft ? 0.0 : referencingNode.getWidth());
 			double endY = getAbsoluteY(relation.referencingSchema, relation.referencingTable)
 					+ EdgeUtils.calulucateY(relation.referencingTable, relation.foreignKeyConstraint.getColumns());
-			double middleX = (startX + endX) / 2.0;
+			// The last run points at the referencing table and stops before it, so the
+			// orient='auto' crow's foot ends just outside the table border.
+			double minimumGap = MANY_MARKER_LENGTH + 2 * CROSS_SCHEMA_MIN_RUN;
+			double startX;
+			double lineEndX;
+			double middleX;
+			if (referencedRight + minimumGap <= referencingLeft) {
+				startX = referencedRight;
+				lineEndX = referencingLeft - MANY_MARKER_LENGTH;
+				middleX = (startX + lineEndX) / 2.0;
+			} else if (referencingRight + minimumGap <= referencedLeft) {
+				startX = referencedLeft;
+				lineEndX = referencingRight + MANY_MARKER_LENGTH;
+				middleX = (startX + lineEndX) / 2.0;
+			} else {
+				// Horizontally overlapping tables: leave and enter on the right side.
+				startX = referencedRight;
+				lineEndX = referencingRight + MANY_MARKER_LENGTH;
+				middleX = Math.max(startX, lineEndX) + TARGET_APPROACH_LENGTH;
+			}
 			String pathData = String.format(Locale.ROOT, "M%f,%f L%f,%f L%f,%f L%f,%f", startX, startY, middleX, startY,
-					middleX, endY, endX, endY);
+					middleX, endY, lineEndX, endY);
 			String constraintName = EscapeUtils.escapeXml(relation.foreignKeyConstraint.getName());
+			String dash = isIdentifying(relation.foreignKeyConstraint) ? "" : " stroke-dasharray='4,3'";
 			svg.appendLine(String.format(Locale.ROOT,
 					"<path class='relation cross-schema' data-constraint='%s' d='%s' fill='none' "
-							+ "stroke='#1565C0' stroke-width='1.5' marker-start='url(#one)' marker-end='url(#many)' />",
-					constraintName, pathData));
+							+ "stroke='#1565C0' stroke-width='1.5'%s marker-start='%s' marker-end='%s' />",
+					constraintName, pathData, dash, markerUrl("one"), markerUrl("manyAuto")));
 		}
 	}
 
@@ -487,12 +528,14 @@ public class TableSvgCreator {
 	}
 
 	private void drawSchemas(IndentStringBuilder svg, List<SchemaNode> schemaNodes, boolean withOffset) {
+		int schemaIndex = 0;
 		for (SchemaNode schemaNode : schemaNodes) {
 			// スキーマ自体の絶対座標（親ノードの座標）を取得
 			ElkNode sNode = schemaNode.getNode();
-			svg.appendLine(String.format(Locale.ROOT, "<g id=\"%s\" transform=\"translate(%f,%f)\">",
-					EscapeUtils.escapeXml(schemaNode.getSchema().getName()), sNode.getX() + padding,
-					sNode.getY() + padding));
+			String schemaName = schemaNode.getSchema().getName();
+			svg.appendLine(String.format(Locale.ROOT, "<g id=\"%s\" data-schema=\"%s\" transform=\"translate(%f,%f)\">",
+					EscapeUtils.escapeXml(schemaId(schemaIndex++, schemaName)), EscapeUtils.escapeXml(schemaName),
+					sNode.getX() + padding, sNode.getY() + padding));
 			svg.addIndentLevel(1);
 			svg.appendLine(String.format(Locale.ROOT,
 					"<rect x='%f' y='%f' width='%f' height='%f' rx='10' "
@@ -690,13 +733,17 @@ public class TableSvgCreator {
 		}
 	}
 
+	/**
+	 * A relation is identifying when every foreign key column is part of the
+	 * referencing table's primary key, as in the Mermaid output.
+	 */
 	private boolean isIdentifying(ForeignKeyConstraint fk) {
-		for (int i = 0; i < fk.getColumns().size(); i++) {
-			Column column = fk.getColumns().get(i);
-			if (column.isPrimaryKey()) {
-				continue;
-			}
-			if (!column.isNotNull()) {
+		List<Column> columns = fk.getColumns();
+		if (CommonUtils.isEmpty(columns)) {
+			return false;
+		}
+		for (Column column : columns) {
+			if (!column.isPrimaryKey()) {
 				return false;
 			}
 		}
@@ -709,7 +756,7 @@ public class TableSvgCreator {
 		svg.append(String.format(Locale.ROOT, "<svg xmlns='http://www.w3.org/2000/svg' width='%f' height='%f'>",
 				totalHolder.totalWidth, totalHolder.totalHeight));
 		svg.lineBreak();
-		svg.append(SVG_DEFS);
+		svg.append(svgDefs());
 		svg.append(SVG_STYLE);
 		for (TableNode tableNode : tableNodeList) {
 			String svgPart = toSvg(tableNode, withOffset);
@@ -747,8 +794,8 @@ public class TableSvgCreator {
 						String.format(Locale.ROOT, "L%f,%f", section.getEndX() + offsetX, section.getEndY() + offsetY));
 				svg.appendLine(String.format(Locale.ROOT,
 						"<path class='relation inherits' d='%s' fill='none' stroke='#555' "
-								+ "stroke-width='1.5' stroke-dasharray='4' marker-end='url(#inherits)' />",
-						pathData.toString()));
+								+ "stroke-width='1.5' stroke-dasharray='4' marker-end='%s' />",
+						pathData.toString(), markerUrl("inherits")));
 			}
 		}
 		for (ForeignKeyConstraintNode fkNode : tableNode.getForeignKeyConstraintNodes()) {
@@ -775,16 +822,32 @@ public class TableSvgCreator {
 				double endY = section.getEndY() + offsetY;
 				double approachX = endX - TARGET_APPROACH_LENGTH;
 				if (section.getBendPoints() != null) {
-					int bendPointCount = section.getBendPoints().size();
-					while (bendPointCount > 0
-							&& section.getBendPoints().get(bendPointCount - 1).getX() + offsetX > approachX) {
+					List<ElkBendPoint> bendPoints = section.getBendPoints();
+					int bendPointCount = bendPoints.size();
+					// Drop trailing bend points between the approach point and the target
+					// border; the horizontal approach segment replaces them. Bend points
+					// beyond the target border belong to a route that comes around the
+					// table (self references, backward relations) and are kept.
+					while (bendPointCount > 0) {
+						double bx = bendPoints.get(bendPointCount - 1).getX() + offsetX;
+						if (bx <= approachX || bx > endX) {
+							break;
+						}
 						bendPointCount--;
 					}
 					for (int i = 0; i < bendPointCount; i++) {
-						ElkBendPoint bp = section.getBendPoints().get(i);
+						ElkBendPoint bp = bendPoints.get(i);
 						double bx = bp.getX() + offsetX;
 						double by = bp.getY() + offsetY;
 						pathData.append(String.format(Locale.ROOT, "L%f,%f ", bx, by));
+					}
+					if (bendPointCount > 0) {
+						ElkBendPoint last = bendPoints.get(bendPointCount - 1);
+						if (last.getX() + offsetX > approachX) {
+							// Coming around from behind the target: continue along the route's
+							// own line to the approach point instead of cutting across the table.
+							pathData.append(String.format(Locale.ROOT, "L%f,%f ", approachX, last.getY() + offsetY));
+						}
 					}
 				}
 				if (tgtPosition != null && tgtPosition.isCrowded()) {
@@ -795,15 +858,15 @@ public class TableSvgCreator {
 							endX - MANY_MARKER_LENGTH, endY));
 				}
 
-				String markerStart = srcPosition != null && srcPosition.isCrowded() ? " marker-start='url(#oneCompact)'"
-						: " marker-start='url(#one)'";
-				String markerEnd = tgtPosition != null && tgtPosition.isCrowded() ? " marker-end='url(#manyCompact)'"
-						: " marker-end='url(#many)'";
+				String markerStart = " marker-start='"
+						+ markerUrl(srcPosition != null && srcPosition.isCrowded() ? "oneCompact" : "one") + "'";
+				String markerEnd = " marker-end='"
+						+ markerUrl(tgtPosition != null && tgtPosition.isCrowded() ? "manyCompact" : "many") + "'";
 
 				if (isInheritance) {
 					svg.appendLine(String.format(Locale.ROOT,
-							"<path d='%s' fill='none' stroke='#555' stroke-width='1.5' stroke-dasharray='4' marker-end='url(#inherits)' />",
-							pathData.toString()));
+							"<path d='%s' fill='none' stroke='#555' stroke-width='1.5' stroke-dasharray='4' marker-end='%s' />",
+							pathData.toString(), markerUrl("inherits")));
 				} else if (isIdentifying) {
 					svg.appendLine(String.format(Locale.ROOT,
 							"<path d='%s' fill='none' stroke='#333' stroke-width='1.5'%s%s />", pathData.toString(),
@@ -814,22 +877,20 @@ public class TableSvgCreator {
 							pathData.toString(), markerStart, markerEnd));
 				}
 			}
+			SVGTextBuilder builder = fkNode.getSvgTextBuilder();
 			for (ElkLabel label : edge.getLabels()) {
-				SVGTextBuilder builder = fkNode.getSvgTextBuilder();
-				double x = label.getX() + offsetX;
-				double y = 0;
-				if (builder != null) {
-					y = label.getY() + offsetY - TableSvgCreator.FONT_SIZE * builder.getCount();
-				} else {
-					y = label.getY() + offsetY - TableSvgCreator.FONT_SIZE;
+				if (builder == null || builder.getCount() == 0) {
+					continue;
 				}
+				// Draw inside the area ELK reserved for the label: (x, y) is its top-left
+				// corner.
+				double x = label.getX() + offsetX;
+				double y = label.getY() + offsetY;
 				svg.appendLine(String.format(Locale.ROOT,
 						"<rect x='%f' y='%f' width='%f' height='%f' " + "fill='white' opacity='0.85' rx='2'/>", x - 2,
-						y - 9, label.getWidth() + 4, label.getHeight() + 2));
-				if (!CommonUtils.isEmpty(label.getText())) {
-					svg.appendLine(String.format(Locale.ROOT, "<text x='%f' y='%f' class='edge-label'>%s</text>", x, y,
-							label.getText()));
-				}
+						y - 1, label.getWidth() + 4, label.getHeight() + 2));
+				svg.appendLine(String.format(Locale.ROOT, "<text x='%f' y='%f' class='edge-label'>%s</text>", x,
+						y + EDGE_LABEL_BASELINE, builder.toSvgText(x)));
 			}
 		}
 
@@ -933,6 +994,45 @@ public class TableSvgCreator {
 			}
 		}
 		return false;
+	}
+
+	private String svgDefs() {
+		return SVG_DEFS.replace("{id}", idPrefix);
+	}
+
+	private String markerUrl(String markerName) {
+		return "url(#" + idPrefix + markerName + ")";
+	}
+
+	/**
+	 * Unique id of a schema group: the position keeps ids unique, and the readable
+	 * part uses only letters, digits, '_' and '-'.
+	 */
+	private String schemaId(int index, String schemaName) {
+		StringBuilder builder = new StringBuilder(idPrefix).append("schema-").append(index);
+		if (!CommonUtils.isEmpty(schemaName)) {
+			builder.append('-').append(ID_UNSAFE_CHARACTERS.matcher(schemaName).replaceAll("_"));
+		}
+		return builder.toString();
+	}
+
+	/**
+	 * Sets the prefix of every element id in the generated SVG (markers and schema
+	 * groups). Use different prefixes for diagrams embedded inline into the same
+	 * HTML document. An empty prefix is allowed.
+	 *
+	 * @param idPrefix ASCII letters, digits, '_', '.' and '-', not starting with a
+	 *                 digit, '.' or '-'
+	 */
+	public void setIdPrefix(String idPrefix) {
+		if (idPrefix == null || !ID_PREFIX_PATTERN.matcher(idPrefix).matches()) {
+			throw new IllegalArgumentException("Invalid SVG id prefix: " + idPrefix);
+		}
+		this.idPrefix = idPrefix;
+	}
+
+	public String getIdPrefix() {
+		return idPrefix;
 	}
 
 	public void setPadding(double padding) {

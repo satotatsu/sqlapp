@@ -79,7 +79,7 @@ The whole-schema acceptance case reads metadata and rows, XML-round-trips them,
 drops and recreates the schema through the standard CREATE registry, copies
 parent then child rows, performs UPSERT and rechecks data and metadata. It
 executes recreated functions, a dependent view, triggers, FK and domain checks.
-See [acceptance evidence](../docs/compatibility.md#whole-schema-and-data-acceptance-on-ysql).
+See [acceptance evidence](../docs/compatibility-history.md#whole-schema-and-data-acceptance-on-ysql).
 
 | Version-specific behavior | YSQL 11 | YSQL 15 |
 |---|---|---|
@@ -92,10 +92,10 @@ See [acceptance evidence](../docs/compatibility.md#whole-schema-and-data-accepta
 Routine body replacement requires verified catalog DDL and matching headers;
 COST, SET, signature or language edits mixed into a body change fail. Both
 snapshots must describe the expected state; execution provides no live drift
-or transaction guarantee. See [body replacement](../docs/compatibility.md#verified-postgresql-and-ysql-routine-body-replacement)
-and [independent snapshots](../docs/compatibility.md#independent-routine-snapshots-for-body-differences).
+or transaction guarantee. See [body replacement](../docs/compatibility-history.md#verified-postgresql-and-ysql-routine-body-replacement)
+and [independent snapshots](../docs/compatibility-history.md#independent-routine-snapshots-for-body-differences).
 Routine GRANT/REVOKE generation has explicit grantor-context and visibility
-limits; see [EXECUTE privileges](../docs/compatibility.md#routine-execute-privilege-round-trip).
+limits; see [EXECUTE privileges](../docs/compatibility-history.md#routine-execute-privilege-round-trip).
 
 ## Bulk transactions and limits
 
@@ -176,7 +176,7 @@ are outside this implementation. Colocation inherits target database/tablegroup
 behavior; distinct custom tablegroups are not reconstructed. No distributed
 performance or multi-node placement qualification is claimed.
 
-See [placement implementation and validation](../docs/compatibility.md#ysql-placement-metadata-and-create-ddl).
+See [placement implementation and validation](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl).
 
 ## Verification
 
@@ -184,9 +184,9 @@ The placement regression passed **64 tests per local engine** (128 real-engine
 passes), with zero failures/errors. The Yugabyte module passed 10 ordinary tests
 with one optional external test skipped; PostgreSQL, command and Gradle plugin
 checks retained 880 passes (their unchanged tasks were up-to-date). Yugabyte
-assembly succeeded. See the [placement command and results](../docs/compatibility.md#ysql-placement-metadata-and-create-ddl).
+assembly succeeded. See the [placement command and results](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl).
 The preceding broader regression passed 2,738 ordinary tests; see its
-[whole-schema acceptance record](../docs/compatibility.md#whole-schema-and-data-acceptance-on-ysql).
+[whole-schema acceptance record](../docs/compatibility-history.md#whole-schema-and-data-acceptance-on-ysql).
 
 The fixed baselines use PostgreSQL JDBC `42.7.11` and disposable single-node
 containers, without external credentials or host data volumes:
@@ -211,5 +211,37 @@ in [compatibility notes](../docs/compatibility.md).
 Placement metadata for the requested tables and indexes is fetched in one
 set-based query, including range-split boundaries. Sequence configuration uses
 the shared single-query PostgreSQL reader on both YSQL engine baselines.
-See the [metadata audit fixes](../docs/compatibility.md#postgresql-family-metadata-audit-fixes-2026-10-11)
+See the [metadata audit fixes](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11)
 for query-count coverage and preserved HASH grouping behavior.
+
+## sqlapp Transform
+
+VIEW, TABLE and INCREMENTAL models use the shared PostgreSQL executor on the
+**PG15 YSQL engine**, with product-specific ownership comments. PG11 YSQL retains
+its existing metadata and SQL support but has no Transform provider.
+
+Configure `replacement=DELETE` explicitly. TRUNCATE is not transactional in YSQL
+and is rejected before output changes. The server must expose and enable
+`yb_ddl_transaction_block_enabled` and `yb_enable_advisory_locks`, with
+`yb_disable_ddl_transaction_block_for_read_committed=off`. sqlapp checks these
+capabilities without enabling server flags. Transactional DDL is an early-access
+YugabyteDB feature: enable it only under the vendor's supported conditions,
+including its CDC restrictions. See [transactional DDL](https://docs.yugabyte.com/stable/architecture/transactions/transactional-ddl/).
+
+The Runner owns one transaction for the complete run. Per-model savepoints are
+not used because YSQL restricts their combination with DDL. On any model or data
+test failure, roll back the complete run; do not catch an executor failure and
+continue materializing models on that transaction. Existing compatible tables
+retain identity, indexes, grants and dependent views. Structural rebuilds and
+unsupported PostgreSQL output features are rejected. Native transaction advisory
+locks coordinate sqlapp output writers. They do not coordinate other applications.
+
+PostgreSQL local XIDs do **not** establish the outcome of a distributed DocDB
+transaction. Evidence therefore has no transaction ID or status query. A lost
+commit acknowledgement remains uncertain and requires reconciliation, never a
+blind retry. No new module dependency or YAML format is introduced.
+
+The dedicated disposable-container tests target `yugabytedb/yugabyte:2026.1.2.0-b137`
+with transactional DDL explicitly enabled; the release number is distinct from
+the PG15 engine version. Multi-node and managed-service behavior needs separate
+qualification.

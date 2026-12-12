@@ -9,18 +9,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** O(1)-comparison-memory SCD2 merge planner for rows ordered by business key. */
+/**
+ * O(1)-comparison-memory SCD2 merge planner for rows ordered by business key.
+ */
 public final class MigrationSnapshotStreamingPlanner {
 	private MigrationSnapshotStreamingPlanner() {
 	}
 
 	public static <E extends Exception> MigrationSnapshotSummary plan(final MigrationSnapshotDefinition definition,
 			final Iterable<? extends Map<String, Object>> sourceRows,
-			final Iterable<? extends Map<String, Object>> currentRows,
-			final MigrationSnapshotChangeHandler<E> handler) throws E {
+			final Iterable<? extends Map<String, Object>> currentRows, final MigrationSnapshotChangeHandler<E> handler)
+			throws E {
 		Objects.requireNonNull(definition, "definition");
 		Objects.requireNonNull(handler, "handler");
-		final Cursor source = new Cursor("source", definition, Objects.requireNonNull(sourceRows, "sourceRows").iterator());
+		final Cursor source = new Cursor("source", definition,
+				Objects.requireNonNull(sourceRows, "sourceRows").iterator());
 		final Cursor current = new Cursor("current target", definition,
 				Objects.requireNonNull(currentRows, "currentRows").iterator());
 		long inserted = 0;
@@ -55,7 +58,8 @@ public final class MigrationSnapshotStreamingPlanner {
 
 	private static boolean changed(final MigrationSnapshotDefinition definition, final Map<String, Object> source,
 			final Map<String, Object> current) {
-		return definition.trackedColumns().stream().anyMatch(column -> !valueEquals(source.get(column), current.get(column)));
+		return definition.trackedColumns().stream()
+				.anyMatch(column -> !valueEquals(source.get(column), current.get(column)));
 	}
 
 	private static boolean valueEquals(final Object left, final Object right) {
@@ -155,7 +159,8 @@ public final class MigrationSnapshotStreamingPlanner {
 				final Object left = values.get(i);
 				final Object right = other.values.get(i);
 				if (!(left instanceof Comparable comparable)) {
-					throw new IllegalArgumentException("Snapshot key value is not comparable: " + left.getClass().getName());
+					throw new IllegalArgumentException(
+							"Snapshot key value is not comparable: " + left.getClass().getName());
 				}
 				final int compared;
 				try {

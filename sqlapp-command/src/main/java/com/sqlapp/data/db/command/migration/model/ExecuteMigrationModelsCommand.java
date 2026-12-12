@@ -14,14 +14,16 @@ import com.sqlapp.data.db.command.migration.verification.MigrationNodeManifestIO
 import com.sqlapp.data.db.command.migration.verification.MigrationTransformationTestResult;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.exceptions.CommandException;
+import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 
 import lombok.Getter;
 import lombok.Setter;
 
 /**
  * Runs the unit tests of YAML-defined models, builds the models in dependency
- * order inside the connected engine and then runs the data tests, committing
- * the models only when every model was built and every ERROR test passed.
+ * order inside the connected engine and then runs data tests. Transactional
+ * engines commit only on complete success; other engines retain published
+ * models.
  */
 @Getter
 @Setter
@@ -44,7 +46,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	private boolean testOnly;
 	/**
 	 * Run the data tests of the built models after a complete build. A failed ERROR
-	 * test fails the command; the built models are kept.
+	 * test fails the command; models roll back only on transactional engines.
 	 */
 	private boolean dataTestsEnabled = true;
 	/**
@@ -60,13 +62,40 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 */
 	private File targetMappingFile;
 
+	/**
+	 * Fail before opening a connection when model SQL reads a relation without a
+	 * reference. The YAML key {@code strictReferences} turns this on as well.
+	 */
+	private boolean strictReferences;
+
+	/**
+	 * How an engine that keeps existing tables refills them when a model is rebuilt
+	 * from all rows. AUTO (default) selects the engine's safe operation: TRUNCATE
+	 * on PostgreSQL and DELETE on YugabyteDB/CockroachDB. Explicit unsupported
+	 * operations are rejected before output changes.
+	 */
+	private MigrationModelExecutionSettings.Replacement replacement = MigrationModelExecutionSettings.Replacement.AUTO;
+
+	/**
+	 * Longest wait for one lock inside the run transaction, or null for the engine
+	 * default (3 seconds on PostgreSQL). It does not limit how long locks are held.
+	 */
+	private java.time.Duration lockTimeout;
+
 	private List<MigrationTransformationTestResult> unitTestResults = List.of();
+	/**
+	 * Relations that model SQL reads by name without {@code /*$ref*&#47;} or
+	 * {@code /*$source*&#47;}; see
+	 * {@link com.sqlapp.data.schemas.migration.MigrationModelPlan#warnings()}.
+	 */
+	private List<String> warnings = List.of();
 	private MigrationModelRunner.Result result;
 	private MigrationModelDataTests.Results dataTestResults;
 
 	@Override
 	protected void doRun() {
 		unitTestResults = List.of();
+		warnings = List.of();
 		result = null;
 		dataTestResults = null;
 		if (getDataSource() == null) {
@@ -77,6 +106,14 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		}
 		final var resolved = new MigrationModelConfigurationResolver().resolve(configurationFile);
 		final var plan = resolved.plan();
+		warnings = plan.warnings();
+		if (!warnings.isEmpty() && (strictReferences || resolved.strictReferences())) {
+			throw new CommandException("Model SQL reads relations without references (strictReferences):"
+					+ System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", warnings));
+		}
+		for (final String warning : warnings) {
+			info("WARNING: ", warning);
+		}
 		final List<MigrationModel> selected;
 		if (modifiedOnly && !testOnly) {
 			if (stateFile == null || !stateFile.isFile()) {
@@ -113,9 +150,16 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 				return;
 			}
 			// Every data test runs, also with modifiedOnly: a changed test must run even
-			// when its model was not rebuilt. Models and tests share one transaction.
-			result = MigrationModelRunner.run(connection, plan, selected,
-					new MigrationModelRunner.Options(fullRefresh, dataTestsEnabled ? resolved.dataTests() : List.of()));
+			// when its model was not rebuilt. The executor declares transaction support.
+			try {
+				result = MigrationModelRunner.run(connection, plan, selected,
+						new MigrationModelRunner.Options(fullRefresh,
+								dataTestsEnabled ? resolved.dataTests() : List.of(),
+								new MigrationModelExecutionSettings(replacement, lockTimeout), this::beforeCommit));
+			} catch (final MigrationModelTransactionException e) {
+				// No state file, target mapping or publication follows an unknown outcome.
+				throw new CommandException(e.getMessage(), e);
+			}
 			dataTestResults = dataTestsEnabled ? result.dataTests() : null;
 			for (final var model : result.models()) {
 				info("Migration model ", model.name(), " [", model.materialization(), "] ", model.status(), " ",
@@ -129,8 +173,9 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 				info("Migration model data tests ", dataTestResults.summary());
 			}
 			if (!result.failures().isEmpty()) {
-				final StringBuilder message = new StringBuilder(
-						"Migration models failed; every model of the run was rolled back:");
+				final StringBuilder message = new StringBuilder(result.transactional()
+						? "Migration models failed; every model of the run was rolled back:"
+						: "Migration models failed; earlier publications remain and the failed publication may need inspection before retry:");
 				for (final var failure : result.failures()) {
 					message.append(System.lineSeparator()).append("  ").append(failure.name()).append(": ")
 							.append(failure.message());
@@ -138,8 +183,9 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 				throw new CommandException(message.toString());
 			}
 			if (!result.isSuccess()) {
-				final StringBuilder message = new StringBuilder(
-						"Migration model data tests failed; every model of the run was rolled back:");
+				final StringBuilder message = new StringBuilder(result.transactional()
+						? "Migration model data tests failed; every model of the run was rolled back:"
+						: "Migration model data tests failed; published models remain available and were not rolled back:");
 				for (final var test : dataTestResults.tests()) {
 					if (test.status() != MigrationModelDataTests.Status.PASS
 							&& test.status() != MigrationModelDataTests.Status.WARN) {
@@ -158,5 +204,22 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			new MigrationNodeManifestIO().write(stateFile.toPath(), plan.nodeManifest());
 			info("Migration model state: ", stateFile.getAbsolutePath());
 		}
+	}
+
+	/**
+	 * Logs the run and transaction IDs before the commit is sent, so that an
+	 * operator can look up the outcome if the acknowledgement is lost.
+	 */
+	private void beforeCommit(final MigrationModelRunner.CommitAttempt attempt) {
+		final var evidence = attempt.evidence();
+		if (evidence == null || evidence.transactionId() == null) {
+			info("Migration model run ", attempt.runId(), " attempt ", attempt.attemptId(), " committing");
+			return;
+		}
+		info("Migration model run ", attempt.runId(), " attempt ", attempt.attemptId(), " committing transaction ",
+				evidence.transactionId(), " (", evidence.transactionIdType(), ") on ", evidence.product(), " ",
+				evidence.serverVersion(), ", replacement ", evidence.replacement(), ", lock timeout ",
+				evidence.lockTimeoutMillis(), "ms",
+				evidence.statusQuery() == null ? "" : "; outcome query: " + evidence.statusQuery());
 	}
 }

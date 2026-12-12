@@ -25,10 +25,11 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
-public interface StatementSetter<T>{
+public interface StatementSetter<T> {
 
 	/**
 	 * statementを設定します
@@ -43,9 +44,9 @@ public interface StatementSetter<T>{
 	 * @param statement
 	 */
 	@SuppressWarnings("unchecked")
-	default T setStatement(String statement){
+	default T setStatement(String statement) {
 		setStatement(CommonUtils.splitLine(statement));
-		return (T)this;
+		return (T) this;
 	}
 
 }

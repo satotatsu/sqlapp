@@ -64,6 +64,9 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(SqlType.CHECKPOINT, PostgresCheckpointFactory.class);
+		registerSqlFactory(Table.class, SqlType.COPY_FROM, PostgresCopyFromFactory.class);
+		registerSqlFactory(Table.class, SqlType.COPY_TO, PostgresCopyToFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.CREATE, PostgresCreateCatalogFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, PostgresCreateSchemaFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.ALTER, PostgresAlterCatalogFactory.class);
@@ -89,6 +92,7 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(ForeignKeyConstraint.class, SqlType.CREATE, PostgresCreateForeignKeyConstraintFactory.class);
 		// Trigger
 		registerSqlFactory(Trigger.class, SqlType.CREATE, PostgresCreateTriggerFactory.class);
+		registerSqlFactory(Trigger.class, SqlType.DROP, PostgresDropTriggerFactory.class);
 		// Operator
 		registerSqlFactory(Operator.class, SqlType.CREATE, PostgresCreateOperatorFactory.class);
 		// OperatorClass

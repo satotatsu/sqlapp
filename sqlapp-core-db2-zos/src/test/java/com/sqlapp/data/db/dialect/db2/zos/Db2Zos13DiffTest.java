@@ -16,19 +16,47 @@ class Db2Zos13DiffTest {
 	private final Db2Zos13 dialect = new Db2Zos13();
 
 	@Test
-	void columnAdditionRemovalWideningAndDefaults() {
+	void columnWideningAndDefaults() {
 		var before = table();
 		var after = table();
 		after.getColumns().get("B").setLength(40).setDefaultValue("'X'");
-		after.getColumns().remove("C");
-		after.getColumns().add(new Column("D").setDataType(DataType.INT).setRemarks("new"));
 		String sql = alter(before, after);
 		assertTrue(sql.contains("ALTER TABLE \"APP\".\"T\" ALTER COLUMN \"B\" SET DATA TYPE VARCHAR(40)"), sql);
 		assertTrue(sql.contains("ALTER TABLE \"APP\".\"T\" ALTER COLUMN \"B\" SET DEFAULT 'X'"), sql);
+		assertTrue(sql.contains("REORG is required"), sql);
+	}
+
+	@Test
+	void columnRemovalUsesRestrictAndRequiresReorg() {
+		var before = table();
+		var after = table();
+		after.getColumns().remove("C");
+		String sql = alter(before, after);
 		assertTrue(sql.contains("ALTER TABLE \"APP\".\"T\" DROP COLUMN \"C\" RESTRICT"), sql);
+		assertTrue(sql.contains("REORG is required"), sql);
+		assertFalse(sql.contains("RENAME COLUMN"), sql);
+	}
+
+	@Test
+	void columnAdditionIncludesComment() {
+		var before = table();
+		var after = table();
+		after.getColumns().add(new Column("D").setDataType(DataType.INT).setRemarks("new"));
+		String sql = alter(before, after);
 		assertTrue(sql.contains("ALTER TABLE \"APP\".\"T\" ADD COLUMN \"D\" INTEGER"), sql);
 		assertTrue(sql.contains("COMMENT ON COLUMN \"APP\".\"T\".\"D\" IS 'new'"), sql);
-		assertTrue(sql.contains("REORG is required"), sql);
+		assertFalse(sql.contains("RENAME COLUMN"), sql);
+	}
+
+	@Test
+	void matchingColumnReplacementUsesRenameWithoutDroppingData() {
+		var before = table();
+		var after = table();
+		// The shared Schema diff pairs a single removal/addition in the same slot.
+		after.getColumns().remove("C");
+		after.getColumns().add(new Column("D").setDataType(DataType.INT).setRemarks("new"));
+		assertEquals("COMMENT ON COLUMN \"APP\".\"T\".\"C\" IS 'new'\n"
+				+ "ALTER TABLE \"APP\".\"T\" RENAME COLUMN \"C\" TO \"D\"", alter(before, after));
 	}
 
 	@Test
@@ -119,7 +147,7 @@ class Db2Zos13DiffTest {
 
 	private String alter(Table before, Table after) {
 		return join(dialect.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER)
-				.createDiffSql(before.diff(after)));
+				.createDiffSql(before.diff(after, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER))));
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

@@ -25,7 +25,7 @@ tasks.named('assessDatabaseMigration') {
 }
 ```
 
-Run `gradlew.bat assessDatabaseMigration` on Windows, using Java 21 and a build
+Run `gradlew.bat assessDatabaseMigration` on Windows, using Java 25 and a build
 applying `java` and `com.sqlapp.db`. For standalone Java, use
 `AssessDatabaseMigrationCommand` with the same properties and include both MDB
 and SQL Server modules at runtime. The SQL Server module's existing JDBC driver

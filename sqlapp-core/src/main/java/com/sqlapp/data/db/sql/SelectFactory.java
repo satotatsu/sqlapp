@@ -21,7 +21,6 @@ package com.sqlapp.data.db.sql;
 
 import com.sqlapp.util.AbstractSqlBuilder;
 
-public class SelectFactory extends
-		AbstractSelectFactory<AbstractSqlBuilder<?>> {
+public class SelectFactory extends AbstractSelectFactory<AbstractSqlBuilder<?>> {
 
 }

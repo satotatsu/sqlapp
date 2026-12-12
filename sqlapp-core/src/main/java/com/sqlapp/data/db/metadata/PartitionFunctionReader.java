@@ -23,25 +23,27 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.PartitionFunction;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * パーティション関数読み込み(SQLServer2005以降専用)
+ * 
  * @author satoh
  *
  */
-public abstract class PartitionFunctionReader extends AbstractCatalogNamedObjectMetadataReader<PartitionFunction>{
-	protected static String PARTITION_FUNCTION_NAME="partition_function_name";
+public abstract class PartitionFunctionReader extends AbstractCatalogNamedObjectMetadataReader<PartitionFunction> {
+	protected static String PARTITION_FUNCTION_NAME = "partition_function_name";
 
 	protected PartitionFunctionReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PARTITION_FUNCTIONS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.PARTITION_FUNCTION.getCamelCaseNameLabel();
 	}
 }

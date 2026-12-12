@@ -61,9 +61,10 @@ final class JdbcTreeDataCheckpointState {
 					+ " are committed atomically with root batches.");
 		}
 		if (rootSql == null || !rootSql.contains("checkpoint")) {
-			throw new IllegalStateException("Checkpoint restart requires a root SELECT registered with select(table, sql)"
-					+ " that skips processed roots with the 'checkpoint' variable, for example /*if checkpoint != null*/"
-					+ " AND key > /*checkpoint.KEY*/0 /*end*/ and ORDER BY the key columns.");
+			throw new IllegalStateException(
+					"Checkpoint restart requires a root SELECT registered with select(table, sql)"
+							+ " that skips processed roots with the 'checkpoint' variable, for example /*if checkpoint != null*/"
+							+ " AND key > /*checkpoint.KEY*/0 /*end*/ and ORDER BY the key columns.");
 		}
 		final List<Column> keys = new ArrayList<>();
 		for (final String name : restart.keyColumns()) {
@@ -89,8 +90,8 @@ final class JdbcTreeDataCheckpointState {
 	}
 
 	/**
-	 * The {@code checkpoint} SQL variable: last processed key values by column name,
-	 * or {@code null} before the first root batch.
+	 * The {@code checkpoint} SQL variable: last processed key values by column
+	 * name, or {@code null} before the first root batch.
 	 */
 	Map<String, Object> variable() {
 		if (lastProcessedKey == null) {
@@ -116,7 +117,9 @@ final class JdbcTreeDataCheckpointState {
 		}
 	}
 
-	/** Records an executed root batch and saves progress in the current transaction. */
+	/**
+	 * Records an executed root batch and saves progress in the current transaction.
+	 */
 	void processed(final List<Row> rows) throws SQLException {
 		if (rows.isEmpty()) {
 			return;
@@ -135,11 +138,11 @@ final class JdbcTreeDataCheckpointState {
 
 	private void save(final boolean done) throws SQLException {
 		final int chunkSize = 1;
-		restart.store().save(BulkMigrationCheckpoint.builder().migrationId(restart.jobId())
-				.sourceFingerprint(fingerprint).processedRows(processedRows).completedChunks(processedRows)
-				.chunkSize(chunkSize)
-				.lastChunkHash(resumeToken == null ? null : sha256(resumeToken))
-				.resumeToken(resumeToken).complete(done).build().validate());
+		restart.store()
+				.save(BulkMigrationCheckpoint.builder().migrationId(restart.jobId()).sourceFingerprint(fingerprint)
+						.processedRows(processedRows).completedChunks(processedRows).chunkSize(chunkSize)
+						.lastChunkHash(resumeToken == null ? null : sha256(resumeToken)).resumeToken(resumeToken)
+						.complete(done).build().validate());
 	}
 
 	private List<Object> key(final Row row) {

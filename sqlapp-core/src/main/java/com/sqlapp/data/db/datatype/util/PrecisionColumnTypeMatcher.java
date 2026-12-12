@@ -62,7 +62,9 @@ public class PrecisionColumnTypeMatcher implements ColumnTypeMatcher, DefaultPre
 		this.internalColumnTypeMatcher = matcherFactory.apply(this);
 	}
 
-	/** Preserves subclass overrides; subclass fields follow Object.clone semantics. */
+	/**
+	 * Preserves subclass overrides; subclass fields follow Object.clone semantics.
+	 */
 	@Override
 	public ColumnTypeMatcher copy() {
 		try {

@@ -24,23 +24,27 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Mask;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class MaskReader extends AbstractSchemaObjectReader<Mask>{
-	protected static final String MASK_NAME="mask_name";
+public abstract class MaskReader extends AbstractSchemaObjectReader<Mask> {
+	protected static final String MASK_NAME = "mask_name";
 
 	protected MaskReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.MASKS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.MASK.getCamelCaseNameLabel();
 	}
 }

@@ -52,7 +52,7 @@ public class USmallIntType extends AbstractNoSizeType<USmallIntType> {
 	 */
 	@Override
 	public boolean equals(Object obj) {
-		if (!super.equals(obj)){
+		if (!super.equals(obj)) {
 			return false;
 		}
 		if (!(obj instanceof USmallIntType)) {

@@ -5,7 +5,8 @@ These instructions supplement the repository root `AGENTS.md`.
 ## Task design
 
 - Treat task names and properties as public user-facing APIs.
-- Do not rename or remove them without an explicit compatibility plan.
+- Before 1.0, rename or remove them when it improves the design; report the
+  change and record it in `docs/upgrading.md`.
 - Expose command properties using the appropriate Gradle lazy type, such as
   `Property<T>`, `RegularFileProperty`, `DirectoryProperty` or
   `ListProperty<T>`.
@@ -24,6 +25,6 @@ These instructions supplement the repository root `AGENTS.md`.
 ## Documentation
 
 - When adding or changing a Gradle task, update the task reference in this repository.
-- For user-facing changes, add or update an executable example in `sqlapp-gradle-example`.
+- For user-facing changes, add or update an executable example in `examples/gradle/`.
 - Ensure that documented property names, types, conventions, required conditions, inputs, and outputs match the implementation.
-- Before modifying `sqlapp-gradle-example`, confirm that the repository is within the authorized task scope. Otherwise, propose the required documentation changes without modifying it.
+- Keep `examples/gradle/` independently runnable; do not include it in the root multi-project build.

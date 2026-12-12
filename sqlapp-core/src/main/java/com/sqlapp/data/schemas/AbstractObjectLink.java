@@ -33,8 +33,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>>
-		extends AbstractSchemaObject<T> implements ObjectLinkProperties<T> {
+public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>> extends AbstractSchemaObject<T>
+		implements ObjectLinkProperties<T> {
 	/**
 	 * serialVersionUID
 	 */
@@ -178,8 +178,7 @@ public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>>
 	}
 
 	/**
-	 * @param connectionCatalog
-	 *            the connectionCatalog to set
+	 * @param connectionCatalog the connectionCatalog to set
 	 */
 	public T setConnectionCatalog(String connectionCatalog) {
 		this.connectionCatalog = connectionCatalog;
@@ -193,8 +192,7 @@ public abstract class AbstractObjectLink<T extends AbstractObjectLink<T>>
 	 * @throws XMLStreamException
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.DRIVER_CLASS_NAME.getLabel(), this.getDriverClassName());
 		stax.writeAttribute(SchemaProperties.USER_ID.getLabel(), this.getUserId());
 		stax.writeAttribute(SchemaProperties.PASSWORD.getLabel(), this.getPassword());

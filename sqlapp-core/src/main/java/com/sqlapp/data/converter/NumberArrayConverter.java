@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * Number配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class NumberArrayConverter extends AbstractArrayConverter<Number[],Number>{
+public class NumberArrayConverter extends AbstractArrayConverter<Number[], Number> {
 
 	/**
 	 * serialVersionUID
@@ -42,10 +43,10 @@ public class NumberArrayConverter extends AbstractArrayConverter<Number[],Number
 
 	@Override
 	protected void setArray(Number[] array, int i, Number value) {
-		if (value!=null){
-			array[i]=value;
-		} else{
-			array[i]=0;
+		if (value != null) {
+			array[i] = value;
+		} else {
+			array[i] = 0;
 		}
 	}
 

@@ -52,8 +52,9 @@ public final class SequenceNextValues {
 	}
 
 	/**
-	 * Identity form of {@link #after(BigDecimal, BigDecimal, BigDecimal, BigDecimal, boolean)}
-	 * for columns, which do not cycle.
+	 * Identity form of
+	 * {@link #after(BigDecimal, BigDecimal, BigDecimal, BigDecimal, boolean)} for
+	 * columns, which do not cycle.
 	 */
 	public static Long after(Long issued, Long increment) {
 		if (issued == null) {

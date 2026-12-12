@@ -24,6 +24,6 @@ import java.util.function.Predicate;
 
 import com.sqlapp.data.schemas.Column;
 
-public interface ColumnPredicate extends Predicate<Column>,Serializable{
-	
+public interface ColumnPredicate extends Predicate<Column>, Serializable {
+
 }

@@ -21,12 +21,14 @@ package com.sqlapp.data.db.metadata;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.ExcludeConstraint;
+
 /**
  * Exclude制約読み込み抽象クラス
+ * 
  * @author satoh
  *
  */
-public abstract class ExcludeConstraintReader extends ConstraintReader<ExcludeConstraint>{
+public abstract class ExcludeConstraintReader extends ConstraintReader<ExcludeConstraint> {
 
 	protected ExcludeConstraintReader(Dialect dialect) {
 		super(dialect);

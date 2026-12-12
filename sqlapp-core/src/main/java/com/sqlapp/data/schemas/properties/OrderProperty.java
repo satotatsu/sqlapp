@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Order;
 
 public interface OrderProperty<T> {
-	
+
 	Order getOrder();
 
 	T setOrder(Order order);
 
-	default T setOrder(String order){
+	default T setOrder(String order) {
 		return this.setOrder(Order.parse(order));
 	}
 }

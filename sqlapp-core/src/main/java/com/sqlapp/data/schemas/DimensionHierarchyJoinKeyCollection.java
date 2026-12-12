@@ -25,9 +25,9 @@ import java.util.function.Supplier;
  * DimensionHierarchyJoinKeyCollection
  * 
  */
-public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollection<DimensionHierarchyJoinKey> implements
-		HasParent<DimensionHierarchy>
-, NewElement<DimensionHierarchyJoinKey, DimensionHierarchyJoinKeyCollection>{
+public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollection<DimensionHierarchyJoinKey>
+		implements HasParent<DimensionHierarchy>,
+		NewElement<DimensionHierarchyJoinKey, DimensionHierarchyJoinKeyCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -45,15 +45,15 @@ public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollect
 	protected DimensionHierarchyJoinKeyCollection(DimensionHierarchy parent) {
 		super(parent);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionHierarchyJoinKeyCollection> newInstance(){
-		return ()->new DimensionHierarchyJoinKeyCollection();
+	protected Supplier<DimensionHierarchyJoinKeyCollection> newInstance() {
+		return () -> new DimensionHierarchyJoinKeyCollection();
 	}
-	
+
 	@Override
-	public DimensionHierarchyJoinKeyCollection clone(){
-		return (DimensionHierarchyJoinKeyCollection)super.clone();
+	public DimensionHierarchyJoinKeyCollection clone() {
+		return (DimensionHierarchyJoinKeyCollection) super.clone();
 	}
 
 	@Override
@@ -61,7 +61,6 @@ public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollect
 		return SchemaObjectProperties.DIMENSION_HIERARCHY_JOIN_KEYS.getLabel();
 	}
 
-	
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionHierarchyJoinKeyCollection)) {
@@ -80,7 +79,7 @@ public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollect
 	 */
 	@Override
 	public DimensionHierarchy getParent() {
-		return (DimensionHierarchy)super.getParent();
+		return (DimensionHierarchy) super.getParent();
 	}
 
 	@Override
@@ -90,6 +89,6 @@ public class DimensionHierarchyJoinKeyCollection extends AbstractDbObjectCollect
 
 	@Override
 	protected Supplier<DimensionHierarchyJoinKey> getElementSupplier() {
-		return ()->new DimensionHierarchyJoinKey();
+		return () -> new DimensionHierarchyJoinKey();
 	}
 }

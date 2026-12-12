@@ -57,8 +57,9 @@ public abstract class ProductNameDialectResolver extends AbstractDialectResolver
 	/**
 	 * Optional metadata-based identification for products sharing a JDBC name.
 	 * Return null to keep ordinary product-name/version resolution. Implementations
-	 * must not mutate the connection or suppress identification failures.
-	 * Results are connection-specific and are not cached by JDBC product name.
+	 * must not mutate the connection or suppress identification failures. Results
+	 * are connection-specific and are not cached by JDBC product name.
+	 * 
 	 * @param metadata JDBC database metadata
 	 * @return identified dialect, or null when this resolver does not recognize it
 	 */
@@ -70,8 +71,7 @@ public abstract class ProductNameDialectResolver extends AbstractDialectResolver
 	 * Metadata-based identification that also receives the dialect options of the
 	 * data source (for example {@code oracle.maxStringSize}). The default delegates
 	 * to {@link #resolveDatabaseMetaData(DatabaseMetaData)}; the caller applies the
-	 * options to a non-null result with
-	 * {@link #applyDialectOptions(Dialect, Map)}.
+	 * options to a non-null result with {@link #applyDialectOptions(Dialect, Map)}.
 	 * 
 	 * @param metadata       JDBC database metadata
 	 * @param dialectOptions dialect options, never null

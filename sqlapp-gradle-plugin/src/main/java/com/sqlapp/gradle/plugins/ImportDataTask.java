@@ -30,7 +30,7 @@ import com.sqlapp.gradle.plugins.properties.CsvEncodingTaskProperty;
 import com.sqlapp.gradle.plugins.properties.DataSourceTaskProperty;
 import com.sqlapp.gradle.plugins.properties.FileDirectoryTaskProperty;
 import com.sqlapp.gradle.plugins.properties.PlaceholderTaskProperty;
-import com.sqlapp.gradle.plugins.properties.QueryCommitIntervalTaskProperty;
+import com.sqlapp.gradle.plugins.properties.BatchesPerCommitTaskProperty;
 import com.sqlapp.gradle.plugins.properties.SchemaTargetTaskProperty;
 import com.sqlapp.gradle.plugins.properties.SqlTypeTaskProperty;
 import com.sqlapp.gradle.plugins.properties.TableOptionsTaskProperty;
@@ -40,7 +40,7 @@ import com.sqlapp.gradle.plugins.properties.UseSchemaNameDirectoryTaskProperty;
 @DisableCachingByDefault
 public abstract class ImportDataTask extends AbstractDirectoryTask<ImportDataCommand>
 		implements DataSourceTaskProperty, SchemaTargetTaskProperty, TableTargetTaskProperty, TableOptionsTaskProperty,
-		FileDirectoryTaskProperty, QueryCommitIntervalTaskProperty, SqlTypeTaskProperty, PlaceholderTaskProperty,
+		FileDirectoryTaskProperty, BatchesPerCommitTaskProperty, SqlTypeTaskProperty, PlaceholderTaskProperty,
 		CommitPerTableTaskProperty, CsvEncodingTaskProperty, UseSchemaNameDirectoryTaskProperty {
 
 	public void call(Action<ImportDataTask> cons) {

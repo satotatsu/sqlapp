@@ -25,7 +25,7 @@ import java.math.BigDecimal;
  * @author satoh
  *
  */
-public class BigDecimalArrayConverter extends AbstractArrayConverter<BigDecimal[],BigDecimal>{
+public class BigDecimalArrayConverter extends AbstractArrayConverter<BigDecimal[], BigDecimal> {
 
 	/**
 	 * serialVersionUID
@@ -43,7 +43,7 @@ public class BigDecimalArrayConverter extends AbstractArrayConverter<BigDecimal[
 
 	@Override
 	protected void setArray(BigDecimal[] array, int i, BigDecimal value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class DimensionCollection extends
-		AbstractSchemaObjectCollection<Dimension> implements HasParent<Schema>
-, NewElement<Dimension, DimensionCollection>{
+public final class DimensionCollection extends AbstractSchemaObjectCollection<Dimension>
+		implements HasParent<Schema>, NewElement<Dimension, DimensionCollection> {
 
 	/**
 	 * serialVersionUID
@@ -50,13 +49,13 @@ public final class DimensionCollection extends
 	}
 
 	@Override
-	protected Supplier<DimensionCollection> newInstance(){
-		return ()->new DimensionCollection();
+	protected Supplier<DimensionCollection> newInstance() {
+		return () -> new DimensionCollection();
 	}
 
 	@Override
-	public DimensionCollection clone(){
-		return (DimensionCollection)super.clone();
+	public DimensionCollection clone() {
+		return (DimensionCollection) super.clone();
 	}
 
 	/**
@@ -90,6 +89,6 @@ public final class DimensionCollection extends
 
 	@Override
 	protected Supplier<Dimension> getElementSupplier() {
-		return ()->new Dimension();
+		return () -> new Dimension();
 	}
 }

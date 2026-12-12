@@ -122,6 +122,26 @@ class TransferWarningTabsTest {
 	}
 
 	@Test
+	void emptyStringWarningHasItsOwnCategory() {
+		var outcome = new TransferFileImportService.Outcome(HASH, HASH, TransferJobExecutionService.Phase.COMPLETE,
+				null, false, Map.of(), Map.of(), null, null, new TransferSchemaPreparation.Progress(List.of(), 0, null,
+						List.of("[DATA_EMPTY_STRING] fixture")));
+		var row = TransferWarningTabs.rows(outcome).getFirst();
+		assertEquals("Source / Empty strings", row.getFirst());
+		assertTrue(row.get(4).contains("stores an empty string as NULL"));
+	}
+
+	@Test
+	void collationWarningHasItsOwnCategory() {
+		var outcome = new TransferFileImportService.Outcome(HASH, HASH, TransferJobExecutionService.Phase.COMPLETE,
+				null, false, Map.of(), Map.of(), null, null, new TransferSchemaPreparation.Progress(List.of(), 0, null,
+						List.of(TransferSchemaChangeChecks.COLLATION + " fixture")));
+		var row = TransferWarningTabs.rows(outcome).getFirst();
+		assertEquals("Target / Collations", row.getFirst());
+		assertTrue(row.get(4).contains("target database default"));
+	}
+
+	@Test
 	void exportIdentityAndMessageArePreservedWithoutParsing() {
 		var row = TransferWarningTabs.rows(snapshot()).getFirst();
 		assertEquals(List.of("Package export", "customers", "ID", "Review precision\nFull detail"), row.subList(0, 4));

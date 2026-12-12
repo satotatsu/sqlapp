@@ -19,7 +19,7 @@ tasks.named('assessDatabaseMigration') {
 ```
 
 Run `./gradlew assessDatabaseMigration` (Windows:
-`gradlew.bat assessDatabaseMigration`) using Java 21 and a matching sqlapp
+`gradlew.bat assessDatabaseMigration`) using Java 25 and a matching sqlapp
 plugin version containing this feature. This task needs no DataSource and no
 preceding Schema XML export. Add the Oracle module to `runtimeClasspath` as
 shown in the [generic task setup](database-migration-assessment.md). The plugin

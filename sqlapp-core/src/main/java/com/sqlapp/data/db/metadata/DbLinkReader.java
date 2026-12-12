@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbLink;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class DbLinkReader extends AbstractSchemaObjectReader<DbLink>{
+public abstract class DbLinkReader extends AbstractSchemaObjectReader<DbLink> {
 
 	protected DbLinkReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.DB_LINKS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.DB_LINK.getCamelCaseNameLabel();
 	}
 }

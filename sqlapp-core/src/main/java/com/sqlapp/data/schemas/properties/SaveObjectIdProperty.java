@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface SaveObjectIdProperty<T> {
 	boolean isSaveObjectId();
+
 	T setSaveObjectId(boolean value);
 }

@@ -27,9 +27,8 @@ public interface VirtualProperty<T> {
 	boolean isVirtual();
 
 	/**
-	 * @param virtual
-	 *            the virtual to set
+	 * @param virtual the virtual to set
 	 */
 	T setVirtual(boolean virtual);
-	
+
 }

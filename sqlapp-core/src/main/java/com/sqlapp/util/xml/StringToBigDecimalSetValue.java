@@ -26,25 +26,25 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.BigDecimalConverter;
 import com.sqlapp.data.converter.Converter;
 
-public abstract class StringToBigDecimalSetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToBigDecimalSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<BigDecimal> converter=new BigDecimalConverter();
-	
+	private Converter<BigDecimal> converter = new BigDecimalConverter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		BigDecimal val=converter.convertObject(setValue);
-		if (val==null){
+		BigDecimal val = converter.convertObject(setValue);
+		if (val == null) {
 			raiseError(target, name, setValue);
 		}
-		if (val!=null){
+		if (val != null) {
 			setValue(target, val);
 		}
 	}
 
-	protected abstract void setValue(T target, BigDecimal val)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, BigDecimal val) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToBigDecimalSetValue.class.getName();
 	}
 }

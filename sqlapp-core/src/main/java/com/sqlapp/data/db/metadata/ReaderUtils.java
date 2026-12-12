@@ -40,10 +40,8 @@ public class ReaderUtils {
 	 * @param name
 	 * @throws SQLException
 	 */
-	protected static Integer getInteger(ResultSet rs, String name)
-			throws SQLException {
-		Integer val = Converters.getDefault().convertObject(rs.getObject(name),
-				Integer.class);
+	protected static Integer getInteger(ResultSet rs, String name) throws SQLException {
+		Integer val = Converters.getDefault().convertObject(rs.getObject(name), Integer.class);
 		return val;
 	}
 
@@ -54,8 +52,7 @@ public class ReaderUtils {
 	 * @param name
 	 * @throws SQLException
 	 */
-	protected static Long getLong(ResultSet rs, String name)
-			throws SQLException {
+	protected static Long getLong(ResultSet rs, String name) throws SQLException {
 		long ret = rs.getLong(name);
 		if (rs.wasNull()) {
 			return null;
@@ -70,8 +67,7 @@ public class ReaderUtils {
 	 * @param name
 	 * @throws SQLException
 	 */
-	protected static Boolean getBoolean(ResultSet rs, String name)
-			throws SQLException {
+	protected static Boolean getBoolean(ResultSet rs, String name) throws SQLException {
 		boolean ret = rs.getBoolean(name);
 		if (rs.wasNull()) {
 			return null;
@@ -79,19 +75,21 @@ public class ReaderUtils {
 		return ret;
 	}
 
-	private static final Pattern VIEW_PATTERN = Pattern.compile(
-			".*create.*\\s+view\\s+.*as\\s+(.*)", Pattern.CASE_INSENSITIVE
-					+ Pattern.MULTILINE + Pattern.DOTALL);
+	/*
+	 * Up to the first AS after CREATE ... VIEW name: a greedy match stopped at the
+	 * last AS, inside the query (COUNT(*) AS n, FROM t AS a).
+	 */
+	private static final Pattern VIEW_PATTERN = Pattern.compile(".*?\\bcreate\\b.*?\\bview\\s+.*?\\bas\\s+(.*)",
+			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE + Pattern.DOTALL);
 
 	/**
 	 * ビュー定義からステートメント部分を抽出します
 	 * 
-	 * @param definition
-	 *            ビュー定義
+	 * @param definition ビュー定義
 	 * @return ビュー定義のステートメント
 	 */
 	public static String getViewStatement(String definition) {
-		if(definition==null){
+		if (definition == null) {
 			return definition;
 		}
 		definition = CommonUtils.rtrim(definition);

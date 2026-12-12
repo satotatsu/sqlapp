@@ -19,13 +19,12 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-
 /**
  * columns IF
  * 
  * @author satoh
  * 
  */
-public interface PartitioningColumnsProperty<T> extends PartitioningColumnsGetter{
+public interface PartitioningColumnsProperty<T> extends PartitioningColumnsGetter {
 
 }

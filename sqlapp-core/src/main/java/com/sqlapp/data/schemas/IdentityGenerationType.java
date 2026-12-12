@@ -39,7 +39,7 @@ public enum IdentityGenerationType implements EnumProperties {
 	/**
 	 * ByDefault
 	 */
-	,ByDefault("BY DEFAULT", ".*default");
+	, ByDefault("BY DEFAULT", ".*default");
 
 	IdentityGenerationType(String text, String patternText) {
 		this.text = text;

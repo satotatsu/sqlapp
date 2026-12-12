@@ -23,10 +23,11 @@ import java.net.URL;
 
 /**
  * URL配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class URLArrayConverter extends AbstractArrayConverter<URL[],URL>{
+public class URLArrayConverter extends AbstractArrayConverter<URL[], URL> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class URLArrayConverter extends AbstractArrayConverter<URL[],URL>{
 
 	@Override
 	protected void setArray(URL[] array, int i, URL value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

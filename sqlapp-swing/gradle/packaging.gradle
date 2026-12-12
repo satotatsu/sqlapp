@@ -1,6 +1,112 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
+def licenseBundle = project.licenseBundle
+
 // Keep dependency JARs intact: JDBC services, native resources and notices are preserved.
+def sqlappLicenseFiles = rootProject.files('LICENSE.txt', 'COPYING', 'COPYING.LESSER')
+def thirdPartyDirectory = layout.buildDirectory.dir('generated/licenses/third-party')
+def licenseRegistry = file('legal/third-party.json')
+def runtimeLicenseArtifacts = {
+    configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll {
+        !(it.id.componentIdentifier instanceof ProjectComponentIdentifier)
+    }.collect { artifact ->
+        [id: ("${artifact.moduleVersion.id.group}:${artifact.name}:${artifact.moduleVersion.id.version}"
+                + (artifact.classifier ? ":${artifact.classifier}" : '')).toString(), file: artifact.file]
+    }
+}
+def thirdPartyNotices = {
+    def registry = new JsonSlurper().parse(licenseRegistry, 'UTF-8')
+    def notices = licenseBundle.thirdParty(registry, runtimeLicenseArtifacts(), file('legal'))
+    notices['third-party.json'] = licenseRegistry.bytes
+    notices
+}
+
+tasks.register('thirdPartyLicenseInventory') {
+    group = 'verification'
+    description = 'Reports exact runtime artifacts for review; does not approve or update the license registry.'
+    def report = layout.buildDirectory.file('reports/licenses/runtime-artifacts.json')
+    outputs.file(report)
+    // Always resolve the current configuration, even when versions have not changed.
+    outputs.upToDateWhen { false }
+    doLast {
+        def artifacts = runtimeLicenseArtifacts().sort { it.id }.collect {
+            [id: it.id, file: it.file.name, sha256: licenseBundle.sha256(it.file as File)]
+        }
+        report.get().asFile.parentFile.mkdirs()
+        report.get().asFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(artifacts)) + '\n', 'UTF-8')
+    }
+}
+
+tasks.register('generateThirdPartyNotices') {
+    group = 'distribution'
+    description = 'Validates reviewed dependencies and builds an offline license/notice bundle.'
+    inputs.files(fileTree('legal'))
+    inputs.files(configurations.runtimeClasspath)
+    outputs.dir(thirdPartyDirectory)
+    doLast {
+        def notices = thirdPartyNotices()
+        delete(thirdPartyDirectory)
+        licenseBundle.write(thirdPartyDirectory.get().asFile, notices)
+    }
+}
+
+distributions {
+    main {
+        contents {
+            from(sqlappLicenseFiles) { into 'legal/sqlapp' }
+            from(tasks.named('generateThirdPartyNotices')) { into 'legal/third-party' }
+        }
+    }
+}
+
+// Copy tasks otherwise silently omit missing source files.
+['installDist', 'distZip', 'distTar'].each { name ->
+    tasks.named(name) { dependsOn rootProject.tasks.named('verifyLicenseFiles') }
+}
+
+def verifySqlappLicenses = { File directory ->
+    sqlappLicenseFiles.each { source ->
+        def packaged = new File(directory, "legal/sqlapp/${source.name}")
+        if (!packaged.isFile()
+                || java.nio.file.Files.mismatch(source.toPath(), packaged.toPath()) != -1L) {
+            throw new GradleException("Missing or changed packaged sqlapp license: ${source.name}")
+        }
+    }
+}
+
+tasks.register('verifyDistributionLicenses') {
+    group = 'verification'
+    description = 'Checks sqlapp license notices and texts in the Java-required distribution.'
+    dependsOn tasks.named('installDist')
+    doLast {
+        def installed = tasks.named('installDist', Sync).get().destinationDir
+        verifySqlappLicenses(installed)
+        licenseBundle.verify(new File(installed, 'legal/third-party'), thirdPartyNotices())
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyDistributionLicenses') }
+
 def packagingJdk = javaToolchains.launcherFor {
     languageVersion = JavaLanguageVersion.of(25)
+}
+def javaLegalDirectory = layout.buildDirectory.dir('desktop/java-legal')
+def javaNotices = { licenseBundle.javaRuntime(packagingJdk.get().metadata.installationPath.asFile) }
+
+tasks.register('generateJavaNotices') {
+    group = 'distribution'
+    description = 'Preserves root and module notices from the selected packaging JDK.'
+    inputs.dir(packagingJdk.map { it.metadata.installationPath.dir('legal') })
+    inputs.files(packagingJdk.map { launcher ->
+        fileTree(launcher.metadata.installationPath) { include '*' }
+    })
+    outputs.dir(javaLegalDirectory)
+    doLast {
+        def notices = javaNotices()
+        delete(javaLegalDirectory)
+        licenseBundle.write(javaLegalDirectory.get().asFile, notices)
+    }
 }
 def packageVersion = providers.gradleProperty('desktopVersion').orElse(project.version.toString())
 def runtimeDirectory = layout.buildDirectory.dir('desktop/runtime')
@@ -37,6 +143,7 @@ tasks.register('desktopRuntime', Exec) {
     description = 'Creates a Java 25 runtime with all JDK modules for optional JDBC drivers.'
     inputs.property('jdk', packagingJdk.map { it.metadata.installationPath.asFile.absolutePath })
     inputs.file(packagingJdk.map { it.metadata.installationPath.file('release') })
+    inputs.dir(packagingJdk.map { it.metadata.installationPath.dir('legal') })
     outputs.dir(runtimeDirectory)
     doFirst {
         requireWindows()
@@ -47,16 +154,25 @@ tasks.register('desktopRuntime', Exec) {
                 '--strip-debug', '--no-header-files', '--no-man-pages',
                 '--output', runtimeDirectory.get().asFile.absolutePath)
     }
+    doLast {
+        licenseBundle.verify(runtimeDirectory.get().asFile, javaNotices().findAll { path, content -> path.startsWith('legal/') })
+    }
 }
 
 tasks.register('desktopInput', Sync) {
-    dependsOn tasks.named('installDist')
+    dependsOn tasks.named('verifyDistributionLicenses'), tasks.named('generateJavaNotices')
     into(inputDirectory)
     from(tasks.named('installDist', Sync).map { new File(it.destinationDir, 'lib') })
     from('README.md')
-    from(rootProject.file('build-logic/license')) {
-        include 'COPYING', 'COPYING.LESSER'
-        into 'legal/sqlapp'
+    from(tasks.named('installDist', Sync).map { new File(it.destinationDir, 'legal') }) {
+        into 'legal'
+    }
+    from(tasks.named('generateJavaNotices')) { into 'legal/java' }
+    doLast {
+        def input = inputDirectory.get().asFile
+        verifySqlappLicenses(input)
+        licenseBundle.verify(new File(input, 'legal/third-party'), thirdPartyNotices())
+        licenseBundle.verify(new File(input, 'legal/java'), javaNotices())
     }
 }
 
@@ -100,6 +216,10 @@ tasks.register('verifyDesktopImage') {
     doLast {
         def image = applicationImage.get().asFile
         def app = new File(image, 'app')
+        verifySqlappLicenses(app)
+        licenseBundle.verify(new File(app, 'legal/third-party'), thirdPartyNotices())
+        licenseBundle.verify(new File(app, 'legal/java'), javaNotices())
+        licenseBundle.verify(new File(image, 'runtime'), javaNotices().findAll { path, content -> path.startsWith('legal/') })
         def config = new File(app, 'sqlapp-swing.cfg').getText('UTF-8')
         if (!new File(image, 'sqlapp-swing.exe').isFile()
                 || !config.contains(application.mainClass.get())

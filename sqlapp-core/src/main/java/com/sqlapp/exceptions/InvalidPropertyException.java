@@ -47,17 +47,12 @@ public class InvalidPropertyException extends SqlappException {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param propertyValue
-	 *            プロパティ値
-	 * @param propertyClass
-	 *            プロパティクラス
-	 * @param t
-	 *            例外
+	 * @param propertyName  プロパティ名
+	 * @param propertyValue プロパティ値
+	 * @param propertyClass プロパティクラス
+	 * @param t             例外
 	 */
-	public InvalidPropertyException(String propertyName, Object propertyValue,
-			Class<?> propertyClass, Throwable t) {
+	public InvalidPropertyException(String propertyName, Object propertyValue, Class<?> propertyClass, Throwable t) {
 		super(createMessage(propertyName, propertyValue, propertyClass), t);
 		this.propertyName = propertyName;
 		this.propertyValue = propertyValue;
@@ -67,42 +62,36 @@ public class InvalidPropertyException extends SqlappException {
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param propertyValue
-	 *            プロパティ値
-	 * @param propertyClass
-	 *            プロパティクラス
+	 * @param propertyName  プロパティ名
+	 * @param propertyValue プロパティ値
+	 * @param propertyClass プロパティクラス
 	 */
-	public InvalidPropertyException(String propertyName, Object propertyValue,
-			Class<?> propertyClass) {
+	public InvalidPropertyException(String propertyName, Object propertyValue, Class<?> propertyClass) {
 		super(createMessage(propertyName, propertyValue, propertyClass));
 		this.propertyName = propertyName;
 		this.propertyValue = propertyValue;
 		this.propertyClass = propertyClass;
 	}
-	
-	private static String createMessage(String propertyName, Object propertyValue,
-			Class<?> propertyClass){
-		StringBuilder builder=new StringBuilder();
+
+	private static String createMessage(String propertyName, Object propertyValue, Class<?> propertyClass) {
+		StringBuilder builder = new StringBuilder();
 		builder.append("propertyName=");
 		builder.append(propertyName);
 		builder.append(", propertyValue=");
 		builder.append(propertyValue);
-		if (propertyClass!=null){
+		if (propertyClass != null) {
 			builder.append(", propertyClass=");
 			builder.append(propertyClass);
-		};
+		}
+		;
 		return builder.toString();
 	}
 
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param propertyName
-	 *            プロパティ名
-	 * @param propertyValue
-	 *            プロパティ値
+	 * @param propertyName  プロパティ名
+	 * @param propertyValue プロパティ値
 	 */
 	public InvalidPropertyException(String propertyName, Object propertyValue) {
 		this(propertyName, propertyValue, null);

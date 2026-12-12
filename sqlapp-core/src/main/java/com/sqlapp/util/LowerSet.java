@@ -25,6 +25,7 @@ import java.util.Set;
 
 /**
  * 小文字のセット
+ * 
  * @author satoh
  *
  */
@@ -34,48 +35,54 @@ public class LowerSet extends AbstractStringSet {
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 6402418167751145791L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public LowerSet(){
+	public LowerSet() {
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity マップの初期サイズ
 	 */
-	public LowerSet(final int capacity){
+	public LowerSet(final int capacity) {
 		super(capacity);
 	}
 
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param capacity マップの初期サイズ
 	 */
-	public LowerSet(final int capacity, final float loadFactor){
+	public LowerSet(final int capacity, final float loadFactor) {
 		super(capacity, loadFactor);
 	}
-	
+
 	/**
 	 * デフォルトコンストラクタ
+	 * 
 	 * @param baseSet 元になるSet
 	 */
-	public LowerSet(final Set<String> baseSet){
+	public LowerSet(final Set<String> baseSet) {
 		super(baseSet);
 	}
-	
+
 	@Override
 	protected String convertKey(String key) {
-		if (key==null){
+		if (key == null) {
 			return null;
 		}
 		return key.toLowerCase();
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#clone()
 	 */
-	public LowerSet clone(){
+	public LowerSet clone() {
 		try {
 			return cast(super.clone());
 		} catch (CloneNotSupportedException e) {
@@ -83,34 +90,39 @@ public class LowerSet extends AbstractStringSet {
 		}
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.util.AbstractStringSet#newInstance()
 	 */
-	public LowerSet newInstance(){
-		LowerSet clone=new LowerSet();
-		Set<String> inner=cast(
-			com.sqlapp.util.CommonUtils.newInstance(this.inner));
-		clone.inner=inner;
+	public LowerSet newInstance() {
+		LowerSet clone = new LowerSet();
+		Set<String> inner = cast(com.sqlapp.util.CommonUtils.newInstance(this.inner));
+		clone.inner = inner;
 		return clone;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#toString()
 	 */
 	@Override
-	public String toString(){
+	public String toString() {
 		return com.sqlapp.util.CommonUtils.toString(this);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.util.AbstractStringSet#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof LowerSet)){
+		if (!(obj instanceof LowerSet)) {
 			return false;
 		}
 		return true;

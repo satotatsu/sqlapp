@@ -9,7 +9,10 @@ import java.sql.Types;
 
 import com.sqlapp.data.schemas.Column;
 
-/** Exact text-based JDBC interval handling; vendor subclasses own binding strategy and limits. */
+/**
+ * Exact text-based JDBC interval handling; vendor subclasses own binding
+ * strategy and limits.
+ */
 public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, java.io.Serializable {
 	private static final long serialVersionUID = 1L;
 	private final DataType type;
@@ -22,12 +25,16 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 		this(type, minimumPrecision, maximumPrecision, 9);
 	}
 
-	public StandardIntervalJdbcTypeHandler(DataType type, int minimumPrecision, int maximumPrecision, int maximumScale) {
+	public StandardIntervalJdbcTypeHandler(DataType type, int minimumPrecision, int maximumPrecision,
+			int maximumScale) {
 		this(type, minimumPrecision, maximumPrecision, maximumScale, 32);
 	}
 
 	public StandardIntervalJdbcTypeHandler(DataType type, int minimumPrecision, int maximumPrecision, int maximumScale,
 			int maximumArrayDimensions) {
+		if (minimumPrecision > maximumPrecision)
+			throw new IllegalArgumentException(
+					"Minimum interval precision " + minimumPrecision + " exceeds maximum " + maximumPrecision);
 		this.type = type;
 		this.minimumPrecision = minimumPrecision;
 		this.maximumPrecision = maximumPrecision;
@@ -39,12 +46,13 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 	public final StandardIntervalCodec codec(Column column) {
 		if (column != null && (column.getArrayDimension() > 0 || column.getDataType() != type))
 			throw new IllegalArgumentException("Expected scalar " + type + " column");
-		int precision = column == null || column.getLength() == null ? 2 : Math.toIntExact(column.getLength());
-		int scale = column == null || column.getScale() == null ? Math.min(6, maximumScale) : column.getScale();
+		int precision = leadingPrecision(column);
+		int scale = fractionalPrecision(column);
 		if (scale < 0 || scale > maximumScale)
 			throw new IllegalArgumentException("Fractional interval precision must be 0.." + maximumScale);
 		if (precision < minimumPrecision || precision > maximumPrecision)
-			throw new IllegalArgumentException("Leading interval precision must be " + minimumPrecision + ".." + maximumPrecision);
+			throw new IllegalArgumentException(
+					"Leading interval precision must be " + minimumPrecision + ".." + maximumPrecision);
 		return new StandardIntervalCodec(type, precision, scale);
 	}
 
@@ -78,37 +86,59 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 	}
 
 	public String literal(Object value, Column column) {
-		if (column.getArrayDimension() == 0) return value == null ? "NULL" : codec(column).literal(value);
+		if (column.getArrayDimension() == 0)
+			return value == null ? "NULL" : codec(column).literal(value);
 		validateArrayDimensions(column.getArrayDimension());
-		if (value != null) prepareInterval(value, column);
+		if (value != null)
+			prepareInterval(value, column);
 		var scalar = column.clone().setArrayDimension(0);
 		var codec = codec(scalar);
-		return "CAST(" + IntervalArrays.literal(value, column.getArrayDimension(), codec::literal)
-				+ " AS INTERVAL " + codec.qualifier() + " ARRAY".repeat(column.getArrayDimension()) + ")";
+		return "CAST(" + IntervalArrays.literal(value, column.getArrayDimension(), codec::literal) + " AS INTERVAL "
+				+ codec.qualifier() + " ARRAY".repeat(column.getArrayDimension()) + ")";
 	}
 
 	@Override
 	public void validateIntervalColumn(Column column) {
-		if (column.getArrayDimension() > 0) validateArrayDimensions(column.getArrayDimension());
+		if (column.getArrayDimension() > 0)
+			validateArrayDimensions(column.getArrayDimension());
 		codec(column.clone().setArrayDimension(0));
 	}
 
 	@Override
 	public IntervalPrecision intervalPrecision(Column column) {
-		return new IntervalPrecision(column.getLength() == null ? 2 : Math.toIntExact(column.getLength()),
-				type.name().endsWith("SECOND") ? column.getScale() == null ? 6 : column.getScale() : 0);
+		return new IntervalPrecision(leadingPrecision(column),
+				type.name().endsWith("SECOND") ? fractionalPrecision(column) : 0);
+	}
+
+	/**
+	 * Leading precision. An omitted precision uses the SQL default of 2, kept
+	 * within the handler's supported range.
+	 */
+	private int leadingPrecision(Column column) {
+		if (column == null || column.getLength() == null)
+			return Math.max(minimumPrecision, Math.min(2, maximumPrecision));
+		return Math.toIntExact(column.getLength());
+	}
+
+	/**
+	 * Fractional precision, defaulting to 6 limited by the handler's maximum scale.
+	 */
+	private int fractionalPrecision(Column column) {
+		return column == null || column.getScale() == null ? Math.min(6, maximumScale) : column.getScale();
 	}
 
 	@Override
 	public Column adaptIntervalColumn(Column destination, IntervalPrecision source) {
-		return destination.setDataTypeName(null).setLength(source.leading() < 0 ? maximumPrecision
-				: Math.max(minimumPrecision, Math.min(source.leading(), maximumPrecision)))
+		return destination.setDataTypeName(null)
+				.setLength(source.leading() < 0 ? maximumPrecision
+						: Math.max(minimumPrecision, Math.min(source.leading(), maximumPrecision)))
 				.setScale(type.name().endsWith("SECOND") ? Math.min(source.fractional(), maximumScale) : null);
 	}
 
 	@Override
 	public Object getObject(ResultSet rows, int index) throws SQLException {
-		if (IntervalArrays.array(rows, index)) return IntervalArrays.read(rows.getArray(index), codec(null)::parse);
+		if (IntervalArrays.array(rows, index))
+			return IntervalArrays.read(rows.getArray(index), codec(null)::parse);
 		String text = rows.getString(index);
 		return text == null ? null : codec(null).parse(text);
 	}
@@ -130,7 +160,10 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 	public void setObject(PreparedStatement statement, int index, Object value, Column column) throws SQLException {
 		if (column != null && column.getArrayDimension() > 0) {
 			validateArrayDimensions(column.getArrayDimension());
-			if (value == null) { statement.setNull(index, Types.ARRAY); return; }
+			if (value == null) {
+				statement.setNull(index, Types.ARRAY);
+				return;
+			}
 			prepareInterval(value, column);
 			var scalar = column.clone().setArrayDimension(0);
 			var codec = codec(scalar);
@@ -139,8 +172,10 @@ public class StandardIntervalJdbcTypeHandler implements IntervalTypeHandler, jav
 			return;
 		}
 		StandardIntervalCodec destination = codec(column);
-		if (value == null) bindNull(statement, index);
-		else bindText(statement, index, destination.convert(value).text());
+		if (value == null)
+			bindNull(statement, index);
+		else
+			bindText(statement, index, destination.convert(value).text());
 	}
 
 	protected void bindText(PreparedStatement statement, int index, String text) throws SQLException {

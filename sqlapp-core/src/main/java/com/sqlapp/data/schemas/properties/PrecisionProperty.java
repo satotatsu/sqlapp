@@ -24,13 +24,17 @@ public interface PrecisionProperty<T> {
 	 * precisionを取得します
 	 */
 	Integer getPrecision();
+
 	/**
 	 * precisionを設定します
+	 * 
 	 * @param precision
 	 */
 	T setPrecision(int precision);
+
 	/**
 	 * precisionを設定します
+	 * 
 	 * @param precision
 	 */
 	T setPrecision(Number precision);

@@ -52,7 +52,7 @@ public class MdbIndexReader extends JdbcIndexReader {
 			}
 			final List<Index> indexes = new ArrayList<>();
 			for (final String name : MdbMetadataSupport.tableNames(database, getTableName(context))) {
-				final var table = database.getTable(name);
+				final var table = MdbMetadataSupport.table(database, name);
 				if (table == null) {
 					continue;
 				}

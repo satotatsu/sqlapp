@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Path;
 
 /**
  * Path配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class PathArrayConverter extends AbstractArrayConverter<Path[],Path>{
+public class PathArrayConverter extends AbstractArrayConverter<Path[], Path> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class PathArrayConverter extends AbstractArrayConverter<Path[],Path>{
 
 	@Override
 	protected void setArray(Path[] array, int i, Path value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

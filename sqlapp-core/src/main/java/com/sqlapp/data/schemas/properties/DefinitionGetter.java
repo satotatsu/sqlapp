@@ -23,6 +23,7 @@ import java.util.List;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
@@ -33,6 +34,5 @@ public interface DefinitionGetter {
 	 * 
 	 */
 	List<String> getDefinition();
-
 
 }

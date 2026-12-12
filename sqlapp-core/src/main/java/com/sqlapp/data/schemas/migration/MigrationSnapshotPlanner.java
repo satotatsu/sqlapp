@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Computes deterministic SCD2 changes from source rows and current target rows. */
+/**
+ * Computes deterministic SCD2 changes from source rows and current target rows.
+ */
 public final class MigrationSnapshotPlanner {
 	private MigrationSnapshotPlanner() {
 	}
@@ -36,7 +38,8 @@ public final class MigrationSnapshotPlanner {
 		}
 		if (definition.expireMissingRows()) {
 			for (final Map<String, Object> row : current.values()) {
-				changes.add(new MigrationSnapshotChange(MigrationSnapshotChange.Type.EXPIRE, key(definition, row), Map.of()));
+				changes.add(new MigrationSnapshotChange(MigrationSnapshotChange.Type.EXPIRE, key(definition, row),
+						Map.of()));
 			}
 		}
 		return new MigrationSnapshotPlan(definition, effectiveAt, changes, unchanged);
@@ -73,7 +76,8 @@ public final class MigrationSnapshotPlanner {
 
 	private static boolean changed(final MigrationSnapshotDefinition definition, final Map<String, Object> source,
 			final Map<String, Object> current) {
-		return definition.trackedColumns().stream().anyMatch(column -> !valueEquals(source.get(column), current.get(column)));
+		return definition.trackedColumns().stream()
+				.anyMatch(column -> !valueEquals(source.get(column), current.get(column)));
 	}
 
 	private static boolean valueEquals(final Object left, final Object right) {

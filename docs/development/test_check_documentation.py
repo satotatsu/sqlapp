@@ -36,6 +36,30 @@ class DocumentationCheckTest(unittest.TestCase):
         self.assertIn("missing file", errors[0])
         self.assertIn("missing heading", errors[1])
 
+    def test_explicit_heading_ids_replace_automatic_slugs(self):
+        root = self.fixture({
+            "docs/README.md": "# Docs\n[Models](guide.md#clickhouse-models)\n"
+                              "[Japanese](guide.md#stable-id)\n"
+                              "[Automatic](guide.md#clickhouse-models-1)\n"
+                              "[Missing](guide.md#missing-id)\n",
+            "docs/guide.md": "# Vendor models {#clickhouse-models}\n"
+                             "## 日本語 {#stable-id}\n"
+                             "## ClickHouse models\n"
+                             "## ClickHouse models\n",
+        })
+        errors = check(root)[0]
+        self.assertEqual(1, len(errors))
+        self.assertIn("missing-id (missing heading)", errors[0])
+
+    def test_explicit_heading_does_not_expose_title_as_an_anchor(self):
+        root = self.fixture({
+            "docs/README.md": "# Docs\n[Wrong](guide.md#different-title)\n",
+            "docs/guide.md": "# Different title {#stable-id}\n",
+        })
+        errors = check(root)[0]
+        self.assertEqual(1, len(errors))
+        self.assertIn("different-title (missing heading)", errors[0])
+
     def test_unreachable_page_is_not_hidden_by_external_link(self):
         root = self.fixture({
             "docs/README.md": "# Docs\n[Remote](https://example.com/guide.md)\n",

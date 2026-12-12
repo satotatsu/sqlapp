@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * SchemaPrivilegeのコレクション
  * 
  */
-public final class SchemaPrivilegeCollection extends
-		AbstractDbObjectCollection<SchemaPrivilege> implements
-		HasParent<Catalog>
-, NewElement<SchemaPrivilege, SchemaPrivilegeCollection>{
+public final class SchemaPrivilegeCollection extends AbstractDbObjectCollection<SchemaPrivilege>
+		implements HasParent<Catalog>, NewElement<SchemaPrivilege, SchemaPrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,13 +46,13 @@ public final class SchemaPrivilegeCollection extends
 	}
 
 	@Override
-	protected Supplier<SchemaPrivilegeCollection> newInstance(){
-		return ()->new SchemaPrivilegeCollection();
+	protected Supplier<SchemaPrivilegeCollection> newInstance() {
+		return () -> new SchemaPrivilegeCollection();
 	}
-	
+
 	@Override
-	public SchemaPrivilegeCollection clone(){
-		return (SchemaPrivilegeCollection)super.clone();
+	public SchemaPrivilegeCollection clone() {
+		return (SchemaPrivilegeCollection) super.clone();
 	}
 
 	@Override
@@ -85,6 +83,6 @@ public final class SchemaPrivilegeCollection extends
 
 	@Override
 	protected Supplier<SchemaPrivilege> getElementSupplier() {
-		return ()->new SchemaPrivilege();
+		return () -> new SchemaPrivilege();
 	}
 }

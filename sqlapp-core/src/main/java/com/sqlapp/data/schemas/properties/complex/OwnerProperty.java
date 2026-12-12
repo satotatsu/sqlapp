@@ -33,10 +33,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface OwnerProperty<T extends DbCommonObject<?>> extends OwnerNameProperty<T>{
+public interface OwnerProperty<T extends DbCommonObject<?>> extends OwnerNameProperty<T> {
 
-	default User getOwner(){
-		User obj= SimpleBeanUtils.getField(this, SchemaProperties.OWNER_NAME.getLabel().replaceAll("Name", ""));
+	default User getOwner() {
+		User obj = SimpleBeanUtils.getField(this, SchemaProperties.OWNER_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setOwner(obj);
 		}
@@ -44,31 +44,31 @@ public interface OwnerProperty<T extends DbCommonObject<?>> extends OwnerNamePro
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setOwner(User value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getUserFromParent(value, (DbCommonObject<?>)this);
+	default T setOwner(User value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getUserFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.OWNER_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getOwnerName(){
-		return getOwner()==null?null:getOwner().getName();
+	default String getOwnerName() {
+		return getOwner() == null ? null : getOwner().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setOwnerName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setOwner(null);
-		} else{
-			if (this.getOwner()==null||!CommonUtils.eq(this.getOwnerName(), name)){
-				User obj=new User(name);
+		} else {
+			if (this.getOwner() == null || !CommonUtils.eq(this.getOwnerName(), name)) {
+				User obj = new User(name);
 				this.setOwner(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

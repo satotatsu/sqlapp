@@ -1,0 +1,420 @@
+# HiRDB dialect (experimental)
+
+`sqlapp-core-hirdb` is a document-based implementation for **HiRDB Version 10**.
+The local HiRDB 10-00 evaluation server and its 10-00 Type4 JDBC driver have
+verified a limited dedicated-table scenario on Java 25. This is not complete
+server compatibility coverage.
+The source baselines are the 10-00 and 10-09 SQL references and the 10-00 and
+10-08 UAP guides. The implemented type limits and queried dictionary fields
+were cross-checked with the 10-00 documents for the evaluation version.
+Recognition of Version 10 revisions remains provisional; Version 9 and future
+major versions are not selected by this module's resolver.
+
+## Use
+
+Add `com.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
+supply the JDBC driver from your licensed HiRDB installation at runtime.
+This module adds only the existing sqlapp-core dependency; it neither bundles
+nor downloads the proprietary driver. The command and Gradle plugin can discover
+the dialect through the usual `ProductNameDialectResolver` service provider when
+the module is on their runtime classpath.
+
+The high-level entry point is the standard resolver:
+
+```java
+Dialect dialect = DialectResolver.getInstance().getDialect(connection.getMetaData());
+CatalogReader reader = dialect.getCatalogReader();
+reader.getSchemaReader();
+```
+
+For metadata extraction, retain the reader hierarchy:
+
+```java
+var schemaReader = dialect.getCatalogReader().getSchemaReader();
+schemaReader.setSchemaName("APP");
+var schemas = schemaReader.getAllFull(connection);
+```
+
+Explicit offline access is available as
+`com.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
+No existing public API or configuration format is changed.
+
+## Implemented scope
+
+| Area | Current implementation |
+| --- | --- |
+| Identification | `HiRDB` product name, case-insensitive; major version 10 (or unknown version 0 for explicit resolution) |
+| Identifiers | Unquoted identifiers use uppercase; double quotes preserve case; schema qualification |
+| Types | SMALLINT, INTEGER, DECIMAL/NUMERIC (up to 38 digits), SMALLFLT/REAL, FLOAT/DOUBLE PRECISION, CHAR/VARCHAR, NCHAR/NVARCHAR, MCHAR/MVARCHAR, DATE, TIME, TIMESTAMP, BINARY, BLOB, INTERVAL YEAR TO DAY and HOUR TO SECOND |
+| Limits | CHAR/MCHAR 30000 bytes; VARCHAR/MVARCHAR 32000 bytes; NCHAR 15000 and NVARCHAR 16000 national characters; BINARY/BLOB up to 2147483647 bytes |
+| Temporal precision | TIME has no fractional seconds; TIMESTAMP accepts only 0, 2, 4 and 6 |
+| Table DDL | Basic permanent tables, defaults, NOT NULL, unnamed PRIMARY KEY, column/table CHECK, FOREIGN KEY, separate basic indexes and comments |
+| Table changes | Diff-based ADD/DROP columns, rename table/column, widening supported character/binary lengths, SET/DROP DEFAULT, indexes, comments and unnamed primary-key ADD/DROP; unsupported differences fail explicitly |
+| Sequences | CREATE/DROP and set-based dictionary reading; native LOG INTERVAL, public usage and RD area; current value/restart is unavailable |
+| Stored definitions | Procedure/function/trigger readers retain complete executable CREATE definitions; function parameters are also modeled for signature-qualified DROP, including overloads |
+| Other DDL | CREATE/DROP SCHEMA AUTHORIZATION and PURGE TABLE; DROP SCHEMA intrinsically removes schema contents |
+| Index DDL | Basic B-tree indexes; normal, UNIQUE and PRIMARY CLUSTER KEY inside CREATE TABLE; MASTER.IXXML plugin indexes with RD area and plugin settings |
+| View DDL | Full `definition` source, or `statement` with optional modeled column aliases |
+| RD areas | Optional `Table.tableSpaceName` and `Index.tableSpaceName` generate `IN <area>`; primary-key area is retained in the `hirdb.RDAREA_NAME` constraint specific |
+| Metadata | Schemas containing tables/views, permanent tables and their remarks/RD areas, columns using JDBC, basic indexes, primary keys, foreign keys, CHECK expressions with explicit source encoding, full view source |
+| Basic DML | Shared sqlapp-core SELECT/INSERT/UPDATE/DELETE generators; server behavior is unverified |
+
+Use a unique `Index` for general uniqueness. HiRDB does not have the generic
+`UNIQUE (...)` table constraint: its UNIQUE CLUSTER KEY is a different physical
+feature and must be modeled explicitly with `IndexType.Clustered`. Primary keys cannot be assigned an SQL constraint
+name; metadata retains the backing index name for inspection, and table creation
+emits an unnamed PRIMARY KEY. General UNIQUE constraints are rejected rather
+than translated to a cluster key. Model normal/unique cluster keys as `Index`
+with `indexType=Clustered`; model a primary cluster key as the primary
+`UniqueConstraint` with that index type. Only one cluster key is allowed per table.
+The dictionary's generated cluster index name is retained for inspection; CREATE
+does not emit it because HiRDB assigns the backing name. Standalone CREATE/DROP
+INDEX and primary-key ALTER operations reject cluster keys. They must be recreated
+with the table, rather than silently changed to ordinary indexes. Diff-based
+ALTER can change an existing non-primary cluster key's uniqueness using
+`CHANGE CLUSTER KEY [UNIQUE]`. HiRDB requires an empty table; the server enforces
+this condition, and generation never purges data to satisfy it. Key column/order,
+RD-area and primary-cluster-key changes remain explicitly unsupported.
+
+Model an IXXML index with `IndexType.Xml`, one ascending XML column and an explicit
+LOB RD area in `tableSpaceName`. Its plugin type is `MASTER.IXXML`;
+`hirdb.INDEX_TYPE_OWNER` and `hirdb.INDEX_TYPE_NAME` preserve the catalog identity.
+Optional `hirdb.PLUGIN_DESCRIPTION` holds the plugin option text and is emitted as
+an escaped SQL string. Other plugin types and partial-structure XML indexes are
+not translated into IXXML indexes. The target LOB area must have sufficient space,
+an assigned buffer and be available for this plugin index; a sample index's
+occupied RD area cannot simply be reused by a second index.
+
+HiRDB's `MASTER.XML` maps to `DataType.SQLXML`. The old driver reports all abstract
+types as `ADT`; one additional set-based SQL_COLUMNS query resolves XML columns
+by their actual owner/type. Unknown abstract types and unsupported column plugin
+options fail explicitly. XML text literals use `XMLPARSE(DOCUMENT ...)` and must
+have an encoding declaration compatible with the server. Direct XML JDBC value
+transfer is not implemented; use explicit XMLSERIALIZE/XMLPARSE SQL as appropriate.
+
+Function metadata joins SQL_ROUTINE_PARAMS by schema and specific name in one
+query. Ordered arguments, length/scale, qualified UDT identities and character
+sets are retained in addition to the full CREATE definition. DROP uses those
+types, preserves overload identity and supports PUBLIC functions. Missing or
+duplicate parameters fail explicitly. `hirdb.parameterCount` records the verified
+catalog count, including zero. Source-only legacy models need modeled arguments
+or an explicitly verified zero count before DROP. Array signatures remain
+unsupported. No WITH PROGRAM clause is added to invalidate dependent programs.
+
+VARCHAR/NVARCHAR and BINARY require an explicit length. National-character types
+depend on server character encoding and cannot be defined on every HiRDB system
+(in particular NCHAR/NVARCHAR are unavailable with utf-8/utf-8_ivs servers).
+Byte-length limits cannot be validated from Java character counts without the
+server encoding. Identifier and comment byte limits must be verified with the
+selected server/driver encoding (identifiers: 30 bytes; comments: 255 bytes).
+
+## Constraint configuration and recreation
+
+The default named-constraint syntax is SQL-standard **LEADING**, matching the
+documented normal `pd_constraint_name` / `PDCNSTRNTNAME` default. If the target
+uses XDM/RD-compatible **TRAILING** syntax, set
+`hirdb.constraintNamePosition=TRAILING`. The dialect does not change the server
+or client environment. Constraint names remain optional.
+
+HiRDB `REFERENCES` names the target table and always references its entire
+primary key. It has no referenced-column list. The dialect resolves that primary
+key from the Schema model and rejects non-primary, partial or reordered explicit
+target columns instead of discarding them. Include the referenced table and its
+primary key in the model, even when extracting a subset of tables. Supported
+actions are CASCADE and RESTRICT. Virtual model relations are not emitted as
+database constraints. Disabled, non-enforced, deferrable and check-pending
+constraints are rejected for recreation.
+
+CHECK source is stored as binary `SQL_CHECKS.CHK_SOURCE`. Supply
+`hirdb.metadataCharset` only when reading tables with CHECK constraints; there is
+no guessed default. Choose the encoding of those actual source bytes, not the
+Java platform encoding. For example, **if** the source bytes are UTF-8:
+
+```java
+Dialect dialect = DialectResolver.getInstance().getDialect(
+    connection.getMetaData(), Map.of("hirdb.metadataCharset", "UTF-8"));
+var schemaReader = dialect.getCatalogReader().getSchemaReader();
+schemaReader.setSchemaName("APP");
+var schemas = schemaReader.getAllFull(connection);
+```
+
+These options use the existing dialect-option mechanism. Offline users can also
+call `((HiRDB) DialectHolder.defaultDialect).withOptions(options)`. This returns a
+configured copy and does not mutate the shared default. Unknown options, missing
+values, invalid charsets and positions fail explicitly. Existing API signatures
+and configuration formats are unchanged.
+
+HiRDB 10-00 does not offer standalone ALTER TABLE ADD/DROP CHECK or FOREIGN KEY
+operations. Generate these constraints inside CREATE TABLE. Adding foreign keys
+after table creation, including a generic cyclic-foreign-key migration strategy,
+is therefore not implemented. Primary-key ADD/DROP uses its dedicated factories;
+other table changes use the restricted diff-based ALTER implementation above.
+
+## Metadata query shape and fidelity
+
+Catalog queries are local to this module. A table set uses one `SQL_TABLES`
+query, one JDBC `getColumns` call, two set-based index queries (indexes and
+primary keys), one `SQL_REFERENTIAL_CONSTRAINTS` query and one `SQL_CHECKS` query
+plus one set-based column-type/array-bound query (seven calls for a nonempty table set). The query count does
+not grow per table or column. Multiple-table JDBC selections are widened and
+filtered in memory, rather than narrowed to the first selected table.
+
+`SQL_INDEX_COLINF.INDEX_ORDER` preserves key column order. Identities include
+schema and table names, so equal names in different schemas remain distinct.
+`SQL_VIEWS` fragments are ordered by `SOURCE_ORDER`, concatenated without
+trimming or inserted separators, and retained as executable CREATE VIEW
+`definition`. Missing fragments or sources that are not complete CREATE VIEW
+statements fail explicitly. View source encoding and the exact JDBC product
+name/version values remain real-driver verification items.
+
+CHECK bytes are decoded with strict error handling: malformed bytes, missing or
+inconsistent source lengths, blank/NUL-containing expressions, duplicate identities
+and missing CHECK rows fail explicitly. The loaded constraint count is compared
+with `SQL_TABLES.N_CHECK`. Check-pending flags are retained for inspection and
+prevent recreation as an ordinary validated constraint. Byte-length and encoding
+behavior still require verification with the actual driver.
+
+Only basic table metadata is currently a recreation target. CHECK and foreign-key
+recreation require the encoding and referenced primary-key information described
+above. FIX/partitioned/
+shared table attributes are retained in specifics and table recreation rejects
+them. Other plugin and excluded-value indexes also fail explicitly. Generic JDBC
+column metadata is not a complete representation of HiRDB-specific attributes;
+SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and column
+recovery settings still require catalog enrichment before round-trip support.
+
+## Remaining work before claiming server support
+
+| Remaining area | Status / limitation |
+| --- | --- |
+| General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
+| Temporary tables | Basic GLOBAL TEMPORARY TABLE DDL, lifetime metadata and recreation are implemented. Data access requires a temporary-table RD area; the trial lacks one. Constraints/indexes and specialized table kinds remain unsupported. |
+| Physical metadata | FIX/shared/partitioned tables, SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and recovery attributes need enrichment and recreation support. |
+| Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
+| Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
+| Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
+| Administration | Catalog, privilege and synonym operations are not claimed as supported. |
+| Data transfer | JDBC arrays/XML/interval transfer, bulk warnings/counts and transaction/DDL rollback guarantees need separate verification. |
+| Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
+
+Procedure parameters now share the function parameter decoder and are fetched in
+one joined query. IN, OUT and INOUT directions and callable outputs were verified
+on 10-00, as were CHECK/FK recreation, rejection of invalid rows and DELETE CASCADE.
+
+One-dimensional repeating columns use `Column.arrayDimension=1`, lower bound 1
+and inclusive upper bound 2..30000 (a native array-bound convention). CREATE,
+batched bound extraction and element access were verified on 10-00. Scalar
+constraints, unsupported element types and multidimensional shapes are rejected.
+Java arrays/collections produce `ARRAY[...]` literals; empty arrays produce NULL.
+Growing bounds generate `ALTER TABLE ... CHANGE ... ARRAY[n]`; shrinking is rejected.
+Literal-based insertion and bound growth from 3 to 5 elements were also verified
+on 10-00, including insertion and retrieval of the fifth element after ALTER.
+
+`HiRDB.createSqlBuilder()` now returns `HiRDBSqlBuilder`, adding `limit(rows)`,
+`limit(rows, offset)` and `offset(rows)`. Limits are validated before appending.
+LIMIT 0, ordered LIMIT/OFFSET and LIMIT ALL OFFSET were verified on 10-00.
+These are additive APIs; procedure arguments and repeating-column bounds now
+appear in extracted Schema models. No shared-core API or dependency changed.
+
+Unsupported registered operations and unregistered object/SQL combinations throw
+an exception instead of returning an empty script. Do not treat this initial
+module as a complete schema migration or backup/restore solution. The conservative
+DDL transaction capability remains false pending real-server verification.
+
+## Offline checks
+
+Use Java 25 and the repository wrapper:
+
+```powershell
+.\gradlew.bat :sqlapp-core-hirdb:test --offline --console=plain
+.\gradlew.bat :sqlapp-core-hirdb:check --offline --console=plain
+```
+
+Tests use fake JDBC metadata and documented dictionary fields. They check service
+discovery, types/limits, SQL, view/constraint recreation, foreign-key target validation,
+strict CHECK source decoding, multi-schema identities and a constant query count
+for multiple full tables.
+They do not establish compatibility with a HiRDB server.
+
+## Evaluation installation and verification
+
+### Verified local trial scope (2026-12-12)
+
+The installed trial accepts the documented Type4 URL
+`jdbc:hitachi:hirdb://DBID=22200,DBHOST=localhost` with `pdjdbc4.jar`.
+The dedicated-table integration scenario verifies CREATE, ADD column, widening
+VARCHAR, column metadata including INTERVAL HOUR TO SECOND, native interval
+literal INSERT, PURGE and DROP. DML/metadata transactions are explicitly ended
+before the next DDL operation.
+The 10-00 Type4 driver rejects direct interval parameter preparation with
+`KFPJ70003-E` (SQL type 111). A DECIMAL parameter cast also cannot be assigned
+to the interval column. The decimal interval codec is document-based; generic
+JDBC interval transfer is not verified/supported by this trial driver. Literal
+SQL generation was verified separately and does not establish binding support.
+Dedicated objects also verify normal/UNIQUE/PRIMARY cluster keys, including
+descending order, uniqueness flags and RD area preservation. INTEGER, SMALLINT
+and DECIMAL(18,0) sequences are read, dropped, recreated and issue 7 then 10.
+An argument-bearing SQL procedure and function, and a row trigger, are read,
+dropped, recreated and executed; the procedure's INSERT fires the recreated
+trigger, and the function returns its calculated value. These sources are ASCII;
+the test's explicit UTF-8 decoder does not verify the server's non-ASCII encoding.
+Dictionary CHAR padding and parenthesized sequence DECIMAL precision are handled.
+The fixture creates triggers before dependent procedures and drops procedures
+first; it does not invalidate other programs with WITH PROGRAM.
+
+USER1-wide metadata extraction, including XML_TBL and SI_IDX, now passes. A
+dedicated IXXML index is created, read, dropped and recreated with its SAMECASE
+option; a matching-encoding XML document is inserted and queried with XMLEXISTS.
+Cluster uniqueness is toggled in both directions; duplicates are rejected in
+unique mode and accepted in nonunique mode, and changes on nonempty tables are
+rejected by the server. Catalog-derived DROP is verified for INTEGER/VARCHAR
+overloads and a zero-argument function. Sequence current values remain unavailable.
+The tests do not modify existing sample tables.
+
+With explicit authorization for dedicated test objects, set `HIRDB_ALLOW_DDL=true`
+and select the dedicated-object tests:
+
+For the XML test also set `HIRDB_XML_INDEX_RDAREA` to a dedicated, empty, sufficiently
+large LOB RD area with a buffer assignment, and `HIRDB_XML_ENCODING` to the server's
+XML encoding (the standard local trial was verified with `Shift_JIS`). The local
+verification temporarily created a separate LOB area using the installed sample's
+20000-segment allocation and an existing 8KB buffer; it did not resize sample areas.
+These administrative storage operations are not automated by the test task.
+
+```powershell
+.\gradlew.bat :sqlapp-core-hirdb:hirdbIntegrationTest `
+  --tests '*HiRDBObjectsIntegrationTest' `
+  --tests '*createsAltersReadsAndDropsOnlyDedicatedTable' `
+  '-PhirdbDriverJar=<installed pdjdbc4.jar path>' --console=plain
+```
+
+Only `SQLAPP_HIRDB_*` test objects in `HIRDB_SCHEMA` are created and cleaned up.
+An existing object with the same name causes CREATE to fail and is never dropped.
+Without this environment flag the DDL tests are skipped. The schema-wide smoke
+test reads metadata only and still rejects unsupported plugin types.
+Keep credentials in environment variables. Trial tests remain outside ordinary
+`test`/`check` and need the driver supplied explicitly.
+
+### Installation reference
+
+Defer installation until the offline implementation is ready to investigate on
+the evaluation server. Obtain the evaluation package directly from Hitachi;
+the official evaluation page currently lists **10-00**, with **90 days from
+installation**, and documents its installation requirements. Its listed operating
+systems include Windows 10 and Windows Server 2019; Windows 11 is not listed for
+this evaluation package. Confirm the evaluation/JDBC/JDK combination before
+installation; Java 25 is the sqlapp build requirement, not a verified requirement
+of the old evaluation driver. Do not redistribute the package or JDBC driver in
+this repository.
+
+1. Install into an isolated local evaluation environment. Record the product
+   revision, OS, server encoding, JDBC driver version and JDK version.
+2. Create a dedicated empty schema and configure its default data/index RD areas.
+3. Review and manually run [evaluation-fixtures.sql](evaluation-fixtures.sql)
+   in that schema. This creates objects and inserts no data; it is never run by
+   a Gradle task automatically.
+4. Set `HIRDB_JDBC_URL`, `HIRDB_SCHEMA`, `HIRDB_USER` and `HIRDB_PASSWORD` in the
+   environment. Use the JDBC URL and driver jar documented by the installed
+   product; do not commit credentials.
+   The fixtures now contain a CHECK constraint: also set `HIRDB_METADATA_CHARSET`
+   to the verified encoding of binary CHECK source. Optional
+   `HIRDB_CONSTRAINT_NAME_POSITION` selects LEADING or TRAILING for generated DDL;
+   the supplied fixture SQL uses LEADING, so execute it in a matching client session.
+5. Explicitly run the read-only metadata smoke test:
+
+```powershell
+.\gradlew.bat :sqlapp-core-hirdb:hirdbIntegrationTest "-PhirdbDriverJar=<local HiRDB JDBC jar path>" --console=plain
+```
+
+`hirdbIntegrationTest` is separate from `test` and `check`, uses the selected schema,
+and its read-only smoke tests issue no DDL/DML; dedicated DDL tests additionally
+require explicit opt-in. Product resolution, metadata loading and the dedicated
+scenarios above have been executed against 10-00. Review generated DDL
+before performing a separate, explicitly authorized recreation test in another
+empty schema. Then expand coverage to data round trips, defaults, quoted and
+Japanese names, key/index order, LOBs, error propagation and transaction behavior.
+
+## References
+
+- [HiRDB Version 10 SQL reference, 3020-6-561-90](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656190/B0656190.PDF): sections 1.1.7-1.1.8, 1.2, 1.4-1.5, 3.5, 3.7, 3.11, 3.17 and 3.20.
+- [HiRDB 10-00 SQL reference, 3020-6-561](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656100/B0656100.PDF): type limits, TIMESTAMP precision, section 3.5 primary-key ADD/DROP, and section 3.17 constraint syntax/name placement.
+- [HiRDB Version 10 UAP guide, 3020-6-560-80](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656080/B0656080.PDF): Type4 JDBC chapter and Appendix G.3 dictionary definitions (SQL_TABLES, SQL_COLUMNS, SQL_INDEXES, SQL_VIEWS, SQL_INDEX_COLINF and SQL_REFERENTIAL_CONSTRAINTS).
+- [HiRDB 10-00 UAP guide, 3020-6-560](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656000/B0656000.PDF): Appendix G.3 dictionary-field cross-check, including SQL_CHECKS (source/length/pending flag).
+- [Official evaluation version](https://www.hitachi.co.jp/Prod/comp/soft1/hirdb/trial/index.html).
+
+## 日本語での現状
+
+HiRDB Version 10向けの実装です。2026-12-12にローカル体験版10-00と純正Type4 JDBC
+ドライバで接続と専用表の作成・列追加・VARCHAR拡張・メタデータ取得・PURGE・削除を
+確認しました。全面的な実機検証は未完了です。既存APIの破壊的変更はありません。
+期間型のネイティブリテラルによるINSERTも確認しました。ただし10-00のType4ドライバは
+期間型の直接パラメータバインドを拒否します。期間型の一般的なJDBC転送は未対応です。
+
+CHECK・外部キーはCREATE TABLE内で生成でき、主キーはALTER TABLEで追加・削除できます。
+外部キーの参照先表と主キーをSchemaモデルに含めてください。部分的・並べ替えた参照列は
+HiRDBの構文に変換できないため拒否します。CHECK制約の取得には、バイナリの式ソースに
+対応する文字コードを`hirdb.metadataCharset`で明示してください。破損した文字列への置換や
+制約の欠落を許容せずエラーにします。制約名は標準の前置を既定とし、必要時に
+`hirdb.constraintNamePosition=TRAILING`で後置へ切り替えられます。
+
+差分ベースの限定的なALTER、スキーマDDL、順序数生成子の定義、ルーチン・トリガの
+完全なCREATE定義の取得・再生成、HiRDB固有の間隔型を追加しました。順序数生成子の現在値、
+CHECK・外部キーの単独追加削除、物理配置・列属性の完全な往復は未対応です。
+通常・UNIQUE・PRIMARYクラスタキーは`IndexType.Clustered`でモデル化し、表のCREATE内に
+生成します。列順・降順・一意性・RDエリアを保持した実機再生成を確認しました。空表では非PRIMARY
+クラスタキーの一意性を単独で切替可能です。列の入替などは未対応です。INTEGER・SMALLINT・DECIMALシーケンス、引数付き手続き・関数、
+行トリガも取得→削除→再生成→実行を確認しました。ソースはASCIIで検証しており、非ASCIIの
+文字コードは別途確認が必要です。関数の汎用DROPはカタログから一括取得した引数型で生成し、
+オーバーロードと引数なし関数も実機確認済みです。配列シグネチャは未対応です。
+XMLプラグイン索引`SI_IDX`を含むUSER1全体の取得も成功しました。専用IXXML索引は設定保持・
+再生成と、XML文書の挿入・XMLEXISTS検索を検証しました。XML列は`DataType.SQLXML`として
+解決します。実機テストには`HIRDB_XML_INDEX_RDAREA`と`HIRDB_XML_ENCODING`も必要です。
+
+通常テストはDB接続なしです。実機テストは別タスクです。専用オブジェクトの作成・変更・削除には
+追加で`HIRDB_ALLOW_DDL=true`を設定し、上記の専用テストメソッドを選択してください。
+既存の同名表があれば停止し、削除しません。CHECK取得時の文字コード指定も引き続き必要です。
+
+今回の追加では、手続きのIN／OUT／INOUT引数と出力値、1次元繰返し列の取得・再生成・
+要素参照、LIMIT／OFFSET、CHECK・外部キーの再生成と違反拒否・CASCADEを10-00で確認しました。
+配列リテラルによる挿入と上限3→5への拡張、拡張後の第5要素の挿入・取得も実機確認済みです。
+一時表は`TableType.Temporary`で作成・取得・再生成できます。COMMIT時の動作は
+`hirdb.TMP_COMMIT_ROWS=D`（既定DELETE）／`P`（PRESERVE）で指定します。
+両定義の実機再生成は確認済みです。データ操作は試用環境の一時表用RDエリア不足で
+`KFPA19704-E`となり、COMMIT時のデータ寿命は未検証です。
+一時表の制約・索引・明示RDエリアは未対応として拒否し、ALTERも拒否します。
+未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
+
+The latest 10-00 regression run passed 14 selected real-database tests with no skips.
+It excluded XML index creation because its dedicated LOB area had already been
+removed; the schema-wide read-only test still included the existing SI_IDX.
+Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
+and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
+The offline module check passed 63 tests. The temporary-table data-lifetime test
+was excluded from this successful regression; its earlier INSERT attempt failed
+with NO_RDAREA as described below.
+
+## Temporary tables (10-00)
+
+Use the usual table CREATE entry point with `tableType=Temporary`. The optional
+`hirdb.TMP_COMMIT_ROWS` specific accepts `D` (default, DELETE ROWS) or `P`
+(PRESERVE ROWS). Invalid values and lifetime attributes on permanent tables fail.
+The existing table-set query reads both BASE TABLE and GLOBAL TEMPORARY entries,
+preserving the native lifetime in the Schema model without additional queries.
+Basic CREATE, full metadata extraction, DROP and recreation were verified for
+both lifetimes. The shared-core API and dependencies are unchanged.
+
+Constraints/indexes, explicit RD areas, BLOB and abstract-type temporary columns
+are outside this implementation. Temporary-table ALTER is rejected (10-00 does
+not support ALTER TABLE on temporary tables). Specialized non-file table kinds
+are still rejected rather than downgraded to permanent tables.
+
+The local data-access attempt failed with KFPA19704-E (NO_RDAREA); no temporary
+RD area was created or existing storage changed. To test INSERT and COMMIT
+lifetime semantics after an administrator prepares a suitable temporary-table
+RD area, explicitly set `HIRDB_ALLOW_TEMPORARY_DATA=true` and select
+`*temporaryTablesRespectCommitLifetime`. This prerequisite is separate from
+`HIRDB_ALLOW_DDL`. Without it, that data test is skipped, while
+`*temporaryTablesRecreateWithBothLifetimes` still verifies DDL and metadata.
+
+View recreation with modeled column aliases and complete source readback was
+also executed on 10-00, including a SELECT from the recreated view.

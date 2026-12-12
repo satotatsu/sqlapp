@@ -21,44 +21,50 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * REALを表す型
+ * 
  * @author satoh
  *
  */
-public class RealType extends AbstractNoSizeType<RealType>{
+public class RealType extends AbstractNoSizeType<RealType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public RealType(){
+	public RealType() {
 		this(DataType.REAL.getTypeName());
 	}
 
-	protected RealType(String dataTypeName){
+	protected RealType(String dataTypeName) {
 		this.setDataType(DataType.REAL);
 		this.initialize(dataTypeName);
 		this.setOctetSize(4L);
 		setDefaultValueLiteral("0.0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof RealType)){
+		if (!(obj instanceof RealType)) {
 			return false;
 		}
 		return true;

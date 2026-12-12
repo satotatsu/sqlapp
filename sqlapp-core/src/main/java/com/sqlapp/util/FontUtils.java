@@ -32,14 +32,14 @@ public class FontUtils {
 	/**
 	 * get All Fonts
 	 */
-	public static Font[] getFonts(){
-		 GraphicsEnvironment graphicsEnvironment = GraphicsEnvironment.getLocalGraphicsEnvironment();
-		 return graphicsEnvironment.getAllFonts();
+	public static Font[] getFonts() {
+		GraphicsEnvironment graphicsEnvironment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+		return graphicsEnvironment.getAllFonts();
 	}
 
-	public static boolean isValidFontName(String fontname){
-		for(Font font:getFonts()){
-			if (Objects.equals(font.getName(), fontname)){
+	public static boolean isValidFontName(String fontname) {
+		for (Font font : getFonts()) {
+			if (Objects.equals(font.getName(), fontname)) {
 				return true;
 			}
 		}
@@ -49,34 +49,34 @@ public class FontUtils {
 	/**
 	 * get All Fonts
 	 */
-	public static Table getFontsAsTable(){
-		Table table=new Table();
-		Column column=table.newColumn();
+	public static Table getFontsAsTable() {
+		Table table = new Table();
+		Column column = table.newColumn();
 		column.setName("name");
 		table.getColumns().add(column);
-		column=table.newColumn();
+		column = table.newColumn();
 		column.setName("family");
 		table.getColumns().add(column);
-		for(Font font:getFonts()){
-			Row row=table.newRow();
+		for (Font font : getFonts()) {
+			Row row = table.newRow();
 			row.put("name", font.getFontName());
 			row.put("family", font.getFamily());
 			table.getRows().add(row);
 		}
 		return table;
 	}
-	
+
 	/**
 	 * get All Font names
 	 */
-	public static Table getFontNamesAsTable(){
-		Table table=new Table();
-		Column column=table.newColumn();
+	public static Table getFontNamesAsTable() {
+		Table table = new Table();
+		Column column = table.newColumn();
 		column.setName("name");
 		table.getColumns().add(column);
 		table.getColumns().add(column);
-		for(Font font:getFonts()){
-			Row row=table.newRow();
+		for (Font font : getFonts()) {
+			Row row = table.newRow();
 			row.put("name", font.getFontName());
 			table.getRows().add(row);
 		}

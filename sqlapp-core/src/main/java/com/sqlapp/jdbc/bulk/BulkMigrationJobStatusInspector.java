@@ -6,20 +6,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Reads a plan's explicitly configured checkpoint stores without mutating them. */
+/**
+ * Reads a plan's explicitly configured checkpoint stores without mutating them.
+ */
 public final class BulkMigrationJobStatusInspector {
 	private BulkMigrationJobStatusInspector() {
 	}
 
-	public static BulkMigrationJobStatus inspect(final BulkMigrationJobPlan plan)
-			throws SQLException {
+	public static BulkMigrationJobStatus inspect(final BulkMigrationJobPlan plan) throws SQLException {
 		Objects.requireNonNull(plan, "plan");
 		plan.validateUnchanged();
 		final List<BulkMigrationJobTaskStatus> statuses = new ArrayList<>(plan.getTasks().size());
 		for (final BulkMigrationJobTask task : plan.getTasks()) {
 			if (task.getCheckpointStore() == null) {
-				throw new IllegalArgumentException("Read-only status inspection requires an explicit "
-						+ "checkpoint store: " + task.getTaskId());
+				throw new IllegalArgumentException(
+						"Read-only status inspection requires an explicit " + "checkpoint store: " + task.getTaskId());
 			}
 			final BulkMigrationCheckpoint checkpoint = task.getCheckpointStore()
 					.load(task.getOptions().getMigrationId()).orElse(null);
@@ -38,12 +39,10 @@ public final class BulkMigrationJobStatusInspector {
 			}
 			statuses.add(new BulkMigrationJobTaskStatus(task.getTaskId(), state, checkpoint));
 		}
-		return new BulkMigrationJobStatus(plan.getFingerprint(), List.copyOf(statuses))
-				.validateAgainst(plan);
+		return new BulkMigrationJobStatus(plan.getFingerprint(), List.copyOf(statuses)).validateAgainst(plan);
 	}
 
-	private static boolean compatible(final BulkMigrationJobTask task,
-			final BulkMigrationCheckpoint checkpoint) {
+	private static boolean compatible(final BulkMigrationJobTask task, final BulkMigrationCheckpoint checkpoint) {
 		final ChunkedBulkMigrationOption option = task.getOptions();
 		if (!Objects.equals(checkpoint.getSourceFingerprint(), option.getSourceFingerprint())
 				|| !Objects.equals(checkpoint.getTargetFingerprint(), option.getTargetFingerprint())

@@ -2,11 +2,11 @@
 
 [タスクガイド](README.md) · [Schema・SQL・HTMLリファレンス](schema-sql-and-html.md)
 
-これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](https://github.com/satotatsu/sqlapp-gradle-example)と[プロジェクト対応表](example-project.md)を参照してください。
+これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](../../examples/gradle/README.md)と[プロジェクト対応表](example-project.md)を参照してください。
 
 `com.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
 一般的な流れは、一度読み取ったDBメタデータをSchema XMLに保存し、そのファイルからHTMLやSQLを生成する方法です。
-以下はGroovy DSLとJava 21を使用した例です。
+以下はGroovy DSLとJava 25を使用した例です。
 
 ## 1. プラグインとDBランタイムを設定する {#1-apply-the-plugin-and-supply-the-database-runtime}
 
@@ -171,7 +171,9 @@ sqlappは接続先DBからDialectを選択します。
 
 オプションがなければ、Oracle 12c以降では追加権限が不要な`SELECT CAST(NULL AS VARCHAR2(32767)) FROM DUAL`で
 `MAX_STRING_SIZE`を検出します。結果はJVM（Gradleデーモン）の存続期間中、JDBC URLごとにキャッシュされます。
-Schema XMLからSQLを生成する場合など、接続がないときは`STANDARD`です。
+Schema XMLからSQLを生成する場合など、接続がないときは保存済みのOracleモードを復元します。
+新しいエクスポートでは、既存の`specifics`のキー`sqlapp.dialect.option.oracle.maxStringSize`に`oracle.maxStringSize`を保存します。
+この項目がない古いXMLは`STANDARD`を使います。検出したモードを保持するには、元のDBから再エクスポートしてください。HTMLのDDLも保存済みのモードを使います。
 接続せずにSQLを生成するタスク（`generateSql`、`generateDiffSql`、`generateLegacyRdbLoader`）では、同じオプションをタスクプロパティとして設定できます。
 
 ```groovy

@@ -24,50 +24,56 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * ANY_DATAを表す型
+ * 
  * @author satoh
  *
  */
-public class AnyDataType extends AbstractNoSizeType<AnyDataType>{
+public class AnyDataType extends AbstractNoSizeType<AnyDataType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 3482143666332678443L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public AnyDataType(){
+	public AnyDataType() {
 		this(DataType.ANY_DATA.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public AnyDataType(String dataTypeName){
+	public AnyDataType(String dataTypeName) {
 		this.setDataType(DataType.ANY_DATA);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof AnyDataType)){
+		if (!(obj instanceof AnyDataType)) {
 			return false;
 		}
 		return true;

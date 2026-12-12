@@ -1,17 +1,23 @@
 plugins {
-	id('groovy-gradle-plugin')
-	id('java')
-	id('java-library')
-	id("net.minecraftforge.licenser") version "1.2.0"
+	id('com.sqlapp.java-base-conventions')
 	id('maven-publish')
 	id('signing')
 	id("io.freefair.lombok") version "9.8.3" apply false
-	id('jacoco')
 	id("com.gradleup.nmcp.aggregation") version "1.6.2"
 }
-def defaultEncoding = 'UTF-8'
-
-apply plugin: 'eclipse'
+def licenseFiles = files('LICENSE.txt', 'COPYING', 'COPYING.LESSER')
+def verifyLicenseFiles = tasks.register('verifyLicenseFiles') {
+	group = 'verification'
+	description = 'Checks the sqlapp license files required by all distributions.'
+	inputs.files(licenseFiles)
+	doLast {
+		licenseFiles.each { source ->
+			if (!source.isFile() || source.length() == 0) {
+				throw new GradleException("Missing or empty sqlapp license file: ${source.name}")
+			}
+		}
+	}
+}
 
 group = 'com.sqlapp'
 
@@ -19,45 +25,11 @@ allprojects {
 	description = "${description}"
 }
 
-wrapper {
-	gradleVersion = '9.8.1'
-}
-
-java {
-	withJavadocJar();
-	withSourcesJar();
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(25);
-	}
-}
-
-javadoc {
-	options {
-		author=false
-		locale='en_US'
-		encoding=defaultEncoding
-		docEncoding=defaultEncoding
-		charSet=defaultEncoding
-	}
-	if(JavaVersion.current().isJava9Compatible()) {
-		options.addBooleanOption('html5', true)
-	}
-	failOnError=false
-	source = sourceSets.main.allJava
+tasks.named('wrapper', Wrapper) {
+	gradleVersion = '9.9.3'
 }
 
 dependencies {	
-	// For test
-	testImplementation("org.hamcrest:hamcrest-library:3.0")
-
-	testImplementation("cglib:cglib-nodep:3.3.0")
-	testImplementation('org.objenesis:objenesis:3.4')
-	
-
-	testImplementation(platform('org.junit:junit-bom:6.1.0'))
-	testImplementation('org.junit.jupiter:junit-jupiter')
-	testRuntimeOnly('org.junit.platform:junit-platform-launcher')
-	
 	nmcpAggregation(project(":sqlapp-core"))
 	nmcpAggregation(project(":sqlapp-command"))
 	nmcpAggregation(project(":sqlapp-core-test"))
@@ -65,6 +37,7 @@ dependencies {
 	nmcpAggregation(project(":sqlapp-core-db2-zos"))
 	nmcpAggregation(project(":sqlapp-core-db2-i"))
 	nmcpAggregation(project(":sqlapp-core-drsum"))
+	nmcpAggregation(project(":sqlapp-core-hirdb"))
 	nmcpAggregation(project(":sqlapp-core-firebird"))
 	nmcpAggregation(project(":sqlapp-core-h2"))
 	nmcpAggregation(project(":sqlapp-core-informix"))
@@ -83,6 +56,8 @@ dependencies {
 	nmcpAggregation(project(":sqlapp-core-spanner"))
 	nmcpAggregation(project(":sqlapp-core-sqlite"))
 	nmcpAggregation(project(":sqlapp-core-duckdb"))
+	nmcpAggregation(project(":sqlapp-core-clickhouse"))
+	nmcpAggregation(project(":sqlapp-core-databricks"))
 	nmcpAggregation(project(":sqlapp-core-sqlserver"))
 	nmcpAggregation(project(":sqlapp-core-sybase"))
 	nmcpAggregation(project(":sqlapp-core-vertica"))
@@ -94,26 +69,34 @@ dependencies {
 }
 
 subprojects {
-	compileJava {
-		options.encoding = defaultEncoding 
-		options.compilerArgs = [
-			"-Xlint:unchecked", "-Xlint:deprecation", '-parameters'
-	//			, "--module-path", classpath.asPath
-		]
-	}
-	compileTestJava {
-		options.encoding = defaultEncoding 
+	tasks.withType(Jar).configureEach {
+		dependsOn verifyLicenseFiles
+		from(licenseFiles) {
+			into 'META-INF'
+		}
 	}
 
-	tasks.withType(JavaCompile) {
-		options.encoding = defaultEncoding
+	def verifyJarLicenses = tasks.register('verifyJarLicenses') {
+		group = 'verification'
+		description = 'Checks license notices and texts in binary, source and Javadoc JARs.'
+		dependsOn tasks.withType(Jar)
+		doLast {
+			tasks.withType(Jar).each { jarTask ->
+				def archive = jarTask.archiveFile.get().asFile
+				new java.util.zip.ZipFile(archive).withCloseable { zip ->
+					licenseFiles.each { source ->
+						def entry = zip.getEntry("META-INF/${source.name}")
+						if (entry == null || !java.util.Arrays.equals(
+								zip.getInputStream(entry).withCloseable { it.bytes }, source.bytes)) {
+							throw new GradleException("Missing or changed ${source.name} in ${archive.name}")
+						}
+					}
+				}
+			}
+		}
 	}
-	tasks.withType(AbstractCompile) each { 
-		it.options.encoding = defaultEncoding 
-	}
-	
-	tasks.withType(GroovyCompile) {
-		groovyOptions.encoding = defaultEncoding
+	pluginManager.withPlugin('java') {
+		tasks.named('check') { dependsOn verifyJarLicenses }
 	}
 
 	repositories {
@@ -121,9 +104,7 @@ subprojects {
 		google()
 	}
 
-	// On Linux the JVM takes the file-name encoding (sun.jnu.encoding) from the locale. Under a
-	// POSIX/C locale (minimal CI images, containers) tests that use non-ASCII file names fail,
-	// so test JVMs get a UTF-8 locale unless one is already configured.
+	// Preserve UTF-8 file names for all modules, including the standalone dialect test harness.
 	tasks.withType(Test).configureEach {
 		if (System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('linux')) {
 			def locale = (System.getenv('LC_ALL') ?: System.getenv('LC_CTYPE') ?: System.getenv('LANG') ?: '').toUpperCase(Locale.ROOT)
@@ -132,41 +113,9 @@ subprojects {
 			}
 		}
 	}
-
 }
 
-eclipse {
-	wrapper {
-		gradleVersion = '9.8.1'
-	}
-	
-	project {
-		buildCommand 'org.eclipse.buildship.core.gradleprojectbuilder'
-		natures 'org.eclipse.buildship.core.gradleprojectnature'
-	}
-	classpath {
-		downloadSources = true
-		downloadJavadoc = true
-	}
-	// Eclipse から "Refresh Gradle Project" を呼び出した時に実行されるタスク
-	synchronizationTasks 'cleanEclipse', 'eclipse'
-}
-
-test {
-	// JUnit platform を使う設定
-	useJUnitPlatform()
-	testLogging {
-		// テスト時の標準出力と標準エラー出力を表示する
-		showStandardStreams = true
-		// イベントを出力する (TestLogEvent)
-		//events "started", "skipped", "passed", "failed", "standardOut", "standardError"
-		events "skipped", "passed", "failed", "standardOut", "standardError"
-		// 例外発生時の出力設定 (TestExceptionFormat)
-		exceptionFormat = 'full'
-	}
-}
-
-task sourceJar(type: Jar) {
+tasks.register('sourceJar', Jar) {
 	from sourceSets.main.allJava
 }
 
@@ -177,8 +126,6 @@ artifacts {
 	archives sourcesJar
 }
 */
-
-jacoco { toolVersion = "0.8.15" }
 
 sourceSets {
 	generated {
@@ -221,4 +168,4 @@ tasks.withType(AbstractPublishToMaven).configureEach {
 }
 
 
-build.dependsOn javadoc
+tasks.named('build') { dependsOn tasks.named('javadoc') }

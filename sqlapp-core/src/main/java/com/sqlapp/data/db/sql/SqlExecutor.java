@@ -33,7 +33,7 @@ public interface SqlExecutor {
 	 * 
 	 * @param operations
 	 */
-	default void execute(Collection<SqlOperation> operations) throws Exception{
+	default void execute(Collection<SqlOperation> operations) throws Exception {
 		execute(operations.toArray(new SqlOperation[0]));
 	}
 
@@ -49,9 +49,8 @@ public interface SqlExecutor {
 	 * 
 	 * @param operation
 	 */
-	default void execute(SqlOperation operation) throws Exception{
-		execute(new SqlOperation[]{operation});
+	default void execute(SqlOperation operation) throws Exception {
+		execute(new SqlOperation[] { operation });
 	}
-
 
 }

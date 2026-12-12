@@ -31,13 +31,13 @@ import java.io.Writer;
 public class WriterSqlExecutor extends AbstractSqlExecutor {
 
 	private final Writer writer;
-	
-	public WriterSqlExecutor(Writer writer){
-		this.writer=writer;
+
+	public WriterSqlExecutor(Writer writer) {
+		this.writer = writer;
 	}
-	
+
 	@Override
-	protected void write(String value) throws IOException{
+	protected void write(String value) throws IOException {
 		writer.write(value);
 	}
 

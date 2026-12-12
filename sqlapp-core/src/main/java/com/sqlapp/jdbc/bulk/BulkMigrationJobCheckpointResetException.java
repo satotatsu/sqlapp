@@ -14,10 +14,8 @@ public class BulkMigrationJobCheckpointResetException extends SQLException {
 	private final String failedTaskId;
 	private final BulkMigrationJobCheckpointResetResult completedResult;
 
-	public BulkMigrationJobCheckpointResetException(final BulkMigrationJobPlan plan,
-			final String failedTaskId,
-			final BulkMigrationJobCheckpointResetResult completedResult,
-			final SQLException cause) {
+	public BulkMigrationJobCheckpointResetException(final BulkMigrationJobPlan plan, final String failedTaskId,
+			final BulkMigrationJobCheckpointResetResult completedResult, final SQLException cause) {
 		super("Migration job checkpoint reset failed: " + failedTaskId, cause);
 		if (failedTaskId == null || failedTaskId.isBlank()) {
 			throw new IllegalArgumentException("failedTaskId must not be empty");
@@ -28,8 +26,7 @@ public class BulkMigrationJobCheckpointResetException extends SQLException {
 				.validateAgainst(validatedPlan);
 		final int failedIndex = validatedPlan.getTaskIds().indexOf(failedTaskId);
 		if (failedIndex < 0 || completedResult.getResetTaskIds().size() != failedIndex) {
-			throw new IllegalArgumentException(
-					"Completed checkpoint resets must precede the failed task");
+			throw new IllegalArgumentException("Completed checkpoint resets must precede the failed task");
 		}
 		Objects.requireNonNull(cause, "cause");
 	}

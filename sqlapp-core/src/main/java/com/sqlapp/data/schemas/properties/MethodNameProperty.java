@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface MethodNameProperty<T>{
+public interface MethodNameProperty<T> {
 	/**
 	 * get method name
 	 * 

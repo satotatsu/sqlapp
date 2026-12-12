@@ -33,8 +33,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * 
  */
 public abstract class AbstractCreatePartitioningFactory<S extends AbstractSqlBuilder<?>>
-		extends SimpleSqlFactory<Partitioning, S> 
-	implements AddObjectDetail<Partitioning, S> {
+		extends SimpleSqlFactory<Partitioning, S> implements AddObjectDetail<Partitioning, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Partitioning obj) {

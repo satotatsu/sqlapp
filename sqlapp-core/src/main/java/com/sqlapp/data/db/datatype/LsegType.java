@@ -25,48 +25,53 @@ import com.sqlapp.data.geometry.Lseg;
 
 /**
  * LINEを表す型
+ * 
  * @author satoh
  *
  */
-public class LsegType extends AbstractNoSizeType<LsegType>{
+public class LsegType extends AbstractNoSizeType<LsegType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Lseg> converter=Converters.getDefault().getConverter(Lseg.class);
+	protected Converter<Lseg> converter = Converters.getDefault().getConverter(Lseg.class);
+
 	/**
 	 * コンストラクタ
 	 */
-	public LsegType(){
+	public LsegType() {
 		this(DataType.LSEG.getTypeName());
 	}
 
-	protected LsegType(String dataTypeName){
+	protected LsegType(String dataTypeName) {
 		this.setDataType(DataType.LSEG);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		initialize(dataTypeName);
 	}
-	
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof LsegType)){
+		if (!(obj instanceof LsegType)) {
 			return false;
 		}
 		return true;

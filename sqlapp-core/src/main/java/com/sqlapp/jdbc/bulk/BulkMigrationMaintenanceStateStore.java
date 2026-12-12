@@ -6,8 +6,7 @@ import java.util.Optional;
 
 /** Persistence SPI for migration lifecycle state. */
 public interface BulkMigrationMaintenanceStateStore {
-	Optional<BulkMigrationMaintenanceState> load(String jobId)
-			throws SQLException;
+	Optional<BulkMigrationMaintenanceState> load(String jobId) throws SQLException;
 
 	void save(BulkMigrationMaintenanceState state) throws SQLException;
 

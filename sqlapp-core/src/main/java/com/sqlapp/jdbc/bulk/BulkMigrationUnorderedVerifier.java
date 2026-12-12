@@ -11,28 +11,33 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Row;
 import com.sqlapp.data.schemas.Table;
 
-/** Duplicate-preserving multiset comparison using externally sorted SHA-256 row hashes. */
+/**
+ * Duplicate-preserving multiset comparison using externally sorted SHA-256 row
+ * hashes.
+ */
 public final class BulkMigrationUnorderedVerifier {
 	public static final String HASH_PREFIX = "multiset-sha256-v1:";
+
 	private BulkMigrationUnorderedVerifier() {
 	}
 
-	public static BulkMigrationVerificationResult verify(Table expected, Iterator<Row> expectedRows,
-			Table actual, Iterator<Row> actualRows, List<String> expectedNames, List<String> actualNames,
-			int chunkSize) throws SQLException {
+	public static BulkMigrationVerificationResult verify(Table expected, Iterator<Row> expectedRows, Table actual,
+			Iterator<Row> actualRows, List<String> expectedNames, List<String> actualNames, int chunkSize)
+			throws SQLException {
 		return verify(expected, expectedRows, actual, actualRows, expectedNames, actualNames, chunkSize, 65_536);
 	}
 
-	static BulkMigrationVerificationResult verify(Table expected, Iterator<Row> expectedRows,
-			Table actual, Iterator<Row> actualRows, List<String> expectedNames, List<String> actualNames,
-			int chunkSize, int rowsPerRun) throws SQLException {
+	static BulkMigrationVerificationResult verify(Table expected, Iterator<Row> expectedRows, Table actual,
+			Iterator<Row> actualRows, List<String> expectedNames, List<String> actualNames, int chunkSize,
+			int rowsPerRun) throws SQLException {
 		Throwable failure = null;
 		try {
 			if (chunkSize <= 0 || rowsPerRun <= 0 || expectedNames.isEmpty()
 					|| expectedNames.size() != actualNames.size()
 					|| new HashSet<>(expectedNames).size() != expectedNames.size()
 					|| new HashSet<>(actualNames).size() != actualNames.size())
-				throw new IllegalArgumentException("Require positive sizes and equal, nonempty unique verification columns.");
+				throw new IllegalArgumentException(
+						"Require positive sizes and equal, nonempty unique verification columns.");
 			var canonical = columns(expected, expectedNames);
 			var actualColumns = columns(actual, actualNames);
 			try (var spool = new HashSpool()) {
@@ -45,12 +50,15 @@ public final class BulkMigrationUnorderedVerifier {
 					while (true) {
 						var e = hashChunk(expectedHashes, chunkSize);
 						var a = hashChunk(actualHashes, chunkSize);
-						if (e.rows() == 0 && a.rows() == 0) break;
-						chunks.add(new BulkMigrationVerificationChunk(chunks.size(), e.rows(), a.rows(), e.hash(), a.hash()));
+						if (e.rows() == 0 && a.rows() == 0)
+							break;
+						chunks.add(new BulkMigrationVerificationChunk(chunks.size(), e.rows(), a.rows(), e.hash(),
+								a.hash()));
 						expectedCount = Math.addExact(expectedCount, e.rows());
 						actualCount = Math.addExact(actualCount, a.rows());
 					}
-					return new BulkMigrationVerificationResult(chunkSize, expectedCount, actualCount, expectedNames, chunks);
+					return new BulkMigrationVerificationResult(chunkSize, expectedCount, actualCount, expectedNames,
+							chunks);
 				}
 			}
 		} catch (IOException io) {
@@ -68,7 +76,8 @@ public final class BulkMigrationUnorderedVerifier {
 	private static List<Column> columns(Table table, List<String> names) {
 		return names.stream().map(name -> {
 			var column = table.getColumns().get(name);
-			if (column == null) throw new IllegalArgumentException("Unknown verification column: " + name);
+			if (column == null)
+				throw new IllegalArgumentException("Unknown verification column: " + name);
 			return column;
 		}).toList();
 	}
@@ -78,21 +87,30 @@ public final class BulkMigrationUnorderedVerifier {
 
 	private static ChunkHash hashChunk(BufferedReader reader, int size) throws IOException {
 		MessageDigest hash;
-		try { hash = MessageDigest.getInstance("SHA-256"); }
-		catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+		try {
+			hash = MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException impossible) {
+			throw new IllegalStateException(impossible);
+		}
 		int count = 0;
 		for (; count < size; count++) {
 			String value = reader.readLine();
-			if (value == null) break;
-			if (value.length() != 64) throw new IOException("Truncated verification hash run.");
+			if (value == null)
+				break;
+			if (value.length() != 64)
+				throw new IOException("Truncated verification hash run.");
 			hash.update(HexFormat.of().parseHex(value));
 		}
 		return new ChunkHash(count, HASH_PREFIX + HexFormat.of().formatHex(hash.digest()));
 	}
 
-	/** Bounded runs and at most 32 open readers; temporary files contain hashes only. */
+	/**
+	 * Bounded runs and at most 32 open readers; temporary files contain hashes
+	 * only.
+	 */
 	private static final class HashSpool implements AutoCloseable {
 		private final Path directory = Files.createTempDirectory("sqlapp-row-hashes-");
+
 		HashSpool() throws IOException {
 		}
 
@@ -101,9 +119,13 @@ public final class BulkMigrationUnorderedVerifier {
 			var buffer = new ArrayList<String>(limit);
 			while (rows.hasNext()) {
 				buffer.add(BulkMigrationHash.rows(List.of(rows.next()), values, canonical));
-				if (buffer.size() == limit) { runs.add(write(buffer)); buffer.clear(); }
+				if (buffer.size() == limit) {
+					runs.add(write(buffer));
+					buffer.clear();
+				}
 			}
-			if (!buffer.isEmpty() || runs.isEmpty()) runs.add(write(buffer));
+			if (!buffer.isEmpty() || runs.isEmpty())
+				runs.add(write(buffer));
 			while (runs.size() > 1) {
 				var next = new ArrayList<Path>();
 				for (int start = 0; start < runs.size(); start += 32)
@@ -134,39 +156,58 @@ public final class BulkMigrationUnorderedVerifier {
 					var reader = Files.newBufferedReader(input, StandardCharsets.US_ASCII);
 					readers.add(reader);
 					String value = reader.readLine();
-					if (value != null) queue.add(new Head(value, readers.size() - 1));
+					if (value != null)
+						queue.add(new Head(value, readers.size() - 1));
 				}
 				while (!queue.isEmpty()) {
 					var head = queue.remove();
-					writer.write(head.value()); writer.newLine();
+					writer.write(head.value());
+					writer.newLine();
 					String value = readers.get(head.reader()).readLine();
-					if (value != null) queue.add(new Head(value, head.reader()));
+					if (value != null)
+						queue.add(new Head(value, head.reader()));
 				}
 			} catch (IOException | RuntimeException | Error rejected) {
 				primary = rejected;
 				throw rejected;
 			} finally {
-				for (var reader : readers) try { reader.close(); }
-				catch (IOException rejected) {
-					if (primary != null) primary.addSuppressed(rejected);
-					else if (closeFailure == null) closeFailure = rejected;
-					else closeFailure.addSuppressed(rejected);
-				}
-				if (closeFailure != null) throw closeFailure;
+				for (var reader : readers)
+					try {
+						reader.close();
+					} catch (IOException rejected) {
+						if (primary != null)
+							primary.addSuppressed(rejected);
+						else if (closeFailure == null)
+							closeFailure = rejected;
+						else
+							closeFailure.addSuppressed(rejected);
+					}
+				if (closeFailure != null)
+					throw closeFailure;
 			}
-			for (Path input : inputs) Files.delete(input);
+			for (Path input : inputs)
+				Files.delete(input);
 			return output;
 		}
 
-		@Override public void close() throws IOException {
+		@Override
+		public void close() throws IOException {
 			List<Path> files;
-			try (var walk = Files.walk(directory)) { files = walk.sorted(Comparator.reverseOrder()).toList(); }
-			IOException failure = null;
-			for (Path path : files) try { Files.deleteIfExists(path); }
-			catch (IOException rejected) {
-				if (failure == null) failure = rejected; else failure.addSuppressed(rejected);
+			try (var walk = Files.walk(directory)) {
+				files = walk.sorted(Comparator.reverseOrder()).toList();
 			}
-			if (failure != null) throw failure;
+			IOException failure = null;
+			for (Path path : files)
+				try {
+					Files.deleteIfExists(path);
+				} catch (IOException rejected) {
+					if (failure == null)
+						failure = rejected;
+					else
+						failure.addSuppressed(rejected);
+				}
+			if (failure != null)
+				throw failure;
 		}
 	}
 }

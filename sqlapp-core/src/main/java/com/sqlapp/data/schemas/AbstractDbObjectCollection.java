@@ -44,18 +44,18 @@ public abstract class AbstractDbObjectCollection<T extends AbstractDbObject<? su
 	protected AbstractDbObjectCollection(DbCommonObject<?> parent) {
 		super(parent);
 	}
-	
+
 	@Override
 	public AbstractDbObjectCollection<T> clone() {
-		return (AbstractDbObjectCollection<T>)super.clone();
+		return (AbstractDbObjectCollection<T>) super.clone();
 	}
 
 	protected abstract Supplier<T> getElementSupplier();
 
-	protected T newElementInternal(){
-		Supplier<T> supplier=getElementSupplier();
-		if (supplier!=null){
-			T obj=supplier.get();
+	protected T newElementInternal() {
+		Supplier<T> supplier = getElementSupplier();
+		if (supplier != null) {
+			T obj = supplier.get();
 			setElementParent(obj);
 			return obj;
 		}
@@ -63,13 +63,13 @@ public abstract class AbstractDbObjectCollection<T extends AbstractDbObject<? su
 	}
 
 	protected boolean equals(ISchemaProperty props, T element1, T element2, EqualsHandler equalsHandler) {
-		return equals(props.getLabel(), element1,element2, 
-				props.getValue(element1), props.getValue(element2), equalsHandler);
+		return equals(props.getLabel(), element1, element2, props.getValue(element1), props.getValue(element2),
+				equalsHandler);
 	}
 
-	protected boolean equals(String propertyName, T element1, T element2,
-			Object value, Object targetValue, EqualsHandler equalsHandler) {
-		return equalsHandler.valueEquals(propertyName, element1, element2, value,
-				targetValue, EqualsUtils.getEqualsSupplier(value, targetValue));
+	protected boolean equals(String propertyName, T element1, T element2, Object value, Object targetValue,
+			EqualsHandler equalsHandler) {
+		return equalsHandler.valueEquals(propertyName, element1, element2, value, targetValue,
+				EqualsUtils.getEqualsSupplier(value, targetValue));
 	}
 }

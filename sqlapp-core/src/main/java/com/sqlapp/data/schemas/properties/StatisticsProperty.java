@@ -34,29 +34,27 @@ public interface StatisticsProperty<T> {
 	/**
 	 * set Statistics
 	 * 
-	 * @param Statistics
-	 *            the Statistics to set
+	 * @param Statistics the Statistics to set
 	 */
 	T setStatistics(DbInfo value);
-	
+
 	/**
 	 * set Specifics
 	 * 
-	 * @param Specifics
-	 *            the Specifics to set
+	 * @param Specifics the Specifics to set
 	 */
 	@SuppressWarnings("unchecked")
-	default T setStatistics(Map<?,?> value){
-		if (value==null){
-			return setStatistics((DbInfo)null);
-		} else{
-			if (this.getStatistics()==null){
+	default T setStatistics(Map<?, ?> value) {
+		if (value == null) {
+			return setStatistics((DbInfo) null);
+		} else {
+			if (this.getStatistics() == null) {
 				return setStatistics(new DbInfo());
 			}
-			value.forEach((k,v)->{
-				getStatistics().put(k==null?null:k.toString(), v==null?null:v.toString());
+			value.forEach((k, v) -> {
+				getStatistics().put(k == null ? null : k.toString(), v == null ? null : v.toString());
 			});
-			return (T)this;
+			return (T) this;
 		}
 	}
 

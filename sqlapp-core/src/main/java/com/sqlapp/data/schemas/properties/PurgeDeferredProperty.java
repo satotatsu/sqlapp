@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface PurgeDeferredProperty<T> {
 	boolean isPurgeDeferred();
+
 	T setPurgeDeferred(boolean value);
 }

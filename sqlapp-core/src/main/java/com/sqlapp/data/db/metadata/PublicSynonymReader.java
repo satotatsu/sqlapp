@@ -24,15 +24,14 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.PublicSynonym;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class PublicSynonymReader extends
-		AbstractCatalogNamedObjectMetadataReader<PublicSynonym> {
+public abstract class PublicSynonymReader extends AbstractCatalogNamedObjectMetadataReader<PublicSynonym> {
 
 	protected PublicSynonymReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.PUBLIC_SYNONYMS;
 	}
 

@@ -20,6 +20,6 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface PrimaryKeyGetter {
-	
+
 	boolean isPrimaryKey();
 }

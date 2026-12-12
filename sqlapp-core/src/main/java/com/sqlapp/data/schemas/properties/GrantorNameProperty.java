@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface GrantorNameProperty<T>{
+public interface GrantorNameProperty<T> {
 	/**
 	 * grantorNameを取得します
 	 * 

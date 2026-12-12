@@ -323,7 +323,8 @@ public class PostgresSchemaObjectReader {
 					}
 					if (kind == Kind.SUBSCRIPTION) {
 						attributes.put("enabled", rs.getString("source_enabled"));
-						attributes.put("connectionRequired", "true");
+						attributes.put("connectionRequired",
+								Boolean.toString(ddl.contains(PostgresSchemaObjects.CONNECTION_TOKEN)));
 					}
 					result.add(new PostgresSchemaObject(kind, schemaName, name, parent, definitions,
 							rs.getString("drop_sql"), attributes));
@@ -533,22 +534,33 @@ public class PostgresSchemaObjectReader {
 					+ " || CASE WHEN pr.prqual IS NULL THEN '' ELSE ' WHERE (' || pg_catalog.pg_get_expr(pr.prqual,pr.prrelid) || ')' END";
 		}
 		tables += ", ', ' ORDER BY n.nspname,c.relname) FROM pg_catalog.pg_publication_rel pr JOIN pg_catalog.pg_class c ON c.oid=pr.prrelid"
-				+ " JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE pr.prpubid=p.oid)";
+				+ " JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE pr.prpubid=p.oid"
+				+ (since(DialectHolder.postgreSQL190) ? " AND NOT pr.prexcept" : "") + ")";
 		String schemas = since(DialectHolder.postgreSQL150) ? " || COALESCE((SELECT CASE WHEN " + tables
 				+ " IS NULL THEN ' FOR ' ELSE ', ' END || 'TABLES IN SCHEMA ' || string_agg(quote_ident(n.nspname),', ' ORDER BY n.nspname)"
 				+ " FROM pg_catalog.pg_publication_namespace pn JOIN pg_catalog.pg_namespace n ON n.oid=pn.pnnspid WHERE pn.pnpubid=p.oid),'')"
 				: "";
+		String targets = "CASE WHEN p.puballtables THEN ' FOR ALL TABLES' ELSE COALESCE(' FOR TABLE ' || " + tables
+				+ ",'') " + schemas + " END";
+		if (since(DialectHolder.postgreSQL190)) {
+			String exclusions = "(SELECT string_agg(format('ONLY %I.%I',n.nspname,c.relname), ', ' ORDER BY n.nspname,c.relname)"
+					+ " FROM pg_catalog.pg_publication_rel pr JOIN pg_catalog.pg_class c ON c.oid=pr.prrelid"
+					+ " JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE pr.prpubid=p.oid AND pr.prexcept)";
+			targets = "CASE WHEN p.puballtables THEN ' FOR ALL TABLES' || COALESCE(' EXCEPT (TABLE ' || " + exclusions
+					+ " || ')','') || CASE WHEN p.puballsequences THEN ', ALL SEQUENCES' ELSE '' END"
+					+ " WHEN p.puballsequences THEN ' FOR ALL SEQUENCES' ELSE COALESCE(' FOR TABLE ' || " + tables
+					+ ",'') " + schemas + " END";
+		}
 		return """
 				SELECT NULL::text schema_name,p.pubname AS name,NULL::text parent_name,
-				 format('CREATE PUBLICATION %%I',p.pubname) || CASE WHEN p.puballtables THEN ' FOR ALL TABLES' ELSE
-				 COALESCE(' FOR TABLE ' || %s,'') %s END ||
+				 format('CREATE PUBLICATION %%I',p.pubname) || %s ||
 				 ' WITH (publish = ' || quote_literal(concat_ws(', ',CASE WHEN p.pubinsert THEN 'insert' END,
 				 CASE WHEN p.pubupdate THEN 'update' END,CASE WHEN p.pubdelete THEN 'delete' END %s)) %s %s || ')' ddl,
 				 format('DROP PUBLICATION %%I',p.pubname) drop_sql,
 				 pg_catalog.pg_get_userbyid(p.pubowner) AS owner,pg_catalog.obj_description(p.oid,'pg_publication') remarks
 				 FROM pg_catalog.pg_publication p ORDER BY p.pubname
 				"""
-				.formatted(tables, schemas,
+				.formatted(targets,
 						since(DialectHolder.postgreSQL110) ? ", CASE WHEN p.pubtruncate THEN 'truncate' END" : "",
 						since(DialectHolder.postgreSQL130)
 								? " || ', publish_via_partition_root = ' || p.pubviaroot::text"
@@ -576,9 +588,17 @@ public class PostgresSchemaObjectReader {
 		if (since(DialectHolder.postgreSQL170)) {
 			extra += " || ', failover = ' || s.subfailover::text";
 		}
+		String connection = "'CONNECTION " + PostgresSchemaObjects.CONNECTION_TOKEN + "'";
+		if (since(DialectHolder.postgreSQL190)) {
+			extra += " || ', retain_dead_tuples = ' || s.subretaindeadtuples::text"
+					+ " || ', max_retention_duration = ' || s.submaxretention::text"
+					+ " || ', wal_receiver_timeout = ' || quote_literal(s.subwalrcvtimeout)";
+			connection = "CASE WHEN s.subserver <> 0 THEN 'SERVER ' || (SELECT quote_ident(f.srvname)"
+					+ " FROM pg_catalog.pg_foreign_server f WHERE f.oid=s.subserver) ELSE " + connection + " END";
+		}
 		return """
 				SELECT NULL::text schema_name,s.subname AS name,NULL::text parent_name,
-				 format('CREATE SUBSCRIPTION %%I CONNECTION %s PUBLICATION ',s.subname) ||
+				 format('CREATE SUBSCRIPTION %%I ',s.subname) || %s || ' PUBLICATION ' ||
 				 (SELECT string_agg(quote_ident(p),', ' ORDER BY p) FROM unnest(s.subpublications) p) ||
 				 ' WITH (connect = false, enabled = false, create_slot = false, copy_data = false, slot_name = ' ||
 				 CASE WHEN s.subslotname IS NULL THEN 'NONE' ELSE quote_literal(s.subslotname) END ||
@@ -589,6 +609,6 @@ public class PostgresSchemaObjectReader {
 				 FROM pg_catalog.pg_subscription s WHERE s.subdbid=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database())
 				 ORDER BY s.subname
 				"""
-				.formatted(PostgresSchemaObjects.CONNECTION_TOKEN, extra);
+				.formatted(connection, extra);
 	}
 }

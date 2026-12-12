@@ -449,8 +449,8 @@ public enum ColumnAnalyzer {
 
 	protected static List<Index> getUniqueIndexex(Table table) {
 		// A partial index only guarantees uniqueness for rows satisfying its predicate.
-		return table.getIndexes().stream()
-				.filter(index -> index.isUnique() && CommonUtils.isBlank(index.getWhere())).toList();
+		return table.getIndexes().stream().filter(index -> index.isUnique() && CommonUtils.isBlank(index.getWhere()))
+				.toList();
 	}
 
 	public static Set<Column> and(Set<Column> columns1, Set<Column> columns2) {

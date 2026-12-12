@@ -22,12 +22,14 @@ public final class StandardIntervalType extends AbstractPrecisionScaleType<Stand
 		String[] units = type.name().substring("INTERVAL_".length()).split("_TO_");
 		String format = "INTERVAL " + units[0] + "(" + PRECISION_REPLACE
 				+ (units[0].equals("SECOND") ? "," + SCALE_REPLACE : "") + ")";
-		if (units.length == 2) format += " TO " + units[1] + (seconds ? "(" + SCALE_REPLACE + ")" : "");
+		if (units.length == 2)
+			format += " TO " + units[1] + (seconds ? "(" + SCALE_REPLACE + ")" : "");
 		setCreateFormat(format);
 		setColumnTypeMatcher(codec.columnTypeMatcher());
 		var converter = new StandardIntervalConverter(type);
 		setConverter(converter).setFormatter(converter);
-		setJdbcTypeHandler(new StandardIntervalJdbcTypeHandler(type, 1, maximumPrecision, maximumScale, maximumArrayDimensions));
+		setJdbcTypeHandler(
+				new StandardIntervalJdbcTypeHandler(type, 1, maximumPrecision, maximumScale, maximumArrayDimensions));
 		setLiteral("INTERVAL '", "' " + String.join(" TO ", units));
 	}
 }

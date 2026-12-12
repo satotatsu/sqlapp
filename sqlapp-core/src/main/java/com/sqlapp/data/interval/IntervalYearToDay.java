@@ -23,211 +23,208 @@ import static com.sqlapp.util.CommonUtils.isEmpty;
 
 /**
  * INTERVAL YAER TO DAY型
+ * 
  * @author satoh
  *
  */
-public final class IntervalYearToDay extends Interval{
+public final class IntervalYearToDay extends Interval {
 
-    /**
+	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 5576144904244107604L;
 
 	/**
-     * コンストラクタ
-     */
-	public IntervalYearToDay(){
-    }
+	 * コンストラクタ
+	 */
+	public IntervalYearToDay() {
+	}
 
 	@Override
 	protected IntervalValue constrainValue(final IntervalValue value) {
-		return new IntervalValue(value.months(), Math.addExact(value.days(),
-				value.timePart().dividedBy(java.time.Duration.ofDays(1))), java.time.Duration.ZERO);
+		return new IntervalValue(value.months(),
+				Math.addExact(value.days(), value.timePart().dividedBy(java.time.Duration.ofDays(1))),
+				java.time.Duration.ZERO);
 	}
-	
+
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param years
 	 * @param months
 	 * @param days
 	 */
-	public IntervalYearToDay(int years, int months, int days){
-		super(years, months, days,0,0,0);
+	public IntervalYearToDay(int years, int months, int days) {
+		super(years, months, days, 0, 0, 0);
 	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param years
 	 * @param months
 	 * @param days
-	 * @param hours 
+	 * @param hours
 	 * @param minutes
 	 * @param seconds
 	 * @param nanos
 	 */
-    @SuppressWarnings("unused")
-    private IntervalYearToDay(int years, int months
-    		, int days, int hours
-    		, int minutes, int seconds
-    		, long nanos){
-    	super(years, months
-        		, days, hours
-        		, minutes, seconds
-        		, nanos);
-    }
+	@SuppressWarnings("unused")
+	private IntervalYearToDay(int years, int months, int days, int hours, int minutes, int seconds, long nanos) {
+		super(years, months, days, hours, minutes, seconds, nanos);
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param years
 	 * @param months
 	 * @param days
-	 * @param hours 
+	 * @param hours
 	 * @param minutes
 	 * @param seconds
 	 */
-    @SuppressWarnings("unused")
-    private IntervalYearToDay(int years, int months
-    		, int days, int hours
-    		, int minutes, double seconds){
-    	super(years, months
-        		, days, hours
-        		, minutes, seconds);
-    }
+	@SuppressWarnings("unused")
+	private IntervalYearToDay(int years, int months, int days, int hours, int minutes, double seconds) {
+		super(years, months, days, hours, minutes, seconds);
+	}
 
-    /**
-     * コンストラクタ
-     * @param years
-     * @param months
-     * @param days
-     * @param hours
-     * @param minutes
-     * @param seconds
-     */
-    @SuppressWarnings("unused")
-	private IntervalYearToDay(int years, int months
-    		, int days, int hours
-    		, int minutes, int seconds){
-        super(years, months
-        		, days, hours
-        		, minutes, seconds
-        		, 0);
-    }
+	/**
+	 * コンストラクタ
+	 * 
+	 * @param years
+	 * @param months
+	 * @param days
+	 * @param hours
+	 * @param minutes
+	 * @param seconds
+	 */
+	@SuppressWarnings("unused")
+	private IntervalYearToDay(int years, int months, int days, int hours, int minutes, int seconds) {
+		super(years, months, days, hours, minutes, seconds, 0);
+	}
 
-    /**
-     * IntervalからIntervalYearToDayへの変換
-     * @param interval
-     */
-    public static IntervalYearToDay toYearToDayType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalYearToDayへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalYearToDay toYearToDayType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-		IntervalYearToDay result=new IntervalYearToDay(value.getYears(), value.getMonths(), value.getDays());
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
+		IntervalYearToDay result = new IntervalYearToDay(value.getYears(), value.getMonths(), value.getDays());
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
 
-    /**
-     * 文字列からIntervalYearToDayの構築
-     * @param val
-     */
-    public static IntervalYearToDay parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, YEAR, DAY);
-    	}
-    	return toYearToDayType(interval);
-    }
-    
+	/**
+	 * 文字列からIntervalYearToDayの構築
+	 * 
+	 * @param val
+	 */
+	public static IntervalYearToDay parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, YEAR, DAY);
+		}
+		return toYearToDayType(interval);
+	}
+
 	/**
 	 * @param hours the hours to set
 	 */
-    @Override
+	@Override
 	public void setHours(int hours) {
-        super.setHours(truncate(hours, HOUR_LIMIT));
+		super.setHours(truncate(hours, HOUR_LIMIT));
 	}
 
 	/**
 	 * @param hours the hours to set
 	 */
-    @Override
+	@Override
 	public void setHours(double hours) {
-        setHours((int)hours);
+		setHours((int) hours);
 	}
 
 	/**
 	 * @param minutes the minutes to set
 	 */
-    @Override
+	@Override
 	public void setMinutes(int minutes) {
-        super.setMinutes(truncate(minutes, HOUR_LIMIT*MINUTE_LIMIT));
-    }
+		super.setMinutes(truncate(minutes, HOUR_LIMIT * MINUTE_LIMIT));
+	}
 
 	/**
 	 * @param minutes the minutes to set
 	 */
-    @Override
+	@Override
 	public void setMinutes(double minutes) {
-        super.setMinutes(minutes);
+		super.setMinutes(minutes);
 	}
 
 	/**
 	 * @param seconds the seconds to set
 	 */
-    @Override
+	@Override
 	public void setSeconds(int seconds) {
-        super.setSeconds(truncate(seconds, DAY_SECONDS));
-    }
+		super.setSeconds(truncate(seconds, DAY_SECONDS));
+	}
 
 	/**
 	 * @param seconds the seconds to set
 	 */
-    @Override
+	@Override
 	public void setSeconds(double seconds) {
-        setSeconds((int)seconds);
+		setSeconds((int) seconds);
 	}
 
 	/**
 	 * @param nanos the nanos to set
 	 */
-    @Override
+	@Override
 	public void setNanos(long nanos) {
-        super.setNanos(truncate(nanos, (long)NANO_LIMIT*DAY_SECONDS));
-    }
+		super.setNanos(truncate(nanos, (long) NANO_LIMIT * DAY_SECONDS));
+	}
 
 	@Override
 	public void setNanos(int nanos) {
-		setNanos((long)nanos);
+		setNanos((long) nanos);
 	}
 
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalYearToDay clone(){
-		return (IntervalYearToDay)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
-    	builder.append(this.getYears());
-    	builder.append("-");
-    	builder.append(this.getMonths());
-    	builder.append("-");
-    	builder.append(this.getDays());
-    	builder.append("");
-    	return builder.toString();
-    }
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalYearToDay clone() {
+		return (IntervalYearToDay) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
+		builder.append(this.getYears());
+		builder.append("-");
+		builder.append(this.getMonths());
+		builder.append("-");
+		builder.append(this.getDays());
+		builder.append("");
+		return builder.toString();
+	}
 }

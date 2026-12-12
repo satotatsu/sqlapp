@@ -34,7 +34,7 @@ import com.sqlapp.gradle.plugins.properties.ForeignKeyDefinitionDirectoryTaskPro
 import com.sqlapp.gradle.plugins.properties.GeneratorConfigFactoryTaskProperty;
 import com.sqlapp.gradle.plugins.properties.OnlyCurrentCatalogTaskProperty;
 import com.sqlapp.gradle.plugins.properties.OnlyCurrentSchemaTaskProperty;
-import com.sqlapp.gradle.plugins.properties.QueryCommitIntervalTaskProperty;
+import com.sqlapp.gradle.plugins.properties.BatchesPerCommitTaskProperty;
 import com.sqlapp.gradle.plugins.properties.SchemaTargetTaskProperty;
 import com.sqlapp.gradle.plugins.properties.TableOptionsTaskProperty;
 import com.sqlapp.gradle.plugins.properties.TableTargetTaskProperty;
@@ -43,7 +43,7 @@ import com.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 
 @DisableCachingByDefault
 public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDataInsertCommand>
-		implements DataSourceTaskProperty, TableOptionsTaskProperty, QueryCommitIntervalTaskProperty,
+		implements DataSourceTaskProperty, TableOptionsTaskProperty, BatchesPerCommitTaskProperty,
 		SchemaTargetTaskProperty, TableTargetTaskProperty, OnlyCurrentCatalogTaskProperty,
 		OnlyCurrentSchemaTaskProperty, UseSchemaNameDirectoryTaskProperty, GeneratorConfigFactoryTaskProperty,
 		ForeignKeyDefinitionDirectoryTaskProperty, FetchSizeTaskProperty, DmlBatchSizeTaskProperty {
@@ -72,6 +72,14 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 	/** Maximum sample rows per table generator configuration. */
 	@org.gradle.api.tasks.Input
 	public abstract org.gradle.api.provider.Property<Integer> getPreviewLimit();
+
+	/**
+	 * JDBC_BATCH (default), AUTO (vendor bulk insert such as COPY when possible) or
+	 * NATIVE (vendor bulk insert required).
+	 */
+	@org.gradle.api.tasks.Input
+	@org.gradle.api.tasks.Optional
+	public abstract org.gradle.api.provider.Property<String> getInsertMethod();
 
 	public GenerateDataTask() {
 		getPreview().convention(false);
@@ -124,6 +132,9 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 		command.setCountRowsBeforeInsert(getCountRowsBeforeInsert().get());
 		command.setPreview(getPreview().get());
 		command.setPreviewLimit(getPreviewLimit().get());
+		if (getInsertMethod().isPresent()) {
+			command.setInsertMethod(getInsertMethod().get());
+		}
 		command.setRandomSeed(getRandomSeed().getOrNull());
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(java.time.LocalDateTime.parse(getBaseTime().get()));

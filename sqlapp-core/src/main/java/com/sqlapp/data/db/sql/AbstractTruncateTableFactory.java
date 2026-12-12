@@ -26,8 +26,7 @@ import java.util.List;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.AbstractSqlBuilder;
 
-public abstract class AbstractTruncateTableFactory<S extends AbstractSqlBuilder<?>>
-		extends SimpleSqlFactory<Table, S> {
+public abstract class AbstractTruncateTableFactory<S extends AbstractSqlBuilder<?>> extends SimpleSqlFactory<Table, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Table obj) {

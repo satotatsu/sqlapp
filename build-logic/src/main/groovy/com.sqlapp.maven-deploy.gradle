@@ -25,8 +25,8 @@ publishing {
 				inceptionYear = project.inceptionYear
 				licenses {
 					license {
-						name = 'The GNU Lesser General Public License, version 3.0 (LGPL-3.0)'
-						url = 'https://opensource.org/licenses/LGPL-3.0'
+						name = 'GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)'
+						url = 'https://spdx.org/licenses/LGPL-3.0-or-later.html'
 						distribution = 'repo'
 					}
 				}

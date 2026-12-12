@@ -28,10 +28,8 @@ import com.sqlapp.util.SeparatedStringBuilder;
  * DimensionLevelColumnのコレクション
  * 
  */
-public class DimensionLevelColumnCollection extends
-		AbstractSchemaObjectCollection<DimensionLevelColumn> implements
-		HasParent<DimensionLevel>
-, NewElement<DimensionLevelColumn, DimensionLevelColumnCollection>{
+public class DimensionLevelColumnCollection extends AbstractSchemaObjectCollection<DimensionLevelColumn>
+		implements HasParent<DimensionLevel>, NewElement<DimensionLevelColumn, DimensionLevelColumnCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -51,13 +49,13 @@ public class DimensionLevelColumnCollection extends
 	}
 
 	@Override
-	protected Supplier<DimensionLevelColumnCollection> newInstance(){
-		return ()->new DimensionLevelColumnCollection();
+	protected Supplier<DimensionLevelColumnCollection> newInstance() {
+		return () -> new DimensionLevelColumnCollection();
 	}
 
 	@Override
-	public DimensionLevelColumnCollection clone(){
-		return (DimensionLevelColumnCollection)super.clone();
+	public DimensionLevelColumnCollection clone() {
+		return (DimensionLevelColumnCollection) super.clone();
 	}
 
 	@Override
@@ -73,9 +71,9 @@ public class DimensionLevelColumnCollection extends
 
 	@Override
 	public DimensionLevel getParent() {
-		return (DimensionLevel)super.getParent();
+		return (DimensionLevel) super.getParent();
 	}
-	
+
 	public DimensionLevelColumnCollection add(String name) {
 		if (name == null) {
 			return this;
@@ -111,7 +109,7 @@ public class DimensionLevelColumnCollection extends
 
 	@Override
 	protected Supplier<DimensionLevelColumn> getElementSupplier() {
-		return ()->new DimensionLevelColumn();
+		return () -> new DimensionLevelColumn();
 	}
 
 }

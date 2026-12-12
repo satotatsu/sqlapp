@@ -25,8 +25,7 @@ import java.util.function.Supplier;
  * Privilegeのコレクション
  * 
  */
-final class DummyTableCollection extends
-		AbstractDbObjectCollection<DummyTable>{
+final class DummyTableCollection extends AbstractDbObjectCollection<DummyTable> {
 	/**
 	 * serialVersionUID
 	 */
@@ -37,10 +36,10 @@ final class DummyTableCollection extends
 	 */
 	protected DummyTableCollection() {
 	}
-	
+
 	@Override
-	protected Supplier<DummyTableCollection> newInstance(){
-		return ()->new DummyTableCollection();
+	protected Supplier<DummyTableCollection> newInstance() {
+		return () -> new DummyTableCollection();
 	}
 
 	@Override
@@ -53,10 +52,10 @@ final class DummyTableCollection extends
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
-	protected TableCollection toTableCollection(){
-		TableCollection c=new TableCollection();
-		for(DummyTable table:this){
+
+	protected TableCollection toTableCollection() {
+		TableCollection c = new TableCollection();
+		for (DummyTable table : this) {
 			c.add(table.toTable());
 		}
 		return c;
@@ -65,8 +64,7 @@ final class DummyTableCollection extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
+	 * @see com.sqlapp.data.schemas.AbstractDbObjectCollection#find(com.sqlapp.data
 	 * .schemas.AbstractDbObject)
 	 */
 	@Override
@@ -89,6 +87,6 @@ final class DummyTableCollection extends
 
 	@Override
 	protected Supplier<DummyTable> getElementSupplier() {
-		return ()->new DummyTable();
+		return () -> new DummyTable();
 	}
 }

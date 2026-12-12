@@ -9,6 +9,10 @@ import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Type;
 import com.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.EvaluationPoint;
@@ -89,15 +93,18 @@ public class SqliteDefaultExpressionSupport extends StandardDefaultExpressionSup
 		case "date" -> semantics(basis, TemporalKind.DATE, 0);
 		case "time" -> semantics(basis, TemporalKind.TIME, 0);
 		case "strftime" -> switch (arguments.getFirst()) {
-			case MILLIS -> semantics(basis, TemporalKind.DATETIME, 3);
-			case SECONDS -> semantics(basis, TemporalKind.DATETIME, 0);
-			default -> null;
-			};
+		case MILLIS -> semantics(basis, TemporalKind.DATETIME, 3);
+		case SECONDS -> semantics(basis, TemporalKind.DATETIME, 0);
+		default -> null;
+		};
 		default -> null;
 		};
 	}
 
-	/** Arguments of {@code name('a', 'b', ...)} when all are string literals, otherwise {@code null}. */
+	/**
+	 * Arguments of {@code name('a', 'b', ...)} when all are string literals,
+	 * otherwise {@code null}.
+	 */
 	private static List<String> stringArguments(final List<Token> tokens) {
 		if (tokens.size() < 3 || !tokens.get(1).isSymbol("(") || !tokens.getLast().isSymbol(")")) {
 			return null;
@@ -138,8 +145,8 @@ public class SqliteDefaultExpressionSupport extends StandardDefaultExpressionSup
 		}
 		switch (kind) {
 		case DATETIME -> {
-			candidates.add(new TemporalCandidate("(strftime('" + MILLIS + "','now','localtime'))",
-					semantics(local, kind, 3)));
+			candidates.add(
+					new TemporalCandidate("(strftime('" + MILLIS + "','now','localtime'))", semantics(local, kind, 3)));
 			candidates.add(new TemporalCandidate("(datetime('now','localtime'))", semantics(local, kind, 0)));
 			candidates.add(new TemporalCandidate(dialect.getCurrentTimestampFunction(), semantics(utc, kind, 0)));
 			candidates.add(new TemporalCandidate("(strftime('" + MILLIS + "','now'))", semantics(utc, kind, 3)));
@@ -152,12 +159,74 @@ public class SqliteDefaultExpressionSupport extends StandardDefaultExpressionSup
 			candidates.add(new TemporalCandidate("(time('now','localtime'))", semantics(local, kind, 0)));
 			candidates.add(new TemporalCandidate(dialect.getCurrentTimeFunction(), semantics(utc, kind, 0)));
 		}
-		case DATETIME_WITH_TIME_ZONE -> candidates.add(new TemporalCandidate(
-				"(strftime('" + MILLIS + "','now') || '+00:00')",
-				new TemporalSemantics(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, kind, 3)));
+		case DATETIME_WITH_TIME_ZONE ->
+			candidates.add(new TemporalCandidate("(strftime('" + MILLIS + "','now') || '+00:00')",
+					new TemporalSemantics(EvaluationPoint.STATEMENT_START, TimeBasis.INSTANT, kind, 3)));
 		default -> {
 		}
 		}
 		return candidates;
+	}
+
+	@Override
+	protected java.util.Map<String, UuidSemantics> uuidFunctions() {
+		return java.util.Map.of("randomblob(16)", UuidSemantics.of(Version.PRODUCT_SPECIFIC, Form.BINARY));
+	}
+
+	/** SQLite stores the shared UUID type as {@code BLOB}. */
+	@Override
+	public Form storedUuidForm(final Column column) {
+		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.UUID) {
+			return Form.BINARY;
+		}
+		return super.storedUuidForm(column);
+	}
+
+	/**
+	 * Random version 4 text built from {@code randomblob}; SQLite has no UUID
+	 * function.
+	 */
+	static final String UUID_V4_TEXT = "(lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || "
+			+ "substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || "
+			+ "substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))))";
+
+	@Override
+	public List<UuidCandidate> uuidCandidates(final Form form) {
+		final Version random = Version.PRODUCT_SPECIFIC;
+		return switch (form) {
+		case NATIVE -> List.of();
+		case TEXT -> List.of(new UuidCandidate(UUID_V4_TEXT, new UuidSemantics(Version.RANDOM, form, false)));
+		case HEX -> List.of(new UuidCandidate("(lower(hex(randomblob(16))))", new UuidSemantics(random, form, false)),
+				new UuidCandidate("(hex(randomblob(16)))", new UuidSemantics(random, form, true)));
+		case BINARY -> List.of(new UuidCandidate("(randomblob(16))", UuidSemantics.of(random, form)));
+		};
+	}
+
+	/** SQLite has no users. */
+	@Override
+	public String currentUser() {
+		return null;
+	}
+
+	/** Math functions are optional in SQLite builds. */
+	@Override
+	public String ceilingFunction() {
+		return null;
+	}
+
+	@Override
+	public String modulo(final String left, final String right) {
+		return left + " % " + right;
+	}
+
+	@Override
+	public String expressionDefault(final String sql) {
+		return "(" + sql + ")";
+	}
+
+	/** SQLite stores date/time as text; date arithmetic is not translated. */
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return null;
 	}
 }

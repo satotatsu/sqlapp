@@ -18,39 +18,43 @@
  */
 
 package com.sqlapp.jdbc.sql;
+
 /**
  * パラメタの種類
+ * 
  * @author satoh
  *
  */
 public enum ParameterDirection {
 	Input("IN"), Output("OUT"), Inout("INOUT");
-	
+
 	private final String value;
-	
-	ParameterDirection(String value){
-		this.value=value;
+
+	ParameterDirection(String value) {
+		this.value = value;
 	}
-	
-	public static ParameterDirection parse(String text){
-		if (text==null||text.length()==0){
+
+	public static ParameterDirection parse(String text) {
+		if (text == null || text.length() == 0) {
 			return null;
 		}
-		String up=text.toLowerCase().replace("/", "");
-		if (up.startsWith("inout")){
+		String up = text.toLowerCase().replace("/", "");
+		if (up.startsWith("inout")) {
 			return Inout;
-		}else if (up.startsWith("in")){
+		} else if (up.startsWith("in")) {
 			return Input;
-		}else{
+		} else {
 			return Output;
 		}
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Enum#toString()
 	 */
 	@Override
-	public String toString(){
+	public String toString() {
 		return this.value;
 	}
 }

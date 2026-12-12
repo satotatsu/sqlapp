@@ -21,17 +21,17 @@ package com.sqlapp.util.xml;
 
 import javax.xml.stream.XMLStreamException;
 
-public abstract class StringToStringSetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToStringSetValue<T> extends AbstractSetValue<T, String> {
 
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
 		setValue(target, setValue);
 	}
 
-	protected abstract void setValue(T target, String val)throws XMLStreamException ;
+	protected abstract void setValue(T target, String val) throws XMLStreamException;
 
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToStringSetValue.class.getName();
 	}
 }

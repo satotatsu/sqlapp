@@ -48,6 +48,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
+		validateTableDefinition(table);
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -77,8 +78,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	 * version-specific column constraints.
 	 */
 	protected void addColumnDefinition(final Column column, final S builder) {
-		builder.name(column).space().definition(column,
-				this.getTableOptions().getWithColumnRemarks().test(column));
+		builder.name(column).space().definition(column, this.getTableOptions().getWithColumnRemarks().test(column));
 	}
 
 	@Override
@@ -136,8 +136,34 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	 */
 	protected void addIndexDefinitions(final Table table, final List<SqlOperation> result) {
 		for (final Index index : table.getIndexes()) {
+			if (isConstraintIndex(table, index)) {
+				continue;
+			}
 			addCreateIndexDefinition(table, index, result);
 		}
+	}
+
+	/**
+	 * Whether the index is the one a primary key or unique constraint of the table
+	 * creates, such as the {@code orders_pkey} index PostgreSQL reports with its
+	 * primary key. The constraint is part of CREATE TABLE, so creating the index
+	 * again would repeat it or clash with its name.
+	 *
+	 * @param table the table being created
+	 * @param index one of its indexes
+	 * @return {@code true} for a unique index named like a unique constraint of the
+	 *         table
+	 */
+	public static boolean isConstraintIndex(final Table table, final Index index) {
+		if (!index.isUnique() || index.getName() == null || index.getWhere() != null) {
+			return false;
+		}
+		for (final UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
+			if (constraint.getName() != null && constraint.getName().equalsIgnoreCase(index.getName())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	protected void addCreateIndexDefinition(final Table table, final Index index, final List<SqlOperation> result) {

@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface SubPartitionsProperty<T> extends SubPartitionsGetter{
+public interface SubPartitionsProperty<T> extends SubPartitionsGetter {
 }

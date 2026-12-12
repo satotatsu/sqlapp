@@ -25,6 +25,8 @@ final class GeneratedSqlDraftActions extends JPanel {
 	private Path saved;
 	private long revision;
 	private Predicate<Path> editor;
+	private String fileName;
+	private String fileDescription = "Schema SQL draft";
 
 	@FunctionalInterface
 	interface Saver {
@@ -61,6 +63,16 @@ final class GeneratedSqlDraftActions extends JPanel {
 		refresh();
 	}
 
+	/**
+	 * Proposes another file name and chooser description than the Schema SQL
+	 * draft's.
+	 */
+	GeneratedSqlDraftActions named(String name, String description) {
+		fileName = name;
+		fileDescription = description;
+		return this;
+	}
+
 	void show(String text, List<Path> protectedInputs) {
 		revision++;
 		draft = text == null || text.isBlank() ? null : text;
@@ -90,8 +102,8 @@ final class GeneratedSqlDraftActions extends JPanel {
 		Path selected = null;
 		try {
 			final var chooser = files.forOutput(
-					new javax.swing.filechooser.FileNameExtensionFilter("Schema SQL draft", "sql"),
-					SchemaComparisonService.defaultSqlDraftName(),
+					new javax.swing.filechooser.FileNameExtensionFilter(fileDescription, "sql"),
+					fileName == null ? SchemaComparisonService.defaultSqlDraftName() : fileName,
 					inputs.isEmpty() ? "" : inputs.getFirst().toString());
 			if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
 				final var file = chooser.getSelectedFile().toPath();

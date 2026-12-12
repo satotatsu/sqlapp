@@ -27,19 +27,16 @@ import java.util.concurrent.ConcurrentMap;
 
 public class ClassLoaderUtils {
 
-	private static final ConcurrentMap<URL, ClassLoader> CACHE = CommonUtils
-			.concurrentMap();
+	private static final ConcurrentMap<URL, ClassLoader> CACHE = CommonUtils.concurrentMap();
 
 	/**
 	 * 指定したクラスパスからクラスローダーを取得します
 	 * 
-	 * @param file
-	 *            クラスパス
+	 * @param file クラスパス
 	 */
 	public static ClassLoader getClassLoader(File file) {
 		try {
-			return getClassLoader(file.toURI().toURL(), Thread.currentThread()
-					.getContextClassLoader());
+			return getClassLoader(file.toURI().toURL(), Thread.currentThread().getContextClassLoader());
 		} catch (MalformedURLException e) {
 			throw new RuntimeException(e);
 		}
@@ -48,12 +45,10 @@ public class ClassLoaderUtils {
 	/**
 	 * 指定したクラスパスからクラスローダーを取得します
 	 * 
-	 * @param file
-	 *            クラスパス
+	 * @param file              クラスパス
 	 * @param parentClassLoader
 	 */
-	public static ClassLoader getClassLoader(File file,
-			ClassLoader parentClassLoader) {
+	public static ClassLoader getClassLoader(File file, ClassLoader parentClassLoader) {
 		try {
 			return getClassLoader(file.toURI().toURL(), parentClassLoader);
 		} catch (MalformedURLException e) {
@@ -64,29 +59,24 @@ public class ClassLoaderUtils {
 	/**
 	 * 指定したクラスパスからクラスローダーを取得します
 	 * 
-	 * @param url
-	 *            クラスパス
+	 * @param url クラスパス
 	 */
 	public static ClassLoader getClassLoader(URL url) {
-		return getClassLoader(url, Thread.currentThread()
-				.getContextClassLoader());
+		return getClassLoader(url, Thread.currentThread().getContextClassLoader());
 	}
 
 	/**
 	 * 指定したURLからクラスローダーを取得します
 	 * 
-	 * @param url
-	 *            クラスパス
+	 * @param url               クラスパス
 	 * @param parentClassLoader
 	 */
-	public static ClassLoader getClassLoader(URL url,
-			ClassLoader parentClassLoader) {
+	public static ClassLoader getClassLoader(URL url, ClassLoader parentClassLoader) {
 		ClassLoader classLoader = CACHE.get(url);
 		if (classLoader != null) {
 			return classLoader;
 		}
-		classLoader = URLClassLoader.newInstance(new URL[] { url },
-				parentClassLoader);
+		classLoader = URLClassLoader.newInstance(new URL[] { url }, parentClassLoader);
 		ClassLoader org = CACHE.put(url, classLoader);
 		return org != null ? org : classLoader;
 	}
@@ -97,8 +87,7 @@ public class ClassLoaderUtils {
 	 * @param url
 	 * @param parentClassLoader
 	 */
-	public static ClassLoader reloadClassLoader(URL url,
-			ClassLoader parentClassLoader) {
+	public static ClassLoader reloadClassLoader(URL url, ClassLoader parentClassLoader) {
 		CACHE.remove(url);
 		return getClassLoader(url, parentClassLoader);
 	}

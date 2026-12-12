@@ -77,8 +77,7 @@ public class NamedObjectFilter implements Predicate<AbstractNamedObject<?>> {
 	}
 
 	/**
-	 * @param includes
-	 *            the includes to set
+	 * @param includes the includes to set
 	 */
 	public void setIncludes(String... includes) {
 		includeList.clear();
@@ -99,8 +98,7 @@ public class NamedObjectFilter implements Predicate<AbstractNamedObject<?>> {
 	}
 
 	/**
-	 * @param excludes
-	 *            the excludes to set
+	 * @param excludes the excludes to set
 	 */
 	public void setExcludes(String... excludes) {
 		excludeList.clear();

@@ -156,6 +156,11 @@ public class SqlOperation extends SqlTerminator implements Serializable {
 		return this;
 	}
 
+	/**
+	 * Joins SQL operations, separating multiple statements with their configured
+	 * terminator (or {@code ;} when unset) and a newline. A single SQL statement
+	 * retains the existing unterminated output format.
+	 */
 	public static String toText(final Collection<SqlOperation> operations) {
 		final StringBuilder builder = new StringBuilder();
 		long cnt = operations.stream().filter(o -> !o.getSqlType().isComment() && !o.getSqlType().isEmptyLine())
@@ -165,7 +170,9 @@ public class SqlOperation extends SqlTerminator implements Serializable {
 				if (operation.getSqlType().isSql()) {
 					builder.append(operation.getSqlText());
 					builder.append("\n");
-					builder.append(operation.getTerminator());
+					final String terminator = operation.getTerminator();
+					builder.append(terminator == null || terminator.isBlank() ? ";" : terminator);
+					builder.append("\n");
 				} else {
 					builder.append(operation.getSqlText());
 					builder.append("\n");

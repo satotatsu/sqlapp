@@ -1,6 +1,8 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.schemas;
 
+import com.sqlapp.data.schemas.properties.object.DistributionProperty;
+
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -21,7 +23,26 @@ import com.sqlapp.util.ToStringBuilder;
  */
 public final class Projection extends AbstractSchemaObject<Projection>
 		implements HasParent<ProjectionCollection>, TableNameProperty<Projection>, TableSchemaNameProperty<Projection>,
-		ReferenceColumnsProperty<Projection>, SortColumnsProperty<Projection> {
+		ReferenceColumnsProperty<Projection>, SortColumnsProperty<Projection>, DistributionProperty<Projection> {
+	private Distribution distribution;
+
+	@Override
+	public Distribution getDistribution() {
+		return distribution;
+	}
+
+	@Override
+	public Projection setDistribution(Distribution value) {
+		if (value != null && value.getParent() != null && value.getParent() != this)
+			throw new IllegalArgumentException("Distribution already belongs to another owner; clone it first");
+		if (distribution != null)
+			distribution.setParent(null);
+		distribution = value;
+		if (value != null)
+			value.setParent(this);
+		return this;
+	}
+
 	private static final long serialVersionUID = 1L;
 	private String tableName;
 	private String tableSchemaName;
@@ -128,6 +149,8 @@ public final class Projection extends AbstractSchemaObject<Projection>
 			return false;
 		if (!equals(SchemaObjectProperties.SORT_COLUMNS, other, handler))
 			return false;
+		if (!equals(SchemaObjectProperties.DISTRIBUTION, other, handler))
+			return false;
 		return handler.equalsResult(this, obj);
 	}
 
@@ -140,6 +163,8 @@ public final class Projection extends AbstractSchemaObject<Projection>
 
 	@Override
 	protected void writeXmlOptionalValues(StaxWriter writer) throws XMLStreamException {
+		if (distribution != null)
+			distribution.writeXml(writer);
 		columns.writeXml("columns", writer);
 		sortColumns.writeXml("sortColumns", writer);
 		super.writeXmlOptionalValues(writer);
@@ -147,6 +172,7 @@ public final class Projection extends AbstractSchemaObject<Projection>
 
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
+		builder.add(SchemaObjectProperties.DISTRIBUTION, distribution);
 		builder.add(SchemaProperties.TABLE_SCHEMA_NAME, tableSchemaName);
 		builder.add(SchemaProperties.TABLE_NAME, tableName);
 		builder.add(SchemaObjectProperties.REFERENCE_COLUMNS, columns);

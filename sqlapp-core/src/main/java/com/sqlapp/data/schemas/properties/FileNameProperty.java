@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * filename IF
+ * 
  * @author satoh
  *
  */
 public interface FileNameProperty<T> {
 
 	String getFileName();
+
 	T setFileName(String value);
 }

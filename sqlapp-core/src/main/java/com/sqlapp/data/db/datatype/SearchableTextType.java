@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * SEARCHABLE_TEXTを表す型
+ * 
  * @author satoh
  *
  */
-public class SearchableTextType extends AbstractLengthType<SearchableTextType>{
+public class SearchableTextType extends AbstractLengthType<SearchableTextType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public SearchableTextType(){
+	public SearchableTextType() {
 		this(DataType.SEARCHABLE_TEXT.getTypeName());
 	}
 
-	protected SearchableTextType(String dataTypeName){
+	protected SearchableTextType(String dataTypeName) {
 		this.setDataType(DataType.SEARCHABLE_TEXT);
 		initialize(dataTypeName);
 		this.setCaseSensitive(true);
@@ -45,23 +47,27 @@ public class SearchableTextType extends AbstractLengthType<SearchableTextType>{
 		setDefaultValueLiteral(withLiteral(""));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SearchableTextType)){
+		if (!(obj instanceof SearchableTextType)) {
 			return false;
 		}
 		return true;

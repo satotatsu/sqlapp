@@ -21,43 +21,49 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * DECIMALFLOATを表す型
+ * 
  * @author satoh
  *
  */
-public class DecimalFloatType extends AbstractPrecisionType<DecimalFloatType>{
+public class DecimalFloatType extends AbstractPrecisionType<DecimalFloatType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public DecimalFloatType(){
+	public DecimalFloatType() {
 		this(DataType.DECIMALFLOAT.getTypeName());
 	}
 
-	protected DecimalFloatType(String dataTypeName){
+	protected DecimalFloatType(String dataTypeName) {
 		this.setDataType(DataType.DECIMALFLOAT);
 		initialize(dataTypeName);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DecimalFloatType)){
+		if (!(obj instanceof DecimalFloatType)) {
 			return false;
 		}
 		return true;

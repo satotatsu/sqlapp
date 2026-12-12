@@ -32,8 +32,7 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public abstract class AbstractLockTableFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractTableFactory<S> {
+public abstract class AbstractLockTableFactory<S extends AbstractSqlBuilder<?>> extends AbstractTableFactory<S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
@@ -48,12 +47,12 @@ public abstract class AbstractLockTableFactory<S extends AbstractSqlBuilder<?>>
 		builder.lock().table();
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
 		this.addTableComment(obj, builder);
-		final TableLockMode tableLockMode=getLockMode(obj);
+		final TableLockMode tableLockMode = getLockMode(obj);
 		addLockMode(obj, tableLockMode, builder);
 	}
 
 	protected void addLockMode(final Table obj, final TableLockMode tableLockMode, final S builder) {
-		builder.$if(tableLockMode!=null, ()->{
+		builder.$if(tableLockMode != null, () -> {
 			builder.in();
 			builder.lockMode(tableLockMode).mode();
 		});

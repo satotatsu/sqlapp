@@ -19,6 +19,10 @@
 
 package com.sqlapp.data.schemas;
 
+import com.sqlapp.data.schemas.properties.object.DistributionProperty;
+
+import com.sqlapp.data.schemas.properties.object.ClusteringProperty;
+
 import static com.sqlapp.util.CommonUtils.cast;
 import static com.sqlapp.util.CommonUtils.isEmpty;
 import static com.sqlapp.util.CommonUtils.list;
@@ -67,6 +71,10 @@ import com.sqlapp.data.schemas.properties.PartitioningProperty;
 import com.sqlapp.data.schemas.properties.ReadonlyProperty;
 import com.sqlapp.data.schemas.properties.TableDataStoreTypeProperty;
 import com.sqlapp.data.schemas.properties.TableTypeProperty;
+import com.sqlapp.data.schemas.properties.StorageManagementProperty;
+import com.sqlapp.data.schemas.properties.TableFormatProperty;
+import com.sqlapp.data.schemas.properties.FileFormatProperty;
+import com.sqlapp.data.schemas.properties.StorageLocationProperty;
 import com.sqlapp.data.schemas.properties.UnloggedProperty;
 import com.sqlapp.data.schemas.properties.complex.IndexTableSpaceProperty;
 import com.sqlapp.data.schemas.properties.complex.LobTableSpaceProperty;
@@ -97,7 +105,47 @@ public class Table extends AbstractSchemaObject<Table>
 		TableSpaceProperty<Table>, IndexTableSpaceProperty<Table>, LobTableSpaceProperty<Table>,
 		TableTypeProperty<Table>, TableDataStoreTypeProperty<Table>, PartitioningProperty<Table>,
 		ReadonlyProperty<Table>, CompressionProperty<Table>, CompressionTypeProperty<Table>, UnloggedProperty<Table>,
-		PartitionParentProperty<Table>, TemporalPeriodsProperty<Table>, SystemVersioningProperty<Table> {
+		PartitionParentProperty<Table>, TemporalPeriodsProperty<Table>, SystemVersioningProperty<Table>,
+		StorageManagementProperty<Table>, TableFormatProperty<Table>, FileFormatProperty<Table>,
+		StorageLocationProperty<Table>, ClusteringProperty<Table>, DistributionProperty<Table> {
+	private Distribution distribution;
+
+	@Override
+	public Distribution getDistribution() {
+		return distribution;
+	}
+
+	@Override
+	public Table setDistribution(Distribution value) {
+		if (value != null && value.getParent() != null && value.getParent() != this)
+			throw new IllegalArgumentException("Distribution already belongs to another owner; clone it first");
+		if (distribution != null)
+			distribution.setParent(null);
+		distribution = value;
+		if (value != null)
+			value.setParent(this);
+		return this;
+	}
+
+	private Clustering clustering;
+
+	@Override
+	public Clustering getClustering() {
+		return clustering;
+	}
+
+	@Override
+	public Table setClustering(Clustering value) {
+		if (value != null && value.getParent() != null && value.getParent() != this)
+			throw new IllegalArgumentException("Clustering already belongs to another owner; clone it first");
+		if (clustering != null)
+			clustering.setParent(null);
+		clustering = value;
+		if (value != null)
+			value.setParent(this);
+		return this;
+	}
+
 	/**
 	 * serialVersionUID
 	 */
@@ -112,6 +160,67 @@ public class Table extends AbstractSchemaObject<Table>
 	/** インデックスのコレクション */
 	private IndexCollection indexes = new IndexCollection(this);
 	/** テーブルタイプ */
+
+	private String storageManagement;
+
+	@Override
+	public String getStorageManagement() {
+		return storageManagement;
+	}
+
+	@Override
+	public Table setStorageManagement(String value) {
+		if (value != null && !"MANAGED".equals(value) && !"EXTERNAL".equals(value))
+			throw new IllegalArgumentException("storageManagement must be MANAGED or EXTERNAL");
+		this.storageManagement = value;
+		return this;
+	}
+
+	private String tableFormat;
+
+	@Override
+	public String getTableFormat() {
+		return tableFormat;
+	}
+
+	@Override
+	public Table setTableFormat(String value) {
+		if (value != null && value.isBlank())
+			throw new IllegalArgumentException("Storage metadata must not be blank");
+		this.tableFormat = value;
+		return this;
+	}
+
+	private String fileFormat;
+
+	@Override
+	public String getFileFormat() {
+		return fileFormat;
+	}
+
+	@Override
+	public Table setFileFormat(String value) {
+		if (value != null && value.isBlank())
+			throw new IllegalArgumentException("Storage metadata must not be blank");
+		this.fileFormat = value;
+		return this;
+	}
+
+	private String storageLocation;
+
+	@Override
+	public String getStorageLocation() {
+		return storageLocation;
+	}
+
+	@Override
+	public Table setStorageLocation(String value) {
+		if (value != null && value.isBlank())
+			throw new IllegalArgumentException("Storage metadata must not be blank");
+		this.storageLocation = value;
+		return this;
+	}
+
 	private TableType tableType = null;
 	/** テーブルデータ格納タイプ */
 	private TableDataStoreType tableDataStoreType = null;
@@ -253,6 +362,18 @@ public class Table extends AbstractSchemaObject<Table>
 		if (!equals(SchemaObjectProperties.TEMPORAL_PERIODS, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.STORAGE_MANAGEMENT, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.TABLE_FORMAT, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.FILE_FORMAT, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.STORAGE_LOCATION, val, equalsHandler)) {
+			return false;
+		}
 		if (!equals(SchemaObjectProperties.SYSTEM_VERSIONING, val, equalsHandler)) {
 			return false;
 		}
@@ -306,11 +427,21 @@ public class Table extends AbstractSchemaObject<Table>
 		if (!equals(SchemaObjectProperties.ROWS, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaObjectProperties.CLUSTERING, val, equalsHandler))
+			return false;
+		if (!equals(SchemaObjectProperties.DISTRIBUTION, val, equalsHandler))
+			return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
 
 	@Override
 	protected void toStringDetail(final ToStringBuilder builder) {
+		builder.add(SchemaObjectProperties.CLUSTERING, clustering);
+		builder.add(SchemaObjectProperties.DISTRIBUTION, distribution);
+		builder.add(SchemaProperties.STORAGE_LOCATION, this.getStorageLocation());
+		builder.add(SchemaProperties.FILE_FORMAT, this.getFileFormat());
+		builder.add(SchemaProperties.TABLE_FORMAT, this.getTableFormat());
+		builder.add(SchemaProperties.STORAGE_MANAGEMENT, this.getStorageManagement());
 		builder.add(SchemaProperties.TABLE_SPACE_NAME, this.getTableSpaceName());
 		builder.add(SchemaProperties.INDEX_TABLE_SPACE_NAME, this.getIndexTableSpaceName());
 		builder.add(SchemaProperties.LOB_TABLE_SPACE_NAME, this.getLobTableSpaceName());
@@ -1020,6 +1151,10 @@ public class Table extends AbstractSchemaObject<Table>
 
 	@Override
 	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
+		stax.writeAttribute(SchemaProperties.STORAGE_LOCATION.getLabel(), this.getStorageLocation());
+		stax.writeAttribute(SchemaProperties.FILE_FORMAT.getLabel(), this.getFileFormat());
+		stax.writeAttribute(SchemaProperties.TABLE_FORMAT.getLabel(), this.getTableFormat());
+		stax.writeAttribute(SchemaProperties.STORAGE_MANAGEMENT.getLabel(), this.getStorageManagement());
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.READONLY.getLabel(), this.getReadonly());
 		stax.writeAttribute(SchemaProperties.TABLE_TYPE.getLabel(), this.getTableType());
@@ -1041,6 +1176,10 @@ public class Table extends AbstractSchemaObject<Table>
 
 	@Override
 	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
+		if (distribution != null)
+			distribution.writeXml(stax);
+		if (clustering != null)
+			clustering.writeXml(stax);
 		if (!isEmpty(getColumns())) {
 			getColumns().writeXml(stax);
 		}
@@ -1429,6 +1568,10 @@ public class Table extends AbstractSchemaObject<Table>
 	@Override
 	protected void validate() {
 		super.validate();
+		if (clustering != null)
+			clustering.validateDefinition(this);
+		if (distribution != null)
+			distribution.validateDefinition(this);
 		if (this.getTableSpace() != null) {
 		}
 		if (getColumns() != null) {

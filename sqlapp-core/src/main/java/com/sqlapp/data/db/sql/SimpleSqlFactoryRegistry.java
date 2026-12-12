@@ -346,6 +346,31 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 	}
 
 	/**
+	 * Whether a changed object of this kind is replaced when no ALTER is registered
+	 * for it: a trigger, view, function or procedure whose definition changed is
+	 * dropped and created again, instead of producing no SQL.
+	 *
+	 * @param dbObject the changed object
+	 */
+	protected boolean replacedOnChange(final Object dbObject) {
+		if (!(dbObject instanceof Trigger || dbObject instanceof View || dbObject instanceof Function
+				|| dbObject instanceof Procedure)) {
+			return false;
+		}
+		return getSqlFactoryClass(dbObject.getClass(), SqlType.CREATE) != null
+				&& getSqlFactoryClass(dbObject.getClass(), SqlType.DROP) != null;
+	}
+
+	/**
+	 * The factory that replaces a changed trigger, view, function or procedure.
+	 */
+	protected SqlFactory<?> createReplaceDefinitionSqlFactory() {
+		final ReplaceDefinitionSqlFactory sqlFactory = new ReplaceDefinitionSqlFactory();
+		initialize(sqlFactory);
+		return sqlFactory;
+	}
+
+	/**
 	 * SqlFactoryが見つからなかった場合に呼ばれるメソッド
 	 * 
 	 * @param dbObject
@@ -546,6 +571,9 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 			if (sqlTypes != null) {
 				operation = this.getSqlFactory(sqlFactoryMap, sqlTypes.toArray(new SqlType[0]));
 			}
+		}
+		if (operation == null && state == State.Modified && replacedOnChange(dbObject)) {
+			return (U) createReplaceDefinitionSqlFactory();
 		}
 		if (operation == null) {
 			return this.handleUnknownOperation(dbObject, state);

@@ -843,7 +843,8 @@ public final class FileUtils {
 	 * @param reader
 	 */
 	public static String read(final Reader reader) {
-		final BufferedReader bufferedReader = reader instanceof BufferedReader ? cast(reader) : new BufferedReader(reader);
+		final BufferedReader bufferedReader = reader instanceof BufferedReader ? cast(reader)
+				: new BufferedReader(reader);
 		final StringBuilder builder = new StringBuilder();
 		try (BufferedReader closeableReader = bufferedReader) {
 			String line;

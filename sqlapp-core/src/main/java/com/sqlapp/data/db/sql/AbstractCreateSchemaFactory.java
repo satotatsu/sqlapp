@@ -38,8 +38,7 @@ import com.sqlapp.util.CommonUtils;
  * @author satoh
  * 
  */
-public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?>>
-		extends SimpleSqlFactory<Schema, S> {
+public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?>> extends SimpleSqlFactory<Schema, S> {
 
 	private final Set<String> createCollectionOrder = CommonUtils.linkedSet();
 
@@ -89,8 +88,7 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 		addCreateSchema(schema, sqlList);
 		final Map<String, Object> map = schema.toMap();
 		for (final String name : getCreateCollectionOrder()) {
-			final AbstractSchemaObjectCollection<?> sc = (AbstractSchemaObjectCollection<?>) map
-					.get(name);
+			final AbstractSchemaObjectCollection<?> sc = (AbstractSchemaObjectCollection<?>) map.get(name);
 			if (sc != null) {
 				addCreateSchemaObjectCollection(name, sc, sqlList);
 			}
@@ -98,8 +96,7 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 		return sqlList;
 	}
 
-	protected void addCreateSchema(final Schema schema,
-			final List<SqlOperation> sqlList) {
+	protected void addCreateSchema(final Schema schema, final List<SqlOperation> sqlList) {
 		final S builder = createSqlBuilder();
 		addCreateObject(schema, builder);
 		addSql(sqlList, builder, SqlType.CREATE, schema);
@@ -113,29 +110,27 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	protected void addCreateSchemaObjectCollection(final String propertyName,
 			final AbstractSchemaObjectCollection<?> sc, final List<SqlOperation> sqlList) {
-		final AbstractSchemaObject<?> s=CommonUtils.first(sc);
-		if (s==null){
+		final AbstractSchemaObject<?> s = CommonUtils.first(sc);
+		if (s == null) {
 			return;
 		}
-		final SqlFactory<?> sqlFactory=this.getSqlFactoryRegistry().getSqlFactory(s, SqlType.CREATE);
-		if (sqlFactory instanceof AbstractSqlFactory){
-			List<AbstractSchemaObject<?>> sorted=CommonUtils.list((List<AbstractSchemaObject<?>>)sc);
-			sorted=((AbstractSqlFactory)sqlFactory).sort(sorted);
+		final SqlFactory<?> sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(s, SqlType.CREATE);
+		if (sqlFactory instanceof AbstractSqlFactory) {
+			List<AbstractSchemaObject<?>> sorted = CommonUtils.list((List<AbstractSchemaObject<?>>) sc);
+			sorted = ((AbstractSqlFactory) sqlFactory).sort(sorted);
 			addCreateSortedSchemaObjectCollection(propertyName, sorted, sqlList);
-		} else{
+		} else {
 			addCreateSchemaObjectCollection(propertyName, sc, sqlList);
 		}
 	}
-	
+
 	protected void addCreateSortedSchemaObjectCollection(final String propertyName,
-		final List<? extends AbstractSchemaObject<?>> sc, final List<SqlOperation> sqlList) {
-		for(final AbstractSchemaObject<?> schemaObject:sc){
+			final List<? extends AbstractSchemaObject<?>> sc, final List<SqlOperation> sqlList) {
+		for (final AbstractSchemaObject<?> schemaObject : sc) {
 			@SuppressWarnings("rawtypes")
-			final
-			SqlFactory sqlFactory=this.getSqlFactoryRegistry().getSqlFactory(schemaObject, SqlType.CREATE);
+			final SqlFactory sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(schemaObject, SqlType.CREATE);
 			@SuppressWarnings("unchecked")
-			final
-			List<SqlOperation> operations=sqlFactory.createSql(schemaObject);
+			final List<SqlOperation> operations = sqlFactory.createSql(schemaObject);
 			sqlList.addAll(operations);
 		}
 	}

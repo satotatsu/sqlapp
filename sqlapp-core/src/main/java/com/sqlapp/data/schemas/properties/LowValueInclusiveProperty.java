@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface LowValueInclusiveProperty<T> {
-	
+
 	public boolean isLowValueInclusive();
 
 	public T setLowValueInclusive(boolean lowValueInclusive);

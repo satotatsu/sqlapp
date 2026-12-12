@@ -65,6 +65,8 @@ final class DirectTransferPanel extends JPanel {
 	final JTabbedPane results = new JTabbedPane();
 	private final TransferWarningTabs warningTabs = new TransferWarningTabs();
 	private final TransferTablePreparationTabs tableTabs = new TransferTablePreparationTabs();
+	private final TransferDefaultConversionTabs defaultTabs = new TransferDefaultConversionTabs();
+	private final TransferSequenceTabs sequenceTabs = new TransferSequenceTabs();
 	private final TransferSchemaStatementTabs statementTabs = new TransferSchemaStatementTabs();
 	private final TransferVerificationTabs verificationTabs = new TransferVerificationTabs();
 	private final TransferExecutionProgressTabs progressTabs = new TransferExecutionProgressTabs();
@@ -73,6 +75,12 @@ final class DirectTransferPanel extends JPanel {
 	final GeneratedSqlDraftActions schemaDraft = new GeneratedSqlDraftActions(schemaSql, this::isBusy, this::setBusy,
 			status::setText,
 			failure -> statusPanel.setDetails("SQL draft save failed.\n" + EditorStatusPanel.failureDetails(failure)));
+	final ReadOnlyCodePanel viewSql = new ReadOnlyCodePanel(
+			CodeEditors.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_SQL, false));
+	final GeneratedSqlDraftActions viewDraft = new GeneratedSqlDraftActions(viewSql, this::isBusy, this::setBusy,
+			status::setText,
+			failure -> statusPanel.setDetails("SQL draft save failed.\n" + EditorStatusPanel.failureDetails(failure)))
+			.named("dependent-views.sql", "Dependent views SQL");
 	final ReadOnlyCodePanel gradle = new ReadOnlyCodePanel(
 			CodeEditors.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_GROOVY, false));
 	private final JPanel form = new JPanel(new BorderLayout(4, 4));
@@ -187,6 +195,7 @@ final class DirectTransferPanel extends JPanel {
 			run(Action.DISCOVER);
 		});
 		review.addActionListener(event -> run(Action.REVIEW));
+		defaultTabs.setDecisions(this::saveDefaultDecision);
 		jobSettings.addActionListener(event -> editSettings(path -> TransferJobSettingsDialog.show(this, path,
 				com.sqlapp.data.db.command.migration.transfer.TransferJobConfiguration.DataMode.JDBC_DIRECT)));
 		execute.addActionListener(event -> executeReviewed(() -> JOptionPane.showConfirmDialog(this, (reviewed.review()
@@ -281,8 +290,11 @@ final class DirectTransferPanel extends JPanel {
 		revision++;
 		clearRecovery();
 		schemaDraft.clear();
+		clearViews();
 		warningTabs.clear(results);
 		tableTabs.clear(results);
+		defaultTabs.clear(results);
+		sequenceTabs.clear(results);
 		statementTabs.clear(results);
 		verificationTabs.clear(results);
 		progressTabs.clear(results);
@@ -321,6 +333,7 @@ final class DirectTransferPanel extends JPanel {
 
 	private void refresh() {
 		schemaDraft.refresh();
+		viewDraft.refresh();
 		create.setEnabled(!busy);
 		jobSettings.setEnabled(!busy);
 		review.setEnabled(!busy);
@@ -366,6 +379,37 @@ final class DirectTransferPanel extends JPanel {
 		} finally {
 			setBusy(false);
 		}
+	}
+
+	/**
+	 * Saves one column DEFAULT decision to the selected job's
+	 * {@code defaultConversion.columns}; the next review applies it.
+	 *
+	 * @param replace target DEFAULT SQL, or {@code null} to remove the DEFAULT
+	 */
+	void saveDefaultDecision(String table, String column, String replace) {
+		final var failure = new java.util.concurrent.atomic.AtomicReference<String>();
+		final var saved = new java.util.concurrent.atomic.AtomicBoolean();
+		editSettings(path -> {
+			try {
+				final var io = new TransferJobConfigurationIO();
+				final var opened = io.read(path);
+				final var decision = new TransferJobConfiguration.ColumnDefault(table, column, replace,
+						replace == null ? Boolean.TRUE : null);
+				final var updated = opened.configuration().withColumnDefault(decision);
+				final var written = io.write(path, io.format(updated), opened.fingerprint());
+				saved.set(true);
+				return written;
+			} catch (java.io.IOException | RuntimeException e) {
+				failure.set(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+				return null;
+			}
+		});
+		if (failure.get() != null)
+			status.setText("DEFAULT decision for " + table + "." + column + " was not saved: " + failure.get());
+		else if (saved.get())
+			status.setText("Saved " + (replace == null ? "remove: true" : "replace: " + replace) + " for " + table + "."
+					+ column + " in defaultConversion.columns. Review again to apply it.");
 	}
 
 	private boolean valid(ConnectionFields fields) {
@@ -464,8 +508,11 @@ final class DirectTransferPanel extends JPanel {
 		if (!testing) {
 			clearRecovery();
 			schemaDraft.clear();
+			clearViews();
 			warningTabs.clear(results);
 			tableTabs.clear(results);
+			defaultTabs.clear(results);
+			sequenceTabs.clear(results);
 			statementTabs.clear(results);
 			verificationTabs.clear(results);
 			progressTabs.clear(results);
@@ -548,8 +595,11 @@ final class DirectTransferPanel extends JPanel {
 						return;
 					}
 					schemaDraft.clear();
+					clearViews();
 					warningTabs.clear(results);
 					tableTabs.clear(results);
+					defaultTabs.clear(results);
+					sequenceTabs.clear(results);
 					statementTabs.clear(results);
 					verificationTabs.clear(results);
 					progressTabs.clear(results);
@@ -626,11 +676,49 @@ final class DirectTransferPanel extends JPanel {
 		results.setSelectedComponent(comparisonTab);
 	}
 
+	private void clearViews() {
+		viewDraft.clear();
+		results.remove(viewSql);
+		viewSql.showText("");
+	}
+
+	/**
+	 * Shows the proposed views of the prepared job, so they can be checked and
+	 * saved for running after the copy.
+	 */
+	private void showViews(Object value) {
+		clearViews();
+		final com.sqlapp.data.db.command.migration.transfer.TransferJobPreparationService.Prepared prepared;
+		if (value instanceof DirectTransferDesktopService.Reviewed reviewed)
+			prepared = reviewed.review().prepared();
+		else if (value instanceof DirectTransferDesktopService.Executed executed)
+			prepared = executed.outcome().prepared();
+		else
+			return;
+		final Path file = prepared == null ? null : prepared.dependentViewScript();
+		if (file == null)
+			return;
+		final String text;
+		try {
+			text = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException | RuntimeException error) {
+			statusPanel.setDetails("The proposed views could not be read: " + file + "\n"
+					+ EditorStatusPanel.failureDetails(error));
+			return;
+		}
+		viewSql.showText("-- Proposed views for the target (" + file + ").\n"
+				+ "-- The transfer does not run this script. Check it, then run it after the copy.\n" + text);
+		viewDraft.show(viewSql.editor.getText(), List.of());
+		results.addTab("Dependent views", viewSql);
+	}
+
 	private void show(Object value, Path definitionFile) {
 		schemaDraft.clear();
 		result.showJson(value);
 		warningTabs.show(results, value);
 		tableTabs.show(results, value);
+		defaultTabs.show(results, value);
+		sequenceTabs.show(results, value);
 		statementTabs.show(results, value);
 		verificationTabs.show(results, value);
 		progressTabs.show(results, value, null);
@@ -652,6 +740,7 @@ final class DirectTransferPanel extends JPanel {
 			schemaDraft.show(sql.draft(), sql.protectedInputs());
 			results.addTab("Schema SQL", schemaSql);
 		}
+		showViews(value);
 		summary.setText(text);
 		summary.setCaretPosition(0);
 		results.setSelectedIndex(0);
@@ -659,6 +748,7 @@ final class DirectTransferPanel extends JPanel {
 
 	void setSqlEditor(java.util.function.Predicate<Path> receiver) {
 		schemaDraft.setEditor(receiver);
+		viewDraft.setEditor(receiver);
 	}
 
 	void setSourceFiles(List<Path> files) {

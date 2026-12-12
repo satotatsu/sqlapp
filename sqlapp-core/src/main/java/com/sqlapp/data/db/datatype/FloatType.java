@@ -21,43 +21,49 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * FLOATを表す型
+ * 
  * @author satoh
  *
  */
-public class FloatType extends AbstractPrecisionType<FloatType>{
+public class FloatType extends AbstractPrecisionType<FloatType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public FloatType(){
+	public FloatType() {
 		this(DataType.FLOAT.getTypeName());
 	}
 
-	protected FloatType(String dataTypeName){
+	protected FloatType(String dataTypeName) {
 		this.setDataType(DataType.FLOAT);
 		initialize(dataTypeName);
 		setDefaultValueLiteral("0.0");
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof FloatType)){
+		if (!(obj instanceof FloatType)) {
 			return false;
 		}
 		return true;

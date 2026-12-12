@@ -31,13 +31,12 @@ public class BulkMigrationJobPlan {
 		this(tasks, BulkMigrationJobLifecycle.NO_OP);
 	}
 
-	public BulkMigrationJobPlan(final List<BulkMigrationJobTask> tasks,
-			final BulkMigrationJobLifecycle lifecycle) {
+	public BulkMigrationJobPlan(final List<BulkMigrationJobTask> tasks, final BulkMigrationJobLifecycle lifecycle) {
 		this(tasks, lifecycle, null);
 	}
 
-	public BulkMigrationJobPlan(final List<BulkMigrationJobTask> tasks,
-			final BulkMigrationJobLifecycle lifecycle, final String jobId) {
+	public BulkMigrationJobPlan(final List<BulkMigrationJobTask> tasks, final BulkMigrationJobLifecycle lifecycle,
+			final String jobId) {
 		this.tasks = List.copyOf(BulkMigrationJobExecutor.order(tasks));
 		this.lifecycle = java.util.Objects.requireNonNull(lifecycle, "lifecycle");
 		this.operations = List.copyOf(lifecycle.plan(this.tasks));
@@ -55,13 +54,15 @@ public class BulkMigrationJobPlan {
 		for (final BulkMigrationJobTask task : tasks) {
 			final Table table = sourceTable(task);
 			final List<String> dependencies = new ArrayList<>();
-			table.getConstraints().getForeignKeyConstraints(fk -> fk.getRelatedTable() != null
-					&& !SchemaUtils.isSameTable(fk.getRelatedTable(), table)).forEach(fk -> tasks.stream()
-						.filter(candidate -> SchemaUtils.isSameTable(sourceTable(candidate), fk.getRelatedTable()))
-						.map(BulkMigrationJobTask::getTaskId).filter(id -> !dependencies.contains(id))
-						.forEach(dependencies::add));
-			nodes.put(task.getTaskId(), new MigrationNodeManifest.Node(task.getTaskId(), taskFingerprint(task),
-					dependencies));
+			table.getConstraints()
+					.getForeignKeyConstraints(
+							fk -> fk.getRelatedTable() != null && !SchemaUtils.isSameTable(fk.getRelatedTable(), table))
+					.forEach(fk -> tasks.stream()
+							.filter(candidate -> SchemaUtils.isSameTable(sourceTable(candidate), fk.getRelatedTable()))
+							.map(BulkMigrationJobTask::getTaskId).filter(id -> !dependencies.contains(id))
+							.forEach(dependencies::add));
+			nodes.put(task.getTaskId(),
+					new MigrationNodeManifest.Node(task.getTaskId(), taskFingerprint(task), dependencies));
 		}
 		return new MigrationNodeManifest(MigrationNodeManifest.CURRENT_VERSION, fingerprint, nodes);
 	}
@@ -69,8 +70,8 @@ public class BulkMigrationJobPlan {
 	/** Creates a dependency-ordered projection while preserving task objects. */
 	public BulkMigrationJobPlan selectTasks(final Set<String> taskIds) {
 		java.util.Objects.requireNonNull(taskIds, "taskIds");
-		final List<String> unknown = taskIds.stream().filter(id -> tasks.stream()
-				.noneMatch(task -> task.getTaskId().equals(id))).toList();
+		final List<String> unknown = taskIds.stream()
+				.filter(id -> tasks.stream().noneMatch(task -> task.getTaskId().equals(id))).toList();
 		if (!unknown.isEmpty()) {
 			throw new IllegalArgumentException("Unknown migration task IDs: " + unknown);
 		}
@@ -79,8 +80,7 @@ public class BulkMigrationJobPlan {
 	}
 
 	public boolean isUnchanged() {
-		return fingerprint.equals(fingerprint(tasks, lifecycle,
-				List.copyOf(lifecycle.plan(tasks)), jobId));
+		return fingerprint.equals(fingerprint(tasks, lifecycle, List.copyOf(lifecycle.plan(tasks)), jobId));
 	}
 
 	public void validateUnchanged() {
@@ -89,16 +89,14 @@ public class BulkMigrationJobPlan {
 		}
 	}
 
-	private static String fingerprint(final List<BulkMigrationJobTask> tasks,
-			final BulkMigrationJobLifecycle lifecycle,
+	private static String fingerprint(final List<BulkMigrationJobTask> tasks, final BulkMigrationJobLifecycle lifecycle,
 			final List<BulkMigrationJobOperation> operations, final String jobId) {
 		try {
 			final MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			update(digest, jobId,
-					BulkMigrationJobLifecycle.requireConfigurationFingerprint(lifecycle),
+			update(digest, jobId, BulkMigrationJobLifecycle.requireConfigurationFingerprint(lifecycle),
 					operations.size());
-			operations.forEach(operation -> update(digest, operation.id(), operation.phase(),
-					operation.description(), operation.transactionBreaking()));
+			operations.forEach(operation -> update(digest, operation.id(), operation.phase(), operation.description(),
+					operation.transactionBreaking()));
 			for (final BulkMigrationJobTask task : tasks) {
 				task(digest, task);
 			}
@@ -119,55 +117,51 @@ public class BulkMigrationJobPlan {
 	}
 
 	private static void task(final MessageDigest digest, final BulkMigrationJobTask task) {
-				final Table table = sourceTable(task);
-				final Table target = task.getEffectiveTargetTable();
-				final ChunkedBulkMigrationOption option = task.getOptions();
-				if (task.isFullScan())
-					update(digest, "FULL_SCAN_INSERT_V1");
-				update(digest, task.getTaskId(), table.getCatalogName(), table.getSchemaName(),
-						table.getName(), target.getCatalogName(), target.getSchemaName(), target.getName(),
-						task.getKeysetSource() != null,
-						option.getMigrationId(), option.getChunkSize(),
-						option.getMode(), option.getIncrementalStrategy(), option.isResume(), option.getCheckpointMode(),
-						option.getCheckpointTableName(), option.getSourceFingerprint(),
-						option.getTargetFingerprint());
-				table(digest, table);
-				if (task.getTargetTable() != null) {
-					table(digest, target);
-				}
-				update(digest, task.getColumnMappings().size());
-				task.getColumnMappings().entrySet().stream().sorted(Map.Entry.comparingByKey())
-						.forEach(entry -> update(digest, entry.getKey(), entry.getValue()));
-				update(digest, task.isRequireEmptyTarget());
-				if (task.getKeysetSource() != null) {
-					final String keysetFingerprint = task.getKeysetSource()
-							.getConfigurationFingerprint();
-					if (keysetFingerprint == null || keysetFingerprint.isBlank()) {
-						throw new IllegalArgumentException("Keyset source configuration fingerprint "
-								+ "must not be blank: " + task.getTaskId());
-					}
-					update(digest, keysetFingerprint);
-				}
-				if (option.getMode() == BulkMigrationMode.INSERT) {
-					bulk(digest, option.getBulkOption());
-				} else {
-					final BulkUpsertOption upsert = option.getBulkUpsertOption() == null
-							? BulkUpsertOption.defaults() : option.getBulkUpsertOption();
-					BulkUpsertPlan.resolve(target, upsert);
-					list(digest, upsert.getKeyColumns());
-					list(digest, upsert.getUpdateColumns());
-					update(digest, upsert.isUpdateWhenMatched(), upsert.isInsertWhenNotMatched(),
-							upsert.isUseTransaction(), upsert.getDuplicateKeyStrategy(),
-							upsert.getDuplicateRowSelectorFingerprint(), upsert.getStagingTableName());
-					bulk(digest, upsert.getBulkOption());
-				}
-				final BulkMigrationRetryOption retry = option.getRetryOption();
-				update(digest, retry.getMaxRetries(), retry.getInitialBackoffMillis(),
-						retry.getBackoffMultiplier(), retry.getMaxBackoffMillis(),
-						retry.isRetryTransientExceptions());
-				list(digest, retry.getSqlStates());
-				update(digest, retry.getErrorCodes().size());
-				retry.getErrorCodes().forEach(code -> update(digest, code));
+		final Table table = sourceTable(task);
+		final Table target = task.getEffectiveTargetTable();
+		final ChunkedBulkMigrationOption option = task.getOptions();
+		if (task.isFullScan())
+			update(digest, "FULL_SCAN_INSERT_V1");
+		update(digest, task.getTaskId(), table.getCatalogName(), table.getSchemaName(), table.getName(),
+				target.getCatalogName(), target.getSchemaName(), target.getName(), task.getKeysetSource() != null,
+				option.getMigrationId(), option.getChunkSize(), option.getMode(), option.getIncrementalStrategy(),
+				option.isResume(), option.getCheckpointMode(), option.getCheckpointTableName(),
+				option.getSourceFingerprint(), option.getTargetFingerprint());
+		table(digest, table);
+		if (task.getTargetTable() != null) {
+			table(digest, target);
+		}
+		update(digest, task.getColumnMappings().size());
+		task.getColumnMappings().entrySet().stream().sorted(Map.Entry.comparingByKey())
+				.forEach(entry -> update(digest, entry.getKey(), entry.getValue()));
+		update(digest, task.isRequireEmptyTarget());
+		if (task.getKeysetSource() != null) {
+			final String keysetFingerprint = task.getKeysetSource().getConfigurationFingerprint();
+			if (keysetFingerprint == null || keysetFingerprint.isBlank()) {
+				throw new IllegalArgumentException(
+						"Keyset source configuration fingerprint " + "must not be blank: " + task.getTaskId());
+			}
+			update(digest, keysetFingerprint);
+		}
+		if (option.getMode() == BulkMigrationMode.INSERT) {
+			bulk(digest, option.getBulkOption());
+		} else {
+			final BulkUpsertOption upsert = option.getBulkUpsertOption() == null ? BulkUpsertOption.defaults()
+					: option.getBulkUpsertOption();
+			BulkUpsertPlan.resolve(target, upsert);
+			list(digest, upsert.getKeyColumns());
+			list(digest, upsert.getUpdateColumns());
+			update(digest, upsert.isUpdateWhenMatched(), upsert.isInsertWhenNotMatched(), upsert.isUseTransaction(),
+					upsert.getDuplicateKeyStrategy(), upsert.getDuplicateRowSelectorFingerprint(),
+					upsert.getStagingTableName());
+			bulk(digest, upsert.getBulkOption());
+		}
+		final BulkMigrationRetryOption retry = option.getRetryOption();
+		update(digest, retry.getMaxRetries(), retry.getInitialBackoffMillis(), retry.getBackoffMultiplier(),
+				retry.getMaxBackoffMillis(), retry.isRetryTransientExceptions());
+		list(digest, retry.getSqlStates());
+		update(digest, retry.getErrorCodes().size());
+		retry.getErrorCodes().forEach(code -> update(digest, code));
 	}
 
 	private static Table sourceTable(final BulkMigrationJobTask task) {
@@ -180,11 +174,9 @@ public class BulkMigrationJobPlan {
 			tasks.stream().map(task -> {
 				final Table table = task.getSourceTable() != null ? task.getSourceTable()
 						: task.getKeysetSource().getTable();
-				return List.of(value(task.getOptions().getMigrationId()),
-						value(table.getCatalogName()), value(table.getSchemaName()),
-						value(table.getName()));
-			}).sorted((left, right) -> String.join("\u0000", left)
-					.compareTo(String.join("\u0000", right)))
+				return List.of(value(task.getOptions().getMigrationId()), value(table.getCatalogName()),
+						value(table.getSchemaName()), value(table.getName()));
+			}).sorted((left, right) -> String.join("\u0000", left).compareTo(String.join("\u0000", right)))
 					.forEach(values -> update(digest, values.toArray()));
 			return "job-" + HexFormat.of().formatHex(digest.digest());
 		} catch (NoSuchAlgorithmException e) {
@@ -208,30 +200,26 @@ public class BulkMigrationJobPlan {
 
 	private static void table(final MessageDigest digest, final Table table) {
 		update(digest, table.getColumns().size());
-		table.getColumns().forEach(column -> update(digest, column.getName(),
-				column.getDataType(), column.getDataTypeName(), column.getLength(),
-				column.getScale(), column.isNotNull(), column.isIdentity(), column.isHidden(),
-				column.getFormula(), column.getDefaultValue()));
+		table.getColumns()
+				.forEach(column -> update(digest, column.getName(), column.getDataType(), column.getDataTypeName(),
+						column.getLength(), column.getScale(), column.isNotNull(), column.isIdentity(),
+						column.isHidden(), column.getFormula(), column.getDefaultValue()));
 		if (table.getPrimaryKeyConstraint() == null) {
 			update(digest, (Object) null);
 		} else {
 			update(digest, table.getPrimaryKeyConstraint().getName());
 			update(digest, table.getPrimaryKeyConstraint().getColumns().size());
-			table.getPrimaryKeyConstraint().getColumns()
-					.forEach(column -> update(digest, column.getName()));
+			table.getPrimaryKeyConstraint().getColumns().forEach(column -> update(digest, column.getName()));
 		}
 		final var foreignKeys = table.getConstraints().getForeignKeyConstraints();
 		update(digest, foreignKeys.size());
 		foreignKeys.forEach(foreignKey -> {
 			final Table relatedTable = foreignKey.getRelatedTable();
-			update(digest, foreignKey.getName(),
-					relatedTable == null ? null : relatedTable.getCatalogName(),
-					foreignKey.getRelatedTableSchemaName(),
-					foreignKey.getRelatedTableName(), foreignKey.getColumns().size(),
-					foreignKey.getRelatedColumns().size());
+			update(digest, foreignKey.getName(), relatedTable == null ? null : relatedTable.getCatalogName(),
+					foreignKey.getRelatedTableSchemaName(), foreignKey.getRelatedTableName(),
+					foreignKey.getColumns().size(), foreignKey.getRelatedColumns().size());
 			foreignKey.getColumns().forEach(column -> update(digest, column.getName()));
-			foreignKey.getRelatedColumns()
-					.forEach(column -> update(digest, column.getName()));
+			foreignKey.getRelatedColumns().forEach(column -> update(digest, column.getName()));
 		});
 	}
 
@@ -240,11 +228,11 @@ public class BulkMigrationJobPlan {
 			update(digest, (Object) null);
 			return;
 		}
-		if (option.getInsertMethod() != BulkInsertMethod.AUTO) update(digest, "insertMethod", option.getInsertMethod());
-		update(digest, option.getBatchSize(), option.getBulkCopyTimeout(),
-				option.isCheckConstraints(), option.isFireTriggers(), option.isKeepIdentity(),
-				option.isKeepNulls(), option.isTableLock(), option.isUseTransaction(),
-				option.isAllowEncryptedValueModifications());
+		if (option.getInsertMethod() != BulkInsertMethod.AUTO)
+			update(digest, "insertMethod", option.getInsertMethod());
+		update(digest, option.getBatchSize(), option.getBulkCopyTimeout(), option.isCheckConstraints(),
+				option.isFireTriggers(), option.isKeepIdentity(), option.isKeepNulls(), option.isTableLock(),
+				option.isUseTransaction(), option.isAllowEncryptedValueModifications());
 	}
 
 	private static void list(final MessageDigest digest, final List<String> values) {

@@ -65,8 +65,7 @@ public class CachedSqlRegistry implements SqlRegistry {
 	}
 
 	/**
-	 * @param sqlRegistry
-	 *            the sqlRegistry to set
+	 * @param sqlRegistry the sqlRegistry to set
 	 */
 	public void setSqlRegistry(SqlRegistry sqlRegistry) {
 		this.sqlRegistry = sqlRegistry;
@@ -88,29 +87,23 @@ public class CachedSqlRegistry implements SqlRegistry {
 			sqlIdMap.remove(key);
 		}
 		DoubleKeyMap<String, String, List<SqlNode>> doubleKeyMap = new DoubleKeyMap<String, String, List<SqlNode>>();
-		for (Map.Entry<String, ConcurrentMap<String, List<SqlNode>>> entry : dialectSqlIdMap
-				.entrySet()) {
-			for (Map.Entry<String, List<SqlNode>> sqlEntry : entry.getValue()
-					.entrySet()) {
+		for (Map.Entry<String, ConcurrentMap<String, List<SqlNode>>> entry : dialectSqlIdMap.entrySet()) {
+			for (Map.Entry<String, List<SqlNode>> sqlEntry : entry.getValue().entrySet()) {
 				if (!this.contains(sqlEntry.getKey(), entry.getKey())) {
-					doubleKeyMap.put(entry.getKey(), sqlEntry.getKey(),
-							sqlEntry.getValue());
+					doubleKeyMap.put(entry.getKey(), sqlEntry.getKey(), sqlEntry.getValue());
 				}
 			}
 		}
-		for (Map.Entry<String, Map<String, List<SqlNode>>> entry : doubleKeyMap
-				.entrySet()) {
-			for (Map.Entry<String, List<SqlNode>> sqlEntry : entry.getValue()
-					.entrySet()) {
-				ConcurrentMap<String, List<SqlNode>> map=dialectSqlIdMap.get(entry.getKey());
-				if (map!=null){
+		for (Map.Entry<String, Map<String, List<SqlNode>>> entry : doubleKeyMap.entrySet()) {
+			for (Map.Entry<String, List<SqlNode>> sqlEntry : entry.getValue().entrySet()) {
+				ConcurrentMap<String, List<SqlNode>> map = dialectSqlIdMap.get(entry.getKey());
+				if (map != null) {
 					map.remove(sqlEntry.getKey());
 				}
 			}
 		}
 		removeTarget.clear();
-		for (Map.Entry<String, ConcurrentMap<String, List<SqlNode>>> entry : dialectSqlIdMap
-				.entrySet()) {
+		for (Map.Entry<String, ConcurrentMap<String, List<SqlNode>>> entry : dialectSqlIdMap.entrySet()) {
 			if (entry.getValue().isEmpty()) {
 				removeTarget.add(entry.getKey());
 			}
@@ -123,10 +116,8 @@ public class CachedSqlRegistry implements SqlRegistry {
 	/**
 	 * IDを指定してSQLを取得します
 	 * 
-	 * @param sqlId
-	 *            SQLのID
-	 * @param dialect
-	 *            DB dialect
+	 * @param sqlId   SQLのID
+	 * @param dialect DB dialect
 	 * @return SQL
 	 */
 	@Override
@@ -140,12 +131,11 @@ public class CachedSqlRegistry implements SqlRegistry {
 		});
 	}
 
-
 	@Override
 	public List<SqlNode> getAll(String sqlId) {
 		return getAll(sqlId, null);
 	}
-	
+
 	@Override
 	public SqlNode get(String sqlId, Dialect dialect) {
 		return CommonUtils.first(getAll(sqlId, dialect));
@@ -159,8 +149,8 @@ public class CachedSqlRegistry implements SqlRegistry {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see com.sqlapp.data.sql.SqlRegistry#put(java.lang.String,
-	 * java.lang.String, com.sqlapp.data.db.dialect.Dialect)
+	 * @see com.sqlapp.data.sql.SqlRegistry#put(java.lang.String, java.lang.String,
+	 * com.sqlapp.data.db.dialect.Dialect)
 	 */
 	@Override
 	public void put(String sqlId, Dialect dialect, String... sql) {
@@ -182,23 +172,20 @@ public class CachedSqlRegistry implements SqlRegistry {
 		}
 	}
 
-
-
 	@Override
 	public void put(String sqlId, Dialect dialect, String sql) {
-		put(sqlId, dialect, new String[]{sql});
+		put(sqlId, dialect, new String[] { sql });
 	}
 
 	@Override
 	public void put(String sqlId, String... sql) {
 		put(sqlId, null, sql);
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see com.sqlapp.data.sql.SqlRegistry#put(java.lang.String,
-	 * java.lang.String)
+	 * @see com.sqlapp.data.sql.SqlRegistry#put(java.lang.String, java.lang.String)
 	 */
 	@Override
 	public void put(String sqlId, String sql) {

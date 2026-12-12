@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface HighValueInclusiveProperty<T> {
-	
+
 	public boolean isHighValueInclusive();
 
 	public T setHighValueInclusive(boolean highValueInclusive);

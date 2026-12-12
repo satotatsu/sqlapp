@@ -23,10 +23,12 @@ import com.sqlapp.data.interval.IntervalYearToMonth;
 
 /**
  * IntervalYearToMonth配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalYearToMonthArrayConverter extends AbstractArrayConverter<IntervalYearToMonth[],IntervalYearToMonth>{
+public class IntervalYearToMonthArrayConverter
+		extends AbstractArrayConverter<IntervalYearToMonth[], IntervalYearToMonth> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +46,7 @@ public class IntervalYearToMonthArrayConverter extends AbstractArrayConverter<In
 
 	@Override
 	protected void setArray(IntervalYearToMonth[] array, int i, IntervalYearToMonth value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

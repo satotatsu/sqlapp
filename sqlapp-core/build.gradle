@@ -2,9 +2,6 @@ plugins {
 	id ('com.sqlapp.maven-deploy')
 }
 
-apply plugin: 'java-library'
-apply plugin: "io.freefair.lombok"
-apply plugin: 'groovy'
 
 apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 

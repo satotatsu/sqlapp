@@ -117,6 +117,11 @@ public class DuckDbColumnReader extends ColumnReader {
 
 	protected void setDataType(final ExResultSet rs, final Column column) throws SQLException {
 		final String dataType = getString(rs, DATA_TYPE);
+		if (dataType != null) {
+			var structure = com.sqlapp.data.db.dialect.duckdb.util.DuckDbTypeStructures.parse(dataType);
+			if (structure.kind() != com.sqlapp.data.schemas.TypeStructure.Kind.SCALAR)
+				column.setTypeStructure(structure);
+		}
 		if (dataType != null && dataType.matches("INTERVAL(?:\\[\\])+")) {
 			column.setDataType(DataType.INTERVAL).setDataTypeName(null);
 			column.setArrayDimension((dataType.length() - "INTERVAL".length()) / 2);

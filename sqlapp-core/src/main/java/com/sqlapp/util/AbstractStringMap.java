@@ -31,8 +31,7 @@ import java.util.Set;
  *
  * @param <T>
  */
-public abstract class AbstractStringMap<T> implements Map<String, T>,
-		Serializable, Cloneable {
+public abstract class AbstractStringMap<T> implements Map<String, T>, Serializable, Cloneable {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -602530703582075583L;
@@ -49,8 +48,7 @@ public abstract class AbstractStringMap<T> implements Map<String, T>,
 	/**
 	 * デフォルトコンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity マップの初期サイズ
 	 */
 	public AbstractStringMap(final int capacity) {
 		inner = CommonUtils.linkedMap(capacity);
@@ -59,8 +57,7 @@ public abstract class AbstractStringMap<T> implements Map<String, T>,
 	/**
 	 * デフォルトコンストラクタ
 	 * 
-	 * @param capacity
-	 *            マップの初期サイズ
+	 * @param capacity   マップの初期サイズ
 	 * @param loadFactor
 	 */
 	public AbstractStringMap(final int capacity, final float loadFactor) {
@@ -70,8 +67,7 @@ public abstract class AbstractStringMap<T> implements Map<String, T>,
 	/**
 	 * デフォルトコンストラクタ
 	 * 
-	 * @param baseMap
-	 *            元になるマップ
+	 * @param baseMap 元になるマップ
 	 */
 	public AbstractStringMap(final Map<String, T> baseMap) {
 		inner = baseMap;

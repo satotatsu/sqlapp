@@ -19,6 +19,8 @@
 
 package com.sqlapp.data.schemas;
 
+import com.sqlapp.data.schemas.properties.ExpressionProperty;
+
 import static com.sqlapp.util.CommonUtils.isEmpty;
 
 import java.util.Collection;
@@ -47,16 +49,34 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class Partitioning extends AbstractDbObject<Partitioning>
-		implements HasParent<AbstractSchemaObject<?>>
-	,PartitionSchemeProperty<Partitioning>
-	,PartitioningTypeProperty<Partitioning>
-	,SubPartitioningTypeProperty<Partitioning>
-	,PartitionSizeProperty<Partitioning>
-	,SubPartitionSizeProperty<Partitioning>
-	,PartitioningColumnsProperty<Partitioning>
-	,SubPartitioningColumnsProperty<Partitioning>
-	,PartitionsProperty<Partitioning>
-	{
+		implements HasParent<AbstractSchemaObject<?>>, PartitionSchemeProperty<Partitioning>,
+		PartitioningTypeProperty<Partitioning>, SubPartitioningTypeProperty<Partitioning>,
+		PartitionSizeProperty<Partitioning>, SubPartitionSizeProperty<Partitioning>,
+		PartitioningColumnsProperty<Partitioning>, SubPartitioningColumnsProperty<Partitioning>,
+		PartitionsProperty<Partitioning>, ExpressionProperty<Partitioning> {
+	private String expression;
+
+	@Override
+	public String getExpression() {
+		return expression;
+	}
+
+	@Override
+	public Partitioning setExpression(String value) {
+		expression = PhysicalLayoutSupport.expression(value);
+		return this;
+	}
+
+	/**
+	 * Expression keys are an alternative to the legacy typed/column key
+	 * representation.
+	 */
+	public void validateExpression() {
+		if (expression != null && (!getPartitioningColumns().isEmpty() || getPartitioningType() != null))
+			throw new IllegalArgumentException(
+					"Partition expression cannot be combined with partitioning columns/type");
+	}
+
 	/**
 	 * serialVersionUID
 	 */
@@ -83,10 +103,10 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	@Override
-	protected Supplier<Partitioning> newInstance(){
-		return ()->new Partitioning();
+	protected Supplier<Partitioning> newInstance() {
+		return () -> new Partitioning();
 	}
-	
+
 	/**
 	 * パーティションの所属するテーブル
 	 */
@@ -109,14 +129,13 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	private ReferenceColumnCollection subPartitioningColumns = new ReferenceColumnCollection(this);
 	/** パーティション */
 	private PartitionCollection partitions = new PartitionCollection(this);
-	/** パーティションテーブル*/
-	private final List<Table> partitionTables=CommonUtils.list();
+	/** パーティションテーブル */
+	private final List<Table> partitionTables = CommonUtils.list();
 	/** パーティションのサイズ */
 	private Integer partitionSize = null;
 	/** サブパーティションのサイズ */
 	private Integer subPartitionSize = null;
-	
-	
+
 	/**
 	 * equals
 	 */
@@ -147,17 +166,20 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 		if (!equals(SchemaProperties.SUB_PARTITION_SIZE, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.PARTITIONS, val,	equalsHandler)) {
+		if (!equals(SchemaObjectProperties.PARTITIONS, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.PARTITION_SCHEME_NAME, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.EXPRESSION, val, equalsHandler))
+			return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
 
 	@Override
 	protected void toString(final ToStringBuilder builder) {
+		builder.add(SchemaProperties.EXPRESSION, expression);
 		builder.add(SchemaProperties.PARTITIONING_TYPE, this.getPartitioningType());
 		builder.add(SchemaProperties.PARTITION_SCHEME_NAME, this.getPartitionSchemeName());
 		builder.add(SchemaProperties.SUB_PARTITIONING_TYPE, this.getSubPartitioningType());
@@ -166,7 +188,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 		builder.add(SchemaObjectProperties.PARTITIONS, this.getPartitions());
 		super.toString(builder);
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -175,22 +197,24 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	@Override
 	public String toStringSimple() {
 		final ToStringBuilder builder = new ToStringBuilder(this.getSimpleName());
+		builder.add(SchemaProperties.EXPRESSION, expression);
 		builder.add(SchemaProperties.PARTITIONING_TYPE, this.getPartitioningType());
 		builder.add(SchemaProperties.PARTITION_SCHEME_NAME, this.getPartitionSchemeName());
 		builder.add(SchemaProperties.SUB_PARTITIONING_TYPE, this.getSubPartitioningType());
-		if (!CommonUtils.isEmpty(this.getPartitioningColumns())){
+		if (!CommonUtils.isEmpty(this.getPartitioningColumns())) {
 			builder.add(SchemaObjectProperties.PARTITIONING_COLUMNS, this.getPartitioningColumns().toStringSimple());
 		}
-		if (!CommonUtils.isEmpty(this.getSubPartitioningColumns())){
-			builder.add(SchemaObjectProperties.SUB_PARTITIONING_COLUMNS, this.getSubPartitioningColumns().toStringSimple());
+		if (!CommonUtils.isEmpty(this.getSubPartitioningColumns())) {
+			builder.add(SchemaObjectProperties.SUB_PARTITIONING_COLUMNS,
+					this.getSubPartitioningColumns().toStringSimple());
 		}
 		return builder.toString();
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
+		stax.writeAttribute(SchemaProperties.EXPRESSION, this);
 		stax.writeAttribute(SchemaProperties.PARTITION_SCHEME_NAME.getLabel(), this.getPartitionSchemeName());
 		stax.writeAttribute(SchemaProperties.PARTITIONING_TYPE.getLabel(), this.getPartitioningType());
 		stax.writeAttribute(SchemaProperties.SUB_PARTITIONING_TYPE.getLabel(), this.getSubPartitioningType());
@@ -199,8 +223,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(partitioningColumns)) {
 			partitioningColumns.writeXml(SchemaObjectProperties.PARTITIONING_COLUMNS.getLabel(), stax);
@@ -233,8 +256,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param subPartitioningType
-	 *            the subPartitioningType to set
+	 * @param subPartitioningType the subPartitioningType to set
 	 */
 	@Override
 	public Partitioning setSubPartitioningType(final PartitioningType subPartitioningType) {
@@ -251,11 +273,9 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param partitioningColumns
-	 *            the partitioningColumns to set
+	 * @param partitioningColumns the partitioningColumns to set
 	 */
-	public Partitioning setPartitioningColumns(
-			final ReferenceColumnCollection partitioningColumns) {
+	public Partitioning setPartitioningColumns(final ReferenceColumnCollection partitioningColumns) {
 		if (partitioningColumns != null) {
 			partitioningColumns.setParent(this);
 		}
@@ -272,11 +292,9 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param subpartitioningColumns
-	 *            the subPartitioningColumns to set
+	 * @param subpartitioningColumns the subPartitioningColumns to set
 	 */
-	public Partitioning setSubpartitioningColumns(
-			final ReferenceColumnCollection subpartitioningColumns) {
+	public Partitioning setSubpartitioningColumns(final ReferenceColumnCollection subpartitioningColumns) {
 		if (subpartitioningColumns != null) {
 			subpartitioningColumns.setParent(this);
 		}
@@ -292,8 +310,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param table
-	 *            the table to set
+	 * @param table the table to set
 	 */
 	protected void setTable(final Table table) {
 		partitioningColumns.setTable(table);
@@ -309,26 +326,24 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param index
-	 *            the index to set
+	 * @param index the index to set
 	 */
 	protected void setIndex(final Index index) {
 		partitioningColumns.setTable(index.getTable());
 		subPartitioningColumns.setTable(index.getTable());
 		this.index = index;
 	}
-	
+
 	/**
 	 * @return the parent
 	 */
 	@Override
 	public AbstractSchemaObject<?> getParent() {
-		return (AbstractSchemaObject<?>)super.getParent();
+		return (AbstractSchemaObject<?>) super.getParent();
 	}
 
 	/**
-	 * @param parent
-	 *            the parent to set
+	 * @param parent the parent to set
 	 */
 	protected Partitioning setParent(final AbstractSchemaObject<?> parent) {
 		if (parent instanceof Table) {
@@ -339,18 +354,18 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 		super.setParent(parent);
 		return instance();
 	}
-	
-	protected Partitioning setSubPartitioningColumns(final ReferenceColumnCollection subPartitioningColumns){
+
+	protected Partitioning setSubPartitioningColumns(final ReferenceColumnCollection subPartitioningColumns) {
 		this.subPartitioningColumns = subPartitioningColumns;
-		if (subPartitioningColumns!=null){
+		if (subPartitioningColumns != null) {
 			subPartitioningColumns.setParent(this);
 		}
 		return instance();
 	}
-	
-	protected Partitioning setPartitions(final PartitionCollection partitions){
+
+	protected Partitioning setPartitions(final PartitionCollection partitions) {
 		this.partitions = partitions;
-		if (partitions!=null){
+		if (partitions != null) {
 			partitions.setParent(this);
 		}
 		return instance();
@@ -364,34 +379,33 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 		return partitions;
 	}
 
-	public List<Table> getPartitionTables(){
+	public List<Table> getPartitionTables() {
 		return Collections.unmodifiableList(partitionTables);
 	}
 
-	protected void addPartitionTable(final Table table){
+	protected void addPartitionTable(final Table table) {
 		if (partitionTables.contains(table)) {
 			return;
 		}
 		partitionTables.add(table);
-		partitionTables.sort((o1,o2)->{
+		partitionTables.sort((o1, o2) -> {
 			return o1.compareTo(o2);
 		});
 	}
 
-	protected void addAllPartitionTable(final Collection<Table> tables){
-		tables.forEach(table->{
+	protected void addAllPartitionTable(final Collection<Table> tables) {
+		tables.forEach(table -> {
 			if (partitionTables.contains(table)) {
 				return;
 			}
 			partitionTables.add(table);
 		});
-		partitionTables.sort((o1,o2)->{
+		partitionTables.sort((o1, o2) -> {
 			return o1.compareTo(o2);
 		});
 	}
 
-	
-	protected void removePartitionTable(final Table table){
+	protected void removePartitionTable(final Table table) {
 		if (!partitionTables.contains(table)) {
 			return;
 		}
@@ -425,8 +439,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param partitionSize
-	 *            the partitionSize to set
+	 * @param partitionSize the partitionSize to set
 	 */
 	@Override
 	public Partitioning setPartitionSize(final Integer partitionSize) {
@@ -443,8 +456,7 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	}
 
 	/**
-	 * @param subpartitionSize
-	 *            the subPartitionSize to set
+	 * @param subpartitionSize the subPartitionSize to set
 	 */
 	@Override
 	public Partitioning setSubPartitionSize(final Integer subpartitionSize) {
@@ -462,38 +474,40 @@ public final class Partitioning extends AbstractDbObject<Partitioning>
 	 */
 	@Override
 	protected void validate() {
-		if (this.partitionScheme!=null){
-			final Catalog catalog=this.getAncestor(Catalog.class);
-			if (catalog!=null){
-				if (!CommonUtils.isEmpty(catalog.getPartitionSchemes())){
-					final PartitionScheme partitionScheme=catalog.getPartitionSchemes().get(this.partitionScheme.getName());
-					if (this.partitionScheme!=partitionScheme){
-						this.partitionScheme=partitionScheme;
+		validateExpression();
+		if (this.partitionScheme != null) {
+			final Catalog catalog = this.getAncestor(Catalog.class);
+			if (catalog != null) {
+				if (!CommonUtils.isEmpty(catalog.getPartitionSchemes())) {
+					final PartitionScheme partitionScheme = catalog.getPartitionSchemes()
+							.get(this.partitionScheme.getName());
+					if (this.partitionScheme != partitionScheme) {
+						this.partitionScheme = partitionScheme;
 					}
 					generatePartitionsByPartitionScheme();
 				}
 			}
 		}
 	}
-	
-	private void generatePartitionsByPartitionScheme(){
-		if (this.getPartitionScheme()==null){
+
+	private void generatePartitionsByPartitionScheme() {
+		if (this.getPartitionScheme() == null) {
 			return;
 		}
 		this.getPartitions().clear();
-		final PartitionScheme partitionScheme=this.getPartitionScheme();
-		final PartitionFunction partitionFunction=partitionScheme.getPartitionFunction();
-		for(int i=0;i<partitionScheme.getTableSpaces().size();i++){
-			final TableSpace tableSpace=this.getPartitionScheme().getTableSpaces().get(i);
-			final Partition partition=new Partition();
+		final PartitionScheme partitionScheme = this.getPartitionScheme();
+		final PartitionFunction partitionFunction = partitionScheme.getPartitionFunction();
+		for (int i = 0; i < partitionScheme.getTableSpaces().size(); i++) {
+			final TableSpace tableSpace = this.getPartitionScheme().getTableSpaces().get(i);
+			final Partition partition = new Partition();
 			partition.setName(tableSpace.getId());
 			tableSpace.setId(null);
-			if (partitionFunction.isBoundaryValueOnRight()){
+			if (partitionFunction.isBoundaryValueOnRight()) {
 				partition.setHighValueInclusive(true);
 			}
 			partition.setVirtual(true);
-			if (i<partitionFunction.getValues().size()){
-				final String value=partitionFunction.getValues().get(i);
+			if (i < partitionFunction.getValues().size()) {
+				final String value = partitionFunction.getValues().get(i);
 				partition.setHighValue(value);
 			}
 			partition.setTableSpace(tableSpace);

@@ -65,15 +65,15 @@ public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 	}
 
 	/**
-	 * Exact conversion: a BigInteger beyond the long range keeps its value
-	 * (instead of the wrapped {@code longValue()}), and float/double use their
-	 * shortest decimal text as before.
+	 * Exact conversion: a BigInteger beyond the long range keeps its value (instead
+	 * of the wrapped {@code longValue()}), and float/double use their shortest
+	 * decimal text as before.
 	 */
 	private static BigDecimal toBigDecimal(final Number value) {
 		if (value instanceof BigInteger integer) {
 			return new BigDecimal(integer);
-		} else if (value instanceof Integer || value instanceof Long || value instanceof Short
-				|| value instanceof Byte || value instanceof AtomicInteger || value instanceof AtomicLong) {
+		} else if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
+				|| value instanceof AtomicInteger || value instanceof AtomicLong) {
 			return BigDecimal.valueOf(value.longValue());
 		} else if (value instanceof Double || value instanceof Float) {
 			final double number = value.doubleValue();

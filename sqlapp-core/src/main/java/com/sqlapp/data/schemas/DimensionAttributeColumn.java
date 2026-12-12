@@ -35,18 +35,17 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class DimensionAttributeColumn extends
-		AbstractSchemaObject<DimensionAttributeColumn> implements UnOrdered,
-		HasParent<DimensionAttributeColumnCollection>
-	, SchemaNameProperty<DimensionAttributeColumn>, TableNameProperty<DimensionAttributeColumn> {
+public class DimensionAttributeColumn extends AbstractSchemaObject<DimensionAttributeColumn>
+		implements UnOrdered, HasParent<DimensionAttributeColumnCollection>,
+		SchemaNameProperty<DimensionAttributeColumn>, TableNameProperty<DimensionAttributeColumn> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
 
-	private Column column=null;
-	
+	private Column column = null;
+
 	public DimensionAttributeColumn() {
 
 	}
@@ -55,12 +54,12 @@ public class DimensionAttributeColumn extends
 		super(name);
 		this.setName(name);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionAttributeColumn> newInstance(){
-		return ()->new DimensionAttributeColumn();
+	protected Supplier<DimensionAttributeColumn> newInstance() {
+		return () -> new DimensionAttributeColumn();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return DbObjects.COLUMN.getCamelCase();
@@ -73,7 +72,7 @@ public class DimensionAttributeColumn extends
 	 */
 	@Override
 	public String getName() {
-		if (this.column==null){
+		if (this.column == null) {
 			return null;
 		}
 		return column.getName();
@@ -85,7 +84,7 @@ public class DimensionAttributeColumn extends
 	 * @return table name
 	 */
 	public String getTableName() {
-		if (this.column==null){
+		if (this.column == null) {
 			return null;
 		}
 		return column.getTableName();
@@ -97,7 +96,7 @@ public class DimensionAttributeColumn extends
 	 * @return schema name
 	 */
 	public String getSchemaName() {
-		if (this.column==null){
+		if (this.column == null) {
 			return null;
 		}
 		return column.getSchemaName();
@@ -124,17 +123,17 @@ public class DimensionAttributeColumn extends
 		this.column = column;
 		return this.instance();
 	}
-	
+
 	@Override
 	public DimensionAttributeColumn setSchemaName(String schemaName) {
-		if (this.column==null){
-			this.column=new Column();
+		if (this.column == null) {
+			this.column = new Column();
 			this.column.setSchemaName(schemaName);
-		} else{
-			if (!CommonUtils.eq(this.column.getSchemaName(), schemaName)){
-				Column column=new Column(this.column.getName());
+		} else {
+			if (!CommonUtils.eq(this.column.getSchemaName(), schemaName)) {
+				Column column = new Column(this.column.getName());
 				column.setSchemaName(schemaName);
-				this.column=column;
+				this.column = column;
 			}
 		}
 		return this.instance();
@@ -142,41 +141,40 @@ public class DimensionAttributeColumn extends
 
 	@Override
 	public DimensionAttributeColumn setTableName(String tableName) {
-		if (this.column==null){
-			this.column=new Column();
+		if (this.column == null) {
+			this.column = new Column();
 			this.column.setTableName(tableName);
-		} else{
-			if (!CommonUtils.eq(this.column.getTableName(), tableName)){
-				Column column=new Column(this.column.getName());
+		} else {
+			if (!CommonUtils.eq(this.column.getTableName(), tableName)) {
+				Column column = new Column(this.column.getName());
 				column.setTableName(tableName);
-				this.column=column;
+				this.column = column;
 			}
 		}
 		return this.instance();
 	}
 
 	/**
-	 * @param arg
-	 *            the arg to set
+	 * @param arg the arg to set
 	 */
 	@Override
 	public DimensionAttributeColumn setName(String arg) {
 		if (arg == null || arg.length() == 0) {
-			this.column=null;
+			this.column = null;
 			return this.instance();
 		}
 		String[] vals = arg.split("[, |]");
-		Column column=new Column(CommonUtils.last(vals));
-		if (vals.length>1){
-			column.setTableName(vals[vals.length-2]);
+		Column column = new Column(CommonUtils.last(vals));
+		if (vals.length > 1) {
+			column.setTableName(vals[vals.length - 2]);
 		}
-		if (vals.length>2){
-			column.setSchemaName(vals[vals.length-3]);
+		if (vals.length > 2) {
+			column.setSchemaName(vals[vals.length - 3]);
 		}
-		if (vals.length>3){
-			column.setCatalogName(vals[vals.length-4]);
+		if (vals.length > 3) {
+			column.setCatalogName(vals[vals.length - 4]);
 		}
-		this.column=column;
+		this.column = column;
 		super.setName(column.getName());
 		return this.instance();
 	}
@@ -201,7 +199,7 @@ public class DimensionAttributeColumn extends
 		if (!(obj instanceof DimensionAttributeColumn)) {
 			return false;
 		}
-		DimensionAttributeColumn val=(DimensionAttributeColumn)obj;
+		DimensionAttributeColumn val = (DimensionAttributeColumn) obj;
 		if (!equals(SchemaProperties.SCHEMA_NAME, val, equalsHandler)) {
 			return false;
 		}
@@ -215,10 +213,9 @@ public class DimensionAttributeColumn extends
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!CommonUtils.eq(this.getSchemaName(), this.getParent().getSchemaName())){
+		if (!CommonUtils.eq(this.getSchemaName(), this.getParent().getSchemaName())) {
 			stax.writeAttribute(SchemaProperties.SCHEMA_NAME.getLabel(), this.getSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), this.getTableName());
@@ -237,28 +234,28 @@ public class DimensionAttributeColumn extends
 	@Override
 	protected void validate() {
 		super.validate();
-		if (this.getColumn()==null){
+		if (this.getColumn() == null) {
 			return;
 		}
-		Schema schema=this.getAncestor(Schema.class);
-		if (this.getColumn().getSchemaName()==null){
-			schema=this.getAncestor(Schema.class);
-		} else{
-			SchemaCollection schemas=this.getAncestor(SchemaCollection.class);
-			if (schemas==null){
-				schema=this.getAncestor(Schema.class);
+		Schema schema = this.getAncestor(Schema.class);
+		if (this.getColumn().getSchemaName() == null) {
+			schema = this.getAncestor(Schema.class);
+		} else {
+			SchemaCollection schemas = this.getAncestor(SchemaCollection.class);
+			if (schemas == null) {
+				schema = this.getAncestor(Schema.class);
 			}
 		}
-		if (schema==null){
+		if (schema == null) {
 			return;
 		}
-		Table table=schema.getTables().get(this.getColumn().getTableName());
-		if (table==null){
+		Table table = schema.getTables().get(this.getColumn().getTableName());
+		if (table == null) {
 			return;
 		}
-		Column col=table.getColumns().get(this.getColumn().getName());
-		if (col!=null){
-			this.column=col;
+		Column col = table.getColumns().get(this.getColumn().getName());
+		if (col != null) {
+			this.column = col;
 		}
 	}
 

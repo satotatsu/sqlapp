@@ -39,7 +39,7 @@ class InformixAlterTableFactoryTest {
 	}
 
 	private java.util.List<String> sql(Table original, Table target) {
-		return DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(original.diff(target), SqlType.ALTER)
+		return DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(original.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER)
 				.stream().map(o -> o.getSqlText().replaceAll("\\s+", " ").strip()).toList();
 	}
 

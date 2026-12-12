@@ -33,10 +33,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface SchemaProperty<T extends DbCommonObject<?>> extends SchemaNameProperty<T>{
+public interface SchemaProperty<T extends DbCommonObject<?>> extends SchemaNameProperty<T> {
 
-	default Schema getSchema(){
-		Schema obj= SimpleBeanUtils.getField(this, SchemaProperties.SCHEMA_NAME.getLabel().replaceAll("Name", ""));
+	default Schema getSchema() {
+		Schema obj = SimpleBeanUtils.getField(this, SchemaProperties.SCHEMA_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setSchema(obj);
 		}
@@ -44,31 +44,31 @@ public interface SchemaProperty<T extends DbCommonObject<?>> extends SchemaNameP
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setSchema(Schema value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getSchemaFromParent(value, (DbCommonObject<?>)this);
+	default T setSchema(Schema value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getSchemaFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.SCHEMA_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getSchemaName(){
-		return getSchema()==null?null:getSchema().getName();
+	default String getSchemaName() {
+		return getSchema() == null ? null : getSchema().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setSchemaName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setSchema(null);
-		} else{
-			if (this.getSchema()==null||!CommonUtils.eq(this.getSchemaName(), name)){
-				Schema obj=new Schema(name);
+		} else {
+			if (this.getSchema() == null || !CommonUtils.eq(this.getSchemaName(), name)) {
+				Schema obj = new Schema(name);
 				this.setSchema(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

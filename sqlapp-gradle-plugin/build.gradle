@@ -2,7 +2,7 @@ plugins {
 	// Apply first so the publishing convention uses pluginMaven instead of mavenJava.
 	id 'java-gradle-plugin'
 	id ('com.sqlapp.maven-deploy')
-	id ("com.gradle.plugin-publish") version "2.1.1"
+	id ("com.gradle.plugin-publish") version "2.2.1"
 }
 
 group = project.group
@@ -28,6 +28,7 @@ dependencies {
 	implementation project(':sqlapp-core-mdb')
 	implementation project(':sqlapp-core-sqlite')
 	implementation project(':sqlapp-core-duckdb')
+	implementation project(':sqlapp-core-clickhouse')
 	
 	api('jakarta.activation:jakarta.activation-api:2.1.4')
 
@@ -83,7 +84,7 @@ gradlePlugin {
 			implementationClass = "com.sqlapp.gradle.plugins.DbPlugin"
 			displayName = "Sqlapp Gradle Plugin"
 			description = project.description
-			tags.set(['DB', 'ER diagram', 'schema', 'migration', 'diff', 'Test data generation'])
+			tags.set(['DB', 'ER', 'schema', 'migration', 'diff'])
 		}
 	}
 }

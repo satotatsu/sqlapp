@@ -42,11 +42,10 @@ import com.sqlapp.util.ToStringBuilder;
  * @author SATOH
  * 
  */
-public final class UniqueConstraint extends Constraint implements PrimaryKeyProperty<UniqueConstraint>
-	, IndexProperty<UniqueConstraint>
-	, ReferenceColumnsProperty<UniqueConstraint>
-	, IndexTypeProperty<UniqueConstraint>
-	, com.sqlapp.data.schemas.properties.IncludeColumnsProperty<UniqueConstraint>{
+public final class UniqueConstraint extends Constraint
+		implements PrimaryKeyProperty<UniqueConstraint>, IndexProperty<UniqueConstraint>,
+		ReferenceColumnsProperty<UniqueConstraint>, IndexTypeProperty<UniqueConstraint>,
+		com.sqlapp.data.schemas.properties.IncludeColumnsProperty<UniqueConstraint> {
 
 	/**
 	 * serialVersionUID
@@ -55,10 +54,9 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	@SuppressWarnings("unused")
 	private final Index index = new Index();
 	/** プライマリキー */
-	private boolean primaryKey = (Boolean)SchemaProperties.PRIMARY_KEY.getDefaultValue();
+	private boolean primaryKey = (Boolean) SchemaProperties.PRIMARY_KEY.getDefaultValue();
 	/** プライマリキー制約名 */
-	protected static final String PRIMARY_KEY_CONSTRAINT = SchemaProperties.PRIMARY_KEY.getLabel()
-			+ "Constraint";
+	protected static final String PRIMARY_KEY_CONSTRAINT = SchemaProperties.PRIMARY_KEY.getLabel() + "Constraint";
 
 	/**
 	 * コンストラクタ
@@ -69,25 +67,22 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param name
-	 *            制約名
+	 * @param name 制約名
 	 */
 	public UniqueConstraint(final String name) {
 		super(name);
 	}
 
 	@Override
-	protected Supplier<Constraint> newInstance(){
-		return ()->new UniqueConstraint();
+	protected Supplier<Constraint> newInstance() {
+		return () -> new UniqueConstraint();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param column
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param column         制約のあるカラム
 	 */
 	public UniqueConstraint(final String constraintName, final Column column) {
 		super(constraintName);
@@ -98,10 +93,8 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param primaryKey
-	 *            プライマリーキー
+	 * @param constraintName 制約名
+	 * @param primaryKey     プライマリーキー
 	 */
 	public UniqueConstraint(final String constraintName, final boolean primaryKey) {
 		super(constraintName);
@@ -111,15 +104,11 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param primaryKey
-	 *            プライマリーキー
-	 * @param column
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param primaryKey     プライマリーキー
+	 * @param column         制約のあるカラム
 	 */
-	public UniqueConstraint(final String constraintName, final boolean primaryKey,
-			final Column column) {
+	public UniqueConstraint(final String constraintName, final boolean primaryKey, final Column column) {
 		super(constraintName);
 		this.primaryKey = primaryKey;
 		this.getColumns().add(new ReferenceColumn(column));
@@ -128,10 +117,8 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param columns
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param columns        制約のあるカラム
 	 */
 	public UniqueConstraint(final String constraintName, final Column... columns) {
 		this(constraintName, false, columns);
@@ -140,15 +127,11 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param primaryKey
-	 *            プライマリーキー
-	 * @param columns
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param primaryKey     プライマリーキー
+	 * @param columns        制約のあるカラム
 	 */
-	public UniqueConstraint(final String constraintName, final boolean primaryKey,
-			final Column... columns) {
+	public UniqueConstraint(final String constraintName, final boolean primaryKey, final Column... columns) {
 		super(constraintName);
 		this.primaryKey = primaryKey;
 		for (final Column column : columns) {
@@ -159,15 +142,11 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param primaryKey
-	 *            プライマリーキー
-	 * @param columns
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param primaryKey     プライマリーキー
+	 * @param columns        制約のあるカラム
 	 */
-	public UniqueConstraint(final String constraintName, final boolean primaryKey,
-			final ReferenceColumn... columns) {
+	public UniqueConstraint(final String constraintName, final boolean primaryKey, final ReferenceColumn... columns) {
 		super(constraintName);
 		this.primaryKey = primaryKey;
 		for (final ReferenceColumn column : columns) {
@@ -191,9 +170,9 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 			}
 		}
 		if (this.getParent() != null) {
-			final UniqueConstraint uk=this.getParent().getPrimaryKeyConstraint();
-			if (uk!=null&&uk!=this){
-				uk.primaryKey=false;
+			final UniqueConstraint uk = this.getParent().getPrimaryKeyConstraint();
+			if (uk != null && uk != this) {
+				uk.primaryKey = false;
 			}
 			this.getParent().sort();
 		}
@@ -224,7 +203,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 
 	@Override
 	public ReferenceColumnCollection getColumns() {
-		if (this.getIndex()!=null) {
+		if (this.getIndex() != null) {
 			return this.getIndex().getColumns();
 		}
 		return null;
@@ -250,22 +229,19 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		if (this.isPrimaryKey()) {
 			stax.writeAttribute(SchemaProperties.PRIMARY_KEY.getLabel(), this.isPrimaryKey());
 		}
-		if (this.getIndexName() != null
-				&& !CommonUtils.eq(this.getName(), getIndexName())) {
+		if (this.getIndexName() != null && !CommonUtils.eq(this.getName(), getIndexName())) {
 			stax.writeAttribute(SchemaProperties.INDEX_NAME.getLabel(), this.getIndexName());
 		}
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(getColumns())) {
 			getColumns().writeXml(stax);
@@ -283,7 +259,9 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 		stax.indent();
 		stax.writeStartElement(PRIMARY_KEY_CONSTRAINT);
 		writeName(stax);
-		if (!isEnable()) stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
+		if (!isEnable())
+			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
+		stax.writeAttribute(SchemaProperties.ENFORCED.getLabel(), this.getEnforced());
 		stax.writeAttribute(SchemaProperties.DEFERRABILITY.getLabel(), this.getDeferrability());
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
 		writeCommonAttribute(stax);
@@ -319,7 +297,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 			return false;
 		}
 		if (this.getParent() == null && val.getParent() == null) {
-			if (!equals(SchemaProperties.TABLE_NAME,val, equalsHandler)) {
+			if (!equals(SchemaProperties.TABLE_NAME, val, equalsHandler)) {
 				return false;
 			}
 		}
@@ -340,7 +318,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 		return equalsHandler.equalsResult(this, obj);
 	}
 
-	public Table getTable(){
+	public Table getTable() {
 		if (this.getParent() != null) {
 			return this.getParent().getTable();
 		}
@@ -352,7 +330,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	public ReferenceColumnCollection getIncludes() {
 		return getIndex().getIncludes();
 	}
-	
+
 	@Override
 	public String getTableName() {
 		if (this.getParent() != null) {
@@ -363,7 +341,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 		}
 		return super.getTableName();
 	}
-	
+
 	@Override
 	public IndexType getIndexType() {
 		if (this.getIndex() != null) {
@@ -380,16 +358,16 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 
 	@Override
 	public boolean like(final Object obj) {
-		if (!(obj instanceof UniqueConstraint)){
+		if (!(obj instanceof UniqueConstraint)) {
 			return false;
 		}
-		final UniqueConstraint con=(UniqueConstraint)obj;
-		if (this.isPrimaryKey()&&con.isPrimaryKey()){
+		final UniqueConstraint con = (UniqueConstraint) obj;
+		if (this.isPrimaryKey() && con.isPrimaryKey()) {
 			return true;
 		}
-		if (!CommonUtils.eq(this.getName(), con.getName())){
-			if (this.getParent()!=null&&con.getParent()!=null){
-				if (this.getParent().contains(con.getName())||con.getParent().contains(this.getName())){
+		if (!CommonUtils.eq(this.getName(), con.getName())) {
+			if (this.getParent() != null && con.getParent() != null) {
+				if (this.getParent().contains(con.getName()) || con.getParent().contains(this.getName())) {
 					return false;
 				}
 			}
@@ -399,7 +377,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 		}
 		return true;
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -408,7 +386,7 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 	@Override
 	public String toStringSimple() {
 		final ToStringBuilder builder = new ToStringBuilder(this.getSimpleName());
-		if (this.getParent()==null){
+		if (this.getParent() == null) {
 			builder.add(SchemaProperties.CATALOG_NAME.getLabel(), this.getCatalogName());
 			builder.add(SchemaProperties.SCHEMA_NAME.getLabel(), this.getSchemaName());
 		}
@@ -416,24 +394,24 @@ public final class UniqueConstraint extends Constraint implements PrimaryKeyProp
 		builder.add(SchemaObjectProperties.REFERENCE_COLUMNS, this.getColumnsString());
 		return builder.toString();
 	}
-	
+
 	@Override
 	protected UniqueConstraint instance() {
 		return this;
 	}
-	
+
 	@Override
-	public UniqueConstraint setEnable(final boolean bool){
+	public UniqueConstraint setEnable(final boolean bool) {
 		super.setEnable(bool);
 		return instance();
 	}
-	
+
 	@Override
 	public UniqueConstraint setDeferrability(final Deferrability deferrability) {
 		super.setDeferrability(deferrability);
 		return instance();
 	}
-	
+
 	@Override
 	public UniqueConstraint setDeferrability(final String deferrability) {
 		super.setDeferrability(deferrability);

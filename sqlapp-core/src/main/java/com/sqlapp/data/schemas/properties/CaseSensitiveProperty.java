@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface CaseSensitiveProperty<T> {
-	
+
 	boolean isCaseSensitive();
 
 	T setCaseSensitive(boolean value);

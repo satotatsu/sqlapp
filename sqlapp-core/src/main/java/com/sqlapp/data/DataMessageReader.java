@@ -20,32 +20,35 @@
 package com.sqlapp.data;
 
 import com.sqlapp.util.MessageReader;
+
 /**
  * メッセージプロパティ読み込みクラス
+ * 
  * @author SATOH
  *
  */
-public class DataMessageReader extends MessageReader{
-	
-	protected DataMessageReader(){
+public class DataMessageReader extends MessageReader {
+
+	protected DataMessageReader() {
 	}
-	
-	protected String getResourceName(){
+
+	protected String getResourceName() {
 		return resourceName;
 	}
-	
-	private static String resourceName=DataMessageReader.class.getPackage().getName()+".messages";
-	
+
+	private static String resourceName = DataMessageReader.class.getPackage().getName() + ".messages";
+
 	/**
 	 * 遅延初期化用のクラス
+	 * 
 	 * @author satoh
 	 *
 	 */
 	private static class LazyHolder {
 		public static DataMessageReader singleton = new DataMessageReader();
 	}
-	
-	public static DataMessageReader getInstance(){
-        return  LazyHolder.singleton;
+
+	public static DataMessageReader getInstance() {
+		return LazyHolder.singleton;
 	}
 }

@@ -215,6 +215,11 @@ public class H2 extends Dialect {
 		return "H2";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -475,5 +480,18 @@ public class H2 extends Dialect {
 	public String getIdentityInsertDefaultValue(com.sqlapp.data.schemas.Column column) {
 		return column.getIdentityGenerationType() == com.sqlapp.data.schemas.IdentityGenerationType.Always ? null
 				: "DEFAULT";
+	}
+
+	/**
+	 * H2は文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
+
+	@Override
+	public boolean supportsIndexNullsOrder() {
+		return true;
 	}
 }

@@ -40,7 +40,7 @@ public abstract class AbstractTruncatePartitionFactory<S extends AbstractSqlBuil
 	}
 
 	protected void addTruncateTable(final AbstractPartition<?> obj, final S builder) {
-		final Table table=obj.getPartitioning().getTable();
+		final Table table = obj.getPartitioning().getTable();
 		builder.truncate().table();
 		builder.name(table, this.getOptions().isDecorateSchemaName());
 		this.addTableComment(table, builder);

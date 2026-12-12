@@ -45,10 +45,8 @@ public class EnumUtils {
 	/**
 	 * 指定したenumの表示名を取得します
 	 * 
-	 * @param enm
-	 *            enum
-	 * @param locale
-	 *            ロケール
+	 * @param enm    enum
+	 * @param locale ロケール
 	 * @return 表示名
 	 */
 	public static <T extends Enum<T>> String getDisplayName(T enm, Locale locale) {
@@ -65,19 +63,16 @@ public class EnumUtils {
 		}
 		InputStream in = null;
 		if (locale != null) {
-			in = clazz.getResourceAsStream(getPropertyPath(clazz,
-					locale.toString()));
+			in = clazz.getResourceAsStream(getPropertyPath(clazz, locale.toString()));
 			if (in == null) {
-				in = clazz.getResourceAsStream(getPropertyPath(clazz,
-						locale.getLanguage()));
+				in = clazz.getResourceAsStream(getPropertyPath(clazz, locale.getLanguage()));
 			}
 		}
 		if (in == null) {
 			in = clazz.getResourceAsStream(getPropertyPath(clazz));
 		}
 		if (in == null) {
-			throw new RuntimeException(new FileNotFoundException(
-					getPropertyPath(clazz)));
+			throw new RuntimeException(new FileNotFoundException(getPropertyPath(clazz)));
 		}
 		try {
 			properties = new Properties();
@@ -92,8 +87,7 @@ public class EnumUtils {
 	}
 
 	private static String getPropertyPath(Class<?> clazz, String lang) {
-		String result = "/" + clazz.getName().replace(".", "/") + "_" + lang
-				+ ".properties";
+		String result = "/" + clazz.getName().replace(".", "/") + "_" + lang + ".properties";
 		return result;
 	}
 
@@ -105,8 +99,7 @@ public class EnumUtils {
 	/**
 	 * 指定したEnumクラスの値のセットを取得します
 	 * 
-	 * @param clazz
-	 *            クラス
+	 * @param clazz クラス
 	 * @return Enumクラスの値のセット
 	 */
 	public static <T extends Enum<?>> Set<T> getValues(Class<T> clazz) {
@@ -123,10 +116,8 @@ public class EnumUtils {
 	/**
 	 * 指定した値に対応したenum型を返します
 	 * 
-	 * @param clazz
-	 *            enumの型
-	 * @param value
-	 *            指定した値
+	 * @param clazz enumの型
+	 * @param value 指定した値
 	 * @return enum型
 	 */
 	public static <T extends Enum<?>> T parse(Class<T> clazz, Object value) {
@@ -172,10 +163,8 @@ public class EnumUtils {
 		if (CommonUtils.eq(enumConvertable.getValue(), value)) {
 			return true;
 		}
-		if (enumConvertable.getValue() instanceof String
-				&& value instanceof String) {
-			if (enumConvertable.getValue().toString()
-					.equalsIgnoreCase((String) value)) {
+		if (enumConvertable.getValue() instanceof String && value instanceof String) {
+			if (enumConvertable.getValue().toString().equalsIgnoreCase((String) value)) {
 				return true;
 			}
 		}

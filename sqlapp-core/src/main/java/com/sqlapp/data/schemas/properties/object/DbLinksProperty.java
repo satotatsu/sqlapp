@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DbLinksProperty<T> extends DbLinksGetter{
+public interface DbLinksProperty<T> extends DbLinksGetter {
 }

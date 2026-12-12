@@ -129,7 +129,7 @@ for a complete, runnable example. The `processOrders` method contains the busine
 logic; database creation, input data, result printing and assertions are kept in
 separate methods. No additional dependencies or external database are needed.
 
-Run from the repository root with Java 21 and the Gradle Wrapper:
+Run from the repository root with Java 25 and the Gradle Wrapper:
 
 ```powershell
 .\gradlew.bat :sqlapp-core-h2:test --tests '*JdbcTreeDataSessionOrderExampleTest' --console=plain

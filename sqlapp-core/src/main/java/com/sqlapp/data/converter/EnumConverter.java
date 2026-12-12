@@ -158,7 +158,8 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 		} catch (IllegalArgumentException | IllegalAccessException e) {
 			throw new ConverterException("Cannot convert to " + clazz.getName() + ": " + value, e);
 		} catch (InvocationTargetException e) {
-			// for example valueOf("UNKNOWN"): report the enum and the value, not the reflection
+			// for example valueOf("UNKNOWN"): report the enum and the value, not the
+			// reflection
 			final Throwable cause = e.getCause() != null ? e.getCause() : e;
 			throw new ConverterException("Cannot convert to " + clazz.getName() + ": " + value, cause);
 		}

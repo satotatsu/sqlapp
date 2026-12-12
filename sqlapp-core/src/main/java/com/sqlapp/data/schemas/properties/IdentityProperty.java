@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface IdentityProperty<T> {
-	
+
 	boolean isIdentity();
 
 	T setIdentity(boolean value);

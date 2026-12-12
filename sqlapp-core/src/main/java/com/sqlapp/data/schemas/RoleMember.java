@@ -38,12 +38,9 @@ import com.sqlapp.util.StaxWriter;
  * @author satoh
  * 
  */
-public final class RoleMember extends AbstractDbObject<RoleMember> implements
-		AdminProperty<RoleMember>, Comparable<RoleMember>,
-		HasParent<RoleMemberCollection>
-		, MemberRoleProperty<RoleMember>
-		, GranteeNameProperty<RoleMember>
-		, DefaultProperty<RoleMember>{
+public final class RoleMember extends AbstractDbObject<RoleMember>
+		implements AdminProperty<RoleMember>, Comparable<RoleMember>, HasParent<RoleMemberCollection>,
+		MemberRoleProperty<RoleMember>, GranteeNameProperty<RoleMember>, DefaultProperty<RoleMember> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 	/** 権限を受け取るユーザーまたはロール */
@@ -55,7 +52,7 @@ public final class RoleMember extends AbstractDbObject<RoleMember> implements
 	/**
 	 * ロールがユーザーのデフォルトロールとして指定されたか？
 	 */
-	private boolean _default=(Boolean)SchemaProperties.DEFAULT.getDefaultValue();
+	private boolean _default = (Boolean) SchemaProperties.DEFAULT.getDefaultValue();
 
 	/**
 	 * コンストラクタ
@@ -74,10 +71,10 @@ public final class RoleMember extends AbstractDbObject<RoleMember> implements
 	}
 
 	@Override
-	protected Supplier<RoleMember> newInstance(){
-		return ()->new RoleMember();
+	protected Supplier<RoleMember> newInstance() {
+		return () -> new RoleMember();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
@@ -86,8 +83,7 @@ public final class RoleMember extends AbstractDbObject<RoleMember> implements
 	 * @param admin
 	 * @param _default
 	 */
-	public RoleMember(Principal<?> grantee, Role memberRole, boolean admin,
-			boolean _default) {
+	public RoleMember(Principal<?> grantee, Role memberRole, boolean admin, boolean _default) {
 		this.setGrantee(grantee);
 		this.setMemberRole(memberRole);
 		this.setAdmin(admin);
@@ -219,8 +215,7 @@ public final class RoleMember extends AbstractDbObject<RoleMember> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.GRANTEE_NAME.getLabel(), this.getGranteeName());
 		stax.writeAttribute(SchemaProperties.MEMBER_ROLE_NAME.getLabel(), this.getMemberRoleName());

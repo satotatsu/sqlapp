@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface PartitionSizeProperty<T> {
-	
+
 	Integer getPartitionSize();
 
 	T setPartitionSize(Integer value);

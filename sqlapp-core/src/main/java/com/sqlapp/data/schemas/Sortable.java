@@ -36,8 +36,8 @@ public interface Sortable<T> {
 	/**
 	 * Comparatorを渡して強制的にソートを実行します
 	 */
-	default void sort(Comparator<? super T> comparator){
-		
+	default void sort(Comparator<? super T> comparator) {
+
 	}
 
 }

@@ -21,20 +21,22 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * UMEDIUMINTを表す型
+ * 
  * @author satoh
  *
  */
-public class UMediumIntType extends AbstractNoSizeType<UMediumIntType>{
+public class UMediumIntType extends AbstractNoSizeType<UMediumIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public UMediumIntType(){
+	public UMediumIntType() {
 		this(DataType.UMEDIUMINT.getTypeName());
 	}
-	
+
 	protected UMediumIntType(String dataTypeName) {
 		this.setDataType(DataType.UMEDIUMINT);
 		this.initialize(dataTypeName);
@@ -43,15 +45,17 @@ public class UMediumIntType extends AbstractNoSizeType<UMediumIntType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof UMediumIntType)){
+		if (!(obj instanceof UMediumIntType)) {
 			return false;
 		}
 		return true;

@@ -36,8 +36,7 @@ public class TransparentHandler extends AbstractStaxElementHandler {
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		while (reader.hasNext()) {
 			if (reader.isStartElement()) {
 				reader.next();
@@ -52,9 +51,8 @@ public class TransparentHandler extends AbstractStaxElementHandler {
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childValue)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childValue) throws XMLStreamException {
 		super.callParent(reader, this.getLocalName(), ownObject, childValue);
 	}
 

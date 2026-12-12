@@ -22,38 +22,39 @@ package com.sqlapp.exceptions;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Row;
 
-public class InvalidValueException extends CommandException{
+public class InvalidValueException extends CommandException {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 4226531603314837670L;
-	
+
 	private String key;
-	
+
 	private Object value;
 
 	public InvalidValueException(String message, String detail, String key, Object value, Throwable t) {
-        super(createMessage(message, detail, key, value), t);
-        this.key=key;
-        this.value=value;
-    }
+		super(createMessage(message, detail, key, value), t);
+		this.key = key;
+		this.value = value;
+	}
 
 	public InvalidValueException(Row row, Column column, Object value, Throwable t) {
-        super(createMessage(row.getDataSourceInfo(), row.getDataSourceDetailInfo(), row.getDataSourceRowNumber(), column.getName(), value), t);
-        this.key=column.getName();
-        this.value=value;
-    }
+		super(createMessage(row.getDataSourceInfo(), row.getDataSourceDetailInfo(), row.getDataSourceRowNumber(),
+				column.getName(), value), t);
+		this.key = column.getName();
+		this.value = value;
+	}
 
-	private static String createMessage(String message, String detail, Number lineNumber, Object key, Object value){
-		StringBuilder builder=new StringBuilder();
+	private static String createMessage(String message, String detail, Number lineNumber, Object key, Object value) {
+		StringBuilder builder = new StringBuilder();
 		builder.append("message=");
 		builder.append(message);
-		if (detail!=null){
+		if (detail != null) {
 			builder.append(", detail=");
 			builder.append(detail);
 		}
-		if (lineNumber!=null){
+		if (lineNumber != null) {
 			builder.append(", lineNumber=");
 			builder.append(lineNumber);
 		}
@@ -63,8 +64,8 @@ public class InvalidValueException extends CommandException{
 		builder.append(value);
 		return builder.toString();
 	}
-	
-	private static String createMessage(String message, String detail, Object key, Object value){
+
+	private static String createMessage(String message, String detail, Object key, Object value) {
 		return createMessage(message, detail, null, key, value);
 	}
 
@@ -82,5 +83,4 @@ public class InvalidValueException extends CommandException{
 		return key;
 	}
 
-	
 }

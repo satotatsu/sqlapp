@@ -1,0 +1,50 @@
+name: Gradle example
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'examples/gradle/**'
+      - '.github/workflows/gradle-example.yml'
+  pull_request:
+    paths:
+      - 'examples/gradle/**'
+      - '.github/workflows/gradle-example.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check Kotlin DSL formatting
+        working-directory: examples/gradle
+        run: bash ./gradlew spotlessCheck --console=plain
+      - name: Compile standalone example and configure every task
+        working-directory: examples/gradle
+        run: bash ./gradlew compileJava tasks --all --console=plain
+      - name: Verify library deployment and Java extensions
+        working-directory: examples/gradle
+        run: |
+          mkdir -p libs
+          touch libs/stale-library.jar
+          bash ./gradlew --init-script gradle/verify-example.init.gradle copyLib deploy verifyExample --console=plain
+          for format in yaml json toml; do
+            bash ./gradlew --init-script gradle/verify-example.init.gradle -PgeneratorFormat="$format" verifyExample --console=plain
+          done
+      - name: Run local sample workflow through HTML generation
+        working-directory: examples/gradle
+        run: |
+          mkdir -p src/main/config/local
+          cp src/main/config/dataSource.properties.example src/main/config/local/dataSource.properties
+          bash ./gradlew mkdirTest migration exportSchemaXml --console=plain
+          cp schemas/latest/catalog.xml schemas/baseline/catalog.xml
+          bash ./gradlew generateHtmlDocs --console=plain

@@ -44,8 +44,7 @@ public class TableUtils {
 	 * @param table
 	 * @param exceptColumnNames
 	 */
-	public static List<String> getColumnNames(Table table,
-			String... exceptColumnNames) {
+	public static List<String> getColumnNames(Table table, String... exceptColumnNames) {
 		List<String> result = list();
 		Set<String> excepts = set();
 		for (String exceptColumnName : exceptColumnNames) {
@@ -64,10 +63,8 @@ public class TableUtils {
 	/**
 	 * 指定した名前のカラムを取得するメソッド
 	 * 
-	 * @param table
-	 *            対象のDataTable
-	 * @param columnNames
-	 *            カラム名
+	 * @param table       対象のDataTable
+	 * @param columnNames カラム名
 	 */
 	public static List<Column> getColumns(Table table, String... columnNames) {
 		List<Column> result = list();
@@ -87,10 +84,8 @@ public class TableUtils {
 	/**
 	 * 指定した名前のカラムを取得するメソッド
 	 * 
-	 * @param table
-	 *            対象のDataTable
-	 * @param columnNames
-	 *            カラム名
+	 * @param table       対象のDataTable
+	 * @param columnNames カラム名
 	 */
 	public static List<Column> getColumns(Table table, List<String> columnNames) {
 		List<Column> result = list();
@@ -110,8 +105,7 @@ public class TableUtils {
 	/**
 	 * AutoIncrementカラムの取得
 	 * 
-	 * @param table
-	 *            対象のデータテーブル
+	 * @param table 対象のデータテーブル
 	 * @return AutoIncrementカラムのリスト(通常1個)
 	 */
 	public static List<Column> getAutoIncrementColumn(Table table) {

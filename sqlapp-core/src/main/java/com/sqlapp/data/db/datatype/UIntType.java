@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * UINTを表す型
+ * 
  * @author satoh
  *
  */
-public class UIntType extends AbstractNoSizeType<UIntType>{
+public class UIntType extends AbstractNoSizeType<UIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public UIntType(){
+	public UIntType() {
 		this(DataType.UINT.getTypeName());
 	}
-	
-	protected UIntType(String dataTypeName){
+
+	protected UIntType(String dataTypeName) {
 		this.setDataType(DataType.UINT);
 		this.initialize(dataTypeName);
 		this.setUnsigned(true);
@@ -43,15 +45,17 @@ public class UIntType extends AbstractNoSizeType<UIntType>{
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof UIntType)){
+		if (!(obj instanceof UIntType)) {
 			return false;
 		}
 		return true;

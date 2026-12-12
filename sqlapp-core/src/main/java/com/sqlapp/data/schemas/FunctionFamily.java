@@ -41,13 +41,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
-		HasParent<FunctionFamilyCollection>
-	, FunctionProperty<FunctionFamily>
-	, SchemaNameProperty<FunctionFamily>
-	, OperatorClassNameProperty<FunctionFamily>
-	, SupportNumberProperty<FunctionFamily>
-	{
+public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements HasParent<FunctionFamilyCollection>,
+		FunctionProperty<FunctionFamily>, SchemaNameProperty<FunctionFamily>, OperatorClassNameProperty<FunctionFamily>,
+		SupportNumberProperty<FunctionFamily> {
 
 	/**
 	 * serialVersionUID
@@ -59,9 +55,10 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	}
 
 	@Override
-	protected Supplier<FunctionFamily> newInstance(){
-		return ()->new FunctionFamily();
+	protected Supplier<FunctionFamily> newInstance() {
+		return () -> new FunctionFamily();
 	}
+
 	/**
 	 * schemaName
 	 */
@@ -79,8 +76,7 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	private Function function = null;
 
 	/**
-	 * @param operatorClassName
-	 *            the operatorClassName to set
+	 * @param operatorClassName the operatorClassName to set
 	 */
 	@Override
 	public FunctionFamily setOperatorClassName(String operatorClassName) {
@@ -88,12 +84,10 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 		return this;
 	}
 
-	private static final Pattern FUNCTION_NAME_PATTERN = Pattern
-			.compile("([^(]+)(\\(.*\\)){0,1}");
+	private static final Pattern FUNCTION_NAME_PATTERN = Pattern.compile("([^(]+)(\\(.*\\)){0,1}");
 
 	/**
-	 * @param functionName
-	 *            the functionName to set
+	 * @param functionName the functionName to set
 	 */
 	@Override
 	public FunctionFamily setFunctionName(String functionName) {
@@ -110,12 +104,10 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.SUPPORT_NUMBER.getLabel(), this.getSupportNumber());
-		if (this.getFunction() != null
-				&& !eq(this.getSchemaName(), this.getFunction().getSchemaName())) {
+		if (this.getFunction() != null && !eq(this.getSchemaName(), this.getFunction().getSchemaName())) {
 			stax.writeAttribute(SchemaProperties.FUNCTION_SCHEMA_NAME.getLabel(), this.getFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.FUNCTION_NAME.getLabel(), this.getFunctionName());
@@ -150,7 +142,7 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 		if (!equals(SchemaProperties.FUNCTION_SCHEMA_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.FUNCTION_NAME, val,equalsHandler)) {
+		if (!equals(SchemaProperties.FUNCTION_NAME, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -179,8 +171,8 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	 */
 	@Override
 	public String getSchemaName() {
-		OperatorClass parent=this.getAncestor(OperatorClass.class);
-		if (parent!=null){
+		OperatorClass parent = this.getAncestor(OperatorClass.class);
+		if (parent != null) {
 			return parent.getSchemaName();
 		}
 		return this.schemaName;
@@ -188,14 +180,14 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 
 	@Override
 	public FunctionFamily setSchemaName(String schemaName) {
-		this.schemaName=schemaName;
+		this.schemaName = schemaName;
 		return instance();
 	}
 
 	@Override
 	public String getOperatorClassName() {
-		OperatorClass parent=this.getAncestor(OperatorClass.class);
-		if (parent!=null){
+		OperatorClass parent = this.getAncestor(OperatorClass.class);
+		if (parent != null) {
 			return parent.getName();
 		}
 		return this.operatorClassName;
@@ -209,8 +201,7 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	}
 
 	/**
-	 * @param supportNumber
-	 *            the supportNumber to set
+	 * @param supportNumber the supportNumber to set
 	 */
 	public FunctionFamily setSupportNumber(int supportNumber) {
 		this.supportNumber = supportNumber;
@@ -242,8 +233,7 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override

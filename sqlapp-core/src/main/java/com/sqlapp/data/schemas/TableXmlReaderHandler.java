@@ -36,7 +36,7 @@ import com.sqlapp.util.xml.StaxElementHandler;
 class TableXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Table> {
 
 	public TableXmlReaderHandler() {
-		this(()->new Table());
+		this(() -> new Table());
 	}
 
 	public TableXmlReaderHandler(Supplier<Table> supplier) {
@@ -48,72 +48,60 @@ class TableXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Table> {
 		super.initializeSetValue();
 		// Other
 		StaxElementHandler handler = new PrimaryKeyConstraintXmlReaderHandler();
-		register(handler.getLocalName(),
-				new AbstractSetValue<Table, UniqueConstraint>() {
-					@Override
-					public void setValue(Table target, String name,
-							UniqueConstraint setValue)
-							throws XMLStreamException {
-						target.getConstraints().add(setValue);
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<Table, UniqueConstraint>() {
+			@Override
+			public void setValue(Table target, String name, UniqueConstraint setValue) throws XMLStreamException {
+				target.getConstraints().add(setValue);
+			}
+		});
 		registerChild(handler);
 		this.setAlias(handler.getLocalName(), SchemaProperties.PRIMARY_KEY.getLabel());
 		//
 		handler = new RowCollectionXmlReaderHandler();
-		register(handler.getLocalName(),
-				new AbstractSetValue<Table, RowCollection>() {
-					@Override
-					public void setValue(Table target, String name,
-							RowCollection setValue) throws XMLStreamException {
-						target.getRows().addAll(setValue);
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<Table, RowCollection>() {
+			@Override
+			public void setValue(Table target, String name, RowCollection setValue) throws XMLStreamException {
+				target.getRows().addAll(setValue);
+			}
+		});
 		registerChild(handler);
 		//
 		handler = new TemporalPeriodCollectionXmlReaderHandler();
-		register(handler.getLocalName(),
-				new AbstractSetValue<Table, TemporalPeriodCollection>() {
-					@Override
-					public void setValue(Table target, String name,
-							TemporalPeriodCollection setValue) throws XMLStreamException {
-						target.setTemporalPeriods(setValue);
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<Table, TemporalPeriodCollection>() {
+			@Override
+			public void setValue(Table target, String name, TemporalPeriodCollection setValue)
+					throws XMLStreamException {
+				target.setTemporalPeriods(setValue);
+			}
+		});
 		registerChild(handler);
 		//
 		handler = new SystemVersioningXmlReaderHandler();
-		register(handler.getLocalName(),
-				new AbstractSetValue<Table, SystemVersioning>() {
-					@Override
-					public void setValue(Table target, String name,
-							SystemVersioning setValue) throws XMLStreamException {
-						target.setSystemVersioning(setValue);
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<Table, SystemVersioning>() {
+			@Override
+			public void setValue(Table target, String name, SystemVersioning setValue) throws XMLStreamException {
+				target.setSystemVersioning(setValue);
+			}
+		});
 		registerChild(handler);
 		//
-		handler = new DummyTableCollectionXmlReaderHandler(){
+		handler = new DummyTableCollectionXmlReaderHandler() {
 			@Override
-			public String getLocalName(){
+			public String getLocalName() {
 				return "inherits";
 			}
 		};
-		register(handler.getLocalName(),
-				new AbstractSetValue<Table, DummyTableCollection>() {
-					@Override
-					public void setValue(Table target, String name,
-							DummyTableCollection setValue)
-							throws XMLStreamException {
-						target.getInherits().addAll(setValue.toTableCollection());
-					}
-				});
+		register(handler.getLocalName(), new AbstractSetValue<Table, DummyTableCollection>() {
+			@Override
+			public void setValue(Table target, String name, DummyTableCollection setValue) throws XMLStreamException {
+				target.getInherits().addAll(setValue.toTableCollection());
+			}
+		});
 		registerChild(handler);
 	}
 
 	@Override
-	protected void finishDoHandle(StaxReader reader, Object parentObject,
-			Table table) {
+	protected void finishDoHandle(StaxReader reader, Object parentObject, Table table) {
 		setConstraints(table);
 	}
 

@@ -25,19 +25,20 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Row;
 
 /**
- * RowColumnValueFunction 
+ * RowColumnValueFunction
+ * 
  * @param <S> Value Type
  * @param <T> Result Type
  */
 @FunctionalInterface
-public interface RowColumnValueFunction<S,T> extends Serializable{
-    /**
-     * Applies this function to the given arguments.
-     *
-     * @param row row argument
-     * @param column column argument
-     * @param t value argument
-     * @return the function result
-     */
-    T apply(Row row, Column column, S t);
+public interface RowColumnValueFunction<S, T> extends Serializable {
+	/**
+	 * Applies this function to the given arguments.
+	 *
+	 * @param row    row argument
+	 * @param column column argument
+	 * @param t      value argument
+	 * @return the function result
+	 */
+	T apply(Row row, Column column, S t);
 }

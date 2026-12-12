@@ -21,47 +21,53 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * BIGINTを表す型
+ * 
  * @author satoh
  *
  */
-public class BigIntType extends AbstractNoSizeType<BigIntType>{
+public class BigIntType extends AbstractNoSizeType<BigIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public BigIntType(){
+	public BigIntType() {
 		this(DataType.BIGINT.getTypeName());
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	protected BigIntType(String dataTypeName){
+	protected BigIntType(String dataTypeName) {
 		this.setDataType(DataType.BIGINT);
 		this.initialize(dataTypeName);
 		this.setOctetSize(8L);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof BigIntType)){
+		if (!(obj instanceof BigIntType)) {
 			return false;
 		}
 		return true;

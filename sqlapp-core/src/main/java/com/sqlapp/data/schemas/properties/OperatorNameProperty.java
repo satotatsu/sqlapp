@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface OperatorNameProperty<T>{
+public interface OperatorNameProperty<T> {
 	String getOperatorName();
 
 	T setOperatorName(String value);

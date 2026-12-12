@@ -25,7 +25,7 @@ package com.sqlapp.data.schemas.properties;
  * @author satoh
  * 
  */
-public interface TableNameProperty<T> extends TableNameGetter{
+public interface TableNameProperty<T> extends TableNameGetter {
 
 	/**
 	 * 名称を設定します

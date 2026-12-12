@@ -23,10 +23,11 @@ import com.sqlapp.data.interval.IntervalDayToHour;
 
 /**
  * IntervalDayToHour配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalDayToHourArrayConverter extends AbstractArrayConverter<IntervalDayToHour[],IntervalDayToHour>{
+public class IntervalDayToHourArrayConverter extends AbstractArrayConverter<IntervalDayToHour[], IntervalDayToHour> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class IntervalDayToHourArrayConverter extends AbstractArrayConverter<Inte
 
 	@Override
 	protected void setArray(IntervalDayToHour[] array, int i, IntervalDayToHour value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

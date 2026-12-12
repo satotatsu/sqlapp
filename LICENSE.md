@@ -12,13 +12,12 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
 A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
 details.
 
-The complete license texts distributed with the project are available in each
-published module. For example:
+The complete license texts are included in this repository and under
+`META-INF` in each published module JAR (including source and Javadoc JARs):
 
-- [GNU Lesser General Public License version 3](sqlapp-core/COPYING.LESSER)
-- [GNU General Public License version 3](sqlapp-core/COPYING)
-- [sqlapp-core license notice](sqlapp-core/LICENSE.txt)
-- [Gradle plugin license notice](sqlapp-gradle-plugin/LICENSE.txt)
+- [GNU Lesser General Public License version 3](COPYING.LESSER)
+- [GNU General Public License version 3](COPYING)
+- [sqlapp license notice](LICENSE.txt)
 
 The GNU license texts are also available from the
 [Free Software Foundation](https://www.gnu.org/licenses/).

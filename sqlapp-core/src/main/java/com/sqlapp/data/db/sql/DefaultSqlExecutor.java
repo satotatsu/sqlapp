@@ -28,15 +28,15 @@ import java.io.IOException;
  * 
  */
 public class DefaultSqlExecutor extends AbstractSqlExecutor {
-	
-	private static AbstractSqlExecutor sqlExecutor=new StandardOutSqlExecutor();
-	
+
+	private static AbstractSqlExecutor sqlExecutor = new StandardOutSqlExecutor();
+
 	public static AbstractSqlExecutor getInstance() {
 		return sqlExecutor;
 	}
-	
+
 	public static void setInstance(final AbstractSqlExecutor sqlExecutor) {
-		DefaultSqlExecutor.sqlExecutor=sqlExecutor;
+		DefaultSqlExecutor.sqlExecutor = sqlExecutor;
 	}
 
 	@Override
@@ -44,5 +44,4 @@ public class DefaultSqlExecutor extends AbstractSqlExecutor {
 		sqlExecutor.write(value);
 	}
 
-	
 }

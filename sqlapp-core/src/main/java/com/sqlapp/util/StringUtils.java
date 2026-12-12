@@ -39,42 +39,41 @@ public final class StringUtils {
 	private StringUtils() {
 	};
 
-	public static String transposition(final String value){
+	public static String transposition(final String value) {
 		return transposition(value, " ");
 	}
 
-	public static String transposition(final String value, final String space){
-		final String[] args=value.split("\n");
-		int maxCodePointCount=0;
-		for(final String arg:args){
-			final int val=arg.codePointCount(0, arg.length());
-			if (val>maxCodePointCount){
-				maxCodePointCount=val;
+	public static String transposition(final String value, final String space) {
+		final String[] args = value.split("\n");
+		int maxCodePointCount = 0;
+		for (final String arg : args) {
+			final int val = arg.codePointCount(0, arg.length());
+			if (val > maxCodePointCount) {
+				maxCodePointCount = val;
 			}
 		}
-		final StringBuilder builder=new StringBuilder();
-		for(int i=0;i<maxCodePointCount;i++){
-			for(int j=0;j<args.length;j++){
-				final String arg=args[j];
-				if (i<arg.codePointCount(0, arg.length())){
-					final int codePoint=arg.codePointAt(i);
+		final StringBuilder builder = new StringBuilder();
+		for (int i = 0; i < maxCodePointCount; i++) {
+			for (int j = 0; j < args.length; j++) {
+				final String arg = args[j];
+				if (i < arg.codePointCount(0, arg.length())) {
+					final int codePoint = arg.codePointAt(i);
 					builder.appendCodePoint(codePoint);
-				} else{
+				} else {
 					builder.append(space);
 				}
 			}
 			builder.append("\n");
 		}
-		return builder.substring(0, builder.length()-1);
+		return builder.substring(0, builder.length() - 1);
 	}
-	
+
 	/**
 	 * アンダースコア記法からキャメル記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
-	 * @deprecated 
+	 * @deprecated
 	 */
 	@Deprecated
 	public static String snakeToCamelCase(final String val) {
@@ -84,8 +83,7 @@ public final class StringUtils {
 	/**
 	 * アンダースコア記法からキャメル記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String snakeToCamel(final String val) {
@@ -93,17 +91,16 @@ public final class StringUtils {
 			return val;
 		}
 		final String[] splits = val.split("_");
-		final StringBuilder builder = new StringBuilder(val.length() - splits.length
-				+ 1);
+		final StringBuilder builder = new StringBuilder(val.length() - splits.length + 1);
 		if (CommonUtils.isEmpty(splits)) {
 			return "";
 		}
 		builder.append(splits[0].toLowerCase());
 		for (int i = 1; i < splits.length; i++) {
-			if (splits[i].length()>0) {
+			if (splits[i].length() > 0) {
 				builder.append(splits[i].substring(0, 1).toUpperCase());
 			}
-			if (splits[i].length()>1) {
+			if (splits[i].length() > 1) {
 				builder.append(splits[i].substring(1).toLowerCase());
 			}
 		}
@@ -113,8 +110,7 @@ public final class StringUtils {
 	/**
 	 * キャメル記法からアンダースコア記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 * @deprecated
 	 */
@@ -126,8 +122,7 @@ public final class StringUtils {
 	/**
 	 * キャメル記法からアンダースコア記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String camelToSnake(final String val) {
@@ -138,8 +133,7 @@ public final class StringUtils {
 	/**
 	 * キャメル記法からパスカル記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String camelToPascal(final String val) {
@@ -155,8 +149,7 @@ public final class StringUtils {
 	/**
 	 * パスカル記法からアンダースコア記法への変換
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String pascalToCamel(final String val) {
@@ -172,8 +165,7 @@ public final class StringUtils {
 	/**
 	 * アンダースコア記法からスネークケース記法へ変換します
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String snakeToPascal(final String val) {
@@ -184,19 +176,18 @@ public final class StringUtils {
 		if (CommonUtils.isEmpty(splits)) {
 			return "";
 		}
-		final StringBuilder builder = new StringBuilder(val.length() - splits.length
-				+ 1);
-		if (splits[0].length()>0) {
+		final StringBuilder builder = new StringBuilder(val.length() - splits.length + 1);
+		if (splits[0].length() > 0) {
 			builder.append(splits[0].substring(0, 1).toUpperCase());
 		}
-		if (splits[0].length()>1) {
+		if (splits[0].length() > 1) {
 			builder.append(splits[0].substring(1).toLowerCase());
 		}
 		for (int i = 1; i < splits.length; i++) {
-			if (splits[i].length()>0) {
+			if (splits[i].length() > 0) {
 				builder.append(splits[i].substring(0, 1).toUpperCase());
 			}
-			if (splits[i].length()>1) {
+			if (splits[i].length() > 1) {
 				builder.append(splits[i].substring(1).toLowerCase());
 			}
 		}
@@ -230,16 +221,14 @@ public final class StringUtils {
 	/**
 	 * パスカル記法の正規表現
 	 */
-	private static final Pattern PASCAL_PATTERN = Pattern
-			.compile("[A-Z]+[^a-z]*[a-z0-9]*");
+	private static final Pattern PASCAL_PATTERN = Pattern.compile("[A-Z]+[^a-z]*[a-z0-9]*");
 
 	private static final Map<String, SoftReference<String>> PASCAL_TO_UNDERSCORE_CACHE = new HashMap<String, SoftReference<String>>();
 
 	/**
 	 * パスカル記法からアンダースコア記法へ変換します。
 	 * 
-	 * @param val
-	 *            変換対象の文字列
+	 * @param val 変換対象の文字列
 	 * @return 変換後の文字列
 	 */
 	public static String pascalToUnderscore(final String val) {
@@ -249,20 +238,20 @@ public final class StringUtils {
 		if (val.length() == 1) {
 			return val;
 		}
-		SoftReference<String> ref=PASCAL_TO_UNDERSCORE_CACHE.get(val);
-		if (ref!=null){
-			final String ret=ref.get();
-			if (ret!=null) {
+		SoftReference<String> ref = PASCAL_TO_UNDERSCORE_CACHE.get(val);
+		if (ref != null) {
+			final String ret = ref.get();
+			if (ret != null) {
 				return ret;
-			} else{
-				synchronized(PASCAL_TO_UNDERSCORE_CACHE){
-					final Set<String> set=CommonUtils.set();
-					for(final Map.Entry<String, SoftReference<String>> entry:PASCAL_TO_UNDERSCORE_CACHE.entrySet()){
-						if (entry.getValue()!=null&&entry.getValue().get()==null){
+			} else {
+				synchronized (PASCAL_TO_UNDERSCORE_CACHE) {
+					final Set<String> set = CommonUtils.set();
+					for (final Map.Entry<String, SoftReference<String>> entry : PASCAL_TO_UNDERSCORE_CACHE.entrySet()) {
+						if (entry.getValue() != null && entry.getValue().get() == null) {
 							set.add(entry.getKey());
 						}
 					}
-					for(final String key:set){
+					for (final String key : set) {
 						PASCAL_TO_UNDERSCORE_CACHE.remove(key);
 					}
 				}
@@ -279,7 +268,7 @@ public final class StringUtils {
 			buf.append(matcher.group());
 		}
 		final String result = buf.toString().toUpperCase();
-		ref=new SoftReference<String>(result);
+		ref = new SoftReference<String>(result);
 		PASCAL_TO_UNDERSCORE_CACHE.putIfAbsent(val, ref);
 		return result;
 	}
@@ -290,8 +279,7 @@ public final class StringUtils {
 			final String serchStr = "{" + i + "}";
 			final int pos = buf.indexOf(serchStr);
 			if (pos >= 0) {
-				buf.replace(pos, pos + serchStr.length(),
-						convertNullToString(args[i]));
+				buf.replace(pos, pos + serchStr.length(), convertNullToString(args[i]));
 			}
 		}
 		return buf.toString();
@@ -355,8 +343,7 @@ public final class StringUtils {
 	 * @param cStart
 	 * @param cEnd
 	 */
-	public static boolean inRange(final String value, final char cStart,
-			final char cEnd) {
+	public static boolean inRange(final String value, final char cStart, final char cEnd) {
 		if (value == null) {
 			return true;
 		}
@@ -386,8 +373,7 @@ public final class StringUtils {
 	 * @param value
 	 * @param groupNo
 	 */
-	public static String getGroupString(final Pattern pattern,
-			final String value, final int groupNo) {
+	public static String getGroupString(final Pattern pattern, final String value, final int groupNo) {
 		if (value == null) {
 			return value;
 		}
@@ -454,46 +440,48 @@ public final class StringUtils {
 		}
 		return result.toArray(EMPTY_STRING_ARRAY);
 	}
-	
+
 	/**
 	 * 表示上の幅を取得します。
+	 * 
 	 * @param val
 	 */
-	public static int getDisplayWidth(final String val){
-		if (val ==null){
+	public static int getDisplayWidth(final String val) {
+		if (val == null) {
 			return 0;
 		}
-		int count=0;
-		int i=0;
-		final int codePointLen=val.codePointCount(0, val.length());
-		while(i<codePointLen){
-			final int codePoint=val.codePointAt(i++);
-			if (isHalf(codePoint)){
+		int count = 0;
+		int i = 0;
+		final int codePointLen = val.codePointCount(0, val.length());
+		while (i < codePointLen) {
+			final int codePoint = val.codePointAt(i++);
+			if (isHalf(codePoint)) {
 				count++;
-			} else{
-				count=count+2;
+			} else {
+				count = count + 2;
 			}
 		}
 		return count;
 	}
-	
+
 	/**
 	 * 表示上の幅を取得します。
+	 * 
 	 * @param val
 	 */
-	public static int getDisplayWidth(final StringBuilder val){
-		if (val ==null){
+	public static int getDisplayWidth(final StringBuilder val) {
+		if (val == null) {
 			return 0;
 		}
-		int count=0;
-		int i=0;
-		final int codePointLen=val.codePointCount(0, val.length());
-		while(i<codePointLen){
-			final int codePoint=val.codePointAt(i++);
-			if (isHalf(codePoint)){
+		int count = 0;
+		int i = 0;
+		final int codePointLen = val.codePointCount(0, val.length());
+		while (i < codePointLen) {
+			final int codePoint = val.codePointAt(i++);
+			if (isHalf(codePoint)) {
 				count++;
-			} else{
-				count=count+2;
+			} else {
+				count = count + 2;
 			}
 		}
 		return count;
@@ -501,39 +489,40 @@ public final class StringUtils {
 
 	/**
 	 * 指定したコードポイントが半角かを返します。
+	 * 
 	 * @param codePoint コードポイント
 	 */
-	public static boolean isHalf(final int codePoint){
+	public static boolean isHalf(final int codePoint) {
 		final Character.UnicodeBlock unicodeBlock = Character.UnicodeBlock.of(codePoint);
-		//latin1
-		if (Character.UnicodeBlock.BASIC_LATIN.equals(unicodeBlock)){
+		// latin1
+		if (Character.UnicodeBlock.BASIC_LATIN.equals(unicodeBlock)) {
 			return true;
-		}else if (Character.UnicodeBlock.ARROWS.equals(unicodeBlock)){
+		} else if (Character.UnicodeBlock.ARROWS.equals(unicodeBlock)) {
 			return true;
-		}else if (Character.UnicodeBlock.LATIN_1_SUPPLEMENT.equals(unicodeBlock)){
+		} else if (Character.UnicodeBlock.LATIN_1_SUPPLEMENT.equals(unicodeBlock)) {
 			return true;
 		}
-		//half kana
-		if (codePoint>=(0xFF61)&&codePoint<=(0xFF9F)){
+		// half kana
+		if (codePoint >= (0xFF61) && codePoint <= (0xFF9F)) {
 			return true;
 		}
 		return false;
 	}
-	
+
 	public static String substringCodePoint(final String target, final int startIndex, final int endIndex) {
-		if (target==null) {
+		if (target == null) {
 			return target;
 		}
-	    final char[] charArray = target.toCharArray();
-	    final int start = target.offsetByCodePoints(0, startIndex);
-	    final int end = target.offsetByCodePoints(0, endIndex);
-	    int codePoint = 0;
-	    final StringBuilder builder = new StringBuilder(endIndex); 
-	    for (int i = start; i < end; i += Character.charCount(codePoint)) {
-	        codePoint = Character.codePointAt(charArray, i);
-	        builder.append(String.valueOf(Character.toChars(codePoint)));
-	    }
-	    return builder.toString();
+		final char[] charArray = target.toCharArray();
+		final int start = target.offsetByCodePoints(0, startIndex);
+		final int end = target.offsetByCodePoints(0, endIndex);
+		int codePoint = 0;
+		final StringBuilder builder = new StringBuilder(endIndex);
+		for (int i = start; i < end; i += Character.charCount(codePoint)) {
+			codePoint = Character.codePointAt(charArray, i);
+			builder.append(String.valueOf(Character.toChars(codePoint)));
+		}
+		return builder.toString();
 	}
 
 }

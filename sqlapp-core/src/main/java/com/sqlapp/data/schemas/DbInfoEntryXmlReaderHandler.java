@@ -51,8 +51,7 @@ class DbInfoEntryXmlReaderHandler extends AbstractCollectionHandler<DbInfoEntry>
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		DbInfoEntry val = createNewInstance();
 		while (reader.hasNext()) {
 			if (reader.isStartElement()) {
@@ -71,9 +70,8 @@ class DbInfoEntryXmlReaderHandler extends AbstractCollectionHandler<DbInfoEntry>
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		DbInfoEntry dbInfoEntry = cast(ownObject);
 		if (childObject != null) {
 			Entry<String, String> entry = cast(childObject);

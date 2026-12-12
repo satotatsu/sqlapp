@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.data.schemas;
+
 /**
  * ソートをされないことを示すマーカーインタフェース
+ * 
  * @author 竜夫
  *
  */

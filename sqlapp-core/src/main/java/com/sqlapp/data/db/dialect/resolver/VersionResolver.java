@@ -30,7 +30,7 @@ public interface VersionResolver extends Serializable {
 	 * 
 	 * @param majorVersion major version
 	 * @param minorVersion minor version
-	 * @param revision revision
+	 * @param revision     revision
 	 * @return dialect
 	 */
 	Dialect getDialect(int majorVersion, int minorVersion, Integer revision);

@@ -118,6 +118,49 @@ class Firebird30MetadataReaderTest {
 		}
 	}
 
+	@Test
+	void upsertMergeWorksOn30() throws Exception {
+		try (Connection connection = createConnection()) {
+			FirebirdBulkInsertTest.assertUpsertKeepsColumnsOutsideUpdateColumns(connection,
+					"SQLAPP_UPSERT_COLUMNS_FB30");
+		}
+	}
+
+	/**
+	 * MON$TABLE_STATS has a row per statistics group; after DML in this attachment
+	 * the table is still read exactly once.
+	 */
+	@Test
+	void readsEachTableOnceDespiteMonitoringStatistics() throws SQLException {
+		try (Connection connection = createConnection(); Statement statement = connection.createStatement()) {
+			try {
+				statement.execute("DROP TABLE METADATA30_STATS");
+			} catch (SQLException ignored) {
+			}
+			statement.execute("CREATE TABLE METADATA30_STATS (ID INTEGER PRIMARY KEY, TXT VARCHAR(20))");
+			connection.setAutoCommit(false);
+			statement.execute("INSERT INTO METADATA30_STATS VALUES (1, 'a')");
+			statement.execute("UPDATE METADATA30_STATS SET TXT = 'b' WHERE ID = 1");
+			try (var rs = statement.executeQuery("SELECT COUNT(*) FROM METADATA30_STATS")) {
+				rs.next();
+			}
+			try (var rs = statement
+					.executeQuery("SELECT COUNT(*) FROM MON$TABLE_STATS WHERE MON$TABLE_NAME = 'METADATA30_STATS'")) {
+				rs.next();
+				// Precondition: statistics exist in more than one group.
+				assertTrue(rs.getInt(1) > 1, "statistics rows: " + rs.getInt(1));
+			}
+			var reader = DialectResolver.getInstance().getDialect(connection).getCatalogReader().getSchemaReader()
+					.getTableReader();
+			reader.setObjectName("METADATA30_STATS");
+			var tables = reader.getAll(connection);
+			assertEquals(1, tables.size());
+			// Diagnostic only: whether the database-wide group carries per-table counters.
+			System.out.println("METADATA30_STATS statistics: " + tables.get(0).getStatistics());
+			connection.commit();
+		}
+	}
+
 	private Connection createConnection() throws SQLException {
 		String url = "jdbc:firebirdsql://localhost:" + FIREBIRD.getMappedPort(3050)
 				+ "//firebird/data/test.fdb?encoding=UTF8";

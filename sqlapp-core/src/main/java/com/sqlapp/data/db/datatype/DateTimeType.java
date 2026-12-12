@@ -19,48 +19,53 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 /**
  * DATETIMEを表す型
+ * 
  * @author satoh
  *
  */
-public class DateTimeType extends AbstractNoSizeType<DateTimeType>{
+public class DateTimeType extends AbstractNoSizeType<DateTimeType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public DateTimeType(){
+	public DateTimeType() {
 		this(DataType.DATETIME.getTypeName());
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public DateTimeType(String dataTypeName){
+	public DateTimeType(String dataTypeName) {
 		this.setDataType(DataType.DATETIME);
 		this.initialize(dataTypeName);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DateTimeType)){
+		if (!(obj instanceof DateTimeType)) {
 			return false;
 		}
 		return true;

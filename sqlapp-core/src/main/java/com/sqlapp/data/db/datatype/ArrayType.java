@@ -24,47 +24,53 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * ARRAYを表す型
+ * 
  * @author satoh
  *
  */
-public class ArrayType extends AbstractNoSizeType<ArrayType>{
+public class ArrayType extends AbstractNoSizeType<ArrayType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public ArrayType(){
+	public ArrayType() {
 		this(DataType.ARRAY.getTypeName());
 	}
-	
-	protected ArrayType(String dataTypeName){
+
+	protected ArrayType(String dataTypeName) {
 		this.setDataType(DataType.ARRAY);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof ArrayType)){
+		if (!(obj instanceof ArrayType)) {
 			return false;
 		}
 		return true;

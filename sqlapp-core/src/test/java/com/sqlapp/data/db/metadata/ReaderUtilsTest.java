@@ -34,4 +34,12 @@ public class ReaderUtilsTest extends AbstractTest {
 		final String expected = FileUtils.getResource(this, "create_view_statement1.sql");
 		assertEquals(expected, ReaderUtils.getViewStatement(input));
 	}
+
+	@Test
+	public void testGetViewStatementWithAliases() {
+		// The first AS after the view name starts the query, not an alias in it.
+		assertEquals("SELECT COUNT(*) AS n FROM dbo.items AS i",
+				ReaderUtils.getViewStatement("CREATE VIEW dbo.counts_as AS SELECT COUNT(*) AS n FROM dbo.items AS i"));
+		assertEquals("SELECT id FROM t", ReaderUtils.getViewStatement("create view v_bas\nAS\nSELECT id FROM t;"));
+	}
 }

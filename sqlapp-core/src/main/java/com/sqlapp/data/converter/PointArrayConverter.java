@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Point;
 
 /**
  * Point配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class PointArrayConverter extends AbstractArrayConverter<Point[],Point>{
+public class PointArrayConverter extends AbstractArrayConverter<Point[], Point> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class PointArrayConverter extends AbstractArrayConverter<Point[],Point>{
 
 	@Override
 	protected void setArray(Point[] array, int i, Point value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

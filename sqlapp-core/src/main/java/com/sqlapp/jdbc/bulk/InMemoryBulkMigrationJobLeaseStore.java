@@ -8,11 +8,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Process-local lease store intended for tests and single-process execution. */
-public final class InMemoryBulkMigrationJobLeaseStore
-		implements BulkMigrationJobLeaseStore {
-	private final ConcurrentMap<String, BulkMigrationJobLease> leases =
-			new ConcurrentHashMap<>();
+/**
+ * Process-local lease store intended for tests and single-process execution.
+ */
+public final class InMemoryBulkMigrationJobLeaseStore implements BulkMigrationJobLeaseStore {
+	private final ConcurrentMap<String, BulkMigrationJobLease> leases = new ConcurrentHashMap<>();
 
 	@Override
 	public Optional<BulkMigrationJobLease> load(final String jobId) {
@@ -47,10 +47,8 @@ public final class InMemoryBulkMigrationJobLeaseStore
 		}
 		final AtomicBoolean renewed = new AtomicBoolean();
 		leases.computeIfPresent(lease.jobId(), (key, current) -> {
-			if (current.ownerId().equals(lease.ownerId())
-					&& current.acquisitionId().equals(lease.acquisitionId())
-					&& current.planFingerprint().equals(lease.planFingerprint())
-					&& !current.isExpiredAt(now)) {
+			if (current.ownerId().equals(lease.ownerId()) && current.acquisitionId().equals(lease.acquisitionId())
+					&& current.planFingerprint().equals(lease.planFingerprint()) && !current.isExpiredAt(now)) {
 				renewed.set(true);
 				return lease;
 			}
@@ -62,16 +60,15 @@ public final class InMemoryBulkMigrationJobLeaseStore
 	@Override
 	public void release(final BulkMigrationJobLease lease) {
 		Objects.requireNonNull(lease, "lease");
-		leases.computeIfPresent(lease.jobId(), (key, current) ->
-				current.acquisitionId().equals(lease.acquisitionId()) ? null : current);
+		leases.computeIfPresent(lease.jobId(),
+				(key, current) -> current.acquisitionId().equals(lease.acquisitionId()) ? null : current);
 	}
 
 	@Override
 	public void release(final String jobId, final String ownerId) {
 		requireId(jobId, "jobId");
 		requireId(ownerId, "ownerId");
-		leases.computeIfPresent(jobId, (key, current) ->
-				current.ownerId().equals(ownerId) ? null : current);
+		leases.computeIfPresent(jobId, (key, current) -> current.ownerId().equals(ownerId) ? null : current);
 	}
 
 	private static void requireId(final String value, final String name) {

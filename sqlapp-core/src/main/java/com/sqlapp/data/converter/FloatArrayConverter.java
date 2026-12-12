@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * float配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class FloatArrayConverter extends AbstractArrayConverter<float[],Float>{
+public class FloatArrayConverter extends AbstractArrayConverter<float[], Float> {
 
 	/**
 	 * serialVersionUID
@@ -42,10 +43,10 @@ public class FloatArrayConverter extends AbstractArrayConverter<float[],Float>{
 
 	@Override
 	protected void setArray(float[] array, int i, Float value) {
-		if (value!=null){
-			array[i]=value;
-		} else{
-			array[i]=0;
+		if (value != null) {
+			array[i] = value;
+		} else {
+			array[i] = 0;
 		}
 	}
 

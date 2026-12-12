@@ -63,6 +63,7 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 		final MySqlSqlBuilder builder = createSqlBuilder();
 		final Table originalTable = difference.getOriginal(Table.class);
 		final Table table = difference.getTarget(Table.class);
+		validateSchemaExtensionChanges(originalTable, table, allDiff);
 		addAlterTable(originalTable, builder);
 		//
 		Difference<?> tableProp = allDiff.get(SchemaProperties.NAME.getLabel());

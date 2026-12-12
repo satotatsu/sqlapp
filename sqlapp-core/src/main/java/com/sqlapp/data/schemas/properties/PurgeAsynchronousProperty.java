@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface PurgeAsynchronousProperty<T> {
 	boolean isPurgeAsynchronous();
+
 	T setPurgeAsynchronous(boolean value);
 }

@@ -27,10 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class ExternalTableCollection extends
-		AbstractSchemaObjectCollection<ExternalTable> implements
-		HasParent<Schema>
-, NewElement<ExternalTable, ExternalTableCollection>{
+public final class ExternalTableCollection extends AbstractSchemaObjectCollection<ExternalTable>
+		implements HasParent<Schema>, NewElement<ExternalTable, ExternalTableCollection> {
 
 	/**
 	 * serialVersionUID
@@ -51,15 +49,15 @@ public final class ExternalTableCollection extends
 	}
 
 	@Override
-	protected Supplier<ExternalTableCollection> newInstance(){
-		return ()->new ExternalTableCollection();
+	protected Supplier<ExternalTableCollection> newInstance() {
+		return () -> new ExternalTableCollection();
 	}
-	
+
 	@Override
-	public ExternalTableCollection clone(){
-		return (ExternalTableCollection)super.clone();
+	public ExternalTableCollection clone() {
+		return (ExternalTableCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -93,6 +91,6 @@ public final class ExternalTableCollection extends
 
 	@Override
 	protected Supplier<ExternalTable> getElementSupplier() {
-		return ()->new ExternalTable();
+		return () -> new ExternalTable();
 	}
 }

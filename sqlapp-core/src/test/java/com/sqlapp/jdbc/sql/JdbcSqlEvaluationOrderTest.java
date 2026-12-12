@@ -21,14 +21,20 @@ import com.sqlapp.jdbc.sql.node.ForNode;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 
 class JdbcSqlEvaluationOrderTest {
-	private SqlNode parse(String sql) { return SqlParser.getInstance().parse(null, sql); }
+	private SqlNode parse(String sql) {
+		return SqlParser.getInstance().parse(null, sql);
+	}
+
 	private Connection database() throws SQLException {
 		return DriverManager.getConnection("jdbc:hsqldb:mem:" + UUID.randomUUID(), "sa", "");
 	}
+
 	private ResultSetNextHandler collect(List<Integer> rows) {
 		return new ResultSetNextHandler() {
 			@Override
-			public void handleResultSetNext(ExResultSet resultSet) throws SQLException { rows.add(resultSet.getInt(1)); }
+			public void handleResultSetNext(ExResultSet resultSet) throws SQLException {
+				rows.add(resultSet.getInt(1));
+			}
 		};
 	}
 
@@ -65,21 +71,24 @@ class JdbcSqlEvaluationOrderTest {
 			List<Integer> rows = new ArrayList<>();
 			JdbcQueryHandler handler = new JdbcQueryHandler(counted, collect(rows)) {
 				@Override
-				protected StatementSqlParametersHolder createStatement(Connection connection, Object context, Integer limit)
-						throws SQLException {
+				protected StatementSqlParametersHolder createStatement(Connection connection, Object context,
+						Integer limit) throws SQLException {
 					((ParametersContext) context).put("value", 2);
 					return super.createStatement(connection, context, limit);
 				}
+
 				@Override
-				protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection, ParametersContext context)
-						throws SQLException {
+				protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection,
+						ParametersContext context) throws SQLException {
 					context.put("value", 2);
 					return super.createStatementScrollInsensitive(connection, context);
 				}
 			};
 			ParametersContext context = new ParametersContext();
 			context.put("value", 1);
-			try (Connection connection = database()) { handler.execute(connection, context, 1, offset); }
+			try (Connection connection = database()) {
+				handler.execute(connection, context, 1, offset);
+			}
 			assertEquals(List.of(2), rows);
 			assertEquals(1, evaluations.get());
 		}
@@ -106,7 +115,9 @@ class JdbcSqlEvaluationOrderTest {
 				return new StatementSqlParametersHolder(createStatement(connection, parameters, limit), parameters);
 			}
 		};
-		try (Connection connection = database()) { handler.execute(connection, new ParametersContext()); }
+		try (Connection connection = database()) {
+			handler.execute(connection, new ParametersContext());
+		}
 		assertEquals(1, evaluations.get());
 		assertEquals(List.of(1), rows);
 	}
@@ -119,9 +130,12 @@ class JdbcSqlEvaluationOrderTest {
 		List<Integer> rows = new ArrayList<>();
 		JdbcQueryHandler handler = new JdbcQueryHandler(new SqlNode("VALUES(1),(2),(3)"), collect(rows)) {
 			@Override
-			protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection, ParametersContext actual)
-					throws SQLException {
-				if (fail[0]) { fail[0] = false; throw new SQLException("injected"); }
+			protected StatementSqlParametersHolder createStatementScrollInsensitive(Connection connection,
+					ParametersContext actual) throws SQLException {
+				if (fail[0]) {
+					fail[0] = false;
+					throw new SQLException("injected");
+				}
 				return super.createStatementScrollInsensitive(connection, actual);
 			}
 		};
@@ -144,7 +158,8 @@ class JdbcSqlEvaluationOrderTest {
 		source.put("nullable", null);
 		Map<String, Object> before = new LinkedHashMap<>(source);
 		SqlNode root = parse("/*for x:items*/ /*end*/");
-		ForNode loop = (ForNode) root.getChildNodes().stream().filter(ForNode.class::isInstance).findFirst().orElseThrow();
+		ForNode loop = (ForNode) root.getChildNodes().stream().filter(ForNode.class::isInstance).findFirst()
+				.orElseThrow();
 		loop.addChildNode(new CommentNode() {
 			@Override
 			@SuppressWarnings("unchecked")
@@ -157,7 +172,8 @@ class JdbcSqlEvaluationOrderTest {
 				assertFalse(local.containsKey("nullable"));
 				assertTrue(local.keySet().remove("other"));
 				local.put("value", 9);
-				Map.Entry<Object, Object> entry = local.entrySet().stream().filter(e -> e.getKey().equals("value")).findFirst().orElseThrow();
+				Map.Entry<Object, Object> entry = local.entrySet().stream().filter(e -> e.getKey().equals("value"))
+						.findFirst().orElseThrow();
 				assertEquals(9, entry.setValue(10));
 				assertEquals(10, local.get("value"));
 				assertTrue(local.values().remove(10));
@@ -182,7 +198,8 @@ class JdbcSqlEvaluationOrderTest {
 		assertEquals(2, left.getParameterSize());
 		assertTrue(parse("a=/*a*/0 AND b=/*b*/0").reEval(Map.of("a", 3, "b", 4), left));
 		assertEquals(sql, left.getSql());
-		assertEquals(List.of(3, 4), left.getBindParameters().stream().flatMap(BindParameterHolder::stream).map(BindParameter::getValue).toList());
+		assertEquals(List.of(3, 4), left.getBindParameters().stream().flatMap(BindParameterHolder::stream)
+				.map(BindParameter::getValue).toList());
 		BindParameterHolder group = new BindParameterHolder();
 		group.getBindParameters().add(new BindParameter());
 		group.getBindParameters().add(new BindParameter());

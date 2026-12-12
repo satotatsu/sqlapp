@@ -74,6 +74,11 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  */
 public class Postgres extends Dialect {
 	@Override
+	public com.sqlapp.jdbc.CopyExecutor getCopyExecutor() {
+		return new com.sqlapp.data.db.dialect.postgres.sql.PostgresCopyExecutor(this);
+	}
+
+	@Override
 	protected ColumnMigration.Result convertColumnForMigration(final Column source) {
 		if (source.getDataType() != DataType.TIMESTAMPVERSION
 				|| !"TIMESTAMP".equalsIgnoreCase(source.getDataTypeName())) {
@@ -627,6 +632,11 @@ public class Postgres extends Dialect {
 		return "PostgreSQL";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -871,4 +881,19 @@ public class Postgres extends Dialect {
 		return true;
 	}
 
+	@Override
+	public boolean supportsIndexNullsOrder() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsPartialIndexes() {
+		return true;
+	}
+
+	/** Before PostgreSQL 18, generated columns are always STORED. */
+	@Override
+	public boolean supportsVirtualGeneratedColumns() {
+		return false;
+	}
 }

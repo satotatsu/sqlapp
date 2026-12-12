@@ -296,6 +296,11 @@ public class MySql extends Dialect {
 		return "MySQL";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -548,4 +553,17 @@ public class MySql extends Dialect {
 		statement.setFetchSize(Integer.MIN_VALUE);
 	}
 
+	/**
+	 * MySQL and MariaDB index definitions accept BTREE, HASH, RTREE, FULLTEXT and
+	 * SPATIAL; other types, such as SQL Server CLUSTERED, are rejected when
+	 * generated, so tables from other products drop them.
+	 */
+	@Override
+	public boolean keepsIndexType(final com.sqlapp.data.schemas.Table table, final com.sqlapp.data.schemas.Index index,
+			final com.sqlapp.data.schemas.IndexType indexType) {
+		return switch (indexType) {
+		case BTree, Hash, RTree, FullText, Spatial -> true;
+		default -> false;
+		};
+	}
 }

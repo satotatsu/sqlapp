@@ -33,15 +33,16 @@ final class MigrationSnapshotTargetValidator {
 		requireUniqueCurrentKeys(connection, dialect, table, definition);
 	}
 
-	private static void requireRowInvariants(final Connection connection, final Dialect dialect,
-			final String table, final MigrationSnapshotDefinition definition) throws SQLException {
-		if (definition.currentColumn() == null) return;
+	private static void requireRowInvariants(final Connection connection, final Dialect dialect, final String table,
+			final MigrationSnapshotDefinition definition) throws SQLException {
+		if (definition.currentColumn() == null)
+			return;
 		final String validTo = dialect.quote(definition.validToColumn());
 		final String current = dialect.quote(definition.currentColumn());
-		final StringBuilder sql = new StringBuilder("SELECT 1 FROM ").append(table).append(" WHERE (")
-				.append(validTo).append(" IS NULL AND (").append(current).append(" IS NULL OR ").append(current)
-				.append(" <> ?)) OR (").append(validTo).append(" IS NOT NULL AND (").append(current)
-				.append(" IS NULL OR ").append(current).append(" <> ?))");
+		final StringBuilder sql = new StringBuilder("SELECT 1 FROM ").append(table).append(" WHERE (").append(validTo)
+				.append(" IS NULL AND (").append(current).append(" IS NULL OR ").append(current).append(" <> ?)) OR (")
+				.append(validTo).append(" IS NOT NULL AND (").append(current).append(" IS NULL OR ").append(current)
+				.append(" <> ?))");
 		try (var statement = connection.prepareStatement(sql.toString())) {
 			statement.setBoolean(1, true);
 			statement.setBoolean(2, false);
@@ -66,32 +67,47 @@ final class MigrationSnapshotTargetValidator {
 	}
 
 	private static Instant timestamp(final Object value) throws SQLException {
-		if (value == null) return null;
-		if (value instanceof Instant instant) return instant;
-		if (value instanceof Timestamp timestamp) return timestamp.toInstant();
-		if (value instanceof java.util.Date date) return date.toInstant();
-		if (value instanceof OffsetDateTime dateTime) return dateTime.toInstant();
-		if (value instanceof LocalDateTime dateTime) return dateTime.atZone(ZoneId.systemDefault()).toInstant();
-		if (value instanceof LocalDate date) return date.atStartOfDay(ZoneId.systemDefault()).toInstant();
-		if (value instanceof Number number) return Instant.ofEpochMilli(number.longValue());
+		if (value == null)
+			return null;
+		if (value instanceof Instant instant)
+			return instant;
+		if (value instanceof Timestamp timestamp)
+			return timestamp.toInstant();
+		if (value instanceof java.util.Date date)
+			return date.toInstant();
+		if (value instanceof OffsetDateTime dateTime)
+			return dateTime.toInstant();
+		if (value instanceof LocalDateTime dateTime)
+			return dateTime.atZone(ZoneId.systemDefault()).toInstant();
+		if (value instanceof LocalDate date)
+			return date.atStartOfDay(ZoneId.systemDefault()).toInstant();
+		if (value instanceof Number number)
+			return Instant.ofEpochMilli(number.longValue());
 		if (value instanceof CharSequence text) {
 			final String string = text.toString();
-			try { return Instant.parse(string); }
-			catch (java.time.format.DateTimeParseException e) { /* try JDBC/local forms */ }
-			try { return OffsetDateTime.parse(string).toInstant(); }
-			catch (java.time.format.DateTimeParseException e) { /* try JDBC/local forms */ }
-			try { return Timestamp.valueOf(string).toInstant(); }
-			catch (IllegalArgumentException e) { /* try date-only form */ }
-			try { return LocalDate.parse(string).atStartOfDay(ZoneId.systemDefault()).toInstant(); }
-			catch (java.time.format.DateTimeParseException e) {
+			try {
+				return Instant.parse(string);
+			} catch (java.time.format.DateTimeParseException e) {
+				/* try JDBC/local forms */ }
+			try {
+				return OffsetDateTime.parse(string).toInstant();
+			} catch (java.time.format.DateTimeParseException e) {
+				/* try JDBC/local forms */ }
+			try {
+				return Timestamp.valueOf(string).toInstant();
+			} catch (IllegalArgumentException e) {
+				/* try date-only form */ }
+			try {
+				return LocalDate.parse(string).atStartOfDay(ZoneId.systemDefault()).toInstant();
+			} catch (java.time.format.DateTimeParseException e) {
 				throw new SQLException("Unsupported snapshot validity timestamp value: " + string, e);
 			}
 		}
 		throw new SQLException("Unsupported snapshot validity timestamp type: " + value.getClass().getName());
 	}
 
-	private static void requireUniqueCurrentKeys(final Connection connection, final Dialect dialect,
-			final String table, final MigrationSnapshotDefinition definition) throws SQLException {
+	private static void requireUniqueCurrentKeys(final Connection connection, final Dialect dialect, final String table,
+			final MigrationSnapshotDefinition definition) throws SQLException {
 		final List<String> keys = definition.keyColumns();
 		final String keyList = keys.stream().map(dialect::quote).collect(Collectors.joining(", "));
 		final String nullKey = keys.stream().map(x -> "COUNT(" + dialect.quote(x) + ") = 0")
@@ -101,7 +117,8 @@ final class MigrationSnapshotTargetValidator {
 		try (var statement = connection.createStatement()) {
 			statement.setMaxRows(1);
 			try (var resultSet = statement.executeQuery(sql)) {
-				if (resultSet.next()) throw new SQLException("current target snapshot contains duplicate or null snapshot keys");
+				if (resultSet.next())
+					throw new SQLException("current target snapshot contains duplicate or null snapshot keys");
 			}
 		}
 	}
@@ -110,7 +127,8 @@ final class MigrationSnapshotTargetValidator {
 			throws SQLException {
 		statement.setMaxRows(1);
 		try (var resultSet = statement.executeQuery()) {
-			if (resultSet.next()) throw new SQLException(message);
+			if (resultSet.next())
+				throw new SQLException(message);
 		}
 	}
 }

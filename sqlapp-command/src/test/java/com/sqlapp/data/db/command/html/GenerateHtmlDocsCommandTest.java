@@ -34,7 +34,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.command.viewpoint.SchemaViewpointsIO;
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.CharacterSemantics;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.NotNullConstraint;
 import com.sqlapp.data.schemas.Index;
@@ -208,6 +210,130 @@ public class GenerateHtmlDocsCommandTest {
 			assertTrue(local.contains(": \"partition of\""));
 			assertFalse(local.contains("OTHER_BASE"));
 		}
+	}
+
+	@Test
+	void createsCompactRelationsWithoutForeignKeys() throws IOException {
+		for (boolean logical : new boolean[] { false, true }) {
+			Catalog catalog = new Catalog("CAT");
+			Schema schema = new Schema("PUBLIC");
+			Table table = new Table("WIDE_TABLE");
+			catalog.getSchemas().add(schema);
+			schema.getTables().add(table);
+			for (int i = 0; i < 10; i++) {
+				table.getColumns().add(new Column("COL" + i).setDataType(DataType.INT));
+			}
+			table.setPrimaryKey("PK_WIDE_TABLE", table.getColumns().get("COL9"));
+			if (logical) {
+				table.setDisplayName("論理テーブル");
+			}
+			Path output = testProjectDir.toPath().resolve("compact-" + logical);
+			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
+			command.setCatalog(catalog);
+			command.setOutputDirectory(output.toFile());
+			command.setMultiThread(false);
+			command.run();
+
+			String html = Files.readString(output.resolve("relationships.html"));
+			assertTrue(html.contains("href=\"#Compact\""));
+			assertEquals(logical, html.contains("href=\"#LogicalCompact\""));
+			assertEquals(logical, html.contains("href=\"#LogicalFull\""));
+			for (String suffix : logical ? java.util.List.of("", "_logical") : java.util.List.of("")) {
+				String name = "_summary_relations_small" + suffix;
+				assertTrue(html.contains("diagrams/" + name + ".svg"));
+				String svg = Files.readString(output.resolve("diagrams/" + name + ".svg"));
+				String mermaid = Files.readString(output.resolve("diagrams/" + name + ".mmd"));
+				for (String diagram : java.util.List.of(svg, mermaid)) {
+					assertTrue(diagram.contains("COL0"));
+					assertTrue(diagram.contains("COL9"));
+					assertFalse(diagram.contains("COL7"));
+				}
+				String full = Files.readString(output.resolve("diagrams/_summary_relations_large" + suffix + ".mmd"));
+				assertTrue(full.contains("COL7"));
+			}
+		}
+	}
+
+	@Test
+	void preservesOracleVarcharLengthsAndCharacterSemanticsInDdl() {
+		Catalog catalog = new Catalog("CAT");
+		catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+		Schema schema = new Schema("APP");
+		Table table = new Table("SAMPLE");
+		catalog.getSchemas().add(schema);
+		schema.getTables().add(table);
+		table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(2048));
+		table.getColumns().add(new Column("BYTE_TEXT").setDataType(DataType.VARCHAR).setLength(4000)
+				.setCharacterSemantics(CharacterSemantics.Byte));
+		table.getColumns().add(new Column("CHAR_TEXT").setDataType(DataType.VARCHAR).setLength(2048)
+				.setCharacterSemantics(CharacterSemantics.Char));
+
+		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+		assertTrue(ddl.contains("VARCHAR2(2048)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(4000 Byte)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(2048 Char)"), ddl);
+		assertFalse(ddl.contains("CLOB"), ddl);
+	}
+
+	@Test
+	void retainsOracleMaxStringSizeForTableDdl() throws Exception {
+		for (String mode : new String[] { "STANDARD", "EXTENDED" }) {
+			Catalog catalog = new Catalog("CAT");
+			catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+			var dialect = DialectResolver.getInstance().getDialect("Oracle", 19, 0, null,
+					java.util.Map.of("oracle.maxStringSize", mode));
+			catalog.setDialect(dialect);
+			Schema schema = new Schema("APP");
+			Table table = new Table("SAMPLE");
+			catalog.getSchemas().add(schema);
+			schema.getTables().add(table);
+			table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(5000));
+
+			String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+			assertSame(dialect, table.getDialect());
+			assertEquals("EXTENDED".equals(mode), ddl.contains("VARCHAR2(5000)"), ddl);
+			assertEquals("STANDARD".equals(mode), ddl.contains("CLOB"), ddl);
+			Schema restoredSchema = SchemaUtils.readXml(new java.io.StringReader(schema.clone().asXml()));
+			assertEquals(ddl, new GenerateHtmlDocsCommand().createTableDdl(restoredSchema.getTables().get("SAMPLE")));
+			Catalog restored = SchemaUtils.readXml(new java.io.StringReader(catalog.asXml()));
+			Table restoredTable = restored.getSchemas().get("APP").getTables().get("SAMPLE");
+			assertEquals(ddl, new GenerateHtmlDocsCommand().createTableDdl(restoredTable));
+		}
+	}
+
+	@Test
+	void usesExplicitDialectForDetachedTableDdl() {
+		Table table = new Table("SAMPLE");
+		table.setDialect(DialectResolver.getInstance().getDialect("Oracle", 19, 0));
+		table.getColumns().add(new Column("TEXT").setDataType(DataType.VARCHAR).setLength(2048));
+
+		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+		assertTrue(ddl.contains("VARCHAR2(2048)"), ddl);
+		assertFalse(ddl.contains("CLOB"), ddl);
+	}
+
+	@Test
+	void separatesOracleTableAndIndexDdlWithoutNullTerminators() {
+		Catalog catalog = new Catalog("CAT");
+		catalog.setProductName("Oracle").setProductMajorVersion(19).setProductMinorVersion(0);
+		Schema schema = new Schema("APP");
+		Table table = new Table("SAMPLE");
+		catalog.getSchemas().add(schema);
+		schema.getTables().add(table);
+		Column column = new Column("ID").setDataType(DataType.INT);
+		table.getColumns().add(column);
+		table.getIndexes().add(new Index("IX_SAMPLE", column));
+
+		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
+
+		assertTrue(ddl.contains("CREATE TABLE"));
+		assertTrue(ddl.contains("CREATE INDEX"));
+		assertFalse(ddl.contains("null"));
+		assertTrue(ddl.contains("\n;\nCREATE INDEX"), ddl);
+		assertTrue(ddl.endsWith(";"), ddl);
 	}
 
 	@Test

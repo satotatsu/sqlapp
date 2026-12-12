@@ -34,10 +34,10 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface IndexProperty<T extends DbCommonObject<?>> extends IndexNameProperty<T>{
+public interface IndexProperty<T extends DbCommonObject<?>> extends IndexNameProperty<T> {
 
-	default Index getIndex(){
-		Index obj= SimpleBeanUtils.getField(this, SchemaProperties.INDEX_NAME.getLabel().replaceAll("Name", ""));
+	default Index getIndex() {
+		Index obj = SimpleBeanUtils.getField(this, SchemaProperties.INDEX_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setIndex(obj);
 		}
@@ -45,31 +45,31 @@ public interface IndexProperty<T extends DbCommonObject<?>> extends IndexNamePro
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setIndex(Index value){
-		if (this instanceof DbObject){
-			value=SchemaUtils.getIndexFromParent(value, (DbCommonObject<?>)this);
+	default T setIndex(Index value) {
+		if (this instanceof DbObject) {
+			value = SchemaUtils.getIndexFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.INDEX_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getIndexName(){
-		return getIndex()==null?null:getIndex().getName();
+	default String getIndexName() {
+		return getIndex() == null ? null : getIndex().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setIndexName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setIndex(null);
-		} else{
-			if (this.getIndex()==null||!CommonUtils.eq(this.getIndexName(), name)){
-				Index obj=new Index(name);
+		} else {
+			if (this.getIndex() == null || !CommonUtils.eq(this.getIndexName(), name)) {
+				Index obj = new Index(name);
 				this.setIndex(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

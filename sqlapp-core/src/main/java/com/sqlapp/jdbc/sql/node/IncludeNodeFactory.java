@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  */
 public class IncludeNodeFactory extends AbstractCommentNodeFactory<IncludeNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] { Pattern
-			.compile("(?<value>/\\*include(?<expression>.+?)\\*/)") };
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*include(?<expression>.+?)\\*/)") };
 
 	@Override
 	public IncludeNode newInstance() {

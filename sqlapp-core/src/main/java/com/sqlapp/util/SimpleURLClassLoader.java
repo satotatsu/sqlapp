@@ -76,8 +76,7 @@ public class SimpleURLClassLoader extends URLClassLoader {
 
 		private boolean next() {
 			while (this.index < this.enums.length) {
-				if ((this.enums[this.index] != null)
-						&& (this.enums[this.index].hasMoreElements())) {
+				if ((this.enums[this.index] != null) && (this.enums[this.index].hasMoreElements())) {
 					return true;
 				}
 				this.index += 1;

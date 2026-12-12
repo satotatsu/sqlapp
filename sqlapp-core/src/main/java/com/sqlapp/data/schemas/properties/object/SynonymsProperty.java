@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface SynonymsProperty<T> extends SynonymsGetter{
+public interface SynonymsProperty<T> extends SynonymsGetter {
 }

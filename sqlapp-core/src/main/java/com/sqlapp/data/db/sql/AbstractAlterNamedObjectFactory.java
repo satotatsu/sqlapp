@@ -40,14 +40,14 @@ public abstract class AbstractAlterNamedObjectFactory<S extends AbstractSqlBuild
 	public List<SqlOperation> createSql(AbstractNamedObject<?> obj) {
 		throw new UnsupportedOperationException();
 	}
-	
+
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
-		Map<String, Difference<?>> allDiff = difference.toDifference()
-				.getChangedProperties(this.getDialect());
+		Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		return doCreateDiffSql(difference, allDiff);
 	}
 
-	protected abstract List<SqlOperation> doCreateDiffSql(DbObjectDifference difference, Map<String, Difference<?>> allDiff);
-	
+	protected abstract List<SqlOperation> doCreateDiffSql(DbObjectDifference difference,
+			Map<String, Difference<?>> allDiff);
+
 }

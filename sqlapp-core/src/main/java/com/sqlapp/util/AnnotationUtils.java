@@ -24,29 +24,32 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import static com.sqlapp.util.CommonUtils.*;
+
 /**
  * アノテーション用のユーティリティ
+ * 
  * @author satoh
  *
  */
 public class AnnotationUtils {
 	/**
 	 * 指定したアノテーションを持つフィールドを返すメソッド
-	 * @param clazz 対象のクラス
+	 * 
+	 * @param clazz  対象のクラス
 	 * @param aClazz フィールドに指定されたアノテーションのクラス
 	 * @return 指定したアノテーションを持つフィールドのリスト
 	 */
-	public static List<Field> getDeclaredFieldByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz){
+	public static List<Field> getDeclaredFieldByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz) {
 		return getFieldByAnnotation(clazz.getDeclaredFields(), aClazz);
 	}
 
-	private static List<Field> getFieldByAnnotation(Field[] fields, Class<? extends Annotation> aClazz){
-		List<Field> list=list();
-		for(int i=0;i<fields.length;i++){
-			Field field=fields[i];
-			Annotation[] annotations=field.getAnnotations();
-			for(int j=0;j<annotations.length;j++){
-				if (annotations[j].annotationType()==aClazz){
+	private static List<Field> getFieldByAnnotation(Field[] fields, Class<? extends Annotation> aClazz) {
+		List<Field> list = list();
+		for (int i = 0; i < fields.length; i++) {
+			Field field = fields[i];
+			Annotation[] annotations = field.getAnnotations();
+			for (int j = 0; j < annotations.length; j++) {
+				if (annotations[j].annotationType() == aClazz) {
 					list.add(field);
 				}
 			}
@@ -56,28 +59,30 @@ public class AnnotationUtils {
 
 	/**
 	 * 指定したアノテーションを持つpublicフィールドを返すメソッド
-	 * @param clazz 対象のクラス
+	 * 
+	 * @param clazz  対象のクラス
 	 * @param aClazz publicフィールドに指定されたアノテーションのクラス
 	 * @return 指定したアノテーションを持つフィールドのリスト
 	 */
-	public static List<Field> getFieldByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz){
+	public static List<Field> getFieldByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz) {
 		return getFieldByAnnotation(clazz.getFields(), aClazz);
 	}
 
 	/**
 	 * 指定したアノテーションを持つメソッドを返すメソッド
-	 * @param clazz 対象のクラス
+	 * 
+	 * @param clazz  対象のクラス
 	 * @param aClazz メソッドに指定されたアノテーションのクラス
 	 * @return 指定したアノテーションを持つメソッドのリスト
 	 */
-	public static List<Method> getDeclaredMethodByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz){
-		Method[] methods=clazz.getMethods();
-		List<Method> list=list();
-		for(int i=0;i<methods.length;i++){
-			Method method=methods[i];
-			Annotation[] annotations=method.getAnnotations();
-			for(int j=0;j<annotations.length;j++){
-				if (annotations[j].annotationType()==aClazz){
+	public static List<Method> getDeclaredMethodByAnnotation(Class<?> clazz, Class<? extends Annotation> aClazz) {
+		Method[] methods = clazz.getMethods();
+		List<Method> list = list();
+		for (int i = 0; i < methods.length; i++) {
+			Method method = methods[i];
+			Annotation[] annotations = method.getAnnotations();
+			for (int j = 0; j < annotations.length; j++) {
+				if (annotations[j].annotationType() == aClazz) {
 					list.add(method);
 				}
 			}

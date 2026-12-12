@@ -21,21 +21,23 @@ package com.sqlapp.util;
 
 import java.io.PrintWriter;
 import java.io.Writer;
+
 /**
  * デバッグ用のWriter
  *
  */
-public class DebugWriter extends CompositeWriter{
-	
+public class DebugWriter extends CompositeWriter {
+
 	/**
 	 * コンストラクタ
+	 * 
 	 * @param writers
 	 */
-	public DebugWriter(Writer... writers){
+	public DebugWriter(Writer... writers) {
 		super();
-		Writer[] addWriters=new Writer[writers.length+1];
-		PrintWriter writer=new PrintWriter(System.out);
-		addWriters[0]=writer;
+		Writer[] addWriters = new Writer[writers.length + 1];
+		PrintWriter writer = new PrintWriter(System.out);
+		addWriters[0] = writer;
 		System.arraycopy(writers, 0, addWriters, 1, writers.length);
 		this.setWriters(addWriters);
 	}

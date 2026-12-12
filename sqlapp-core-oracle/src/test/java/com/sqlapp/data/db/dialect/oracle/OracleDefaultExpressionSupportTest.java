@@ -45,7 +45,7 @@ class OracleDefaultExpressionSupportTest {
 		assertEquals(new DefaultExpression.StringLiteral("x"), support.parse("u'x'", nvarchar));
 		assertInstanceOf(DefaultExpression.Unrecognized.class, support.parse("u'\\00e9'", nvarchar));
 		assertEquals(new DefaultExpression.BooleanLiteral(true), support.parse("TRUE", nvarchar));
-		assertInstanceOf(DefaultExpression.Unrecognized.class, support.parse("SYS_GUID()", nvarchar));
+		assertInstanceOf(DefaultExpression.GeneratedUuid.class, support.parse("SYS_GUID()", nvarchar));
 		assertInstanceOf(DefaultExpression.Unrecognized.class, support.parse("1+2", nvarchar));
 	}
 

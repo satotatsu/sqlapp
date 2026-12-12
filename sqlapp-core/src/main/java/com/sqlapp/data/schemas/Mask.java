@@ -37,22 +37,18 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Mask extends AbstractSchemaObject<Mask> implements
-		HasParent<MaskCollection>
-	, SchemaNameProperty<Mask>
-	, TableSchemaNameProperty<Mask>
-	, TableNameProperty<Mask>
-	, ColumnNameProperty<Mask>
-	, EnableProperty<Mask>{
+public final class Mask extends AbstractSchemaObject<Mask>
+		implements HasParent<MaskCollection>, SchemaNameProperty<Mask>, TableSchemaNameProperty<Mask>,
+		TableNameProperty<Mask>, ColumnNameProperty<Mask>, EnableProperty<Mask> {
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -233129040207248096L;
 
-	private Column column=null;
-	
-	private boolean enable=true;
-	
+	private Column column = null;
+
+	private boolean enable = true;
+
 	/**
 	 * コンストラクタ
 	 */
@@ -67,10 +63,10 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 	public Mask(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Mask> newInstance(){
-		return ()->new Mask();
+	protected Supplier<Mask> newInstance() {
+		return () -> new Mask();
 	}
 
 	/*
@@ -87,10 +83,14 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 			return false;
 		}
 		Mask mask = (Mask) obj;
-		if (!equals(SchemaProperties.TABLE_SCHEMA_NAME, mask, equalsHandler)) return false;
-		if (!equals(SchemaProperties.TABLE_NAME, mask, equalsHandler)) return false;
-		if (!equals(SchemaProperties.COLUMN_NAME, mask, equalsHandler)) return false;
-		if (!equals(SchemaProperties.ENABLE, mask, equalsHandler)) return false;
+		if (!equals(SchemaProperties.TABLE_SCHEMA_NAME, mask, equalsHandler))
+			return false;
+		if (!equals(SchemaProperties.TABLE_NAME, mask, equalsHandler))
+			return false;
+		if (!equals(SchemaProperties.COLUMN_NAME, mask, equalsHandler))
+			return false;
+		if (!equals(SchemaProperties.ENABLE, mask, equalsHandler))
+			return false;
 		return equalsHandler.equalsResult(this, obj);
 	}
 
@@ -108,15 +108,17 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 	 * @return the column
 	 */
 	public Column getColumn() {
-		if (column==null){
+		if (column == null) {
 			return null;
 		}
-		if (column.getParent()==null){
-			Table table=SchemaUtils.getTableFromParent(column.getSchemaName()!=null?column.getSchemaName():this.getSchemaName(), column.getTableName(), this);
-			if (table!=null){
-				Column col=table.getColumns().get(this.column.getName());
-				if (col!=null){
-					this.column=col;
+		if (column.getParent() == null) {
+			Table table = SchemaUtils.getTableFromParent(
+					column.getSchemaName() != null ? column.getSchemaName() : this.getSchemaName(),
+					column.getTableName(), this);
+			if (table != null) {
+				Column col = table.getColumns().get(this.column.getName());
+				if (col != null) {
+					this.column = col;
 				}
 			}
 		}
@@ -137,12 +139,13 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 		stax.writeAttribute(SchemaProperties.TABLE_SCHEMA_NAME.getLabel(), getTableSchemaName());
 		stax.writeAttribute(SchemaProperties.TABLE_NAME.getLabel(), getTableName());
 		stax.writeAttribute(SchemaProperties.COLUMN_NAME.getLabel(), getColumnName());
-		if (!isEnable()) stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
+		if (!isEnable())
+			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), false);
 	}
 
 	@Override
 	public String getColumnName() {
-		if (this.getColumn()!=null){
+		if (this.getColumn() != null) {
 			return this.getColumn().getName();
 		}
 		return null;
@@ -150,27 +153,29 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 
 	@Override
 	public Mask setColumnName(String columnName) {
-		if (this.column == null) this.column = new Column();
-		else if (!CommonUtils.eq(this.column.getName(), columnName)) this.column = copyColumnReference();
+		if (this.column == null)
+			this.column = new Column();
+		else if (!CommonUtils.eq(this.column.getName(), columnName))
+			this.column = copyColumnReference();
 		this.column.setName(columnName);
 		return instance();
 	}
 
 	@Override
 	public String getTableName() {
-		if (this.getColumn()!=null){
+		if (this.getColumn() != null) {
 			return this.getColumn().getTableName();
 		}
 		return null;
 	}
-	
-	public Table getTable(){
-		if (this.getColumn()!=null){
-			Table table=this.getColumn().getTable();
-			if (table!=null){
+
+	public Table getTable() {
+		if (this.getColumn() != null) {
+			Table table = this.getColumn().getTable();
+			if (table != null) {
 				return table;
 			}
-			table=new Table(this.getColumn().getTableName());
+			table = new Table(this.getColumn().getTableName());
 			table.setSchemaName(this.getColumn().getSchemaName());
 			return table;
 		}
@@ -179,15 +184,17 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 
 	@Override
 	public Mask setTableName(String tableName) {
-		if (this.column == null) this.column = new Column();
-		else if (!CommonUtils.eq(this.column.getTableName(), tableName)) this.column = copyColumnReference();
+		if (this.column == null)
+			this.column = new Column();
+		else if (!CommonUtils.eq(this.column.getTableName(), tableName))
+			this.column = copyColumnReference();
 		this.column.setTableName(tableName);
 		return instance();
 	}
 
 	@Override
 	public String getTableSchemaName() {
-		if (this.getColumn()!=null){
+		if (this.getColumn() != null) {
 			return this.getColumn().getSchemaName();
 		}
 		return null;
@@ -195,8 +202,10 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 
 	@Override
 	public Mask setTableSchemaName(String tableSchemaName) {
-		if (this.column == null) this.column = new Column();
-		else if (!CommonUtils.eq(this.column.getSchemaName(), tableSchemaName)) this.column = copyColumnReference();
+		if (this.column == null)
+			this.column = new Column();
+		else if (!CommonUtils.eq(this.column.getSchemaName(), tableSchemaName))
+			this.column = copyColumnReference();
 		this.column.setSchemaName(tableSchemaName);
 		return instance();
 	}
@@ -215,12 +224,12 @@ public final class Mask extends AbstractSchemaObject<Mask> implements
 
 	@Override
 	public Mask setEnable(boolean value) {
-		this.enable=value;
+		this.enable = value;
 		return instance();
 	}
-	
+
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
 		this.getColumn();
 	}

@@ -42,21 +42,19 @@ public final class FileRowIteratorFactory {
 	}
 
 	public static RowIteratorHandler create(final List<File> files, final String csvEncoding,
-			final int csvSkipHeaderRowsSize, final int excelSkipHeaderRowsSize,
-			final JsonConverter jsonConverter, final YamlConverter yamlConverter,
-			final TomlConverter tomlConverter, final RowValueConverter valueConverter) {
-		return createCombined(files, file -> create(file, csvEncoding,
-				csvSkipHeaderRowsSize, excelSkipHeaderRowsSize, jsonConverter, yamlConverter,
-				tomlConverter, valueConverter));
+			final int csvSkipHeaderRowsSize, final int excelSkipHeaderRowsSize, final JsonConverter jsonConverter,
+			final YamlConverter yamlConverter, final TomlConverter tomlConverter,
+			final RowValueConverter valueConverter) {
+		return createCombined(files, file -> create(file, csvEncoding, csvSkipHeaderRowsSize, excelSkipHeaderRowsSize,
+				jsonConverter, yamlConverter, tomlConverter, valueConverter));
 	}
 
-	public static RowIteratorHandler create(final File file, final String csvEncoding,
-			final int csvSkipHeaderRowsSize, final int excelSkipHeaderRowsSize,
-			final JsonConverter jsonConverter, final YamlConverter yamlConverter,
+	public static RowIteratorHandler create(final File file, final String csvEncoding, final int csvSkipHeaderRowsSize,
+			final int excelSkipHeaderRowsSize, final JsonConverter jsonConverter, final YamlConverter yamlConverter,
 			final TomlConverter tomlConverter, final RowValueConverter valueConverter) {
 		final DataFormat format = requireFormat(file);
-		return format.createRowIteratorHandler(file, csvEncoding, csvSkipHeaderRowsSize,
-				excelSkipHeaderRowsSize, jsonConverter, yamlConverter, tomlConverter, valueConverter);
+		return format.createRowIteratorHandler(file, csvEncoding, csvSkipHeaderRowsSize, excelSkipHeaderRowsSize,
+				jsonConverter, yamlConverter, tomlConverter, valueConverter);
 	}
 
 	private static DataFormat requireFormat(final File file) {

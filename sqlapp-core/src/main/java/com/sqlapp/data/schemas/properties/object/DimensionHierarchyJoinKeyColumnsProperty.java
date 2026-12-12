@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DimensionHierarchyJoinKeyColumnsProperty<T> extends DimensionHierarchyJoinKeyColumnsGetter{
+public interface DimensionHierarchyJoinKeyColumnsProperty<T> extends DimensionHierarchyJoinKeyColumnsGetter {
 }

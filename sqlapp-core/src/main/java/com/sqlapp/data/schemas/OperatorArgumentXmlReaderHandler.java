@@ -30,8 +30,8 @@ package com.sqlapp.data.schemas;
  */
 class OperatorArgumentXmlReaderHandler extends AbstractBaseDbObjectXmlReaderHandler<OperatorArgument> {
 
-	protected OperatorArgumentXmlReaderHandler(){
-		super(()->new OperatorArgument());
+	protected OperatorArgumentXmlReaderHandler() {
+		super(() -> new OperatorArgument());
 	}
 
 	@Override
@@ -40,7 +40,7 @@ class OperatorArgumentXmlReaderHandler extends AbstractBaseDbObjectXmlReaderHand
 			Operator operator = (Operator) parentObject;
 			return operator;
 		}
-		return (Operator)parentObject;
+		return (Operator) parentObject;
 	}
 
 }

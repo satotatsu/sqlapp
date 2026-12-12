@@ -20,6 +20,7 @@
 package com.sqlapp.data.db.dialect.postgres.metadata;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
  * Postgres11.0 Table Reader
@@ -31,5 +32,10 @@ public class Postgres110TableReader extends Postgres100TableReader {
 
 	protected Postgres110TableReader(Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	protected SqlNode getPartitionInheritanceSqlNode() {
+		return getSqlNodeCache().getString("partitionInheritance110.sql");
 	}
 }

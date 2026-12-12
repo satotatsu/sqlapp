@@ -18,16 +18,14 @@ public class BulkMigrationVerificationChunk {
 	String actualFirstKey;
 	String actualLastKey;
 
-	public BulkMigrationVerificationChunk(final long index, final int expectedRows,
-			final int actualRows, final String expectedHash, final String actualHash) {
-		this(index, expectedRows, actualRows, expectedHash, actualHash,
-				null, null, null, null);
+	public BulkMigrationVerificationChunk(final long index, final int expectedRows, final int actualRows,
+			final String expectedHash, final String actualHash) {
+		this(index, expectedRows, actualRows, expectedHash, actualHash, null, null, null, null);
 	}
 
-	public BulkMigrationVerificationChunk(final long index, final int expectedRows,
-			final int actualRows, final String expectedHash, final String actualHash,
-			final String expectedFirstKey, final String expectedLastKey,
-			final String actualFirstKey, final String actualLastKey) {
+	public BulkMigrationVerificationChunk(final long index, final int expectedRows, final int actualRows,
+			final String expectedHash, final String actualHash, final String expectedFirstKey,
+			final String expectedLastKey, final String actualFirstKey, final String actualLastKey) {
 		if (index < 0) {
 			throw new IllegalArgumentException("chunk index must not be negative");
 		}

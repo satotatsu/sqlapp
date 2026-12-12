@@ -1,0 +1,2406 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/com/ibm/icu/icu4j/78.3/icu4j-78.3-sources.jar
+
+Source: com/ibm/icu/dev/tool/docs/ICUBugTaglet.java
+// © 2025 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/dev/tool/docs/ICUCategoryTaglet.java
+// © 2016 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/dev/tool/docs/ICUCategoryTaglet.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2002-2016 International Business Machines Corporation         *
+ * and others. All Rights Reserved.                                            *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Assert.java
+/*
+*******************************************************************************
+*   Copyright (C) 2005-2006, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/BMPSet.java
+/*
+ ******************************************************************************
+ *
+ *   Copyright (C) 2009-2015, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CSCharacterIterator.java
+// © 2017 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/CacheBase.java
+/*
+*******************************************************************************
+*   Copyright (C) 2010, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/CacheValue.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CalType.java
+// © 2018 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/CalendarAstronomer.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2011, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CalendarUtil.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009,2016 International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CharTrie.java
+/*
+ ******************************************************************************
+ * Copyright (C) 1996-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CharacterIteration.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2013, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CharacterIteratorWrapper.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ClassLoaderUtil.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/CurrencyData.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/DateNumberFormat.java
+/*
+*******************************************************************************
+*   Copyright (C) 2007-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/DontCareFieldPosition.java
+/*
+**********************************************************************
+* Copyright (c) 2013-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/impl/EmojiProps.java
+// © 2021 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/FormattedValueFieldPositionIteratorImpl.java
+// © 2019 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/Grego.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2003-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ * Partial port from ICU4C's Grego class in i18n/gregoimp.h.
+ *
+ * Methods ported, or moved here from OlsonTimeZone, initially
+ * for work on Jitterbug 5470:
+ *   tzdata2006n Brazil incorrect fall-back date 2009-mar-01
+ * Only the methods necessary for that work are provided - this is not a full
+ * port of ICU4C's Grego class (yet).
+ *
+ * These utilities are used by both OlsonTimeZone and SimpleTimeZone.
+ */
+
+Source: com/ibm/icu/impl/ICUBinary.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUCache.java
+/*
+ ***************************************************************************
+ * Copyright (c) 2007-2009 International Business Machines Corporation and *
+ * others.  All rights reserved.                                           *
+ ***************************************************************************
+*/
+
+Source: com/ibm/icu/impl/ICUConfig.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2008-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUData.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ *
+ * Created on Feb 4, 2004
+ *
+ */
+
+Source: com/ibm/icu/impl/ICUDataVersion.java
+/*
+*******************************************************************************
+*   Copyright (C) 2009-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/ICUDebug.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICULocaleService.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUNotifier.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2009, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICURWLock.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2013, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUResourceBundle.java
+/*
+ * *****************************************************************************
+ * Copyright (C) 2005-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ * *****************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUResourceBundleImpl.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ICUResourceTableAccess.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/IDNA2003.java
+/*
+*******************************************************************************
+* Copyright (C) 2003-2010, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/IllegalIcuArgumentException.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009, Google, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ImmutableEntry.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2012, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/IntTrieBuilder.java
+/*
+******************************************************************************
+* Copyright (C) 1996-2010, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/InvalidFormatException.java
+/**
+*******************************************************************************
+* Copyright (C) 2006-2015, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/IterableComparator.java
+/*
+ ************************************************************************************
+ * Copyright (C) 2007-2015, Google Inc, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ ************************************************************************************
+ */
+
+Source: com/ibm/icu/impl/JavaTimeConverters.java
+// © 2024 and later: Unicode, Inc. and others.
+// License & terms of use: https://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/JavaTimeZone.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2008-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/LocaleFallbackData.java
+// © 2022 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+//
+// Internal static data tables used by ICUResourceBundle.java
+// WARNING: This file is mechanically generated by the CLDR-to-ICU tool
+// (see tools/cldr/cldr-to-icu/src/main/java/org/unicode/tool/cldrtoicu/generator/ResourcFallbackCodeGenerator.java).
+// DO NOT HAND EDIT!!!
+
+Source: com/ibm/icu/impl/LocaleIDParser.java
+/*
+******************************************************************************
+* Copyright (C) 2003-2011, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/LocaleIDs.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2013, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/LocaleUtility.java
+/*
+ ******************************************************************************
+ * Copyright (C) 1996-2007, International Business Machines Corporation and   *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+ *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Norm2AllModes.java
+/*
+ *******************************************************************************
+ *   Copyright (C) 2009-2016, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Normalizer2Impl.java
+/*
+ *******************************************************************************
+ *   Copyright (C) 2009-2015, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/OlsonTimeZone.java
+/*
+  *******************************************************************************
+  * Copyright (C) 2005-2016, International Business Machines Corporation and
+  * others. All Rights Reserved.
+  *******************************************************************************
+  */
+
+Source: com/ibm/icu/impl/PVecToTrieCompactHandler.java
+/*
+ ******************************************************************************
+ * Copyright (C) 1996-2009, International Business Machines Corporation and   *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Pair.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/PatternProps.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011feb25
+*   created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/PatternTokenizer.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2006-2009, Google, International Business Machines Corporation *
+ * and others. All Rights Reserved.                                            *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/PluralRulesLoader.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2008-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/PropsVectors.java
+/*
+ ******************************************************************************
+ * Copyright (C) 1996-2011, International Business Machines Corporation and   *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Punycode.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Relation.java
+/*
+ **********************************************************************
+ * Copyright (c) 2002-2015, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ * Author: Mark Davis
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/impl/RelativeDateFormat.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ResourceBundleWrapper.java
+/*
+******************************************************************************
+* Copyright (C) 2004-2016, International Business Machines Corporation and
+* others. All Rights Reserved.
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/Row.java
+/*
+ **********************************************************************
+ * Copyright (c) 2002-2014, Google, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ * Author: Mark Davis
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/impl/RuleCharacterIterator.java
+/*
+**********************************************************************
+* Copyright (c) 2003-2011, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: September 23 2003
+* Since: ICU 2.8
+**********************************************************************
+*/
+
+Source: com/ibm/icu/impl/SimpleCache.java
+/*
+ ****************************************************************************
+ * Copyright (c) 2007-2015 International Business Machines Corporation and  *
+ * others.  All rights reserved.                                            *
+ ****************************************************************************
+ */
+
+Source: com/ibm/icu/impl/SimpleFilteredSentenceBreakIterator.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2014-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/SoftCache.java
+/*
+*******************************************************************************
+*   Copyright (C) 2010-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/SortedSetRelation.java
+/*
+**********************************************************************
+* Copyright (c) 2002-2010, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: M. Davis
+* Created: December 2002 (moved from UnicodeSet)
+* Since: ICU 2.4
+**********************************************************************
+*/
+
+Source: com/ibm/icu/impl/StringPrepDataReader.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2003-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ******************************************************************************
+ *
+ * Created on May 2, 2003
+ *
+ * To change the template for this generated file go to
+ * Window>Preferences>Java>Code Generation>Code and Comments
+ */
+
+Source: com/ibm/icu/impl/StringRange.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2015, Google, Inc., International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/TextTrieMap.java
+/*
+ * ********************************************************************************
+ * Copyright (C) 2007-2011, International Business Machines Corporation and others.
+ * All Rights Reserved.
+ * ********************************************************************************
+ */
+
+Source: com/ibm/icu/impl/TimeZoneAdapter.java
+/*
+ **********************************************************************
+ * Copyright (c) 2003-2010, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ * Author: Alan Liu
+ * Created: October 2 2003
+ * Since: ICU 2.8
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/impl/TimeZoneGenericNames.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2011-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/TimeZoneNamesFactoryImpl.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2011, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Trie2.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Trie2Writable.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/TrieIterator.java
+/*
+******************************************************************************
+* Copyright (C) 1996-2015, International Business Machines Corporation and
+* others. All Rights Reserved.
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UBiDiProps.java
+/*
+ *******************************************************************************
+ *
+ *   Copyright (C) 2004-2015, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *
+ *******************************************************************************
+ *   file name:  UBiDiProps.java
+ *   encoding:   US-ASCII
+ *   tab size:   8 (not used)
+ *   indentation:4
+ *
+ *   created on: 2005jan16
+ *   created by: Markus W. Scherer
+ *
+ *   Low-level Unicode bidi/shaping properties access.
+ *   Java port of ubidi_props.h/.c.
+ */
+
+Source: com/ibm/icu/impl/UCaseProps.java
+/*
+ *******************************************************************************
+ *
+ *   Copyright (C) 2004-2015, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *
+ *******************************************************************************
+ *   file name:  UCaseProps.java
+ *   encoding:   US-ASCII
+ *   tab size:   8 (not used)
+ *   indentation:4
+ *
+ *   created on: 2005jan29
+ *   created by: Markus W. Scherer
+ *
+ *   Low-level Unicode character/string case mapping code.
+ *   Java port of ucase.h/.c.
+ */
+
+Source: com/ibm/icu/impl/UCharArrayIterator.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2010, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UCharacterName.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UCharacterNameChoice.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2011, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UCharacterProperty.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UCharacterUtility.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2004, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UPropertyAliases.java
+/*
+ **********************************************************************
+ * Copyright (c) 2002-2015, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ * Author: Alan Liu
+ * Created: November 5 2002
+ * Since: ICU 2.4
+ * 2010nov19 Markus Scherer  Rewrite for formatVersion 2.
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/impl/URLHandler.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2005-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UResource.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2015-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/USerializedSet.java
+/*
+ *******************************************************************************
+ *   Copyright (C) 2002-2010, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UTS46.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/UnicodeMap.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UnicodeMapIterator.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2012, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UnicodeRegex.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2015, Google, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/Utility.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2015, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/UtilityExtensions.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2002-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/ZoneMeta.java
+/*
+**********************************************************************
+* Copyright (c) 2003-2016 International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: September 4 2003
+* Since: ICU 2.8
+**********************************************************************
+*/
+
+Source: com/ibm/icu/impl/breakiter/BurmeseBreakEngine.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2014, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/breakiter/CjkBreakEngine.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2016, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/breakiter/DictionaryData.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/breakiter/DictionaryMatcher.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/breakiter/LSTMBreakEngine.java
+// © 2021 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+//
+
+Source: com/ibm/icu/impl/breakiter/MlBreakEngine.java
+// © 2022 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/breakiter/UnhandledBreakEngine.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2016, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/coll/BOCSU.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2014, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/coll/Collation.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* Collation.java, ported from collation.h/.cpp
+*
+* C++ version created on: 2010oct27
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationBuilder.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationBuilder.java, ported from collationbuilder.h/.cpp
+*
+* C++ version created on: 2013may06
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationCompare.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2015, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ * CollationCompare.java, ported from collationcompare.h/.cpp
+ *
+ * C++ version created on: 2012feb14 with new and old collation code
+ * created by: Markus W. Scherer
+ */
+
+Source: com/ibm/icu/impl/coll/CollationData.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationData.java, ported from collationdata.h/.cpp
+*
+* C++ version created on: 2010oct27
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationDataBuilder.java
+/*
+*******************************************************************************
+* Copyright (C) 2012-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationDataBuilder.java, ported from collationdatabuilder.h/.cpp
+*
+* C++ version created on: 2012apr01
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationDataReader.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationDataReader.java, ported from collationdatareader.h/.cpp
+*
+* C++ version created on: 2013feb07
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationFCD.java
+/*
+*******************************************************************************
+* Copyright (C) 2012-2016, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationFCD.java, ported from collationfcd.h/.cpp
+*
+* C++ version created on: 2012aug18
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationFastLatin.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationFastLatin.java, ported from collationfastlatin.h/.cpp
+*
+* C++ version created on: 2013aug09
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationFastLatinBuilder.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationFastLatinBuilder.java, ported from collationfastlatinbuilder.h/.cpp
+*
+* C++ version created on: 2013aug09
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationIterator.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationIterator.java, ported from collationiterator.h/.cpp
+*
+* C++ version created on: 2010oct27
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationKeys.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2015, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ * CollationKeys.java, ported from collationkeys.h/.cpp
+ *
+ * C++ version created on: 2012sep02
+ * created by: Markus W. Scherer
+ */
+
+Source: com/ibm/icu/impl/coll/CollationLoader.java
+/*
+*******************************************************************************
+*
+*   Copyright (C) 1996-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*
+*******************************************************************************
+*
+* CollationLoader.java, ported from ucol_res.cpp
+*
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationRoot.java
+/*
+*******************************************************************************
+* Copyright (C) 2012-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationRoot.java, ported from collationroot.h/.cpp
+*
+* C++ version created on: 2012dec17
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationRootElements.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationRootElements.java, ported from collationrootelements.h/.cpp
+*
+* C++ version created on: 2013mar01
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationRuleParser.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationRuleParser.java, ported from collationruleparser.h/.cpp
+*
+* C++ version created on: 2013apr10
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationSettings.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationSettings.java, ported from collationsettings.h/.cpp
+*
+* C++ version created on: 2013feb07
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationTailoring.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* CollationTailoring.java, ported from collationtailoring.h/.cpp
+*
+* C++ version created on: 2013mar12
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/CollationWeights.java
+/*
+*******************************************************************************
+*
+*   Copyright (C) 1999-2015, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*
+*******************************************************************************
+*   CollationWeights.java, ported from collationweights.h/.cpp
+*
+*   C++ version created on: 2001mar08 as ucol_wgt.h
+*   created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/ContractionsAndExpansions.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* ContractionsAndExpansions.java, ported from collationsets.h/.cpp
+*
+* C++ version created on: 2013feb09
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/FCDIterCollationIterator.java
+/*
+*******************************************************************************
+* Copyright (C) 2012-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* FCDIterCollationIterator.java, ported from uitercollationiterator.h/.cpp
+*
+* C++ version created on: 2012sep23 (from utf16collationiterator.h)
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/FCDUTF16CollationIterator.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* FCDUTF16CollationIterator.java, ported from utf16collationiterator.h/.cpp
+*
+* C++ version created on: 2010oct27
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/IterCollationIterator.java
+/*
+*******************************************************************************
+* Copyright (C) 2012-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* IterCollationIterator.java, ported from uitercollationiterator.h/.cpp
+*
+* C++ version created on: 2012sep23 (from utf16collationiterator.h)
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/SharedObject.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* SharedObject.java, ported from sharedobject.h/.cpp
+*
+* C++ version created on: 2013dec19
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/TailoredSet.java
+/*
+*******************************************************************************
+* Copyright (C) 2013-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* TailoredSet.java, ported from collationsets.h/.cpp
+*
+* C++ version created on: 2013feb09
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/UTF16CollationIterator.java
+/*
+*******************************************************************************
+* Copyright (C) 2010-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+*******************************************************************************
+* UTF16CollationIterator.java, ported from utf16collationiterator.h/.cpp
+*
+* C++ version created on: 2010oct27
+* created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/impl/coll/UVector32.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ *
+ * created on: 2014feb10
+ * created by: Markus W. Scherer
+ */
+
+Source: com/ibm/icu/impl/data/HolidayBundle.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2005, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/data/ResourceReader.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/data/TokenIterator.java
+/*
+**********************************************************************
+* Copyright (c) 2004-2015, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: March 16 2004
+* Since: ICU 3.0
+**********************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/BasicDurationFormat.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2013, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/duration/BasicDurationFormatter.java
+/*
+******************************************************************************
+* Copyright (C) 2007-2014, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/BasicDurationFormatterFactory.java
+/*
+******************************************************************************
+* Copyright (C) 2007-2009, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/BasicPeriodBuilderFactory.java
+/*
+******************************************************************************
+* Copyright (C) 2007-2011, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/BasicPeriodFormatter.java
+/*
+******************************************************************************
+* Copyright (C) 2007-2010, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/BasicPeriodFormatterService.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2007-2010, International Business Machines Corporation and   *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/duration/DateFormatter.java
+/*
+******************************************************************************
+* Copyright (C) 2007, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/DurationFormatterFactory.java
+/*
+******************************************************************************
+* Copyright (C) 2009, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/PeriodFormatterService.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2007-2009, International Business Machines Corporation and   *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/duration/impl/PeriodFormatterData.java
+/*
+******************************************************************************
+* Copyright (C) 2009-2011, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/duration/impl/ResourceBasedPeriodFormatterDataService.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2007-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/duration/impl/Utils.java
+/*
+******************************************************************************
+* Copyright (C) 2007-2012, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/impl/locale/AsciiUtil.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/locale/LanguageTag.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2010-2013, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/locale/ParseStatus.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2010, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/locale/UnicodeLocaleExtension.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/impl/number/LongNameMultiplexer.java
+// © 2020 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/impl/text/RbnfScannerProviderImpl.java
+/*
+*******************************************************************************
+* Copyright (C) 2009-2014, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/lang/CharSequences.java
+/*
+ ********************************************************************************
+ * Copyright (C) 2010-2014, Google, International Business Machines Corporation *
+ * and others. All Rights Reserved.                                                 *
+ ********************************************************************************
+ */
+
+Source: com/ibm/icu/lang/UCharacter.java
+/**
+ *******************************************************************************
+ * Copyright (C) 1996-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/lang/UCharacterCategory.java
+/**
+ *******************************************************************************
+ * Copyright (C) 1996-2004, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/lang/UCharacterDirection.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2013, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/lang/UCharacterEnums.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2004-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/lang/UCharacterNameIterator.java
+/*
+******************************************************************************
+* Copyright (C) 1996-2011, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/lang/UProperty.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2016, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/lang/UScript.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2016 International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/lang/UScriptRun.java
+/*
+ *******************************************************************************
+ *
+ *   Copyright (C) 1999-2014, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/message2/DateTimeFunctionFactory.java
+// © 2022 and later: Unicode, Inc. and others.
+// License & terms of use: https://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/message2/Directionality.java
+// © 2025 and later: Unicode, Inc. and others.
+// License & terms of use: https://www.unicode.org/copyright.html
+
+Source: com/ibm/icu/text/AlphabeticIndex.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2008-2016, Google Inc, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/AnyTransliterator.java
+/*
+*****************************************************************
+* Copyright (c) 2002-2014, International Business Machines Corporation
+* and others.  All Rights Reserved.
+*****************************************************************
+* Date        Name        Description
+* 06/06/2002  aliu        Creation.
+*****************************************************************
+*/
+
+Source: com/ibm/icu/text/ArabicShaping.java
+/*
+*******************************************************************************
+*   Copyright (C) 2001-2012, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/ArabicShapingException.java
+/*
+ *******************************************************************************
+ *   Copyright (C) 2001-2008, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/Bidi.java
+/*
+*******************************************************************************
+*   Copyright (C) 2001-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/BidiClassifier.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2000-2009, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/BidiLine.java
+/*
+*******************************************************************************
+*   Copyright (C) 2001-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/BidiWriter.java
+/*
+*******************************************************************************
+*   Copyright (C) 2001-2010, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/BreakIteratorFactory.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2002-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/CanonicalIterator.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/CaseFoldTransliterator.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2011, Google, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/CharsetDetector.java
+/**
+*******************************************************************************
+* Copyright (C) 2005-2016, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/CharsetRecog_2022.java
+/*
+*******************************************************************************
+* Copyright (C) 2005 - 2012, International Business Machines Corporation and  *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/CharsetRecog_UTF8.java
+/**
+*******************************************************************************
+* Copyright (C) 2005 - 2014, International Business Machines Corporation and  *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/CharsetRecog_Unicode.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2013, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ *
+ */
+
+Source: com/ibm/icu/text/CharsetRecog_mbcs.java
+/*
+ ****************************************************************************
+ * Copyright (C) 2005-2012, International Business Machines Corporation and *
+ * others. All Rights Reserved.                                             *
+ ****************************************************************************
+ *
+ */
+
+Source: com/ibm/icu/text/CharsetRecog_sbcs.java
+/*
+ ****************************************************************************
+ * Copyright (C) 2005-2013, International Business Machines Corporation and *
+ * others. All Rights Reserved.                                             *
+ ************************************************************************** *
+ *
+ */
+
+Source: com/ibm/icu/text/CharsetRecognizer.java
+/**
+*******************************************************************************
+* Copyright (C) 2005-2012, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/ChineseDateFormat.java
+/*********************************************************************
+ * Copyright (C) 2000-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *********************************************************************
+ */
+
+Source: com/ibm/icu/text/ChineseDateFormatSymbols.java
+/****************************************************************************
+ * Copyright (C) 2000-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ****************************************************************************
+ */
+
+Source: com/ibm/icu/text/CollatorServiceShim.java
+/**
+*******************************************************************************
+* Copyright (C) 2003-2016, International Business Machines Corporation and
+* others. All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/CompactDecimalFormat.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2016, Google, International Business Machines Corporation and
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/CurrencyDisplayNames.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/CurrencyFormat.java
+/*
+**********************************************************************
+* Copyright (c) 2004-2014, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: April 20, 2004
+* Since: ICU 3.0
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/CurrencyMetaInfo.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2015, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/DateFormat.java
+/*
+ *   Copyright (C) 1996-2016, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ */
+
+Source: com/ibm/icu/text/DateIntervalFormat.java
+/*
+*   Copyright (C) 2008-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*/
+
+Source: com/ibm/icu/text/DateTimePatternGenerator.java
+/*
+ ********************************************************************************
+ * Copyright (C) 2006-2016, Google, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ ********************************************************************************
+ */
+
+Source: com/ibm/icu/text/DisplayContext.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2015, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/DurationFormat.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/EscapeTransliterator.java
+/*
+**********************************************************************
+*   Copyright (c) 2001-2011, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   11/19/2001  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/FilteredNormalizer2.java
+/*
+*******************************************************************************
+*   Copyright (C) 2009-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/FunctionReplacer.java
+/*
+**********************************************************************
+*   Copyright (c) 2002-2010, International Business Machines Corporation
+*   and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   01/14/2002  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/IDNA.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/ListFormatter.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2016, Google, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/MeasureFormat.java
+/*
+ **********************************************************************
+ * Copyright (c) 2004-2016, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ * Author: Alan Liu
+ * Created: April 20, 2004
+ * Since: ICU 3.0
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/text/MessageFormat.java
+/*
+**********************************************************************
+* Copyright (c) 2004-2016, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: April 6, 2004
+* Since: ICU 3.0
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/MessagePattern.java
+/*
+*******************************************************************************
+*   Copyright (C) 2010-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2010aug21
+*   created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/text/MessagePatternUtil.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011jul14
+*   created by: Markus W. Scherer
+*/
+
+Source: com/ibm/icu/text/NameUnicodeTransliterator.java
+/*
+ * Copyright (C) 1996-2011, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ */
+
+Source: com/ibm/icu/text/NormalizationTransliterator.java
+/*
+ **********************************************************************
+ *   Copyright (C) 2001-2014, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ **********************************************************************
+ *   Date        Name        Description
+ *   06/08/01    aliu        Creation.
+ **********************************************************************
+ */
+
+Source: com/ibm/icu/text/Normalizer.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2000-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/NumberFormatServiceShim.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2011, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/PluralRulesSerialProxy.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2013, Google Inc, International Business Machines Corporation and         *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/Quantifier.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2001-2011, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/QuantityFormatter.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2013-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/RBBINode.java
+/********************************************************************
+ * COPYRIGHT:
+ * Copyright (c) 2001-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ********************************************************************/
+
+Source: com/ibm/icu/text/RBBIRuleBuilder.java
+// © 2016 and later: Unicode, Inc. and others.
+// License & terms of use: http://www.unicode.org/copyright.html
+//
+//    Copyright (C) 2002-2014, International Business Machines Corporation and others.
+//    All Rights Reserved.
+//
+//
+
+Source: com/ibm/icu/text/RBBIRuleParseTable.java
+/*
+ *******************************************************************************
+ * Copyright (c) 2003-2016, International Business Machines
+ * Corporation and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/RBBIRuleScanner.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2016, International Business Machines Corporation and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/RBBISetBuilder.java
+/*
+*******************************************************************************
+* Copyright (C) 2003-2011, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/text/RBBISymbolTable.java
+/*
+***************************************************************************
+*   Copyright (C) 2002-2009 International Business Machines Corporation   *
+*   and others. All rights reserved.                                      *
+***************************************************************************
+*/
+
+Source: com/ibm/icu/text/RBBITableBuilder.java
+/*
+**********************************************************************
+*   Copyright (c) 2002-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/RBNFChinesePostProcessor.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2009, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/RBNFPostProcessor.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/RawCollationKey.java
+/**
+ *******************************************************************************
+ * Copyright (C) 1996-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/ReplaceableContextIterator.java
+/*
+*******************************************************************************
+*
+*   Copyright (C) 2004-2010, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*
+*******************************************************************************
+*   file name:  ReplaceableContextIterator.java
+*   encoding:   US-ASCII
+*   tab size:   8 (not used)
+*   indentation:4
+*
+*   created on: 2005feb04
+*   created by: Markus W. Scherer
+*
+*   Implementation of UCaseProps.ContextIterator, iterates over a Replaceable.
+*   Java port of casetrn.cpp/utrans_rep_caseContextIterator().
+*/
+
+Source: com/ibm/icu/text/RuleBasedBreakIterator.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2005-2016 International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/SCSU.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2007, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/SelectFormat.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ * Copyright (C) 2009 , Yahoo! Inc.                                            *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/SourceTargetUtility.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2010-2011, Google, International Business Machines            *
+ * Corporation and others. All Rights Reserved.                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/SpoofChecker.java
+/*
+ ***************************************************************************
+ * Copyright (C) 2008-2016 International Business Machines Corporation
+ * and others. All Rights Reserved.
+ ***************************************************************************
+ *
+ * Unicode Spoof Detection
+ */
+
+Source: com/ibm/icu/text/StringMatcher.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2001-2004, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/StringPrep.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/StringPrepParseException.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2003-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/StringReplacer.java
+/*
+**********************************************************************
+*   Copyright (c) 2002-2007, International Business Machines Corporation
+*   and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   01/14/2002  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/StringTransform.java
+/*
+ *******************************************************************************
+ * Copyright (C) 1996-2009, Google, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/TimeUnitFormat.java
+/*
+ **************************************************************************
+ * Copyright (C) 2008-2014, Google, International Business Machines
+ * Corporation and others. All Rights Reserved.
+ **************************************************************************
+ */
+
+Source: com/ibm/icu/text/TitlecaseTransliterator.java
+/*
+ * Copyright (C) 1996-2011, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *
+ */
+
+Source: com/ibm/icu/text/Transform.java
+/*
+ ********************************************************************************
+ * Copyright (C) 2009-2010, Google, International Business Machines Corporation *
+ * and others. All Rights Reserved.                                             *
+ ********************************************************************************
+ */
+
+Source: com/ibm/icu/text/TransliteratorIDParser.java
+/*
+**********************************************************************
+*   Copyright (c) 2002-2011, International Business Machines Corporation
+*   and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   01/14/2002  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/TransliteratorParser.java
+/*
+**********************************************************************
+*   Copyright (c) 2001-2011, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/TransliteratorRegistry.java
+/*
+**********************************************************************
+*   Copyright (c) 2001-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   08/19/2001  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/text/UFieldPosition.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2013-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/UnicodeMatcher.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2001-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/text/UnicodeNameTransliterator.java
+/*
+ * Copyright (C) 1996-2010, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ */
+
+Source: com/ibm/icu/text/UnicodeReplacer.java
+/*
+**********************************************************************
+*   Copyright (c) 2002, International Business Machines Corporation
+*   and others.  All Rights Reserved.
+**********************************************************************
+*   Date        Name        Description
+*   01/14/2002  aliu        Creation.
+**********************************************************************
+*/
+
+Source: com/ibm/icu/util/AnnualTimeZoneRule.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2010, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/BasicTimeZone.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/BytesTrie.java
+/*
+*******************************************************************************
+*   Copyright (C) 2010-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2010nov23
+*   created by: Markus W. Scherer
+*   ported from ICU4C bytestrie.h/.cpp
+*/
+
+Source: com/ibm/icu/util/BytesTrieBuilder.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011jan05
+*   created by: Markus W. Scherer
+*   ported from ICU4C bytestriebuilder.h/.cpp
+*/
+
+Source: com/ibm/icu/util/CECalendar.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2005-2011, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/CharsTrie.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011jan06
+*   created by: Markus W. Scherer
+*   ported from ICU4C ucharstrie.h/.cpp
+*/
+
+Source: com/ibm/icu/util/CharsTrieBuilder.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011jan07
+*   created by: Markus W. Scherer
+*   ported from ICU4C ucharstriebuilder/.cpp
+*/
+
+Source: com/ibm/icu/util/ChineseCalendar.java
+/*********************************************************************
+ * Copyright (C) 2000-2014, International Business Machines
+ * Corporation and others. All Rights Reserved.
+ *********************************************************************
+ */
+
+Source: com/ibm/icu/util/CopticCalendar.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2005-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/CurrencyAmount.java
+/*
+**********************************************************************
+* Copyright (c) 2004-2010, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: April 12, 2004
+* Since: ICU 3.0
+**********************************************************************
+*/
+
+Source: com/ibm/icu/util/CurrencyServiceShim.java
+/**
+ *******************************************************************************
+ * Copyright (C) 2001-2011, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/DangiCalendar.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2012-2014, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/DateInterval.java
+/*
+ *******************************************************************************
+ *   Copyright (C) 2008-2009, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/EthiopicCalendar.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2005-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/Freezable.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2005-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                               *
+ ******************************************************************************
+*/
+
+Source: com/ibm/icu/util/GenderInfo.java
+/*
+ ********************************************************************************
+ * Copyright (C) 2003-2016, Google, International Business Machines Corporation
+ * and others. All Rights Reserved.
+ ********************************************************************************
+*/
+
+Source: com/ibm/icu/util/GlobalizationPreferences.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2014, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+*/
+
+Source: com/ibm/icu/util/GregorianCalendar.java
+/*
+ * Copyright (C) 1996-2016, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ */
+
+Source: com/ibm/icu/util/ICUCloneNotSupportedException.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2014-2015, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/IllformedLocaleException.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2009-2012, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/InitialTimeZoneRule.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2008, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/LocaleData.java
+/*
+ **************************************************************************************
+ * Copyright (C) 2009-2016, International Business Machines Corporation,
+ * Google, Inc. and others. All Rights Reserved.
+ **************************************************************************************
+ */
+
+Source: com/ibm/icu/util/LocaleMatcher.java
+/*
+ ****************************************************************************************
+ * Copyright (C) 2009-2016, Google, Inc.; International Business Machines Corporation
+ * and others. All Rights Reserved.
+ ****************************************************************************************
+ */
+
+Source: com/ibm/icu/util/LocalePriorityList.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2010-2016, Google, Inc.; International Business Machines      *
+ * Corporation and others. All Rights Reserved.                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/Measure.java
+/*
+**********************************************************************
+* Copyright (c) 2004-2013, International Business Machines
+* Corporation and others.  All Rights Reserved.
+**********************************************************************
+* Author: Alan Liu
+* Created: April 20, 2004
+* Since: ICU 3.0
+**********************************************************************
+*/
+
+Source: com/ibm/icu/util/MeasureUnit.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2004-2016, Google Inc, International Business Machines
+ * Corporation and others. All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/Output.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2011-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/RangeValueIterator.java
+/*
+******************************************************************************
+* Copyright (C) 1996-2016, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/util/Region.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2011-2016, International Business Machines Corporation
+ * All Rights Reserved.
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/STZInfo.java
+/*
+ *   Copyright (C) 2005-2010, International Business Machines
+ *   Corporation and others.  All Rights Reserved.
+ */
+
+Source: com/ibm/icu/util/SimpleTimeZone.java
+/*
+*   Copyright (C) 1996-2016, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*/
+
+Source: com/ibm/icu/util/StringTokenizer.java
+/**
+*******************************************************************************
+* Copyright (C) 1996-2016, International Business Machines Corporation and    *
+* others. All Rights Reserved.                                                *
+*******************************************************************************
+*/
+
+Source: com/ibm/icu/util/StringTrieBuilder.java
+/*
+*******************************************************************************
+*   Copyright (C) 2011-2014, International Business Machines
+*   Corporation and others.  All Rights Reserved.
+*******************************************************************************
+*   created on: 2011jan05
+*   created by: Markus W. Scherer
+*   ported from ICU4C stringtriebuilder.h/.cpp
+*/
+
+Source: com/ibm/icu/util/TimeUnitAmount.java
+/*
+ **************************************************************************
+ * Copyright (C) 2008-2009, Google, International Business Machines
+ * Corporation and others. All Rights Reserved.
+ **************************************************************************
+ */
+
+Source: com/ibm/icu/util/TimeZone.java
+/*
+ * @(#)TimeZone.java    1.51 00/01/19
+ *
+ * Copyright (C) 1996-2016, International Business Machines
+ * Corporation and others.  All Rights Reserved.
+ */
+
+Source: com/ibm/icu/util/TimeZoneRule.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+
+Source: com/ibm/icu/util/ULocale.java
+/*
+ ******************************************************************************
+ * Copyright (C) 2003-2016, International Business Machines Corporation and
+ * others. All Rights Reserved.
+ ******************************************************************************
+ */
+
+Source: com/ibm/icu/util/UResourceBundleIterator.java
+/*
+******************************************************************************
+* Copyright (C) 2004-2009, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/util/UResourceTypeMismatchException.java
+/*
+******************************************************************************
+* Copyright (C) 2004-2006, International Business Machines Corporation and   *
+* others. All Rights Reserved.                                               *
+******************************************************************************
+*/
+
+Source: com/ibm/icu/util/UniversalTimeScale.java
+/*
+ *********************************************************************************
+ * Copyright (C) 2004-2016, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                  *
+ *********************************************************************************
+ *
+ */
+
+Source: com/ibm/icu/util/VTimeZone.java
+/*
+ *******************************************************************************
+ * Copyright (C) 2007-2015, International Business Machines Corporation and    *
+ * others. All Rights Reserved.                                                *
+ *******************************************************************************
+ */
+

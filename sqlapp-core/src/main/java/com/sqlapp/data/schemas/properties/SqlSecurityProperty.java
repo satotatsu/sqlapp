@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.SqlSecurity;
 
 public interface SqlSecurityProperty<T> {
-	
+
 	SqlSecurity getSqlSecurity();
 
 	T setSqlSecurity(SqlSecurity sqlSecurity);
 
-	default T setSqlSecurity(String sqlSecurity){
+	default T setSqlSecurity(String sqlSecurity) {
 		return setSqlSecurity(SqlSecurity.parse(sqlSecurity));
 	}
 

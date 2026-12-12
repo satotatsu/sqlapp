@@ -19,14 +19,17 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ArrayDimensionLowerBoundProperty<T>{
+public interface ArrayDimensionLowerBoundProperty<T> {
 	/**
 	 * 配列(1次元)の下限 を返します
+	 * 
 	 * @return the arrayDimensionLowerBound
 	 */
 	int getArrayDimensionLowerBound();
+
 	/**
 	 * 配列(1次元)の下限 を設定します
+	 * 
 	 * @param arrayDimensionLowerBound
 	 */
 	T setArrayDimensionLowerBound(int arrayDimensionLowerBound);

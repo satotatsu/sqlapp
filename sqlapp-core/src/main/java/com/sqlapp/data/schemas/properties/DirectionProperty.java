@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.jdbc.sql.ParameterDirection;
 
 public interface DirectionProperty<T> {
-	
+
 	ParameterDirection getDirection();
 
 	T setDirection(ParameterDirection value);
 
-	default T setDirection(String value){
+	default T setDirection(String value) {
 		return setDirection(ParameterDirection.parse(value));
 	}
 }

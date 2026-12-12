@@ -7,7 +7,8 @@ save and load it as XML, resolve the database dialect, and generate DDL. It is
 intended for applications and build tools that need finer control than the
 Gradle tasks.
 
-sqlapp requires Java 21. The examples use sqlapp `0.80.0`; keep all sqlapp
+sqlapp requires Java 25. The examples use the `<sqlapp-version>` placeholder;
+replace it with a released version and keep all sqlapp
 modules on the same version.
 
 ## Add the dependencies
@@ -16,7 +17,7 @@ For Schema model and XML operations only, add `sqlapp-core`:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -25,8 +26,8 @@ and JDBC driver. For PostgreSQL:
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:0.80.0'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:0.80.0'
+    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -154,7 +155,7 @@ factory for that object and SQL type; handle that case explicitly.
 
 ## Use command APIs
 
-Add `com.sqlapp:sqlapp-command:0.80.0` when calling export, documentation,
+Add `com.sqlapp:sqlapp-command:<sqlapp-version>` when calling export, documentation,
 conversion, generation, or migration commands from Java. Command objects expose
 typed setters such as `setDataSource(...)` and file/output settings, then run
 the same command implementations used by the Gradle plugin.
@@ -182,5 +183,5 @@ behavior, and failure handling.
   rebuild the model when independent transformations are required.
 
 For runnable task-based examples, see the
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+[`sqlapp-gradle-example`](../../examples/gradle/README.md)
 project and the [Gradle plugin guide](../gradle-plugin/README.md).

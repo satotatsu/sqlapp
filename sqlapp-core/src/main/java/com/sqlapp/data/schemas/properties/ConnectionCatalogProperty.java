@@ -19,15 +19,14 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ConnectionCatalogProperty<T>{
+public interface ConnectionCatalogProperty<T> {
 	/**
 	 * @return the connectionCatalog
 	 */
 	String getConnectionCatalog();
 
 	/**
-	 * @param connectionCatalog
-	 *            the connectionCatalog to set
+	 * @param connectionCatalog the connectionCatalog to set
 	 */
 	T setConnectionCatalog(String connectionCatalog);
 

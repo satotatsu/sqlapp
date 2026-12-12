@@ -22,46 +22,46 @@ package com.sqlapp.util;
 import java.util.Locale;
 
 public enum ExLocale {
-	ja_JP(){
+	ja_JP() {
 		@Override
-		public Locale getLocale(){
+		public Locale getLocale() {
 			return Locale.JAPANESE;
 		}
+
 		@Override
-		public boolean isCharacter(String text){
-			if (text==null){
+		public boolean isCharacter(String text) {
+			if (text == null) {
 				return false;
 			}
-			for(int i = 0 ; i < text.length() ; i++) {
+			for (int i = 0; i < text.length(); i++) {
 				char ch = text.charAt(i);
 				Character.UnicodeBlock unicodeBlock = Character.UnicodeBlock.of(ch);
-				if (Character.UnicodeBlock.HIRAGANA.equals(unicodeBlock)){
+				if (Character.UnicodeBlock.HIRAGANA.equals(unicodeBlock)) {
 					return true;
-				}else if (Character.UnicodeBlock.KATAKANA.equals(unicodeBlock)){
+				} else if (Character.UnicodeBlock.KATAKANA.equals(unicodeBlock)) {
 					return true;
-				}else if (Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS.equals(unicodeBlock)){
+				} else if (Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS.equals(unicodeBlock)) {
 					return true;
-				}else if (Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS.equals(unicodeBlock)){
+				} else if (Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS.equals(unicodeBlock)) {
 					return true;
-				}else if (Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION.equals(unicodeBlock)){
+				} else if (Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION.equals(unicodeBlock)) {
 					return true;
 				}
 			}
 			return false;
 		}
-	},
-	;
-	
+	},;
+
 	private Locale locale;
-	
-	public Locale getLocale(){
-		if (locale==null){
-			locale=CommonUtils.getLocale(this.toString());
+
+	public Locale getLocale() {
+		if (locale == null) {
+			locale = CommonUtils.getLocale(this.toString());
 		}
 		return locale;
 	}
-	
-	public boolean isCharacter(String text){
+
+	public boolean isCharacter(String text) {
 		return false;
 	}
 }

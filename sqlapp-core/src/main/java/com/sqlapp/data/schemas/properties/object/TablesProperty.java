@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TablesProperty<T> extends TablesGetter{
+public interface TablesProperty<T> extends TablesGetter {
 }

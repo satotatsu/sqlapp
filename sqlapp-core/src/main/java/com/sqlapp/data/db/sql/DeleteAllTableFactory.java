@@ -27,7 +27,6 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * @author satoh
  * 
  */
-public class DeleteAllTableFactory extends
-		AbstractDeleteAllTableFactory<AbstractSqlBuilder<?>> {
+public class DeleteAllTableFactory extends AbstractDeleteAllTableFactory<AbstractSqlBuilder<?>> {
 
 }

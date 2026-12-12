@@ -34,10 +34,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface OperatorProperty<T extends DbCommonObject<?>> extends OperatorNameProperty<T>,OperatorSchemaNameProperty<T>{
-	
-	default Operator getOperator(){
-		Operator obj= SimpleBeanUtils.getField(this, SchemaProperties.OPERATOR_NAME.getLabel().replaceAll("Name", ""));
+public interface OperatorProperty<T extends DbCommonObject<?>>
+		extends OperatorNameProperty<T>, OperatorSchemaNameProperty<T> {
+
+	default Operator getOperator() {
+		Operator obj = SimpleBeanUtils.getField(this, SchemaProperties.OPERATOR_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setOperator(obj);
 		}
@@ -45,47 +46,47 @@ public interface OperatorProperty<T extends DbCommonObject<?>> extends OperatorN
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setOperator(Operator value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>)this);
+	default T setOperator(Operator value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.OPERATOR_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getOperatorSchemaName(){
-		return getOperator()==null?null:getOperator().getSchemaName();
+	default String getOperatorSchemaName() {
+		return getOperator() == null ? null : getOperator().getSchemaName();
 	}
 
 	@Override
-	default String getOperatorName(){
-		return getOperator()==null?null:getOperator().getName();
+	default String getOperatorName() {
+		return getOperator() == null ? null : getOperator().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setOperatorName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setOperator(null);
-		} else{
-			if (this.getOperator()==null||!CommonUtils.eq(this.getOperatorName(), name)){
-				Operator obj=new Operator(name);
+		} else {
+			if (this.getOperator() == null || !CommonUtils.eq(this.getOperatorName(), name)) {
+				Operator obj = new Operator(name);
 				this.setOperator(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setOperatorSchemaName(String name) {
-		if (this.getOperator()==null||!CommonUtils.eq(this.getOperatorSchemaName(), name)){
-			Operator obj=new Operator();
+		if (this.getOperator() == null || !CommonUtils.eq(this.getOperatorSchemaName(), name)) {
+			Operator obj = new Operator();
 			obj.setSchemaName(name);
 			this.setOperator(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

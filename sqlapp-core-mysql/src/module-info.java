@@ -25,9 +25,12 @@ module com.sqlapp.core.mysql {
 
 	exports com.sqlapp.data.db.dialect.mysql;
 	exports com.sqlapp.data.db.dialect.mysql.bulk;
+	exports com.sqlapp.data.db.dialect.mysql.model;
 	exports com.sqlapp.data.db.dialect.mysql.metadata;
 	exports com.sqlapp.data.db.dialect.mysql.resolver;
 	exports com.sqlapp.data.db.dialect.mysql.sql to com.sqlapp.core;
+	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		com.sqlapp.data.db.dialect.mysql.model.MySqlMigrationModelExecutorProvider;
 	provides com.sqlapp.jdbc.bulk.BulkInsertProvider with
 			com.sqlapp.data.db.dialect.mysql.bulk.MySqlBulkInsertProvider;
 	provides com.sqlapp.jdbc.bulk.BulkUpsertProvider with

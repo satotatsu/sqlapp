@@ -50,7 +50,7 @@ public enum CascadeRule implements EnumProperties {
 	/**
 	 * 関連行の値を DefaultValue プロパティに格納されている値に設定
 	 */
-	,SetDefault(DatabaseMetaData.importedKeySetDefault, "SET DEFAULT", ".*default.*") {
+	, SetDefault(DatabaseMetaData.importedKeySetDefault, "SET DEFAULT", ".*default.*") {
 		@Override
 		public String getAbbrName() {
 			return "DEFAULT";

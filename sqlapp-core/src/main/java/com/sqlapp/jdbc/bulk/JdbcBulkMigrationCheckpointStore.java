@@ -33,26 +33,23 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 	private final Map<SqlType, SqlNode> sqlNodes = new EnumMap<>(SqlType.class);
 
 	/** Returns a reader that does not create or modify the checkpoint table. */
-	public static BulkMigrationCheckpointStore readOnly(final Connection connection,
-			final String tableName) throws SQLException {
+	public static BulkMigrationCheckpointStore readOnly(final Connection connection, final String tableName)
+			throws SQLException {
 		return new ReadOnlyJdbcBulkMigrationCheckpointStore(connection, tableName);
 	}
 
-	public JdbcBulkMigrationCheckpointStore(final Connection connection,
-			final String tableName) throws SQLException {
+	public JdbcBulkMigrationCheckpointStore(final Connection connection, final String tableName) throws SQLException {
 		this.connection = Objects.requireNonNull(connection, "connection");
 		if (tableName == null || !tableName.matches("[A-Za-z_][A-Za-z0-9_]*")) {
 			throw new IllegalArgumentException("Invalid checkpoint table name: " + tableName);
 		}
 		this.dialect = DialectResolver.getInstance().getDialect(connection);
 		this.rawTableName = tableName;
-		this.resumeTokenType = connection.getMetaData().getDatabaseProductName()
-				.toLowerCase(java.util.Locale.ROOT).contains("informix")
-						? "LVARCHAR(4000)" : "VARCHAR(4000)";
+		this.resumeTokenType = connection.getMetaData().getDatabaseProductName().toLowerCase(java.util.Locale.ROOT)
+				.contains("informix") ? "LVARCHAR(4000)" : "VARCHAR(4000)";
 		final var registry = dialect.createSqlFactoryRegistry();
 		final Table checkpointTable = checkpointTable();
-		for (final SqlType sqlType : new SqlType[] { SqlType.SELECT, SqlType.UPDATE,
-				SqlType.INSERT, SqlType.DELETE }) {
+		for (final SqlType sqlType : new SqlType[] { SqlType.SELECT, SqlType.UPDATE, SqlType.INSERT, SqlType.DELETE }) {
 			sqlNodes.put(sqlType, registry.createSqlNodes(checkpointTable, sqlType).get(0));
 		}
 		ensureTable();
@@ -67,13 +64,13 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 	public Optional<BulkMigrationCheckpoint> load(final String migrationId) throws SQLException {
 		BulkMigrationCheckpoint.validateMigrationId(migrationId);
 		final BulkMigrationCheckpoint[] result = new BulkMigrationCheckpoint[1];
-		new JdbcHandler(sqlNode(SqlType.SELECT), rs -> result[0] = checkpoint(rs, migrationId))
-				.execute(connection, parameters(migrationId));
+		new JdbcHandler(sqlNode(SqlType.SELECT), rs -> result[0] = checkpoint(rs, migrationId)).execute(connection,
+				parameters(migrationId));
 		return Optional.ofNullable(result[0]);
 	}
 
-	private static BulkMigrationCheckpoint checkpoint(final ExResultSet resultSet,
-			final String migrationId) throws SQLException {
+	private static BulkMigrationCheckpoint checkpoint(final ExResultSet resultSet, final String migrationId)
+			throws SQLException {
 		final Map<String, Integer> columns = new LinkedHashMap<>();
 		final var metadata = resultSet.getMetaData();
 		for (int i = 1; i <= metadata.getColumnCount(); i++) {
@@ -87,8 +84,7 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 				.chunkSize(resultSet.getInt(columns.get("CHUNK_SIZE")))
 				.lastChunkHash(resultSet.getString(columns.get("LAST_CHUNK_HASH")))
 				.resumeToken(resultSet.getString(columns.get("RESUME_TOKEN")))
-				.complete("1".equals(resultSet.getString(columns.get("COMPLETE_FLAG")))).build()
-				.validate();
+				.complete("1".equals(resultSet.getString(columns.get("COMPLETE_FLAG")))).build().validate();
 	}
 
 	@Override
@@ -133,13 +129,11 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 
 	private void ensureTable() throws SQLException {
 		String generatedDdl = null;
-		final var inspector = new ReadOnlyJdbcBulkMigrationCheckpointStore(connection,
-				rawTableName);
+		final var inspector = new ReadOnlyJdbcBulkMigrationCheckpointStore(connection, rawTableName);
 		var identity = inspector.resolveTable().orElse(null);
 		if (identity == null) {
 			final Table table = checkpointTable();
-			final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry()
-					.getSqlFactory(table, State.Added);
+			final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(table, State.Added);
 			final var operations = factory.createSql(table);
 			generatedDdl = operations.stream().map(op -> op.getSqlText())
 					.collect(java.util.stream.Collectors.joining("; "));
@@ -149,11 +143,10 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 				e.addSuppressed(new SQLException("Generated checkpoint DDL: " + generatedDdl));
 				throw e;
 			}
-			identity = inspector.resolveTable().orElseThrow(() -> new SQLException(
-					"Migration checkpoint table was not created: " + rawTableName));
+			identity = inspector.resolveTable()
+					.orElseThrow(() -> new SQLException("Migration checkpoint table was not created: " + rawTableName));
 		} else {
-			inspector.validateStructure(identity,
-					java.util.Set.of("RESUME_TOKEN", "CHUNK_SIZE"));
+			inspector.validateStructure(identity, java.util.Set.of("RESUME_TOKEN", "CHUNK_SIZE"));
 		}
 		try {
 			var columns = inspector.columns(identity);
@@ -176,44 +169,39 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 		return checkpointTable(true, true);
 	}
 
-	private Table checkpointTable(final boolean includeResumeToken,
-			final boolean includeChunkSize) {
-		return checkpointTable(rawTableName, resumeTokenType, includeResumeToken,
-				includeChunkSize);
+	private Table checkpointTable(final boolean includeResumeToken, final boolean includeChunkSize) {
+		return checkpointTable(rawTableName, resumeTokenType, includeResumeToken, includeChunkSize);
 	}
 
 	static Table readTable(final String tableName) {
 		return checkpointTable(tableName, "VARCHAR", true, true);
 	}
 
-	private static Table checkpointTable(final String tableName,
-			final String resumeTokenType, final boolean includeResumeToken,
-			final boolean includeChunkSize) {
+	private static Table checkpointTable(final String tableName, final String resumeTokenType,
+			final boolean includeResumeToken, final boolean includeChunkSize) {
 		final Table table = new Table(tableName);
 		final Column migrationId = column("MIGRATION_ID", DataType.VARCHAR, 255, true);
 		table.getColumns().add(migrationId);
 		table.getColumns().add(column("SOURCE_FINGERPRINT", DataType.VARCHAR, 255, false));
 		table.getColumns().add(column("TARGET_FINGERPRINT", DataType.VARCHAR, 255, false));
-		table.getColumns().add(new Column("PROCESSED_ROWS").setDataType(DataType.DECIMAL)
-				.setLength(19).setScale(0).setNotNull(true));
-		table.getColumns().add(new Column("COMPLETED_CHUNKS").setDataType(DataType.DECIMAL)
-				.setLength(19).setScale(0).setNotNull(true));
+		table.getColumns().add(
+				new Column("PROCESSED_ROWS").setDataType(DataType.DECIMAL).setLength(19).setScale(0).setNotNull(true));
+		table.getColumns().add(new Column("COMPLETED_CHUNKS").setDataType(DataType.DECIMAL).setLength(19).setScale(0)
+				.setNotNull(true));
 		if (includeChunkSize) {
 			table.getColumns().add(new Column("CHUNK_SIZE").setDataType(DataType.INT));
 		}
 		table.getColumns().add(column("LAST_CHUNK_HASH", DataType.VARCHAR, 64, false));
 		if (includeResumeToken) {
 			table.getColumns().add(new Column("RESUME_TOKEN").setDataType(DataType.VARCHAR)
-					.setDataTypeName(resumeTokenType.startsWith("LVARCHAR") ? "LVARCHAR" : "VARCHAR")
-					.setLength(4000));
+					.setDataTypeName(resumeTokenType.startsWith("LVARCHAR") ? "LVARCHAR" : "VARCHAR").setLength(4000));
 		}
 		table.getColumns().add(column("COMPLETE_FLAG", DataType.CHAR, 1, true));
 		table.setPrimaryKey((String) null, migrationId);
 		return table;
 	}
 
-	private static Column column(final String name, final DataType type,
-			final long length, final boolean notNull) {
+	private static Column column(final String name, final DataType type, final long length, final boolean notNull) {
 		return new Column(name).setDataType(type).setLength(length).setNotNull(notNull);
 	}
 
@@ -222,10 +210,8 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 		final Table target = original.clone();
 		target.getColumns().add(checkpointTable(true, false).getColumns().get("RESUME_TOKEN").clone());
 		final var difference = original.diff(target);
-		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry()
-				.getSqlFactory(target, SqlType.ALTER);
-		new ConnectionSqlExecutor(connection, false)
-				.execute(factory.createDiffSql(difference));
+		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(target, SqlType.ALTER);
+		new ConnectionSqlExecutor(connection, false).execute(factory.createDiffSql(difference));
 	}
 
 	private void addChunkSizeColumn() throws SQLException {
@@ -233,9 +219,7 @@ public class JdbcBulkMigrationCheckpointStore implements TransactionalBulkMigrat
 		final Table target = original.clone();
 		target.getColumns().add(checkpointTable(true, true).getColumns().get("CHUNK_SIZE").clone());
 		final var difference = original.diff(target);
-		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry()
-				.getSqlFactory(target, SqlType.ALTER);
-		new ConnectionSqlExecutor(connection, false)
-				.execute(factory.createDiffSql(difference));
+		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(target, SqlType.ALTER);
+		new ConnectionSqlExecutor(connection, false).execute(factory.createDiffSql(difference));
 	}
 }

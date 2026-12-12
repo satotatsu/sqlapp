@@ -49,8 +49,7 @@ public abstract class AbstractISProcedureReader extends ProcedureReader {
 	}
 
 	@Override
-	protected List<Procedure> doGetAll(final Connection connection,
-			final ParametersContext context,
+	protected List<Procedure> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Procedure> result = list();
@@ -65,8 +64,7 @@ public abstract class AbstractISProcedureReader extends ProcedureReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(AbstractISProcedureReader.class).getString(
-				"procedures.sql");
+		SqlNode node = getSqlNodeCache(AbstractISProcedureReader.class).getString("procedures.sql");
 		return node;
 	}
 

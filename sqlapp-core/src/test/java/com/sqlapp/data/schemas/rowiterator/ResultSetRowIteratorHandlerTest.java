@@ -18,7 +18,8 @@ class ResultSetRowIteratorHandlerTest {
 	void appliesConverterOncePerValueIncludingNull() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:rowiterator", "SA", "");
 				var statement = connection.createStatement();
-				var resultSet = statement.executeQuery("VALUES (CAST('secret' AS VARCHAR(20)), CAST(NULL AS VARCHAR(20)))")) {
+				var resultSet = statement
+						.executeQuery("VALUES (CAST('secret' AS VARCHAR(20)), CAST(NULL AS VARCHAR(20)))")) {
 			final Table table = new Table("ITEMS");
 			table.getColumns().add(new Column("C1").setDataType(DataType.VARCHAR));
 			table.getColumns().add(new Column("C2").setDataType(DataType.VARCHAR));
@@ -51,7 +52,9 @@ class ResultSetRowIteratorHandlerTest {
 			final Table table = new Table("ITEMS");
 			table.getColumns().add(new Column("C1").setDataType(DataType.VARCHAR));
 			final var failure = new IllegalArgumentException("conversion failed");
-			final var handler = new ResultSetRowIteratorHandler(resultSet, (row, column, value) -> { throw failure; });
+			final var handler = new ResultSetRowIteratorHandler(resultSet, (row, column, value) -> {
+				throw failure;
+			});
 			try (var iterator = (AbstractIterator) handler.iterator(table.getRows())) {
 				assertSame(failure, assertThrows(IllegalArgumentException.class, iterator::next));
 				assertTrue(resultSet.isClosed());

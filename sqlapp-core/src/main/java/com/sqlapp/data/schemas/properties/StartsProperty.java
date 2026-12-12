@@ -29,7 +29,7 @@ public interface StartsProperty<T> {
 
 	T setStarts(Timestamp starts);
 
-	default T setStarts(Date starts){
+	default T setStarts(Date starts) {
 		return setStarts(Converters.getDefault().convertObject(starts, Timestamp.class));
 	}
 }

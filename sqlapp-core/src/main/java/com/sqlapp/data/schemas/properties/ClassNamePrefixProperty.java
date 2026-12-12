@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface ClassNamePrefixProperty<T>{
+public interface ClassNamePrefixProperty<T> {
 	/**
 	 * クラスを取得します
 	 * 

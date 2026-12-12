@@ -33,21 +33,19 @@ import com.sqlapp.util.xml.StaxElementHandler;
 class PartitionXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Partition> {
 
 	public PartitionXmlReaderHandler() {
-		super(()->new Partition());
+		super(() -> new Partition());
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		setValue((Partition) ownObject, name, childObject);
 	}
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
+	 * @see com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -85,12 +83,12 @@ class PartitionXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Part
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object
-	 * , java.lang.String, java.lang.String, java.lang.Object)
+	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object ,
+	 * java.lang.String, java.lang.String, java.lang.Object)
 	 */
 	@Override
-	protected Partition getInstance(Object parentObject, String name,
-			String specificName, String schemaName, Partition obj) {
+	protected Partition getInstance(Object parentObject, String name, String specificName, String schemaName,
+			Partition obj) {
 		PartitionCollection partitionCollection = getPartitionCollection(parentObject);
 		if (partitionCollection != null) {
 			Partition c = partitionCollection.get(name);

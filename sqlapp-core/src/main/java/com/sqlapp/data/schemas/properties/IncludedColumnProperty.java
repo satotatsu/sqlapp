@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface IncludedColumnProperty<T> {
-	
+
 	boolean isIncludedColumn();
 
 	T setIncludedColumn(boolean value);

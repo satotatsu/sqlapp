@@ -21,32 +21,36 @@ package com.sqlapp.data.schemas;
 
 /**
  * 継承元TableのXML読み込み
+ * 
  * @author satoh
  *
  */
 class InheritXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<Table> {
 
-	public InheritXmlReaderHandler(){
-		super(()->new Table());
+	public InheritXmlReaderHandler() {
+		super(() -> new Table());
 	}
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.dataset.AbstractNamedObjectHandler#getParent(java.lang.Object)
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.dataset.AbstractNamedObjectHandler#getParent(java.lang.Object)
 	 */
 	@Override
-	protected InheritCollection toParent(Object parentObject){
-		InheritCollection parent=null;
-		if (parentObject instanceof InheritCollection){
-			parent=(InheritCollection)parentObject;
-		} else if (parentObject instanceof Table){
-			Table table=(Table)parentObject;
-			parent=table.getInherits();
+	protected InheritCollection toParent(Object parentObject) {
+		InheritCollection parent = null;
+		if (parentObject instanceof InheritCollection) {
+			parent = (InheritCollection) parentObject;
+		} else if (parentObject instanceof Table) {
+			Table table = (Table) parentObject;
+			parent = table.getInherits();
 		}
 		return parent;
 	}
-	
+
 	@Override
-	protected void setParent(Table t, DbCommonObject<?> parent){
+	protected void setParent(Table t, DbCommonObject<?> parent) {
 	}
 
 }

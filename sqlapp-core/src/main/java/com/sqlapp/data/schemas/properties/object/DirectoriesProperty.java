@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DirectoriesProperty<T> extends DirectoriesGetter{
+public interface DirectoriesProperty<T> extends DirectoriesGetter {
 }

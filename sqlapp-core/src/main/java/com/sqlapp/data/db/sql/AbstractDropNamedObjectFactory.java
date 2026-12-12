@@ -51,21 +51,21 @@ public abstract class AbstractDropNamedObjectFactory<T extends AbstractNamedObje
 	protected void addDropObject(T obj, S builder) {
 		builder.drop().space();
 		builder._add(obj.getClass().getSimpleName().toUpperCase());
-		if (obj instanceof AbstractSchemaObject){
-			builder.name((AbstractSchemaObject<?>)obj, this.getOptions().isDecorateSchemaName());
-		} else{
+		if (obj instanceof AbstractSchemaObject) {
+			builder.name((AbstractSchemaObject<?>) obj, this.getOptions().isDecorateSchemaName());
+		} else {
 			builder.name(obj);
 		}
 	}
 
-	protected void appendName(T obj, S builder){
-		if (obj instanceof Mview){
+	protected void appendName(T obj, S builder) {
+		if (obj instanceof Mview) {
 			builder.materialized().view();
-		} else if (obj instanceof TypeBody){
+		} else if (obj instanceof TypeBody) {
 			builder.type().body();
-		} else if (obj instanceof PublicSynonym){
+		} else if (obj instanceof PublicSynonym) {
 			builder._add("PUBLIC").synonym();
-		} else{
+		} else {
 			builder._add(obj.getClass().getSimpleName().toUpperCase());
 		}
 	}

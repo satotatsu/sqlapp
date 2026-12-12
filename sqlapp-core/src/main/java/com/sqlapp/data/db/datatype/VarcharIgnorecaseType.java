@@ -23,25 +23,27 @@ import com.sqlapp.data.converter.UpperStringConverter;
 
 /**
  * VARCHAR_IGNORECASEを表す型
+ * 
  * @author satoh
  *
  */
-public class VarcharIgnorecaseType extends AbstractLengthType<VarcharIgnorecaseType>{
+public class VarcharIgnorecaseType extends AbstractLengthType<VarcharIgnorecaseType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * Stringのコンバータ
 	 */
-	protected UpperStringConverter converter=new UpperStringConverter();
+	protected UpperStringConverter converter = new UpperStringConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public VarcharIgnorecaseType(){
+	public VarcharIgnorecaseType() {
 		this(DataType.VARCHAR_IGNORECASE.getTypeName());
 	}
 
-	protected VarcharIgnorecaseType(String dataTypeName){
+	protected VarcharIgnorecaseType(String dataTypeName) {
 		this.setDataType(DataType.VARCHAR_IGNORECASE);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		initialize(dataTypeName);
@@ -51,23 +53,27 @@ public class VarcharIgnorecaseType extends AbstractLengthType<VarcharIgnorecaseT
 		setDefaultValueLiteral(withLiteral(""));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof VarcharIgnorecaseType)){
+		if (!(obj instanceof VarcharIgnorecaseType)) {
 			return false;
 		}
 		return true;

@@ -45,19 +45,11 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Operator extends AbstractSchemaObject<Operator> implements
-		HasParent<OperatorCollection> 
-	, CommutativeOperatorProperty<Operator>
-	, NegationOperatorProperty<Operator>
-	, RestrictFunctionProperty<Operator>
-	, JoinFunctionProperty<Operator>
-	, HashesProperty<Operator>
-	, MergesProperty<Operator>
-	, FunctionProperty<Operator>
-	, OperatorLeftArgumentProperty<Operator>
-	, OperatorRightArgumentProperty<Operator>
-	, OperatorBindingsProperty<Operator>
-{
+public final class Operator extends AbstractSchemaObject<Operator> implements HasParent<OperatorCollection>,
+		CommutativeOperatorProperty<Operator>, NegationOperatorProperty<Operator>, RestrictFunctionProperty<Operator>,
+		JoinFunctionProperty<Operator>, HashesProperty<Operator>, MergesProperty<Operator>, FunctionProperty<Operator>,
+		OperatorLeftArgumentProperty<Operator>, OperatorRightArgumentProperty<Operator>,
+		OperatorBindingsProperty<Operator> {
 	/**
 	 * serialVersionUID
 	 */
@@ -85,11 +77,11 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	/**
 	 * この演算子がハッシュ結合をサポートできることを示します for Postgres
 	 */
-	private boolean hashes = (Boolean)SchemaProperties.HASHES.getDefaultValue();
+	private boolean hashes = (Boolean) SchemaProperties.HASHES.getDefaultValue();
 	/**
 	 * この演算子がマージ結合をサポートできることを示します for Postgres
 	 */
-	private boolean merges = (Boolean)SchemaProperties.MERGES.getDefaultValue();
+	private boolean merges = (Boolean) SchemaProperties.MERGES.getDefaultValue();
 	/**
 	 * function(oracle) or procedure(postgres)
 	 */
@@ -122,17 +114,17 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	public Operator(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<Operator> newInstance(){
-		return ()->new Operator();
+	protected Supplier<Operator> newInstance() {
+		return () -> new Operator();
 	}
 
 	@Override
 	public String getSpecificName() {
-		if (this.leftArgument!=null||this.rightArgument!=null) {
+		if (this.leftArgument != null || this.rightArgument != null) {
 			StringBuilder builder = new StringBuilder();
-			if (getName()!=null){
+			if (getName() != null) {
 				builder.append(getName());
 			}
 			builder.append("(");
@@ -193,28 +185,31 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!CommonUtils.eq(this.getSchemaName(), getFunctionSchemaName())){
+		if (!CommonUtils.eq(this.getSchemaName(), getFunctionSchemaName())) {
 			stax.writeAttribute(SchemaProperties.FUNCTION_NAME.getLabel(), this.getFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.FUNCTION_NAME.getLabel(), this.getFunctionName());
 		//
-		if (!CommonUtils.eq(this.getSchemaName(), getCommutativeOperatorSchemaName())){
-			stax.writeAttribute(SchemaProperties.COMMUTATIVE_OPERATOR_SCHEMA_NAME.getLabel(), this.getCommutativeOperatorSchemaName());
+		if (!CommonUtils.eq(this.getSchemaName(), getCommutativeOperatorSchemaName())) {
+			stax.writeAttribute(SchemaProperties.COMMUTATIVE_OPERATOR_SCHEMA_NAME.getLabel(),
+					this.getCommutativeOperatorSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel(), this.getCommutativeOperatorName());
-		if (!CommonUtils.eq(this.getSchemaName(), this.getNegationOperatorSchemaName())){
-			stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_SCHEMA_NAME.getLabel(), this.getNegationOperatorSchemaName());
+		if (!CommonUtils.eq(this.getSchemaName(), this.getNegationOperatorSchemaName())) {
+			stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_SCHEMA_NAME.getLabel(),
+					this.getNegationOperatorSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_NAME.getLabel(), this.getNegationOperatorName());
-		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())){
-			stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_SCHEMA_NAME.getLabel(), this.getRestrictFunctionSchemaName());
+		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())) {
+			stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_SCHEMA_NAME.getLabel(),
+					this.getRestrictFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel(), this.getRestrictFunctionName());
-		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())){
-			stax.writeAttribute(SchemaProperties.JOIN_FUNCTION_SCHEMA_NAME.getLabel(), this.getJoinFunctionSchemaName());
+		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())) {
+			stax.writeAttribute(SchemaProperties.JOIN_FUNCTION_SCHEMA_NAME.getLabel(),
+					this.getJoinFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.JOIN_FUNCTION_NAME.getLabel(), this.getJoinFunctionName());
 		if (this.isHashes()) {
@@ -226,8 +221,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(leftArgument)) {
 			leftArgument.writeXml(SchemaObjectProperties.OPERATOR_LEFT_ARGUMENT.getLabel(), stax);
@@ -301,10 +295,10 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
-	protected Operator setBindings(OperatorBindingCollection bindings){
+
+	protected Operator setBindings(OperatorBindingCollection bindings) {
 		this.bindings = bindings;
-		if (bindings!=null){
+		if (bindings != null) {
 			bindings.setParent(this);
 		}
 		return instance();
@@ -386,8 +380,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	}
 
 	/**
-	 * @param hashes
-	 *            the hashes to set
+	 * @param hashes the hashes to set
 	 */
 	public Operator setHashes(boolean hashes) {
 		this.hashes = hashes;
@@ -402,8 +395,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	}
 
 	/**
-	 * @param merges
-	 *            the merges to set
+	 * @param merges the merges to set
 	 */
 	public Operator setMerges(boolean merges) {
 		this.merges = merges;
@@ -427,14 +419,14 @@ public final class Operator extends AbstractSchemaObject<Operator> implements
 	public OperatorCollection getParent() {
 		return (OperatorCollection) super.getParent();
 	}
-	
+
 	@Override
-	protected void validate(){
+	protected void validate() {
 		this.getBindings().validate();
-		if (this.leftArgument!=null){
+		if (this.leftArgument != null) {
 			this.leftArgument.validate();
 		}
-		if (this.rightArgument!=null){
+		if (this.rightArgument != null) {
 			this.rightArgument.validate();
 		}
 	}

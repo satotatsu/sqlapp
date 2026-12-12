@@ -21,10 +21,11 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * YES_OR_NOを表す型
+ * 
  * @author satoh
  *
  */
-public class YesOrNoType extends AbstractNoSizeType<YesOrNoType>{
+public class YesOrNoType extends AbstractNoSizeType<YesOrNoType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 5478484781389269214L;
@@ -32,11 +33,11 @@ public class YesOrNoType extends AbstractNoSizeType<YesOrNoType>{
 	/**
 	 * コンストラクタ
 	 */
-	public YesOrNoType(){
+	public YesOrNoType() {
 		this(DataType.YES_OR_NO.getTypeName());
 	}
-	
-	protected YesOrNoType(String dataTypeName){
+
+	protected YesOrNoType(String dataTypeName) {
 		this.setDataType(DataType.YES_OR_NO);
 		initialize(dataTypeName);
 		setSearchableWithLike(true);
@@ -46,23 +47,27 @@ public class YesOrNoType extends AbstractNoSizeType<YesOrNoType>{
 		setSystemInternalType(true);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof YesOrNoType)){
+		if (!(obj instanceof YesOrNoType)) {
 			return false;
 		}
 		return true;

@@ -72,7 +72,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	private String replaceInvalidCharacter(String text) {
-		if (text==null){
+		if (text == null) {
 			return null;
 		}
 		return CommonUtils.replaceInvalidCharacter(text);
@@ -156,31 +156,23 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	@Override
-	public void writeStartElement(String namespaceURI, String localName)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(namespaceURI, localName)");
+	public void writeStartElement(String namespaceURI, String localName) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeStartElement(namespaceURI, localName)");
 	}
 
 	@Override
-	public void writeStartElement(String prefix, String localName,
-			String namespaceURI) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+	public void writeStartElement(String prefix, String localName, String namespaceURI) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
-	public void writeEmptyElement(String namespaceURI, String localName)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+	public void writeEmptyElement(String namespaceURI, String localName) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
-	public void writeEmptyElement(String prefix, String localName,
-			String namespaceURI) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+	public void writeEmptyElement(String prefix, String localName, String namespaceURI) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
@@ -193,8 +185,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	public void writeEndElement() throws XMLStreamException {
 		ElementStatus elementStatus = elementStack.pop();
 		if (elementStatus.isClose()) {
-			writeInternal("</").writeInternal(elementStatus.getElementName())
-					.writeInternal(">");
+			writeInternal("</").writeInternal(elementStatus.getElementName()).writeInternal(">");
 		} else {
 			writeInternal("/>");
 		}
@@ -233,61 +224,47 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	@Override
-	public void writeAttribute(String localName, String value)
-			throws XMLStreamException {
+	public void writeAttribute(String localName, String value) throws XMLStreamException {
 		ElementStatus elementStatus = elementStack.peek();
 		elementStatus.addAttributeName(localName);
-		writeInternal(" ").writeInternal(localName).writeInternal("=")
-				.writeInternal("\"").writeInternal(escapeAttributeValue(value))
-				.writeInternal("\"");
+		writeInternal(" ").writeInternal(localName).writeInternal("=").writeInternal("\"")
+				.writeInternal(escapeAttributeValue(value)).writeInternal("\"");
 	}
 
 	@Override
-	public void writeAttribute(String prefix, String namespaceURI,
-			String localName, String value) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
-	}
-
-	@Override
-	public void writeAttribute(String namespaceURI, String localName,
-			String value) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeAttribute(namespaceURI, localName, value)");
-	}
-
-	@Override
-	public void writeNamespace(String prefix, String namespaceURI)
+	public void writeAttribute(String prefix, String namespaceURI, String localName, String value)
 			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeNamespace(prefix, namespaceURI)");
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
-	public void writeDefaultNamespace(String namespaceURI)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeDefaultNamespace(namespaceURI)");
+	public void writeAttribute(String namespaceURI, String localName, String value) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeAttribute(namespaceURI, localName, value)");
+	}
+
+	@Override
+	public void writeNamespace(String prefix, String namespaceURI) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeNamespace(prefix, namespaceURI)");
+	}
+
+	@Override
+	public void writeDefaultNamespace(String namespaceURI) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeDefaultNamespace(namespaceURI)");
 	}
 
 	@Override
 	public void writeComment(String data) throws XMLStreamException {
-		this.writeInternal("<!--").writeInternal(escape(data))
-				.writeInternal("-->");
+		this.writeInternal("<!--").writeInternal(escape(data)).writeInternal("-->");
 	}
 
 	@Override
-	public void writeProcessingInstruction(String target)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeProcessingInstruction(target)");
+	public void writeProcessingInstruction(String target) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeProcessingInstruction(target)");
 	}
 
 	@Override
-	public void writeProcessingInstruction(String target, String data)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+	public void writeProcessingInstruction(String target, String data) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
@@ -310,14 +287,12 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 
 	@Override
 	public void writeDTD(String dtd) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	@Override
 	public void writeEntityRef(String name) throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeStartElement(prefix, namespaceURI, localName)");
+		throw new UnsupportedOperationException("writeStartElement(prefix, namespaceURI, localName)");
 	}
 
 	/*
@@ -336,10 +311,8 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	@Override
-	public void writeStartDocument(String encoding, String version)
-			throws XMLStreamException {
-		this.writeInternal("<?xml version=\"" + version + "\" encoding=\""
-				+ encoding + "\"?>");
+	public void writeStartDocument(String encoding, String version) throws XMLStreamException {
+		this.writeInternal("<?xml version=\"" + version + "\" encoding=\"" + encoding + "\"?>");
 	}
 
 	@Override
@@ -349,10 +322,8 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	@Override
-	public void writeCharacters(char[] text, int start, int len)
-			throws XMLStreamException {
-		throw new UnsupportedOperationException(
-				"writeCharacters(text, start, len)");
+	public void writeCharacters(char[] text, int start, int len) throws XMLStreamException {
+		throw new UnsupportedOperationException("writeCharacters(text, start, len)");
 	}
 
 	@Override
@@ -371,8 +342,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 	}
 
 	@Override
-	public void setNamespaceContext(NamespaceContext context)
-			throws XMLStreamException {
+	public void setNamespaceContext(NamespaceContext context) throws XMLStreamException {
 		throw new UnsupportedOperationException("setNamespaceContext(context)");
 	}
 
@@ -411,8 +381,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 		}
 
 		/**
-		 * @param elementName
-		 *            the elementName to set
+		 * @param elementName the elementName to set
 		 */
 		public void setElementName(String elementName) {
 			this.elementName = elementName;
@@ -426,8 +395,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 		}
 
 		/**
-		 * @param attributeNames
-		 *            the attributeNames to set
+		 * @param attributeNames the attributeNames to set
 		 */
 		public void setAttributeNames(Set<String> attributeNames) {
 			this.attributeNames = attributeNames;
@@ -441,8 +409,7 @@ public class SimpleXMLStreamWriter implements XMLStreamWriter {
 		}
 
 		/**
-		 * @param close
-		 *            the close to set
+		 * @param close the close to set
 		 */
 		public void setClose(boolean close) {
 			this.close = close;

@@ -111,7 +111,8 @@ public final class Column extends AbstractColumn<Column>
 	private transient DomainColumn domainColumn;
 
 	public String getDomainColumnName() {
-		if (domainColumn != null) return domainColumn.getName();
+		if (domainColumn != null)
+			return domainColumn.getName();
 		if (getDomain() != null && domainColumnName != null) {
 			domainColumn = getDomain().getColumns().get(domainColumnName);
 		}
@@ -125,9 +126,13 @@ public final class Column extends AbstractColumn<Column>
 		return this;
 	}
 
-	/** Resolves within this catalog/schema and retains the canonical object for rename propagation. */
+	/**
+	 * Resolves within this catalog/schema and retains the canonical object for
+	 * rename propagation.
+	 */
 	public Domain getDomain() {
-		if (domain != null) domain = SchemaUtils.getDomainFromParent(domain, this);
+		if (domain != null)
+			domain = SchemaUtils.getDomainFromParent(domain, this);
 		return domain;
 	}
 
@@ -141,12 +146,18 @@ public final class Column extends AbstractColumn<Column>
 	public Column setDomain(Domain domain) {
 		this.domain = domain;
 		domainColumn = null;
-		if (domain == null) domainColumnName = null;
+		if (domain == null)
+			domainColumnName = null;
 		return this;
 	}
 
-	public String getDomainName() { return getDomain() == null ? null : getDomain().getName(); }
-	public String getDomainSchemaName() { return getDomain() == null ? null : getDomain().getSchemaName(); }
+	public String getDomainName() {
+		return getDomain() == null ? null : getDomain().getName();
+	}
+
+	public String getDomainSchemaName() {
+		return getDomain() == null ? null : getDomain().getSchemaName();
+	}
 
 	public Column setDomainName(String name) {
 		// Naming the domain already set keeps its definition (data type, length...).
@@ -156,7 +167,8 @@ public final class Column extends AbstractColumn<Column>
 		String schema = getDomainSchemaName();
 		domain = name == null ? null : new Domain(name).setSchemaName(schema);
 		domainColumn = null;
-		if (name == null) domainColumnName = null;
+		if (name == null)
+			domainColumnName = null;
 		return this;
 	}
 
@@ -485,7 +497,8 @@ public final class Column extends AbstractColumn<Column>
 	@Override
 	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!hasDetailedCheckConstraint()) stax.writeAttribute(SchemaProperties.CHECK, this);
+		if (!hasDetailedCheckConstraint())
+			stax.writeAttribute(SchemaProperties.CHECK, this);
 		stax.writeAttribute(SchemaProperties.MASKING_FUNCTION, this);
 		stax.writeAttribute(SchemaProperties.ON_UPDATE, this);
 		stax.writeAttribute("domainName", getDomainName());
@@ -499,7 +512,8 @@ public final class Column extends AbstractColumn<Column>
 	@Override
 	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
-		if (hasDetailedCheckConstraint()) getCheckConstraint().writeXml(stax);
+		if (hasDetailedCheckConstraint())
+			getCheckConstraint().writeXml(stax);
 		if (!isEmpty(this.getExtendedProperties())) {
 			stax.newLine();
 			stax.indent();
@@ -514,13 +528,22 @@ public final class Column extends AbstractColumn<Column>
 			protected void initializeSetValue() {
 				super.initializeSetValue();
 				register("domainName", new AbstractSetValue<Column, String>() {
-					@Override public void setValue(Column target, String name, String value) { target.setDomainName(value); }
+					@Override
+					public void setValue(Column target, String name, String value) {
+						target.setDomainName(value);
+					}
 				});
 				register("domainSchemaName", new AbstractSetValue<Column, String>() {
-					@Override public void setValue(Column target, String name, String value) { target.setDomainSchemaName(value); }
+					@Override
+					public void setValue(Column target, String name, String value) {
+						target.setDomainSchemaName(value);
+					}
 				});
 				register("domainColumnName", new AbstractSetValue<Column, String>() {
-					@Override public void setValue(Column target, String name, String value) { target.setDomainColumnName(value); }
+					@Override
+					public void setValue(Column target, String name, String value) {
+						target.setDomainColumnName(value);
+					}
 				});
 				register("checkConstraint", new AbstractSetValue<Column, CheckConstraint>() {
 					@Override

@@ -114,6 +114,6 @@ class OracleDomainAlterTableTest {
 		Table scalar = table();
 		Table renamed = scalar.clone();
 		renamed.getColumns().get(0).setName("NEW_V").setLength(80);
-		assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(scalar.diff(renamed)));
+		assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(scalar.diff(renamed, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER))));
 	}
 }

@@ -24,6 +24,6 @@ import java.util.function.BiPredicate;
 
 import com.sqlapp.data.schemas.Table;
 
-public interface TableBiPredicate<T> extends BiPredicate<Table,T>, Serializable{
-	
+public interface TableBiPredicate<T> extends BiPredicate<Table, T>, Serializable {
+
 }

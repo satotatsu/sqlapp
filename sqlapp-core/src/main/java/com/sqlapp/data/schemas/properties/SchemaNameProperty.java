@@ -25,7 +25,7 @@ package com.sqlapp.data.schemas.properties;
  * @author satoh
  * 
  */
-public interface SchemaNameProperty<T> extends SchemaNameGetter{
+public interface SchemaNameProperty<T> extends SchemaNameGetter {
 
 	/**
 	 * スキーマ名を設定します

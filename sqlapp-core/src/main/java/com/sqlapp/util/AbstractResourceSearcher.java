@@ -26,8 +26,7 @@ import com.sqlapp.util.ResourceFinder.ResourceInfo;
 
 abstract class AbstractResourceSearcher implements ResourceSearcher {
 
-	private ClassLoader classLoader = Thread.currentThread()
-			.getContextClassLoader();
+	private ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
 
 	private Predicate<ResourceInfo> filter = new DefaultPredicate<ResourceInfo>();
 
@@ -43,8 +42,7 @@ abstract class AbstractResourceSearcher implements ResourceSearcher {
 	}
 
 	/**
-	 * @param extensionSets
-	 *            the extensionSets to set
+	 * @param extensionSets the extensionSets to set
 	 */
 	@Override
 	public void setExtensionSets(Set<String> extensionSets) {
@@ -59,8 +57,7 @@ abstract class AbstractResourceSearcher implements ResourceSearcher {
 	}
 
 	/**
-	 * @param filter
-	 *            the filter to set
+	 * @param filter the filter to set
 	 */
 	@Override
 	public void setFilter(Predicate<ResourceInfo> filter) {
@@ -75,8 +72,7 @@ abstract class AbstractResourceSearcher implements ResourceSearcher {
 	}
 
 	/**
-	 * @param classLoader
-	 *            the classLoader to set
+	 * @param classLoader the classLoader to set
 	 */
 	@Override
 	public void setClassLoader(ClassLoader classLoader) {

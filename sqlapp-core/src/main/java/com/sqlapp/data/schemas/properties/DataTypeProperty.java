@@ -37,7 +37,7 @@ public interface DataTypeProperty<T> {
 	 * 型を取得します
 	 * 
 	 */
-	default DataType getDataType(){
+	default DataType getDataType() {
 		return SimpleBeanUtils.getField(this, SchemaProperties.DATA_TYPE.getLabel());
 	}
 
@@ -47,19 +47,19 @@ public interface DataTypeProperty<T> {
 	 * @param dataType
 	 */
 	@SuppressWarnings("unchecked")
-	default T setDataType(DataType dataType){
-		boolean bool=SimpleBeanUtils.setField(this, SchemaProperties.DATA_TYPE.getLabel(), dataType);
-		if (!bool){
+	default T setDataType(DataType dataType) {
+		boolean bool = SimpleBeanUtils.setField(this, SchemaProperties.DATA_TYPE.getLabel(), dataType);
+		if (!bool) {
 			throw new FieldNotFoundException(SchemaProperties.DATA_TYPE.getLabel(), this);
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
-	default T setDataType(String dataType){
-		if (dataType==null){
-			return setDataType((DataType)null);
+
+	default T setDataType(String dataType) {
+		if (dataType == null) {
+			return setDataType((DataType) null);
 		}
 		return setDataType(DataType.valueOf(dataType));
 	}
-	
+
 }

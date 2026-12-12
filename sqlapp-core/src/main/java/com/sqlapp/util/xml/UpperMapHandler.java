@@ -22,12 +22,14 @@ package com.sqlapp.util.xml;
 import static com.sqlapp.util.CommonUtils.*;
 
 import java.util.Map;
+
 /**
  * マップ(キー大文字)の読み込みクラス
+ * 
  * @author satoh
  *
  */
-public class UpperMapHandler extends MapHandler{
+public class UpperMapHandler extends MapHandler {
 
 	@Override
 	protected Map<String, String> createNewInstance() {

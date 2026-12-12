@@ -32,17 +32,17 @@ import com.sqlapp.util.SimpleBeanUtils;
  */
 public interface CharacterSetProperty<T> {
 
-	default String getCharacterSet(){
-		if (this instanceof DataTypeProperty){
-			DataTypeProperty<?> prop=(DataTypeProperty<?>)this;
-			if (prop.getDataType()!=null&&!prop.getDataType().isCharacter()){
+	default String getCharacterSet() {
+		if (this instanceof DataTypeProperty) {
+			DataTypeProperty<?> prop = (DataTypeProperty<?>) this;
+			if (prop.getDataType() != null && !prop.getDataType().isCharacter()) {
 				return null;
 			}
 		}
-		String value= SimpleBeanUtils.getField(this, SchemaProperties.CHARACTER_SET.getLabel());
-		if (value==null){
-			if (this instanceof DbCommonObject){
-				DbCommonObject<?> dbObj=(DbCommonObject<?>)this;
+		String value = SimpleBeanUtils.getField(this, SchemaProperties.CHARACTER_SET.getLabel());
+		if (value == null) {
+			if (this instanceof DbCommonObject) {
+				DbCommonObject<?> dbObj = (DbCommonObject<?>) this;
 				return SchemaUtils.getParentCharacterSet(dbObj);
 			}
 		}

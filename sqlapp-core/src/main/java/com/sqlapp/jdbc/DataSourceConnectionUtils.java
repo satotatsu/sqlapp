@@ -29,8 +29,11 @@ import com.sqlapp.jdbc.function.SQLFunction;
 
 /**
  * データソースからコネクションの取得、開放を行うクラス
- * <p>Connection release failures are reported as runtime exceptions. Execution helpers
- * retain the operation failure and attach a concurrent release failure as a suppressed exception.</p>
+ * <p>
+ * Connection release failures are reported as runtime exceptions. Execution
+ * helpers retain the operation failure and attach a concurrent release failure
+ * as a suppressed exception.
+ * </p>
  * 
  * @author tatsuo satoh
  * 
@@ -145,9 +148,8 @@ public final class DataSourceConnectionUtils {
 		execute(dataSource, cons, true, false);
 	}
 
-
-	private static void execute(DataSource dataSource, ExceptionConsumer<Connection> cons,
-			boolean transactional, boolean closeDataSource) {
+	private static void execute(DataSource dataSource, ExceptionConsumer<Connection> cons, boolean transactional,
+			boolean closeDataSource) {
 		final Connection connection;
 		try {
 			connection = get(dataSource);
@@ -157,9 +159,13 @@ public final class DataSourceConnectionUtils {
 		Throwable failure = null;
 		try {
 			try {
-				if (transactional) { connection.setAutoCommit(false); }
+				if (transactional) {
+					connection.setAutoCommit(false);
+				}
 				cons.accept(connection);
-				if (transactional) { connection.commit(); }
+				if (transactional) {
+					connection.commit();
+				}
 			} catch (Exception e) {
 				exceptionHandler.accept(e, connection);
 			}
@@ -174,8 +180,12 @@ public final class DataSourceConnectionUtils {
 					releaseConnection(dataSource, connection);
 				}
 			} catch (RuntimeException | Error releaseFailure) {
-				if (failure == null) { throw releaseFailure; }
-				if (failure != releaseFailure) { failure.addSuppressed(releaseFailure); }
+				if (failure == null) {
+					throw releaseFailure;
+				}
+				if (failure != releaseFailure) {
+					failure.addSuppressed(releaseFailure);
+				}
 			}
 		}
 	}

@@ -14,13 +14,13 @@ public final class BulkMigrationJobLeaseManager {
 	private final Duration duration;
 	private final Clock clock;
 
-	public BulkMigrationJobLeaseManager(final BulkMigrationJobLeaseStore store,
-			final String ownerId, final Duration duration) {
+	public BulkMigrationJobLeaseManager(final BulkMigrationJobLeaseStore store, final String ownerId,
+			final Duration duration) {
 		this(store, ownerId, duration, Clock.systemUTC());
 	}
 
-	BulkMigrationJobLeaseManager(final BulkMigrationJobLeaseStore store,
-			final String ownerId, final Duration duration, final Clock clock) {
+	BulkMigrationJobLeaseManager(final BulkMigrationJobLeaseStore store, final String ownerId, final Duration duration,
+			final Clock clock) {
 		this.store = Objects.requireNonNull(store, "store");
 		if (ownerId == null || ownerId.isBlank()) {
 			throw new IllegalArgumentException("ownerId must not be empty");
@@ -57,8 +57,7 @@ public final class BulkMigrationJobLeaseManager {
 	}
 
 	/** Acquires explicit identifiers for low-level coordination. */
-	public LeaseHandle acquire(final String jobId, final String planFingerprint)
-			throws SQLException {
+	public LeaseHandle acquire(final String jobId, final String planFingerprint) throws SQLException {
 		final Instant now = Instant.now(clock);
 		final BulkMigrationJobLease lease = new BulkMigrationJobLease(jobId, planFingerprint, ownerId,
 				java.util.UUID.randomUUID().toString(), now.plus(duration));
@@ -69,8 +68,8 @@ public final class BulkMigrationJobLeaseManager {
 	}
 
 	public final class LeaseHandle implements AutoCloseable {
-		private BulkMigrationJobLease lease;
-		private boolean closed;
+		private volatile BulkMigrationJobLease lease;
+		private volatile boolean closed;
 
 		private LeaseHandle(final BulkMigrationJobLease lease) {
 			this.lease = lease;
@@ -85,17 +84,44 @@ public final class BulkMigrationJobLeaseManager {
 				throw new IllegalStateException("Migration job lease is already closed");
 			}
 			final Instant now = Instant.now(clock);
-			final BulkMigrationJobLease renewed = new BulkMigrationJobLease(lease.jobId(),
-					lease.planFingerprint(), lease.ownerId(), lease.acquisitionId(), now.plus(duration));
+			final BulkMigrationJobLease renewed = new BulkMigrationJobLease(lease.jobId(), lease.planFingerprint(),
+					lease.ownerId(), lease.acquisitionId(), now.plus(duration));
 			if (!store.renew(renewed, now)) {
-				throw new BulkMigrationJobLeaseUnavailableException(
-						lease.jobId());
+				throw new BulkMigrationJobLeaseUnavailableException(lease.jobId());
 			}
 			lease = renewed;
 		}
 
-		public synchronized LeaseHandle validateAgainst(
-				final BulkMigrationJobPlan plan) {
+		/**
+		 * Fences a commit of {@code transaction} without writing the lease, when the
+		 * store's database admits a single writer and the transaction already holds its
+		 * write lock. Deliberately not synchronized: a background renewal may be
+		 * blocked on that very lock while holding this handle.
+		 *
+		 * @return false when the store cannot fence this way (renew instead)
+		 * @throws BulkMigrationJobLeaseUnavailableException when another acquisition
+		 *                                                   owns the job
+		 */
+		public boolean fenceWithin(final java.sql.Connection transaction) throws SQLException {
+			if (closed) {
+				throw new IllegalStateException("Migration job lease is already closed");
+			}
+			if (!store.fencesWithinWriteTransaction(transaction)) {
+				return false;
+			}
+			final BulkMigrationJobLease current = lease;
+			if (!store.ownedWithin(transaction, current)) {
+				throw new BulkMigrationJobLeaseUnavailableException(current.jobId());
+			}
+			return true;
+		}
+
+		/** Whether a renewal failure only waited on a single-writer database lock. */
+		public boolean isWriterLockConflict(final SQLException failure) {
+			return store.isWriterLockConflict(failure);
+		}
+
+		public synchronized LeaseHandle validateAgainst(final BulkMigrationJobPlan plan) {
 			if (closed) {
 				throw new IllegalStateException("Migration job lease is already closed");
 			}
@@ -111,11 +137,9 @@ public final class BulkMigrationJobLeaseManager {
 			return startHeartbeat(interval);
 		}
 
-		public BulkMigrationJobLeaseHeartbeat startHeartbeat(
-				final Duration interval) {
+		public BulkMigrationJobLeaseHeartbeat startHeartbeat(final Duration interval) {
 			Objects.requireNonNull(interval, "interval");
-			if (interval.isZero() || interval.isNegative()
-					|| interval.compareTo(duration) >= 0) {
+			if (interval.isZero() || interval.isNegative() || interval.compareTo(duration) >= 0) {
 				throw new IllegalArgumentException(
 						"heartbeat interval must be positive and shorter than lease duration");
 			}

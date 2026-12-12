@@ -26,25 +26,25 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.BigIntegerConverter;
 import com.sqlapp.data.converter.Converter;
 
-public abstract class StringToBigIntegerSetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToBigIntegerSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<BigInteger> converter=new BigIntegerConverter();
-	
+	private Converter<BigInteger> converter = new BigIntegerConverter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		BigInteger val=converter.convertObject(setValue);
-		if (val==null){
+		BigInteger val = converter.convertObject(setValue);
+		if (val == null) {
 			raiseError(target, name, setValue);
 		}
-		if (val!=null){
+		if (val != null) {
 			setValue(target, val);
 		}
 	}
 
-	protected abstract void setValue(T target, BigInteger val)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, BigInteger val) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToBigIntegerSetValue.class.getName();
 	}
 }

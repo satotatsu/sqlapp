@@ -11,8 +11,7 @@ public class BulkMigrationJobTaskRepairResult {
 	String taskId;
 	BulkMigrationRepairResult repairResult;
 
-	public BulkMigrationJobTaskRepairResult(final String taskId,
-			final BulkMigrationRepairResult repairResult) {
+	public BulkMigrationJobTaskRepairResult(final String taskId, final BulkMigrationRepairResult repairResult) {
 		if (taskId == null || taskId.isBlank()) {
 			throw new IllegalArgumentException("taskId must not be empty");
 		}

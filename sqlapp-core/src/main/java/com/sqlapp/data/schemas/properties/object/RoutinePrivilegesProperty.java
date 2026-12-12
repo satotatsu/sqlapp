@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface RoutinePrivilegesProperty<T> extends RoutinePrivilegesGetter{
+public interface RoutinePrivilegesProperty<T> extends RoutinePrivilegesGetter {
 }

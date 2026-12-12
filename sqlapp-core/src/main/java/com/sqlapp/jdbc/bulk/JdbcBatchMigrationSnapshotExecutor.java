@@ -16,7 +16,9 @@ import com.sqlapp.data.schemas.migration.MigrationSnapshotDefinition;
 import com.sqlapp.data.schemas.migration.MigrationSnapshotPlan;
 import com.sqlapp.data.schemas.migration.MigrationSnapshotStreamingPlanner;
 
-/** Applies an SCD2 plan with two reused prepared statements and JDBC batches. */
+/**
+ * Applies an SCD2 plan with two reused prepared statements and JDBC batches.
+ */
 public final class JdbcBatchMigrationSnapshotExecutor {
 	private JdbcBatchMigrationSnapshotExecutor() {
 	}
@@ -27,8 +29,8 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 	}
 
 	public static MigrationSnapshotExecutionResult execute(final Connection connection, final Table table,
-			final MigrationSnapshotPlan plan, final int batchSize,
-			final MigrationSnapshotExecutionGuard guard) throws SQLException {
+			final MigrationSnapshotPlan plan, final int batchSize, final MigrationSnapshotExecutionGuard guard)
+			throws SQLException {
 		if (connection == null || table == null || plan == null) {
 			throw new IllegalArgumentException("Connection, table, and snapshot plan are required");
 		}
@@ -39,7 +41,8 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 		final MigrationSnapshotDefinition definition = plan.definition();
 		validateColumns(table, definition);
 		final var dialect = DialectResolver.getInstance().getDialect(connection);
-		final String tableName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName());
+		final String tableName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(),
+				table.getName());
 		final List<String> dataColumns = new ArrayList<>(definition.keyColumns());
 		dataColumns.addAll(definition.trackedColumns());
 		final String closeSql = closeSql(dialect::quote, tableName, definition);
@@ -68,7 +71,8 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 	public static MigrationSnapshotExecutionResult executeStreaming(final Connection connection, final Table table,
 			final MigrationSnapshotDefinition definition, final java.time.Instant effectiveAt,
 			final Iterable<? extends java.util.Map<String, Object>> sourceRows,
-			final Iterable<? extends java.util.Map<String, Object>> currentRows, final int batchSize) throws SQLException {
+			final Iterable<? extends java.util.Map<String, Object>> currentRows, final int batchSize)
+			throws SQLException {
 		return executeStreaming(connection, table, definition, effectiveAt, sourceRows, currentRows, batchSize,
 				MigrationSnapshotExecutionGuard.NO_OP);
 	}
@@ -87,17 +91,21 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 		java.util.Objects.requireNonNull(guard, "guard");
 		validateColumns(table, definition);
 		final var dialect = DialectResolver.getInstance().getDialect(connection);
-		final String tableName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName());
+		final String tableName = dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(),
+				table.getName());
 		final List<String> dataColumns = new ArrayList<>(definition.keyColumns());
 		dataColumns.addAll(definition.trackedColumns());
 		try (var closeStatement = connection.prepareStatement(closeSql(dialect::quote, tableName, definition));
-				var insertStatement = connection.prepareStatement(insertSql(dialect::quote, tableName, definition, dataColumns));
+				var insertStatement = connection
+						.prepareStatement(insertSql(dialect::quote, tableName, definition, dataColumns));
 				var scope = BulkUpsertExecutionScope.begin(connection, true)) {
 			try {
-				MigrationSnapshotTargetValidator.beforeMutation(connection, dialect, tableName, definition, effectiveAt);
-				final StreamingBatch batch = new StreamingBatch(closeStatement, insertStatement, definition, dataColumns,
-						effectiveAt, batchSize);
-				final var summary = MigrationSnapshotStreamingPlanner.plan(definition, sourceRows, currentRows, batch::add);
+				MigrationSnapshotTargetValidator.beforeMutation(connection, dialect, tableName, definition,
+						effectiveAt);
+				final StreamingBatch batch = new StreamingBatch(closeStatement, insertStatement, definition,
+						dataColumns, effectiveAt, batchSize);
+				final var summary = MigrationSnapshotStreamingPlanner.plan(definition, sourceRows, currentRows,
+						batch::add);
 				batch.flush();
 				MigrationSnapshotTargetValidator.afterMutation(connection, dialect, tableName, definition);
 				guard.check();
@@ -184,8 +192,8 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 	}
 
 	private static void bindInsert(final PreparedStatement statement, final MigrationSnapshotDefinition definition,
-			final List<String> dataColumns, final java.time.Instant effectiveAt,
-			final MigrationSnapshotChange change) throws SQLException {
+			final List<String> dataColumns, final java.time.Instant effectiveAt, final MigrationSnapshotChange change)
+			throws SQLException {
 		int parameter = 1;
 		for (final String column : dataColumns) {
 			statement.setObject(parameter++, change.sourceRow().get(column));
@@ -307,8 +315,9 @@ public final class JdbcBatchMigrationSnapshotExecutor {
 		if (definition.currentColumn() != null) {
 			columns.add(definition.currentColumn());
 		}
-		return "INSERT INTO " + table + " (" + columns.stream().map(quote).collect(java.util.stream.Collectors.joining(", "))
-				+ ") VALUES (" + String.join(", ", java.util.Collections.nCopies(columns.size(), "?")) + ")";
+		return "INSERT INTO " + table + " ("
+				+ columns.stream().map(quote).collect(java.util.stream.Collectors.joining(", ")) + ") VALUES ("
+				+ String.join(", ", java.util.Collections.nCopies(columns.size(), "?")) + ")";
 	}
 
 	private static void validateColumns(final Table table, final MigrationSnapshotDefinition definition) {

@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * SEARCHABLE_TEXTを表す型
+ * 
  * @author satoh
  *
  */
-public class SearchableShortTextType extends AbstractLengthType<SearchableShortTextType>{
+public class SearchableShortTextType extends AbstractLengthType<SearchableShortTextType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public SearchableShortTextType(){
+	public SearchableShortTextType() {
 		this(DataType.SEARCHABLE_SHORTTEXT.getTypeName());
 	}
 
-	protected SearchableShortTextType(String dataTypeName){
+	protected SearchableShortTextType(String dataTypeName) {
 		this.setDataType(DataType.SEARCHABLE_SHORTTEXT);
 		initialize(dataTypeName);
 		this.setCaseSensitive(true);
@@ -44,25 +46,28 @@ public class SearchableShortTextType extends AbstractLengthType<SearchableShortT
 		setLiteralSuffix("'");
 		setDefaultValueLiteral(withLiteral(""));
 	}
-	
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SearchableShortTextType)){
+		if (!(obj instanceof SearchableShortTextType)) {
 			return false;
 		}
 		return true;

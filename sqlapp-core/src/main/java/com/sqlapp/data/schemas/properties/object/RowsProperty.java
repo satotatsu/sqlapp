@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface RowsProperty<T> extends RowsGetter{
+public interface RowsProperty<T> extends RowsGetter {
 }

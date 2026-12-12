@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface RoleMembersProperty<T> extends RoleMembersGetter{
+public interface RoleMembersProperty<T> extends RoleMembersGetter {
 }

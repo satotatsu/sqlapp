@@ -163,8 +163,8 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 		boolean first = true;
 		for (final FixedByteLengthFieldSetting fieldSetting : fixedByteLengthFields) {
 			if (fieldSetting.getLength() <= 0) {
-				throw new IllegalArgumentException("Field '" + fieldSetting.getName()
-						+ "' requires an explicit positive byte length.");
+				throw new IllegalArgumentException(
+						"Field '" + fieldSetting.getName() + "' requires an explicit positive byte length.");
 			}
 			if (fieldSetting.paddingType == null) {
 				fieldSetting.paddingType = paddingType == null ? PaddingType.RIGHT : paddingType;
@@ -178,7 +178,8 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 				fieldSetting.paddingBytes = this.paddingBytes;
 			}
 			if (fieldSetting.paddingBytes.length == 0 && !fieldSetting.paddingType.isNoPadding()) {
-				throw new IllegalArgumentException("Field '" + fieldSetting.getName() + "' requires non-empty padding.");
+				throw new IllegalArgumentException(
+						"Field '" + fieldSetting.getName() + "' requires non-empty padding.");
 			}
 			len = len + fieldSetting.length;
 			first = false;
@@ -239,7 +240,9 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 
 	/**
 	 * Encodes a row without truncating fields.
-	 * @throws IllegalArgumentException if an encoded value exceeds its configured byte length
+	 * 
+	 * @throws IllegalArgumentException if an encoded value exceeds its configured
+	 *                                  byte length
 	 */
 	protected void setByteRow(final Row row, final byte[] buffer) {
 		int position = 0;
@@ -268,8 +271,8 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 			}
 			final byte[] bytes = text.getBytes(charset);
 			if (bytes.length > fieldSetting.length) {
-				throw new IllegalArgumentException("Field '" + fieldSetting.getName() + "' requires "
-						+ bytes.length + " bytes but its configured length is " + fieldSetting.length + ".");
+				throw new IllegalArgumentException("Field '" + fieldSetting.getName() + "' requires " + bytes.length
+						+ " bytes but its configured length is " + fieldSetting.length + ".");
 			}
 			final int remaining = fieldSetting.length - bytes.length;
 			if (fieldSetting.paddingType.isNoPadding()) {
@@ -280,11 +283,12 @@ public class FixedByteLengthFileSetting implements Serializable, Cloneable {
 				System.arraycopy(bytes, 0, buffer, position, bytes.length);
 			} else {
 				if (remaining % fieldSetting.paddingBytes.length != 0) {
-					throw new IllegalArgumentException("Field '" + fieldSetting.getName()
-							+ "' has " + remaining + " padding bytes to fill, which is not a multiple of "
-							+ fieldSetting.paddingBytes.length + ".");
+					throw new IllegalArgumentException("Field '" + fieldSetting.getName() + "' has " + remaining
+							+ " padding bytes to fill, which is not a multiple of " + fieldSetting.paddingBytes.length
+							+ ".");
 				}
-				fieldSetting.paddingType.setBytes(bytes, fieldSetting.paddingBytes, position, fieldSetting.length, buffer);
+				fieldSetting.paddingType.setBytes(bytes, fieldSetting.paddingBytes, position, fieldSetting.length,
+						buffer);
 			}
 			position = position + fieldSetting.length;
 			first = false;

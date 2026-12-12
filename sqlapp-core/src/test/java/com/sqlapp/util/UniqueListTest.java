@@ -88,7 +88,9 @@ class UniqueListTest {
 		clone.remove("a");
 		assertTrue(list.contains("a"));
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (ObjectOutputStream output = new ObjectOutputStream(bytes)) { output.writeObject(list); }
+		try (ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+			output.writeObject(list);
+		}
 		try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
 			UniqueList<?> restored = (UniqueList<?>) input.readObject();
 			assertEquals(list, restored);

@@ -18,13 +18,13 @@
  */
 
 package com.sqlapp.data.db.dialect;
+
 /**
  * DB格納時に大文字、小文字のコンバートをする時の種類
+ * 
  * @author satoh
  *
  */
 public enum DefaultCase {
-	  UpperCase
-	, LowerCase
-	, NonConvert
+	UpperCase, LowerCase, NonConvert
 }

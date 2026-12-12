@@ -21,10 +21,11 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * SQL_IDENTIFIERを表す型
+ * 
  * @author satoh
  *
  */
-public class SqlIdentifierType extends AbstractNoSizeType<SqlIdentifierType>{
+public class SqlIdentifierType extends AbstractNoSizeType<SqlIdentifierType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -3588433078566536346L;
@@ -32,11 +33,11 @@ public class SqlIdentifierType extends AbstractNoSizeType<SqlIdentifierType>{
 	/**
 	 * コンストラクタ
 	 */
-	public SqlIdentifierType(){
+	public SqlIdentifierType() {
 		this(DataType.SQL_IDENTIFIER.getTypeName());
 	}
-	
-	protected SqlIdentifierType(String dataTypeName){
+
+	protected SqlIdentifierType(String dataTypeName) {
 		this.setDataType(DataType.SQL_IDENTIFIER);
 		this.initialize(dataTypeName);
 		setSearchableWithLike(true);
@@ -48,23 +49,27 @@ public class SqlIdentifierType extends AbstractNoSizeType<SqlIdentifierType>{
 		setSystemInternalType(true);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SqlIdentifierType)){
+		if (!(obj instanceof SqlIdentifierType)) {
 			return false;
 		}
 		return true;

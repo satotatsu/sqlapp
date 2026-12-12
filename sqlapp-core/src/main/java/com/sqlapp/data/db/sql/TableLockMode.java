@@ -19,24 +19,21 @@
 
 package com.sqlapp.data.db.sql;
 
-
 /**
  * Mode of Table Lock
  * 
  * @author tatsuo satoh
  * 
  */
-public enum TableLockMode{
-	SHARE,
-	EXCLUSIVE(){
+public enum TableLockMode {
+	SHARE, EXCLUSIVE() {
 		@Override
-		public boolean isExclusive(){
+		public boolean isExclusive() {
 			return true;
 		}
 	},;
-	
-	public boolean isExclusive(){
+
+	public boolean isExclusive() {
 		return false;
 	}
 }
-

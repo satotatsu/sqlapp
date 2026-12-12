@@ -21,12 +21,11 @@ package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Matcher;
 
-public abstract class AbstractCommentNodeFactory<T extends CommentNode> extends
-		AbstractNodeFactory<T> {
-	
+public abstract class AbstractCommentNodeFactory<T extends CommentNode> extends AbstractNodeFactory<T> {
+
 	@Override
 	protected void setNodeValue(T node, Matcher matcher) {
-		if (node instanceof EndNode){
+		if (node instanceof EndNode) {
 			node.setMatchText(matcher.group(0));
 			return;
 		}

@@ -19,6 +19,6 @@
 
 package com.sqlapp.data.schemas.function;
 
-public interface StringSupplier extends SerializableSupplier<String>{
-	
+public interface StringSupplier extends SerializableSupplier<String> {
+
 }

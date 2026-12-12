@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DomainsProperty<T> extends DomainsGetter{
+public interface DomainsProperty<T> extends DomainsGetter {
 }

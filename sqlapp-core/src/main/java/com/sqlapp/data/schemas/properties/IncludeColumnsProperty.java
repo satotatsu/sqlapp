@@ -25,6 +25,6 @@ package com.sqlapp.data.schemas.properties;
  * @author satoh
  * 
  */
-public interface IncludeColumnsProperty<T> extends IncludeColumnsGetter{
-	
+public interface IncludeColumnsProperty<T> extends IncludeColumnsGetter {
+
 }

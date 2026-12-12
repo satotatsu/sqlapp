@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Event;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class EventReader extends AbstractSchemaObjectReader<Event>{
+public abstract class EventReader extends AbstractSchemaObjectReader<Event> {
 
 	protected EventReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.EVENTS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.EVENT.getCamelCaseNameLabel();
 	}
 

@@ -91,7 +91,7 @@ public abstract class IndexReader extends TableObjectReader<Index> {
 			}
 		}
 	}
-	
+
 	@Override
 	public void load(Connection connection, Table table) {
 		List<Index> list = getAll(connection);
@@ -123,8 +123,7 @@ public abstract class IndexReader extends TableObjectReader<Index> {
 	}
 
 	private boolean isPrimaryKey(UniqueConstraint uc, Index obj) {
-		if (uc != null && !eqIgnoreCase(uc.getName(), obj.getName())
-				&& uc.isPrimaryKey()) {
+		if (uc != null && !eqIgnoreCase(uc.getName(), obj.getName()) && uc.isPrimaryKey()) {
 			return true;
 		}
 		return false;
@@ -136,16 +135,13 @@ public abstract class IndexReader extends TableObjectReader<Index> {
 	 * @param list
 	 */
 	@Override
-	protected TripleKeyMap<String, String, String, List<Index>> toKeyMap(
-			List<Index> list) {
+	protected TripleKeyMap<String, String, String, List<Index>> toKeyMap(List<Index> list) {
 		TripleKeyMap<String, String, String, List<Index>> map = new TripleKeyMap<String, String, String, List<Index>>();
 		for (Index obj : list) {
-			List<Index> tableConsts = map.get(obj.getCatalogName(),
-					obj.getSchemaName(), obj.getTableName());
+			List<Index> tableConsts = map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName());
 			if (tableConsts == null) {
 				tableConsts = list();
-				map.put(obj.getCatalogName(), obj.getSchemaName(),
-						obj.getTableName(), tableConsts);
+				map.put(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName(), tableConsts);
 			}
 			tableConsts.add(obj);
 		}
@@ -158,12 +154,9 @@ public abstract class IndexReader extends TableObjectReader<Index> {
 	 */
 	@Override
 	protected ParametersContext defaultParametersContext(Connection connection) {
-		ParametersContext context = newParametersContext(connection,
-				this.getCatalogName(), this.getSchemaName());
-		this.setTableName(context,
-				nativeCaseString(connection, this.getObjectName()));
-		context.put(getNameLabel(),
-				nativeCaseString(connection, this.getIndexName()));
+		ParametersContext context = newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
+		this.setTableName(context, nativeCaseString(connection, this.getObjectName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getIndexName()));
 		return context;
 	}
 

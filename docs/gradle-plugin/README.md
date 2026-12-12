@@ -4,9 +4,9 @@ The `com.sqlapp.db` plugin exposes sqlapp commands as Gradle tasks. This
 document is the workflow index. The [task reference](task-reference.md) owns
 task names, types, inputs, outputs, and database effects. Runnable project
 configurations are maintained in
-[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example).
+[`sqlapp-gradle-example`](../../examples/gradle/README.md).
 The examples in this guide have also been checked against that project's
-`build.gradle` and `gradle.properties` layout.
+`build.gradle.kts` and `gradle.properties` layout.
 
 ## Documentation map
 
@@ -25,6 +25,7 @@ use a plugin release that contains the tasks you need.
 | [CSV package transfer](file-transfer.md) | Shared transfer job, source-only export, target-only import, verification and audit results |
 | [Direct JDBC transfer](direct-transfer.md) | Shared transfer job, two runtime connections, review-only default, explicit copy/verification and audits |
 | [Schema, SQL and HTML](schema-sql-and-html.md) | XML export, comparison, SQL generation, documentation properties and outputs |
+| [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records and cron use |
 | [Test-data generation](../data/test-data-generation.md) | Excel templates, generation expressions, lookups, JDBC batches, and scale planning |
 | [Custom tasks](custom-tasks-and-migrations.md) | Data export, file conversion, SQL execution and task registration |
 | [Versioned SQL migrations](versioned-migrations.md) | Migration extension, planning, concurrency, recovery, checksums and environment comparison |
@@ -48,7 +49,7 @@ plugins {
 }
 ```
 
-Use the Gradle Wrapper and Java 21. Run `gradlew tasks` (Windows:
+Use the Gradle Wrapper and Java 25. Run `gradlew tasks` (Windows:
 `gradlew.bat tasks`) to inspect the tasks available to a project.
 
 ## Tasks registered by the plugin
@@ -75,7 +76,7 @@ See [Bulk migration Gradle tasks](bulk-migration.md#executebulkmigrationjob).
 ## Choose a workflow
 
 - Schema XML, SQL, migration, HTML, dictionaries:
-  [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)
+  [`sqlapp-gradle-example`](../../examples/gradle/README.md)
 - Normalization and legacy migration:
   [Normalization and legacy-migration tasks](normalization-and-legacy-migration.md)
 - Schema viewpoints:
@@ -146,6 +147,6 @@ row data are read from the selected database consistently.
 When a task is added or its user-facing properties change:
 
 1. Update this index and the applicable task reference.
-2. Update a runnable configuration in `sqlapp-gradle-example`.
+2. Update a runnable configuration in `examples/gradle/`.
 3. Verify property names, types, conventions, required inputs, and outputs
    against the task implementation.

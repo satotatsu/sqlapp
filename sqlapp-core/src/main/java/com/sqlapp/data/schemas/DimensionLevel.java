@@ -37,11 +37,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
-		implements HasParent<DimensionLevelCollection>
-		, DimensionLevelColumnsProperty<DimensionLevel>
-		, SkipWhenNullProperty<DimensionLevel>
-		{
+public class DimensionLevel extends AbstractSchemaObject<DimensionLevel> implements HasParent<DimensionLevelCollection>,
+		DimensionLevelColumnsProperty<DimensionLevel>, SkipWhenNullProperty<DimensionLevel> {
 
 	/**
 	 * serialVersionUID
@@ -55,21 +52,21 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 	public DimensionLevel(String name) {
 		super(name);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionLevel> newInstance(){
-		return ()->new DimensionLevel();
+	protected Supplier<DimensionLevel> newInstance() {
+		return () -> new DimensionLevel();
 	}
 
 	/**
 	 * レベルがSKIP WHEN NULL句で宣言されているか
 	 */
-	private boolean skipWhenNull = (Boolean)SchemaProperties.SKIP_WHEN_NULL.getDefaultValue();
+	private boolean skipWhenNull = (Boolean) SchemaProperties.SKIP_WHEN_NULL.getDefaultValue();
 	/**
 	 * カラムのコレクション
 	 */
-	private DimensionLevelColumnCollection columns = new DimensionLevelColumnCollection(
-			this);
+	private DimensionLevelColumnCollection columns = new DimensionLevelColumnCollection(this);
+
 	/**
 	 * 新規でDimensionLevelColumnを取得します
 	 * 
@@ -85,12 +82,12 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 	 */
 	protected DimensionLevel setColumns(DimensionLevelColumnCollection columns) {
 		this.columns = columns;
-		if (columns!=null){
+		if (columns != null) {
 			columns.setParent(this);
 		}
 		return instance();
 	}
-	
+
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaObjectProperties.DIMENSION_LEVEL_COLUMNS, this.getColumns().toString("(", ")"));
@@ -111,8 +108,7 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 			return false;
 		}
 		DimensionLevel val = (DimensionLevel) obj;
-		if (!equals(SchemaObjectProperties.DIMENSION_LEVEL_COLUMNS, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.DIMENSION_LEVEL_COLUMNS, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.SKIP_WHEN_NULL, val, equalsHandler)) {
@@ -122,17 +118,15 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (this.isSkipWhenNull()){
+		if (this.isSkipWhenNull()) {
 			stax.writeAttribute(SchemaProperties.SKIP_WHEN_NULL.getLabel(), this.isSkipWhenNull());
 		}
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(columns)) {
 			columns.writeXml(stax);
@@ -152,8 +146,7 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 	}
 
 	/**
-	 * @param skipWhenNull
-	 *            the skipWhenNull to set
+	 * @param skipWhenNull the skipWhenNull to set
 	 */
 	public DimensionLevel setSkipWhenNull(boolean skipWhenNull) {
 		this.skipWhenNull = skipWhenNull;
@@ -175,8 +168,7 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 			getSchema = this.getParent().getSchema();
 		} else {
 			if (this.getParent().getSchema().getParent() != null) {
-				getSchema = this.getParent().getSchema().getParent()
-						.get(table.getSchemaName());
+				getSchema = this.getParent().getSchema().getParent().get(table.getSchemaName());
 			}
 		}
 		if (getSchema == null) {
@@ -198,8 +190,7 @@ public class DimensionLevel extends AbstractSchemaObject<DimensionLevel>
 	}
 
 	/**
-	 * @param arg
-	 *            the arg to set
+	 * @param arg the arg to set
 	 */
 	public DimensionLevel setColumns(String arg) {
 		if (arg == null || arg.length() == 0) {

@@ -6,11 +6,16 @@ import java.util.Objects;
 
 import lombok.Getter;
 
-/** SQL or source-consistency failure of one task in a multi-table repair job. */
+/**
+ * SQL or source-consistency failure of one task in a multi-table repair job.
+ */
 @Getter
 public class BulkMigrationJobRepairException extends SQLException {
 	private static final long serialVersionUID = 1L;
-	public enum Phase { PLANNING, PREFLIGHT, EXECUTION }
+
+	public enum Phase {
+		PLANNING, PREFLIGHT, EXECUTION
+	}
 
 	private final String failedTaskId;
 	private final BulkMigrationJobRepairResult completedResult;
@@ -29,8 +34,7 @@ public class BulkMigrationJobRepairException extends SQLException {
 		Objects.requireNonNull(cause, "cause");
 	}
 
-	public BulkMigrationJobRepairException(final BulkMigrationJobRepairPlan plan,
-			final String failedTaskId,
+	public BulkMigrationJobRepairException(final BulkMigrationJobRepairPlan plan, final String failedTaskId,
 			final BulkMigrationJobRepairResult completedResult, final Throwable cause) {
 		super("Migration job repair task failed: " + failedTaskId, cause);
 		if (failedTaskId == null || failedTaskId.isBlank()) {
@@ -38,33 +42,26 @@ public class BulkMigrationJobRepairException extends SQLException {
 		}
 		this.failedTaskId = failedTaskId;
 		this.completedResult = Objects.requireNonNull(completedResult, "completedResult")
-				.validateCompletedPrefixAgainst(
-						Objects.requireNonNull(plan, "plan"), failedTaskId);
+				.validateCompletedPrefixAgainst(Objects.requireNonNull(plan, "plan"), failedTaskId);
 		this.phase = Phase.EXECUTION;
 		Objects.requireNonNull(cause, "cause");
 	}
 
-	public static BulkMigrationJobRepairException preflight(
-			final BulkMigrationJobRepairPlan plan, final String failedTaskId,
-			final BulkMigrationJobRepairResult completedResult, final Throwable cause) {
-		return new BulkMigrationJobRepairException(plan, failedTaskId,
-				completedResult, cause, Phase.PREFLIGHT);
+	public static BulkMigrationJobRepairException preflight(final BulkMigrationJobRepairPlan plan,
+			final String failedTaskId, final BulkMigrationJobRepairResult completedResult, final Throwable cause) {
+		return new BulkMigrationJobRepairException(plan, failedTaskId, completedResult, cause, Phase.PREFLIGHT);
 	}
 
-	private BulkMigrationJobRepairException(final BulkMigrationJobRepairPlan plan,
-			final String failedTaskId,
-			final BulkMigrationJobRepairResult completedResult, final Throwable cause,
-			final Phase phase) {
+	private BulkMigrationJobRepairException(final BulkMigrationJobRepairPlan plan, final String failedTaskId,
+			final BulkMigrationJobRepairResult completedResult, final Throwable cause, final Phase phase) {
 		super("Migration job repair task failed: " + failedTaskId, cause);
 		if (failedTaskId == null || failedTaskId.isBlank()) {
 			throw new IllegalArgumentException("failedTaskId must not be empty");
 		}
-		final BulkMigrationJobRepairPlan validatedPlan = Objects.requireNonNull(plan,
-				"plan");
+		final BulkMigrationJobRepairPlan validatedPlan = Objects.requireNonNull(plan, "plan");
 		validatedPlan.validateUnchanged();
 		if (!validatedPlan.getTaskIds().contains(failedTaskId)) {
-			throw new IllegalArgumentException(
-					"Failed task does not belong to the repair plan: " + failedTaskId);
+			throw new IllegalArgumentException("Failed task does not belong to the repair plan: " + failedTaskId);
 		}
 		this.failedTaskId = failedTaskId;
 		this.completedResult = Objects.requireNonNull(completedResult, "completedResult");

@@ -85,7 +85,12 @@ class GenerateSqlTaskTest extends AbstractTaskTest{
 		targetTask.exec()
 		File outputDir=new File(testProjectDir, "src/main/sql");
 		File[] files=outputDir.listFiles();
-		assertEquals(3, files.length);
+		assertEquals(2, files.length);
+		String sql = files.collect { it.getText("UTF-8") }.join("\n");
+		assertTrue(sql.contains("CREATE SCHEMA PUBLIC"));
+		assertTrue(sql.contains("CREATE MEMORY TABLE TAB1"));
+		assertTrue(sql.contains("CONSTRAINT PK_TAB1 PRIMARY KEY"));
+		assertTrue(!sql.contains("CREATE UNIQUE INDEX"));
 		for(File f:files) {
 			assertTrue(f.getName().endsWith(".sql"));
 		}

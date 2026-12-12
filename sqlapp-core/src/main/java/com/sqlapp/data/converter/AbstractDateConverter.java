@@ -26,7 +26,7 @@ import java.time.ZonedDateTime;
 
 /**
  */
-public abstract class AbstractDateConverter<T,S> extends AbstractConverter<T>{
+public abstract class AbstractDateConverter<T, S> extends AbstractConverter<T> {
 
 	/**
 	 * serialVersionUID
@@ -36,7 +36,7 @@ public abstract class AbstractDateConverter<T,S> extends AbstractConverter<T>{
 	/**
 	 * zoned Date time converter
 	 */
-	private ZonedDateTimeConverter zonedDateTimeConverter=null;
+	private ZonedDateTimeConverter zonedDateTimeConverter = null;
 
 	public ZonedDateTimeConverter getZonedDateTimeConverter() {
 		return zonedDateTimeConverter;
@@ -46,12 +46,12 @@ public abstract class AbstractDateConverter<T,S> extends AbstractConverter<T>{
 		this.zonedDateTimeConverter = zonedDateTimeConverter;
 		return instance();
 	}
-	
+
 	@SuppressWarnings("unchecked")
-	protected S instance(){
-		return (S)this;
+	protected S instance() {
+		return (S) this;
 	}
-	
+
 	@Override
 	public String format(T value) {
 		if (value == null) {
@@ -59,13 +59,13 @@ public abstract class AbstractDateConverter<T,S> extends AbstractConverter<T>{
 		}
 		return convertStringInternal(value);
 	}
-	
+
 	protected String convertStringInternal(Object value) {
 		if (value == null) {
 			return null;
 		}
-		ZonedDateTime zonedDateTime=getZonedDateTimeConverter().convertObject(value);
-		String ret= getZonedDateTimeConverter().format(zonedDateTime);
+		ZonedDateTime zonedDateTime = getZonedDateTimeConverter().convertObject(value);
+		String ret = getZonedDateTimeConverter().format(zonedDateTime);
 		return ret;
 	}
 
@@ -78,20 +78,22 @@ public abstract class AbstractDateConverter<T,S> extends AbstractConverter<T>{
 		dateTimeConverter.setParseFormats(formats);
 		return dateTimeConverter;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof AbstractDateConverter)){
+		if (!(obj instanceof AbstractDateConverter)) {
 			return false;
 		}
-		AbstractDateConverter<?,?> cst=cast(obj);
-		if (!eq(this.getZonedDateTimeConverter(), cst.getZonedDateTimeConverter())){
+		AbstractDateConverter<?, ?> cst = cast(obj);
+		if (!eq(this.getZonedDateTimeConverter(), cst.getZonedDateTimeConverter())) {
 			return false;
 		}
 		return true;

@@ -23,10 +23,11 @@ import java.util.TimeZone;
 
 /**
  * TimeZone配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class TimeZoneArrayConverter extends AbstractArrayConverter<TimeZone[],TimeZone>{
+public class TimeZoneArrayConverter extends AbstractArrayConverter<TimeZone[], TimeZone> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class TimeZoneArrayConverter extends AbstractArrayConverter<TimeZone[],Ti
 
 	@Override
 	protected void setArray(TimeZone[] array, int i, TimeZone value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

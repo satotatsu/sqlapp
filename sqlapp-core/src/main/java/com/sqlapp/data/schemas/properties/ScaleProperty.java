@@ -24,13 +24,17 @@ public interface ScaleProperty<T> {
 	 * scaleを取得します
 	 */
 	Integer getScale();
+
 	/**
 	 * scaleを設定します
+	 * 
 	 * @param scale
 	 */
 	T setScale(int scale);
+
 	/**
 	 * scaleを設定します
+	 * 
 	 * @param scale
 	 */
 	T setScale(Number scale);

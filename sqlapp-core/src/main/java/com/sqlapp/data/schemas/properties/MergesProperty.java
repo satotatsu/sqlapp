@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface MergesProperty<T> {
-	
+
 	boolean isMerges();
 
 	T setMerges(boolean value);

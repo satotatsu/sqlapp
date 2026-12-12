@@ -12,13 +12,15 @@ import java.util.Set;
  * Column rules for {@link JdbcTreeDataCopySession#newCopy}, keyed by source
  * column name like transfer and bulk mappings.
  *
- * <p>Without rules, same-name columns are copied. {@link Builder#rename} copies a
+ * <p>
+ * Without rules, same-name columns are copied. {@link Builder#rename} copies a
  * source column into a differently named target column, {@link Builder#convert}
  * copies the result of an MVEL expression, and {@link Builder#exclude} skips a
  * column. An expression receives {@code value} (this column's source value),
- * {@code column} (the source column name) and {@code row} (a read-only map of the
- * unconverted source values); its result is converted to the target column type,
- * and a non-NULL value that the type cannot represent fails the copy.</p>
+ * {@code column} (the source column name) and {@code row} (a read-only map of
+ * the unconverted source values); its result is converted to the target column
+ * type, and a non-NULL value that the type cannot represent fails the copy.
+ * </p>
  */
 public final class JdbcTreeDataColumnMapping {
 	private final Map<String, String> names;

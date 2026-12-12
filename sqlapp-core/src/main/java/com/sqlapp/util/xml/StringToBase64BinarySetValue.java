@@ -24,25 +24,25 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.Base64Converter;
 import com.sqlapp.data.converter.Converter;
 
-public abstract class StringToBase64BinarySetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToBase64BinarySetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<byte[]> converter=new Base64Converter();
-	
+	private Converter<byte[]> converter = new Base64Converter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		byte[] val=converter.convertObject(setValue);
-		if (val==null){
+		byte[] val = converter.convertObject(setValue);
+		if (val == null) {
 			raiseError(target, name, setValue);
 		}
-		if (val!=null){
+		if (val != null) {
 			setValue(target, val);
 		}
 	}
 
-	protected abstract void setValue(T target, byte[] bytes)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, byte[] bytes) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToBase64BinarySetValue.class.getName();
 	}
 }

@@ -28,8 +28,8 @@ class JsonRowSchemaTest {
 	@TempDir
 	Path directory;
 
-	private static final List<DataFormat> FORMATS = List.of(DataFormat.JSON, DataFormat.JSONL,
-			DataFormat.YAML, DataFormat.TOML);
+	private static final List<DataFormat> FORMATS = List.of(DataFormat.JSON, DataFormat.JSONL, DataFormat.YAML,
+			DataFormat.TOML);
 
 	static Stream<Arguments> combinedFormats() {
 		return FORMATS.stream().flatMap(first -> FORMATS.stream().map(second -> Arguments.of(first, second)));
@@ -96,8 +96,8 @@ class JsonRowSchemaTest {
 		values.put("v", 2);
 		final Table table = new Table("ITEMS");
 		table.getColumns().setCaseSensitive(false);
-		try (var iterator = (AbstractIterator) format.createRowIteratorHandler(file(format, "ambiguous", List.of(values)))
-				.iterator(table.getRows())) {
+		try (var iterator = (AbstractIterator) format
+				.createRowIteratorHandler(file(format, "ambiguous", List.of(values))).iterator(table.getRows())) {
 			final var failure = assertThrows(IllegalArgumentException.class, iterator::next);
 			assertTrue(failure.getMessage().contains("Ambiguous JSON column name"));
 			assertFalse(iterator.hasNext());
@@ -109,8 +109,9 @@ class JsonRowSchemaTest {
 	void preservesAliasLookupAgainstAnExplicitSchema(final DataFormat format) throws Exception {
 		final Table table = new Table("ITEMS");
 		table.getColumns().add(new Column("user_id").setDataType(DataType.BIGINT));
-		try (var iterator = (AbstractIterator) format.createRowIteratorHandler(
-				file(format, "alias", List.of(Map.of("userId", 2)))).iterator(table.getRows())) {
+		try (var iterator = (AbstractIterator) format
+				.createRowIteratorHandler(file(format, "alias", List.of(Map.of("userId", 2))))
+				.iterator(table.getRows())) {
 			assertEquals(2L, iterator.next().<Long>get("user_id"));
 			assertEquals(1, table.getColumns().size());
 		}
@@ -121,8 +122,9 @@ class JsonRowSchemaTest {
 	void retainsDecimalPrecisionAndGrowsInferredScale(final DataFormat format) throws Exception {
 		final var precise = new BigDecimal("0.123456789012345678901234567890");
 		final Table table = new Table("ITEMS");
-		try (var iterator = (AbstractIterator) format.createRowIteratorHandler(
-				file(format, "precise", List.of(Map.of("V", 1), Map.of("V", precise)))).iterator(table.getRows())) {
+		try (var iterator = (AbstractIterator) format
+				.createRowIteratorHandler(file(format, "precise", List.of(Map.of("V", 1), Map.of("V", precise))))
+				.iterator(table.getRows())) {
 			iterator.next();
 			final BigDecimal actual = iterator.next().get("V");
 			assertEquals(0, precise.compareTo(actual));
@@ -158,7 +160,8 @@ class JsonRowSchemaTest {
 		final String text;
 		if (format == DataFormat.JSONL) {
 			final StringBuilder lines = new StringBuilder();
-			for (final var row : rows) lines.append(converter.toJsonString(row)).append('\n');
+			for (final var row : rows)
+				lines.append(converter.toJsonString(row)).append('\n');
 			text = lines.toString();
 		} else {
 			text = converter.toJsonString(format == DataFormat.TOML ? Map.of("items", rows) : rows);

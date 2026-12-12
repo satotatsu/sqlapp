@@ -24,9 +24,12 @@ module com.sqlapp.core.h2mod {
 
 	exports com.sqlapp.data.db.dialect.h2;
 	exports com.sqlapp.data.db.dialect.h2.bulk;
+	exports com.sqlapp.data.db.dialect.h2.model;
 	exports com.sqlapp.data.db.dialect.h2.metadata;
 	exports com.sqlapp.data.db.dialect.h2.resolver;
 	exports com.sqlapp.data.db.dialect.h2.sql to com.sqlapp.core;
+	provides com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider with
+		com.sqlapp.data.db.dialect.h2.model.H2MigrationModelExecutorProvider;
 	provides com.sqlapp.jdbc.bulk.GeneratedKeyCounterProvider with
 		com.sqlapp.data.db.dialect.h2.bulk.H2GeneratedKeyCounterProvider;
 	provides com.sqlapp.jdbc.bulk.SetBasedMigrationSnapshotProvider with

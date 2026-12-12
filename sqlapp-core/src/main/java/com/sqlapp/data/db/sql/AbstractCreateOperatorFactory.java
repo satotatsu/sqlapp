@@ -18,6 +18,7 @@
  */
 
 package com.sqlapp.data.db.sql;
+
 import com.sqlapp.data.schemas.Operator;
 import com.sqlapp.util.AbstractSqlBuilder;
 

@@ -15,11 +15,13 @@ import com.sqlapp.util.JsonUtils;
  * JDBC keyset source whose rows are projected into a logical table with changed
  * column types or converted values.
  *
- * <p>Rows are read with the source table's types. Keys are neither converted nor
+ * <p>
+ * Rows are read with the source table's types. Keys are neither converted nor
  * retyped, so resume tokens and ordering are those of the plain source. Copy,
- * verification and repair all read through this source and therefore compare the
- * same projected values. {@link #getTable()} returns the logical table, and the
- * conversion fingerprint is part of {@link #getConfigurationFingerprint()}.</p>
+ * verification and repair all read through this source and therefore compare
+ * the same projected values. {@link #getTable()} returns the logical table, and
+ * the conversion fingerprint is part of {@link #getConfigurationFingerprint()}.
+ * </p>
  */
 public class ConvertingJdbcBulkMigrationKeysetSource extends JdbcBulkMigrationKeysetSource {
 	private final BulkMigrationColumnConversions conversions;

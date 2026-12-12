@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface AutoExtensibleProperty<T> {
-	
+
 	boolean isAutoExtensible();
 
 	T setAutoExtensible(boolean value);

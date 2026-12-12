@@ -30,27 +30,23 @@ public final class BulkMigrationJobExecutor {
 	}
 
 	public static BulkMigrationJobResult execute(final Connection targetConnection,
-			final List<BulkMigrationJobTask> tasks,
-			final BulkMigrationJobListener listener) throws SQLException {
+			final List<BulkMigrationJobTask> tasks, final BulkMigrationJobListener listener) throws SQLException {
 		return executePlan(targetConnection, BulkMigrationJobPlanner.plan(tasks), listener);
 	}
 
-	public static BulkMigrationJobResult executePlan(final Connection targetConnection,
-			final BulkMigrationJobPlan plan) throws SQLException {
+	public static BulkMigrationJobResult executePlan(final Connection targetConnection, final BulkMigrationJobPlan plan)
+			throws SQLException {
 		return executePlan(targetConnection, plan, BulkMigrationJobListener.NO_OP);
 	}
 
-	public static BulkMigrationJobResult executePlan(final Connection targetConnection,
-			final BulkMigrationJobPlan plan,
+	public static BulkMigrationJobResult executePlan(final Connection targetConnection, final BulkMigrationJobPlan plan,
 			final BulkMigrationJobListener listener) throws SQLException {
-		return executePlan(targetConnection, plan, listener,
-				ChunkedBulkMigrationListener.NO_OP);
+		return executePlan(targetConnection, plan, listener, ChunkedBulkMigrationListener.NO_OP);
 	}
 
-	public static BulkMigrationJobResult executePlan(final Connection targetConnection,
-			final BulkMigrationJobPlan plan,
-			final BulkMigrationJobListener listener,
-			final ChunkedBulkMigrationListener commonChunkListener) throws SQLException {
+	public static BulkMigrationJobResult executePlan(final Connection targetConnection, final BulkMigrationJobPlan plan,
+			final BulkMigrationJobListener listener, final ChunkedBulkMigrationListener commonChunkListener)
+			throws SQLException {
 		Objects.requireNonNull(targetConnection, "targetConnection");
 		Objects.requireNonNull(plan, "plan");
 		Objects.requireNonNull(listener, "listener");
@@ -86,8 +82,7 @@ public final class BulkMigrationJobExecutor {
 			}
 			try {
 				if (failure instanceof BulkMigrationJobPausedException paused) {
-					listener.onJobPaused(plan.getFingerprint(), paused.getPausedTaskId(),
-							paused.getProgress());
+					listener.onJobPaused(plan.getFingerprint(), paused.getPausedTaskId(), paused.getProgress());
 				} else {
 					listener.onJobFailed(plan.getFingerprint(), failure);
 				}
@@ -100,10 +95,8 @@ public final class BulkMigrationJobExecutor {
 		return result.validateAgainst(plan);
 	}
 
-	public static BulkMigrationJobResult executePlan(final Connection targetConnection,
-			final BulkMigrationJobPlan plan,
-			final BulkMigrationJobListener listener,
-			final ChunkedBulkMigrationListener commonChunkListener,
+	public static BulkMigrationJobResult executePlan(final Connection targetConnection, final BulkMigrationJobPlan plan,
+			final BulkMigrationJobListener listener, final ChunkedBulkMigrationListener commonChunkListener,
 			final BulkMigrationJobLeaseManager leaseManager) throws SQLException {
 		Objects.requireNonNull(leaseManager, "leaseManager");
 		Objects.requireNonNull(plan, "plan").validateUnchanged();
@@ -126,14 +119,12 @@ public final class BulkMigrationJobExecutor {
 		try (var lease = acquired) {
 			listener.onLeaseAcquired(lease.getLease());
 			try (var heartbeat = lease.startHeartbeat()) {
-				final BulkMigrationJobListener leaseListener =
-						new BulkMigrationJobLeaseJobListener(heartbeat, listener);
-				final ChunkedBulkMigrationListener renewing =
-						new BulkMigrationJobLeaseChunkListener(lease, heartbeat);
-				final ChunkedBulkMigrationListener effective =
-						commonChunkListener == ChunkedBulkMigrationListener.NO_OP ? renewing
-								: CompositeChunkedBulkMigrationListener.of(renewing,
-										commonChunkListener);
+				final BulkMigrationJobListener leaseListener = new BulkMigrationJobLeaseJobListener(heartbeat,
+						listener);
+				final ChunkedBulkMigrationListener renewing = new BulkMigrationJobLeaseChunkListener(lease, heartbeat);
+				final ChunkedBulkMigrationListener effective = commonChunkListener == ChunkedBulkMigrationListener.NO_OP
+						? renewing
+						: CompositeChunkedBulkMigrationListener.of(renewing, commonChunkListener);
 				return executePlan(targetConnection, plan, leaseListener, effective);
 			}
 		}
@@ -141,8 +132,7 @@ public final class BulkMigrationJobExecutor {
 
 	private static BulkMigrationJobResult executeTasks(final Connection targetConnection,
 			final BulkMigrationJobPlan plan, final BulkMigrationJobListener listener,
-			final ChunkedBulkMigrationListener commonChunkListener)
-			throws SQLException {
+			final ChunkedBulkMigrationListener commonChunkListener) throws SQLException {
 		final List<BulkMigrationJobTask> ordered = plan.getTasks();
 		final List<BulkMigrationJobTaskResult> results = new ArrayList<>(ordered.size());
 		for (int taskIndex = 0; taskIndex < ordered.size(); taskIndex++) {
@@ -153,38 +143,37 @@ public final class BulkMigrationJobExecutor {
 			try {
 				final ChunkedBulkMigrationResult result;
 				final ChunkedBulkMigrationListener taskListener = task.getChunkListener() == null
-						? ChunkedBulkMigrationListener.NO_OP : task.getChunkListener();
+						? ChunkedBulkMigrationListener.NO_OP
+						: task.getChunkListener();
 				final ChunkedBulkMigrationListener chunkListener;
 				if (taskListener == ChunkedBulkMigrationListener.NO_OP) {
 					chunkListener = commonChunkListener;
 				} else if (commonChunkListener == ChunkedBulkMigrationListener.NO_OP) {
 					chunkListener = taskListener;
 				} else {
-					chunkListener = CompositeChunkedBulkMigrationListener.of(taskListener,
-							commonChunkListener);
+					chunkListener = CompositeChunkedBulkMigrationListener.of(taskListener, commonChunkListener);
 				}
 				if (task.getKeysetSource() != null) {
-					result = task.getCheckpointStore() == null
-							? task.getTargetTable() == null
-									? ChunkedBulkMigrationExecutor.executeWithListener(targetConnection,
-											task.getKeysetSource(), task.getOptions(), chunkListener)
-									: ChunkedBulkMigrationExecutor.executeWithListener(targetConnection,
-											task.getKeysetSource(), task.getTargetTable(), task.getColumnMappings(),
-											task.getOptions(), chunkListener)
-							: ChunkedBulkMigrationExecutor.execute(targetConnection,
-									task.getKeysetSource(), task.getEffectiveTargetTable(), task.getColumnMappings(),
-									task.getOptions(), task.getCheckpointStore(),
-									chunkListener);
+					result = task.getCheckpointStore() == null ? task.getTargetTable() == null
+							? ChunkedBulkMigrationExecutor.executeWithListener(targetConnection, task.getKeysetSource(),
+									task.getOptions(), chunkListener)
+							: ChunkedBulkMigrationExecutor.executeWithListener(targetConnection, task.getKeysetSource(),
+									task.getTargetTable(), task.getColumnMappings(), task.getOptions(), chunkListener)
+							: ChunkedBulkMigrationExecutor.execute(targetConnection, task.getKeysetSource(),
+									task.getEffectiveTargetTable(), task.getColumnMappings(), task.getOptions(),
+									task.getCheckpointStore(), chunkListener);
 				} else {
-					if (task.getCheckpointStore() == null && task.getOptions().getCheckpointMode() != BulkMigrationCheckpointMode.DATABASE)
+					if (task.getCheckpointStore() == null
+							&& task.getOptions().getCheckpointMode() != BulkMigrationCheckpointMode.DATABASE)
 						throw new IllegalArgumentException("A checkpoint store is required for this table source.");
 					if (task.getCheckpointStore() == null && !targetConnection.getAutoCommit())
-						throw new IllegalStateException("Database checkpoint mode requires an auto-commit connection so the chunk executor can own transaction boundaries");
-					final var store = task.getCheckpointStore() == null
-							? new JdbcBulkMigrationCheckpointStore(targetConnection, task.getOptions().getCheckpointTableName())
-							: task.getCheckpointStore();
+						throw new IllegalStateException(
+								"Database checkpoint mode requires an auto-commit connection so the chunk executor can own transaction boundaries");
+					final var store = task.getCheckpointStore() == null ? new JdbcBulkMigrationCheckpointStore(
+							targetConnection, task.getOptions().getCheckpointTableName()) : task.getCheckpointStore();
 					result = ChunkedBulkMigrationExecutor.execute(targetConnection, task.getSourceTable(),
-							task.getEffectiveTargetTable(), task.getColumnMappings(), task.getOptions(), store, chunkListener);
+							task.getEffectiveTargetTable(), task.getColumnMappings(), task.getOptions(), store,
+							chunkListener);
 				}
 				results.add(new BulkMigrationJobTaskResult(task.getTaskId(), result));
 				listener.onTaskCompleted(task.getTaskId(), result, taskIndex, ordered.size());
@@ -232,26 +221,24 @@ public final class BulkMigrationJobExecutor {
 				throw new IllegalArgumentException("Duplicate migration task ID: " + task.getTaskId());
 			}
 			if ((task.getSourceTable() == null) == (task.getKeysetSource() == null)) {
-				throw new IllegalArgumentException("Task must have exactly one Table or keyset source: "
-						+ task.getTaskId());
+				throw new IllegalArgumentException(
+						"Task must have exactly one Table or keyset source: " + task.getTaskId());
 			}
 			if (task.getOptions() == null) {
 				throw new IllegalArgumentException("Task options require a migrationId: " + task.getTaskId());
 			}
 			task.getOptions().validate();
 			if (!migrationIds.add(task.getOptions().getMigrationId())) {
-				throw new IllegalArgumentException("Duplicate checkpoint migrationId: "
-						+ task.getOptions().getMigrationId());
+				throw new IllegalArgumentException(
+						"Duplicate checkpoint migrationId: " + task.getOptions().getMigrationId());
 			}
 		}
-		validateAcyclic(tasks, BulkMigrationJobExecutor::sourceTable,
-				BulkMigrationJobTask::getTaskId, "Migration job");
+		validateAcyclic(tasks, BulkMigrationJobExecutor::sourceTable, BulkMigrationJobTask::getTaskId, "Migration job");
 		return TableOrder.CREATE.sort(tasks, BulkMigrationJobExecutor::sourceTable);
 	}
 
-	static <T> void validateAcyclic(final List<T> tasks,
-			final Function<T, Table> tableProvider, final Function<T, String> idProvider,
-			final String subject) {
+	static <T> void validateAcyclic(final List<T> tasks, final Function<T, Table> tableProvider,
+			final Function<T, String> idProvider, final String subject) {
 		final Map<T, Integer> indegree = new LinkedHashMap<>();
 		final Map<T, Set<T>> graph = new LinkedHashMap<>();
 		for (final T task : tasks) {
@@ -261,17 +248,17 @@ public final class BulkMigrationJobExecutor {
 		for (final T child : tasks) {
 			final Table childTable = tableProvider.apply(child);
 			childTable.getConstraints().getForeignKeyConstraints(
-					fk -> fk.getRelatedTable() != null
-							&& !SchemaUtils.isSameTable(fk.getRelatedTable(), childTable)).forEach(fk -> {
-				for (final T parent : tasks) {
-					if (!SchemaUtils.isSameTable(tableProvider.apply(parent), fk.getRelatedTable())) {
-						continue;
-					}
-					if (graph.get(parent).add(child)) {
-						indegree.put(child, indegree.get(child) + 1);
-					}
-				}
-			});
+					fk -> fk.getRelatedTable() != null && !SchemaUtils.isSameTable(fk.getRelatedTable(), childTable))
+					.forEach(fk -> {
+						for (final T parent : tasks) {
+							if (!SchemaUtils.isSameTable(tableProvider.apply(parent), fk.getRelatedTable())) {
+								continue;
+							}
+							if (graph.get(parent).add(child)) {
+								indegree.put(child, indegree.get(child) + 1);
+							}
+						}
+					});
 		}
 		final Queue<T> ready = new ArrayDeque<>();
 		indegree.forEach((task, count) -> {
@@ -292,10 +279,8 @@ public final class BulkMigrationJobExecutor {
 			}
 		}
 		if (visited != tasks.size()) {
-			final List<String> blocked = tasks.stream().filter(task -> indegree.get(task) > 0)
-					.map(idProvider).toList();
-			throw new IllegalArgumentException(subject + " contains cyclic or cycle-dependent tasks: "
-					+ blocked);
+			final List<String> blocked = tasks.stream().filter(task -> indegree.get(task) > 0).map(idProvider).toList();
+			throw new IllegalArgumentException(subject + " contains cyclic or cycle-dependent tasks: " + blocked);
 		}
 	}
 

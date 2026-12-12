@@ -490,7 +490,12 @@ public class SqlServerUtils extends ReaderUtils {
 		return statement;
 	}
 
-	private static final Pattern TRIGGER_PATTERN1 = Pattern.compile(".*CREATE.*?TRIGGER.*?AS\\s+(.*)",
+	/*
+	 * Up to the first AS after CREATE ... TRIGGER: a greedy prefix stopped at the
+	 * last CREATE, inside the body (CREATE TABLE #t), and AS without a word
+	 * boundary matched inside names (trg_ascii AS).
+	 */
+	private static final Pattern TRIGGER_PATTERN1 = Pattern.compile(".*?\\bCREATE\\b.*?\\bTRIGGER\\b.*?\\bAS\\s+(.*)",
 			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE + Pattern.DOTALL);
 
 	/**

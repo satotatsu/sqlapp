@@ -21,9 +21,10 @@ package com.sqlapp.data.schemas;
 
 /**
  * 行のバージョン
+ * 
  * @author SATOH
  *
  */
-public enum RowVersion{
+public enum RowVersion {
 	Original, Current
 }

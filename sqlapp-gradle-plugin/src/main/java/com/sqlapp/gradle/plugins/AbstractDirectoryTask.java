@@ -97,7 +97,10 @@ public abstract class AbstractDirectoryTask<T extends AbstractCommand> extends A
 			FilesProperty prop = (FilesProperty) command;
 			Set<File> files = getInputFiles().getFiles();
 			if (!files.isEmpty()) {
+				// By path: the file tree lists files in the order of the file system,
+				// which differs between Windows and Linux.
 				List<File> fs = CommonUtils.list(files);
+				fs.sort(java.util.Comparator.comparing(file -> file.toPath().toAbsolutePath().normalize().toString()));
 				prop.setFiles(fs);
 			}
 		}

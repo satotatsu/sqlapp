@@ -21,15 +21,14 @@ class SqlNodeBoundaryTest {
 	}
 
 	private List<Object> values(SqlParameterCollection parameters) {
-		return parameters.getBindParameters().stream().flatMap(BindParameterHolder::stream)
-				.map(BindParameter::getValue).toList();
+		return parameters.getBindParameters().stream().flatMap(BindParameterHolder::stream).map(BindParameter::getValue)
+				.toList();
 	}
 
 	@Test
 	void eachArrayLoopIterationOwnsItsValuesAndSize() {
 		SqlNode node = parse("/*for ids:groups*/ id IN /*ids*/(0) /*end*/");
-		for (Object context : List.of(
-				new LinkedHashMap<>(Map.of("groups", List.of(List.of(1, 2), List.of(3, 4, 5)))),
+		for (Object context : List.of(new LinkedHashMap<>(Map.of("groups", List.of(List.of(1, 2), List.of(3, 4, 5)))),
 				new ParametersContext())) {
 			if (context instanceof ParametersContext) {
 				((ParametersContext) context).put("groups", List.of(List.of(1, 2), List.of(3, 4, 5)));
@@ -47,7 +46,8 @@ class SqlNodeBoundaryTest {
 	void immutableAndWrappedMapsSupportLoopVariableShadowing() {
 		SqlNode node = parse("/*for x:items*/ /*x*/0 /*end*/");
 		Map<String, Object> original = Map.of("x", 99, "x_index", 88, "items", List.of(1, 2));
-		for (Map<String, Object> context : List.of(original, Collections.unmodifiableMap(new LinkedHashMap<>(original)))) {
+		for (Map<String, Object> context : List.of(original,
+				Collections.unmodifiableMap(new LinkedHashMap<>(original)))) {
 			assertEquals(List.of(1, 2), values(node.eval(context)));
 			assertEquals(original, context);
 		}

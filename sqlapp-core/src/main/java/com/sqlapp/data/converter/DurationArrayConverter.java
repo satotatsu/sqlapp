@@ -23,10 +23,11 @@ import java.time.Duration;
 
 /**
  * Duration配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class DurationArrayConverter extends AbstractArrayConverter<Duration[],Duration>{
+public class DurationArrayConverter extends AbstractArrayConverter<Duration[], Duration> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class DurationArrayConverter extends AbstractArrayConverter<Duration[],Du
 
 	@Override
 	protected void setArray(final Duration[] array, final int i, final Duration value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

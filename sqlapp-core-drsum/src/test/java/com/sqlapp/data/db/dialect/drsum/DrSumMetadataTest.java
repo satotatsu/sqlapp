@@ -71,12 +71,11 @@ class DrSumMetadataTest {
 	}
 
 	private static Map<String, Object> tableRow(final String table, final String column, final String type,
-			final String comments, final String notNull, final String unique, final Long precision,
-			final Integer scale, final String viewSelect, final String viewConnect) {
-		return row("table_name", table, "column_name", column, "assortment", viewSelect == null ? "1" : "2",
-				"comments", comments, "view_connect", viewConnect, "view_select", viewSelect, "column_type", type,
-				"column_null", notNull, "column_unique", unique, "column_precision", precision, "column_scale",
-				scale);
+			final String comments, final String notNull, final String unique, final Long precision, final Integer scale,
+			final String viewSelect, final String viewConnect) {
+		return row("table_name", table, "column_name", column, "assortment", viewSelect == null ? "1" : "2", "comments",
+				comments, "view_connect", viewConnect, "view_select", viewSelect, "column_type", type, "column_null",
+				notNull, "column_unique", unique, "column_precision", precision, "column_scale", scale);
 	}
 
 	private Connection connection() {
@@ -149,9 +148,9 @@ class DrSumMetadataTest {
 		final Table copy = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 		final String create = DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(copy, SqlType.CREATE)
 				.stream().map(SqlOperation::getSqlText).collect(Collectors.joining(";\n"));
-		for (final String expected : List.of("CREATE TABLE T1", "ID NUMERIC(33,0) NOT NULL UNIQUE",
-				"NAME VARCHAR(20)", "MEMO VARCHAR", "AMT NUMERIC(10,2)", "F NUMERIC", "TS TIMESTAMP(3)",
-				"IV INTERVAL", "CREATE INDEX IX_T1 ON T1( D)", "ALTER TABLE T1 MODIFY COMMENT 'comment T1'",
+		for (final String expected : List.of("CREATE TABLE T1", "ID NUMERIC(33,0) NOT NULL UNIQUE", "NAME VARCHAR(20)",
+				"MEMO VARCHAR", "AMT NUMERIC(10,2)", "F NUMERIC", "TS TIMESTAMP(3)", "IV INTERVAL",
+				"CREATE INDEX IX_T1 ON T1( D)", "ALTER TABLE T1 MODIFY COMMENT 'comment T1'",
 				"ALTER TABLE T1 MODIFY ID COMMENT 'id'")) {
 			assertTrue(create.contains(expected), expected + " in " + create);
 		}
@@ -186,8 +185,7 @@ class DrSumMetadataTest {
 	void rejectsInconsistentViewText() {
 		viewColumn("V1", "A", "NUMERIC", "SELECT A FROM T");
 		viewColumn("V1", "B", "NUMERIC", "SELECT B FROM T");
-		assertThrows(RuntimeException.class,
-				() -> DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getViewReader()
-						.getAllFull(connection()));
+		assertThrows(RuntimeException.class, () -> DialectHolder.defaultDialect.getCatalogReader().getSchemaReader()
+				.getViewReader().getAllFull(connection()));
 	}
 }

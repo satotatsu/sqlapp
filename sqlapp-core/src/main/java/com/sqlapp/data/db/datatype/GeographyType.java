@@ -24,47 +24,53 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * GEOGRAPHYを表す型
+ * 
  * @author satoh
  *
  */
-public class GeographyType extends AbstractNoSizeType<GeographyType>{
+public class GeographyType extends AbstractNoSizeType<GeographyType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public GeographyType(){
+	public GeographyType() {
 		this(DataType.GEOGRAPHY.getTypeName());
 	}
 
-	protected GeographyType(String dataTypeName){
+	protected GeographyType(String dataTypeName) {
 		this.setDataType(DataType.GEOGRAPHY);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof GeographyType)){
+		if (!(obj instanceof GeographyType)) {
 			return false;
 		}
 		return true;

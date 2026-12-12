@@ -23,6 +23,7 @@ import java.util.List;
 
 /**
  * ErrorMessages getter IF
+ * 
  * @author satoh
  *
  */
@@ -33,6 +34,5 @@ public interface ErrorMessagesGetter {
 	 * 
 	 */
 	List<String> getErrorMessages();
-
 
 }

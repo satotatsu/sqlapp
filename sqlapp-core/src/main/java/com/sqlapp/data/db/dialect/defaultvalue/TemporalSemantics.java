@@ -30,7 +30,9 @@ public record TemporalSemantics(EvaluationPoint point, TimeBasis basis, Temporal
 
 	/** When a current time value is evaluated. */
 	public enum EvaluationPoint {
-		/** Start of the current transaction (for example PostgreSQL CURRENT_TIMESTAMP). */
+		/**
+		 * Start of the current transaction (for example PostgreSQL CURRENT_TIMESTAMP).
+		 */
 		TRANSACTION_START,
 		/** Start of the current statement (for example SQL Server GETDATE()). */
 		STATEMENT_START,
@@ -59,8 +61,8 @@ public record TemporalSemantics(EvaluationPoint point, TimeBasis basis, Temporal
 		DATE, TIME, TIME_WITH_TIME_ZONE, DATETIME, DATETIME_WITH_TIME_ZONE;
 
 		/**
-		 * Returns the kind stored by a column type, or {@code null} for types that
-		 * are not handled as ordinary date/time values.
+		 * Returns the kind stored by a column type, or {@code null} for types that are
+		 * not handled as ordinary date/time values.
 		 */
 		public static TemporalKind of(final DataType dataType) {
 			if (dataType == null) {
@@ -76,15 +78,18 @@ public record TemporalSemantics(EvaluationPoint point, TimeBasis basis, Temporal
 			};
 		}
 
-		boolean hasTime() {
+		/** Whether values of this kind include a time of day. */
+		public boolean hasTime() {
 			return this != DATE;
 		}
 
-		boolean hasDate() {
+		/** Whether values of this kind include a date. */
+		public boolean hasDate() {
 			return this == DATE || this == DATETIME || this == DATETIME_WITH_TIME_ZONE;
 		}
 
-		boolean hasTimeZone() {
+		/** Whether values of this kind include a time zone offset. */
+		public boolean hasTimeZone() {
 			return this == TIME_WITH_TIME_ZONE || this == DATETIME_WITH_TIME_ZONE;
 		}
 	}

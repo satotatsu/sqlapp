@@ -41,8 +41,7 @@ public enum MessageDigests {
 	/** SHA-384 */
 	, SHA384("SHA-384")
 	/** SHA-512 */
-	, SHA512("SHA-512"),
-	;
+	, SHA512("SHA-512"),;
 
 	private String value;
 

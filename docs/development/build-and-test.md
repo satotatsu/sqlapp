@@ -20,7 +20,7 @@ java -version
 ```
 
 On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`. The wrapper
-currently selects Gradle 9.8.1 and configures a Java 25 toolchain.
+currently selects Gradle 9.9.3 and configures a Java 25 toolchain.
 
 ## Repository build
 
@@ -34,6 +34,23 @@ The shared Java convention compiles Java and Groovy as UTF-8, creates source
 and Javadoc artifacts, runs JUnit Platform tests, and makes builds using that
 convention depend on their JaCoCo report. The normal build does not run the
 optional Docker database suites.
+
+Java 25, Java compilation, Javadoc, JUnit and Eclipse defaults are shared by the
+root and modules through `com.sqlapp.java-base-conventions` in `build-logic`.
+Module-specific conventions add Groovy, Lombok and distribution settings.
+Normal test output lists failures and skipped tests. Add `--info` to include
+successful tests and standard output/error. The `sqlapp-command:test` worker
+has a 1 GB maximum heap, configured independently of `org.gradle.jvmargs`.
+
+Source license headers are not generated or checked by the build. Existing
+headers are retained. Distribution checks still require the repository license
+texts and verify that binary, source and Javadoc JARs contain identical copies.
+The Databricks dialect is included in the Maven Central publication aggregation.
+
+Javadoc uses Java 25's `--no-fonts` option to avoid embedding duplicate web fonts
+in every module's Javadoc JAR. Browsers use system fonts; API documentation,
+search, source artifacts and binary artifacts are retained. Publishing limits
+apply to monthly organization usage, so allow capacity for multiple releases.
 
 Use `clean` only when stale build output is relevant to the problem being
 investigated:
@@ -53,7 +70,7 @@ For publication changes, generate POMs locally and check their Central metadata
 and plugin marker dependency without uploading or requiring signing credentials:
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication
+./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication
 python -m unittest discover -s docs/development -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository --dry-run
 ```

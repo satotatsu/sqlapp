@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface TypeBodiesProperty<T> extends TypeBodiesGetter{
+public interface TypeBodiesProperty<T> extends TypeBodiesGetter {
 }

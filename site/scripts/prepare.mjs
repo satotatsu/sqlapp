@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sourceDocuments } from './source-documents.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repo = path.resolve(site, '..');
@@ -37,7 +38,7 @@ function renderSource(text, relative) {
         if (repositoryPath.startsWith('docs/examples/') && !pathname.endsWith('.md')) {
           return staticLink(`/sqlapp/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
-        if (!pathname.endsWith('.md') || !fs.existsSync(target) || repositoryPath.startsWith('site/')) {
+        if (!pathname.endsWith('.md') || !fs.existsSync(target) || !published.has(repositoryPath) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
           const url = `https://github.com/satotatsu/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
           return `${start}${url}${end}`;
         }
@@ -45,13 +46,9 @@ function renderSource(text, relative) {
       });
   }).join('\n');
 }
-const sources = walk(path.join(repo, 'docs')).filter(f => f.endsWith('.md'));
-for (const entry of fs.readdirSync(repo, { withFileTypes: true })) {
-  if (entry.isDirectory() && entry.name.startsWith('sqlapp-')) {
-    for (const name of fs.readdirSync(path.join(repo, entry.name)).filter(f => f.endsWith('.md'))) sources.push(path.join(repo, entry.name, name));
-  }
-}
-for (const file of ['README.md', 'README.ja.md', 'CONTRIBUTING.md', 'LICENSE.md']) sources.push(path.join(repo, file));
+const sources = sourceDocuments(repo);
+// Only staged pages may stay relative links; any other repository page links to GitHub.
+const published = new Set(sources.map(file => path.relative(repo, file).replaceAll('\\', '/')));
 for (const file of sources) {
   const relative = path.relative(repo, file).replaceAll('\\', '/');
   const original = fs.readFileSync(file, 'utf8');

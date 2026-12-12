@@ -50,39 +50,29 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Index extends AbstractSchemaObject<Index> implements
-		HasParent<IndexCollection>, TableNameProperty<Index>
-	, UniqueProperty<Index>
-	, EnableProperty<Index>
-	,ReferenceColumnsProperty<Index>
-	,IncludeColumnsProperty<Index>
-	,CompressionProperty<Index>
-	,CompressionTypeProperty<Index>
-	,IndexTypeProperty<Index>
-	,PartitioningProperty<Index>
-	,WhereProperty<Index>
-	,VectorDistanceTypeProperty<Index>
-	,TableSpaceProperty<Index> {
+public final class Index extends AbstractSchemaObject<Index>
+		implements HasParent<IndexCollection>, TableNameProperty<Index>, UniqueProperty<Index>, EnableProperty<Index>,
+		ReferenceColumnsProperty<Index>, IncludeColumnsProperty<Index>, CompressionProperty<Index>,
+		CompressionTypeProperty<Index>, IndexTypeProperty<Index>, PartitioningProperty<Index>, WhereProperty<Index>,
+		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index> {
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 259457460807208400L;
 	/** ユニーク */
-	private boolean unique = (Boolean)SchemaProperties.UNIQUE.getDefaultValue();
+	private boolean unique = (Boolean) SchemaProperties.UNIQUE.getDefaultValue();
 	/** インデックスタイプ */
 	private IndexType indexType = null;
 	/** VECTORインデックスの距離尺度 */
 	private VectorDistanceType vectorDistanceType = null;
 	/** 圧縮 */
-	private boolean compression = (Boolean)SchemaProperties.COMPRESSION.getDefaultValue();
+	private boolean compression = (Boolean) SchemaProperties.COMPRESSION.getDefaultValue();
 	/** 圧縮タイプ */
 	private String compressionType = null;
 	/** インデックスカラム名の一覧 */
-	private ReferenceColumnCollection columns = new ReferenceColumnCollection(
-			this);
+	private ReferenceColumnCollection columns = new ReferenceColumnCollection(this);
 	/** 非クラスター化インデックスのリーフ レベルに、追加する非キー列 */
-	private ReferenceColumnCollection includes = new ReferenceColumnCollection(
-			this);
+	private ReferenceColumnCollection includes = new ReferenceColumnCollection(this);
 	/** パーティション情報 */
 	private Partitioning partitioning = null;
 	/** 部分インデックス条件(where以降) */
@@ -92,16 +82,16 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	/** テーブルスペース */
 	private final TableSpace tableSpace = null;
 	/** インデックスが有効かを表す */
-	private boolean enable = (Boolean)SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
 
 	protected Index() {
 	}
 
 	@Override
-	protected Supplier<Index> newInstance(){
-		return ()->new Index();
+	protected Supplier<Index> newInstance() {
+		return () -> new Index();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
@@ -117,11 +107,11 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	 * @param indexName
 	 * @param columns
 	 */
-	public Index(final String indexName, final Column...columns) {
+	public Index(final String indexName, final Column... columns) {
 		super(indexName);
 		this.columns.addAll(columns);
 	}
-	
+
 	@Override
 	public boolean isEnable() {
 		return enable;
@@ -132,7 +122,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		this.enable = enable;
 		return instance();
 	}
-	
+
 	@Override
 	public boolean isUnique() {
 		return unique;
@@ -203,12 +193,10 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		if (!equals(SchemaObjectProperties.REFERENCE_COLUMNS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS, val,
-				equalsHandler)) {
+		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.WHERE, val,
-				equalsHandler)) {
+		if (!equals(SchemaProperties.WHERE, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
@@ -237,7 +225,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	@Override
 	public String toStringSimple() {
 		final ToStringBuilder builder = new ToStringBuilder(this.getSimpleName());
-		if (this.getParent()==null){
+		if (this.getParent() == null) {
 			builder.add(SchemaProperties.CATALOG_NAME.getLabel(), this.getCatalogName());
 			builder.add(SchemaProperties.SCHEMA_NAME.getLabel(), this.getSchemaName());
 			builder.add(SchemaProperties.TABLE_NAME, this.getTableName());
@@ -246,7 +234,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		builder.add(SchemaObjectProperties.REFERENCE_COLUMNS, getColumns().toStringSimple());
 		return builder.toString();
 	}
-	
+
 	@Override
 	protected void toStringDetail(final ToStringBuilder builder) {
 		builder.add(SchemaProperties.UNIQUE, this.isUnique());
@@ -292,7 +280,6 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		return instance();
 	}
 
-	
 	/**
 	 * @return カタログ名を取得します
 	 */
@@ -301,8 +288,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		if (getParent() != null) {
 			final IndexCollection indexes = cast(getParent());
 			if (indexes.getParent() != null) {
-				return coalesce(indexes.getParent().getCatalogName(),
-						super.getCatalogName());
+				return coalesce(indexes.getParent().getCatalogName(), super.getCatalogName());
 			}
 		}
 		return super.getCatalogName();
@@ -342,8 +328,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	}
 
 	/**
-	 * @param compression
-	 *            the compression to set
+	 * @param compression the compression to set
 	 */
 	@Override
 	public Index setCompression(final boolean compression) {
@@ -352,8 +337,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	}
 
 	/**
-	 * @param compressionType
-	 *            the compressionType to set
+	 * @param compressionType the compressionType to set
 	 */
 	@Override
 	public Index setCompressionType(final String compressionType) {
@@ -368,7 +352,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	public String getCompressionType() {
 		return compressionType;
 	}
-	
+
 	/**
 	 * @return the partitioning
 	 */
@@ -378,8 +362,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	}
 
 	/**
-	 * @param partitioning
-	 *            the partitioning to set
+	 * @param partitioning the partitioning to set
 	 */
 	@Override
 	public Index setPartitioning(final Partitioning partitioning) {
@@ -404,8 +387,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.UNIQUE.getLabel(), this.isUnique());
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
@@ -416,14 +398,13 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		}
 		stax.writeAttribute(SchemaProperties.WHERE.getLabel(), this.getWhere());
 		stax.writeAttribute(SchemaProperties.TABLE_SPACE_NAME.getLabel(), this.getTableSpaceName());
-		if (!this.isEnable()){
+		if (!this.isEnable()) {
 			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
 		}
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(columns)) {
 			columns.writeXml(stax);
@@ -455,8 +436,7 @@ public final class Index extends AbstractSchemaObject<Index> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.TableNameProperty#setTableName(java.lang.String)
+	 * @see com.sqlapp.data.schemas.TableNameProperty#setTableName(java.lang.String)
 	 */
 	@Override
 	public Index setTableName(final String tableName) {
@@ -466,13 +446,13 @@ public final class Index extends AbstractSchemaObject<Index> implements
 
 	@Override
 	public boolean like(final Object obj) {
-		if (!(obj instanceof Index)){
+		if (!(obj instanceof Index)) {
 			return false;
 		}
-		final Index con=(Index)obj;
-		if (!CommonUtils.eq(this.getName(), con.getName())){
-			if (this.getParent()!=null&&con.getParent()!=null){
-				if (this.getParent().contains(con.getName())||con.getParent().contains(this.getName())){
+		final Index con = (Index) obj;
+		if (!CommonUtils.eq(this.getName(), con.getName())) {
+			if (this.getParent() != null && con.getParent() != null) {
+				if (this.getParent().contains(con.getName()) || con.getParent().contains(this.getName())) {
 					return false;
 				}
 			}
@@ -485,9 +465,9 @@ public final class Index extends AbstractSchemaObject<Index> implements
 		}
 		return true;
 	}
-	
+
 	@Override
-	protected void validate(){
+	protected void validate() {
 		super.validate();
 		setTableSpace(this.getTableSpaceFromParent(tableSpace));
 	}

@@ -13,7 +13,7 @@ SELECT
 	, c.vector_base_type_desc
 	, c.precision
 	, c.scale
-	, c.collation_name AS collation
+	, c.collation_name
 	, c.is_nullable
 	, c.is_rowguidcol
 	, c.is_computed

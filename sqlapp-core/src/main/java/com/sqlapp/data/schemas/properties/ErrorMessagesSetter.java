@@ -25,6 +25,7 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
@@ -43,9 +44,9 @@ public interface ErrorMessagesSetter<T> {
 	 * @param errorMessages
 	 */
 	@SuppressWarnings("unchecked")
-	default T setErrorMessages(String errorMessages){
+	default T setErrorMessages(String errorMessages) {
 		setErrorMessages(CommonUtils.splitLine(errorMessages));
-		return (T)this;
+		return (T) this;
 	}
 
 }

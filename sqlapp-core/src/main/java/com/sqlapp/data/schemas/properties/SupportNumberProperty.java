@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface SupportNumberProperty<T>{
+public interface SupportNumberProperty<T> {
 	int getSupportNumber();
 
 	T setSupportNumber(int value);

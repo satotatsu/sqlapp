@@ -29,7 +29,10 @@ public final class SetBasedMigrationSnapshotResolver {
 		return find(DialectResolver.getInstance().getDialect(connection));
 	}
 
-	/** Returns empty when the dialect intentionally has no atomic set-based provider. */
+	/**
+	 * Returns empty when the dialect intentionally has no atomic set-based
+	 * provider.
+	 */
 	public static Optional<SetBasedMigrationSnapshotExecutor> find(final Dialect dialect) {
 		java.util.Objects.requireNonNull(dialect, "dialect");
 		final List<SetBasedMigrationSnapshotProvider> providers = ServiceLoader

@@ -54,7 +54,9 @@ public interface DataTypeNameProperty<T> {
 	@SuppressWarnings("unchecked")
 	default T setDataTypeName(String dataTypeName) {
 		if (dataTypeName != null) {
-			String text = SchemaUtils.normalizeDataType(dataTypeName);
+			Dialect nativeDialect = this instanceof DialectGetter ? ((DialectGetter) this).getDialect() : null;
+			String text = nativeDialect == null ? SchemaUtils.normalizeDataType(dataTypeName)
+					: nativeDialect.normalizeDataTypeName(dataTypeName);
 			String own = SchemaUtils.getDataTypeNameInternal(this);
 			if (this instanceof DialectGetter) {
 				DialectGetter dialectGetter = (DialectGetter) this;

@@ -37,20 +37,18 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
-		implements HasParent<DimensionHierarchyCollection>
-	,DimensionHierarchyLevelsProperty<DimensionHierarchy>
-	,DimensionHierarchyJoinKeysProperty<DimensionHierarchy>
-	{
+		implements HasParent<DimensionHierarchyCollection>, DimensionHierarchyLevelsProperty<DimensionHierarchy>,
+		DimensionHierarchyJoinKeysProperty<DimensionHierarchy> {
 
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -766487951195992327L;
-	
-	private DimensionHierarchyLevelCollection levels=new DimensionHierarchyLevelCollection(this);
 
-	private DimensionHierarchyJoinKeyCollection joinKeys=new DimensionHierarchyJoinKeyCollection(this);
-	
+	private DimensionHierarchyLevelCollection levels = new DimensionHierarchyLevelCollection(this);
+
+	private DimensionHierarchyJoinKeyCollection joinKeys = new DimensionHierarchyJoinKeyCollection(this);
+
 	public DimensionHierarchy() {
 
 	}
@@ -60,8 +58,8 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 	}
 
 	@Override
-	protected Supplier<DimensionHierarchy> newInstance(){
-		return ()->new DimensionHierarchy();
+	protected Supplier<DimensionHierarchy> newInstance() {
+		return () -> new DimensionHierarchy();
 	}
 
 	/**
@@ -69,7 +67,7 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 	 */
 	protected DimensionHierarchy setLevels(DimensionHierarchyLevelCollection levels) {
 		this.levels = levels;
-		if (levels!=null){
+		if (levels != null) {
 			levels.setParent(this);
 		}
 		return instance();
@@ -80,7 +78,7 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 	 */
 	protected DimensionHierarchy setJoinKeys(DimensionHierarchyJoinKeyCollection joinKeys) {
 		this.joinKeys = joinKeys;
-		if (joinKeys!=null){
+		if (joinKeys != null) {
 			joinKeys.setParent(this);
 		}
 		return instance();
@@ -96,7 +94,7 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 	protected String getSimpleName() {
 		return "hierarchy";
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -139,16 +137,13 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 		return joinKeys;
 	}
 
-	
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(this.getLevels())) {
 			getLevels().writeXml(stax);
 		}
@@ -157,7 +152,7 @@ public class DimensionHierarchy extends AbstractSchemaObject<DimensionHierarchy>
 		}
 		super.writeXmlOptionalValues(stax);
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 

@@ -27,10 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class PartitionCollection extends
-		AbstractSchemaObjectCollection<Partition> implements
-		HasParent<Partitioning>
-	, NewElement<Partition, PartitionCollection>{
+public final class PartitionCollection extends AbstractSchemaObjectCollection<Partition>
+		implements HasParent<Partitioning>, NewElement<Partition, PartitionCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -41,7 +39,7 @@ public final class PartitionCollection extends
 	 */
 	protected PartitionCollection() {
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
@@ -50,10 +48,10 @@ public final class PartitionCollection extends
 	}
 
 	@Override
-	protected Supplier<PartitionCollection> newInstance(){
-		return ()->new PartitionCollection();
+	protected Supplier<PartitionCollection> newInstance() {
+		return () -> new PartitionCollection();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -77,12 +75,12 @@ public final class PartitionCollection extends
 	 */
 	@Override
 	public PartitionCollection clone() {
-		return (PartitionCollection)super.clone();
+		return (PartitionCollection) super.clone();
 	}
 
 	@Override
 	public Partitioning getParent() {
-		return (Partitioning)super.getParent();
+		return (Partitioning) super.getParent();
 	}
 
 	@Override
@@ -92,6 +90,6 @@ public final class PartitionCollection extends
 
 	@Override
 	protected Supplier<Partition> getElementSupplier() {
-		return ()->new Partition();
+		return () -> new Partition();
 	}
 }

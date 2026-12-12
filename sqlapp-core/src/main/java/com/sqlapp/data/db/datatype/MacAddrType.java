@@ -24,47 +24,53 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * MACADDRを表す型
+ * 
  * @author satoh
  *
  */
-public class MacAddrType extends AbstractNoSizeType<MacAddrType>{
+public class MacAddrType extends AbstractNoSizeType<MacAddrType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public MacAddrType(){
+	public MacAddrType() {
 		this(DataType.MACADDR.getTypeName());
 	}
-	
-	protected MacAddrType(String dataTypeName){
+
+	protected MacAddrType(String dataTypeName) {
 		this.setDataType(DataType.MACADDR);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		initialize(dataTypeName);
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof MacAddrType)){
+		if (!(obj instanceof MacAddrType)) {
 			return false;
 		}
 		return true;

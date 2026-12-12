@@ -19,35 +19,39 @@
 
 package com.sqlapp.data.db.datatype;
 
-
 public interface LengthProperties<T> {
 
 	/**
 	 * Default Lengthを取得します
+	 * 
 	 * @return Default Length
 	 */
 	Long getDefaultLength();
 
 	/**
 	 * Default Lengthを設定します
+	 * 
 	 * @param defaultLength
 	 */
 	T setDefaultLength(Long defaultLength);
 
 	/**
 	 * MAX Lengthを取得します
+	 * 
 	 * @return MAX Length
 	 */
 	Long getMaxLength();
 
 	/**
 	 * MAX Lengthを設定します
+	 * 
 	 * @param defaultLength
 	 */
 	T setMaxLength(Long maxLength);
 
 	/**
 	 * 最大値とデフォルト値を考慮したLengthを取得します
+	 * 
 	 * @param Length
 	 * @return 最大値とデフォルト値を考慮したLength
 	 */

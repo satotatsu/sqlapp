@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface DimensionsProperty<T> extends DimensionsGetter{
+public interface DimensionsProperty<T> extends DimensionsGetter {
 }

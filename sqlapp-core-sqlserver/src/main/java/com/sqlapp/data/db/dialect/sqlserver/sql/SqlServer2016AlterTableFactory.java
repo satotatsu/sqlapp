@@ -341,11 +341,16 @@ public class SqlServer2016AlterTableFactory extends SqlServer2014AlterTableFacto
 	private SqlOperation alterStoredColumn(Table original, Table target, Column column) {
 		// Only type, collation and nullability belong in ALTER COLUMN. Existing
 		// defaults, checks and comments are retained without inline recreation.
+		// The type alone, then COLLATE and the nullability once: the builder writes
+		// the nullability itself, so adding it here produced "INT NULL NULL".
 		Column definition = new Column(column.getName()).setDataType(column.getDataType()).setLength(column.getLength())
-				.setScale(column.getScale());
+				.setScale(column.getScale()).setNotNull(true);
+		String type = createSqlBuilder().definitionForAlterColumn(definition).toString().trim();
+		if (type.toUpperCase(java.util.Locale.ROOT).endsWith(" NOT NULL"))
+			type = type.substring(0, type.length() - " NOT NULL".length()).trim();
 		var builder = createSqlBuilder();
 		builder.alter().table().space().name(target, getOptions().isDecorateSchemaName())._add(" ALTER COLUMN ")
-				.name(column).space().definitionForAlterColumn(definition);
+				.name(column).space()._add(type);
 		if (column.getCollation() != null && !column.getCollation().isEmpty())
 			builder._add(" COLLATE ").name(column.getCollation());
 		builder._add(column.isNotNull() ? " NOT NULL" : " NULL");

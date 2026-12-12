@@ -70,8 +70,7 @@ public final class GeneratedKeyCounters {
 		}
 		final GeneratedKeyCounterProvider provider = found.get();
 		if (provider.followsInsertedKeys()) {
-			return new Result(table.getName(), column.getName(), Action.FOLLOWS_INSERTED_KEYS, null, null,
-					List.of());
+			return new Result(table.getName(), column.getName(), Action.FOLLOWS_INSERTED_KEYS, null, null, List.of());
 		}
 		if (!provider.hasGenerator(connection, dialect, table, column)) {
 			return new Result(table.getName(), column.getName(), Action.NO_GENERATOR, null, null, List.of());
@@ -93,6 +92,50 @@ public final class GeneratedKeyCounters {
 		}
 		final List<String> statements = provider.restart(connection, dialect, table, column, required);
 		return new Result(table.getName(), column.getName(), Action.RESTARTED, current, required, statements);
+	}
+
+	/**
+	 * Raises a standalone sequence that column defaults use past the keys copied
+	 * into those columns and past the source sequence's next value. Never moves it
+	 * back.
+	 *
+	 * @param schema     schema of the sequence, or {@code null}
+	 * @param name       sequence name
+	 * @param step       increment of the sequence
+	 * @param sourceNext next value of the source sequence, or {@code null}
+	 * @param columns    target table and column pairs whose DEFAULT uses the
+	 *                   sequence
+	 * @return the result; {@link Result#table()} is the qualified sequence name and
+	 *         {@link Result#column()} is empty
+	 */
+	public static Result synchronizeSequence(final Connection connection, final String schema, final String name,
+			final BigInteger step, final BigInteger sourceNext, final List<java.util.Map.Entry<Table, Column>> columns)
+			throws SQLException {
+		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+		final String label = (schema == null ? "" : schema + ".") + name;
+		final Optional<GeneratedKeyCounterProvider> found = GeneratedKeyCounterProvider.find(dialect);
+		if (found.isEmpty() || !found.get().supportsSequences(dialect)) {
+			return new Result(label, "", Action.UNSUPPORTED, null, null, List.of());
+		}
+		final GeneratedKeyCounterProvider provider = found.get();
+		final BigInteger current = provider.sequenceNext(connection, dialect, schema, name);
+		if (current == null) {
+			return new Result(label, "", Action.NO_GENERATOR, null, null, List.of());
+		}
+		final BigInteger increment = step == null || step.signum() == 0 ? BigInteger.ONE : step;
+		final boolean ascending = increment.signum() > 0;
+		BigInteger required = sourceNext;
+		for (final var entry : columns) {
+			final BigInteger extreme = extreme(connection, dialect, entry.getKey(), entry.getValue(), ascending);
+			if (extreme != null) {
+				required = later(required, extreme.add(increment), ascending);
+			}
+		}
+		if (required == null || !isBeyond(required, current, ascending)) {
+			return new Result(label, "", Action.ALREADY_SAFE, current, current, List.of());
+		}
+		final List<String> statements = provider.restartSequence(connection, dialect, schema, name, required);
+		return new Result(label, "", Action.RESTARTED, current, required, statements);
 	}
 
 	private static BigInteger extreme(final Connection connection, final Dialect dialect, final Table table,

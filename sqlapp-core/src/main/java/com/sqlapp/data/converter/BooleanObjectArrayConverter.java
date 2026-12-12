@@ -19,7 +19,9 @@
 
 package com.sqlapp.data.converter;
 
-/** Converts values to a Boolean array using the configured element converter. */
+/**
+ * Converts values to a Boolean array using the configured element converter.
+ */
 public class BooleanObjectArrayConverter extends AbstractArrayConverter<Boolean[], Boolean> {
 
 	private static final long serialVersionUID = 1L;

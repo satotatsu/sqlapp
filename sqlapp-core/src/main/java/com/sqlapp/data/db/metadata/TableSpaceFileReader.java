@@ -28,40 +28,40 @@ import com.sqlapp.data.schemas.TableSpaceFileCollection;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.TableSpace;
 
-public abstract class TableSpaceFileReader extends AbstractNamedMetadataReader<TableSpaceFile, TableSpace>{
+public abstract class TableSpaceFileReader extends AbstractNamedMetadataReader<TableSpaceFile, TableSpace> {
 
 	protected TableSpaceFileReader(Dialect dialect) {
 		super(dialect);
 	}
-	
+
 	@Override
 	public void loadFull(Connection connection, TableSpace space) {
-		List<TableSpaceFile> list=getAllFull(connection);
-		int size=list.size();
-		List<TableSpaceFile> c=getSchemaObjectList(space);
-		for(int i=0;i<size;i++){
-			TableSpaceFile obj=list.get(i);
+		List<TableSpaceFile> list = getAllFull(connection);
+		int size = list.size();
+		List<TableSpaceFile> c = getSchemaObjectList(space);
+		for (int i = 0; i < size; i++) {
+			TableSpaceFile obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	@Override
 	public void load(Connection connection, TableSpace space) {
-		List<TableSpaceFile> list=getAll(connection);
-		int size=list.size();
-		List<TableSpaceFile> c=getSchemaObjectList(space);
-		for(int i=0;i<size;i++){
-			TableSpaceFile obj=list.get(i);
+		List<TableSpaceFile> list = getAll(connection);
+		int size = list.size();
+		List<TableSpaceFile> c = getSchemaObjectList(space);
+		for (int i = 0; i < size; i++) {
+			TableSpaceFile obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	protected TableSpaceFileCollection getSchemaObjectList(TableSpace space) {
 		return space.getTableSpaceFiles();
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.TABLE_SPACE.getCamelCaseNameLabel();
 	}
 }

@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class DbLinkCollection extends
-		AbstractSchemaObjectCollection<DbLink> implements HasParent<Schema>
-, NewElement<DbLink, DbLinkCollection>{
+public final class DbLinkCollection extends AbstractSchemaObjectCollection<DbLink>
+		implements HasParent<Schema>, NewElement<DbLink, DbLinkCollection> {
 
 	/**
 	 * serialVersionUID
@@ -50,16 +49,15 @@ public final class DbLinkCollection extends
 	}
 
 	@Override
-	protected Supplier<DbLinkCollection> newInstance(){
-		return ()->new DbLinkCollection();
-	}
-	
-	@Override
-	public DbLinkCollection clone(){
-		return (DbLinkCollection)super.clone();
+	protected Supplier<DbLinkCollection> newInstance() {
+		return () -> new DbLinkCollection();
 	}
 
-	
+	@Override
+	public DbLinkCollection clone() {
+		return (DbLinkCollection) super.clone();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -93,6 +91,6 @@ public final class DbLinkCollection extends
 
 	@Override
 	protected Supplier<DbLink> getElementSupplier() {
-		return ()->new DbLink();
+		return () -> new DbLink();
 	}
 }

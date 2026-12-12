@@ -23,10 +23,11 @@ import java.time.Instant;
 
 /**
  * Instant配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class InstantArrayConverter extends AbstractArrayConverter<Instant[],Instant>{
+public class InstantArrayConverter extends AbstractArrayConverter<Instant[], Instant> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class InstantArrayConverter extends AbstractArrayConverter<Instant[],Inst
 
 	@Override
 	protected void setArray(Instant[] array, int i, Instant value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

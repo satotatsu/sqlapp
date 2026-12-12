@@ -22,42 +22,47 @@ package com.sqlapp.util.xml;
 import javax.xml.stream.XMLStreamException;
 
 import com.sqlapp.util.StaxReader;
+
 /**
  * 文字読み込みクラス
+ * 
  * @author satoh
  *
  */
-public class NotEmptyTextHandler extends EmptyTextSkipHandler{
+public class NotEmptyTextHandler extends EmptyTextSkipHandler {
 
 	@Override
 	public String getLocalName() {
 		return null;
 	}
 
-	public boolean match(StaxReader reader){
+	public boolean match(StaxReader reader) {
 		return !super.match(reader);
 	}
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util.StaxReader)
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doHandle(com.sqlapp.util.
+	 * StaxReader)
 	 */
 	@Override
 	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
-		String localName=null;
-		if (getLocalName()==null){
-			if(reader.isStartElement()){
-				localName=reader.getLocalName();
+		String localName = null;
+		if (getLocalName() == null) {
+			if (reader.isStartElement()) {
+				localName = reader.getLocalName();
 				reader.next();
 			}
-		} else{
-			localName=getLocalName();
+		} else {
+			localName = getLocalName();
 		}
-		if(reader.isEndElement()){
-			localName=reader.getLocalName();
+		if (reader.isEndElement()) {
+			localName = reader.getLocalName();
 			callParent(reader, localName, parentObject, null);
 			reader.next();
-		} else{
-			if(reader.hasNext()){
+		} else {
+			if (reader.hasNext()) {
 				callParent(reader, localName, parentObject, reader.getText());
 				reader.next();
 			}
@@ -65,6 +70,7 @@ public class NotEmptyTextHandler extends EmptyTextSkipHandler{
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject, Object childObject) throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 	}
 }

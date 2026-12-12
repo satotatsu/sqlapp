@@ -14,7 +14,7 @@ database. Both databases disappear when the demo process exits.
 
 ## Run the demo
 
-Use Java 21 and the repository Gradle Wrapper from the repository root:
+Use Java 25 and the repository Gradle Wrapper from the repository root:
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoVerifiedDataMigration

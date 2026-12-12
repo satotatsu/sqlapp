@@ -33,7 +33,7 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
-public class StaxReader implements AutoCloseable{
+public class StaxReader implements AutoCloseable {
 
 	private XMLStreamReader reader = null;
 	/**
@@ -43,9 +43,8 @@ public class StaxReader implements AutoCloseable{
 	/**
 	 * Readerでサポートするイベント
 	 */
-	private Set<Integer> supportEvents = set(XMLStreamReader.ATTRIBUTE,
-			XMLStreamReader.CDATA, XMLStreamReader.CHARACTERS,
-			XMLStreamReader.START_ELEMENT, XMLStreamReader.END_ELEMENT);
+	private Set<Integer> supportEvents = set(XMLStreamReader.ATTRIBUTE, XMLStreamReader.CDATA,
+			XMLStreamReader.CHARACTERS, XMLStreamReader.START_ELEMENT, XMLStreamReader.END_ELEMENT);
 
 	private final static Map<Integer, String> EVENT_NAME_MAP = map(12, 1.0f);
 
@@ -60,10 +59,8 @@ public class StaxReader implements AutoCloseable{
 		EVENT_NAME_MAP.put(XMLStreamReader.START_ELEMENT, "START_ELEMENT");
 		EVENT_NAME_MAP.put(XMLStreamReader.END_ELEMENT, "END_ELEMENT");
 		EVENT_NAME_MAP.put(XMLStreamReader.DTD, "DTD");
-		EVENT_NAME_MAP.put(XMLStreamReader.ENTITY_DECLARATION,
-				"ENTITY_DECLARATION");
-		EVENT_NAME_MAP
-				.put(XMLStreamReader.ENTITY_REFERENCE, "ENTITY_REFERENCE");
+		EVENT_NAME_MAP.put(XMLStreamReader.ENTITY_DECLARATION, "ENTITY_DECLARATION");
+		EVENT_NAME_MAP.put(XMLStreamReader.ENTITY_REFERENCE, "ENTITY_REFERENCE");
 	}
 
 	/**
@@ -94,12 +91,10 @@ public class StaxReader implements AutoCloseable{
 	 * コンストラクタ
 	 * 
 	 * @param stream
-	 * @param encoding
-	 *            文字エンコーディング
+	 * @param encoding 文字エンコーディング
 	 * @throws XMLStreamException
 	 */
-	public StaxReader(final InputStream stream, final String encoding)
-			throws XMLStreamException {
+	public StaxReader(final InputStream stream, final String encoding) throws XMLStreamException {
 		final XMLInputFactory factory = XMLInputFactory.newInstance();
 		factory.setProperty(XMLInputFactory.IS_COALESCING, true);
 		this.reader = factory.createXMLStreamReader(stream, encoding);
@@ -226,41 +221,35 @@ public class StaxReader implements AutoCloseable{
 	 * @param elementName
 	 * @throws XMLStreamException
 	 */
-	public void raiseElementException(final String elementName)
-			throws XMLStreamException {
+	public void raiseElementException(final String elementName) throws XMLStreamException {
 		String message = null;
 		if (currentLocation == null) {
-			message = MessageReader.getInstance().getMessage("E0000001",
-					elementName, getLocalName(reader), "", "");
+			message = MessageReader.getInstance().getMessage("E0000001", elementName, getLocalName(reader), "", "");
 		} else {
-			message = MessageReader.getInstance().getMessage("E0000001",
-					elementName, getLocalName(reader),
-					currentLocation.getLineNumber(),
-					currentLocation.getColumnNumber());
+			message = MessageReader.getInstance().getMessage("E0000001", elementName, getLocalName(reader),
+					currentLocation.getLineNumber(), currentLocation.getColumnNumber());
 		}
 		final XMLStreamException e = new XMLStreamException(message);
 		throw e;
 	}
 
-	private String getLocalName(final XMLStreamReader reader){
-		try{
+	private String getLocalName(final XMLStreamReader reader) {
+		try {
 			return reader.getLocalName();
-		} catch(final IllegalStateException e){
+		} catch (final IllegalStateException e) {
 			return "";
 		}
 	}
-	
+
 	/**
 	 * Attribute未存在エラー
 	 * 
 	 * @param attributeName
 	 * @throws XMLStreamException
 	 */
-	public void raiseAttributeNotFoundException(final String attributeName)
-			throws XMLStreamException {
-		final String message = MessageReader.getInstance().getMessage("E0000002",
-				attributeName, currentLocation.getLineNumber(),
-				currentLocation.getColumnNumber());
+	public void raiseAttributeNotFoundException(final String attributeName) throws XMLStreamException {
+		final String message = MessageReader.getInstance().getMessage("E0000002", attributeName,
+				currentLocation.getLineNumber(), currentLocation.getColumnNumber());
 		final XMLStreamException e = new XMLStreamException(message);
 		throw e;
 	}
@@ -283,8 +272,8 @@ public class StaxReader implements AutoCloseable{
 	}
 
 	/**
-	 * プロセッサの現在の位置を返します。Location がわからない場合、プロセッサは Location の実装を返します。 これは、位置について
-	 * -1 を返し、publicId と systemId について null を返します。 位置情報は、next() が呼び出されるまで有効です。
+	 * プロセッサの現在の位置を返します。Location がわからない場合、プロセッサは Location の実装を返します。 これは、位置について -1
+	 * を返し、publicId と systemId について null を返します。 位置情報は、next() が呼び出されるまで有効です。
 	 * 
 	 * @throws XMLStreamException
 	 */
@@ -303,8 +292,7 @@ public class StaxReader implements AutoCloseable{
 	/**
 	 * 指定されたインデックスにある属性の localName を返します
 	 * 
-	 * @param index
-	 *            属性の位置
+	 * @param index 属性の位置
 	 * @return 属性の localName
 	 */
 	public String getAttributeLocalName(final int index) {
@@ -314,8 +302,7 @@ public class StaxReader implements AutoCloseable{
 	/**
 	 * インデックスにある属性の値を返します
 	 * 
-	 * @param index
-	 *            属性の位置
+	 * @param index 属性の位置
 	 * @return 属性値
 	 */
 	public String getAttributeValue(final int index) {
@@ -330,8 +317,7 @@ public class StaxReader implements AutoCloseable{
 	}
 
 	/**
-	 * @param supportEvents
-	 *            the supportEvents to set
+	 * @param supportEvents the supportEvents to set
 	 */
 	public void setSupportEvents(final Set<Integer> supportEvents) {
 		this.supportEvents = supportEvents;
@@ -389,7 +375,7 @@ public class StaxReader implements AutoCloseable{
 	public void close() throws Exception {
 		if (reader != null) {
 			reader.close();
-			this.reader=null;
+			this.reader = null;
 		}
 	}
 }

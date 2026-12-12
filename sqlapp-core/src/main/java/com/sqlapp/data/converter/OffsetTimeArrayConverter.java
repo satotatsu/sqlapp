@@ -23,10 +23,11 @@ import java.time.OffsetTime;
 
 /**
  * OffsetTime Array Converter
+ * 
  * @author satoh
  *
  */
-public class OffsetTimeArrayConverter extends AbstractArrayConverter<OffsetTime[],OffsetTime>{
+public class OffsetTimeArrayConverter extends AbstractArrayConverter<OffsetTime[], OffsetTime> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class OffsetTimeArrayConverter extends AbstractArrayConverter<OffsetTime[
 
 	@Override
 	protected void setArray(OffsetTime[] array, int i, OffsetTime value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

@@ -34,7 +34,7 @@ public class WeightedSelectionFunction extends AbstractValueSelectionFunction {
 
 	private final long[] cumulativeWeights;
 	private final long totalWeight;
-	private final CachedEvaluator evaluator;
+	private final java.util.function.BiFunction<String, Map<String, Object>, Object> weightEvaluator;
 
 	public WeightedSelectionFunction(List<Map<String, Object>> list, String weightExpression,
 			CachedEvaluator evaluator) {
@@ -43,9 +43,18 @@ public class WeightedSelectionFunction extends AbstractValueSelectionFunction {
 
 	public WeightedSelectionFunction(List<Map<String, Object>> list, String weightExpression, CachedEvaluator evaluator,
 			Random random) {
+		this(list, weightExpression, (expression, row) -> evaluator.eval(expression, row), random);
+	}
+
+	/**
+	 * @param weightEvaluator evaluates the weight expression for a row, for example
+	 *                        with variables such as _baseTime added
+	 */
+	public WeightedSelectionFunction(List<Map<String, Object>> list, String weightExpression,
+			java.util.function.BiFunction<String, Map<String, Object>, Object> weightEvaluator, Random random) {
 		super(list);
 		this.random = java.util.Objects.requireNonNull(random);
-		this.evaluator = evaluator;
+		this.weightEvaluator = java.util.Objects.requireNonNull(weightEvaluator);
 		this.cumulativeWeights = new long[list.size()];
 		long sum = 0;
 		for (int i = 0; i < list.size(); i++) {
@@ -90,7 +99,7 @@ public class WeightedSelectionFunction extends AbstractValueSelectionFunction {
 	}
 
 	private Object getWeight(Map<String, Object> map, String weightExpression) {
-		return evaluator.eval(weightExpression, map);
+		return weightEvaluator.apply(weightExpression, map);
 	}
 
 	@Override

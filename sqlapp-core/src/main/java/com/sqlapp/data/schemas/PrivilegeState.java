@@ -38,6 +38,7 @@ public enum PrivilegeState {
 	 * はく奪
 	 */
 	Revoke("R.*");
+
 	Pattern pattern;
 
 	PrivilegeState(String patternText) {
@@ -45,7 +46,7 @@ public enum PrivilegeState {
 	}
 
 	public static PrivilegeState parse(String text) {
-		if (text==null){
+		if (text == null) {
 			return null;
 		}
 		for (PrivilegeState state : PrivilegeState.values()) {

@@ -24,26 +24,26 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.Converter;
 import com.sqlapp.data.converter.LongConverter;
 
-public abstract class StringToLongSetValue<T> extends AbstractSetValue<T,String>{
+public abstract class StringToLongSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<Long> converter=new LongConverter();
-	
+	private Converter<Long> converter = new LongConverter();
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		try{
-			Long val=converter.convertObject(setValue);
-			if (val!=null){
+		try {
+			Long val = converter.convertObject(setValue);
+			if (val != null) {
 				setValue(target, val);
 			}
-		} catch (RuntimeException e){
+		} catch (RuntimeException e) {
 			raiseError(target, name, setValue);
 		}
 	}
 
-	protected abstract void setValue(T target, Long val)throws XMLStreamException ;
-	
+	protected abstract void setValue(T target, Long val) throws XMLStreamException;
+
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToLongSetValue.class.getName();
 	}
 }

@@ -42,13 +42,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
-		HasParent<OperatorFamilyCollection>
-	, SchemaNameProperty<OperatorFamily>
-	, OperatorClassNameProperty<OperatorFamily>
-	, OperatorProperty<OperatorFamily>
-	, StrategyNumberProperty<OperatorFamily>
-	{
+public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements HasParent<OperatorFamilyCollection>,
+		SchemaNameProperty<OperatorFamily>, OperatorClassNameProperty<OperatorFamily>, OperatorProperty<OperatorFamily>,
+		StrategyNumberProperty<OperatorFamily> {
 
 	/**
 	 * serialVersionUID
@@ -60,8 +56,8 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 	}
 
 	@Override
-	protected Supplier<OperatorFamily> newInstance(){
-		return ()->new OperatorFamily();
+	protected Supplier<OperatorFamily> newInstance() {
+		return () -> new OperatorFamily();
 	}
 
 	/**
@@ -72,9 +68,9 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 	 * OperatorClassName
 	 */
 	private String operatorClassName = null;
-	
+
 	private Operator operator;
-	
+
 	/** 演算子の戦略番号 */
 	private int strategyNumber = 0;
 
@@ -84,12 +80,10 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 		return instance();
 	}
 
-	private static final Pattern FUNCTION_NAME_PATTERN = Pattern
-			.compile("([^(]+)(\\(.*\\)){0,1}");
+	private static final Pattern FUNCTION_NAME_PATTERN = Pattern.compile("([^(]+)(\\(.*\\)){0,1}");
 
 	/**
-	 * @param value
-	 *            the operatorName to set
+	 * @param value the operatorName to set
 	 */
 	@Override
 	public OperatorFamily setOperatorName(String value) {
@@ -104,22 +98,18 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 		}
 		return this;
 	}
-	
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#writeXmlOptionalAttributes(com
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#writeXmlOptionalAttributes(com
 	 * .sqlapp.util.StaxWriter)
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.STRATEGY_NUMBER.getLabel(), this.getStrategyNumber());
-		if (this.getOperator() != null
-				&& !eq(this.getSchemaName(), this.getOperator().getSchemaName())) {
+		if (this.getOperator() != null && !eq(this.getSchemaName(), this.getOperator().getSchemaName())) {
 			stax.writeAttribute(SchemaProperties.OPERATOR_SCHEMA_NAME.getLabel(), this.getOperator().getSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.OPERATOR_NAME.getLabel(), this.getOperatorName());
@@ -165,8 +155,7 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override
@@ -212,8 +201,8 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 
 	@Override
 	public String getOperatorClassName() {
-		OperatorClass parent=this.getAncestor(OperatorClass.class);
-		if (parent!=null){
+		OperatorClass parent = this.getAncestor(OperatorClass.class);
+		if (parent != null) {
 			return parent.getName();
 		}
 		return this.operatorClassName;
@@ -227,8 +216,7 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 	}
 
 	/**
-	 * @param strategyNumber
-	 *            the strategyNumber to set
+	 * @param strategyNumber the strategyNumber to set
 	 */
 	public OperatorFamily setStrategyNumber(int strategyNumber) {
 		this.strategyNumber = strategyNumber;
@@ -248,7 +236,7 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements
 
 	@Override
 	public OperatorFamily setSchemaName(String schemaName) {
-		this.schemaName=schemaName;
+		this.schemaName = schemaName;
 		return instance();
 	}
 

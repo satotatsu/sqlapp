@@ -1,0 +1,41 @@
+plugins {
+	id('com.sqlapp.maven-deploy')
+}
+
+// The proprietary HiRDB JDBC driver is supplied by the user at runtime.
+dependencies {
+	api project(':sqlapp-core')
+	testImplementation project(':sqlapp-core-test')
+}
+
+javadoc {
+	include '**/hirdb/**'
+}
+
+// Requires an explicitly selected local evaluation database. Never part of test/check.
+configurations {
+	hirdbDriver
+}
+dependencies {
+	if (providers.gradleProperty('hirdbDriverJar').isPresent()) {
+		hirdbDriver files(providers.gradleProperty('hirdbDriverJar').get())
+	}
+}
+test {
+	exclude '**/*IntegrationTest.class'
+}
+tasks.register('hirdbIntegrationTest', Test) {
+	group = 'verification'
+	description = 'Tests an explicitly configured local HiRDB; dedicated-table DDL/DML additionally requires HIRDB_ALLOW_DDL=true.'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath + configurations.hirdbDriver
+	include '**/*IntegrationTest.class'
+	useJUnitPlatform()
+	doFirst {
+		if (!providers.gradleProperty('hirdbDriverJar').isPresent()
+				|| !file(providers.gradleProperty('hirdbDriverJar').get()).isFile()) {
+			throw new GradleException('Supply -PhirdbDriverJar=<local HiRDB JDBC jar path>')
+		}
+	}
+	outputs.upToDateWhen { false }
+}

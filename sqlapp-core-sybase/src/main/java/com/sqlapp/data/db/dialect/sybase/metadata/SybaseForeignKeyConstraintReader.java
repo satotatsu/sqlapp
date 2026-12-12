@@ -19,86 +19,48 @@
 
 package com.sqlapp.data.db.dialect.sybase.metadata;
 
-import static com.sqlapp.util.CommonUtils.list;
-import static com.sqlapp.util.CommonUtils.tripleKeyMap;
 
 import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 
 import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.metadata.ColumnPair;
-import com.sqlapp.data.db.metadata.ForeignKeyConstraintReader;
+import com.sqlapp.data.db.dialect.jdbc.metadata.JdbcForeignKeyConstraintReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.ForeignKeyConstraint;
 import com.sqlapp.data.schemas.ProductVersionInfo;
-import com.sqlapp.jdbc.ExResultSet;
-import com.sqlapp.jdbc.sql.ResultSetNextHandler;
 import com.sqlapp.jdbc.sql.node.SqlNode;
-import com.sqlapp.util.FlexList;
-import com.sqlapp.util.TripleKeyMap;
 
 /**
- * SqlServerの外部キー制約作成クラス
+ * Sybase foreign key metadata using the same JDBC path as SybaseTableReader.
  * 
  * @author satoh
  * 
  */
-public class SybaseForeignKeyConstraintReader extends ForeignKeyConstraintReader {
+public class SybaseForeignKeyConstraintReader extends JdbcForeignKeyConstraintReader {
 
 	public SybaseForeignKeyConstraintReader(Dialect dialect) {
 		super(dialect);
 	}
 
+	/**
+	 * JDBC only exposes imported keys per table; the shared reader reuses table
+	 * discovery and maps the driver metadata without vendor SQL resources.
+	 */
 	@Override
 	protected List<ForeignKeyConstraint> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlSqlNode(productVersionInfo);
-		final List<ForeignKeyConstraint> list = list();
-		final TripleKeyMap<String, String, String, ForeignKeyConstraint> tCMap = tripleKeyMap();
-		final TripleKeyMap<String, String, String, FlexList<ColumnPair>> tColMap = tripleKeyMap();
-		execute(connection, node, context, new ResultSetNextHandler() {
-			@Override
-			public void handleResultSetNext(ExResultSet rs) throws SQLException {
-				String pk_table_catalog = getString(rs, CATALOG_NAME);
-				String pk_table_schema = getString(rs, SCHEMA_NAME);
-				String pk_table_name = getString(rs, TABLE_NAME);
-				String pk_columnName = getString(rs, COLUMN_NAME);
-				String fk_table_schema = getString(rs, SCHEMA_NAME);
-				String fk_table_name = getString(rs, "referential_table_name");
-				String fk_columnName = getString(rs, "referential_column_name");
-				String fk_name = getString(rs, CONSTRAINT_NAME);
-				ForeignKeyConstraint c = tCMap.get(pk_table_catalog, pk_table_schema, fk_name);
-				FlexList<ColumnPair> colList = tColMap.get(pk_table_catalog, pk_table_schema, fk_name);
-				if (c == null) {
-					c = new ForeignKeyConstraint(fk_name);
-					c.setCatalogName(pk_table_catalog);
-					c.setSchemaName(pk_table_schema);
-					c.setTableName(pk_table_name);
-					c.setUpdateRule(getCascadeRule(rs.getInt("IsUpdateCascade") == 1));
-					c.setDeleteRule(getCascadeRule(rs.getInt("IsDeleteCascade") == 1));
-					c.setEnable(rs.getInt("IsDisabled") != 1);
-					colList = new FlexList<ColumnPair>();
-					tCMap.put(pk_table_catalog, pk_table_schema, fk_name, c);
-					tColMap.put(pk_table_catalog, pk_table_schema, fk_name, colList);
-					list.add(c);
-				}
-				ColumnPair cPair = new ColumnPair();
-				cPair.refCatalogName = pk_table_catalog;
-				cPair.refSchemaName = fk_table_schema;
-				cPair.refTableName = fk_table_name;
-				cPair.refColumnName = fk_columnName;
-				cPair.columnName = pk_columnName;
-				colList.add(cPair);
-			}
-		});
-		setForeignKeyConstraintColumns(tColMap, list);
-		return list;
+		return super.doGetAll(connection, context, productVersionInfo);
 	}
 
+	/**
+	 * @deprecated Foreign keys are now read through JDBC metadata. This SQL hook
+	 * is retained for source and binary compatibility but is no longer invoked.
+	 * @throws UnsupportedOperationException because this reader does not use SQL
+	 */
+	@Deprecated
 	protected SqlNode getSqlSqlNode(final ProductVersionInfo productVersionInfo) {
-		return getSqlNodeCache().getString("foreignKeyConstraints.sql");
+		throw new UnsupportedOperationException("Sybase foreign keys are read through JDBC metadata");
 	}
 
 	public static CascadeRule getCascadeRule(boolean isCascade) {

@@ -23,24 +23,26 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.Constant;
 import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
+
 /**
  * 定数読み込みの抽象クラス
+ * 
  * @author satoh
  *
  */
-public abstract class ConstantReader extends AbstractSchemaObjectReader<Constant>{
+public abstract class ConstantReader extends AbstractSchemaObjectReader<Constant> {
 
 	protected ConstantReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.CONSTANTS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.CONSTANT.getCamelCaseNameLabel();
 	}
 }

@@ -22,14 +22,14 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.CascadeRule;
 
 public interface UpdateRuleProperty<T> {
-	
+
 	CascadeRule getUpdateRule();
 
 	T setUpdateRule(CascadeRule updateRule);
 
 	@SuppressWarnings("unchecked")
-	default T setUpdateRule(String updateRule){
+	default T setUpdateRule(String updateRule) {
 		setUpdateRule(CascadeRule.parse(updateRule));
-		return (T)this;
+		return (T) this;
 	}
 }

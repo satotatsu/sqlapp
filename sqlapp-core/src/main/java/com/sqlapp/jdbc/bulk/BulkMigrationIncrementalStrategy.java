@@ -3,12 +3,8 @@ package com.sqlapp.jdbc.bulk;
 
 /** Vendor-neutral incremental write strategy recorded in migration plans. */
 public enum BulkMigrationIncrementalStrategy {
-	APPEND(BulkMigrationMode.INSERT, true),
-	MERGE(BulkMigrationMode.UPSERT, true),
-	DELETE_INSERT(null, false),
-	INSERT_OVERWRITE(null, false),
-	MICROBATCH(null, false),
-	FULL_REPLACE(null, false);
+	APPEND(BulkMigrationMode.INSERT, true), MERGE(BulkMigrationMode.UPSERT, true), DELETE_INSERT(null, false),
+	INSERT_OVERWRITE(null, false), MICROBATCH(null, false), FULL_REPLACE(null, false);
 
 	private final BulkMigrationMode mode;
 	private final boolean implemented;

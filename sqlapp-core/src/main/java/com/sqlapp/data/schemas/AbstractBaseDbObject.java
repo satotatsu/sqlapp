@@ -214,16 +214,47 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 			return dialect;
 		}
 		final DbCommonObject<?> dbCommonObject = this.getParent();
+		final Dialect inherited;
 		if (dbCommonObject instanceof AbstractBaseDbObject) {
-			return ((AbstractBaseDbObject<?>) dbCommonObject).getDialect();
+			inherited = ((AbstractBaseDbObject<?>) dbCommonObject).getDialect();
 		} else if (dbCommonObject instanceof AbstractDbObjectCollection) {
-			return getDialect((AbstractDbObjectCollection<?>) dbCommonObject);
+			inherited = getDialect((AbstractDbObjectCollection<?>) dbCommonObject);
+		} else {
+			inherited = null;
 		}
-		return dialect;
+		// A detached cloned collection has no owning dialect yet. Its elements
+		// already carry their original effective dialect; retain it until a new
+		// owner supplies one, so validation cannot corrupt native type expressions.
+		return inherited == null ? dialect : inherited;
 	}
 
 	protected Dialect getDialect(final AbstractBaseDbObject<?> abstractDbObject) {
 		return abstractDbObject.getDialect();
+	}
+
+	private static final String DIALECT_OPTION_PREFIX = "sqlapp.dialect.option.";
+
+	/** Resolve persisted dialect options without depending on a vendor module. */
+	protected Dialect resolveDialect(final ProductVersionInfo version) {
+		return resolveDialect(version.toDialect());
+	}
+
+	protected Dialect resolveDialect(final Dialect baseDialect) {
+		final Map<String, String> options = new java.util.LinkedHashMap<>();
+		getSpecifics().forEach((key, value) -> {
+			if (key.startsWith(DIALECT_OPTION_PREFIX)) {
+				options.put(key.substring(DIALECT_OPTION_PREFIX.length()), value);
+			}
+		});
+		return com.sqlapp.data.db.dialect.DialectResolver.getInstance().applyDialectOptions(baseDialect, options);
+	}
+
+	/** Store only options needed to reconstruct this dialect from Schema XML. */
+	protected void storeDialectOptions(final Dialect dialect) {
+		if (dialect != null) {
+			getSpecifics().keySet().removeIf(key -> key.startsWith(DIALECT_OPTION_PREFIX));
+			dialect.getDialectOptions().forEach((key, value) -> getSpecifics().put(DIALECT_OPTION_PREFIX + key, value));
+		}
 	}
 
 	protected Dialect getDialect(final AbstractDbObjectCollection<?> abstractDbObjectCollection) {

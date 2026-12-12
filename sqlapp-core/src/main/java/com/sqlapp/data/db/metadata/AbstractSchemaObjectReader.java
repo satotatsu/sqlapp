@@ -29,13 +29,16 @@ import com.sqlapp.data.schemas.AbstractSchemaObjectCollection;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.SchemaProperties;
+
 /**
  * スキーマに含まれるオブジェクト読み込み抽象クラス
+ * 
  * @author satoh
  *
- * @param <T>　AbstractSchemaObject
+ * @param <T> AbstractSchemaObject
  */
-public abstract class AbstractSchemaObjectReader<T extends AbstractSchemaObject<? super T>> extends AbstractNamedMetadataReader<T, Schema>{
+public abstract class AbstractSchemaObjectReader<T extends AbstractSchemaObject<? super T>>
+		extends AbstractNamedMetadataReader<T, Schema> {
 
 	protected AbstractSchemaObjectReader(final Dialect dialect) {
 		super(dialect);
@@ -44,7 +47,7 @@ public abstract class AbstractSchemaObjectReader<T extends AbstractSchemaObject<
 	/**
 	 * スキーマ名
 	 */
-	private String schemaName=null;
+	private String schemaName = null;
 
 	public String getSchemaName() {
 		return schemaName;
@@ -59,69 +62,72 @@ public abstract class AbstractSchemaObjectReader<T extends AbstractSchemaObject<
 	 */
 	@Override
 	public void setObjectName(final String objectName) {
-		if (objectName==null){
+		if (objectName == null) {
 			super.setObjectName(objectName);
 			return;
 		}
-		final String[] splits=objectName.split("\\.");
-		int i=0;
+		final String[] splits = objectName.split("\\.");
+		int i = 0;
 		super.setObjectName(splits[i++]);
-		if (splits.length>1){
+		if (splits.length > 1) {
 			this.setSchemaName(splits[i++]);
 		}
-		if (splits.length>2){
+		if (splits.length > 2) {
 			this.setCatalogName(splits[i++]);
 		}
 	}
-	
+
 	@Override
 	public void loadFull(final Connection connection, final Schema schema) {
-		final List<T> list=getAllFull(connection);
-		final int size=list.size();
-		final AbstractSchemaObjectCollection<T> c=getSchemaObjectList(schema);
-		for(int i=0;i<size;i++){
-			final T obj=list.get(i);
+		final List<T> list = getAllFull(connection);
+		final int size = list.size();
+		final AbstractSchemaObjectCollection<T> c = getSchemaObjectList(schema);
+		for (int i = 0; i < size; i++) {
+			final T obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	@Override
 	public void load(final Connection connection, final Schema schema) {
-		final List<T> list=getAll(connection);
-		final int size=list.size();
-		final AbstractSchemaObjectCollection<T> c=getSchemaObjectList(schema);
-		for(int i=0;i<size;i++){
-			final T obj=list.get(i);
+		final List<T> list = getAll(connection);
+		final int size = list.size();
+		final AbstractSchemaObjectCollection<T> c = getSchemaObjectList(schema);
+		for (int i = 0; i < size; i++) {
+			final T obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	@SuppressWarnings("unchecked")
-	private AbstractSchemaObjectCollection<T> getSchemaObjectList(final Schema target){
-		return (AbstractSchemaObjectCollection<T>)getSchemaObjectProperties().getValue(target);
+	private AbstractSchemaObjectCollection<T> getSchemaObjectList(final Schema target) {
+		return (AbstractSchemaObjectCollection<T>) getSchemaObjectProperties().getValue(target);
 	}
 
 	protected abstract SchemaObjectProperties getSchemaObjectProperties();
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractDBMetadataFactory#defaultParametersContext(java.sql.Connection)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.data.db.dialect.metadata.AbstractDBMetadataFactory#
+	 * defaultParametersContext(java.sql.Connection)
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(final Connection connection){
-		final ParametersContext context=super.defaultParametersContext(connection);
-		context.put(SchemaProperties.SCHEMA_NAME.getLabel(), nativeCaseString(connection,  this.getSchemaName()));
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getObjectName()));
+	protected ParametersContext defaultParametersContext(final Connection connection) {
+		final ParametersContext context = super.defaultParametersContext(connection);
+		context.put(SchemaProperties.SCHEMA_NAME.getLabel(), nativeCaseString(connection, this.getSchemaName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
-	
-	
+
 	/**
 	 * カタログ名を含むパラメタコンテキストを作成します。
-	 * @param obj 
+	 * 
+	 * @param obj
 	 */
 	@Override
-	protected ParametersContext toParametersContext(final T obj){
-		final ParametersContext context=new ParametersContext();
+	protected ParametersContext toParametersContext(final T obj) {
+		final ParametersContext context = new ParametersContext();
 		context.put(SchemaProperties.CATALOG_NAME.getLabel(), obj.getCatalogName());
 		context.put(SchemaProperties.SCHEMA_NAME.getLabel(), obj.getSchemaName());
 		context.put(this.getNameLabel(), obj.getName());

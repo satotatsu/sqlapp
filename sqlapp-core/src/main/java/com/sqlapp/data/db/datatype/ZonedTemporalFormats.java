@@ -16,11 +16,11 @@ import java.util.Locale;
  * {@link TimestampWithTimeZoneType}.
  * <p>
  * Output keeps every non-zero fractional digit and the offset, for example
- * {@code 2026-11-20 12:34:56.1234 +05:30}. Input accepts an optional
- * {@code T} separator, 1 to 9 fractional digits, and an offset written as
- * {@code +05:30}, {@code +0530}, {@code +05} or {@code Z}, a region such as
- * {@code Asia/Tokyo}, or a short zone name. Text without zone information is
- * resolved by the converter's default zone (the JVM default time zone).
+ * {@code 2026-11-20 12:34:56.1234 +05:30}. Input accepts an optional {@code T}
+ * separator, 1 to 9 fractional digits, and an offset written as {@code +05:30},
+ * {@code +0530}, {@code +05} or {@code Z}, a region such as {@code Asia/Tokyo},
+ * or a short zone name. Text without zone information is resolved by the
+ * converter's default zone (the JVM default time zone).
  * </p>
  */
 final class ZonedTemporalFormats {

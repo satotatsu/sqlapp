@@ -49,6 +49,7 @@ public class BindParameterHolder implements Closeable {
 
 	/**
 	 * Creates a parameter group with an immutable source row count.
+	 * 
 	 * @param rowCount source row count; zero means unknown
 	 */
 	public BindParameterHolder(int rowCount) {

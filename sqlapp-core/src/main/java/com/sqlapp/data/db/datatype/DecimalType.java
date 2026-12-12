@@ -21,55 +21,61 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * DECIMALを表す型
+ * 
  * @author satoh
  *
  */
-public class DecimalType extends AbstractPrecisionScaleType<DecimalType>{
+public class DecimalType extends AbstractPrecisionScaleType<DecimalType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public DecimalType(){
+	public DecimalType() {
 		this(DataType.DECIMAL.getTypeName());
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public DecimalType(String dataTypeName){
+	public DecimalType(String dataTypeName) {
 		this.setDataType(DataType.DECIMAL);
 		initialize(dataTypeName);
 		setDefaultValueLiteral("0");
 	}
-	
+
 	@Override
 	public DecimalType setMaxPrecision(Integer maxPrecision) {
 		super.setMaxPrecision(maxPrecision);
-		if (this.getMaxScale()==null){
+		if (this.getMaxScale() == null) {
 			this.setMaxScale(maxPrecision);
 		}
 		return this;
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DecimalType)){
+		if (!(obj instanceof DecimalType)) {
 			return false;
 		}
 		return true;

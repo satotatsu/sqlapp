@@ -1,0 +1,415 @@
+# sqlapp Transform specification
+
+[Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
+
+Status: delivery 1a implemented on 2026-12-12; delivery 1b, delivery 2 and delivery 3 proposed.
+The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
+Only the approved 1a scope and its applicable shared requirements and acceptance
+criteria gate the current implementation; proposed deliveries do not.
+The first delivery extends existing models to PostgreSQL. Later deliveries are
+explicitly separate. This document takes precedence over older design notes
+for this specification; current executable behavior remains defined by the code.
+
+## Purpose
+
+sqlapp Transform is the declarative data transformation feature of sqlapp.
+Users express transformations as SELECT-defined models, and the shared engine
+resolves dependencies, validates outputs, executes builds and exposes results.
+It supports migration, integration and modernization without requiring a
+different transformation program for each job.
+
+The common path is one model configuration and one engine DataSource. Loading
+inputs and publishing outputs are optional surrounding workflows. Hierarchical
+loading, provenance and reconciliation are extensions, not mandatory settings.
+
+## Existing assets and compatibility
+
+| Asset | Reuse and boundary |
+|---|---|
+| MigrationModel and MigrationModelPlan | SELECT definitions, explicit references, dependency order and fingerprints |
+| MigrationModelRunner | Unit tests, builds, data tests and engine-specific transaction semantics |
+| MigrationModelExecutor SPI | Dialect-owned materialization; existing DuckDB and ClickHouse providers |
+| TransferDatabaseCommand | Input transfer and output publication, contracts and verification |
+| RunMigrationPipelineCommand | LOAD, MODELS, DATA_TESTS and PUBLISH, reports and reviewed restart |
+| BulkMigrationVerifier / BulkMigrationUnorderedVerifier | Ordered chunk comparison and duplicate-preserving unordered comparison |
+| JdbcTreeDataSession / JdbcTreeDataCopySession | Hierarchical transformation, generated-key propagation and row expansion |
+
+sqlapp Transform is a feature name, not a requirement to rename existing APIs.
+Before 1.0, prefer correct design and naming over compatibility, following the
+[agreed principles](design-principles.md#compatibility-before-10). Update affected
+callers together and report incompatible changes. Compatibility overloads, aliases
+and deprecated parallel paths are not required. Reuse executeMigrationModels and
+runMigrationPipeline where appropriate. No dbt/Jinja/project compatibility is promised.
+
+## Model contract
+
+Existing model configuration is the starting point. Models choose a schema, SELECT query or
+SQL file, materialization, optional parameters, declared columns and primary key.
+Dependencies come from existing explicit model/source reference syntax. Missing,
+ambiguous, duplicate and cyclic references fail before mutation. Undeclared
+references retain the existing warning/strict-reference behavior.
+
+```yaml
+sources:
+  - name: legacy_orders
+    table: legacy.orders
+models:
+  - name: customer_totals
+    schema: modern
+    materialized: table
+    columns:
+      - {name: customer_id, type: INT}
+      - {name: total, type: "DECIMAL(12,2)"}
+    primaryKey: [customer_id]
+    query: |
+      SELECT customer_id, CAST(SUM(amount) AS DECIMAL(12,2)) AS total
+      FROM /*$source*/legacy_orders
+      GROUP BY customer_id
+```
+
+This illustrates the existing configuration shape; PostgreSQL execution is a
+delivery requirement. Model SQL uses the selected database's syntax. Portability
+of the configuration does not imply portability of arbitrary SELECT SQL.
+The explicit cast above is user-authored conversion, not a lossless guarantee
+about the values before that expression.
+
+The Schema model is canonical. PostgreSQL SQL generation uses existing factories
+where possible; unavoidable vendor SQL stays in the PostgreSQL module. There
+must not be a parallel table/type model solely for this feature.
+
+## Delivery 1: PostgreSQL executor
+
+Delivery 1 is deliberately split into 1a and 1b. The objective of 1a is a thin
+PostgreSQL implementation of existing model execution, not a new recovery platform.
+The earlier external-journal requirements are superseded by this scope.
+
+Status: delivery 1a implemented on 2026-12-12; delivery 1b proposed.
+
+### Entry points and capability boundary
+
+Reuse the model plan, Runner, tests, executor SPI and PostgreSQL Dialect. SQL and
+catalog queries stay in the dialect; the command and Gradle task expose ordinary
+configuration and detailed results. Shared lifecycle changes are allowed when
+needed for transactions and locks, but do not duplicate orchestration in the adapter.
+
+The Transform model executor requires PostgreSQL 10 or later, so every supported
+Transform server has a transaction-status lookup function. This is a feature-level
+minimum, not removal of older PostgreSQL Dialects or metadata/SQL support. The
+current provider still resolves PostgreSQL 9.5+; implementation must update its
+feature gate, tests and compatibility matrix together and reject older engines
+before model mutation. This specification does not claim that change is implemented.
+Direct file sources are not part of this adapter: load them into database tables
+first. Unsupported capabilities fail with an actionable explanation.
+
+### Materialization
+
+These are the delivery 1a materialization requirements.
+
+| Mode | Required behavior |
+|---|---|
+| VIEW | Create a persistent view; use compatible in-place replacement for an existing managed view |
+| TABLE | Evaluate the complete query once; create an absent output or replace data in the existing compatible table |
+| INCREMENTAL | Create initially; otherwise insert/update by declared PK, preserving other rows |
+| Full refresh | Evaluate an incremental model's complete query and replace data; do not imply a schema migration |
+
+All persistent outputs are model-owned and carry a versioned management marker
+written at creation with stable model identity only, not run/attempt IDs. Create
+the relation and marker atomically. Return run/attempt and transaction IDs as
+execution evidence; do not update relation comments for each data replacement
+or incremental run. Refuse unrelated or unmarked existing outputs rather than
+adopt them implicitly; do not overwrite unrelated comments. No external registry
+is needed. Existing marked outputs remain subject to schema and safety validation.
+
+Distinguish bootstrap/schema privileges from routine data privileges. Creating
+outputs/markers and replacing VIEW definitions require ownership or equivalent
+DDL authority. Reusing an existing compatible managed TABLE needs only the
+privileges for actual source/stage access and its data operation (TRUNCATE/INSERT,
+DELETE/INSERT, or incremental upsert as selected); do not require ownership or
+issue COMMENT ON solely for attempt tracking. The incremental lineage fingerprint
+is separate metadata: do not rewrite it when unchanged. If fullRefresh changes
+that fingerprint, preflight must require authority to update its metadata and
+explain the extra privilege before output mutation; routine data grants alone do
+not authorize metadata changes. See [PostgreSQL COMMENT](https://www.postgresql.org/docs/current/sql-comment.html).
+
+For an existing table, compare the proposed complete column/PK contract with its
+actual Schema metadata. Include order, names, native type semantics, length,
+precision/scale, nullability and PK; undeclared outputs use the staged result's
+inferred schema and the existing model semantics. If structurally compatible,
+keep the relation itself and replace rows. Preserve ordinary indexes, grants,
+comments and dependent views. Extra uniqueness/check constraints remain effective;
+constraint failures roll back rather than silently remove a constraint.
+
+In 1a, refuse incoming foreign keys on written table outputs, including self-FKs,
+regardless of DELETE/TRUNCATE choice or referential action. Never disable FK
+checks, cascade deletion or expand the operation to referencing tables. Also
+reject unsupported write-altering triggers, row policies, inheritance, partitions
+and generated/identity behavior rather than guess their semantics. This is an
+explicit initial capability boundary, not a requirement to support every existing
+business table. Ordinary indexes and grants alone are not rejection reasons.
+
+Schema changes, incompatible VIEW replacement and TABLE/VIEW kind changes fail
+before selected outputs change, with an explanation that 1a does not migrate
+structure. Do not drop/recreate outputs automatically, even with fullRefresh.
+Those paths belong to 1b. This removes the need to detach dependent views in 1a.
+Selected TABLE/VIEW/INCREMENTAL nodes still run in the plan's mixed dependency order.
+
+### Data replacement policy
+
+Use TRUNCATE followed by INSERT as the default for existing compatible TABLE and
+full-refresh outputs. Provide one optional rebuild setting to choose DELETE
+followed by INSERT when continued reader access is preferred. Use explicit column
+lists and the validated TEMP rows. The setting concerns full replacement only,
+not incremental upsert. Its public property name is to be finalized in implementation;
+do not invent an executable YAML option in this specification.
+
+| Choice | Behavior and trade-off |
+|---|---|
+| TRUNCATE (default) | Fast space reclamation; ACCESS EXCLUSIVE blocks other access, including reads through dependent views, from acquisition until the whole model run commits/rolls back, including downstream models and data tests; use RESTRICT and CONTINUE IDENTITY |
+| DELETE (optional) | More row/WAL work and dead tuples; ordinary snapshot readers can keep seeing old committed rows; subsequent vacuum may be needed |
+
+Never use CASCADE or silently switch methods on failure. State lock/time limits
+and report the chosen method. TRUNCATE is transactional but is not MVCC-safe for
+older snapshots; it is not merely a faster DELETE. DELETE does not guarantee
+freedom from all blocking, and other DDL/metadata operations may still need locks.
+A missing TRUNCATE privilege produces an actionable error, not an implicit fallback.
+See [PostgreSQL TRUNCATE](https://www.postgresql.org/docs/current/sql-truncate.html).
+
+A long-running reader can delay TRUNCATE's lock acquisition; later conflicting
+readers can queue behind the waiting request. This can interrupt new reads before
+TRUNCATE itself starts. Apply a transaction-local lock_timeout of 3 seconds by
+default, matching the existing partition apply lock-wait default. Allow a positive
+finite duration override and report the effective value. Set it before operations
+that can wait for locks; do not change session/global defaults or implicitly retry
+after timeout. A timeout fails the run and requires rollback. lock_timeout bounds
+each lock wait, not the run duration or how long an acquired lock is held; it does
+not cap the reader outage after acquisition. See [PostgreSQL lock_timeout](https://www.postgresql.org/docs/current/runtime-config-client.html#GUC-LOCK-TIMEOUT).
+
+### Staging and validation
+
+Freeze each materialized SELECT once into a private TEMP stage. Validate and
+publish the same rows on the same physical connection, with transactional cleanup.
+Do not execute VIEW queries merely to stage them. Existing explicit references,
+fixture unit tests, data tests, strict-reference mode and modified-model selection
+remain the basis for execution. The Schema model is canonical.
+
+Declared columns describe the complete output. Check missing/extra columns,
+NULL, duplicate PKs, overflow, character/byte length as applicable, precision and
+scale, and value-changing implicit conversion before modifying the output.
+Preserve existing lossless declared-contract checks; intentional conversions belong
+in model SQL. Reuse existing factories and keep unavoidable vendor SQL local.
+
+Incremental execution supports composite PKs, additions, updates and empty deltas.
+Rows and lineage fingerprints commit together. Missing/changed lineage requires
+an explicit fullRefresh; deletion propagation and schema migration are not implied.
+
+### Transactions and concurrency
+
+The Runner owns one transaction for selected models, newly created ownership markers,
+lineage and error-level data tests. The Executor does not commit. A build/test
+failure requires rollback; report confirmed rollback only when it is confirmed.
+Warning tests do not block commit; a failed test query does. Sequence consumption
+and external function effects are outside rollback guarantees. The committing
+Runner is not a nested transaction API for caller-owned work.
+
+Use PostgreSQL transaction-scoped advisory locks, following the existing partition
+apply pattern. Resolve output schemas/names before deriving deterministic lock
+keys; use a Transform namespace and one consistent key order for multiple outputs.
+Acquire all required locks before output mutation and recheck relevant metadata
+under them. Existing validateModels remains read-only; lock acquisition and
+mutation occur inside the owner transaction. Lock failure rejects the run before
+output writes; timeout/retry behavior must be explicit. Hash collisions may cause
+conservative contention, never unsafe admission. Do not base keys on relation OIDs
+that can change on recreation, connection URLs or the default schema string.
+
+The same database coordinates aliases and different machines through these locks;
+no external journal directory or DB-scope ID is required. All Transform writers
+must follow the same lock convention. Advisory locks do not prevent ordinary
+application writes or guarantee a consistent source snapshot. Document caller
+coordination and isolation assumptions. LOAD/MODELS/PUBLISH remain separate
+transactions, and locks for MODELS end with its transaction. Existing transfer
+safety/recovery rules remain in effect for LOAD and PUBLISH.
+See [PostgreSQL advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS).
+
+### Results, errors and restart
+
+In 1a, reuse model results and add the run/attempt ID, server version, replacement
+method and top-level transaction ID/type when available. Capture the transaction
+ID on the executing connection before COMMIT, and make the attempt/ID available
+through diagnostics or a callback before attempting COMMIT, as well as on returned
+results/exceptions. Do not use a subtransaction/savepoint ID or truncate a 64-bit
+ID. Unit-test-only or preflight failures need no invented write-transaction ID.
+No durable external journal or automatic crash recovery is promised.
+
+| Server | Capture top-level ID | Manual status lookup on a new connection to the same primary/database |
+|---|---|---|
+| PostgreSQL 13+ | pg_current_xact_id(), retain xid8 losslessly | pg_xact_status(xid8) |
+| PostgreSQL 10-12 | txid_current(), retain the full bigint | txid_status(bigint) |
+
+Document committed, aborted and in progress as committed, rolled back and still
+unresolved respectively. NULL means status no longer available; connection,
+permission and query failures mean lookup unavailable, never aborted. Check the
+original primary/database; a transaction ID alone does not identify its server.
+Do not require track_commit_timestamp. These functions are documented in
+[PostgreSQL 13](https://www.postgresql.org/docs/13/functions-info.html) and
+[PostgreSQL 10](https://www.postgresql.org/docs/10/functions-info.html).
+
+For example, replace the example ID with the captured top-level ID and execute
+the appropriate query on a new connection to the original primary/database:
+
+```sql
+-- PostgreSQL 13+
+SELECT pg_xact_status('123456789'::xid8);
+-- PostgreSQL 10-12
+SELECT txid_status(123456789::bigint);
+```
+
+A lost COMMIT acknowledgement or failed rollback returns structured uncertain
+outcome evidence and must not automatically retry, advance successful definition
+state, or start PUBLISH. In 1a the operator retains the attempt/transaction ID and
+uses the documented lookup procedure. If the process died before diagnostics
+were retained, or status is unavailable, require inspection; a stable management
+marker identifies the model, not the execution outcome. A committed transaction does not prove
+outputs were not subsequently changed. Report/state-file errors after confirmed
+commit do not turn the data commit into a rollback. Keep driver data values out
+of errors. None of this requires a journal-based admission or resolution service.
+
+### Delivery 1b: structural rebuild and recovery integration
+
+Status: proposed; outside delivery 1a acceptance.
+
+Defer structural changes and incompatible VIEW replacement to 1b. Plan catalog
+changes before mutation, refuse unsupported external dependencies, detach affected
+selected views in reverse existing dependency order and rebuild every model in
+new mixed dependency order, including TABLE -> VIEW -> TABLE. Never use CASCADE;
+partial selections must not silently expand. All changes share the model transaction.
+
+Add automatic transaction-status lookup and pipeline restart integration in 1b.
+An in-progress, unavailable or otherwise unconfirmed outcome is not retryable
+by inference. Reuse the existing definition/connection checks and explicitly
+require no external change to carried data; definition hashes do not prove content.
+Attempt IDs are result evidence, not per-run relation comments; do not add an advisory-lock/marker
+inference framework where native transaction status suffices.
+
+The pipeline may pass simple run/attempt/phase information to its internal command.
+This is result correlation, not a separate nested admission/authorization system.
+Keep confirmed MODELS commit distinct from PUBLISH failure and overall run status.
+A failed report write must not imply rollback. Reuse existing transfer outcomes.
+
+### Execution records {#durable-execution-journal-and-api-boundary}
+
+The former mandatory external journal, shared-directory admission, database-scope
+IDs, nested journal contexts and audited resolution service are removed from 1a.
+Reports may be saved for diagnostics, but files are not the safety authority.
+Review common responsibilities across STAGED_REPLACE, partition run recording
+and Transform before adding reusable core abstractions; do not build a third
+recovery platform. Completing a unified run-record system is not a prerequisite
+for PostgreSQL support. Do not weaken the existing tools' recovery guarantees.
+
+## Delivery 2: hierarchical transformations
+
+Status: proposed; outside delivery 1a acceptance.
+
+Integrate JdbcTreeDataSession as a database-independent execution step alongside
+SQL models. It consumes declared model/source inputs and writes declared target
+tables. Reuse existing hierarchy resolution, generated-key propagation, batching,
+normalization and copy behavior; do not recreate them inside the Postgres executor.
+
+Use a Java composition path first. Design a concise declarative form only after
+the required inputs and transaction behavior are verified. Do not introduce a
+speculative YAML node type in delivery 1.
+
+The shared plan must know read/write sets, reject ambiguous writers and cycles,
+and prevent downstream SQL from running before tree output is ready. For atomic
+composition, one outer coordinator owns the connection transaction and final
+commit/rollback. Both model execution and TreeDataSession need an explicit
+borrowed-transaction path that flushes writes and returns provisional results
+without committing, rolling back the outer transaction, closing the connection
+or changing its auto-commit/isolation settings. Failure propagates to the owner,
+which must roll back the atomic run. Disabling periodic commits is insufficient:
+the tree session's final commit and the model Runner's final commit must also be
+suppressed in this path. Keep a clear standalone committing path; before 1.0,
+update affected callers together rather than require compatibility overloads.
+Do not expose borrowed-mode results as committed before the owner confirms the
+outcome. If either component lacks this contract, reject atomic composition.
+Checkpointed partial-commit mode is advanced and must expose durable progress;
+it cannot claim whole-run rollback. TEMP inputs cannot survive a new connection
+or a restart. Use persistent staging when those properties are required.
+
+## Delivery 3: modernization verification and provenance
+
+Status: proposed; outside delivery 1a acceptance.
+
+Support Legacy, Modern and Reconciliation as logical data sets, optionally three
+schemas. Forward and reconstruction transformations are ordinary Transform
+definitions, with independently tested SQL. Reconstruction is not an automatically
+derived inverse.
+
+Validate both migration round trips and results after identical business inputs.
+Define comparison keys, selected columns, normalization, intentional differences
+and source-state coordination. Reuse existing comparison engines; add detailed
+diagnostics as needed without interpreting a hash mismatch as its cause.
+An equal round trip alone does not prove the Modern model is correct. Business
+invariants, independent expected results and external side effects need checks.
+
+Optional input UUIDs are stable within a captured data set and retained on retry.
+Identity includes capture/run context where necessary. A generated output row has
+its own identity; split, join and aggregate relationships require explicit
+many-to-many provenance, not one representative source UUID. Store provenance
+separately when business tables cannot accept tracking columns. Keep output and
+its key correspondence atomic where they share a transaction.
+
+Start with model-level lineage and opt-in row provenance. Unbounded aggregate
+lineage must not be captured by default. Do not promise automatic complete row
+lineage from arbitrary SQL. AI can inspect definitions, selected evidence and
+diffs to propose causes; automatic correction/execution is outside this delivery.
+
+## Acceptance and delivery evidence
+
+Classify each new review finding as required for 1a, deferred to 1b/later, or an
+explicitly unsupported case. Prefer narrowing an honest guarantee over adding
+another subsystem. Requirements beyond this scope need a concrete use case and
+maintainer agreement before becoming a delivery gate.
+
+| Area | Required evidence for 1a |
+|---|---|
+| Resolution | Provider/version boundaries, qualified/quoted identifiers, unsupported file inputs |
+| Builds | VIEW/TABLE/INCREMENTAL, unchanged-schema rebuilds and repeated mixed DAG execution |
+| Preservation | Data-only rebuild retains ordinary indexes, grants and dependent views |
+| Privileges | Owner-created markers can be reused by a non-owner with required data privileges; no per-run COMMENT; unchanged lineage needs no metadata write; changed lineage requires explicit authority |
+| Boundaries | Incoming/self-FKs, unsupported write effects, structural/kind changes refused without output changes |
+| Replacement | Default TRUNCATE and optional DELETE, empty result, rollback, lock timeout and missing privileges; no CASCADE/fallback |
+| Types | Existing contract boundaries, lossy conversion, NULL, duplicate and composite PK failures |
+| Incremental | Add/update, empty delta, lineage mismatch and fullRefresh without implicit structure migration |
+| Locks | Same qualified output through URL aliases/default-schema differences contends; lock-set ordering and concurrent rejection; TRUNCATE holds its lock through downstream models/tests; default 3-second lock wait and rollback release queued readers |
+| Atomicity | Later model/data-test failures restore output and any newly created ownership or changed lineage metadata; attempts remain result evidence |
+| Outcome evidence | Full top-level ID captured before commit; lost acknowledgement and rollback failure remain uncertain; no automatic retry/PUBLISH/state advance |
+| Diagnostics | Version-correct manual status queries; in progress/NULL/unavailable are not rollback; post-commit report failure remains distinct |
+| Integration | Standalone command/task and existing pipeline successful path; ordinary failure stops publication; relevant existing-engine regressions |
+
+1b acceptance covers schema-changing mixed DAG reconstruction, native-status
+recovery, and restart/carry-over after confirmed model commit. Delivery 2 requires
+an atomic SQL/tree/SQL run whose later validation failure restores all output,
+without internal commits or misleading committed results. Delivery 3 requires
+independent business expectations as well as round-trip comparisons.
+
+Use Java 25 and the Gradle Wrapper. PostgreSQL-specific SQL needs an authorized
+isolated PostgreSQL run; another engine or mock test is not real-engine evidence.
+Report executed commands, server versions, passes/failures, unexecuted cases and
+limitations. Use set-based catalog retrieval and avoid N+1 metadata queries.
+Document ordinary usage first, then optional replacement policy and recovery
+limits. Keep English canonical and Japanese counterparts aligned. This is a
+specification; it does not assert that these tests or capabilities already exist.
+
+## Implementation ownership
+
+| Module | Responsibility |
+|---|---|
+| sqlapp-core | Shared Schema concepts, model plans, executor contracts and comparison primitives |
+| sqlapp-core-postgres | PostgreSQL executor/provider, catalog queries and vendor SQL |
+| sqlapp-command | Configuration, orchestration, high-level commands and result artifacts |
+| sqlapp-gradle-plugin | Properties and command invocation only |
+
+Do not add module dependencies or change dependency versions without a concrete
+need and impact explanation. The first delivery does not require a public rename,
+a new workflow engine, an external recovery journal, DB-scope IDs, Spring Batch
+integration, UUID tracking or tree-node YAML.

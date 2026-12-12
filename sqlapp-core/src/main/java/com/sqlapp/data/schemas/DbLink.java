@@ -27,8 +27,7 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class DbLink extends AbstractObjectLink<DbLink> implements
-		HasParent<DbLinkCollection> {
+public final class DbLink extends AbstractObjectLink<DbLink> implements HasParent<DbLinkCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -50,8 +49,8 @@ public final class DbLink extends AbstractObjectLink<DbLink> implements
 	}
 
 	@Override
-	protected Supplier<DbLink> newInstance(){
-		return ()->new DbLink();
+	protected Supplier<DbLink> newInstance() {
+		return () -> new DbLink();
 	}
 
 	/*

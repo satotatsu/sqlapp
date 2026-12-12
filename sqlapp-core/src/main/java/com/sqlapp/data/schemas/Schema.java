@@ -83,14 +83,15 @@ import com.sqlapp.util.ToStringBuilder;
 public final class Schema extends AbstractNamedObject<Schema>
 		implements ProductProperties<Schema>, CharacterSemanticsProperty<Schema>, CollationProperty<Schema>,
 		CharacterSetProperty<Schema>, Sortable, HasParent<SchemaCollection>, Mergeable<Schema>,
-		RowIteratorHandlerProperty, com.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>, TablesProperty<Schema>, ViewsProperty<Schema>, MviewsProperty<Schema>,
-		ExternalTablesProperty<Schema>, MviewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>,
-		FunctionsProperty<Schema>, PackagesProperty<Schema>, PackageBodiesProperty<Schema>, TriggersProperty<Schema>,
-		SequencesProperty<Schema>, DbLinksProperty<Schema>, TableLinksProperty<Schema>, SynonymsProperty<Schema>,
-		DomainsProperty<Schema>, TypesProperty<Schema>, TypeBodiesProperty<Schema>, RulesProperty<Schema>,
-		ConstantsProperty<Schema>, EventsProperty<Schema>, XmlSchemasProperty<Schema>, OperatorsProperty<Schema>,
-		OperatorClassesProperty<Schema>, DimensionsProperty<Schema>, TableSpaceProperty<Table>,
-		IndexTableSpaceProperty<Table>, LobTableSpaceProperty<Table>, TemporaryTableSpaceProperty<Table> {
+		RowIteratorHandlerProperty, com.sqlapp.data.schemas.properties.object.ProjectionsProperty<Schema>,
+		TablesProperty<Schema>, ViewsProperty<Schema>, MviewsProperty<Schema>, ExternalTablesProperty<Schema>,
+		MviewLogsProperty<Schema>, MasksProperty<Schema>, ProceduresProperty<Schema>, FunctionsProperty<Schema>,
+		PackagesProperty<Schema>, PackageBodiesProperty<Schema>, TriggersProperty<Schema>, SequencesProperty<Schema>,
+		DbLinksProperty<Schema>, TableLinksProperty<Schema>, SynonymsProperty<Schema>, DomainsProperty<Schema>,
+		TypesProperty<Schema>, TypeBodiesProperty<Schema>, RulesProperty<Schema>, ConstantsProperty<Schema>,
+		EventsProperty<Schema>, XmlSchemasProperty<Schema>, OperatorsProperty<Schema>, OperatorClassesProperty<Schema>,
+		DimensionsProperty<Schema>, TableSpaceProperty<Table>, IndexTableSpaceProperty<Table>,
+		LobTableSpaceProperty<Table>, TemporaryTableSpaceProperty<Table> {
 	/**
 	 * serialVersionUID
 	 */
@@ -98,7 +99,12 @@ public final class Schema extends AbstractNamedObject<Schema>
 	/** テーブルのコレクション */
 	private TableCollection tables = new TableCollection(this);
 	private ProjectionCollection projections = new ProjectionCollection(this);
-	@Override public ProjectionCollection getProjections() { return projections; }
+
+	@Override
+	public ProjectionCollection getProjections() {
+		return projections;
+	}
+
 	/** ビューのコレクション */
 	private ViewCollection views = new ViewCollection(this);
 	/** マテリアライズドビューのコレクション */
@@ -214,6 +220,14 @@ public final class Schema extends AbstractNamedObject<Schema>
 	@Override
 	protected Supplier<Schema> newInstance() {
 		return () -> new Schema();
+	}
+
+	@Override
+	protected void cloneProperties(final Schema clone) {
+		// An empty Schema can resolve a fallback dialect before product metadata
+		// is copied. Preserve the source dialect before cloning native columns.
+		clone.setDialect(this.getDialect());
+		super.cloneProperties(clone);
 	}
 
 	@Override
@@ -702,6 +716,7 @@ public final class Schema extends AbstractNamedObject<Schema>
 
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
+		storeDialectOptions(getDialect());
 		super.writeXmlOptionalAttributes(stax);
 		if (!CommonUtils.eqIgnoreCase(this.getParentProductName(), this.getProductName())) {
 			stax.writeAttribute(SchemaProperties.PRODUCT_NAME, this);
@@ -992,8 +1007,11 @@ public final class Schema extends AbstractNamedObject<Schema>
 			for (Map.Entry<String, List<Table>> entryChild : entry.getValue().entrySet()) {
 				if (entry.getKey() == null || CommonUtils.eq(this.getName(), entry.getKey())) {
 					Table parentTable = this.getTables().get(entryChild.getKey());
-					parentTable.toPartitioning();
-					parentTable.getPartitioning().addAllPartitionTable(entryChild.getValue());
+					// The parent may not be read, such as when only partitions are selected.
+					if (parentTable != null) {
+						parentTable.toPartitioning();
+						parentTable.getPartitioning().addAllPartitionTable(entryChild.getValue());
+					}
 				} else {
 					Table parentTable = new Table(entryChild.getKey());
 					parentTable = SchemaUtils.getTableFromParent(parentTable, this);
@@ -1122,16 +1140,19 @@ public final class Schema extends AbstractNamedObject<Schema>
 	public Dialect getDialect() {
 		Dialect dialect = SimpleBeanUtils.getField(this, "dialect");
 		if (dialect == null) {
+			if (getCatalog() != null) {
+				return resolveDialect(getCatalog().getDialect());
+			}
 			if (getProductVersionInfo() != null) {
-				dialect = getProductVersionInfo().toDialect();
-				this.setDialect(dialect);
+				dialect = resolveDialect(getProductVersionInfo());
 			}
 		}
-		return dialect;
+		return dialect == null ? null : resolveDialect(dialect);
 	}
 
 	@Override
 	public Schema setDialect(Dialect dialect) {
+		storeDialectOptions(dialect);
 		SimpleBeanUtils.setField(this, "dialect", dialect);
 		return this;
 	}

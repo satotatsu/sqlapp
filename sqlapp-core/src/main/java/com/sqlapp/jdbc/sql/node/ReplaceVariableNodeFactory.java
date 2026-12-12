@@ -20,16 +20,17 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
- *  SQLコメントの置換変数用ノードのファクトリ
+ * SQLコメントの置換変数用ノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class ReplaceVariableNodeFactory extends AbstractCommentNodeFactory<ReplaceVariableNode>{
+public class ReplaceVariableNodeFactory extends AbstractCommentNodeFactory<ReplaceVariableNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile("(?<value>/\\*\\$(?<expression>.+?)\\*/[^(\\s]+)")
-	};
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*\\$(?<expression>.+?)\\*/[^(\\s]+)") };
 
 	@Override
 	public ReplaceVariableNode newInstance() {

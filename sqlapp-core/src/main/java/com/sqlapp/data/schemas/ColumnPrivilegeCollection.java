@@ -25,11 +25,8 @@ import java.util.function.Supplier;
  * ColumnPrivilegeのコレクション
  * 
  */
-public final class ColumnPrivilegeCollection extends
-		AbstractDbObjectCollection<ColumnPrivilege> implements
-		HasParent<Catalog>
-	, NewElement<ColumnPrivilege, ColumnPrivilegeCollection>
-	{
+public final class ColumnPrivilegeCollection extends AbstractDbObjectCollection<ColumnPrivilege>
+		implements HasParent<Catalog>, NewElement<ColumnPrivilege, ColumnPrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -49,13 +46,13 @@ public final class ColumnPrivilegeCollection extends
 	}
 
 	@Override
-	protected Supplier<ColumnPrivilegeCollection> newInstance(){
-		return ()->new ColumnPrivilegeCollection();
+	protected Supplier<ColumnPrivilegeCollection> newInstance() {
+		return () -> new ColumnPrivilegeCollection();
 	}
 
 	@Override
-	public ColumnPrivilegeCollection clone(){
-		return (ColumnPrivilegeCollection)super.clone();
+	public ColumnPrivilegeCollection clone() {
+		return (ColumnPrivilegeCollection) super.clone();
 	}
 
 	@Override
@@ -76,7 +73,7 @@ public final class ColumnPrivilegeCollection extends
 
 	@Override
 	protected Supplier<ColumnPrivilege> getElementSupplier() {
-		return ()->new ColumnPrivilege();
+		return () -> new ColumnPrivilege();
 	}
 
 	@Override

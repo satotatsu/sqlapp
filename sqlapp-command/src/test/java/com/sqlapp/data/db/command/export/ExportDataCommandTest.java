@@ -149,6 +149,8 @@ public class ExportDataCommandTest extends AbstractDbCommandTest {
 			GenerateDataConfigAndInsertCommand command = new GenerateDataConfigAndInsertCommand();
 			command.setDataSource(ds);
 			command.setDmlBatchSize(1);
+			// ds is used after run() and closed in finally.
+			command.setCloseDataSource(false);
 			command.setIncludeTables("TAB1");
 			command.setOutputDirectory(directoryPath);
 			command.setRowMonitor(rowMonitor);

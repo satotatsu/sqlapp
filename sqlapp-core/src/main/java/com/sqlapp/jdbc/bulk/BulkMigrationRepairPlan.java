@@ -14,7 +14,10 @@ import com.sqlapp.data.schemas.Table;
 
 import lombok.Getter;
 
-/** Reviewable repair dry-run snapshot that can be validated immediately before execution. */
+/**
+ * Reviewable repair dry-run snapshot that can be validated immediately before
+ * execution.
+ */
 @Getter
 public final class BulkMigrationRepairPlan {
 	private final Table expected;
@@ -35,12 +38,10 @@ public final class BulkMigrationRepairPlan {
 	private final String executorClassName;
 	private final String fingerprint;
 
-	BulkMigrationRepairPlan(final Table expected,
-			final BulkMigrationKeysetSource expectedKeysetSource, final Table target,
-			final BulkMigrationVerificationResult verification,
+	BulkMigrationRepairPlan(final Table expected, final BulkMigrationKeysetSource expectedKeysetSource,
+			final Table target, final BulkMigrationVerificationResult verification,
 			final BulkMigrationRepairOption options, final BulkUpsertPlan upsertPlan,
-			final boolean transactionBreakingStaging, final boolean atomic,
-			final String databaseProductName,
+			final boolean transactionBreakingStaging, final boolean atomic, final String databaseProductName,
 			final String databaseProductVersion, final String executorClassName) {
 		this.expected = Objects.requireNonNull(expected, "expected");
 		this.expectedKeysetSource = expectedKeysetSource;
@@ -60,12 +61,9 @@ public final class BulkMigrationRepairPlan {
 		this.stagingTableName = upsert.getStagingTableName();
 		this.transactionBreakingStaging = transactionBreakingStaging;
 		this.atomic = atomic;
-		this.databaseProductName = Objects.requireNonNull(databaseProductName,
-				"databaseProductName");
-		this.databaseProductVersion = Objects.requireNonNull(databaseProductVersion,
-				"databaseProductVersion");
-		this.executorClassName = Objects.requireNonNull(executorClassName,
-				"executorClassName");
+		this.databaseProductName = Objects.requireNonNull(databaseProductName, "databaseProductName");
+		this.databaseProductVersion = Objects.requireNonNull(databaseProductVersion, "databaseProductVersion");
+		this.executorClassName = Objects.requireNonNull(executorClassName, "executorClassName");
 		this.fingerprint = calculateFingerprint();
 	}
 
@@ -77,7 +75,9 @@ public final class BulkMigrationRepairPlan {
 		return mismatchChunks.isEmpty();
 	}
 
-	/** True when configuration and referenced Schema models still match this plan. */
+	/**
+	 * True when configuration and referenced Schema models still match this plan.
+	 */
 	public boolean isUnchanged() {
 		return fingerprint.equals(calculateFingerprint());
 	}
@@ -91,32 +91,27 @@ public final class BulkMigrationRepairPlan {
 	private String calculateFingerprint() {
 		try {
 			final MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			update(digest, databaseProductName, databaseProductVersion, executorClassName,
-					transactionBreakingStaging, atomic, expectedKeysetSource != null,
-					expectedKeysetSource == null ? null
-							: expectedKeysetSource.getConfigurationFingerprint());
+			update(digest, databaseProductName, databaseProductVersion, executorClassName, transactionBreakingStaging,
+					atomic, expectedKeysetSource != null,
+					expectedKeysetSource == null ? null : expectedKeysetSource.getConfigurationFingerprint());
 			table(digest, expected);
 			table(digest, target);
-			update(digest, verification.getChunkSize(), verification.getExpectedRows(),
-					verification.getActualRows(), verification.getExpectedKeysetFingerprint(),
-					verification.getActualKeysetFingerprint());
+			update(digest, verification.getChunkSize(), verification.getExpectedRows(), verification.getActualRows(),
+					verification.getExpectedKeysetFingerprint(), verification.getActualKeysetFingerprint());
 			list(digest, verification.getColumns());
 			for (final BulkMigrationVerificationChunk chunk : verification.getChunks()) {
 				update(digest, chunk.getIndex(), chunk.getExpectedRows(), chunk.getActualRows(),
-						chunk.getExpectedHash(), chunk.getActualHash(),
-						chunk.getExpectedFirstKey(), chunk.getExpectedLastKey(),
-						chunk.getActualFirstKey(), chunk.getActualLastKey());
+						chunk.getExpectedHash(), chunk.getActualHash(), chunk.getExpectedFirstKey(),
+						chunk.getExpectedLastKey(), chunk.getActualFirstKey(), chunk.getActualLastKey());
 			}
 			final BulkUpsertOption upsert = effectiveUpsertOption(options);
-			update(digest, options.isVerifyExpectedHashes(), options.getMaxBufferedRows(),
-					upsert.isUseTransaction(), upsert.isUpdateWhenMatched(),
-					upsert.isInsertWhenNotMatched(), upsert.getDuplicateKeyStrategy(),
+			update(digest, options.isVerifyExpectedHashes(), options.getMaxBufferedRows(), upsert.isUseTransaction(),
+					upsert.isUpdateWhenMatched(), upsert.isInsertWhenNotMatched(), upsert.getDuplicateKeyStrategy(),
 					upsert.getDuplicateRowSelectorFingerprint(), upsert.getStagingTableName());
 			list(digest, upsert.getKeyColumns());
 			list(digest, upsert.getUpdateColumns());
 			update(digest, options.getColumnMappings().size());
-			options.getColumnMappings().entrySet().stream()
-					.sorted(java.util.Map.Entry.comparingByKey())
+			options.getColumnMappings().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
 					.forEach(entry -> update(digest, entry.getKey(), entry.getValue()));
 			bulk(digest, upsert.getBulkOption());
 			return HexFormat.of().formatHex(digest.digest());
@@ -125,10 +120,8 @@ public final class BulkMigrationRepairPlan {
 		}
 	}
 
-	private static BulkUpsertOption effectiveUpsertOption(
-			final BulkMigrationRepairOption options) {
-		return options.getBulkUpsertOption() == null ? BulkUpsertOption.defaults()
-				: options.getBulkUpsertOption();
+	private static BulkUpsertOption effectiveUpsertOption(final BulkMigrationRepairOption options) {
+		return options.getBulkUpsertOption() == null ? BulkUpsertOption.defaults() : options.getBulkUpsertOption();
 	}
 
 	private static List<String> names(final List<Column> columns) {
@@ -136,27 +129,23 @@ public final class BulkMigrationRepairPlan {
 	}
 
 	private static void table(final MessageDigest digest, final Table table) {
-		update(digest, table.getCatalogName(), table.getSchemaName(), table.getName(),
-				table.getColumns().size());
+		update(digest, table.getCatalogName(), table.getSchemaName(), table.getName(), table.getColumns().size());
 		for (final Column column : table.getColumns()) {
-			update(digest, column.getName(), column.getDataType(), column.getDataTypeName(),
-					column.getLength(), column.getScale(), column.isNotNull(),
-					column.isIdentity(), column.isHidden(), column.getFormula(),
+			update(digest, column.getName(), column.getDataType(), column.getDataTypeName(), column.getLength(),
+					column.getScale(), column.isNotNull(), column.isIdentity(), column.isHidden(), column.getFormula(),
 					column.getDefaultValue());
 		}
 		if (table.getPrimaryKeyConstraint() == null) {
 			update(digest, (Object) null);
 		} else {
 			update(digest, table.getPrimaryKeyConstraint().getName());
-			table.getPrimaryKeyConstraint().getColumns()
-					.forEach(column -> update(digest, column.getName()));
+			table.getPrimaryKeyConstraint().getColumns().forEach(column -> update(digest, column.getName()));
 		}
 		final var foreignKeys = table.getConstraints().getForeignKeyConstraints();
 		update(digest, foreignKeys.size());
 		foreignKeys.forEach(foreignKey -> {
 			final Table relatedTable = foreignKey.getRelatedTable();
-			update(digest, foreignKey.getName(),
-					relatedTable == null ? null : relatedTable.getCatalogName(),
+			update(digest, foreignKey.getName(), relatedTable == null ? null : relatedTable.getCatalogName(),
 					foreignKey.getRelatedTableSchemaName(), foreignKey.getRelatedTableName(),
 					foreignKey.getColumns().size(), foreignKey.getRelatedColumns().size());
 			foreignKey.getColumns().forEach(column -> update(digest, column.getName()));
@@ -174,11 +163,11 @@ public final class BulkMigrationRepairPlan {
 			update(digest, (Object) null);
 			return;
 		}
-		if (option.getInsertMethod() != BulkInsertMethod.AUTO) update(digest, "insertMethod", option.getInsertMethod());
-		update(digest, option.getBatchSize(), option.getBulkCopyTimeout(),
-				option.isCheckConstraints(), option.isFireTriggers(), option.isKeepIdentity(),
-				option.isKeepNulls(), option.isTableLock(), option.isUseTransaction(),
-				option.isAllowEncryptedValueModifications());
+		if (option.getInsertMethod() != BulkInsertMethod.AUTO)
+			update(digest, "insertMethod", option.getInsertMethod());
+		update(digest, option.getBatchSize(), option.getBulkCopyTimeout(), option.isCheckConstraints(),
+				option.isFireTriggers(), option.isKeepIdentity(), option.isKeepNulls(), option.isTableLock(),
+				option.isUseTransaction(), option.isAllowEncryptedValueModifications());
 	}
 
 	private static void update(final MessageDigest digest, final Object... values) {

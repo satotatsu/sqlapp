@@ -27,7 +27,7 @@ package com.sqlapp.data.schemas.properties;
 public interface DataSourceRowNumberProperty<T> {
 	Long getDataSourceRowNumber();
 
-	default T setDataSourceRowNumber(final long value){
+	default T setDataSourceRowNumber(final long value) {
 		return setDataSourceRowNumber(Long.valueOf(value));
 	}
 

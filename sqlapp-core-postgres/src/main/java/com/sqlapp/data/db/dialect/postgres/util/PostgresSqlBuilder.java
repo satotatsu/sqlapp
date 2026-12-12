@@ -129,6 +129,11 @@ public class PostgresSqlBuilder extends AbstractSqlBuilder<PostgresSqlBuilder> {
 	 */
 	@Override
 	protected PostgresSqlBuilder typeDefinition(Column column) {
+		if ("regdatabase".equalsIgnoreCase(column.getDataTypeName())) {
+			if (getDialect().compareTo(com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL190) < 0)
+				throw new IllegalArgumentException("regdatabase requires PostgreSQL 19 or later.");
+			return _add("regdatabase" + "[]".repeat(column.getArrayDimension()));
+		}
 		if (column.getDomain() != null && column.getDomainName() == null) {
 			throw new IllegalArgumentException("Column domain reference requires a name: " + column.getName());
 		}

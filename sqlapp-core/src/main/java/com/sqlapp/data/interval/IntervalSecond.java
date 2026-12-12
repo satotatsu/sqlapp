@@ -20,12 +20,14 @@
 package com.sqlapp.data.interval;
 
 import static com.sqlapp.util.CommonUtils.isEmpty;
+
 /**
  * INTERVAL SECOND型
+ * 
  * @author satoh
  *
  */
-public class IntervalSecond extends Interval{
+public class IntervalSecond extends Interval {
 
 	/**
 	 * serialVersionUID
@@ -33,103 +35,102 @@ public class IntervalSecond extends Interval{
 	private static final long serialVersionUID = -5794364986820692508L;
 
 	/**
-     * コンストラクタ
-     */
-	public IntervalSecond(){
-    }
+	 * コンストラクタ
+	 */
+	public IntervalSecond() {
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param seconds
 	 */
-    public IntervalSecond(int seconds){
-        super(0, 0
-        		, 0, 0
-        		, 0, seconds
-        		, 0);
-    }
+	public IntervalSecond(int seconds) {
+		super(0, 0, 0, 0, 0, seconds, 0);
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param seconds
 	 */
-    public IntervalSecond(int seconds, int nanos){
-        super(0, 0
-        		, 0, 0
-        		, 0, seconds
-        		, nanos);
-    }
+	public IntervalSecond(int seconds, int nanos) {
+		super(0, 0, 0, 0, 0, seconds, nanos);
+	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param seconds
 	 */
-    public IntervalSecond(double seconds){
-        super(0, 0
-        		, 0, 0
-        		, 0, seconds);
-    }
+	public IntervalSecond(double seconds) {
+		super(0, 0, 0, 0, 0, seconds);
+	}
 
-    /**
-     * IntervalからIntervalSecondへの変換
-     * @param interval
-     */
-    public static IntervalSecond toSecondType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalSecondへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalSecond toSecondType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-    	IntervalSecond result=new IntervalSecond(
-						value.getSecondsFull()
-						, value.getNanos());
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
+		IntervalSecond result = new IntervalSecond(value.getSecondsFull(), value.getNanos());
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
 
-    /**
-     * 文字列からIntervalSecondの構築
-     * @param val
-     */
-    public static IntervalSecond parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, SECOND, SECOND);
-    	}
-    	return toSecondType(interval);
-    }
-    
+	/**
+	 * 文字列からIntervalSecondの構築
+	 * 
+	 * @param val
+	 */
+	public static IntervalSecond parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, SECOND, SECOND);
+		}
+		return toSecondType(interval);
+	}
+
 	/**
 	 * @return the seconds
 	 */
-    @Override
+	@Override
 	public int getSeconds() {
 		return super.getSecondsFull();
 	}
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalSecond clone(){
-		return (IntervalSecond)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalSecond clone() {
+		return (IntervalSecond) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
 		builder.append(formatSeconds(this.getSecondsFull()));
-    	builder.append("");
-    	return builder.toString();
-    }
+		builder.append("");
+		return builder.toString();
+	}
 }

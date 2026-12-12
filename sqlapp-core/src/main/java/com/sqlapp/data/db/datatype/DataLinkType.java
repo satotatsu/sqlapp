@@ -26,51 +26,57 @@ import com.sqlapp.data.converter.URLConverter;
 
 /**
  * DATALINKを表す型
+ * 
  * @author satoh
  *
  */
-public class DataLinkType extends AbstractNoSizeType<DataLinkType>{
+public class DataLinkType extends AbstractNoSizeType<DataLinkType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<URL> converter=new URLConverter();
+	protected Converter<URL> converter = new URLConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public DataLinkType(){
+	public DataLinkType() {
 		this(DataType.DATALINK.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public DataLinkType(String dataTypeName){
+	public DataLinkType(String dataTypeName) {
 		this.setDataType(DataType.DATALINK);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 		setSearchableWithLike(false);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DataLinkType)){
+		if (!(obj instanceof DataLinkType)) {
 			return false;
 		}
 		return true;

@@ -23,6 +23,6 @@ public interface IdentityStartValueProperty<T> {
 	Long getIdentityStartValue();
 
 	T setIdentityStartValue(long value);
-	
+
 	T setIdentityStartValue(Number value);
 }

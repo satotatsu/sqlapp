@@ -33,10 +33,9 @@ and HTML generation. The [task reference](docs/gradle-plugin/task-reference.md)
 records inputs, outputs and database effects.
 
 ::: warning Source documentation and published versions
-These guides describe the current source checkout. The source version `0.80.0`
-has not been verified as a published plugin. The
-[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db) lists `0.30.0`;
-do not assume it contains the current task API. Replace version placeholders
+These guides describe the current source checkout, which can be ahead of the
+latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db).
+Do not assume an older release contains the current task API. Replace version placeholders
 only with releases that actually provide the documented features. The repository
 demo above runs the checked-out implementation directly.
 :::

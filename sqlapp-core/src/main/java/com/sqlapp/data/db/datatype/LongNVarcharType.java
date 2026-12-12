@@ -21,21 +21,23 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * LONGNVARCHARを表す型
+ * 
  * @author satoh
  *
  */
-public class LongNVarcharType extends AbstractLengthType<LongNVarcharType>{
+public class LongNVarcharType extends AbstractLengthType<LongNVarcharType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public LongNVarcharType(){
+	public LongNVarcharType() {
 		this(DataType.LONGNVARCHAR.getTypeName());
 	}
 
-	protected LongNVarcharType(String dataTypeName){
+	protected LongNVarcharType(String dataTypeName) {
 		this.setDataType(DataType.LONGNVARCHAR);
 		initialize(dataTypeName);
 		setCaseSensitive(true);
@@ -44,23 +46,27 @@ public class LongNVarcharType extends AbstractLengthType<LongNVarcharType>{
 		setDefaultValueLiteral(withLiteral(""));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof LongNVarcharType)){
+		if (!(obj instanceof LongNVarcharType)) {
 			return false;
 		}
 		return true;

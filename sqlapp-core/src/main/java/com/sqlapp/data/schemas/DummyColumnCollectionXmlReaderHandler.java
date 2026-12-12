@@ -27,11 +27,11 @@ import com.sqlapp.util.xml.EmptyTextSkipHandler;
  * @author satoh
  * 
  */
-class DummyColumnCollectionXmlReaderHandler extends
-	AbstractNamedObjectCollectionXmlReaderHandler<DummyColumnCollection> {
+class DummyColumnCollectionXmlReaderHandler
+		extends AbstractNamedObjectCollectionXmlReaderHandler<DummyColumnCollection> {
 
 	protected DummyColumnCollectionXmlReaderHandler() {
-		super(()->new DummyColumnCollection());
+		super(() -> new DummyColumnCollection());
 	}
 
 	@Override
@@ -45,12 +45,11 @@ class DummyColumnCollectionXmlReaderHandler extends
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object
-	 * , java.lang.String, java.lang.String, java.lang.Object)
+	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object ,
+	 * java.lang.String, java.lang.String, java.lang.Object)
 	 */
 	@Override
-	protected DummyColumnCollection getInstance(Object parentObject,
-			DummyColumnCollection obj) {
+	protected DummyColumnCollection getInstance(Object parentObject, DummyColumnCollection obj) {
 		if (parentObject instanceof DummyTable) {
 			DummyTable table = (DummyTable) parentObject;
 			if (table.getColumns() != null) {

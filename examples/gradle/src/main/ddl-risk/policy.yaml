@@ -1,0 +1,23 @@
+# DDL risk policy for the fictional before/after schemas in this directory.
+# Fail on unsuppressed ERROR findings; report WARNING findings without failing.
+failOnSeverity: ERROR
+failOnIndeterminate: false
+suppressions:
+  - id: drop-order-notes
+    ruleId: DDL001
+    target:
+      catalog: PUBLIC
+      schema: PUBLIC
+      type: TABLE
+      parent: null
+      name: ORDER_NOTES
+    reason: Order notes were moved to the archive database before this change
+  - id: drop-customers-fax
+    ruleId: DDL002
+    target:
+      catalog: PUBLIC
+      schema: PUBLIC
+      type: COLUMN
+      parent: CUSTOMERS
+      name: FAX
+    reason: Fax numbers are no longer collected and were exported for retention

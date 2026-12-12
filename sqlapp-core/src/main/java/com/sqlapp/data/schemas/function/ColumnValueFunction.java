@@ -24,6 +24,6 @@ import java.util.function.BiFunction;
 
 import com.sqlapp.data.schemas.Column;
 
-public interface ColumnValueFunction<S,T> extends BiFunction<Column, S, T>,Serializable{
+public interface ColumnValueFunction<S, T> extends BiFunction<Column, S, T>, Serializable {
 
 }

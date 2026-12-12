@@ -80,11 +80,9 @@ public abstract class AbstractAlterCatalogFactory<S extends AbstractSqlBuilder<?
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		List<SqlOperation> sqlList = list();
-		Map<String, Difference<?>> allDiff = difference.toDifference()
-				.getChangedProperties(this.getDialect());
+		Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		for (String name : getAlterCollectionOrder()) {
-			DbObjectDifferenceCollection collectionDiff = (DbObjectDifferenceCollection) allDiff
-					.get(name);
+			DbObjectDifferenceCollection collectionDiff = (DbObjectDifferenceCollection) allDiff.get(name);
 			if (collectionDiff != null) {
 				addAlterObjects(name, collectionDiff, sqlList);
 			}
@@ -92,13 +90,12 @@ public abstract class AbstractAlterCatalogFactory<S extends AbstractSqlBuilder<?
 		return sqlList;
 	}
 
-	protected void addAlterObjects(String propertyName,
-			DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
+	protected void addAlterObjects(String propertyName, DbObjectDifferenceCollection collectionDiff,
+			List<SqlOperation> sqlList) {
 		addAlterObjects(collectionDiff, sqlList);
 	}
 
-	protected void addAlterObjects(DbObjectDifferenceCollection collectionDiff,
-			List<SqlOperation> sqlList) {
+	protected void addAlterObjects(DbObjectDifferenceCollection collectionDiff, List<SqlOperation> sqlList) {
 		List<SqlOperation> ret = createDiffSql(collectionDiff.getList());
 		sqlList.addAll(ret);
 	}

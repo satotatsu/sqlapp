@@ -121,6 +121,11 @@ public class Oracle extends Dialect {
 		return maxStringSize;
 	}
 
+	@Override
+	public java.util.Map<String, String> getDialectOptions() {
+		return java.util.Map.of(OracleMaxStringSize.OPTION_NAME, maxStringSize.name());
+	}
+
 	/**
 	 * 同じバージョンで指定したMAX_STRING_SIZEのDialectを返します。
 	 * 
@@ -164,7 +169,8 @@ public class Oracle extends Dialect {
 		});
 		// CLOB
 		getDbDataTypes().addClob(LEN_2GB, type -> {
-			type.setCreateFormat("CLOB");
+			type.setCreateFormat("CLOB")
+					.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.oracle.util.OracleTextLobHandler(false));
 		});
 		// LONGVARCHAR
 		getDbDataTypes().addLongVarchar("LONG", LEN_2GB, type -> {
@@ -176,7 +182,8 @@ public class Oracle extends Dialect {
 		getDbDataTypes().addNVarchar("NVARCHAR2", 4000);
 		// NCLOB
 		getDbDataTypes().addNClob(LEN_2GB, type -> {
-			type.setCreateFormat("NCLOB");
+			type.setCreateFormat("NCLOB")
+					.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.oracle.util.OracleTextLobHandler(true));
 		});
 		// BLOB
 		getDbDataTypes().addBlob(LEN_2GB, type -> {
@@ -561,4 +568,11 @@ public class Oracle extends Dialect {
 		return true;
 	}
 
+	/**
+	 * Oracleは文字列リテラル内のバックスラッシュを特別扱いしないため、標準SQLの文字列リテラルとして出力します。
+	 */
+	@Override
+	public String toStringLiteral(final String value) {
+		return toStandardStringLiteral(value);
+	}
 }

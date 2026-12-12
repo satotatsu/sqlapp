@@ -27,6 +27,7 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.schemas.properties.DeferrabilityProperty;
 import com.sqlapp.data.schemas.properties.TableNameProperty;
 import com.sqlapp.data.schemas.properties.EnableProperty;
+import com.sqlapp.data.schemas.properties.EnforcedProperty;
 import com.sqlapp.util.StaxWriter;
 import com.sqlapp.util.ToStringBuilder;
 
@@ -37,8 +38,8 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class Constraint extends AbstractSchemaObject<Constraint>
-		implements Comparable<Constraint>, TableNameProperty<Constraint>, EnableProperty<Constraint>
-		,DeferrabilityProperty<Constraint>, HasParent<ConstraintCollection>{
+		implements Comparable<Constraint>, TableNameProperty<Constraint>, EnableProperty<Constraint>,
+		DeferrabilityProperty<Constraint>, EnforcedProperty<Constraint>, HasParent<ConstraintCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -48,9 +49,22 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	 */
 	private String tableName = null;
 	/** 制約が有効かを表す */
-	private boolean enable = (Boolean)SchemaProperties.ENABLE.getDefaultValue();
+	private boolean enable = (Boolean) SchemaProperties.ENABLE.getDefaultValue();
 	/** 制約のチェックの遅延 */
-	private Deferrability deferrability =null;
+	private Deferrability deferrability = null;
+
+	private Boolean enforced;
+
+	@Override
+	public Boolean getEnforced() {
+		return enforced;
+	}
+
+	@Override
+	public Constraint setEnforced(Boolean enforced) {
+		this.enforced = enforced;
+		return this;
+	}
 
 	@Override
 	public Deferrability getDeferrability() {
@@ -131,6 +145,9 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 		if (!equals(SchemaProperties.ENABLE, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.ENFORCED, val, equalsHandler)) {
+			return false;
+		}
 		if (!equals(SchemaProperties.DEFERRABILITY, val, equalsHandler)) {
 			return false;
 		}
@@ -140,8 +157,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override
@@ -149,8 +165,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 		if (equals(obj, IncludeFilterEqualsHandler.EQUALS_NAME_HANDLER)) {
 			return true;
 		} else {
-			if (!equals(obj,
-					ExcludeFilterEqualsHandler.EQUALS_WITHOUT_NAME_HANDLER)) {
+			if (!equals(obj, ExcludeFilterEqualsHandler.EQUALS_WITHOUT_NAME_HANDLER)) {
 				return false;
 			}
 			return true;
@@ -164,8 +179,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	public String getCatalogName() {
 		Table table = this.getAncestor(Table.class);
 		if (table != null) {
-			return coalesce(table.getCatalogName(),
-					super.getCatalogName());
+			return coalesce(table.getCatalogName(), super.getCatalogName());
 		}
 		return super.getCatalogName();
 	}
@@ -177,8 +191,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	public String getSchemaName() {
 		Table table = this.getAncestor(Table.class);
 		if (table != null) {
-			return coalesce(table.getSchemaName(),
-					super.getSchemaName());
+			return coalesce(table.getSchemaName(), super.getSchemaName());
 		}
 		return super.getSchemaName();
 	}
@@ -213,9 +226,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 				return -1;
 			}
 		} else if (this instanceof NotNullConstraint) {
-			if (o instanceof UniqueConstraint
-					|| o instanceof ExcludeConstraint
-					|| o instanceof CheckConstraint) {
+			if (o instanceof UniqueConstraint || o instanceof ExcludeConstraint || o instanceof CheckConstraint) {
 				return 1;
 			} else if (o instanceof NotNullConstraint) {
 				return compareTo((Constraint) this, o);
@@ -266,6 +277,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add(SchemaProperties.ENABLE, this.isEnable());
+		builder.add(SchemaProperties.ENFORCED, this.getEnforced());
 		builder.add(SchemaProperties.DEFERRABILITY, this.getDeferrability());
 	}
 
@@ -276,12 +288,12 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	 * @throws XMLStreamException
 	 */
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!this.isEnable()){
+		if (!this.isEnable()) {
 			stax.writeAttribute(SchemaProperties.ENABLE.getLabel(), this.isEnable());
 		}
+		stax.writeAttribute(SchemaProperties.ENFORCED.getLabel(), this.getEnforced());
 		stax.writeAttribute(SchemaProperties.DEFERRABILITY.getLabel(), this.getDeferrability());
 	}
 
@@ -292,7 +304,6 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	 * @throws XMLStreamException
 	 */
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 	}
 }

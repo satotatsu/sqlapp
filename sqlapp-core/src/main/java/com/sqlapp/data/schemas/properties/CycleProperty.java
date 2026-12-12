@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface CycleProperty<T> {
-	
+
 	boolean isCycle();
 
 	T setCycle(boolean value);

@@ -38,13 +38,13 @@ public class SchemaObjectNameHolder {
 	public SchemaObjectNameHolder(String name) {
 		String[] splits = name.split("\\.");
 		if (splits.length == 1) {
-			schemaName = null;
+			setSchemaName(null);
 		} else if (splits.length == 2) {
-			schemaName = CommonUtils.first(splits);
+			setSchemaName(CommonUtils.first(splits));
 		} else {
 			throw new IllegalArgumentException("name=" + name);
 		}
-		objectName = CommonUtils.last(splits);
+		setObjectName(CommonUtils.last(splits));
 	}
 
 	public boolean match(String catalogName, String schemaName, String name) {
@@ -105,14 +105,12 @@ public class SchemaObjectNameHolder {
 	}
 
 	/**
-	 * @param catalogName
-	 *            the catalogName to set
+	 * @param catalogName the catalogName to set
 	 */
 	public void setCatalogName(String catalogName) {
 		if (catalogName != null) {
 			if (catalogName.contains("*")) {
-				catalogNamePattern = Pattern.compile(catalogName.replace("*",
-						".*"));
+				catalogNamePattern = Pattern.compile(catalogName.replace("*", ".*"));
 			} else {
 				catalogNamePattern = null;
 			}
@@ -130,14 +128,12 @@ public class SchemaObjectNameHolder {
 	}
 
 	/**
-	 * @param schemaName
-	 *            the schemaName to set
+	 * @param schemaName the schemaName to set
 	 */
 	public void setSchemaName(String schemaName) {
 		if (schemaName != null) {
 			if (schemaName.contains("*")) {
-				schemaNamePattern = Pattern.compile(schemaName.replace("*",
-						".*"));
+				schemaNamePattern = Pattern.compile(schemaName.replace("*", ".*"));
 			} else {
 				schemaNamePattern = null;
 			}
@@ -155,14 +151,12 @@ public class SchemaObjectNameHolder {
 	}
 
 	/**
-	 * @param objectName
-	 *            the objectName to set
+	 * @param objectName the objectName to set
 	 */
 	public void setObjectName(String objectName) {
 		if (objectName != null) {
 			if (objectName.contains("*")) {
-				objectNamePattern = Pattern.compile(objectName.replace("*",
-						".*"));
+				objectNamePattern = Pattern.compile(objectName.replace("*", ".*"));
 			} else {
 				objectNamePattern = null;
 			}

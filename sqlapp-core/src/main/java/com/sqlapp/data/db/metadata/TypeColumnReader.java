@@ -33,10 +33,10 @@ import com.sqlapp.data.schemas.TypeColumn;
 import com.sqlapp.data.schemas.TypeColumnCollection;
 import com.sqlapp.util.TripleKeyMap;
 
-public abstract class TypeColumnReader extends AbstractNamedMetadataReader<TypeColumn, Type>{
+public abstract class TypeColumnReader extends AbstractNamedMetadataReader<TypeColumn, Type> {
 
-	protected final String TYPE_NAME="type_name";
-	
+	protected final String TYPE_NAME = "type_name";
+
 	protected TypeColumnReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -44,72 +44,76 @@ public abstract class TypeColumnReader extends AbstractNamedMetadataReader<TypeC
 	/**
 	 * スキーマ名
 	 */
-	private String schemaName=null;
+	private String schemaName = null;
 	/**
 	 * カラム名
 	 */
-	private String columnName=null;
-	
+	private String columnName = null;
+
 	@Override
 	public void loadFull(Connection connection, Type tp) {
-		List<TypeColumn> list=getAllFull(connection);
-		int size=list.size();
-		List<TypeColumn> c=getSchemaObjectList(tp);
-		for(int i=0;i<size;i++){
-			TypeColumn obj=list.get(i);
+		List<TypeColumn> list = getAllFull(connection);
+		int size = list.size();
+		List<TypeColumn> c = getSchemaObjectList(tp);
+		for (int i = 0; i < size; i++) {
+			TypeColumn obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	@Override
 	public void load(Connection connection, Type tp) {
-		List<TypeColumn> list=getAll(connection);
-		int size=list.size();
-		List<TypeColumn> c=getSchemaObjectList(tp);
-		for(int i=0;i<size;i++){
-			TypeColumn obj=list.get(i);
+		List<TypeColumn> list = getAll(connection);
+		int size = list.size();
+		List<TypeColumn> c = getSchemaObjectList(tp);
+		for (int i = 0; i < size; i++) {
+			TypeColumn obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	protected TypeColumnCollection getSchemaObjectList(Type tp) {
 		return tp.getColumns();
 	}
-		
+
 	/**
 	 * カタログ名、スキーマ名、タイプ名、タイプカラム名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
-		context.put(DbObjects.TYPE.getCamelCaseNameLabel(), nativeCaseString(connection,  this.getObjectName()));
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getColumnName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
+		context.put(DbObjects.TYPE.getCamelCaseNameLabel(), nativeCaseString(connection, this.getObjectName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getColumnName()));
 		return context;
 	}
 
-	
 	/**
 	 * リストからTripleKeyMapに変換します
+	 * 
 	 * @param list
 	 */
-	protected TripleKeyMap<String, String, String, List<TypeColumn>> toKeyMap(List<TypeColumn> list){
-		TripleKeyMap<String, String, String, List<TypeColumn>> map=new TripleKeyMap<String, String, String, List<TypeColumn>>();
-		for(TypeColumn obj:list){
-			List<TypeColumn> tableConsts=map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTypeName());
-			if (tableConsts==null){
-				tableConsts=list();
+	protected TripleKeyMap<String, String, String, List<TypeColumn>> toKeyMap(List<TypeColumn> list) {
+		TripleKeyMap<String, String, String, List<TypeColumn>> map = new TripleKeyMap<String, String, String, List<TypeColumn>>();
+		for (TypeColumn obj : list) {
+			List<TypeColumn> tableConsts = map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTypeName());
+			if (tableConsts == null) {
+				tableConsts = list();
 				map.put(obj.getCatalogName(), obj.getSchemaName(), obj.getTypeName(), tableConsts);
 			}
 			tableConsts.add(obj);
 		}
 		return map;
 	}
-	
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return SchemaProperties.COLUMN_NAME.getLabel();
 	}
 
@@ -121,7 +125,6 @@ public abstract class TypeColumnReader extends AbstractNamedMetadataReader<TypeC
 		this.schemaName = schemaName;
 	}
 
-
 	public String getColumnName() {
 		return columnName;
 	}
@@ -129,15 +132,15 @@ public abstract class TypeColumnReader extends AbstractNamedMetadataReader<TypeC
 	public void setColumnName(String columnName) {
 		this.columnName = columnName;
 	}
-	
-	protected TypeColumn createObject(){
-		TypeColumn obj=new TypeColumn();
+
+	protected TypeColumn createObject() {
+		TypeColumn obj = new TypeColumn();
 		obj.setDialect(this.getDialect());
 		return obj;
 	}
 
-	protected TypeColumn createObject(String name){
-		TypeColumn obj=new TypeColumn(name);
+	protected TypeColumn createObject(String name) {
+		TypeColumn obj = new TypeColumn(name);
 		obj.setDialect(this.getDialect());
 		return obj;
 	}

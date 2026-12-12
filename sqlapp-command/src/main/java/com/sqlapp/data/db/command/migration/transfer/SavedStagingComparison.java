@@ -217,7 +217,11 @@ final class SavedStagingComparison {
 		var targets = new ArrayList<TransferStagedReplacement.Target>();
 		for (var value : array(array))
 			targets.add(new TransferStagedReplacement.Target(text(value, "taskId"), optionalText(value, "catalog"),
-					text(value, "schema"), text(value, "table"), text(value, "stageTable")));
+					text(value, "schema"), text(value, "table"), text(value, "stageTable"),
+					value.path("window").isObject()
+							? new com.sqlapp.jdbc.bulk.BulkMigrationRowFilter(text(value.path("window"), "columnName"),
+									text(value.path("window"), "lowerBound"))
+							: null));
 		return targets;
 	}
 

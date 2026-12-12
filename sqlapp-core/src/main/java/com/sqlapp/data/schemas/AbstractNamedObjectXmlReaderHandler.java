@@ -41,8 +41,7 @@ abstract class AbstractNamedObjectXmlReaderHandler<T extends AbstractNamedObject
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		T obj = null;
 		if (parentObject instanceof ChildObjectHolder) {
 			obj = ((ChildObjectHolder) parentObject).getValue();
@@ -56,11 +55,11 @@ abstract class AbstractNamedObjectXmlReaderHandler<T extends AbstractNamedObject
 				String specificName = map.get(SchemaProperties.SPECIFIC_NAME.getLabel());
 				String schemaName = map.get(SchemaProperties.SCHEMA_NAME.getLabel());
 				if (!isEmpty(name)) {
-					obj = getInstance(parentObject, name, specificName,
-							schemaName, obj);
+					obj = getInstance(parentObject, name, specificName, schemaName, obj);
 				}
 				for (Map.Entry<String, String> entry : map.entrySet()) {
-					if (obj instanceof Routine<?> routine && SchemaProperties.SPECIFIC_NAME.getLabel().equals(entry.getKey())) {
+					if (obj instanceof Routine<?> routine
+							&& SchemaProperties.SPECIFIC_NAME.getLabel().equals(entry.getKey())) {
 						routine.setSpecificNameLiteral(entry.getValue());
 					} else {
 						setValue(obj, entry.getKey(), entry.getValue());
@@ -79,11 +78,10 @@ abstract class AbstractNamedObjectXmlReaderHandler<T extends AbstractNamedObject
 		callParent(reader, getLocalName(), parentObject, obj);
 	}
 
-	protected T getInstance(Object parentObject, String name,
-			String specificName, String schemaName, T obj) {
+	protected T getInstance(Object parentObject, String name, String specificName, String schemaName, T obj) {
 		DbCommonObject<?> parentObj = toParent(parentObject);
-		if (parentObj instanceof AbstractNamedObjectCollection<?>){
-			AbstractNamedObjectCollection<?> parent = (AbstractNamedObjectCollection<?>)parentObj;
+		if (parentObj instanceof AbstractNamedObjectCollection<?>) {
+			AbstractNamedObjectCollection<?> parent = (AbstractNamedObjectCollection<?>) parentObj;
 			if (parent != null) {
 				if (!isEmpty(specificName)) {
 					@SuppressWarnings("unchecked")

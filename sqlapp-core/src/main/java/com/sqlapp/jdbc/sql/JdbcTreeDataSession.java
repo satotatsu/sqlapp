@@ -77,7 +77,10 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	private SqlFactoryRegistry sqlFactoryRegistry;
 	private final Connection connection;
 	private JdbcTreeDataExecutionTracker executionTracker = new JdbcTreeDataExecutionTracker();
-	/** Runs before each commit of this session; a failure rolls the transaction back. */
+	/**
+	 * Runs before each commit of this session; a failure rolls the transaction
+	 * back.
+	 */
 	SQLConsumer<Connection> beforeCommit = conn -> {
 	};
 	private SQLConsumer<Connection> commitHandler = conn -> {
@@ -279,8 +282,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	/**
 	 * Root SQL context. A {@code Map} context always provides the
-	 * {@code checkpoint} variable ({@code null} without checkpoint progress), so the
-	 * same root SQL can be registered before or after {@link #setRestart}.
+	 * {@code checkpoint} variable ({@code null} without checkpoint progress), so
+	 * the same root SQL can be registered before or after {@link #setRestart}.
 	 */
 	@SuppressWarnings("unchecked")
 	private Object rootContext(final Map<String, Object> checkpoint) {
@@ -303,15 +306,15 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		tableRelation.setResultSet(() -> {
 			if (checkpointState != null && tableRelation.getSelectSqlNode() != null) {
 				// Each (re)opened root cursor starts after the last processed key.
-				tableRelation.setSelectSqlParameters(evaluateRootSelect(tableRelation,
-						tableRelation.getSelectSqlNode(), rootContext(checkpointState.variable())));
+				tableRelation.setSelectSqlParameters(evaluateRootSelect(tableRelation, tableRelation.getSelectSqlNode(),
+						rootContext(checkpointState.variable())));
 			}
 			final SqlParameterCollection sqlParameters = tableRelation.getSelectSqlParameters();
 			final ResultSetHoldability holdability = dialect.supportsHoldCursorsOverCommit(connection)
-					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT : ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT;
+					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
+					: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT;
 			final PreparedStatement statement = sqlParameters.createStatementForQuery(connection,
-					ResultSetType.TYPE_FORWARD_ONLY, ResultSetConcurrency.CONCUR_READ_ONLY,
-					holdability);
+					ResultSetType.TYPE_FORWARD_ONLY, ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
 			statement.setFetchSize(this.getRootBatchSize());
 			tableRelation.setSelectStatement(statement);
 			preparedStatementBeforeExecuteHandler.accept(statement);
@@ -343,7 +346,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	public void select(Table table, String sql) {
 		select(table, sql, CommonUtils.map());
-		// Preserve the implicit root-row context of child SELECTs without an explicit context.
+		// Preserve the implicit root-row context of child SELECTs without an explicit
+		// context.
 		childSelectContexts.remove(tableRelationTreeHolder.getTableRelation(table));
 	}
 
@@ -354,21 +358,24 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			// This entry point scans the root table; an empty key set must not be
 			// interpreted as an unrestricted SELECT_BY_ROWS predicate.
 			var signature = new SqlSignature(table, table.getRows());
-			var orderColumns = getTableOptions().getSelectOrderByColumnsStrategy().apply(table).getWithoutCheck(signature);
-			List<SqlNode> sqlNodes = sqlFactoryRegistry.createSql(table, SqlType.SELECT_TABLE).stream().map(operation -> {
-				var builder = new SqlBuilder(dialect);
-				builder._add(operation.getSqlText());
-				if (!orderColumns.getKeyColumns().isEmpty()) {
-					builder.lineBreak().orderBy();
-					orderColumns.forEachKeyColumn((i, column) -> builder.comma(i > 0).name(column));
-				}
-				return SqlParser.getInstance().parse(dialect, SqlType.SELECT_TABLE, builder.toString());
-			}).toList();
+			var orderColumns = getTableOptions().getSelectOrderByColumnsStrategy().apply(table)
+					.getWithoutCheck(signature);
+			List<SqlNode> sqlNodes = sqlFactoryRegistry.createSql(table, SqlType.SELECT_TABLE).stream()
+					.map(operation -> {
+						var builder = new SqlBuilder(dialect);
+						builder._add(operation.getSqlText());
+						if (!orderColumns.getKeyColumns().isEmpty()) {
+							builder.lineBreak().orderBy();
+							orderColumns.forEachKeyColumn((i, column) -> builder.comma(i > 0).name(column));
+						}
+						return SqlParser.getInstance().parse(dialect, SqlType.SELECT_TABLE, builder.toString());
+					}).toList();
 			for (final SqlNode sqlNode : sqlNodes) {
 				registerStatementHolder(tableRelation, sqlNode);
 			}
 			final SqlNode sqlNode = sqlNodes.getFirst();
-			// Generated SQL cannot use the checkpoint variable; checkpoint restart rejects it.
+			// Generated SQL cannot use the checkpoint variable; checkpoint restart rejects
+			// it.
 			rootSqlText = null;
 			selectRoot(tableRelation, sqlNode, CommonUtils.map());
 		}
@@ -428,8 +435,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		// A copy session commits and reopens this cursor itself.
 		if (holdableRootCursor == null && !externallyManagedCommits) {
 			holdableRootCursor = dialect.supportsHoldCursorsOverCommit(connection);
-			if (!holdableRootCursor && getCommitEveryRootBatches() != Long.MAX_VALUE
-					&& !restart.reopensRootCursor()) {
+			if (!holdableRootCursor && getCommitEveryRootBatches() != Long.MAX_VALUE && !restart.reopensRootCursor()) {
 				throw new IllegalStateException("The JDBC driver closes the root cursor at commit, so periodic commits"
 						+ " (commitEveryRootBatches) need JdbcTreeDataRestart.selfExcluding() or checkpoint(...) to"
 						+ " re-execute the root SELECT after each commit. Otherwise commit once at the end.");
@@ -442,7 +448,10 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 	}
 
-	/** Connection whose transaction saves checkpoints; a copy session uses its target. */
+	/**
+	 * Connection whose transaction saves checkpoints; a copy session uses its
+	 * target.
+	 */
 	Connection checkpointConnection;
 
 	/** Checkpoint progress of the current execution, or {@code null}. */
@@ -455,7 +464,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		return rootExhausted;
 	}
 
-	/** Ensures the final commit includes writes made outside this session's batches. */
+	/**
+	 * Ensures the final commit includes writes made outside this session's batches.
+	 */
 	void markPendingCommit() {
 		commitCountHandler.countUp();
 	}
@@ -529,12 +540,14 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			statementHolder.setSqlHandler((table, sqlType, sql) -> {
 				String handledSql = sqlHandler.apply(table, sqlType, sql);
 				if (sqlType == SqlType.INSERT_ROWS && dialect.supportsInsertReturningResultSet()) {
-					Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst().orElse(null);
+					Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst()
+							.orElse(null);
 					if (identityColumn != null) {
 						handledSql = dialect.handleInsertReturningSql(table, identityColumn, handledSql);
 					}
 				} else if (sqlType == SqlType.INSERT && dialect.supportsBatchExecuteGeneratedKeysCapture()) {
-					Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst().orElse(null);
+					Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst()
+							.orElse(null);
 					if (identityColumn != null) {
 						handledSql = dialect.handleBatchExecuteGeneratedKeysSql(table, identityColumn, handledSql);
 					}
@@ -628,7 +641,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	private void deleteMarkedRows(TableRelation relation, Map<TableRelation, TableOperationMode> modes)
 			throws SQLException {
-		// Existing parent keys must be available before child DELETE parameters are bound.
+		// Existing parent keys must be available before child DELETE parameters are
+		// bound.
 		setRowValueToChildren(relation);
 		for (TableRelation child : relation.getChildren()) {
 			deleteMarkedRows(child, modes);
@@ -705,7 +719,10 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 	}
 
-	/** Releases resources and discards buffered rows without executing SQL or committing. */
+	/**
+	 * Releases resources and discards buffered rows without executing SQL or
+	 * committing.
+	 */
 	@Override
 	public void close() throws SQLException {
 		if (executing) {
@@ -763,12 +780,13 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	 * On failure, buffered rows are discarded and uncommitted work is rolled back.
 	 * Auto-commit must be disabled. This operation owns the connection transaction;
 	 * earlier periodic commits cannot be rolled back. The connection remains open.
-	 * Configuration and SELECT registration may be performed before execution.
-	 * A session may be configured and executed again after execution completes.
+	 * Configuration and SELECT registration may be performed before execution. A
+	 * session may be configured and executed again after execution completes.
 	 *
 	 * @param work session configuration and row processing
-	 * @return immutable JDBC execution and commit evidence; failures retain this evidence
-	 *         through {@link JdbcTreeDataExecutionFailure#result(Throwable)}
+	 * @return immutable JDBC execution and commit evidence; failures retain this
+	 *         evidence through
+	 *         {@link JdbcTreeDataExecutionFailure#result(Throwable)}
 	 * @throws SQLException if execution, commit or rollback fails
 	 */
 	public JdbcTreeDataExecutionResult execute(SQLConsumer<JdbcTreeDataSession> work) throws SQLException {
@@ -800,8 +818,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			failure.addSuppressed(new JdbcTreeDataExecutionFailure(executionTracker.snapshot(false, outcome)));
 			throw failure;
 		}
-		return executionTracker.snapshot(true, executionTracker.commits == 0
-				? TransactionOutcome.NOT_REQUIRED : TransactionOutcome.COMMITTED);
+		return executionTracker.snapshot(true,
+				executionTracker.commits == 0 ? TransactionOutcome.NOT_REQUIRED : TransactionOutcome.COMMITTED);
 	}
 
 	public static enum TableOperationMode {
@@ -905,7 +923,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	private int[] handleStatement(final TableRelation tableRelation, List<Row> rows, SqlType sqlType)
 			throws SQLException {
-		if (rows.isEmpty()) return EMPTY_RESULT;
+		if (rows.isEmpty())
+			return EMPTY_RESULT;
 		executionTracker.sql(tableRelation.getTable(), sqlType);
 		int[] result = handleStatementInternal(tableRelation, rows, sqlType);
 		executionTracker.business();
@@ -919,33 +938,34 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 		final Table table = tableRelation.getTable();
 		final int[] ret = this.getTableOptions().useTableRowStrategy(t -> t == table ? rows : t.getRows(), () -> {
-			final Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst().orElse(null);
+			final Column identityColumn = table.getColumns().stream().filter(Column::isIdentity).findFirst()
+					.orElse(null);
 			final Column sequenceColumn = table.getColumns().stream()
-					.filter(column -> !column.isIdentity() && column.getSequenceName() != null)
-					.findFirst().orElse(null);
+					.filter(column -> !column.isIdentity() && column.getSequenceName() != null).findFirst()
+					.orElse(null);
 			final boolean generatedIdentityRequired = sqlType == SqlType.INSERT && identityColumn != null
 					&& rows.stream().anyMatch(row -> row.get(identityColumn) == null);
 			final int generatedKeysBatchSize = dialect.getMaxGeneratedKeysBatchSize();
 			if (generatedIdentityRequired && generatedKeysBatchSize < 1) {
-				throw new SQLException("Dialect " + dialect.getProductName()
-						+ " cannot map generated identity values for "
-						+ identityColumn.getTable().getName() + "." + identityColumn.getName() + ".");
+				throw new SQLException(
+						"Dialect " + dialect.getProductName() + " cannot map generated identity values for "
+								+ identityColumn.getTable().getName() + "." + identityColumn.getName() + ".");
 			}
 			if (generatedIdentityRequired && rows.size() > generatedKeysBatchSize) {
 				final int[] result = new int[rows.size()];
 				for (int offset = 0; offset < rows.size(); offset += generatedKeysBatchSize) {
 					final int end = Math.min(offset + generatedKeysBatchSize, rows.size());
-					final int[] chunkResult = handleStatement(tableRelation,
-							rows.subList(offset, end), sqlType);
+					final int[] chunkResult = handleStatement(tableRelation, rows.subList(offset, end), sqlType);
 					System.arraycopy(chunkResult, 0, result, offset, chunkResult.length);
 				}
 				return result;
 			}
 			if (generatedIdentityRequired && dialect.requiresExplicitIdentityValuesForGeneratedKeys()) {
-				throw new SQLException("Dialect " + dialect.getProductName() + " cannot return all generated identity values for "
-						+ identityColumn.getTable().getName() + "." + identityColumn.getName()
-						+ " from a batch safely; provide explicit key values or use a non-identity key column"
-						+ " associated with an explicit sequence.");
+				throw new SQLException(
+						"Dialect " + dialect.getProductName() + " cannot return all generated identity values for "
+								+ identityColumn.getTable().getName() + "." + identityColumn.getName()
+								+ " from a batch safely; provide explicit key values or use a non-identity key column"
+								+ " associated with an explicit sequence.");
 			}
 			final boolean captureGeneratedKeys = generatedIdentityRequired
 					&& !dialect.supportsBatchExecuteGeneratedKeys()
@@ -972,9 +992,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				final int maxRows = parametersPerRow == 0 ? rows.size()
 						: dialect.getMaxStatementParameterCount() / parametersPerRow;
 				if (maxRows < 1) {
-					throw new SQLException("One row requires " + parametersPerRow
-							+ " parameters, exceeding the dialect limit of " + dialect.getMaxStatementParameterCount()
-							+ " for table " + table.getName() + ".");
+					throw new SQLException(
+							"One row requires " + parametersPerRow + " parameters, exceeding the dialect limit of "
+									+ dialect.getMaxStatementParameterCount() + " for table " + table.getName() + ".");
 				}
 				final int[] result = new int[rows.size()];
 				for (int offset = 0; offset < rows.size(); offset += maxRows) {
@@ -1068,14 +1088,12 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		}
 		final boolean hasNull = rows.stream().anyMatch(row -> row.get(identityColumn) == null);
 		final boolean hasValue = rows.stream().anyMatch(row -> row.get(identityColumn) != null);
-		if (hasNull && dialect.requiresIdentitySequenceForGeneratedKeys()
-				&& identityColumn.getSequenceName() == null) {
-			throw new SQLException("Dialect " + dialect.getProductName() + " cannot return generated identity values for "
-					+ identityColumn.getTable().getName() + "." + identityColumn.getName()
-					+ "; associate an explicit sequence with the identity column.");
+		if (hasNull && dialect.requiresIdentitySequenceForGeneratedKeys() && identityColumn.getSequenceName() == null) {
+			throw new SQLException("Dialect " + dialect.getProductName()
+					+ " cannot return generated identity values for " + identityColumn.getTable().getName() + "."
+					+ identityColumn.getName() + "; associate an explicit sequence with the identity column.");
 		}
-		if ((identityColumn.isIdentity()
-				&& identityColumn.getIdentityGenerationType() == IdentityGenerationType.Always)
+		if ((identityColumn.isIdentity() && identityColumn.getIdentityGenerationType() == IdentityGenerationType.Always)
 				|| identityColumn.getSequenceName() == null) {
 			return false;
 		}
@@ -1124,14 +1142,13 @@ public class JdbcTreeDataSession implements AutoCloseable {
 						+ " input rows in table " + identityColumn.getTable().getName() + ".");
 			}
 		} finally {
-			executionTracker.record(identityColumn.getTable(), SqlType.INSERT,
-					Arrays.copyOf(result, index), rowSize);
+			executionTracker.record(identityColumn.getTable(), SqlType.INSERT, Arrays.copyOf(result, index), rowSize);
 		}
 		return result;
 	}
 
-	private int[] executeInsertRows(final StatementHolder holder, final SqlSignature sqlSignature,
-			final List<Row> rows) throws SQLException {
+	private int[] executeInsertRows(final StatementHolder holder, final SqlSignature sqlSignature, final List<Row> rows)
+			throws SQLException {
 		final int rowSize = rows.size();
 		PreparedStatement statement = holder.getStatement(sqlSignature, rowSize, rows);
 		if (statement == null) {
@@ -1155,8 +1172,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		return result;
 	}
 
-	private boolean handleStatementHolder(final TableRelation tableRelation,
-			List<Row> rows, TableOperationMode mode) throws SQLException {
+	private boolean handleStatementHolder(final TableRelation tableRelation, List<Row> rows, TableOperationMode mode)
+			throws SQLException {
 		final SqlSignature sqlSignature = tableRelation.getOrCreateSqlSignature(rows);
 		List<Row> filteredRows = rows.stream()
 				.filter(row -> row.getParentRow() == null || !row.getParentRow().isDelete()).toList();// 親が削除された行は除外
@@ -1355,7 +1372,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 						}
 					}
 					final Object context = childSelectContexts.containsKey(tableRelation)
-							? childSelectContexts.get(tableRelation) : rootRows;
+							? childSelectContexts.get(tableRelation)
+							: rootRows;
 					PreparedStatement statement = holder.getStatement(sqlSignature, rootRows.size(), context);
 					if (statement == null) {
 						statement = holder.createStatement(connection, sqlSignature, rootRows.size(), context, false,

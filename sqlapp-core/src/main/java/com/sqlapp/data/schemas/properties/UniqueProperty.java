@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface UniqueProperty<T> {
-	
+
 	boolean isUnique();
 
 	T setUnique(boolean unique);

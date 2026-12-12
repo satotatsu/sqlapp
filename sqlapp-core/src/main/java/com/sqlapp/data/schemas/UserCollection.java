@@ -28,8 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public final class UserCollection extends AbstractNamedObjectCollection<User>
-		implements HasParent<Catalog>
-, NewElement<User, UserCollection>{
+		implements HasParent<Catalog>, NewElement<User, UserCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -48,15 +47,15 @@ public final class UserCollection extends AbstractNamedObjectCollection<User>
 	}
 
 	@Override
-	protected Supplier<UserCollection> newInstance(){
-		return ()->new UserCollection();
+	protected Supplier<UserCollection> newInstance() {
+		return () -> new UserCollection();
 	}
 
 	@Override
-	public UserCollection clone(){
-		return (UserCollection)super.clone();
+	public UserCollection clone() {
+		return (UserCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -90,6 +89,6 @@ public final class UserCollection extends AbstractNamedObjectCollection<User>
 
 	@Override
 	protected Supplier<User> getElementSupplier() {
-		return ()->new User();
+		return () -> new User();
 	}
 }

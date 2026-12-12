@@ -40,28 +40,24 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class TableSpace extends AbstractNamedObject<TableSpace> implements
-		HasParent<TableSpaceCollection>,ReadonlyProperty<TableSpace>
-	,OwnerProperty<TableSpace>
-	,DefaultProperty<TableSpace>
-	,LocationProperty<TableSpace>
-	,TableSpaceFilesProperty<TableSpace>{
+public final class TableSpace extends AbstractNamedObject<TableSpace>
+		implements HasParent<TableSpaceCollection>, ReadonlyProperty<TableSpace>, OwnerProperty<TableSpace>,
+		DefaultProperty<TableSpace>, LocationProperty<TableSpace>, TableSpaceFilesProperty<TableSpace> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 3891888286502076232L;
 	/**
 	 * テーブルスペースのロケーション(Postgresの場合ディレクトリ)
 	 */
-	private String location = (String)SchemaProperties.LOCATION.getDefaultValue();
+	private String location = (String) SchemaProperties.LOCATION.getDefaultValue();
 	/** テーブルスペースのオーナー */
 	@SuppressWarnings("unused")
 	private final User owner = null;
 	/** テーブルスペースファイルコレクション */
-	private TableSpaceFileCollection tableSpaceFiles = new TableSpaceFileCollection(
-			this);
+	private TableSpaceFileCollection tableSpaceFiles = new TableSpaceFileCollection(this);
 	/** デフォルトスペース */
-	private boolean _default = (Boolean)SchemaProperties.DEFAULT.getDefaultValue();
+	private boolean _default = (Boolean) SchemaProperties.DEFAULT.getDefaultValue();
 	/** 読み込み専用 */
-	private Boolean readonly = (Boolean)SchemaProperties.READONLY.getDefaultValue();
+	private Boolean readonly = (Boolean) SchemaProperties.READONLY.getDefaultValue();
 
 	@Override
 	public boolean isDefault() {
@@ -86,11 +82,11 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	@Override
-	protected TableSpace setParent(final DbCommonObject<?> parent){
+	protected TableSpace setParent(final DbCommonObject<?> parent) {
 		super.setParent(parent);
 		return instance();
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 * 
@@ -108,10 +104,10 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	@Override
-	protected Supplier<TableSpace> newInstance(){
-		return ()->new TableSpace();
+	protected Supplier<TableSpace> newInstance() {
+		return () -> new TableSpace();
 	}
-	
+
 	/**
 	 * @return the location
 	 */
@@ -121,8 +117,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	/**
-	 * @param location
-	 *            the location to set
+	 * @param location the location to set
 	 */
 	@Override
 	public TableSpace setLocation(final String location) {
@@ -131,8 +126,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(final StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.LOCATION.getLabel(), this.getLocation());
 		stax.writeAttribute(SchemaProperties.OWNER_NAME.getLabel(), this.getOwnerName());
 		if (this.isDefault()) {
@@ -143,8 +137,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(final StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(final StaxWriter stax) throws XMLStreamException {
 		if (!isEmpty(tableSpaceFiles)) {
 			tableSpaceFiles.writeXml(stax);
 		}
@@ -201,8 +194,7 @@ public final class TableSpace extends AbstractNamedObject<TableSpace> implements
 	}
 
 	/**
-	 * @param tableSpaceFiles
-	 *            the tableSpaceFiles to set
+	 * @param tableSpaceFiles the tableSpaceFiles to set
 	 */
 	protected TableSpace setTableSpaceFiles(final TableSpaceFileCollection tableSpaceFiles) {
 		this.tableSpaceFiles = tableSpaceFiles;

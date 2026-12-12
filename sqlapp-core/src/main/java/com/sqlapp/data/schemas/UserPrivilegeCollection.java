@@ -27,9 +27,8 @@ import java.util.ArrayList;
  * UserPrivilegeのコレクション
  * 
  */
-public final class UserPrivilegeCollection extends
-		AbstractDbObjectCollection<UserPrivilege> implements HasParent<Catalog>
-, NewElement<UserPrivilege, UserPrivilegeCollection>{
+public final class UserPrivilegeCollection extends AbstractDbObjectCollection<UserPrivilege>
+		implements HasParent<Catalog>, NewElement<UserPrivilege, UserPrivilegeCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -47,18 +46,20 @@ public final class UserPrivilegeCollection extends
 	protected UserPrivilegeCollection(Catalog catalog) {
 		super(catalog);
 	}
-	
+
 	@Override
-	protected Supplier<UserPrivilegeCollection> newInstance(){
-		return ()->new UserPrivilegeCollection();
+	protected Supplier<UserPrivilegeCollection> newInstance() {
+		return () -> new UserPrivilegeCollection();
 	}
 
 	@Override
-	public UserPrivilegeCollection clone(){
-		return (UserPrivilegeCollection)super.clone();
+	public UserPrivilegeCollection clone() {
+		return (UserPrivilegeCollection) super.clone();
 	}
 
-	/** Preserve grants with distinct grantors or supplemental principal identities. */
+	/**
+	 * Preserve grants with distinct grantors or supplemental principal identities.
+	 */
 	@Override
 	public boolean addAll(Collection<? extends UserPrivilege> privileges) {
 		boolean changed = false;
@@ -70,16 +71,18 @@ public final class UserPrivilegeCollection extends
 
 	@Override
 	public boolean addAll(int index, Collection<? extends UserPrivilege> privileges) {
-		if (index < 0 || index > size()) throw new IndexOutOfBoundsException(index);
+		if (index < 0 || index > size())
+			throw new IndexOutOfBoundsException(index);
 		int cursor = index;
 		for (UserPrivilege privilege : new ArrayList<>(privileges)) {
 			int before = size();
 			add(cursor, privilege);
-			if (size() > before) cursor++;
+			if (size() > before)
+				cursor++;
 		}
 		return cursor != index;
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof UserPrivilegeCollection)) {
@@ -108,6 +111,6 @@ public final class UserPrivilegeCollection extends
 
 	@Override
 	protected Supplier<UserPrivilege> getElementSupplier() {
-		return ()->new UserPrivilege();
+		return () -> new UserPrivilege();
 	}
 }

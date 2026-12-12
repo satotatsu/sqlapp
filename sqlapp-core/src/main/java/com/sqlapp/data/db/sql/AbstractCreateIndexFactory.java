@@ -37,7 +37,7 @@ import com.sqlapp.util.CommonUtils;
  * 
  */
 public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractCreateNamedObjectFactory<Index, S> implements AddTableObjectDetailFactory<Index, S>{
+		extends AbstractCreateNamedObjectFactory<Index, S> implements AddTableObjectDetailFactory<Index, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final Index obj) {
@@ -76,34 +76,36 @@ public abstract class AbstractCreateIndexFactory<S extends AbstractSqlBuilder<?>
 	public void addObjectDetail(final Index obj, final Table table, final S builder) {
 		addUnique(obj, table, builder);
 		builder.name(obj, false);
-		if (obj.getIndexType() != null&&this.getDialect().supportsIndexType(table, obj, obj.getIndexType())){
+		if (obj.getIndexType() != null && this.getDialect().supportsIndexType(table, obj, obj.getIndexType())) {
 			builder.space()._add(obj.getIndexType());
 		}
 		if (table != null) {
 			builder.on();
-			if (obj.getSchemaName()!=null&&table.getSchemaName()!=null&&!CommonUtils.eq(obj.getSchemaName(), table.getSchemaName())){
+			if (obj.getSchemaName() != null && table.getSchemaName() != null
+					&& !CommonUtils.eq(obj.getSchemaName(), table.getSchemaName())) {
 				builder.name(table, true);
-			} else{
+			} else {
 				builder.name(table, this.getOptions().isDecorateSchemaName());
 			}
 		}
 		builder.space()._add("(");
-		int i=0;
-		for(final ReferenceColumn col:obj.getColumns()) {
-			builder.comma(i>0);
-			addColumn(col,builder);
+		int i = 0;
+		for (final ReferenceColumn col : obj.getColumns()) {
+			builder.comma(i > 0);
+			addColumn(col, builder);
 			i++;
 		}
 		builder.space()._add(")");
 	}
 
 	protected void addUnique(final Index obj, final Table table, final S builder) {
-		builder.unique(obj.isUnique()).index().ifNotExists(table!=null&&this.getOptions().isCreateIfNotExists()).space();
+		builder.unique(obj.isUnique()).index().ifNotExists(table != null && this.getOptions().isCreateIfNotExists())
+				.space();
 	}
-	
+
 	protected void addColumn(final ReferenceColumn col, final S builder) {
 		builder.name(col);
-		if (col.getOrder()!=null&&col.getOrder()!=Order.Asc) {
+		if (col.getOrder() != null && col.getOrder() != Order.Asc) {
 			builder.space()._add(col.getOrder());
 		}
 	}

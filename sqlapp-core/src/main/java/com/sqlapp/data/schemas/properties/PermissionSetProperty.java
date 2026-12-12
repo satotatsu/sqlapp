@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.Assembly.PermissionSet;
 
 public interface PermissionSetProperty<T> {
-	
+
 	PermissionSet getPermissionSet();
 
 	T setPermissionSet(PermissionSet permissionSet);
 
-	default T setPermissionSet(String permissionSet){
+	default T setPermissionSet(String permissionSet) {
 		return setPermissionSet(PermissionSet.parse(permissionSet));
 	}
 }

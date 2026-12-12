@@ -10,7 +10,9 @@ import java.util.List;
 
 import lombok.Getter;
 
-/** Dependency-ordered, reviewable repair plan for a multi-table migration job. */
+/**
+ * Dependency-ordered, reviewable repair plan for a multi-table migration job.
+ */
 @Getter
 public final class BulkMigrationJobRepairPlan {
 	private final List<Task> tasks;
@@ -42,20 +44,17 @@ public final class BulkMigrationJobRepairPlan {
 	}
 
 	public boolean isAtomic() {
-		return tasks.stream().map(Task::repairPlan)
-				.allMatch(BulkMigrationRepairPlan::isAtomic);
+		return tasks.stream().map(Task::repairPlan).allMatch(BulkMigrationRepairPlan::isAtomic);
 	}
 
 	public boolean isUnchanged() {
-		return tasks.stream().map(Task::repairPlan)
-				.allMatch(BulkMigrationRepairPlan::isUnchanged)
+		return tasks.stream().map(Task::repairPlan).allMatch(BulkMigrationRepairPlan::isUnchanged)
 				&& fingerprint.equals(calculateFingerprint());
 	}
 
 	public void validateUnchanged() {
 		if (!isUnchanged()) {
-			throw new IllegalStateException(
-					"Migration job repair plan changed after it was created");
+			throw new IllegalStateException("Migration job repair plan changed after it was created");
 		}
 	}
 

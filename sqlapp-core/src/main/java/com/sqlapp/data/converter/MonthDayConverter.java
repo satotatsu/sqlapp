@@ -22,7 +22,10 @@ package com.sqlapp.data.converter;
 import java.time.MonthDay;
 import java.time.temporal.TemporalAccessor;
 
-/** Converts ISO month-day text (--MM-dd) or date fields without inventing a year or zone. */
+/**
+ * Converts ISO month-day text (--MM-dd) or date fields without inventing a year
+ * or zone.
+ */
 public class MonthDayConverter extends AbstractConverter<MonthDay> {
 
 	private static final long serialVersionUID = 1L;

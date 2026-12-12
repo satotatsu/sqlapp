@@ -9,6 +9,5 @@ package com.sqlapp.data.schemas;
  * Temporal period dimension.
  */
 public enum TemporalPeriodType {
-	SYSTEM_TIME,
-	APPLICATION_TIME
+	SYSTEM_TIME, APPLICATION_TIME
 }

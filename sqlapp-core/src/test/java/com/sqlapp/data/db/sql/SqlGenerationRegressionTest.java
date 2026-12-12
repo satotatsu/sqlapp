@@ -29,12 +29,17 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 			if (partial) {
 				table.getIndexes().add("partial", table.getColumns().get("id")).setUnique(true).setWhere("value > 0");
 			}
-			for (SqlType type : List.of(SqlType.UPDATE, SqlType.DELETE, SqlType.MERGE, SqlType.INSERT_SELECT_NOT_EXISTS)) {
+			for (SqlType type : List.of(SqlType.UPDATE, SqlType.DELETE, SqlType.MERGE,
+					SqlType.INSERT_SELECT_NOT_EXISTS)) {
 				SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, type);
-				factory.getTableOptions().setUpdateKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
-				factory.getTableOptions().setDeleteKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
-				factory.getTableOptions().setMergeKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
-				factory.getTableOptions().setInsertSelectNotExistsKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
+				factory.getTableOptions()
+						.setUpdateKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
+				factory.getTableOptions()
+						.setDeleteKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
+				factory.getTableOptions()
+						.setMergeKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
+				factory.getTableOptions().setInsertSelectNotExistsKeyColumnsMatchingStrategy(
+						t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
 				assertThrows(MissingWhereClauseKeyException.class, () -> factory.createSql(table), type.toString());
 			}
 		}
@@ -45,7 +50,8 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 		Table table = table("target");
 		table.getIndexes().add("whole", table.getColumns().get("id")).setUnique(true);
 		SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, SqlType.DELETE);
-		factory.getTableOptions().setDeleteKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
+		factory.getTableOptions()
+				.setDeleteKeyColumnsMatchingStrategy(t -> ColumnSelectionStrategy.NOT_NULL_UNIQUE_INDEX);
 		assertTrue(factory.createSql(table).get(0).getSqlText().contains("AND \"id\" ="));
 	}
 
@@ -64,7 +70,8 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 			}
 			assertTrue(ColumnAnalyzer.NOT_NULL_UNIQUE_INDEX.getKeyColumns(table).isEmpty());
 			assertTrue(ColumnAnalyzer.NOT_NULL_UNIQUE_INDEXES.getKeyColumnsList(table).isEmpty());
-			for (SqlType type : List.of(SqlType.UPDATE, SqlType.DELETE, SqlType.MERGE, SqlType.INSERT_SELECT_NOT_EXISTS)) {
+			for (SqlType type : List.of(SqlType.UPDATE, SqlType.DELETE, SqlType.MERGE,
+					SqlType.INSERT_SELECT_NOT_EXISTS)) {
 				SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, type);
 				assertThrows(MissingWhereClauseKeyException.class, () -> factory.createSql(table), type.toString());
 			}
@@ -123,8 +130,7 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 		assertTrue(ColumnAnalyzer.NOT_NULL_UNIQUE_INDEXES.getKeyColumnsList(table).isEmpty());
 		for (SqlType type : List.of(SqlType.UPDATE, SqlType.DELETE, SqlType.MERGE, SqlType.INSERT_SELECT_NOT_EXISTS)) {
 			SqlFactory<Table> factory = sqlFactoryRegistry.getSqlFactory(table, type);
-			assertThrows(MissingWhereClauseKeyException.class,
-					() -> factory.createSql(table), type.toString());
+			assertThrows(MissingWhereClauseKeyException.class, () -> factory.createSql(table), type.toString());
 		}
 	}
 
@@ -222,8 +228,9 @@ class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 		AlterTableFactory factory = (AlterTableFactory) sqlFactoryRegistry.getSqlFactory(target, SqlType.ALTER);
 		List<SqlOperation> operations = new ArrayList<>();
 		factory.addRenameOrAlterColumn(original, target, oldColumn.diff(newColumn), operations);
-		assertEquals(List.of("ALTER TABLE \"target\" RENAME COLUMN \"value\" TO \"renamed\"",
-				"ALTER TABLE \"target\" ALTER COLUMN \"renamed\" BIGINT NOT NULL"),
+		assertEquals(
+				List.of("ALTER TABLE \"target\" RENAME COLUMN \"value\" TO \"renamed\"",
+						"ALTER TABLE \"target\" ALTER COLUMN \"renamed\" BIGINT NOT NULL"),
 				operations.stream().map(SqlOperation::getSqlText).toList());
 		assertEquals("value", oldColumn.getName());
 		assertEquals("renamed", newColumn.getName());

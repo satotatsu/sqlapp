@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface UnloggedProperty<T> {
-	
+
 	public boolean isUnlogged();
 
 	public T setUnlogged(boolean unlogged);

@@ -23,10 +23,11 @@ import com.sqlapp.data.geometry.Circle;
 
 /**
  * Circle配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class CircleArrayConverter extends AbstractArrayConverter<Circle[],Circle>{
+public class CircleArrayConverter extends AbstractArrayConverter<Circle[], Circle> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class CircleArrayConverter extends AbstractArrayConverter<Circle[],Circle
 
 	@Override
 	protected void setArray(Circle[] array, int i, Circle value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

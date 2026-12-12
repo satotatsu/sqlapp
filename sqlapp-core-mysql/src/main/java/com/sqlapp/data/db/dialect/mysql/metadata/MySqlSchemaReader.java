@@ -23,6 +23,8 @@ import static com.sqlapp.util.DbUtils.getStringValue;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Set;
 
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.information_schema.metadata.AbstractISSchemaReader;
@@ -52,6 +54,8 @@ import com.sqlapp.data.db.metadata.TypeReader;
 import com.sqlapp.data.db.metadata.ViewReader;
 import com.sqlapp.data.db.metadata.XmlSchemaReader;
 import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.ProductVersionInfo;
+import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.jdbc.ExResultSet;
 
 /**
@@ -64,6 +68,20 @@ public class MySqlSchemaReader extends AbstractISSchemaReader {
 
 	public MySqlSchemaReader(Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	protected List<Schema> doGetAll(Connection connection, ParametersContext context,
+			ProductVersionInfo productVersionInfo) {
+		var schemas = super.doGetAll(connection, context, productVersionInfo);
+		if (!schemas.isEmpty()) {
+			// This is connection/server metadata, not a query for each schema/table.
+			String mode = getStringValue(connection, "SELECT CAST(@@lower_case_table_names AS CHAR)");
+			if (!Set.of("0", "1", "2").contains(mode))
+				throw new IllegalStateException("Cannot establish MySQL table-name case semantics");
+			for (var schema : schemas) schema.setCaseSensitive("0".equals(mode));
+		}
+		return schemas;
 	}
 
 	@Override

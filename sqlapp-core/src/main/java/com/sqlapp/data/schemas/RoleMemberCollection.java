@@ -25,9 +25,8 @@ import java.util.function.Supplier;
  * RoleMemberのコレクション
  * 
  */
-public final class RoleMemberCollection extends
-		AbstractDbObjectCollection<RoleMember> implements HasParent<Catalog>
-, NewElement<RoleMember, RoleMemberCollection>{
+public final class RoleMemberCollection extends AbstractDbObjectCollection<RoleMember>
+		implements HasParent<Catalog>, NewElement<RoleMember, RoleMemberCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -47,10 +46,10 @@ public final class RoleMemberCollection extends
 	}
 
 	@Override
-	protected Supplier<RoleMemberCollection> newInstance(){
-		return ()->new RoleMemberCollection();
+	protected Supplier<RoleMemberCollection> newInstance() {
+		return () -> new RoleMemberCollection();
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof RoleMemberCollection)) {
@@ -64,7 +63,7 @@ public final class RoleMemberCollection extends
 
 	@Override
 	public RoleMemberCollection clone() {
-		return (RoleMemberCollection)super.clone();
+		return (RoleMemberCollection) super.clone();
 	}
 
 	/*
@@ -84,6 +83,6 @@ public final class RoleMemberCollection extends
 
 	@Override
 	protected Supplier<RoleMember> getElementSupplier() {
-		return ()->new RoleMember();
+		return () -> new RoleMember();
 	}
 }

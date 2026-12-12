@@ -18,8 +18,10 @@
  */
 
 package com.sqlapp.util;
+
 /**
  * インスタンス作成用インタフェース
+ * 
  * @author satoh
  *
  * @param <T>

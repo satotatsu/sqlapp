@@ -25,31 +25,31 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.util.CommonUtils;
 
 public enum ClassDefaultTypes {
-	/**String*/
-	TEXT(new Class<?>[]{String.class}, DataType.VARCHAR,1024L),
-	/**String*/
-	LONGTEXT(new Class<?>[]{String.class}, DataType.VARCHAR,CommonUtils.LEN_2GB),
-	/**boolean*/
-	BOOLEAN(new Class<?>[]{boolean.class, Boolean.class}, DataType.BOOLEAN),
-	/**Integer*/
-	INTEGER(new Class<?>[]{int.class, Integer.class}, DataType.INT),
-	/**Long*/
-	BIGINT(new Class<?>[]{long.class, Long.class}, DataType.BIGINT),
-	/**Date*/
-	Date(new Class<?>[]{java.util.Date.class}, DataType.DATETIME),
-	;
-	private ClassDefaultTypes(Class<?>[] clazzes, DataType types, Long maxlength){
-		this.clazzes=CommonUtils.set(clazzes);
-		this.types=types;
-		this.maxlength=maxlength;
+	/** String */
+	TEXT(new Class<?>[] { String.class }, DataType.VARCHAR, 1024L),
+	/** String */
+	LONGTEXT(new Class<?>[] { String.class }, DataType.VARCHAR, CommonUtils.LEN_2GB),
+	/** boolean */
+	BOOLEAN(new Class<?>[] { boolean.class, Boolean.class }, DataType.BOOLEAN),
+	/** Integer */
+	INTEGER(new Class<?>[] { int.class, Integer.class }, DataType.INT),
+	/** Long */
+	BIGINT(new Class<?>[] { long.class, Long.class }, DataType.BIGINT),
+	/** Date */
+	Date(new Class<?>[] { java.util.Date.class }, DataType.DATETIME),;
+
+	private ClassDefaultTypes(Class<?>[] clazzes, DataType types, Long maxlength) {
+		this.clazzes = CommonUtils.set(clazzes);
+		this.types = types;
+		this.maxlength = maxlength;
 	}
 
-	private ClassDefaultTypes(Class<?>[] clazzes, DataType types){
-		this.clazzes=CommonUtils.set(clazzes);
-		this.types=types;
-		this.maxlength=null;
+	private ClassDefaultTypes(Class<?>[] clazzes, DataType types) {
+		this.clazzes = CommonUtils.set(clazzes);
+		this.types = types;
+		this.maxlength = null;
 	}
-	
+
 	/**
 	 * Javaの型
 	 */
@@ -62,6 +62,7 @@ public enum ClassDefaultTypes {
 	 * 最大長
 	 */
 	private final Long maxlength;
+
 	/**
 	 * @return the clazzes
 	 */
@@ -85,22 +86,23 @@ public enum ClassDefaultTypes {
 
 	/**
 	 * Javaのクラスと最大長から対応するEnumを取得します。
-	 * @param clazz Javaのクラス
+	 * 
+	 * @param clazz     Javaのクラス
 	 * @param maxlength 最大長
 	 * @return enum
 	 */
-	public static ClassDefaultTypes getTypes(Class<?> clazz, Long maxlength){
-		for(ClassDefaultTypes val:values()){
-			if (val.getClazzes().contains(clazz)){
-				if (maxlength!=null&&val.getMaxlength()!=null){
-					if (val.getMaxlength().compareTo(maxlength)>=0){
+	public static ClassDefaultTypes getTypes(Class<?> clazz, Long maxlength) {
+		for (ClassDefaultTypes val : values()) {
+			if (val.getClazzes().contains(clazz)) {
+				if (maxlength != null && val.getMaxlength() != null) {
+					if (val.getMaxlength().compareTo(maxlength) >= 0) {
 						return val;
 					}
 				}
 			}
 		}
-		for(ClassDefaultTypes val:values()){
-			if (val.getClazzes().contains(clazz)){
+		for (ClassDefaultTypes val : values()) {
+			if (val.getClazzes().contains(clazz)) {
 				return val;
 			}
 		}
@@ -109,23 +111,24 @@ public enum ClassDefaultTypes {
 
 	/**
 	 * Javaのクラスと最大長から対応するEnumを取得します。
-	 * @param clazz Javaのクラス
+	 * 
+	 * @param clazz     Javaのクラス
 	 * @param maxlength 最大長
 	 * @return enum
 	 */
-	public static ClassDefaultTypes getTypes(Class<?> clazz, long maxlength){
+	public static ClassDefaultTypes getTypes(Class<?> clazz, long maxlength) {
 		return getTypes(clazz, Long.valueOf(maxlength));
 	}
 
-	
 	/**
 	 * Javaのクラスから対応するEnumを取得します。
+	 * 
 	 * @param clazz Javaのクラス
 	 * @return enum
 	 */
-	public static ClassDefaultTypes getTypes(Class<?> clazz){
-		for(ClassDefaultTypes val:values()){
-			if (val.getClazzes().contains(clazz)){
+	public static ClassDefaultTypes getTypes(Class<?> clazz) {
+		for (ClassDefaultTypes val : values()) {
+			if (val.getClazzes().contains(clazz)) {
 				return val;
 			}
 		}

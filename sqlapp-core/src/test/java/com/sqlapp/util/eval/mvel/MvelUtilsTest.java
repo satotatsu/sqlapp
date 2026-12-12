@@ -70,8 +70,10 @@ public class MvelUtilsTest {
 	@Test
 	void rejectsFloatIntervalsWithoutRepresentableValuesOrValidBounds() {
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(0.99999999d, 1d));
-		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(Double.MIN_VALUE, (double) Float.MIN_VALUE));
-		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(Double.MAX_VALUE / 2d, Double.MAX_VALUE));
+		assertThrows(IllegalArgumentException.class,
+				() -> MvelUtils.nextFloat(Double.MIN_VALUE, (double) Float.MIN_VALUE));
+		assertThrows(IllegalArgumentException.class,
+				() -> MvelUtils.nextFloat(Double.MAX_VALUE / 2d, Double.MAX_VALUE));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(0d));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(-1d));
 		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextFloat(1d, 1d));
@@ -112,8 +114,8 @@ public class MvelUtilsTest {
 	void preservesExistingZipWhenInputIsMissing() throws Exception {
 		Path output = temporaryDirectory.resolve("archive.zip");
 		Files.writeString(output, "original");
-		assertThrows(IOException.class, () -> MvelUtils.writeZip(
-				temporaryDirectory.resolve("missing").toString(), output.toString()));
+		assertThrows(IOException.class,
+				() -> MvelUtils.writeZip(temporaryDirectory.resolve("missing").toString(), output.toString()));
 		assertEquals("original", Files.readString(output));
 		try (var files = Files.list(temporaryDirectory)) {
 			assertEquals(1, files.count());
@@ -254,4 +256,38 @@ public class MvelUtilsTest {
 		assertTrue(val < 8);
 	}
 
+	private static String randomValues() {
+		return MvelUtils.nextInt(1000) + "," + MvelUtils.nextLong(1L, 1000L) + "," + MvelUtils.nextDouble(1d) + ","
+				+ MvelUtils.nextFloat(1d) + "," + MvelUtils.nextHex(8) + "," + MvelUtils.nextAlphaNumeric(8) + ","
+				+ MvelUtils.nextAlpha(8) + "," + MvelUtils.nextUUID();
+	}
+
+	@Test
+	public void testSeededRandomIsReproducibleAndRestored() {
+		final java.util.Random previous = MvelUtils.setRandom(new java.util.Random(42));
+		final String first;
+		try {
+			first = randomValues();
+		} finally {
+			MvelUtils.setRandom(previous);
+		}
+		assertNull(previous);
+		MvelUtils.setRandom(new java.util.Random(42));
+		try {
+			assertEquals(first, randomValues());
+		} finally {
+			MvelUtils.setRandom(null);
+		}
+		// Without a seed the values come from ThreadLocalRandom again.
+		assertTrue(!first.equals(randomValues()));
+	}
+
+	@Test
+	public void testNextUUIDIsVersion4() {
+		final java.util.UUID uuid = MvelUtils.nextUUID();
+		assertEquals(4, uuid.version());
+		assertEquals(2, uuid.variant());
+		assertTrue(MvelUtils.nextHex(5).matches("[0-9a-f]{5}"));
+		assertThrows(IllegalArgumentException.class, () -> MvelUtils.nextHex(0));
+	}
 }

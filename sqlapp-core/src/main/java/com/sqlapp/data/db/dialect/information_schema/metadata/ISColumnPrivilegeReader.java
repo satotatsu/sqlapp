@@ -48,8 +48,7 @@ public class ISColumnPrivilegeReader extends ColumnPrivilegeReader {
 	}
 
 	@Override
-	protected List<ColumnPrivilege> doGetAll(Connection connection,
-			ParametersContext context,
+	protected List<ColumnPrivilege> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<ColumnPrivilege> result = list();
@@ -63,8 +62,7 @@ public class ISColumnPrivilegeReader extends ColumnPrivilegeReader {
 		return result;
 	}
 
-	protected ColumnPrivilege createColumnPrivilege(ExResultSet rs)
-			throws SQLException {
+	protected ColumnPrivilege createColumnPrivilege(ExResultSet rs) throws SQLException {
 		String catalogName = getString(rs, TABLE_CATALOG);
 		String schemaName = getString(rs, TABLE_SCHEMA);
 		String objectName = getString(rs, TABLE_NAME);
@@ -81,8 +79,7 @@ public class ISColumnPrivilegeReader extends ColumnPrivilegeReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(ISColumnPrivilegeReader.class).getString(
-				"columnPrivileges.sql");
+		SqlNode node = getSqlNodeCache(ISColumnPrivilegeReader.class).getString("columnPrivileges.sql");
 		return node;
 	}
 }

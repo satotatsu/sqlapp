@@ -163,12 +163,25 @@ final class TransferNameMappingProjection {
 			targets.put(table.getName(), target);
 			columnNames.put(table.getName(), names);
 		}
+		final var sourceDialect = TransferDefaultConversions.sourceDialect(source);
+		final java.util.function.UnaryOperator<String> quote = sourceDialect != null ? sourceDialect::quote
+				: name -> name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : "\"" + name.replace("\"", "\"\"") + "\"";
 		for (var table : canonicalSelection) {
 			var target = targets.get(table.getName());
 			var names = columnNames.get(table.getName());
+			// Column names in CHECK conditions, computed columns and index predicates.
+			for (var column : target.getColumns()) {
+				if (column.getCheckConstraint() != null)
+					column.getCheckConstraint()
+							.setExpression(renamed(column.getCheckConstraint().getExpression(), names, quote));
+				column.setFormula(renamed(column.getFormula(), names, quote));
+			}
 			for (int i = 0; i < table.getConstraints().size(); i++) {
 				var original = table.getConstraints().get(i);
 				var copied = target.getConstraints().get(i);
+				if (original instanceof com.sqlapp.data.schemas.CheckConstraint check
+						&& copied instanceof com.sqlapp.data.schemas.CheckConstraint output)
+					output.setExpression(renamed(check.getExpression(), names, quote));
 				if (original instanceof AbstractColumnConstraint<?> columns
 						&& copied instanceof AbstractColumnConstraint<?> output) {
 					var resolved = columns.getColumns().stream().map(column -> column(target, names, column.getName()))
@@ -202,12 +215,20 @@ final class TransferNameMappingProjection {
 				var copy = target.getIndexes().get(i);
 				references(index.getColumns(), copy.getColumns(), target, names);
 				references(index.getIncludes(), copy.getIncludes(), target, names);
+				copy.setWhere(renamed(index.getWhere(), names, quote));
 			}
 		}
 		SchemaUtils.validate(projected);
 		return new Projection(projected, Collections.unmodifiableMap(targets), renamed,
 				Collections.unmodifiableMap(sourceKeys), Collections.unmodifiableMap(conversions),
 				Collections.unmodifiableMap(copyTypes), Collections.unmodifiableSet(contracts));
+	}
+
+	/** SQL text with renamed columns; unreadable text is kept as written. */
+	private static String renamed(String sql, Map<String, String> names,
+			java.util.function.UnaryOperator<String> quote) {
+		var renamed = com.sqlapp.data.db.dialect.defaultvalue.ExpressionIdentifiers.rename(sql, names, quote);
+		return renamed == null ? sql : renamed;
 	}
 
 	private static Column column(Table table, Map<String, String> names, String sourceName) {

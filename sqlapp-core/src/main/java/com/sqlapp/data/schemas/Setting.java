@@ -36,13 +36,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class Setting extends AbstractNamedObject<Setting> implements
-		HasParent<SettingCollection>
-	,ValueProperty<Setting>
-	,DisplayValueProperty<Setting>
-	,DefaultValueProperty<Setting>
-	,DefaultProperty<Setting>
-	{
+public final class Setting extends AbstractNamedObject<Setting> implements HasParent<SettingCollection>,
+		ValueProperty<Setting>, DisplayValueProperty<Setting>, DefaultValueProperty<Setting>, DefaultProperty<Setting> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 2944673540434794114L;
 	/** 値 */
@@ -52,7 +47,7 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 	/** Default value. */
 	private String defaultValue = null;
 	/** デフォルト */
-	private boolean _default = (Boolean)SchemaProperties.DEFAULT.getDefaultValue();
+	private boolean _default = (Boolean) SchemaProperties.DEFAULT.getDefaultValue();
 
 	public Setting() {
 	}
@@ -62,10 +57,10 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 	}
 
 	@Override
-	protected Supplier<Setting> newInstance(){
-		return ()->new Setting();
+	protected Supplier<Setting> newInstance() {
+		return () -> new Setting();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -104,8 +99,7 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.VALUE.getLabel(), this.getValue());
 		stax.writeAttribute(SchemaProperties.DISPLAY_VALUE.getLabel(), this.getDisplayValue());
@@ -122,8 +116,7 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 	}
 
 	/**
-	 * @param value
-	 *            the value to set
+	 * @param value the value to set
 	 */
 	@Override
 	public Setting setValue(String value) {
@@ -140,8 +133,7 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 	}
 
 	/**
-	 * @param displayValue
-	 *            the displayValue to set
+	 * @param displayValue the displayValue to set
 	 */
 	@Override
 	public Setting setDisplayValue(String displayValue) {
@@ -159,7 +151,7 @@ public final class Setting extends AbstractNamedObject<Setting> implements
 		this.defaultValue = defaultValue;
 		return this;
 	}
-	
+
 	@Override
 	public boolean isDefault() {
 		return _default;

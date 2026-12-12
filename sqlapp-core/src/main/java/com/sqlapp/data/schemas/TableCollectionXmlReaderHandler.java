@@ -29,13 +29,12 @@ import com.sqlapp.util.StaxReader;
  * @author satoh
  * 
  */
-class TableCollectionXmlReaderHandler extends
-AbstractNamedObjectCollectionXmlReaderHandler<TableCollection> {
+class TableCollectionXmlReaderHandler extends AbstractNamedObjectCollectionXmlReaderHandler<TableCollection> {
 
 	public TableCollectionXmlReaderHandler() {
-		super(()->new TableCollection());
+		super(() -> new TableCollection());
 	}
-	
+
 	protected TableCollectionXmlReaderHandler(Supplier<TableCollection> supplier) {
 		super(supplier);
 	}
@@ -45,10 +44,9 @@ AbstractNamedObjectCollectionXmlReaderHandler<TableCollection> {
 		super.initializeSetValue();
 		setChild(new Table().getDbObjectXmlReaderHandler());
 	}
-	
+
 	@Override
-	protected void finishDoHandle(StaxReader reader, Object parentObject,
-			TableCollection tables) {
+	protected void finishDoHandle(StaxReader reader, Object parentObject, TableCollection tables) {
 		setConstraints(tables);
 	}
 
@@ -84,7 +82,8 @@ AbstractNamedObjectCollectionXmlReaderHandler<TableCollection> {
 			Table table = SchemaUtils.getTableOnlyFromParent(column.getSchemaName(), column.getTableName(), tables);
 			if (table != null) {
 				Column fkColumn = table.getColumns().get(column.getName());
-				if (fkColumn != null) column.setColumn(fkColumn);
+				if (fkColumn != null)
+					column.setColumn(fkColumn);
 			}
 		}
 	}

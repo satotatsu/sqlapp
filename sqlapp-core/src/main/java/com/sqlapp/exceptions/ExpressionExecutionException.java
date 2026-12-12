@@ -18,23 +18,25 @@
  */
 
 package com.sqlapp.exceptions;
+
 /**
  * 式実行時例外
+ * 
  * @author satoh
  *
  */
 public class ExpressionExecutionException extends SqlappException {
 
-    /**
+	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -2000257992589583044L;
 
 	public ExpressionExecutionException(String message) {
 		super(message);
-    }
-	
-    public ExpressionExecutionException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	}
+
+	public ExpressionExecutionException(String message, Throwable cause) {
+		super(message, cause);
+	}
 }

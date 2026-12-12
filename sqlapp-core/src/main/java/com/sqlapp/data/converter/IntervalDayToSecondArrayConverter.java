@@ -23,10 +23,12 @@ import com.sqlapp.data.interval.IntervalDayToSecond;
 
 /**
  * IntervalDayToSecond配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class IntervalDayToSecondArrayConverter extends AbstractArrayConverter<IntervalDayToSecond[],IntervalDayToSecond>{
+public class IntervalDayToSecondArrayConverter
+		extends AbstractArrayConverter<IntervalDayToSecond[], IntervalDayToSecond> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +46,7 @@ public class IntervalDayToSecondArrayConverter extends AbstractArrayConverter<In
 
 	@Override
 	protected void setArray(IntervalDayToSecond[] array, int i, IntervalDayToSecond value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

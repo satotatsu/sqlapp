@@ -23,10 +23,11 @@ import java.time.LocalDateTime;
 
 /**
  * LocalDateTime Array Converter
+ * 
  * @author satoh
  *
  */
-public class LocalDateTimeArrayConverter extends AbstractArrayConverter<LocalDateTime[],LocalDateTime>{
+public class LocalDateTimeArrayConverter extends AbstractArrayConverter<LocalDateTime[], LocalDateTime> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class LocalDateTimeArrayConverter extends AbstractArrayConverter<LocalDat
 
 	@Override
 	protected void setArray(LocalDateTime[] array, int i, LocalDateTime value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

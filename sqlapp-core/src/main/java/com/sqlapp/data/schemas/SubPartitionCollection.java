@@ -27,10 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class SubPartitionCollection extends
-		AbstractSchemaObjectCollection<SubPartition> implements
-		HasParent<Partition>
-, NewElement<SubPartition, SubPartitionCollection>{
+public final class SubPartitionCollection extends AbstractSchemaObjectCollection<SubPartition>
+		implements HasParent<Partition>, NewElement<SubPartition, SubPartitionCollection> {
 
 	/**
 	 * serialVersionUID
@@ -51,13 +49,13 @@ public final class SubPartitionCollection extends
 	}
 
 	@Override
-	protected Supplier<SubPartitionCollection> newInstance(){
-		return ()->new SubPartitionCollection();
+	protected Supplier<SubPartitionCollection> newInstance() {
+		return () -> new SubPartitionCollection();
 	}
-	
+
 	@Override
-	public SubPartitionCollection clone(){
-		return (SubPartitionCollection)super.clone();
+	public SubPartitionCollection clone() {
+		return (SubPartitionCollection) super.clone();
 	}
 
 	/*
@@ -83,7 +81,7 @@ public final class SubPartitionCollection extends
 
 	@Override
 	public Partition getParent() {
-		return (Partition)super.getParent();
+		return (Partition) super.getParent();
 	}
 
 	@Override
@@ -93,6 +91,6 @@ public final class SubPartitionCollection extends
 
 	@Override
 	protected Supplier<SubPartition> getElementSupplier() {
-		return ()->new SubPartition();
+		return () -> new SubPartition();
 	}
 }

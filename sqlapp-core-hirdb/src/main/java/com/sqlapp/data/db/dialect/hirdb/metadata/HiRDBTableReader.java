@@ -1,0 +1,124 @@
+/*
+ * Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-hirdb.
+ *
+ * sqlapp-core-hirdb is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core-hirdb is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.sqlapp.data.db.dialect.hirdb.metadata;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.hirdb.HiRDB;
+import com.sqlapp.data.db.metadata.*;
+import com.sqlapp.data.parameter.ParametersContext;
+import com.sqlapp.data.schemas.ProductVersionInfo;
+import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.ExResultSet;
+
+/**
+ * One dictionary query per table set. Physical attributes are retained for
+ * inspection.
+ */
+public class HiRDBTableReader extends TableReader {
+	/**
+	 * Creates this HiRDB component.
+	 * 
+	 * @param dialect owning dialect
+	 */
+	public HiRDBTableReader(Dialect dialect) {
+		super(dialect);
+	}
+
+	@Override
+	protected List<Table> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
+		List<Table> result = new ArrayList<>();
+		execute(connection, getSqlNodeCache().getString("tables.sql"), context, new HiRDBResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(ExResultSet rs) throws SQLException {
+				String schema = getString(rs, "TABLE_SCHEMA");
+				if (getReaderOptions().isExcludeSystemObjects() && "MASTER".equals(schema))
+					return;
+				Table table = createTable(getString(rs, "TABLE_NAME"));
+				table.setSchemaName(schema);
+				if ("GLOBAL TEMPORARY".equals(getString(rs, "TABLE_TYPE"))) {
+					table.setTableType(Table.TableType.Temporary);
+					String commitRows = getString(rs, "TMP_COMMIT_ROWS");
+					if (!"D".equals(commitRows) && !"P".equals(commitRows))
+						throw new SQLException("Unknown HiRDB temporary-table lifetime: " + commitRows);
+					table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", commitRows);
+				}
+				table.setRemarks(getString(rs, "TABLE_COMMENT"));
+				table.setTableSpaceName(getString(rs, "RDAREA_NAME"));
+				int checkCount = rs.getInt("N_CHECK");
+				table.getSpecifics().put("hirdb.N_CHECK", Integer.toString(checkCount));
+				if (checkCount > 0 && ((HiRDB) getDialect()).getMetadataCharset() == null)
+					throw new SQLException("Set " + HiRDB.METADATA_CHARSET_OPTION + " to read binary CHECK source for "
+							+ schema + "." + table.getName());
+				for (String field : List.of("FIX_TABLE", "DCOLUMN_NAME", "SHARED")) {
+					String value = getString(rs, field);
+					if (value != null && !value.isBlank())
+						table.getSpecifics().put("hirdb." + field, value);
+				}
+				result.add(table);
+			}
+		});
+		return result;
+	}
+
+	@Override
+	protected void setMetadataDetail(Connection connection, ParametersContext context, List<Table> tables)
+			throws SQLException {
+		super.setMetadataDetail(connection, context, tables);
+		for (Table table : tables) {
+			String expected = table.getSpecifics().get("hirdb.N_CHECK");
+			if (expected != null && Integer.parseInt(expected) != table.getConstraints().getCheckConstraints().size())
+				throw new SQLException(
+						"Incomplete HiRDB CHECK metadata: " + table.getSchemaName() + "." + table.getName());
+		}
+	}
+
+	@Override
+	protected ColumnReader newColumnReader() {
+		return new HiRDBColumnReader(getDialect());
+	}
+
+	@Override
+	protected IndexReader newIndexReader() {
+		return new HiRDBIndexReader(getDialect());
+	}
+
+	@Override
+	protected UniqueConstraintReader newUniqueConstraintReader() {
+		return new HiRDBPrimaryKeyReader(getDialect());
+	}
+
+	@Override
+	protected ForeignKeyConstraintReader newForeignKeyConstraintReader() {
+		return new HiRDBForeignKeyReader(getDialect());
+	}
+
+	@Override
+	protected CheckConstraintReader newCheckConstraintReader() {
+		return new HiRDBCheckConstraintReader(getDialect());
+	}
+
+	@Override
+	protected ExcludeConstraintReader newExcludeConstraintReader() {
+		return null;
+	}
+}

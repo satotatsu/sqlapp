@@ -38,15 +38,15 @@ public abstract class AbstractAlterTriggerFactory<S extends AbstractSqlBuilder<?
 		extends AbstractAlterNamedObjectFactory<S> {
 
 	@Override
-	protected List<SqlOperation> doCreateDiffSql(DbObjectDifference difference, Map<String, Difference<?>> allDiff){
-		List<SqlOperation> list=CommonUtils.list();
-		if (difference.getOriginal()!=null){
-			list.addAll(this.getSqlFactoryRegistry().createSql((Trigger)difference.getOriginal(), SqlType.DROP));
+	protected List<SqlOperation> doCreateDiffSql(DbObjectDifference difference, Map<String, Difference<?>> allDiff) {
+		List<SqlOperation> list = CommonUtils.list();
+		if (difference.getOriginal() != null) {
+			list.addAll(this.getSqlFactoryRegistry().createSql((Trigger) difference.getOriginal(), SqlType.DROP));
 		}
-		if (difference.getTarget()!=null){
-			list.addAll(this.getSqlFactoryRegistry().createSql((Trigger)difference.getTarget(), SqlType.CREATE));
+		if (difference.getTarget() != null) {
+			list.addAll(this.getSqlFactoryRegistry().createSql((Trigger) difference.getTarget(), SqlType.CREATE));
 		}
 		return list;
 	}
-	
+
 }

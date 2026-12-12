@@ -1,0 +1,15 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/com/google/re2j/re2j/1.1/re2j-1.1-sources.jar
+
+Source: com/google/re2j/CharClass.java
+// Copyright 2010 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+Source: com/google/re2j/Matcher.java
+// Copyright 2010 Google Inc. All Rights Reserved.
+
+Source: com/google/re2j/Simplify.java
+// Copyright 2011 The Go Authors.  All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+

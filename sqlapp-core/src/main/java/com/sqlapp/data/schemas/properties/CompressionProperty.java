@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * COMPRESSION interface
+ * 
  * @author satoh
  *
  */
 public interface CompressionProperty<T> {
 
 	boolean isCompression();
+
 	T setCompression(boolean value);
 }

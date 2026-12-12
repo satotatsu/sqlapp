@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface RulesProperty<T> extends RulesGetter{
+public interface RulesProperty<T> extends RulesGetter {
 }

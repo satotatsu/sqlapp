@@ -42,8 +42,7 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class AssemblyFile extends AbstractNamedObject<AssemblyFile>
-		implements HasParent<AssemblyFileCollection>,
-		ContentProperty<AssemblyFile>{
+		implements HasParent<AssemblyFileCollection>, ContentProperty<AssemblyFile> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 5364113040918889046L;
 	/** ファイルのバイナリ */
@@ -55,10 +54,10 @@ public final class AssemblyFile extends AbstractNamedObject<AssemblyFile>
 	public AssemblyFile(String filePath) {
 		super(filePath);
 	}
-	
+
 	@Override
-	protected Supplier<AssemblyFile> newInstance(){
-		return ()->new AssemblyFile();
+	protected Supplier<AssemblyFile> newInstance() {
+		return () -> new AssemblyFile();
 	}
 
 	@Override
@@ -70,7 +69,8 @@ public final class AssemblyFile extends AbstractNamedObject<AssemblyFile>
 			return false;
 		}
 		AssemblyFile val = cast(obj);
-		if (!equals(SchemaProperties.CONTENT, val, equalsHandler, EqualsUtils.getEqualsSupplier(this.getContent(), val.getContent()))) {
+		if (!equals(SchemaProperties.CONTENT, val, equalsHandler,
+				EqualsUtils.getEqualsSupplier(this.getContent(), val.getContent()))) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -93,33 +93,31 @@ public final class AssemblyFile extends AbstractNamedObject<AssemblyFile>
 	}
 
 	@Override
-	public AssemblyFile setContent(String value){
+	public AssemblyFile setContent(String value) {
 		return setContent(toBinary(value));
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		try {
 			if (isSource(this.getName())) {
 				stax.writeCData(SchemaProperties.CONTENT.getLabel(), new String(this.getContent(), ENCODE));
 			} else {
-				stax.writeCData(SchemaProperties.CONTENT.getLabel(),
-						BinaryUtils.encodeBase64(this.getContent()));
+				stax.writeCData(SchemaProperties.CONTENT.getLabel(), BinaryUtils.encodeBase64(this.getContent()));
 			}
 		} catch (UnsupportedEncodingException e) {
 			throw new RuntimeException(e);
 		}
 	}
 
-	public String getContentAsSource() throws UnsupportedEncodingException{
+	public String getContentAsSource() throws UnsupportedEncodingException {
 		if (isSource(this.getName())) {
 			return new String(this.getContent(), ENCODE);
 		}
 		return null;
 	}
-	
+
 	/**
 	 * ソースファイルかを判定します
 	 * 

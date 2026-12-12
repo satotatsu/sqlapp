@@ -71,8 +71,7 @@ public abstract class AbstractJarHandler<T, S> {
 							continue;
 						}
 						try {
-							handleJarEntry(jarEntry, packageNameAsResourceName,
-									recursive, classes);
+							handleJarEntry(jarEntry, packageNameAsResourceName, recursive, classes);
 						} catch (ClassNotFoundException e) {
 							logger.warn(e.getMessage(), e);
 						}
@@ -88,8 +87,7 @@ public abstract class AbstractJarHandler<T, S> {
 						continue;
 					}
 					try {
-						handleJarEntry(jarEntry, packageNameAsResourceName,
-								recursive, classes);
+						handleJarEntry(jarEntry, packageNameAsResourceName, recursive, classes);
 					} catch (ClassNotFoundException e) {
 						logger.warn(e.getMessage(), e);
 					}
@@ -112,8 +110,7 @@ public abstract class AbstractJarHandler<T, S> {
 	protected JarEntry getNextJarEntry(Object obj) {
 		if (getNextEntryMethod == null) {
 			try {
-				getNextEntryMethod = obj.getClass()
-						.getMethod("getNextJarEntry");
+				getNextEntryMethod = obj.getClass().getMethod("getNextJarEntry");
 			} catch (NoSuchMethodException e) {
 				throw new RuntimeException(e);
 			} catch (SecurityException e) {
@@ -131,8 +128,7 @@ public abstract class AbstractJarHandler<T, S> {
 		}
 	}
 
-	protected boolean equalsPackage(JarEntry jarEntry,
-			String packageNameAsResourceName) {
+	protected boolean equalsPackage(JarEntry jarEntry, String packageNameAsResourceName) {
 		String name = jarEntry.getName();
 		if (name.length() > packageNameAsResourceName.length() + 1) {
 			if (!name.startsWith(packageNameAsResourceName)) {
@@ -159,7 +155,6 @@ public abstract class AbstractJarHandler<T, S> {
 		return classLoader;
 	}
 
-	protected abstract void handleJarEntry(JarEntry jarEntry,
-			String packageNameAsResourceName, boolean recursive,
+	protected abstract void handleJarEntry(JarEntry jarEntry, String packageNameAsResourceName, boolean recursive,
 			List<T> resources) throws ClassNotFoundException;
 }

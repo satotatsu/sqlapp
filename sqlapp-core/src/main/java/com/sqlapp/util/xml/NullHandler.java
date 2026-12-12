@@ -38,8 +38,7 @@ public class NullHandler extends AbstractStaxElementHandler {
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		String value = null;
 		if (reader.isStartElement()) {
 			reader.next();
@@ -53,8 +52,7 @@ public class NullHandler extends AbstractStaxElementHandler {
 	}
 
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object parentObject, Object value)
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object parentObject, Object value)
 			throws XMLStreamException {
 	}
 }

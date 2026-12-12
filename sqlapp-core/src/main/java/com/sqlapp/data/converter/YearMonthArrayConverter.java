@@ -23,10 +23,11 @@ import java.time.YearMonth;
 
 /**
  * YearMonth Array Converter
+ * 
  * @author satoh
  *
  */
-public class YearMonthArrayConverter extends AbstractArrayConverter<YearMonth[],YearMonth>{
+public class YearMonthArrayConverter extends AbstractArrayConverter<YearMonth[], YearMonth> {
 
 	/**
 	 * 
@@ -44,7 +45,7 @@ public class YearMonthArrayConverter extends AbstractArrayConverter<YearMonth[],
 
 	@Override
 	protected void setArray(final YearMonth[] array, final int i, final YearMonth value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

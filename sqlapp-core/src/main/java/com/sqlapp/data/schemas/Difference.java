@@ -35,18 +35,19 @@ public interface Difference<T> {
 	 * 
 	 */
 	T getOriginal();
+
 	/**
 	 * 変更前のオブジェクトを取得します
 	 * 
 	 */
 	@SuppressWarnings("unchecked")
 	default <S> S getOriginal(Class<S> clazz) {
-		Object obj=getOriginal();
-		if (obj==null) {
+		Object obj = getOriginal();
+		if (obj == null) {
 			return null;
 		}
 		if (clazz.isInstance(obj)) {
-			return (S)obj;
+			return (S) obj;
 		}
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
@@ -59,24 +60,26 @@ public interface Difference<T> {
 	 * 
 	 */
 	T getTarget();
+
 	/**
 	 * 変更後のオブジェクトを取得します
 	 * 
 	 */
 	@SuppressWarnings("unchecked")
 	default <S> S getTarget(Class<S> clazz) {
-		Object obj=getTarget();
-		if (obj==null) {
+		Object obj = getTarget();
+		if (obj == null) {
 			return null;
 		}
 		if (clazz.isInstance(obj)) {
-			return (S)obj;
+			return (S) obj;
 		}
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
 		}
 		return Converters.getDefault().convertObject(obj, clazz);
 	}
+
 	/**
 	 * 変更前のオブジェクトの親オブジェクトを取得します
 	 * 
@@ -86,12 +89,12 @@ public interface Difference<T> {
 
 	@SuppressWarnings("unchecked")
 	default <S extends DbCommonObject<?>> S getOriginalParent(Class<S> clazz) {
-		Object obj=getOriginalParent();
-		if (obj==null) {
+		Object obj = getOriginalParent();
+		if (obj == null) {
 			return null;
 		}
 		if (clazz.isInstance(obj)) {
-			return (S)obj;
+			return (S) obj;
 		}
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
@@ -108,12 +111,12 @@ public interface Difference<T> {
 
 	@SuppressWarnings("unchecked")
 	default <S extends DbCommonObject<?>> S getTargetParent(Class<S> clazz) {
-		Object obj=getTargetParent();
-		if (obj==null) {
+		Object obj = getTargetParent();
+		if (obj == null) {
 			return null;
 		}
 		if (clazz.isInstance(obj)) {
-			return (S)obj;
+			return (S) obj;
 		}
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
@@ -144,7 +147,7 @@ public interface Difference<T> {
 	 * 
 	 */
 	DbObjectDifferenceCollection toDifferenceCollection();
-	
+
 	void removeRecursive(BiPredicate<String, Difference<?>> predicate);
 
 	Difference<?> reverse();

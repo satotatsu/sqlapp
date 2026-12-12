@@ -65,6 +65,38 @@ class JdbcBulkMigrationKeysetSourceTest extends AbstractDbTest {
 	}
 
 	@Test
+	void rowFilterReadsOnlyRowsAtOrAboveTheBoundAndResumes() throws Exception {
+		testDb(connection -> {
+			execute(connection,
+					"CREATE TABLE SQLAPP_KEYSET_FILTER (ID INTEGER NOT NULL PRIMARY KEY,"
+							+ " UPDATED_AT TIMESTAMP NOT NULL, VALUE VARCHAR(32), N INTEGER NOT NULL)",
+					"INSERT INTO SQLAPP_KEYSET_FILTER VALUES (1, TIMESTAMP '2026-01-01 00:00:00', 'old', 1),"
+							+ " (2, TIMESTAMP '2026-03-01 10:00:00', 'edge', 5),"
+							+ " (3, TIMESTAMP '2026-03-02 00:00:00', 'new', 9)");
+			final Table table = new Table("SQLAPP_KEYSET_FILTER");
+			final Column id = new Column("ID").setDataType(DataType.INT).setNotNull(true);
+			table.getColumns().add(id);
+			table.getColumns().add(new Column("UPDATED_AT").setDataType(DataType.TIMESTAMP).setNotNull(true));
+			table.getColumns().add(new Column("VALUE").setDataType(DataType.VARCHAR).setLength(32));
+			table.getColumns().add(new Column("N").setDataType(DataType.INT).setNotNull(true));
+			table.setPrimaryKey(id);
+			final var source = new JdbcBulkMigrationKeysetSource(connection, table)
+					.rowFilter(new BulkMigrationRowFilter("UPDATED_AT", "2026-03-01T10:00:00"));
+			assertEquals(List.of("edge", "new"), values(source.iterator(null)));
+			final Row checkpoint = table.newRow();
+			checkpoint.put("ID", 2);
+			assertEquals(List.of("new"), values(source.iterator(source.resumeToken(checkpoint))));
+			final var numeric = new JdbcBulkMigrationKeysetSource(connection, table)
+					.rowFilter(new BulkMigrationRowFilter("N", "5"));
+			assertEquals(List.of("edge", "new"), values(numeric.iterator(null)));
+			assertNotEquals(numeric.getConfigurationFingerprint(),
+					new JdbcBulkMigrationKeysetSource(connection, table).getConfigurationFingerprint());
+			assertThrows(IllegalArgumentException.class, () -> new JdbcBulkMigrationKeysetSource(connection, table)
+					.rowFilter(new BulkMigrationRowFilter("VALUE", "x")));
+		});
+	}
+
+	@Test
 	void acceptsOnlyCompleteNonNullUniqueKeys() throws Exception {
 		testDb(connection -> {
 			final Table table = new Table("KEYSET_VALIDATION");

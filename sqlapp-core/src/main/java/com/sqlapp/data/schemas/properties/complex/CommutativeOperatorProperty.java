@@ -34,10 +34,12 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface CommutativeOperatorProperty<T extends DbCommonObject<?>> extends CommutativeOperatorNameProperty<T>,CommutativeOperatorSchemaNameProperty<T>{
+public interface CommutativeOperatorProperty<T extends DbCommonObject<?>>
+		extends CommutativeOperatorNameProperty<T>, CommutativeOperatorSchemaNameProperty<T> {
 
-	default Operator getCommutativeOperator(){
-		Operator obj= SimpleBeanUtils.getField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
+	default Operator getCommutativeOperator() {
+		Operator obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setCommutativeOperator(obj);
 		}
@@ -45,47 +47,48 @@ public interface CommutativeOperatorProperty<T extends DbCommonObject<?>> extend
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setCommutativeOperator(Operator value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>)this);
+	default T setCommutativeOperator(Operator value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		SimpleBeanUtils.setField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
+				value);
+		return (T) this;
 	}
 
 	@Override
-	default String getCommutativeOperatorSchemaName(){
-		return getCommutativeOperator()==null?null:getCommutativeOperator().getSchemaName();
+	default String getCommutativeOperatorSchemaName() {
+		return getCommutativeOperator() == null ? null : getCommutativeOperator().getSchemaName();
 	}
 
 	@Override
-	default String getCommutativeOperatorName(){
-		return getCommutativeOperator()==null?null:getCommutativeOperator().getName();
+	default String getCommutativeOperatorName() {
+		return getCommutativeOperator() == null ? null : getCommutativeOperator().getName();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setCommutativeOperatorName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setCommutativeOperator(null);
-		} else{
-			if (this.getCommutativeOperator()==null||!CommonUtils.eq(this.getCommutativeOperatorName(), name)){
-				Operator obj=new Operator(name);
+		} else {
+			if (this.getCommutativeOperator() == null || !CommonUtils.eq(this.getCommutativeOperatorName(), name)) {
+				Operator obj = new Operator(name);
 				this.setCommutativeOperator(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	default T setCommutativeOperatorSchemaName(String name) {
-		if (this.getCommutativeOperator()==null||!CommonUtils.eq(this.getCommutativeOperatorSchemaName(), name)){
-			Operator obj=new Operator();
+		if (this.getCommutativeOperator() == null || !CommonUtils.eq(this.getCommutativeOperatorSchemaName(), name)) {
+			Operator obj = new Operator();
 			obj.setSchemaName(name);
 			this.setCommutativeOperator(obj);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 }

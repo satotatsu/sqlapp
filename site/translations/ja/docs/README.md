@@ -1,5 +1,7 @@
 # sqlappドキュメント {#sqlapp-documentation}
 
+AIを使う場合は、[読む順番と実装・テスト対応表](development/ai-guide.md)から必要な情報を選んでください。
+
 用途に応じて最短のガイドを選ぶためのページです。
 sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコマンドクラスとして使用できます。
 
@@ -29,7 +31,9 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
 | デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
-| 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example) |
+| スキーマ変更を適用する前に、データ損失や失敗のリスクを確認する | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |
 | Mavenにライブラリを追加する | [Maven入門](getting-started/maven.md) | [Java API入門](getting-started/java-api.md) |
 | DialectとJDBCドライバーを選ぶ | [配布成果物](artifacts.md) | [Compatibility Matrix](compatibility.md) |
@@ -38,7 +42,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 依存関係を更新する | [アップグレード](upgrading.md) | [Compatibility Matrix](compatibility.md) |
 | sqlappに貢献する | [アーキテクチャ](development/architecture.md) | [ビルドとテスト](development/build-and-test.md)、[CONTRIBUTING](../CONTRIBUTING.md) |
 
-現在の例はsqlapp `0.80.0`、または明示的な`<sqlapp-version>`プレースホルダーを使っています。
+例では`<sqlapp-version>`プレースホルダーを使っています。公開済みのバージョンに置き換えてください。
 プラグイン、core、command、レンダラー、Dialectを同じバージョンに揃えてください。
 
 ## Gradle Plugin {#gradle-plugin}
@@ -58,18 +62,19 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 - [Oracle移行アセスメント](gradle-plugin/oracle-migration-assessment.md)：オフライン事前確認、ソース検証、移行先のレビュー。
 - [トラブルシューティング](gradle-plugin/troubleshooting.md)：タスク検索、クラスパス、Dialect、DataSource、パス、出力。
 
-関連する[`sqlapp-gradle-example`](https://github.com/satotatsu/sqlapp-gradle-example)には実行可能なGroovy DSL設定があります。
+関連する[`sqlapp-gradle-example`](../examples/gradle/README.md)には実行可能なKotlin DSL設定があります。
 [サンプル対応表](gradle-plugin/example-project.md)でタスク・ファイルとガイドの関係を確認できます。
 
 ## Javaライブラリ {#java-libraries}
 
-- [Maven入門](getting-started/maven.md)：Java 21の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
+- [Maven入門](getting-started/maven.md)：Java 25の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
 - [Java API入門](getting-started/java-api.md)：Schema構築、XML往復、Dialect解決、SQL生成、リソース所有権。
 - [JDBCツリーデータセッション](data/jdbc-tree-data-session.md)：階層データ処理。[COBOL例](data/jdbc-tree-data-cobol-migration-example.md)と[実DB検証](development/jdbc-tree-data-real-db-verification.md)も参照。
 - [Schemaモデル](schema/model.md)：所有権、テーブル、列、制約、インデックス、関係、検索、XML、変更のルール。
 - [Command API入門](getting-started/command-api.md)：Javaからのコマンド実行、DataSource所有権、トランザクション、失敗。
 - [ログと診断](logging-and-diagnostics.md)：コマンド、Log4j、Gradle出力の区別と安全な診断材料。
 - [アップグレード](upgrading.md)：依存関係、Schema XML、生成SQL、DB操作、ロールバックの確認。
+- [リリースノート](releases/README.md)：各リリースで追加・変更された内容。1.0.0 から。
 - [配布成果物と依存関係](artifacts.md)：ユースケース別の成果物と実行時依存関係。
 - [データコンバーター](data/converters.md)：`sqlapp-core`の値変換機能。
 - [Schema Viewpoints](schema/viewpoints.md)：ドキュメントとローダーで共有する名前付きテーブル選択。
@@ -104,7 +109,7 @@ DBを変更する例は、使い捨てDBか明示的に許可されたDBで先�
 ## 内部構造と貢献 {#project-internals-and-contribution}
 
 - [アーキテクチャ](development/architecture.md)：モジュール境界、Schema、Dialect検出、コマンド・Gradle層、依存方向。
-- [ビルドとテスト](development/build-and-test.md)：Java 21設定、対象を絞ったGradleコマンド、統合テスト境界、依存関係の診断。
+- [ビルドとテスト](development/build-and-test.md)：Java 25設定、対象を絞ったGradleコマンド、統合テスト境界、依存関係の診断。
 - [ロードマップ](development/roadmap.md)：現在の方向性と既知の作業領域。
 - [CONTRIBUTING](../CONTRIBUTING.md)：貢献と検証のルール。
 

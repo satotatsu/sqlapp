@@ -24,47 +24,53 @@ import com.sqlapp.data.converter.DefaultConverter;
 
 /**
  * INETを表す型
+ * 
  * @author satoh
  *
  */
-public class InetType extends AbstractNoSizeType<InetType>{
+public class InetType extends AbstractNoSizeType<InetType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<?> converter=new DefaultConverter();
+	protected Converter<?> converter = new DefaultConverter();
+
 	/**
 	 * コンストラクタ
 	 */
-	public InetType(){
+	public InetType() {
 		this(DataType.INET.getTypeName());
 	}
-	
-	protected InetType(String dataTypeName){
+
+	protected InetType(String dataTypeName) {
 		this.setDataType(DataType.INET);
 		this.initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof InetType)){
+		if (!(obj instanceof InetType)) {
 			return false;
 		}
 		return true;

@@ -20,6 +20,7 @@ class PublicationPomTest(unittest.TestCase):
             ("sqlapp-gradle-plugin", "pluginMaven"),
             ("sqlapp-gradle-plugin", "sqlappPluginPluginMarkerMaven"),
             ("sqlapp-core", "mavenJava"),
+            ("sqlapp-core-databricks", "mavenJava"),
         ):
             with self.subTest(module=module, publication=publication):
                 document = pom(module, publication)

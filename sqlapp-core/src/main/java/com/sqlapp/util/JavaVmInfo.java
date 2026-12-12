@@ -98,8 +98,7 @@ public class JavaVmInfo {
 		}
 
 		/**
-		 * @param minor
-		 *            the minor to set
+		 * @param minor the minor to set
 		 */
 		public void setMinor(int minor) {
 			this.minor = minor;
@@ -113,8 +112,7 @@ public class JavaVmInfo {
 		}
 
 		/**
-		 * @param maintenance
-		 *            the maintenance to set
+		 * @param maintenance the maintenance to set
 		 */
 		public void setMaintenance(String maintenance) {
 			this.maintenance = maintenance;
@@ -137,8 +135,7 @@ public class JavaVmInfo {
 			}
 
 			/**
-			 * @param base
-			 *            the base to set
+			 * @param base the base to set
 			 */
 			protected void setBase(int base) {
 				this.base = base;
@@ -152,8 +149,7 @@ public class JavaVmInfo {
 			}
 
 			/**
-			 * @param major
-			 *            the major to set
+			 * @param major the major to set
 			 */
 			protected void setMajor(int major) {
 				this.major = major;

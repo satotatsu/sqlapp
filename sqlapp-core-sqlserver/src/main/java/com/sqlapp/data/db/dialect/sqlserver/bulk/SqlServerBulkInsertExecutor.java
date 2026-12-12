@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.microsoft.sqlserver.jdbc.ISQLServerConnection;
 import com.microsoft.sqlserver.jdbc.SQLServerBulkCopy;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.IndexType;
@@ -35,7 +36,7 @@ public class SqlServerBulkInsertExecutor implements BulkInsertExecutor {
 	public long execute(final Connection connection, final Table table, final BulkOption options) throws SQLException {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(table, "table");
-		try (SQLServerBulkCopy bulkCopy = new SQLServerBulkCopy(connection);
+		try (SQLServerBulkCopy bulkCopy = new SQLServerBulkCopy(driverConnection(connection));
 				BulkData data = new BulkData(table, options)) {
 			bulkCopy.setDestinationTableName(
 					dialect.getObjectFullName(table.getCatalogName(), table.getSchemaName(), table.getName()));
@@ -47,6 +48,21 @@ public class SqlServerBulkInsertExecutor implements BulkInsertExecutor {
 			bulkCopy.writeToServer(data);
 			return data.getRowCount();
 		}
+	}
+
+	/**
+	 * SQLServerBulkCopy accepts only the driver's own connection, so a pooled
+	 * connection (such as HikariCP's proxy) is unwrapped. The unwrapped connection
+	 * is the same physical connection, so the caller's transaction is kept.
+	 */
+	static Connection driverConnection(final Connection connection) throws SQLException {
+		if (connection instanceof ISQLServerConnection) {
+			return connection;
+		}
+		if (connection.isWrapperFor(ISQLServerConnection.class)) {
+			return connection.unwrap(ISQLServerConnection.class);
+		}
+		return connection;
 	}
 
 	/**

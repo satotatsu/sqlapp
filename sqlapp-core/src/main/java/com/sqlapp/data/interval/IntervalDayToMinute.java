@@ -23,158 +23,158 @@ import static com.sqlapp.util.CommonUtils.*;
 
 /**
  * INTERVAL DAY TO MINUTE型
+ * 
  * @author satoh
  *
  */
-public class IntervalDayToMinute extends IntervalDayToSecond{
+public class IntervalDayToMinute extends IntervalDayToSecond {
 
-    /**
+	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = -607286796441334304L;
 
 	/**
-     * コンストラクタ
-     */
-	public IntervalDayToMinute(){
-    }
+	 * コンストラクタ
+	 */
+	public IntervalDayToMinute() {
+	}
 
 	@Override
 	protected IntervalValue constrainValue(final IntervalValue value) {
 		final IntervalValue dateTime = super.constrainValue(value);
-		return new IntervalValue(0, dateTime.days(), java.time.Duration.ofMinutes(
-				dateTime.timePart().dividedBy(java.time.Duration.ofMinutes(1))));
+		return new IntervalValue(0, dateTime.days(),
+				java.time.Duration.ofMinutes(dateTime.timePart().dividedBy(java.time.Duration.ofMinutes(1))));
 	}
 
 	/**
-	 * コンストラクタ 
+	 * コンストラクタ
+	 * 
 	 * @param days
-	 * @param hours 
+	 * @param hours
 	 * @param minutes
 	 * @param seconds
 	 */
 	@SuppressWarnings("unused")
-	private IntervalDayToMinute(int days, int hours
-    		, int minutes, double seconds){
-    	super(days, hours
-        		, minutes, seconds);
-    }
+	private IntervalDayToMinute(int days, int hours, int minutes, double seconds) {
+		super(days, hours, minutes, seconds);
+	}
 
-    /**
-     * コンストラクタ
-     * @param days
-     * @param hours
-     * @param minutes
-     * @param seconds
-     */
+	/**
+	 * コンストラクタ
+	 * 
+	 * @param days
+	 * @param hours
+	 * @param minutes
+	 * @param seconds
+	 */
 	@SuppressWarnings("unused")
-	private IntervalDayToMinute(int days, int hours
-    		, int minutes, int seconds){
-        super(days, hours
-        		, minutes, seconds
-        		, 0);
-    }
+	private IntervalDayToMinute(int days, int hours, int minutes, int seconds) {
+		super(days, hours, minutes, seconds, 0);
+	}
 
-    /**
-     * コンストラクタ
-     * @param days
-     * @param hours
-     * @param minutes
-     */
-	public IntervalDayToMinute(int days, int hours
-    		, int minutes){
-        super(days, hours
-        		, minutes, 0
-        		, 0);
-    }
+	/**
+	 * コンストラクタ
+	 * 
+	 * @param days
+	 * @param hours
+	 * @param minutes
+	 */
+	public IntervalDayToMinute(int days, int hours, int minutes) {
+		super(days, hours, minutes, 0, 0);
+	}
 
-    /**
-     * IntervalからIntervalDayToMinuteへの変換
-     * @param interval
-     */
-    public static IntervalDayToMinute toDayToMinuteType(final Interval interval){
-    	if (interval==null){
-    		return null;
-    	}
+	/**
+	 * IntervalからIntervalDayToMinuteへの変換
+	 * 
+	 * @param interval
+	 */
+	public static IntervalDayToMinute toDayToMinuteType(final Interval interval) {
+		if (interval == null) {
+			return null;
+		}
 		final Interval value = interval.toInterval();
-		IntervalDayToMinute result=new IntervalDayToMinute(value.getDays()
-				, value.getHours(), value.getMinutes());
-		if (!value.isPositive()){
-    		result.scale(-1);
-    	}
-    	return result;
-    }
-    
-    
-    /**
-     * 文字列からIntervalDayToMinuteの構築
-     * @param val
-     */
-    public static IntervalDayToMinute parse(final String val){
-    	if (isEmpty(val)){
-    		return null;
-    	}
-    	Interval interval=Interval.parseDetail(val);
-    	if (interval==null){
-    		interval=Interval.parse(val, DAY, MINUTE);
-    	}
-    	return toDayToMinuteType(interval);
-    }
-    
+		IntervalDayToMinute result = new IntervalDayToMinute(value.getDays(), value.getHours(), value.getMinutes());
+		if (!value.isPositive()) {
+			result.scale(-1);
+		}
+		return result;
+	}
+
 	/**
-	 * @param seconds the seconds to set
+	 * 文字列からIntervalDayToMinuteの構築
+	 * 
+	 * @param val
 	 */
-    @Override
-	public void setSeconds(int seconds) {
-        super.setSeconds(truncate(seconds, MINUTE_SECONDS));
-    }
+	public static IntervalDayToMinute parse(final String val) {
+		if (isEmpty(val)) {
+			return null;
+		}
+		Interval interval = Interval.parseDetail(val);
+		if (interval == null) {
+			interval = Interval.parse(val, DAY, MINUTE);
+		}
+		return toDayToMinuteType(interval);
+	}
 
 	/**
 	 * @param seconds the seconds to set
 	 */
-    @Override
+	@Override
+	public void setSeconds(int seconds) {
+		super.setSeconds(truncate(seconds, MINUTE_SECONDS));
+	}
+
+	/**
+	 * @param seconds the seconds to set
+	 */
+	@Override
 	public void setSeconds(double seconds) {
-    	setSeconds((int)seconds);
+		setSeconds((int) seconds);
 	}
 
 	/**
 	 * @param nanos the nanos to set
 	 */
-    @Override
+	@Override
 	public void setNanos(int nanos) {
-        super.setNanos(0);
-    }
+		super.setNanos(0);
+	}
 
 	/**
 	 * @param nanos the nanos to set
 	 */
-    @Override
+	@Override
 	public void setNanos(long nanos) {
-        super.setNanos(0);
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public IntervalDayToMinute clone(){
-		return (IntervalDayToMinute)super.clone();
-    }
-    
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder("");
-    	if (!this.isPositive()){
-        	builder.append("-");
-    	}
-    	builder.append(this.getDays());
-    	builder.append(" ");
-    	builder.append(this.getHours());
-    	builder.append(":");
-    	builder.append(this.getMinutes());
-    	return builder.toString();
-    }
+		super.setNanos(0);
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public IntervalDayToMinute clone() {
+		return (IntervalDayToMinute) super.clone();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder("");
+		if (!this.isPositive()) {
+			builder.append("-");
+		}
+		builder.append(this.getDays());
+		builder.append(" ");
+		builder.append(this.getHours());
+		builder.append(":");
+		builder.append(this.getMinutes());
+		return builder.toString();
+	}
 }

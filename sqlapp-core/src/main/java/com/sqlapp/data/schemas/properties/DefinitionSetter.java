@@ -25,6 +25,7 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
@@ -43,9 +44,9 @@ public interface DefinitionSetter<T> {
 	 * @param definition
 	 */
 	@SuppressWarnings("unchecked")
-	default T setDefinition(String definition){
+	default T setDefinition(String definition) {
 		setDefinition(CommonUtils.splitLine(definition));
-		return (T)this;
+		return (T) this;
 	}
 
 }

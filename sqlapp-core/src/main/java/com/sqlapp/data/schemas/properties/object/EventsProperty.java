@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface EventsProperty<T> extends EventsGetter{
+public interface EventsProperty<T> extends EventsGetter {
 }

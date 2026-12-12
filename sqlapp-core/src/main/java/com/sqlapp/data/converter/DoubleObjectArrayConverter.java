@@ -23,7 +23,7 @@ package com.sqlapp.data.converter;
  * @author satoh
  *
  */
-public class DoubleObjectArrayConverter extends AbstractArrayConverter<Double[],Double>{
+public class DoubleObjectArrayConverter extends AbstractArrayConverter<Double[], Double> {
 
 	/**
 	 * serialVersionUID
@@ -41,7 +41,7 @@ public class DoubleObjectArrayConverter extends AbstractArrayConverter<Double[],
 
 	@Override
 	protected void setArray(Double[] array, int i, Double value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

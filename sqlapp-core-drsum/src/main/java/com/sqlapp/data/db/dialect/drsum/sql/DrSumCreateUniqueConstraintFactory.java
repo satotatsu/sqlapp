@@ -33,18 +33,19 @@ import com.sqlapp.util.AbstractSqlBuilder;
 /**
  * Adds a key to an existing Dr.Sum table. A multi-column key becomes
  * {@code ALTER TABLE t ADD CONSTRAINT COMPOUND KEY ...}; a single-column key
- * redefines the column with {@code ALTER TABLE t ALTER c <type> UNIQUE [NOT NULL]}
- * because Dr.Sum ALTER COLUMN replaces every column constraint.
+ * redefines the column with
+ * {@code ALTER TABLE t ALTER c <type> UNIQUE [NOT NULL]} because Dr.Sum ALTER
+ * COLUMN replaces every column constraint.
  */
 public class DrSumCreateUniqueConstraintFactory extends SimpleSqlFactory<UniqueConstraint, AbstractSqlBuilder<?>> {
 
 	@Override
 	public List<SqlOperation> createSql(final UniqueConstraint obj) {
+		validateConstraintEnforcement(obj);
 		final AbstractSqlBuilder<?> builder = createSqlBuilder();
 		if (obj.getColumns().size() > 1) {
 			if (obj.getName() == null || obj.getName().isEmpty()) {
-				throw new IllegalArgumentException(
-						"Dr.Sum COMPOUND KEY requires a name. table=" + obj.getTableName());
+				throw new IllegalArgumentException("Dr.Sum COMPOUND KEY requires a name. table=" + obj.getTableName());
 			}
 			builder._add("ALTER TABLE ").name(obj.getTableName())._add(" ADD CONSTRAINT ");
 			DrSumSqlSupport.addCompoundKey(obj, builder);
@@ -70,8 +71,8 @@ public class DrSumCreateUniqueConstraintFactory extends SimpleSqlFactory<UniqueC
 		}
 		final Column column = table.getColumns().get(obj.getColumns().get(0).getName());
 		if (column == null) {
-			throw new IllegalArgumentException("Dr.Sum key column not found. constraint=" + obj.getName()
-					+ ", column=" + obj.getColumns().get(0).getName());
+			throw new IllegalArgumentException("Dr.Sum key column not found. constraint=" + obj.getName() + ", column="
+					+ obj.getColumns().get(0).getName());
 		}
 		return column;
 	}

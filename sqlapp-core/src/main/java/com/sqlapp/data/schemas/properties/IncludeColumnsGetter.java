@@ -22,6 +22,6 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.ReferenceColumnCollection;
 
 public interface IncludeColumnsGetter {
-	
+
 	ReferenceColumnCollection getIncludes();
 }

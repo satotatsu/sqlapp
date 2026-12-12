@@ -21,10 +21,9 @@ package com.sqlapp.util.xml;
 
 import javax.xml.stream.XMLStreamException;
 
-
-public abstract class AbstractSetValue<S, T> implements SetValue<S, T>{
+public abstract class AbstractSetValue<S, T> implements SetValue<S, T> {
 
 	protected void raiseError(S target, String name, T setValue) throws XMLStreamException {
-		
+
 	}
 }

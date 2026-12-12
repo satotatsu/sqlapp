@@ -29,10 +29,10 @@ import com.sqlapp.data.schemas.Column;
  * @author satoh
  * 
  */
-public interface RelatedColumnsProperty<T> extends RelatedColumnsGetter{
+public interface RelatedColumnsProperty<T> extends RelatedColumnsGetter {
 
-	T setRelatedColumns(Column...values);
-	
+	T setRelatedColumns(Column... values);
+
 	default T setRelatedColumns(final Collection<Column> columns) {
 		return setRelatedColumns(columns.toArray(new Column[0]));
 	}

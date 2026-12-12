@@ -21,6 +21,8 @@ package com.sqlapp.data.db.command.generator;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -43,7 +45,6 @@ import com.sqlapp.data.db.command.properties.RecursiveProperty;
 import com.sqlapp.data.db.command.properties.RemoveOriginalFileProperty;
 import com.sqlapp.exceptions.InvalidPropertyException;
 import com.sqlapp.util.CommonUtils;
-import com.sqlapp.util.FileUtils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -103,51 +104,63 @@ public class ConvertGeneratorConfigCommand extends AbstractCommand
 			return;
 		}
 		for (TableGeneratorConfig config : tableConfigs) {
-			if (config.getFileType() != configFileType) {
-				try {
-					config.setFileType(configFileType);
-					if (equalsDirectory()) {
-						generatorConfigFactory.writeFile(config.getParentDirectory(), locale, config);
-					} else {
-						String path = extractDirectory(config.getParentDirectory());// 相対パス取得
-						if (path == null) {
-							generatorConfigFactory.writeFile(getOutputDirectory(), locale, config);
-						} else {
-							String parentDirPath = FileUtils.combinePath(outputDirectory.getAbsolutePath(), path);
-							File dir = new File(parentDirPath);
-							generatorConfigFactory.writeFile(dir, locale, config);
-						}
-					}
-					if (isRemoveOriginalFile()) {
-						config.getFile().delete();
-					}
-				} catch (IOException e) {
-					logger.error(e.getMessage(), e);
-					getExceptionHandler().handle(e);
+			if (config.getFileType() == configFileType) {
+				continue;
+			}
+			final File original = config.getFile();
+			try {
+				config.setFileType(configFileType);
+				final File outputDir = resolveOutputDirectory(original.getParentFile());
+				final File written = generatorConfigFactory.writeFile(outputDir, locale, config, baseName(original));
+				if (isRemoveOriginalFile() && !isSameFile(original, written)) {
+					Files.delete(original.toPath());
 				}
+			} catch (IOException e) {
+				logger.error(e.getMessage(), e);
+				getExceptionHandler().handle(e);
 			}
 		}
 	}
 
-	private String extractDirectory(File configDir) {
-		if (CommonUtils.eq(directory.getAbsolutePath(), configDir.getAbsolutePath())) {
-			return null;
-		}
-		String path = configDir.getAbsolutePath().replace(directory.getAbsolutePath(), "");
-		if (CommonUtils.isEmpty(path) || "/".endsWith(path) || "\\".equals(path)) {
-			return null;
-		}
-		return path;
+	/**
+	 * Keeps the file name (without extension) so that a configuration whose file
+	 * name differs from the table name, such as SCHEMA.TABLE, is not merged with
+	 * another one.
+	 */
+	private static String baseName(File file) {
+		final String name = file.getName();
+		final int index = name.lastIndexOf('.');
+		return index > 0 ? name.substring(0, index) : name;
 	}
 
-	private boolean equalsDirectory() {
+	private static boolean isSameFile(File a, File b) throws IOException {
+		if (!a.exists() || !b.exists()) {
+			return false;
+		}
+		return Files.isSameFile(a.toPath(), b.toPath());
+	}
+
+	/**
+	 * Resolves the output directory, keeping the relative directory below
+	 * {@code directory} when converting recursively.
+	 */
+	private File resolveOutputDirectory(File configDir) {
 		if (this.outputDirectory == null) {
-			return true;
+			return configDir;
 		}
-		if (CommonUtils.eq(directory.getAbsolutePath(), outputDirectory.getAbsolutePath())) {
-			return true;
+		if (this.directory == null) {
+			return this.outputDirectory;
 		}
-		return false;
+		final Path base = this.directory.toPath().toAbsolutePath().normalize();
+		final Path current = configDir.toPath().toAbsolutePath().normalize();
+		if (!current.startsWith(base)) {
+			return this.outputDirectory;
+		}
+		final Path relative = base.relativize(current);
+		if (relative.toString().isEmpty()) {
+			return this.outputDirectory;
+		}
+		return this.outputDirectory.toPath().resolve(relative).toFile();
 	}
 
 	private List<TableGeneratorConfig> readConfig()

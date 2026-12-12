@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class MviewLogCollection extends
-		AbstractSchemaObjectCollection<MviewLog> implements HasParent<Schema>
-, NewElement<MviewLog, MviewLogCollection>{
+public final class MviewLogCollection extends AbstractSchemaObjectCollection<MviewLog>
+		implements HasParent<Schema>, NewElement<MviewLog, MviewLogCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -49,13 +48,13 @@ public final class MviewLogCollection extends
 	}
 
 	@Override
-	protected Supplier<MviewLogCollection> newInstance(){
-		return ()->new MviewLogCollection();
+	protected Supplier<MviewLogCollection> newInstance() {
+		return () -> new MviewLogCollection();
 	}
-	
+
 	@Override
-	public MviewLogCollection clone(){
-		return (MviewLogCollection)super.clone();
+	public MviewLogCollection clone() {
+		return (MviewLogCollection) super.clone();
 	}
 
 	/**
@@ -89,6 +88,6 @@ public final class MviewLogCollection extends
 
 	@Override
 	protected Supplier<MviewLog> getElementSupplier() {
-		return ()->new MviewLog();
+		return () -> new MviewLog();
 	}
 }

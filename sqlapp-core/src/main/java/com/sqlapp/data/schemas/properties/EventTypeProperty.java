@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.EventType;
 
 public interface EventTypeProperty<T> {
-	
+
 	EventType getEventType();
 
 	T setEventType(EventType eventType);
 
-	default T setEventType(String eventType){
+	default T setEventType(String eventType) {
 		return setEventType(EventType.parse(eventType));
 	}
 }

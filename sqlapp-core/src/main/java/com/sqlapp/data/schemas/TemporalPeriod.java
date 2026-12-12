@@ -20,10 +20,8 @@ import com.sqlapp.util.ToStringBuilder;
  * A SQL temporal period defined by start and end columns.
  */
 public class TemporalPeriod extends AbstractSchemaObject<TemporalPeriod>
-		implements HasParent<TemporalPeriodCollection>
-		, PeriodTypeProperty<TemporalPeriod>
-		, StartColumnNameProperty<TemporalPeriod>
-		, EndColumnNameProperty<TemporalPeriod> {
+		implements HasParent<TemporalPeriodCollection>, PeriodTypeProperty<TemporalPeriod>,
+		StartColumnNameProperty<TemporalPeriod>, EndColumnNameProperty<TemporalPeriod> {
 
 	private static final long serialVersionUID = 1L;
 

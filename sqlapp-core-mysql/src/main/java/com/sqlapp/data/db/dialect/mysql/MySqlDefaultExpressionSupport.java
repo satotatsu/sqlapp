@@ -7,6 +7,10 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpression;
 import com.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionTokens.Token;
 import com.sqlapp.data.db.dialect.defaultvalue.StandardDefaultExpressionSupport;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidCandidate;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Form;
+import com.sqlapp.data.db.dialect.defaultvalue.UuidSemantics.Version;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalCandidate;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics;
 import com.sqlapp.data.db.dialect.defaultvalue.TemporalSemantics.EvaluationPoint;
@@ -79,8 +83,8 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 	}
 
 	/**
-	 * Matches {@code name}, {@code name()} or {@code name(n)} for any of the
-	 * names; returns the precision (0 without an argument) or {@code null}.
+	 * Matches {@code name}, {@code name()} or {@code name(n)} for any of the names;
+	 * returns the precision (0 without an argument) or {@code null}.
 	 */
 	private static Integer call(final List<Token> tokens, final String... names) {
 		for (final String name : names) {
@@ -166,12 +170,16 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 		return candidates;
 	}
 
-	/** Expression defaults other than CURRENT_TIMESTAMP need MySQL 8.0.13 or later. */
+	/**
+	 * Expression defaults other than CURRENT_TIMESTAMP need MySQL 8.0.13 or later.
+	 */
 	protected boolean supportsExpressionDefaults() {
 		return getDialect() instanceof MySql8019;
 	}
 
-	/** MySQL treats a backslash as an escape character by default, so it is doubled. */
+	/**
+	 * MySQL treats a backslash as an escape character by default, so it is doubled.
+	 */
 	@Override
 	public String stringLiteral(final String value, final Column column) {
 		return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'";
@@ -185,5 +193,131 @@ public class MySqlDefaultExpressionSupport extends StandardDefaultExpressionSupp
 	@Override
 	public String bitLiteral(final String bits, final Column column) {
 		return "b'" + bits + "'";
+	}
+
+	@Override
+	protected java.util.Map<String, UuidSemantics> uuidFunctions() {
+		return java.util.Map.of("uuid", new UuidSemantics(Version.TIME_BASED, Form.TEXT, false));
+	}
+
+	/**
+	 * MySQL has no UUID type; sqlapp stores the shared UUID type as
+	 * {@code BINARY(16)}.
+	 */
+	@Override
+	public Form storedUuidForm(final Column column) {
+		if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.UUID) {
+			return Form.BINARY;
+		}
+		return super.storedUuidForm(column);
+	}
+
+	/**
+	 * {@code UUID()} generates version 1 UUIDs; expression defaults need MySQL
+	 * 8.0.13. {@code UUID_TO_BIN(UUID(), 1)} swaps the time fields so that values
+	 * are time-ordered.
+	 */
+	@Override
+	public List<UuidCandidate> uuidCandidates(final Form form) {
+		if (!supportsExpressionDefaults()) {
+			return List.of();
+		}
+		final Version time = Version.TIME_BASED;
+		return switch (form) {
+		case NATIVE -> List.of();
+		case TEXT -> List.of(new UuidCandidate("(uuid())", new UuidSemantics(time, form, false)),
+				new UuidCandidate("(upper(uuid()))", new UuidSemantics(time, form, true)));
+		case HEX -> List.of(new UuidCandidate("(replace(uuid(),'-',''))", new UuidSemantics(time, form, false)),
+				new UuidCandidate("(upper(replace(uuid(),'-','')))", new UuidSemantics(time, form, true)));
+		case BINARY -> binaryUuidCandidates();
+		};
+	}
+
+	/** Candidates for a 16-byte column. */
+	protected List<UuidCandidate> binaryUuidCandidates() {
+		return List.of(new UuidCandidate("(uuid_to_bin(uuid()))", UuidSemantics.of(Version.TIME_BASED, Form.BINARY)),
+				new UuidCandidate("(uuid_to_bin(uuid(),1))", UuidSemantics.of(Version.TIME_ORDERED, Form.BINARY)));
+	}
+
+	/** The authenticated account, {@code user@host}. */
+	@Override
+	public String currentUser() {
+		return "CURRENT_USER()";
+	}
+
+	/** CONCAT returns NULL for a NULL operand; CONCAT_WS skips it. */
+	@Override
+	public Concatenation concatenate(final List<String> operands, final boolean ignoreNull) {
+		return ignoreNull ? new Concatenation("CONCAT_WS('', " + String.join(", ", operands) + ")", true)
+				: new Concatenation("CONCAT(" + String.join(", ", operands) + ")", false);
+	}
+
+	/** || is logical OR unless PIPES_AS_CONCAT is set. */
+	@Override
+	public boolean pipesConcatenate() {
+		return false;
+	}
+
+	@Override
+	public boolean concatFunctionIgnoresNull() {
+		return false;
+	}
+
+	@Override
+	public String characterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
+	@Override
+	public boolean lengthCountsBytes() {
+		return true;
+	}
+
+	@Override
+	public boolean integerDivisionTruncates() {
+		return false;
+	}
+
+	@Override
+	public String expressionDefault(final String sql) {
+		return "(" + sql + ")";
+	}
+
+	@Override
+	public String dateAdd(final String sql, final TemporalKind kind, final DateUnit unit, final long amount) {
+		return sql + (amount < 0 ? " - " : " + ") + "INTERVAL " + Math.abs(amount) + " " + unit.name();
+	}
+
+	/** MySQL casts to CHAR(n), SIGNED and DECIMAL(p, s). */
+	@Override
+	public String castType(final com.sqlapp.data.db.datatype.DataType type, final Long length, final Integer scale) {
+		if (type.isCharacter()) {
+			return length == null ? "CHAR" : "CHAR(" + length + ")";
+		}
+		if (type == com.sqlapp.data.db.datatype.DataType.DECIMAL) {
+			return "DECIMAL(" + length + (scale == null ? "" : ", " + scale) + ")";
+		}
+		return "SIGNED";
+	}
+
+	@Override
+	public String dateDiff(final DateUnit unit, final String start, final String end) {
+		return switch (unit) {
+		case DAY -> "DATEDIFF(" + end + ", " + start + ")";
+		case MONTH -> "((YEAR(" + end + ") - YEAR(" + start + ")) * 12 + MONTH(" + end + ") - MONTH(" + start + "))";
+		case YEAR -> "(YEAR(" + end + ") - YEAR(" + start + "))";
+		default -> null;
+		};
+	}
+
+	/** MySQL has no FULL [OUTER] JOIN. */
+	@Override
+	public boolean supportsFullJoin() {
+		return false;
+	}
+
+	@Override
+	public boolean supportsBooleanTests() {
+		return true;
 	}
 }

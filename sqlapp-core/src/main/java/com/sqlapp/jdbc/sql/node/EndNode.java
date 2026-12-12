@@ -19,18 +19,18 @@
 
 package com.sqlapp.jdbc.sql.node;
 
-
-public class EndNode extends CommentNode implements Cloneable{
-    /**
+public class EndNode extends CommentNode implements Cloneable {
+	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 3994127423056726880L;
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#clone()
 	 */
-	public EndNode clone(){
-		return (EndNode)super.clone();
+	public EndNode clone() {
+		return (EndNode) super.clone();
 	}
 }
-

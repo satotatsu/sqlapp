@@ -45,7 +45,6 @@ public abstract class AbstractSchemaObjectCollection<T extends AbstractSchemaObj
 		this.setSchema(this.getAncestor(Schema.class));
 	}
 
-	
 	/**
 	 * コンストラクタ
 	 * 

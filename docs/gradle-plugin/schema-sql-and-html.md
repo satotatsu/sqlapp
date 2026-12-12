@@ -44,6 +44,12 @@ tasks.named('exportSchemaXml') {
 | `dumpRows` | `Property<Boolean>` | Command default `true`; use `false` to export metadata only |
 | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | Additional selection for row dumping, separate from metadata selection |
 
+Row-dump selections accept case-sensitive table names (`CUSTOMER`) or
+schema-qualified names (`PUBLIC.CUSTOMER`). Use `*` to match any sequence of
+characters, for example `CUSTOMER*`, `PUBLIC.*`, or `APP*.CUSTOMER*`.
+Exclusions take precedence over inclusions. An unset or empty task inclusion
+list does not restrict row dumping; use `dumpRows = false` to disable it.
+
 ### Choose the metadata target
 
 `target` selects a `MetadataReader`; it is not an arbitrary XML element name.
@@ -140,6 +146,22 @@ unknown instead of failing the read. MySQL 8.0.3+ reads `AUTO_INCREMENT` with
 `information_schema_stats_expiry` set to 0 for the read, so the cached table
 statistics do not hide recent inserts.
 
+PostgreSQL partition changes that no SQL is generated for (a changed bound or
+parent of a partition, a table that became or stopped being a partition, or a
+changed partition key) stop the SQL generation with an error that lists every
+such change. DETACH and ATTACH are not generated. Bounds are compared by meaning,
+so a bound read in another time zone (`+09` and `+00` for the same instant) is not
+a change. To leave the changes out and generate the rest, set:
+
+```groovy
+tasks.named('generateDiffSql') {
+    equalsHandler { skipPartitionChanges = true }
+}
+```
+
+Each skipped change is then written as a `-- WARNING: not applied, ...` comment
+(`SqlType.COMMENT`) at the start of the generated SQL.
+
 ## Generate CREATE SQL
 
 ```groovy
@@ -177,6 +199,13 @@ without a convention. With no schema changes, no SQL files are generated.
 Both SQL generators write SQL to files or standard output; they do not apply
 the generated statements to the database. Review the output before using it
 in a migration, especially when removing or changing columns.
+
+A trigger, view, function or procedure whose definition changed is replaced:
+SQL Server 2016 SP1 and later use `CREATE OR ALTER`, which keeps its
+permissions; products without their own ALTER for the object drop it and
+create it again, so permissions granted on it must be granted again. Before
+this, such changes produced no SQL on SQL Server, MySQL, H2 and other products,
+and the target kept the old definition.
 
 ### SQL output options
 

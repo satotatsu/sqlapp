@@ -93,7 +93,9 @@ public class SqlServer2005TriggerReader extends TriggerReader {
 		trigger.getEventManipulation().addAll(events);
 		if ("OBJECT_OR_COLUMN".equalsIgnoreCase(parent_class_desc)) {
 			trigger.setTableName(parentName);
-			trigger.setActionOrientation("ROW");
+			// SQL Server DML triggers fire once per statement; the changed rows are in
+			// the inserted and deleted tables.
+			trigger.setActionOrientation("STATEMENT");
 		} else if ("DATABASE".equalsIgnoreCase(parent_class_desc)) {
 			// TODO
 			// trigger.setObjectName()?

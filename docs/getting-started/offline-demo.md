@@ -8,7 +8,7 @@ relationship diagrams without credentials, a running database, or data rows.
 
 ## Run the demo
 
-Use Java 21 and the repository Gradle Wrapper from the repository root:
+Use Java 25 and the repository Gradle Wrapper from the repository root:
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoDatabaseDocumentation
@@ -50,7 +50,7 @@ it, because pages and diagrams use relative links.
   existing `GenerateHtmlDocsCommand` with that XML and an output directory.
 - [demo.init.gradle](../examples/offline-html/demo.init.gradle) supplies the
   repository runtime classpath, compiles the example separately from production
-  source sets, and launches it with Java 21.
+  source sets, and launches it with Java 25.
 
 To explore the model, change a column name or length in the sample XML and run
 the task again. The table page and its DDL are derived from the same input.

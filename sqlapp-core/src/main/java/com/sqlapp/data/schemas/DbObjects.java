@@ -31,14 +31,36 @@ import com.sqlapp.util.ToStringBuilder;
 
 public enum DbObjects {
 	PROJECTIONS(ProjectionCollection.class) {
-		@Override public boolean isCollection() { return true; }
-		@Override public DbObjects getParentType() { return SCHEMA; }
-		@Override public ProjectionCollection newInstance() { return new ProjectionCollection(); }
+		@Override
+		public boolean isCollection() {
+			return true;
+		}
+
+		@Override
+		public DbObjects getParentType() {
+			return SCHEMA;
+		}
+
+		@Override
+		public ProjectionCollection newInstance() {
+			return new ProjectionCollection();
+		}
 	},
 	PROJECTION(Projection.class) {
-		@Override public DbObjects getCollectionType() { return PROJECTIONS; }
-		@Override public DbObjects[] getDepends() { return array(TABLE); }
-		@Override public Projection newInstance() { return new Projection(); }
+		@Override
+		public DbObjects getCollectionType() {
+			return PROJECTIONS;
+		}
+
+		@Override
+		public DbObjects[] getDepends() {
+			return array(TABLE);
+		}
+
+		@Override
+		public Projection newInstance() {
+			return new Projection();
+		}
 	},
 	CATALOG(Catalog.class) {
 		@Override
@@ -2139,6 +2161,28 @@ public enum DbObjects {
 			return new Partitioning();
 		}
 	},
+	CLUSTERING(Clustering.class) {
+		@Override
+		public DbObjects[] getDepends() {
+			return array(TABLE, COLUMN);
+		}
+
+		@Override
+		public Clustering newInstance() {
+			return new Clustering();
+		}
+	},
+	DISTRIBUTION(Distribution.class) {
+		@Override
+		public DbObjects[] getDepends() {
+			return array(TABLE, COLUMN);
+		}
+
+		@Override
+		public Distribution newInstance() {
+			return new Distribution();
+		}
+	},
 	SYSTEM_VERSIONING(SystemVersioning.class) {
 		@Override
 		public DbObjects[] getDepends() {
@@ -2279,22 +2323,58 @@ public enum DbObjects {
 		}
 	},
 	DOMAIN_COLUMNS("columns", DomainColumnCollection.class) {
-		@Override public boolean isCollection() { return true; }
-		@Override public DbObjects getParentType() { return DOMAIN; }
-		@Override public DomainColumnCollection newInstance() { return new DomainColumnCollection(); }
+		@Override
+		public boolean isCollection() {
+			return true;
+		}
+
+		@Override
+		public DbObjects getParentType() {
+			return DOMAIN;
+		}
+
+		@Override
+		public DomainColumnCollection newInstance() {
+			return new DomainColumnCollection();
+		}
 	},
 	DOMAIN_COLUMN("column", DomainColumn.class) {
-		@Override public DbObjects getCollectionType() { return DOMAIN_COLUMNS; }
-		@Override public DomainColumn newInstance() { return new DomainColumn(); }
+		@Override
+		public DbObjects getCollectionType() {
+			return DOMAIN_COLUMNS;
+		}
+
+		@Override
+		public DomainColumn newInstance() {
+			return new DomainColumn();
+		}
 	},
 	DOMAIN_CHECK_CONSTRAINTS("checks", DomainCheckConstraintCollection.class) {
-		@Override public boolean isCollection() { return true; }
-		@Override public DbObjects getParentType() { return DOMAIN; }
-		@Override public DomainCheckConstraintCollection newInstance() { return new DomainCheckConstraintCollection(); }
+		@Override
+		public boolean isCollection() {
+			return true;
+		}
+
+		@Override
+		public DbObjects getParentType() {
+			return DOMAIN;
+		}
+
+		@Override
+		public DomainCheckConstraintCollection newInstance() {
+			return new DomainCheckConstraintCollection();
+		}
 	},
 	DOMAIN_CHECK_CONSTRAINT(DomainCheckConstraint.class) {
-		@Override public DbObjects getCollectionType() { return DOMAIN_CHECK_CONSTRAINTS; }
-		@Override public DomainCheckConstraint newInstance() { return new DomainCheckConstraint(); }
+		@Override
+		public DbObjects getCollectionType() {
+			return DOMAIN_CHECK_CONSTRAINTS;
+		}
+
+		@Override
+		public DomainCheckConstraint newInstance() {
+			return new DomainCheckConstraint();
+		}
 	};
 
 	@SuppressWarnings("rawtypes")

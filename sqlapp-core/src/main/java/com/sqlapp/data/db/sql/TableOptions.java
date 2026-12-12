@@ -215,6 +215,16 @@ public class TableOptions extends AbstractBean implements Serializable {
 		this.commitPerTable = (table -> bool);
 	}
 
+	/** Sets the commit policy for all tables using the existing setter. */
+	public void commitPerTable(final boolean value) {
+		setCommitPerTable(value);
+	}
+
+	/** Sets a per-table commit policy. */
+	public void commitPerTable(final TablePredicate predicate) {
+		setCommitPerTable(predicate);
+	}
+
 	private SerializablePredicate<SqlType> commitPerSqlType = (sqlType) -> false;
 
 	public void setCommitPerSqlType(final SerializablePredicate<SqlType> commitPerSqlType) {
@@ -292,6 +302,16 @@ public class TableOptions extends AbstractBean implements Serializable {
 		this.dmlBatchSize = (table -> value);
 	}
 
+	/** Sets the DML batch size for all tables. */
+	public void dmlBatchSize(final int value) {
+		setDmlBatchSize(value);
+	}
+
+	/** Sets a per-table DML batch size. */
+	public void dmlBatchSize(final TableIntegerFunction function) {
+		setDmlBatchSize(function);
+	}
+
 	/**
 	 * Created At column Predicate
 	 */
@@ -332,6 +352,16 @@ public class TableOptions extends AbstractBean implements Serializable {
 
 	public void setOptimisticLockColumn(final String columnName) {
 		this.optimisticLockColumn = (c -> c.getName().equalsIgnoreCase(columnName));
+	}
+
+	/** Selects the optimistic-lock column by name, ignoring case. */
+	public void optimisticLockColumn(final String columnName) {
+		setOptimisticLockColumn(columnName);
+	}
+
+	/** Selects optimistic-lock columns with a predicate. */
+	public void optimisticLockColumn(final ColumnPredicate predicate) {
+		setOptimisticLockColumn(predicate);
 	}
 
 	/**

@@ -58,8 +58,7 @@ public class MetadataReaderUtils {
 	 * @param dialect
 	 * @param name
 	 */
-	public static <T extends MetadataReader<?, ?>> T getMetadataReader(
-			final Dialect dialect, final String name) {
+	public static <T extends MetadataReader<?, ?>> T getMetadataReader(final Dialect dialect, final String name) {
 		final CatalogReader catalogReader = dialect.getCatalogReader();
 		T reader = catalogReader.getMetadataReader(name);
 		if (reader != null) {
@@ -83,18 +82,17 @@ public class MetadataReaderUtils {
 	 * 
 	 * @param name
 	 */
-	protected static <T extends MetadataReader<?, ?>> T getMetadataReader(
-			final MetadataReader<?, ?> reader, final String name) {
-		final T obj = SimpleBeanUtils.getInstance(reader.getClass()).getValueCI(
-				reader, SchemaUtils.getSingularName(name) + "Reader");
+	protected static <T extends MetadataReader<?, ?>> T getMetadataReader(final MetadataReader<?, ?> reader,
+			final String name) {
+		final T obj = SimpleBeanUtils.getInstance(reader.getClass()).getValueCI(reader,
+				SchemaUtils.getSingularName(name) + "Reader");
 		return obj;
 	}
 
 	private record SupportedTypeKey(Class<?> readerClass, Class<?> dialectClass) {
 	}
 
-	private static final Map<SupportedTypeKey, Set<Class<?>>> SUPPORTED_TYPE_CACHE =
-			new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Map<SupportedTypeKey, Set<Class<?>>> SUPPORTED_TYPE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/**
 	 * 指定のカタログ読み込みクラスでサポートされた型のセットを返します
@@ -102,7 +100,8 @@ public class MetadataReaderUtils {
 	 * @param reader
 	 */
 	public static Set<Class<?>> supportedSchemaTypes(final CatalogReader reader) {
-		// One reader class may expose different children for different dialect versions.
+		// One reader class may expose different children for different dialect
+		// versions.
 		final var key = new SupportedTypeKey(reader.getClass(), reader.getDialect().getClass());
 		Set<Class<?>> types = SUPPORTED_TYPE_CACHE.get(key);
 		if (types == null) {
@@ -119,11 +118,9 @@ public class MetadataReaderUtils {
 		return types;
 	}
 
-	private static final Pattern READER_PATTERN = Pattern.compile(
-			"get.*Reader", Pattern.CASE_INSENSITIVE);
+	private static final Pattern READER_PATTERN = Pattern.compile("get.*Reader", Pattern.CASE_INSENSITIVE);
 
-	private static List<MetadataReader<?, ?>> getRecursiveMetadataReaders(
-			final MetadataReader<?, ?> reader) {
+	private static List<MetadataReader<?, ?>> getRecursiveMetadataReaders(final MetadataReader<?, ?> reader) {
 		final List<MetadataReader<?, ?>> result = CommonUtils.list();
 		result.add(reader);
 		final List<MetadataReader<?, ?>> metadataReaders = getChildMetadataReaders(reader);
@@ -134,8 +131,7 @@ public class MetadataReaderUtils {
 		return result;
 	}
 
-	private static List<MetadataReader<?, ?>> getChildMetadataReaders(
-			final MetadataReader<?, ?> reader) {
+	private static List<MetadataReader<?, ?>> getChildMetadataReaders(final MetadataReader<?, ?> reader) {
 		final List<MetadataReader<?, ?>> readers = CommonUtils.list();
 		if (reader == null) {
 			return readers;
@@ -191,8 +187,7 @@ public class MetadataReaderUtils {
 	 * 
 	 * @param clazz
 	 */
-	public static Class<?> getMetaClass(
-			final Class<? extends MetadataReader<?, ?>> clazz) {
+	public static Class<?> getMetaClass(final Class<? extends MetadataReader<?, ?>> clazz) {
 		if (ViewReader.class.isAssignableFrom(clazz)) {
 			return View.class;
 		}
@@ -249,8 +244,7 @@ public class MetadataReaderUtils {
 					if (type instanceof ParameterizedType) {
 						final ParameterizedType ptype = (ParameterizedType) type;
 						final Type rawType = ptype.getRawType();
-						if (MetadataReader.class
-								.isAssignableFrom((Class<?>) rawType)) {
+						if (MetadataReader.class.isAssignableFrom((Class<?>) rawType)) {
 							final Class<?> ret = getTypeParameterClass((Class<?>) rawType);
 							if (ret != null) {
 								return ret;

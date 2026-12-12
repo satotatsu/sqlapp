@@ -24,7 +24,9 @@ import com.sqlapp.data.db.datatype.DataType;
  */
 public record MigrationModelColumn(String name, DataType dataType, Long length, Integer scale, boolean notNull) {
 
-	/** Character types whose length the target needs and the engine does not keep. */
+	/**
+	 * Character types whose length the target needs and the engine does not keep.
+	 */
 	public static final Set<DataType> LENGTH_REQUIRED = EnumSet.of(DataType.CHAR, DataType.VARCHAR, DataType.NCHAR,
 			DataType.NVARCHAR, DataType.VARCHAR_IGNORECASE);
 
@@ -52,7 +54,9 @@ public record MigrationModelColumn(String name, DataType dataType, Long length, 
 		return notNull ? this : new MigrationModelColumn(name, dataType, length, scale, true);
 	}
 
-	/** Canonical type text, such as {@code VARCHAR(50)} or {@code DECIMAL(12,2)}. */
+	/**
+	 * Canonical type text, such as {@code VARCHAR(50)} or {@code DECIMAL(12,2)}.
+	 */
 	public String typeText() {
 		if (length == null) {
 			return dataType.name();
