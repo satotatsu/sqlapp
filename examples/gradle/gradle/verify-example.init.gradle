@@ -24,7 +24,7 @@ gradle.projectsEvaluated {
             assert actual == expected : "Deployed libraries differ: ${actual} != ${expected}"
 
             def task = generator.get()
-            assert task.queryCommitInterval.get() == 500L
+            assert task.batchesPerCommit.get() == 1L
             def loader = task.classLoaderCache.get().getClassLoader(task.runtimeClasspath.files)
             def utility = loader.loadClass('functions.DataGeneratorUtility')
             assert utility.getMethod('hello').invoke(null) == 'Hello'
