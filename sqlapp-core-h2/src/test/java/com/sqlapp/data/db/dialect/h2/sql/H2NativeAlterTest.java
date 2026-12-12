@@ -57,7 +57,11 @@ class H2NativeAlterTest {
 			}
 			var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
 			registry.getOptions().setDecorateSchemaName(true);
-			var operations = registry.createSql(original.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER);
+			var operations = registry.createSql(
+					original.diff(target,
+							new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+									.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+					SqlType.ALTER);
 			assertFalse(operations.isEmpty());
 			if (action.equals("renameType"))
 				assertTrue(operations.stream().noneMatch(

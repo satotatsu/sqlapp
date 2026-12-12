@@ -83,10 +83,12 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		b._add("ALTER TABLE ").name(target, getOptions().isDecorateSchemaName())._add(" ADD ").name(column.getName())
 				.space();
 		HiRDBSqlSupport.addType(column, b);
+		HiRDBColumnSupport.addStorage(column, b);
 		if (column.getDefaultValue() != null)
 			b._add(" DEFAULT ")._add(column.getDefaultValue());
 		if (column.isNotNull())
 			b._add(" NOT NULL");
+		HiRDBColumnSupport.addDefault(column, b);
 		add(result, createOperation(b.toString(), SqlType.ALTER, null, column));
 	}
 

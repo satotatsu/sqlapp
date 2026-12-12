@@ -733,6 +733,183 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	void nativeColumnDefaultsRecreateAndGenerateCurrentValues() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("COL_DEFAULT");
+			for (var column : List.of(new Column("N").setDataType(DataType.INT),
+					new Column("TXT").setDataType(DataType.VARCHAR).setLength(20),
+					new Column("D").setDataType(DataType.DATE), new Column("T").setDataType(DataType.TIME))) {
+				column.setNotNull(true);
+				column.getSpecifics().put("hirdb.DEFAULT_COLUMN", "Y");
+				if (column.getDataType() == DataType.DATE || column.getDataType() == DataType.TIME)
+					column.getSpecifics().put("hirdb.SYSTEM_GENERATED", "Y");
+				table.getColumns().add(column);
+			}
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("Y", actual.getColumns().get("D").getSpecifics().get("hirdb.SYSTEM_GENERATED"));
+			assertFalse(actual.getColumns().get("D").isIdentity());
+			assertNull(actual.getColumns().get("N").getDefaultValue());
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			f.execute(
+					"INSERT INTO " + f.name("COL_DEFAULT") + "(ID,D,T) VALUES(1,DATE('2000-01-01'),TIME('00:00:00'))");
+			try (var statement = f.connection.createStatement();
+					var rows = statement
+							.executeQuery("SELECT N,TXT,D,CURRENT_DATE,T,CURRENT_TIME FROM " + f.name("COL_DEFAULT"))) {
+				assertTrue(rows.next());
+				assertEquals(0, rows.getInt(1));
+				assertEquals(" ", rows.getString(2));
+				assertEquals(rows.getDate(4), rows.getDate(3));
+				long difference = Math.abs(
+						rows.getTime(5).toLocalTime().toSecondOfDay() - rows.getTime(6).toLocalTime().toSecondOfDay());
+				assertTrue(Math.min(difference, 86400 - difference) <= 5);
+			}
+			f.connection.commit();
+			var target = actual.clone();
+			var added = new Column("ADDED").setDataType(DataType.INT).setNotNull(true);
+			added.getSpecifics().put("hirdb.DEFAULT_COLUMN", "Y");
+			target.getColumns().add(added);
+			var operations = f.dialect.createSqlFactoryRegistry().getSqlFactory(actual, SqlType.ALTER)
+					.createDiffSql(actual.diff(target));
+			assertThrows(SQLException.class, () -> f.execute(operations.getFirst().getSqlText()));
+			f.connection.rollback();
+			f.execute(f.sql(actual, SqlType.TRUNCATE));
+			for (var operation : operations)
+				f.execute(operation.getSqlText());
+			f.execute("INSERT INTO " + f.name("COL_DEFAULT") + "(ID) VALUES(2)");
+			assertEquals(0, f.scalar("SELECT ADDED FROM " + f.name("COL_DEFAULT")));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void suppressedCharactersAndCompressedBinaryRecreate() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("COL_STORE");
+			var text = new Column("TXT").setDataType(DataType.CHAR).setLength(40);
+			text.getSpecifics().put("hirdb.SUPPRESS_INF", "Y");
+			table.getColumns().add(text);
+			var binary = new Column("B").setDataType(DataType.BINARY).setLength(1024);
+			binary.getSpecifics().put("hirdb.COMPRESS_COLUMN", "Y");
+			binary.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", "32000");
+			table.getColumns().add(binary);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("Y", actual.getColumns().get("TXT").getSpecifics().get("hirdb.SUPPRESS_INF"));
+			assertEquals("32000", actual.getColumns().get("B").getSpecifics().get("hirdb.COMPRESS_PARTITION_BYTES"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			byte[] value = { 0, 1, (byte) 255 };
+			try (var statement = f.connection
+					.prepareStatement("INSERT INTO " + f.name("COL_STORE") + " VALUES(1,?,?)")) {
+				statement.setString(1, "ABC");
+				statement.setBytes(2, value);
+				statement.executeUpdate();
+			}
+			try (var statement = f.connection.createStatement();
+					var rows = statement.executeQuery("SELECT TXT,B FROM " + f.name("COL_STORE"))) {
+				assertTrue(rows.next());
+				assertEquals("ABC" + " ".repeat(37), rows.getString(1));
+				assertArrayEquals(value, rows.getBytes(2));
+			}
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void blobPlacementAndRecoveryRecreateWithBytes() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("LOB_COL");
+			var blob = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+			blob.getSpecifics().put("hirdb.LOB_RDAREA", "RLOB1");
+			blob.getSpecifics().put("hirdb.RECOVERY_TYPE", "A");
+			table.getColumns().add(blob);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			var loaded = actual.getColumns().get("B");
+			assertEquals("RLOB1", loaded.getSpecifics().get("hirdb.LOB_RDAREA"));
+			assertEquals("A", loaded.getSpecifics().get("hirdb.RECOVERY_TYPE"));
+			assertEquals(1024L, loaded.getLength());
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			byte[] bytes = { 0, 1, 2, (byte) 255 };
+			var handler = f.dialect.getDbDataTypes().getDbType(DataType.BLOB).getJdbcTypeHandler();
+			try (var statement = f.connection.prepareStatement("INSERT INTO " + f.name("LOB_COL") + " VALUES(1,?)")) {
+				handler.setObject(statement, 1, bytes, loaded);
+				statement.executeUpdate();
+			}
+			try (var statement = f.connection.createStatement();
+					var rows = statement.executeQuery("SELECT B FROM " + f.name("LOB_COL"))) {
+				assertTrue(rows.next());
+				assertArrayEquals(bytes, (byte[]) handler.getObject(rows, 1, loaded));
+			}
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void sharedFixedTableRecreatesOnSingleServer() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("SHARE_FIX");
+			table.getSpecifics().put("hirdb.FIX_TABLE", "F");
+			table.getSpecifics().put("hirdb.SHARED", "S");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("S", actual.getSpecifics().get("hirdb.SHARED"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+		}
+	}
+
+	@Test
+	void compressedXmlColumnRecreatesAndSearches() throws Exception {
+		Assumptions.assumeTrue(System.getenv("HIRDB_XML_ENCODING") != null);
+		try (var f = new Fixture()) {
+			var table = f.table("XML_COMP");
+			var xml = new Column("DOC").setDataType(DataType.SQLXML);
+			xml.getSpecifics().put("hirdb.COMPRESS_COLUMN", "Y");
+			xml.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", "1048576");
+			table.getColumns().add(xml);
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("1048576",
+					actual.getColumns().get("DOC").getSpecifics().get("hirdb.COMPRESS_PARTITION_BYTES"));
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			String encoding = required("HIRDB_XML_ENCODING");
+			assertTrue(encoding.matches("[A-Za-z][A-Za-z0-9._-]*"));
+			f.execute("INSERT INTO " + f.name("XML_COMP") + " VALUES(1,"
+					+ f.dialect.getSqlValueDefinition(xml,
+							"<?xml version=\"1.0\" encoding=\"" + encoding + "\"?><root><item>compressed</item></root>")
+					+ ")");
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("XML_COMP")
+					+ " WHERE XMLEXISTS('/root/item' PASSING BY VALUE DOC)"));
+			f.connection.commit();
+		}
+	}
+
+	@Test
 	void primaryAndClusterPhysicalOptionsRecreate() throws Exception {
 		try (var f = new Fixture()) {
 			for (String mode : List.of("PK", "CLS", "PCLS")) {

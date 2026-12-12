@@ -53,6 +53,7 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 		try {
 			DatabaseMetaData metadata = connection.getMetaData();
 			List<Column> result = new ArrayList<>();
+			List<Column> generated = new ArrayList<>();
 			// Generic JdbcColumnReader uses only the first member of a table selection.
 			// Broaden multi-value patterns and filter the returned set in memory instead.
 			try (ExResultSet rs = new ExResultSet(metadata.getColumns(null, pattern(metadata, schemas),
@@ -62,7 +63,8 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 							|| !matches(columns, getString(rs, "COLUMN_NAME")))
 						continue;
 					Column column = createColumn(rs);
-					validateGeneratedColumn(rs, column);
+					if ("YES".equalsIgnoreCase(getString(rs, "IS_GENERATEDCOLUMN")))
+						generated.add(column);
 					result.add(column);
 				}
 			}
@@ -84,6 +86,42 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								var column = columnsByName.get(key);
 								if (column == null)
 									return;
+								for (String field : List.of("DEFAULT_COLUMN", "SYSTEM_GENERATED", "SUPPRESS_INF",
+										"COMPRESS_COLUMN"))
+									if ("Y".equals(getString(rs, field)))
+										column.getSpecifics().put("hirdb." + field, "Y");
+								for (String field : List.of("RECOVERY_TYPE", "UPDATABLE", "RESERVED_COLUMN")) {
+									String value = getString(rs, field);
+									if (value != null)
+										column.getSpecifics().put("hirdb." + field, value);
+								}
+								if ("Y".equals(column.getSpecifics().get("hirdb.DEFAULT_COLUMN"))) {
+									if ("Y".equals(getString(rs, "DEFAULT_CLAUSE")))
+										throw new SQLException("Conflicting HiRDB default clauses: " + key);
+									column.setDefaultValue(null);
+								}
+								if ("Y".equals(column.getSpecifics().get("hirdb.SYSTEM_GENERATED"))) {
+									if (column.getDataType() != com.sqlapp.data.db.datatype.DataType.DATE
+											&& column.getDataType() != com.sqlapp.data.db.datatype.DataType.TIME)
+										throw new SQLException("Invalid HiRDB SYSTEM GENERATED type: " + key);
+									column.setIdentity(false);
+								}
+								String charset = getString(rs, "CHARSET_NAME");
+								if (charset != null)
+									column.setCharacterSet(charset);
+								if (getString(rs, "COMPRESS_PARTITION_SIZE") != null)
+									column.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", Long.toString(
+											byteSize(rs, "COMPRESS_PARTITION_SIZE", "COMPRESS_PARTITION_SIZE_TYPE")));
+								if (getString(rs, "LOB_LENGTH") != null)
+									column.setLength(byteSize(rs, "LOB_LENGTH", "LOB_LENGTH_TYPE"));
+								String area = getString(rs, "LOB_RDAREA");
+								if (area != null) {
+									if (rs.getInt("LOB_DIV_NO") != 1
+											|| column.getSpecifics().containsKey("hirdb.LOB_RDAREA"))
+										throw new SQLException(
+												"Partitioned HiRDB LOB placement is not implemented: " + key);
+									column.getSpecifics().put("hirdb.LOB_RDAREA", area);
+								}
 								Object maxValue = rs.getObject("MAX_ELM");
 								if (maxValue != null) {
 									int maxElements = ((Number) maxValue).intValue();
@@ -107,6 +145,9 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 				if (!unresolved.isEmpty())
 					throw new SQLException("Unresolved HiRDB column types: " + unresolved.keySet());
 			}
+			for (Column column : generated)
+				if (!"Y".equals(column.getSpecifics().get("hirdb.SYSTEM_GENERATED")))
+					throw new SQLException("Unresolved HiRDB generated column: " + column.getName());
 			return result;
 		} catch (SQLException ex) {
 			throw new IllegalStateException("Cannot read HiRDB columns", ex);
@@ -119,6 +160,25 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 		if (selection instanceof Collection<?> names)
 			return names.isEmpty() || names.contains(value);
 		return selection.equals(value);
+	}
+
+	private static long byteSize(ExResultSet rs, String field, String unitField) throws SQLException {
+		try {
+			long value = Long.parseLong(rs.getString(field).strip());
+			String unit = rs.getString(unitField);
+			long factor = unit == null || unit.isBlank() ? 1 : switch (unit.strip()) {
+			case "K" -> 1024L;
+			case "M" -> 1048576L;
+			case "G" -> 1073741824L;
+			default -> throw new SQLException("Unknown HiRDB size unit: " + unit);
+			};
+			long bytes = Math.multiplyExact(value, factor);
+			if (bytes < 1 || bytes > 2147483648L)
+				throw new SQLException("HiRDB byte size out of range: " + bytes);
+			return Math.min(bytes, Integer.MAX_VALUE);
+		} catch (NumberFormatException | ArithmeticException ex) {
+			throw new SQLException("Invalid HiRDB size in " + field, ex);
+		}
 	}
 
 	private static String pattern(DatabaseMetaData metadata, Object selection) throws SQLException {

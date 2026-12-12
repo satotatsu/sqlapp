@@ -227,6 +227,34 @@ class HiRDBMetadataTest {
 		assertEquals("B", columns.get(1).getSchemaName());
 	}
 
+	@Test
+	void enrichesNativeColumnAttributesInOneQueryAndRejectsUnresolvedGeneratedFlags() {
+		var jdbc = column("A", "T", "D", "DATE", java.sql.Types.DATE, 10);
+		jdbc.put("IS_GENERATEDCOLUMN", "YES");
+		jdbc.put("COLUMN_DEF", "CURRENT_DATE");
+		var nativeRow = row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "COLUMN_NAME", "D", "DEFAULT_COLUMN", "Y",
+				"SYSTEM_GENERATED", "Y");
+		var base = FakeJdbc.connection(calls, queries, sql -> List.of(nativeRow));
+		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
+			if (method.getName().equals("getColumns")) {
+				calls.incrementAndGet();
+				return FakeJdbc.rows(List.of(jdbc));
+			}
+			return method.invoke(FakeJdbc.metadata("HiRDB", "10-00"), args);
+		});
+		var connection = FakeJdbc.proxy(Connection.class,
+				(proxy, method, args) -> method.getName().equals("getMetaData") ? metadata : method.invoke(base, args));
+		var reader = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
+				.getColumnReader();
+		var actual = reader.getAll(connection).getFirst();
+		assertEquals(2, calls.get());
+		assertNull(actual.getDefaultValue());
+		assertFalse(actual.isIdentity());
+		assertTrue(queries.getFirst().contains("LEFT JOIN MASTER.SQL_DIV_COLUMN"));
+		nativeRow.remove("SYSTEM_GENERATED");
+		assertThrows(RuntimeException.class, () -> reader.getAll(connection));
+	}
+
 	private Map<String, Object> column(String schema, String table, String name, String nativeType, int jdbcType,
 			int size) {
 		return row("COLUMN_NAME", name, "TYPE_NAME", nativeType, "DATA_TYPE", jdbcType, "COLUMN_SIZE", size,

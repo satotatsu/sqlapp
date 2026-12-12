@@ -127,7 +127,7 @@
   "docs/gradle-plugin/partition-maintenance.md": "8dfedf0ec2cbcd70b3be717481f747840970ec54a9b5aefa437e98e38fff9a9c",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
   "docs/development/ddl-risk-diagnostics-design.md": "74f3838f8d6486656f8e762d069d01002c6c49cf7e06e3f20d616cc14ab5376e",
-  "docs/development/sqlapp-transform-spec.md": "29d21633f31ddcffa6e2809e5a3ac404f65b5f58b8dbf42f0cb5ebb7c852217f",
+  "docs/development/sqlapp-transform-spec.md": "aee7c60c59fe0da24241806d0745800f8bf7787927d9e4c5019fe4754eb36108",
   "docs/development/ai-guide.md": "664ff095b91de2860e1c691d20a54116f7c41175c106e64bc8c679dd88783e12",
   "docs/development/design-principles.md": "e6f6cca9629993cb2d5f8435f3ac61c3d51314960580a112187f7ab1672cbcaf",
   "docs/development/oracle-dialect-parity-history.md": "2ea03d9405f2443845c6357e45e6fb20aa73912d3ed8b81c79a4e2a4a1cb5b0f",

@@ -36,7 +36,8 @@ class H2MigrationModelExecutorTest {
 			executor.validateModels(connection, List.of(model));
 			executor.materialize(connection, model, model.sql());
 			executor.materialize(connection, model, "SELECT 2 AS id");
-			try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT * FROM \"Order\"")) {
+			try (var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT * FROM \"Order\"")) {
 				assertTrue(rows.next());
 				assertEquals(2, rows.getInt(1));
 			}
@@ -60,10 +61,11 @@ class H2MigrationModelExecutorTest {
 			var executor = MigrationModelExecutorResolver.resolve(connection);
 			assertThrows(IllegalArgumentException.class, () -> executor.validateModels(connection,
 					List.of(view("new_view", "SELECT 1"), view("existing", "SELECT 2"))));
-			assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection,
-					view("existing", "SELECT 2"), "SELECT 2"));
-			assertThrows(IllegalArgumentException.class, () -> executor.validateModels(connection,
-					List.of(view("new_view", "SELECT 1"), new MigrationModel("param", null, "SELECT 1", Materialization.VIEW, java.util.Map.of("n", 1)))));
+			assertThrows(IllegalArgumentException.class,
+					() -> executor.materialize(connection, view("existing", "SELECT 2"), "SELECT 2"));
+			assertThrows(IllegalArgumentException.class, () -> executor.validateModels(connection, List.of(
+					view("new_view", "SELECT 1"),
+					new MigrationModel("param", null, "SELECT 1", Materialization.VIEW, java.util.Map.of("n", 1)))));
 			try (var rows = statement.executeQuery("SELECT * FROM \"existing\"")) {
 				assertTrue(rows.next());
 				assertEquals(9, rows.getInt(1));
@@ -81,8 +83,7 @@ class H2MigrationModelExecutorTest {
 			connection.setAutoCommit(false);
 			assertThrows(IllegalArgumentException.class,
 					() -> executor.validateModels(connection, List.of(view("v", "SELECT 1"))));
-			assertThrows(IllegalArgumentException.class,
-					() -> executor.materialize(connection, model, model.sql()));
+			assertThrows(IllegalArgumentException.class, () -> executor.materialize(connection, model, model.sql()));
 		}
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:model-case;CASE_INSENSITIVE_IDENTIFIERS=TRUE")) {
 			var executor = MigrationModelExecutorResolver.resolve(connection);
@@ -100,23 +101,24 @@ class H2MigrationModelExecutorTest {
 	void preflightCatalogReadsAreBatchedAcrossSelectedViews() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:model-batch")) {
 			var catalogQueries = new java.util.concurrent.atomic.AtomicInteger();
-			var counted = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
-					getClass().getClassLoader(), new Class<?>[] { java.sql.Connection.class }, (proxy, method, args) -> {
-					if (method.getName().equals("prepareStatement") && args[0].toString().startsWith("SELECT")
-							&& args[0].toString().contains("INFORMATION_SCHEMA.")) {
-						catalogQueries.incrementAndGet();
-					}
-					try {
-						return method.invoke(connection, args);
-					} catch (java.lang.reflect.InvocationTargetException failure) {
-						throw failure.getCause();
-					}
-				});
+			var counted = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] { java.sql.Connection.class }, (proxy, method, args) -> {
+						if (method.getName().equals("prepareStatement") && args[0].toString().startsWith("SELECT")
+								&& args[0].toString().contains("INFORMATION_SCHEMA.")) {
+							catalogQueries.incrementAndGet();
+						}
+						try {
+							return method.invoke(connection, args);
+						} catch (java.lang.reflect.InvocationTargetException failure) {
+							throw failure.getCause();
+						}
+					});
 			var executor = new H2MigrationModelExecutor(DialectHolder.defaultDialect220);
-			var models = java.util.stream.IntStream.range(0, 8)
-					.mapToObj(i -> view("model_" + i, "SELECT 1 AS id")).toList();
+			var models = java.util.stream.IntStream.range(0, 8).mapToObj(i -> view("model_" + i, "SELECT 1 AS id"))
+					.toList();
 			executor.validateModels(counted, models);
-			for (var model : models) executor.materialize(counted, model, model.sql());
+			for (var model : models)
+				executor.materialize(counted, model, model.sql());
 			assertEquals(6, catalogQueries.get());
 		}
 	}
