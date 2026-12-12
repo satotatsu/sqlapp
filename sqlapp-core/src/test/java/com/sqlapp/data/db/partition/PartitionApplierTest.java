@@ -91,6 +91,8 @@ class PartitionApplierTest {
 		boolean restoreFails;
 		/** A concurrent detach that fails leaves the partition pending. */
 		boolean failLeavesPending;
+		final List<PartitionDetachRecords.StartedDetach> records = new ArrayList<>();
+		final List<String> recordProblems = new ArrayList<>();
 
 		long oid(String name) {
 			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
@@ -137,12 +139,12 @@ class PartitionApplierTest {
 					@Override
 					public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
 						return List.of(new SqlOperation("DETACH " + parent.getName() + " " + partition.getName()
-								+ (mode == DetachMode.CONCURRENTLY ? " CONCURRENTLY" : ""), SqlType.ALTER));
+								+ (mode == DetachMode.NORMAL ? "" : " " + mode), SqlType.ALTER));
 					}
 
 					@Override
 					public boolean requiresNoTransaction(DetachMode mode) {
-						return mode == DetachMode.CONCURRENTLY;
+						return mode != DetachMode.NORMAL;
 					}
 				};
 			}
@@ -160,7 +162,9 @@ class PartitionApplierTest {
 										PartitionBound.range(
 												List.of(PartitionBoundValue.of(table.getPartitionParent().getLowValue())),
 												List.of(PartitionBoundValue.of(table.getPartitionParent().getHighValue())),
-												table.getPartitionParent().getLowValue())));
+												table.getPartitionParent().getLowValue()),
+										ExistingPartition.Kind.TABLE,
+										world.pendingDetaches.contains("public." + table.getName())));
 							}
 						}
 						return result;
@@ -386,6 +390,7 @@ class PartitionApplierTest {
 			if (p[0].equals("DETACH")) {
 				world.committed.get(p[1]).removeIf(c -> c[0].equals(p[2]));
 				world.detached.put(p[2], p[1]);
+				world.pendingDetaches.remove("public." + p[2]);
 				continue;
 			}
 			world.committed.get(p[0]).add(new String[] { p[1], stored(world, p[2]), stored(world, p[3]) });
@@ -474,7 +479,7 @@ class PartitionApplierTest {
 		};
 	}
 
-	static final class Recorder implements PartitionRunRecorder {
+	static final class Recorder implements PartitionRunRecorder, PartitionDetachRecords {
 		final World world;
 
 		Recorder(World world) {
@@ -514,6 +519,18 @@ class PartitionApplierTest {
 		@Override
 		public void finish(PartitionApplyResult result) throws IOException {
 			event("finish");
+		}
+
+		@Override
+		public void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+				DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException {
+			event("recovery started " + plan.policy().id() + " " + target.name() + "#" + target.id() + " "
+					+ matched.size());
+		}
+
+		@Override
+		public Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) {
+			return new Lookup(world.records, world.recordProblems);
 		}
 	}
 
@@ -871,7 +888,9 @@ class PartitionApplierTest {
 		world.failExecuteState = "42P17";
 		world.failRollback = true;
 		PartitionApplyResult result = apply(world, options(), "events", "logs");
-		assertEquals(Status.FAILED, result.results().get(0).status());
+		// the rollback that ends the first read fails: nothing is applied on the discarded connection
+		assertEquals(Status.NOT_APPLIED, result.results().get(0).status());
+		assertTrue(result.results().get(0).message().contains("discarded"), result.results().get(0).message());
 		assertEquals(Status.NOT_APPLIED, result.results().get(1).status());
 		assertTrue(world.events.contains("abort"));
 		assertFalse(world.events.contains("implicit commit"));
@@ -1277,5 +1296,195 @@ class PartitionApplierTest {
 		assertEquals(Status.NOT_APPLIED, result.results().get(1).status());
 		assertFalse(result.isSuccessful());
 		assertTrue(result.connectionState() != PartitionApplyResult.ConnectionState.OPEN);
+	}
+
+	// ---- recovery (FINALIZE) ----
+
+	private static PartitionPolicy finalizing(String table, int maxPerRun) {
+		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
+				java.time.Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, maxPerRun, true));
+	}
+
+	private static PartitionApplyOptions allowFinalize() {
+		return new PartitionApplyOptions(null, null, null, null, null,
+				Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE), null);
+	}
+
+	/** A world whose oldest partition has a pending detach that an earlier run recorded. */
+	private static World pendingWorld(boolean recorded) throws SQLException {
+		World world = expiredWorld();
+		world.pendingDetaches.add("public.events_p202608");
+		if (recorded) {
+			world.records.add(started(world, "CONCURRENTLY", "events_p202608"));
+		}
+		return world;
+	}
+
+	private static PartitionDetachRecords.StartedDetach started(World world, String mode, String name)
+			throws SQLException {
+		PartitionPolicy policy = finalizing("events", 1);
+		PartitionMaintenanceResult planned = PartitionMaintenance.plan(loader(world).load(null, List.of(policy)),
+				List.of(policy), new PartitionPlanOptions(dialect(world),
+						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
+		world.loads = 0;
+		world.events.clear();
+		PlannedPartition expired = planned.results().getFirst().plan().expired().stream()
+				.filter(p -> p.name().equals(name)).findFirst().orElseThrow();
+		return new PartitionDetachRecords.StartedDetach("runs/r1/events.json", "r1", mode, "PENDING_DETACH", 100,
+				new PartitionRunRecorder.DetachTarget("public", name, world.oid(name),
+						PartitionApprovedPlan.canonical(expired.bound().lower()),
+						PartitionApprovedPlan.canonical(expired.bound().upper())));
+	}
+
+	@Test
+	void finishesARecordedPendingDetachBeforeAnythingElse() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.recovery().status(), parent.recovery().message());
+		assertEquals(Status.APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.expiry().status(), parent.expiry().message());
+		// the finish counts toward maxPerRun 2: one new detach
+		assertEquals(List.of("DETACH events events_p202608 FINALIZE",
+				"CREATE events events_p202701 2027-01-01 2027-02-01", "DETACH events events_p202609 CONCURRENTLY"),
+				world.executed);
+		assertTrue(world.events.indexOf("recovery started events events_p202608#1000 1") < world.events
+				.indexOf("tryLock events"), world.events.toString());
+		assertTrue(world.pendingDetaches.isEmpty());
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void theFinishCountsTowardTheLimit() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 1)));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.recovery().status());
+		assertEquals(PartitionExpiryResult.Status.NO_CHANGE, parent.expiry().status());
+		assertEquals(1, parent.expiry().deferredByLimit());
+		assertFalse(world.executed.contains("DETACH events events_p202609 CONCURRENTLY"));
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void aPendingDetachWithoutARecordIsLeftAndReported() throws SQLException {
+		World world = pendingWorld(false);
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.recovery().status());
+		assertTrue(parent.recovery().message().contains("No start record"), parent.recovery().message());
+		assertTrue(parent.recovery().message().contains("FINALIZE"), parent.recovery().message());
+		// nothing ran: creation goes on, new detaches wait for the pending one
+		assertEquals(Status.APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, parent.expiry().status());
+		assertEquals(List.of("CREATE events events_p202701 2027-01-01 2027-02-01"), world.executed);
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void unreadableRecordsStopTheFinish() throws SQLException {
+		World world = pendingWorld(true);
+		world.recordProblems.add("runs/r0/events.json: unexpected end of input");
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		PartitionExpiryResult recovery = result.results().getFirst().recovery();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, recovery.status());
+		assertTrue(recovery.message().contains("cannot be read"), recovery.message());
+		assertFalse(world.executed.stream().anyMatch(sql -> sql.contains("FINALIZE")));
+	}
+
+	@Test
+	void aRecordThatDoesNotAgreeStopsTheFinish() throws SQLException {
+		World world = pendingWorld(false);
+		PartitionDetachRecords.StartedDetach other = started(world, "CONCURRENTLY", "events_p202609");
+		world.records.add(new PartitionDetachRecords.StartedDetach(other.source(), other.runId(), other.mode(),
+				other.status(), other.parentId(), new PartitionRunRecorder.DetachTarget("public", "events_p202608",
+						world.oid("events_p202608"), other.target().lower(), other.target().upper())));
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		PartitionExpiryResult recovery = result.results().getFirst().recovery();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, recovery.status());
+		assertTrue(recovery.message().contains("does not agree"), recovery.message());
+	}
+
+	@Test
+	void aRecordOfANormalDetachStopsTheFinish() throws SQLException {
+		World world = pendingWorld(false);
+		world.records.add(started(world, "NORMAL", "events_p202608"));
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		assertTrue(result.results().getFirst().recovery().message().contains("not a concurrent one"));
+	}
+
+	@Test
+	void theApplyMustAllowTheFinish() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionApplyResult result = apply(world, allowDetach(), true, List.of(finalizing("events", 2)));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_ALLOWED, parent.recovery().status());
+		assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, parent.expiry().status());
+		assertFalse(world.executed.stream().anyMatch(sql -> sql.contains("FINALIZE")));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aFailedFinishStopsTheTable() throws SQLException {
+		World world = pendingWorld(true);
+		world.failExecuteContaining = "FINALIZE";
+		world.failExecuteState = "57014";
+		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.PENDING_DETACH, parent.recovery().status());
+		assertEquals(Status.NOT_APPLIED, parent.status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.expiry().status());
+		assertTrue(world.executed.isEmpty(), world.executed.toString());
+		assertTrue(world.events.contains("unlockSession events"));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void anApprovedPlanCoversTheFinishAndWhatFollows() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionPolicy policy = finalizing("events", 2);
+		PartitionApprovedPlan approved = approve(world, policy, true);
+		assertEquals(List.of(PartitionApprovedPlan.Operation.FINALIZE_PARTITION,
+				PartitionApprovedPlan.Operation.CREATE_PARTITION, PartitionApprovedPlan.Operation.DETACH_PARTITION),
+				approved.parent("events").operations().stream().map(o -> o.operation()).toList());
+		world.events.clear();
+		PartitionApplyOptions options = new PartitionApplyOptions(null, null, null, null, approved,
+				Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE), null);
+		PartitionApplyResult result = apply(world, options, true, List.of(policy));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.recovery().status(), parent.recovery().message());
+		assertEquals(Status.APPLIED, parent.status(), parent.message());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, parent.expiry().status(), parent.expiry().message());
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void anApprovedPlanWithoutTheFinishStopsIt() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionPolicy policy = finalizing("events", 2);
+		World before = pendingWorld(true);
+		before.pendingDetaches.clear();
+		PartitionApprovedPlan approved = approve(before, policy, true);
+		PartitionApplyOptions options = new PartitionApplyOptions(null, null, null, null, approved,
+				Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.FINALIZE), null);
+		PartitionApplyResult result = apply(world, options, true, List.of(policy));
+		PartitionParentApplyResult parent = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, parent.recovery().status());
+		assertFalse(world.executed.stream().anyMatch(sql -> sql.contains("FINALIZE")));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aPendingDetachIsReportedWhenThePolicyDoesNotFinishIt() throws SQLException {
+		World world = pendingWorld(true);
+		PartitionPolicy policy = concurrently("events");
+		PartitionMaintenanceResult planned = PartitionMaintenance.plan(loader(world).load(null, List.of(policy)),
+				List.of(policy), new PartitionPlanOptions(dialect(world),
+						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW));
+		PartitionPlan plan = planned.results().getFirst().plan();
+		assertTrue(plan.finalizes().isEmpty());
+		assertTrue(plan.detaches().isEmpty());
+		assertTrue(plan.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.DETACH_PENDING));
 	}
 }

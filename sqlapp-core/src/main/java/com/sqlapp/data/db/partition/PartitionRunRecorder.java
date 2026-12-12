@@ -31,6 +31,13 @@ public interface PartitionRunRecorder {
 			List<DetachTarget> targets) throws IOException;
 
 	/**
+	 * Records that a pending detach is about to be finished, with the start
+	 * records it was matched with. The DDL does not run when it fails.
+	 */
+	void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException;
+
+	/**
 	 * A partition about to be detached.
 	 *
 	 * @param schemaName schema of the partition

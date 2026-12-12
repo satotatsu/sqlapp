@@ -78,7 +78,10 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 	@Input
 	public abstract Property<String> getStatementTimeout();
 
-	/** Expiry operations the apply may run, such as DETACH; none by default. */
+	/**
+	 * Expiry operations the apply may run: DETACH, and FINALIZE to finish a pending
+	 * detach recorded by an earlier run; none by default.
+	 */
 	@Input
 	public abstract SetProperty<String> getAllowedExpiryOperations();
 

@@ -88,21 +88,22 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 
 	@Override
 	public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-		if (mode == DetachMode.CONCURRENTLY
-				&& !supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY)) {
-			throw new IllegalArgumentException("DETACH PARTITION CONCURRENTLY requires PostgreSQL 14 or later.");
+		if (mode != DetachMode.NORMAL && !supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY)) {
+			throw new IllegalArgumentException("DETACH PARTITION " + mode + " requires PostgreSQL 14 or later.");
 		}
 		PostgresSqlBuilder builder = createSqlBuilder();
 		builder._add("ALTER TABLE ").name(parent, true)._add(" DETACH PARTITION ").name(partition, true);
 		if (mode == DetachMode.CONCURRENTLY) {
 			builder._add(" CONCURRENTLY");
+		} else if (mode == DetachMode.FINALIZE) {
+			builder._add(" FINALIZE");
 		}
 		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, parent, partition));
 	}
 
 	@Override
 	public boolean requiresNoTransaction(DetachMode mode) {
-		return mode == DetachMode.CONCURRENTLY;
+		return mode != DetachMode.NORMAL;
 	}
 
 	protected PostgresSqlBuilder createSqlBuilder() {

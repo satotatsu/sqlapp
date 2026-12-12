@@ -51,6 +51,9 @@ public final class PartitionCatalogReader {
 		// a partition can be a foreign table; one that is not read would be planned
 		// again
 		tableReader.setReadForeignTables(true);
+		// a partition with a pending detach is finished or reported, never detached
+		// again
+		tableReader.setReadDetachPending(true);
 		final ParametersContext context = ParametersContextBuilder.create()
 				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0])).build();
 		final List<Table> tables = tableReader.getAll(connection, context);

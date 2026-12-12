@@ -33,8 +33,8 @@ import com.sqlapp.data.schemas.Table;
  * <p>
  * Every decision comes from the database state and the time given, so the same
  * input gives the same plan. Partitions are planned for the current period and
- * {@link PartitionPolicy#ahead()} periods after it; missing past periods are not
- * filled.
+ * {@link PartitionPolicy#ahead()} periods after it; missing past periods are
+ * not filled.
  * </p>
  * <ul>
  * <li>An existing partition with the same bound, whatever its name, holds the
@@ -67,8 +67,8 @@ public class PartitionPlanner {
 	 * @param policy          policy
 	 * @param parent          partitioned table, with its columns and partitioning
 	 * @param partitions      existing partitions of {@code parent}
-	 * @param otherTableNames names of other tables in the schema of new
-	 *                        partitions, to find name collisions
+	 * @param otherTableNames names of other tables in the schema of new partitions,
+	 *                        to find name collisions
 	 * @param ddlFactory      SQL factory of the dialect, or {@code null} when the
 	 *                        dialect does not support partition maintenance
 	 * @param identifierLimit identifier length limit of the database, or
@@ -96,8 +96,8 @@ public class PartitionPlanner {
 		}
 		String keyName = keyColumn == null ? null : keyColumn.getName();
 		if (keyClass == null) {
-			return new PartitionPlan(policy, now, current, keyName, null, true, List.of(), null, List.of(), List.of(), 0,
-					issues);
+			return new PartitionPlan(policy, now, current, keyName, null, true, List.of(), null, List.of(), List.of(),
+					0, issues, List.of());
 		}
 		List<ExistingPartition> ranges = new ArrayList<>();
 		boolean hasDefault = false;
@@ -109,7 +109,7 @@ public class PartitionPlanner {
 			case RANGE -> {
 				try {
 					ranges.add(new ExistingPartition(partition.schemaName(), partition.name(),
-							bound.toTyped(List.of(keyClass), parser), partition.kind()));
+							bound.toTyped(List.of(keyClass), parser), partition.kind(), partition.detachPending()));
 				} catch (IllegalArgumentException e) {
 					stopped = true;
 					issues.add(error(Code.UNREADABLE_BOUND, partition.name(), null, e.getMessage()));
@@ -131,9 +131,9 @@ public class PartitionPlanner {
 			PartitionBoundValue upper = value(end, keyClass, policy);
 			String name = policy.partitionName(start);
 			if (lower == null || upper == null) {
-				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, name, start, "A boundary of the period from " + start
-						+ " does not exist or exists twice in " + policy.timeZone() + ": "
-						+ (lower == null ? start : end)));
+				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, name, start,
+						"A boundary of the period from " + start + " does not exist or exists twice in "
+								+ policy.timeZone() + ": " + (lower == null ? start : end)));
 				continue;
 			}
 			periods.add(new PlannedPeriod(start, name, PartitionBound.range(List.of(lower), List.of(upper), null)));
@@ -144,15 +144,15 @@ public class PartitionPlanner {
 					if (existing.bound().overlaps(period.bound) && !holds(existing.bound(), period.bound)) {
 						stopped = true;
 						issues.add(error(Code.OVERLAPPING_PARTITION, period.name, period.start,
-								"The period from " + period.start + " overlaps part of the partition "
-										+ existing.name() + ": " + existing.bound().expression()));
+								"The period from " + period.start + " overlaps part of the partition " + existing.name()
+										+ ": " + existing.bound().expression()));
 					}
 				}
 			}
 		}
 		if (stopped) {
 			return new PartitionPlan(policy, now, current, keyName, keyClass, true, List.of(), null, List.of(),
-					List.of(), 0, issues);
+					List.of(), 0, issues, List.of());
 		}
 		List<PlannedPartition> creates = creates(policy, parent, periods, ranges, hasDefault, sorted, otherTableNames,
 				ddlFactory, identifierLimit, issues);
@@ -172,28 +172,78 @@ public class PartitionPlanner {
 		for (ExistingPartition range : ranges) {
 			kinds.put(PartitionMaintenance.qualified(range.schemaName(), range.name()), range.kind());
 		}
+		List<PlannedPartition> finalizes = finalizes(policy, parent, ranges, ddlFactory, issues);
+		Set<String> pending = new HashSet<>();
+		ranges.stream().filter(ExistingPartition::detachPending)
+				.forEach(p -> pending.add(PartitionMaintenance.qualified(p.schemaName(), p.name())));
 		List<PlannedPartition> detaches = new ArrayList<>();
-		int deferred = detaches(policy, parent, expired, kinds, hasDefault, ddlFactory, detaches, issues);
+		int deferred = detaches(policy, parent, expired, kinds, pending, finalizes.size(), hasDefault, ddlFactory,
+				detaches, issues);
 		return new PartitionPlan(policy, now, current, keyName, keyClass, false, creates, retentionBoundary, expired,
-				detaches, deferred, issues);
+				detaches, deferred, issues, finalizes);
+	}
+
+	/**
+	 * Plans the finish of pending detaches when the policy asks for it; otherwise
+	 * reports them. Whether sqlapp started a pending detach is checked against its
+	 * records when the plan is applied.
+	 */
+	private static List<PlannedPartition> finalizes(PartitionPolicy policy, Table parent,
+			List<ExistingPartition> ranges, PartitionDdlFactory ddlFactory, List<PartitionPlanIssue> issues) {
+		List<ExistingPartition> pending = ranges.stream().filter(ExistingPartition::detachPending).toList();
+		if (pending.isEmpty()) {
+			return List.of();
+		}
+		PartitionExpiry expiry = policy.expiry();
+		if (expiry == null || !expiry.finalizePending()) {
+			for (ExistingPartition partition : pending) {
+				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.DETACH_PENDING, partition.name(), null,
+						"A concurrent detach of " + partition.name()
+								+ " is pending; no partition is detached until it is finished with DETACH PARTITION ... FINALIZE"));
+			}
+			return List.of();
+		}
+		boolean supported = ddlFactory != null
+				&& ddlFactory.supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY);
+		List<PlannedPartition> result = new ArrayList<>();
+		for (ExistingPartition partition : pending) {
+			List<SqlOperation> sql = List.of();
+			if (supported) {
+				Table table = new Table(partition.name());
+				table.setSchemaName(partition.schemaName());
+				sql = ddlFactory.detachPartition(parent, table, PartitionDdlFactory.DetachMode.FINALIZE);
+			}
+			result.add(new PlannedPartition(partition.schemaName(), partition.name(), partition.bound(), null, sql,
+					ddlFactory == null || !ddlFactory.requiresNoTransaction(PartitionDdlFactory.DetachMode.FINALIZE),
+					List.of(PartitionPrecondition.unconfirmed(
+							"A start record of a concurrent detach by sqlapp matches the database, the table, the partition and its bound; checked when applied."))));
+		}
+		if (!supported) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+					"The database cannot finish pending detaches; the partitions are listed but cannot be applied."));
+		}
+		return result;
 	}
 
 	/**
 	 * Chooses the expired partitions to detach in this run: oldest upper bound
-	 * first, then schema and name, at most {@link PartitionExpiry#maxPerRun()}.
-	 * A partition whose lower bound is MINVALUE is left to be handled by hand.
+	 * first, then schema and name, at most {@link PartitionExpiry#maxPerRun()}. A
+	 * partition whose lower bound is MINVALUE is left to be handled by hand.
 	 *
 	 * @return number of partitions left for later runs by the limit
 	 */
 	private static int detaches(PartitionPolicy policy, Table parent, List<PlannedPartition> expired,
-			Map<String, ExistingPartition.Kind> kinds, boolean hasDefault, PartitionDdlFactory ddlFactory,
-			List<PlannedPartition> result, List<PartitionPlanIssue> issues) {
+			Map<String, ExistingPartition.Kind> kinds, Set<String> pending, int finalizing, boolean hasDefault,
+			PartitionDdlFactory ddlFactory, List<PlannedPartition> result, List<PartitionPlanIssue> issues) {
 		PartitionExpiry expiry = policy.expiry();
 		if (expiry == null || expired.isEmpty()) {
 			return 0;
 		}
 		List<PlannedPartition> candidates = new ArrayList<>();
 		for (PlannedPartition partition : expired) {
+			if (pending.contains(PartitionMaintenance.qualified(partition.schemaName(), partition.name()))) {
+				continue;
+			}
 			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name()
@@ -201,7 +251,8 @@ public class PartitionPlanner {
 				continue;
 			}
 			ExistingPartition.Kind kind = kinds.getOrDefault(
-					PartitionMaintenance.qualified(partition.schemaName(), partition.name()), ExistingPartition.Kind.TABLE);
+					PartitionMaintenance.qualified(partition.schemaName(), partition.name()),
+					ExistingPartition.Kind.TABLE);
 			if (kind != ExistingPartition.Kind.TABLE) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name() + " is a " + kind
@@ -210,15 +261,17 @@ public class PartitionPlanner {
 			}
 			candidates.add(partition);
 		}
-		candidates.sort(Comparator
-				.comparing((PlannedPartition p) -> p.bound().upper(), PartitionBound::compareRow)
+		candidates.sort(Comparator.comparing((PlannedPartition p) -> p.bound().upper(), PartitionBound::compareRow)
 				.thenComparing(p -> String.valueOf(p.schemaName())).thenComparing(PlannedPartition::name));
 		PartitionDdlFactory.DetachMode mode = expiry.detachMode();
 		PartitionOperation operation = mode == PartitionDdlFactory.DetachMode.CONCURRENTLY
 				? PartitionOperation.DETACH_CONCURRENTLY
 				: PartitionOperation.DETACH;
 		boolean supported = ddlFactory != null && ddlFactory.supportedOperations().contains(operation);
-		int limit = Math.min(expiry.maxPerRun(), candidates.size());
+		// a pending detach that is not finished blocks new detaches; one that is
+		// finished counts
+		int allowed = !pending.isEmpty() && finalizing == 0 ? 0 : Math.max(0, expiry.maxPerRun() - finalizing);
+		int limit = Math.min(allowed, candidates.size());
 		for (PlannedPartition candidate : candidates.subList(0, limit)) {
 			List<SqlOperation> sql = List.of();
 			if (supported) {
@@ -385,9 +438,8 @@ public class PartitionPlanner {
 			return null;
 		}
 		if (partitioning.getPartitioningColumns().size() != 1) {
-			issues.add(error(Code.UNSUPPORTED_KEY, null, null,
-					"The partition key must be one column: " + partitioning.getPartitioningColumns().size()
-							+ " key elements in " + parent.getName()));
+			issues.add(error(Code.UNSUPPORTED_KEY, null, null, "The partition key must be one column: "
+					+ partitioning.getPartitioningColumns().size() + " key elements in " + parent.getName()));
 			return null;
 		}
 		String name = partitioning.getPartitioningColumns().get(0).getName();

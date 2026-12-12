@@ -19,11 +19,13 @@ import java.util.List;
  * @param recordFailed {@code true} when the result could not be recorded
  * @param expiry       result of the expiry operations, run after the creation
  *                     in their own transaction
+ * @param recovery     result of finishing a pending detach, run before
+ *                     anything else
  */
 public record PartitionParentApplyResult(String policyId, String schemaName, String tableName,
 		ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
 		String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
-		PartitionExpiryResult expiry) {
+		PartitionExpiryResult expiry, PartitionExpiryResult recovery) {
 
 	/** Result of a table. */
 	public enum Status {
@@ -53,6 +55,18 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 	public PartitionParentApplyResult {
 		executedSql = executedSql == null ? List.of() : List.copyOf(executedSql);
 		expiry = expiry == null ? PartitionExpiryResult.NONE : expiry;
+		recovery = recovery == null ? PartitionExpiryResult.NONE : recovery;
+	}
+
+	/**
+	 * A result without a recovery.
+	 */
+	public PartitionParentApplyResult(String policyId, String schemaName, String tableName,
+			ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
+			String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed,
+			PartitionExpiryResult expiry) {
+		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
+				recordFailed, expiry, null);
 	}
 
 	/**
@@ -62,16 +76,21 @@ public record PartitionParentApplyResult(String policyId, String schemaName, Str
 			ParentTableIdentity parent, Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
 			String message, List<String> executedSql, PartitionPolicyResult plan, boolean recordFailed) {
 		this(policyId, schemaName, tableName, parent, status, failureKind, sqlState, message, executedSql, plan,
-				recordFailed, null);
+				recordFailed, null, null);
 	}
 
 	PartitionParentApplyResult withRecordFailed() {
 		return new PartitionParentApplyResult(policyId, schemaName, tableName, parent, status, failureKind, sqlState,
-				message, executedSql, plan, true, expiry);
+				message, executedSql, plan, true, expiry, recovery);
 	}
 
 	PartitionParentApplyResult withExpiry(PartitionExpiryResult expiry) {
 		return new PartitionParentApplyResult(policyId, schemaName, tableName, parent, status, failureKind, sqlState,
-				message, executedSql, plan, recordFailed, expiry);
+				message, executedSql, plan, recordFailed, expiry, recovery);
+	}
+
+	PartitionParentApplyResult withRecovery(PartitionExpiryResult recovery) {
+		return new PartitionParentApplyResult(policyId, schemaName, tableName, parent, status, failureKind, sqlState,
+				message, executedSql, plan, recordFailed, expiry, recovery);
 	}
 }

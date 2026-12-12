@@ -132,11 +132,13 @@ class PartitionPolicyFileTest {
 				      action: DETACH
 				      mode: CONCURRENTLY
 				      maxPerRun: 3
+				      finalizePending: true
 				""");
 		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1),
 				policies.get(0).expiry());
-		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, 3),
+		assertEquals(new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, 3, true),
 				policies.get(1).expiry());
+		assertEquals(false, policies.get(0).expiry().finalizePending());
 	}
 
 	@Test
@@ -161,6 +163,7 @@ class PartitionPolicyFileTest {
 				      mode: NORMAL
 				      maxPerRun: 0
 				      when: now
+				      finalizePending: "yes"
 				  - id: c
 				    table: c
 				    interval: MONTH
@@ -176,6 +179,7 @@ class PartitionPolicyFileTest {
 		assertTrue(message.contains("policies[1].expiry.action"), message);
 		assertTrue(message.contains("policies[1].expiry.maxPerRun"), message);
 		assertTrue(message.contains("policies[1].expiry.when: unknown key"), message);
+		assertTrue(message.contains("policies[1].expiry.finalizePending"), message);
 		assertTrue(message.contains("policies[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
 	}
 }

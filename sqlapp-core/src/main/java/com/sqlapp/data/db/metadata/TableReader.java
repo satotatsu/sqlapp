@@ -68,6 +68,25 @@ public abstract class TableReader extends AbstractSchemaObjectReader<Table> {
 		this.readForeignTables = readForeignTables;
 	}
 
+	private boolean readDetachPending;
+
+	/**
+	 * @return {@code true} when partitions with a pending detach are marked,
+	 *         where the database has them and the reader supports it
+	 */
+	public boolean isReadDetachPending() {
+		return readDetachPending;
+	}
+
+	/**
+	 * Marks partitions whose concurrent detach was interrupted and is pending.
+	 * Partition maintenance needs it. Off by default; a reader that cannot read
+	 * it ignores it.
+	 */
+	public void setReadDetachPending(boolean readDetachPending) {
+		this.readDetachPending = readDetachPending;
+	}
+
 
 	protected TableReader(Dialect dialect) {
 		super(dialect);

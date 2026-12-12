@@ -10,14 +10,26 @@ import java.util.Objects;
  * @param action    operation
  * @param mode      how to detach
  * @param maxPerRun most expired partitions of one table to start in one run,
- *                  1 or more; {@code null} means 1
+ *                  1 or more; {@code null} means 1. A finish of a pending detach
+ *                  counts as one.
+ * @param finalizePending {@code true} to finish, before anything else, a
+ *                  concurrent detach of this table that sqlapp started and that
+ *                  was interrupted: the apply must allow
+ *                  {@link Action#FINALIZE} and a start record of the run must
+ *                  match the database, the table and the partition
  */
-public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun) {
+public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun, boolean finalizePending) {
 
 	/** Operation on an expired partition. */
 	public enum Action {
 		/** Detach the partition; it stays as an ordinary table. */
-		DETACH
+		DETACH,
+		/**
+		 * Finish a pending concurrent detach with {@code DETACH PARTITION ...
+		 * FINALIZE}. Only the apply allows it; a policy asks for it with
+		 * {@link PartitionExpiry#finalizePending()}.
+		 */
+		FINALIZE
 	}
 
 	/** How a partition is detached. */
@@ -42,8 +54,18 @@ public record PartitionExpiry(Action action, Mode mode, Integer maxPerRun) {
 				: PartitionDdlFactory.DetachMode.NORMAL;
 	}
 
+	/**
+	 * An expiry that does not finish pending detaches.
+	 */
+	public PartitionExpiry(Action action, Mode mode, Integer maxPerRun) {
+		this(action, mode, maxPerRun, false);
+	}
+
 	public PartitionExpiry {
 		Objects.requireNonNull(action, "action");
+		if (action != Action.DETACH) {
+			throw new IllegalArgumentException("The action of a policy must be DETACH: " + action);
+		}
 		Objects.requireNonNull(mode, "mode");
 		if (maxPerRun == null) {
 			maxPerRun = DEFAULT_MAX_PER_RUN;

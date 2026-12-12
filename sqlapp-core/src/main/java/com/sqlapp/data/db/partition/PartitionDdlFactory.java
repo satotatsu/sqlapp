@@ -70,6 +70,8 @@ public interface PartitionDdlFactory {
 		/** Detach in the current transaction. */
 		NORMAL,
 		/** Detach without blocking readers and writers of the parent, if supported. */
-		CONCURRENTLY
+		CONCURRENTLY,
+		/** Finish a concurrent detach that was interrupted, if supported. */
+		FINALIZE
 	}
 }

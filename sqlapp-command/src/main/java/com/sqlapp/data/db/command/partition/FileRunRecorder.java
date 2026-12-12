@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.Map;
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApplyResult;
+import com.sqlapp.data.db.partition.PartitionDetachRecords;
 import com.sqlapp.data.db.partition.PartitionExpiryResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
@@ -22,6 +24,8 @@ import com.sqlapp.data.db.partition.PartitionRunInfo;
 import com.sqlapp.data.db.partition.PartitionRunRecorder;
 import com.sqlapp.data.db.partition.PlannedPartition;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,11 +41,17 @@ import tools.jackson.databind.json.JsonMapper;
  * be detached, with their identifiers and bounds, are written before the DDL
  * runs, and the result replaces them when the table finishes.
  * <p>
+ * The start records are read back by {@link #find}: a pending concurrent detach
+ * is finished automatically only when a record of the same database, table,
+ * partition and bound is found under the same runs directory, and every record
+ * there can be read. Runs that did not finish, or whose result is not known,
+ * are read as well.
+ * <p>
  * The run directory is created new; an existing one is never written. Each file
  * is written to a temporary file and moved over the old one in one step. The
  * records hold no password or connection URL.
  */
-public class FileRunRecorder implements PartitionRunRecorder {
+public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRecords {
 
 	private static final DateTimeFormatter DIRECTORY_TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'")
 			.withZone(ZoneOffset.UTC);
@@ -55,6 +65,8 @@ public class FileRunRecorder implements PartitionRunRecorder {
 	private final Map<String, String> fileNames = new LinkedHashMap<>();
 
 	private final Map<String, Map<String, Object>> expiryStarts = new LinkedHashMap<>();
+
+	private final Map<String, Map<String, Object>> recoveryStarts = new LinkedHashMap<>();
 
 	public FileRunRecorder(Path runsDirectory) {
 		this.runsDirectory = runsDirectory;
@@ -113,7 +125,138 @@ public class FileRunRecorder implements PartitionRunRecorder {
 		map.put("partitions", plan == null || plan.plan() == null ? List.of()
 				: plan.plan().creates().stream().map(PlannedPartition::name).toList());
 		map.put("expiry", expiryMap(result));
+		map.put("recovery", recoveryMap(result));
 		write(fileName(result.policyId(), plan == null ? null : plan.planId()), map);
+	}
+
+	@Override
+	public void recoveryStarted(PartitionRunInfo run, PartitionPolicyResult plan, ParentTableIdentity parent,
+			DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) throws IOException {
+		Map<String, Object> recovery = new LinkedHashMap<>();
+		recovery.put("operation", "FINALIZE");
+		recovery.put("parentId", parent.id());
+		Map<String, Object> partition = new LinkedHashMap<>();
+		partition.put("schemaName", target.schemaName());
+		partition.put("name", target.name());
+		partition.put("id", target.id());
+		partition.put("lowerTyped", target.lower());
+		partition.put("upperTyped", target.upper());
+		partition.put("stateBefore", "DETACH_PENDING");
+		recovery.put("target", partition);
+		recovery.put("matchedRecords", matched.stream().map(m -> {
+			Map<String, Object> r = new LinkedHashMap<>();
+			r.put("source", m.source());
+			r.put("runId", m.runId());
+			r.put("status", m.status());
+			return r;
+		}).toList());
+		recoveryStarts.put(plan.policy().id(), recovery);
+		Map<String, Object> map = new LinkedHashMap<>();
+		map.put("runId", run.runId());
+		map.put("status", "RECOVERY_STARTED");
+		map.put("policyId", plan.policy().id());
+		map.put("table", plan.schemaName() + "." + plan.tableName());
+		map.put("parentId", parent.id());
+		map.put("planId", plan.planId());
+		map.put("policyFingerprint", plan.policyFingerprint());
+		map.put("stateFingerprint", plan.stateFingerprint());
+		Map<String, Object> started = new LinkedHashMap<>(recovery);
+		started.put("status", "STARTED");
+		started.put("sql",
+				plan.plan().finalizes().stream().flatMap(d -> d.sql().stream()).map(o -> o.getSqlText()).toList());
+		map.put("recovery", started);
+		write(fileName(plan.policy().id(), plan.planId()), map);
+	}
+
+	private Map<String, Object> recoveryMap(PartitionParentApplyResult result) {
+		PartitionExpiryResult recovery = result.recovery();
+		if (recovery.status() == PartitionExpiryResult.Status.NONE) {
+			return null;
+		}
+		Map<String, Object> map = new LinkedHashMap<>();
+		Map<String, Object> started = recoveryStarts.get(result.policyId());
+		if (started != null) {
+			map.putAll(started);
+		}
+		map.put("status", recovery.status().name());
+		map.put("failureKind", recovery.failureKind() == null ? null : recovery.failureKind().name());
+		map.put("sqlState", recovery.sqlState());
+		map.put("message", recovery.message());
+		map.put("executedSql", recovery.executedSql());
+		map.put("partitions", recovery.partitions());
+		return map;
+	}
+
+	/**
+	 * Reads the start records of detaches under the runs directory: of the same
+	 * database and table, from runs of any outcome.
+	 */
+	@Override
+	public Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) throws IOException {
+		List<StartedDetach> detaches = new ArrayList<>();
+		List<String> problems = new ArrayList<>();
+		if (!Files.isDirectory(runsDirectory)) {
+			return new Lookup(detaches, problems);
+		}
+		List<Path> runs;
+		try (java.util.stream.Stream<Path> list = Files.list(runsDirectory)) {
+			runs = list.filter(Files::isDirectory).sorted().toList();
+		}
+		for (Path run : runs) {
+			JsonNode runRecord;
+			try {
+				runRecord = MAPPER.readTree(Files.readString(run.resolve("run.json"), StandardCharsets.UTF_8));
+			} catch (IOException | JacksonException e) {
+				problems.add(run.resolve("run.json") + ": " + e.getMessage());
+				continue;
+			}
+			JsonNode database = runRecord.path("database");
+			if (!identity.systemIdentifier().equals(database.path("systemIdentifier").asString(null))
+					|| !identity.databaseId().equals(database.path("databaseId").asString(null))
+					|| !identity.databaseName().equals(database.path("databaseName").asString(null))) {
+				continue;
+			}
+			String runId = runRecord.path("runId").asString(null);
+			List<Path> files;
+			try (java.util.stream.Stream<Path> list = Files.list(run)) {
+				files = list.filter(f -> f.getFileName().toString().endsWith(".json")
+						&& !f.getFileName().toString().equals("run.json")).sorted().toList();
+			}
+			for (Path file : files) {
+				JsonNode record;
+				try {
+					record = MAPPER.readTree(Files.readString(file, StandardCharsets.UTF_8));
+				} catch (IOException | JacksonException e) {
+					problems.add(file + ": " + e.getMessage());
+					continue;
+				}
+				JsonNode expiry = record.path("expiry");
+				if (!expiry.isObject() || !expiry.path("targets").isArray()) {
+					continue;
+				}
+				if (!expiry.path("parentId").canConvertToLong()) {
+					problems.add(file + ": the expiry record has no parentId");
+					continue;
+				}
+				long parentId = expiry.path("parentId").asLong();
+				if (parentId != parent.id()) {
+					continue;
+				}
+				for (JsonNode target : expiry.path("targets")) {
+					if (!target.path("id").canConvertToLong() || target.path("name").asString(null) == null) {
+						problems.add(file + ": a target of the expiry record has no id or name");
+						continue;
+					}
+					detaches.add(new StartedDetach(file.toString(), runId, expiry.path("mode").asString(null),
+							expiry.path("status").asString(null), parentId,
+							new DetachTarget(target.path("schemaName").asString(null),
+									target.path("name").asString(null), target.path("id").asLong(),
+									target.path("lowerTyped").asString(null),
+									target.path("upperTyped").asString(null))));
+				}
+			}
+		}
+		return new Lookup(detaches, problems);
 	}
 
 	@Override
@@ -189,6 +332,7 @@ public class FileRunRecorder implements PartitionRunRecorder {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("policyId", r.policyId());
 			m.put("status", r.status().name());
+			m.put("recoveryStatus", r.recovery().status().name());
 			m.put("expiryStatus", r.expiry().status().name());
 			m.put("expiryDeferredByLimit", r.expiry().deferredByLimit());
 			m.put("recordFailed", r.recordFailed());

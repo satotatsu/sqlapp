@@ -72,7 +72,41 @@ public class PostgresTableReader extends TableReader {
 			}
 		});
 		setInherits(connection, context, result);
+		if (isReadDetachPending()) {
+			markDetachPending(connection, result);
+		}
 		return result.toList();
+	}
+
+	/**
+	 * Specific key, set to {@code true} on a partition whose concurrent detach is
+	 * pending ({@code pg_inherits.inhdetachpending}, PostgreSQL 14 or later),
+	 * read with {@link #setReadDetachPending(boolean)}.
+	 */
+	public static final String DETACH_PENDING_SPECIFIC = "postgres.detachPending";
+
+	private static void markDetachPending(Connection connection, DoubleKeyMap<String, String, Table> tables) {
+		if (tables.size() == 0) {
+			return;
+		}
+		try {
+			if (connection.getMetaData().getDatabaseMajorVersion() < 14) {
+				return;
+			}
+			try (java.sql.PreparedStatement statement = connection.prepareStatement("SELECT n.nspname, c.relname "
+					+ "FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid "
+					+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE i.inhdetachpending");
+					java.sql.ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					Table table = tables.get(rs.getString(1), rs.getString(2));
+					if (table != null) {
+						table.getSpecifics().put(DETACH_PENDING_SPECIFIC, "true");
+					}
+				}
+			}
+		} catch (java.sql.SQLException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	protected void setInherits(Connection connection, ParametersContext context,

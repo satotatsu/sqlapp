@@ -115,6 +115,7 @@ public class PartitionApplier {
 		}
 		Context context = new Context(connection, reconnect, dialect, support, inspector, resolved, loader, recorder,
 				run);
+		context.records = recorder instanceof PartitionDetachRecords records ? records : null;
 		List<PartitionParentApplyResult> results = new ArrayList<>();
 		try {
 			connection.setAutoCommit(false);
@@ -153,10 +154,39 @@ public class PartitionApplier {
 							"Applying partition maintenance is not supported for this database", List.of());
 				} else if (approvalProblem != null) {
 					result = result(policy, planned, null, Status.NOT_APPLIED, null, null, approvalProblem, List.of());
-				} else if (!hasCreates(planned)) {
-					result = unchangedBeforeLock(context, policy, planned);
 				} else {
-					result = applyParent(context, policy, planned);
+					PartitionExpiryResult recovery = PartitionExpiryResult.NONE;
+					if (planned.plan() != null && !planned.plan().finalizes().isEmpty()) {
+						recovery = recover(context, policy, planned);
+					}
+					PartitionPolicyResult replanned = planned;
+					String replanProblem = null;
+					if (recovery.status() == PartitionExpiryResult.Status.APPLIED
+							|| recovery.status() == PartitionExpiryResult.Status.VERIFIED_APPLIED) {
+						context.recovered.merge(policy.id(), 1, Integer::sum);
+						try {
+							replanned = replanInTransaction(context, policy);
+						} catch (SQLException | RuntimeException e) {
+							replanProblem = "The table could not be planned again after the pending detach was finished: "
+									+ e.getMessage();
+						}
+					}
+					if (stopsTheTable(recovery)) {
+						result = result(policy, planned, null, Status.NOT_APPLIED, null, null,
+								"The finish of the pending detach is " + recovery.status()
+										+ "; nothing else is done for the table",
+								List.of());
+					} else if (context.stopReason != null) {
+						result = result(policy, planned, null, Status.NOT_APPLIED, null, null, context.stopReason,
+								List.of());
+					} else if (replanProblem != null) {
+						result = result(policy, planned, null, Status.FAILED, null, null, replanProblem, List.of());
+					} else if (!hasCreates(replanned)) {
+						result = unchangedBeforeLock(context, policy, replanned);
+					} else {
+						result = applyParent(context, policy, replanned);
+					}
+					result = result.withRecovery(recovery);
 				}
 				if (context.stopReason != null && stopReason == null) {
 					stopReason = context.stopReason;
@@ -229,6 +259,9 @@ public class PartitionApplier {
 		boolean released;
 		boolean clockChecked;
 		String clockProblem;
+		PartitionDetachRecords records;
+		/** Pending detaches finished in this run, by policy. */
+		final Map<String, Integer> recovered = new java.util.HashMap<>();
 
 		Context(Connection connection, ConnectionProvider reconnect, Dialect dialect, PartitionApplySupport support,
 				PartitionInspector inspector, PartitionApplyOptions options, PartitionCatalogLoader loader,
@@ -429,12 +462,277 @@ public class PartitionApplier {
 		if (!Objects.equals(approvedParent.policyFingerprint(), current.policyFingerprint())) {
 			return "The policy differs from the approved plan";
 		}
+		if (context.recovered.getOrDefault(policy.id(), 0) > 0) {
+			// this run finished a pending detach of the approved plan, which changed the state: only the
+			// creation is compared, and nothing may be left to finish
+			if (current.plan() == null || !current.plan().finalizes().isEmpty()) {
+				return "A pending detach is left after finishing the one of the approved plan; plan again";
+			}
+			List<ApprovedOperation> approvedCreates = approvedParent.operations().stream()
+					.filter(o -> o.operation() == PartitionApprovedPlan.Operation.CREATE_PARTITION).toList();
+			if (!PartitionApprovedPlan.creates(current.plan()).equals(approvedCreates)) {
+				return "The partitions to create differ from the approved plan; plan again";
+			}
+			return null;
+		}
 		if (!Objects.equals(approvedParent.stateFingerprint(), current.stateFingerprint())) {
 			return "The database state differs from the approved plan; plan again";
 		}
 		List<ApprovedOperation> operations = current.plan() == null ? List.of()
 				: PartitionApprovedPlan.operations(current.plan());
 		if (!operations.equals(approvedParent.operations())) {
+			return "The operations differ from the approved plan; plan again";
+		}
+		return null;
+	}
+
+	/** A recovery that ran its DDL and did not succeed stops the table. */
+	private static boolean stopsTheTable(PartitionExpiryResult recovery) {
+		return switch (recovery.status()) {
+		case FAILED, COMMIT_UNCERTAIN, NEEDS_REVIEW, PENDING_DETACH, VERIFIED_NOT_APPLIED -> true;
+		default -> false;
+		};
+	}
+
+	private PartitionPolicyResult replanInTransaction(Context context, PartitionPolicy policy) throws SQLException {
+		try {
+			context.support.setTimeouts(context.connection, context.options.lockTimeout(),
+					context.options.statementTimeout());
+			return replan(context, context.connection, policy);
+		} finally {
+			endTransaction(context);
+		}
+	}
+
+	/** What to do by hand when a pending detach is not finished automatically. */
+	private static final String FINALIZE_BY_HAND = " Check the partition and finish the detach by hand with "
+			+ "ALTER TABLE ... DETACH PARTITION ... FINALIZE, or fix the records and run again.";
+
+	/**
+	 * Finishes a pending concurrent detach before anything else of the table, when
+	 * the policy asks for it, the apply allows {@link PartitionExpiry.Action#FINALIZE},
+	 * and a start record of sqlapp matches the database, the table, the partition
+	 * and its bound. Everything is checked again under the session lock before the
+	 * DDL; a missing, unreadable or different record stops it.
+	 */
+	private PartitionExpiryResult recover(Context context, PartitionPolicy policy, PartitionPolicyResult planned) {
+		if (!context.options.allowedExpiryOperations().contains(PartitionExpiry.Action.FINALIZE)) {
+			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_ALLOWED,
+					"The policy finishes pending detaches, which the apply does not allow (FINALIZE)."
+							+ FINALIZE_BY_HAND);
+		}
+		if (context.options.baseTime() != null) {
+			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
+					"An apply with a fixed base time does not finish pending detaches." + FINALIZE_BY_HAND);
+		}
+		if (context.records == null) {
+			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
+					"There are no run records to check the pending detach against." + FINALIZE_BY_HAND);
+		}
+		if (!context.run.identity().isComplete()) {
+			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
+					"The database is not fully identified, so the run records cannot be matched." + FINALIZE_BY_HAND);
+		}
+		ConcurrentSession session = new ConcurrentSession();
+		try {
+			return recover(context, policy, planned, session);
+		} finally {
+			releaseSession(context, session);
+		}
+	}
+
+	private PartitionExpiryResult recover(Context context, PartitionPolicy policy, PartitionPolicyResult planned,
+			ConcurrentSession session) {
+		Connection connection = context.connection;
+		PartitionApplySupport support = context.support;
+		List<String> names = new ArrayList<>();
+		PartitionRunRecorder.DetachTarget target;
+		ParentTableIdentity parent;
+		PlannedPartition finalize;
+		try {
+			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
+			parent = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			if (parent == null) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, "The table is not found");
+			}
+			if (!support.tryLockSession(connection, parent)) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.DEFERRED_CONCURRENT,
+						"Another run holds the lock of the table");
+			}
+			session.lockedParent = parent;
+			PartitionPolicyResult current = replan(context, connection, policy);
+			ParentTableIdentity again = support.resolveParent(connection, planned.schemaName(), planned.tableName());
+			if (again == null || again.id() != parent.id()) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
+						"The table was replaced while the lock was taken");
+			}
+			if (current.plan() == null || current.status() != PartitionPolicyResult.Status.CHANGES) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(
+						current.status() == PartitionPolicyResult.Status.NO_CHANGE
+								? PartitionExpiryResult.Status.NO_CHANGE
+								: PartitionExpiryResult.Status.NOT_APPLIED,
+						"The plan made under the lock is " + current.status());
+			}
+			String mismatch = recoveryApprovalMismatch(context, policy, current, parent);
+			if (mismatch != null) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, mismatch);
+			}
+			List<PlannedPartition> finalizes = current.plan().finalizes();
+			if (finalizes.isEmpty()) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NO_CHANGE,
+						"No detach is pending any more");
+			}
+			if (finalizes.size() != 1) {
+				endTransaction(context);
+				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
+						"More than one detach is pending: " + finalizes.stream().map(PlannedPartition::name).toList()
+								+ "." + FINALIZE_BY_HAND);
+			}
+			finalize = finalizes.getFirst();
+			String qualified = PartitionMaintenance.qualified(finalize.schemaName(), finalize.name());
+			names.add(qualified);
+			if (finalize.sql().isEmpty()) {
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						"The database cannot finish the detach of " + finalize.name() + "." + FINALIZE_BY_HAND,
+						List.of(), names, 0);
+			}
+			List<String> pending = support.pendingDetaches(connection, parent);
+			if (!pending.equals(List.of(qualified))) {
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						"The pending detaches of the table are " + pending + ", not " + qualified + "."
+								+ FINALIZE_BY_HAND,
+						List.of(), names, 0);
+			}
+			PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
+					finalize.schemaName(), finalize.name());
+			if (state.kind() != PartitionApplySupport.PartitionState.Kind.DETACH_PENDING || state.id() == null) {
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						"The table " + finalize.name() + " is " + state.kind() + ", not pending detach",
+						List.of(), names, 0);
+			}
+			PermissionCheck permission = support.checkDetachPermissions(connection, parent, finalize.schemaName());
+			if (permission == null || permission.result() != PermissionCheck.Result.GRANTED) {
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						permission == null || permission.message() == null ? "Permissions are not granted"
+								: permission.message(),
+						List.of(), names, 0);
+			}
+			target = new PartitionRunRecorder.DetachTarget(finalize.schemaName(), finalize.name(), state.id(),
+					PartitionApprovedPlan.canonical(finalize.bound().lower()),
+					PartitionApprovedPlan.canonical(finalize.bound().upper()));
+			List<PartitionDetachRecords.StartedDetach> matched = new ArrayList<>();
+			String recordProblem = matchRecords(context, parent, target, matched);
+			if (recordProblem != null) {
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						recordProblem + FINALIZE_BY_HAND, List.of(), names, 0);
+			}
+			try {
+				context.recorder.recoveryStarted(context.run, current, parent, target, matched);
+			} catch (IOException e) {
+				context.stopReason = "The start of the finish of a pending detach of " + policy.id()
+						+ " could not be recorded; the run was stopped";
+				endTransaction(context);
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						context.stopReason, List.of(), names, 0);
+			}
+			endTransaction(context);
+			if (context.discarded) {
+				return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED, null, null,
+						context.stopReason, List.of(), names, 0);
+			}
+		} catch (SQLException | RuntimeException e) {
+			endTransaction(context);
+			SQLException sqlException = findSqlException(e);
+			return new PartitionExpiryResult(PartitionExpiryResult.Status.NOT_APPLIED,
+					sqlException != null ? support.classify(sqlException) : FailureKind.OTHER,
+					sqlException != null ? sqlException.getSQLState() : null,
+					"The pending detach could not be checked: "
+							+ (sqlException != null ? sqlException.getMessage() : e.toString()),
+					List.of(), names, 0);
+		}
+		return detachConcurrently(context, session, parent, List.of(finalize), List.of(target), names, 0);
+	}
+
+	/**
+	 * Finds the start records of the partition, by its identifier, in the records
+	 * of the database and the table. Every record found must be of a concurrent
+	 * detach and agree with the partition; no record may be unreadable.
+	 *
+	 * @return why the detach is not finished, or {@code null}
+	 */
+	private static String matchRecords(Context context, ParentTableIdentity parent,
+			PartitionRunRecorder.DetachTarget target, List<PartitionDetachRecords.StartedDetach> matched) {
+		PartitionDetachRecords.Lookup lookup;
+		try {
+			lookup = context.records.find(context.run.identity(), parent);
+		} catch (IOException | RuntimeException e) {
+			return "The run records cannot be read: " + e.getMessage() + ".";
+		}
+		if (!lookup.problems().isEmpty()) {
+			return "Some run records cannot be read, so the pending detach is not finished automatically: "
+					+ lookup.problems() + ".";
+		}
+		for (PartitionDetachRecords.StartedDetach started : lookup.detaches()) {
+			if (started.parentId() == parent.id() && started.target().id() == target.id()) {
+				matched.add(started);
+			}
+		}
+		if (matched.isEmpty()) {
+			return "No start record of sqlapp is found for " + target.name() + " (identifier " + target.id()
+					+ "); it may have been started by another program or with other records.";
+		}
+		for (PartitionDetachRecords.StartedDetach started : matched) {
+			PartitionRunRecorder.DetachTarget recorded = started.target();
+			if (!PartitionExpiry.Mode.CONCURRENTLY.name().equals(started.mode())) {
+				return "The start record " + started.source() + " is of a " + started.mode()
+						+ " detach, not a concurrent one.";
+			}
+			if (!Objects.equals(recorded.schemaName(), target.schemaName())
+					|| !Objects.equals(recorded.name(), target.name())
+					|| !Objects.equals(recorded.lower(), target.lower())
+					|| !Objects.equals(recorded.upper(), target.upper())) {
+				return "The start record " + started.source() + " does not agree with the partition: recorded "
+						+ recorded + ", found " + target + ".";
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Compares the finish of a pending detach with an approved plan: the plan made
+	 * under the lock must be the approved one in full, before anything changes.
+	 */
+	private static String recoveryApprovalMismatch(Context context, PartitionPolicy policy,
+			PartitionPolicyResult current, ParentTableIdentity parent) {
+		PartitionApprovedPlan approved = context.options.approvedPlan();
+		if (approved == null) {
+			return null;
+		}
+		ApprovedParent approvedParent = approved.parent(policy.id());
+		if (approvedParent == null) {
+			return "The approved plan has no policy " + policy.id();
+		}
+		if (approvedParent.parent() == null || !approvedParent.parent().equals(parent)) {
+			return "The table is not the one of the approved plan";
+		}
+		if (!Objects.equals(approvedParent.policyFingerprint(), current.policyFingerprint())) {
+			return "The policy differs from the approved plan";
+		}
+		if (!Objects.equals(approvedParent.stateFingerprint(), current.stateFingerprint())) {
+			return "The database state differs from the approved plan; plan again";
+		}
+		if (!PartitionApprovedPlan.operations(current.plan()).equals(approvedParent.operations())) {
 			return "The operations differ from the approved plan; plan again";
 		}
 		return null;
@@ -565,8 +863,19 @@ public class PartitionApplier {
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED,
 						"The plan made under the lock is " + current.status() + "; see its issues");
 			}
+			List<PlannedPartition> detaches = current.plan().detaches();
+			deferred = current.plan().expiryDeferred();
+			int recovered = context.recovered.getOrDefault(policy.id(), 0);
+			if (recovered > 0) {
+				// the finish of a pending detach counts toward maxPerRun, as it did in the plan made before it
+				int allowed = Math.max(0, policy.expiry().maxPerRun() - recovered);
+				if (detaches.size() > allowed) {
+					deferred += detaches.size() - allowed;
+					detaches = detaches.subList(0, allowed);
+				}
+			}
 			String mismatch = expiryApprovalMismatch(context, policy, current, parent,
-					created.status() == Status.NO_CHANGE);
+					created.status() == Status.NO_CHANGE && recovered == 0, detaches);
 			if (mismatch != null) {
 				endTransaction(context);
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, mismatch);
@@ -577,8 +886,6 @@ public class PartitionApplier {
 				return PartitionExpiryResult.of(PartitionExpiryResult.Status.PENDING_DETACH,
 						"A detach of " + pending + " is pending; finish it with DETACH PARTITION ... FINALIZE before new partitions are detached");
 			}
-			List<PlannedPartition> detaches = current.plan().detaches();
-			deferred = current.plan().expiryDeferred();
 			if (detaches.isEmpty()) {
 				endTransaction(context);
 				return new PartitionExpiryResult(PartitionExpiryResult.Status.NO_CHANGE, null, null, null, List.of(),
@@ -804,7 +1111,8 @@ public class PartitionApplier {
 	 * same run changes it.
 	 */
 	private static String expiryApprovalMismatch(Context context, PartitionPolicy policy,
-			PartitionPolicyResult current, ParentTableIdentity parent, boolean nothingCreated) {
+			PartitionPolicyResult current, ParentTableIdentity parent, boolean nothingCreated,
+			List<PlannedPartition> detaches) {
 		PartitionApprovedPlan approved = context.options.approvedPlan();
 		if (approved == null) {
 			return null;
@@ -822,11 +1130,9 @@ public class PartitionApplier {
 		if (nothingCreated && !Objects.equals(approvedParent.stateFingerprint(), current.stateFingerprint())) {
 			return "The database state differs from the approved plan; plan again";
 		}
-		List<ApprovedOperation> detaches = approvedParent.operations().stream()
+		List<ApprovedOperation> approvedDetaches = approvedParent.operations().stream()
 				.filter(o -> o.operation() == PartitionApprovedPlan.Operation.DETACH_PARTITION).toList();
-		List<ApprovedOperation> now = PartitionApprovedPlan.operations(current.plan()).stream()
-				.filter(o -> o.operation() == PartitionApprovedPlan.Operation.DETACH_PARTITION).toList();
-		if (!now.equals(detaches)) {
+		if (!PartitionApprovedPlan.detaches(detaches).equals(approvedDetaches)) {
 			return "The partitions to detach differ from the approved plan; plan again";
 		}
 		return null;

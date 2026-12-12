@@ -102,6 +102,8 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 			final Map<PartitionParentApplyResult.Status, Integer> summary = result.summary();
 			throw new CommandException("Partition maintenance was not fully applied: " + summary + ", expiry "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.expiry().status()).toList()
+					+ ", finish of pending detaches "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.recovery().status()).toList()
 					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
 					+ runRecordDirectory);
 		}
@@ -169,6 +171,15 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 				builder.append(" (the result could not be recorded)");
 			}
 			builder.append('\n');
+			final PartitionExpiryResult recovery = table.recovery();
+			if (recovery.status() != PartitionExpiryResult.Status.NONE) {
+				builder.append("  finish of a pending detach [").append(recovery.status()).append(']');
+				if (recovery.message() != null) {
+					builder.append(": ").append(recovery.message());
+				}
+				builder.append('\n');
+				recovery.executedSql().forEach(sql -> builder.append("    ").append(sql).append('\n'));
+			}
 			table.executedSql().forEach(sql -> builder.append("  ").append(sql).append('\n'));
 			final PartitionExpiryResult expiry = table.expiry();
 			if (expiry.status() != PartitionExpiryResult.Status.NONE) {

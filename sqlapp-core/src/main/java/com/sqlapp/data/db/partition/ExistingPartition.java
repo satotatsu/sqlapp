@@ -5,12 +5,15 @@ import java.util.Objects;
 /**
  * A partition that exists in the database.
  *
- * @param schemaName schema of the partition, or {@code null}
- * @param name       partition name
- * @param bound      bound as read from the database, may be untyped
- * @param kind       kind of the table
+ * @param schemaName    schema of the partition, or {@code null}
+ * @param name          partition name
+ * @param bound         bound as read from the database, may be untyped
+ * @param kind          kind of the table
+ * @param detachPending {@code true} when a concurrent detach of the partition
+ *                      was interrupted and is pending
  */
-public record ExistingPartition(String schemaName, String name, PartitionBound bound, Kind kind) {
+public record ExistingPartition(String schemaName, String name, PartitionBound bound, Kind kind,
+		boolean detachPending) {
 
 	/** Kind of the table of a partition. */
 	public enum Kind {
@@ -29,9 +32,16 @@ public record ExistingPartition(String schemaName, String name, PartitionBound b
 	}
 
 	/**
+	 * A partition without a pending detach.
+	 */
+	public ExistingPartition(String schemaName, String name, PartitionBound bound, Kind kind) {
+		this(schemaName, name, bound, kind, false);
+	}
+
+	/**
 	 * A partition that is an ordinary table.
 	 */
 	public ExistingPartition(String schemaName, String name, PartitionBound bound) {
-		this(schemaName, name, bound, Kind.TABLE);
+		this(schemaName, name, bound, Kind.TABLE, false);
 	}
 }

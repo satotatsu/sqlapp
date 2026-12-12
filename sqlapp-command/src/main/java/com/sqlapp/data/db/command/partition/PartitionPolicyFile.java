@@ -41,11 +41,15 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *       action: DETACH
  *       mode: NORMAL
  *       maxPerRun: 1
+ *       finalizePending: false
  * </pre>
  *
  * {@code expiry} needs {@code retention}; without it expired partitions are
  * only reported. {@code mode} is {@code NORMAL} or {@code CONCURRENTLY}
- * (PostgreSQL 14 or later, not with a default partition).
+ * (PostgreSQL 14 or later, not with a default partition). With
+ * {@code finalizePending: true} a concurrent detach that sqlapp started and
+ * that was interrupted is finished first, when the apply allows
+ * {@code FINALIZE} and its start record matches.
  *
  * Unknown keys, values of the wrong type and missing values are errors; every
  * error is reported with its place, such as {@code policies[1].retention}.
@@ -56,7 +60,7 @@ public final class PartitionPolicyFile {
 	private static final Set<String> ROOT_KEYS = Set.of("policies");
 	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "timeZone", "ahead", "retention",
 			"nameTemplate", "expiry");
-	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun");
+	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun", "finalizePending");
 	private static final Set<String> RETENTION_KEYS = Set.of("days", "months");
 
 	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
@@ -208,11 +212,23 @@ public final class PartitionPolicyFile {
 				maxPerRun = max.asInt();
 			}
 		}
+		boolean finalizePending = false;
+		JsonNode finalize = node.get("finalizePending");
+		if (finalize != null && !finalize.isNull()) {
+			if (!finalize.isBoolean()) {
+				errors.add(path + ".finalizePending: true or false is required: " + finalize);
+			} else {
+				finalizePending = finalize.asBoolean();
+			}
+		}
+		if (action == PartitionExpiry.Action.FINALIZE) {
+			errors.add(path + ".action: FINALIZE is allowed by the apply only; use finalizePending");
+		}
 		if (errors.size() > before) {
 			return null;
 		}
 		try {
-			return new PartitionExpiry(action, mode, maxPerRun);
+			return new PartitionExpiry(action, mode, maxPerRun, finalizePending);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;

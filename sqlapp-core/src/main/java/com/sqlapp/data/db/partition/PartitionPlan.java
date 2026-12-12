@@ -25,13 +25,17 @@ import java.util.List;
  * @param expiryDeferred     expired partitions left for later runs by
  *                           {@link PartitionExpiry#maxPerRun()}
  * @param issues             problems found
+ * @param finalizes          pending detaches to finish before anything else,
+ *                           when the policy finalizes them; they count toward
+ *                           {@link PartitionExpiry#maxPerRun()}
  */
 public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, String keyColumn,
 		Class<?> keyClass, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
 		List<PlannedPartition> expired, List<PlannedPartition> detaches, int expiryDeferred,
-		List<PartitionPlanIssue> issues) {
+		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
 
 	public PartitionPlan {
+		finalizes = finalizes == null ? List.of() : List.copyOf(finalizes);
 		creates = creates == null ? List.of() : List.copyOf(creates);
 		expired = expired == null ? List.of() : List.copyOf(expired);
 		detaches = detaches == null ? List.of() : List.copyOf(detaches);
@@ -49,6 +53,6 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 	 * @return {@code true} when nothing is to be created and nothing expired
 	 */
 	public boolean isEmpty() {
-		return creates.isEmpty() && expired.isEmpty() && detaches.isEmpty();
+		return creates.isEmpty() && expired.isEmpty() && detaches.isEmpty() && finalizes.isEmpty();
 	}
 }

@@ -152,7 +152,8 @@ public final class PartitionMaintenance {
 		if (unsupported) {
 			return PartitionPolicyResult.Status.UNSUPPORTED;
 		}
-		return plan.creates().isEmpty() && plan.detaches().isEmpty() ? PartitionPolicyResult.Status.NO_CHANGE
+		return plan.creates().isEmpty() && plan.detaches().isEmpty() && plan.finalizes().isEmpty()
+				? PartitionPolicyResult.Status.NO_CHANGE
 				: PartitionPolicyResult.Status.CHANGES;
 	}
 
@@ -189,7 +190,8 @@ public final class PartitionMaintenance {
 				.forEach(p -> builder.append(qualified(p.schemaName(), p.name())).append('|')
 						.append(p.bound().type()).append('|')
 						.append(p.bound().expression() != null ? p.bound().expression() : p.bound().toString())
-						.append('\n'));
+						.append(p.kind() == ExistingPartition.Kind.TABLE ? "" : "|" + p.kind())
+						.append(p.detachPending() ? "|detachPending" : "").append('\n'));
 		return PartitionPlanner.sha256(builder.toString());
 	}
 
@@ -198,6 +200,9 @@ public final class PartitionMaintenance {
 		for (PlannedPartition create : plan.creates()) {
 			builder.append(create.name()).append('|').append(create.bound().lower()).append('|')
 					.append(create.bound().upper()).append('\n');
+		}
+		for (PlannedPartition finalize : plan.finalizes()) {
+			builder.append("finalize|").append(finalize.schemaName()).append('.').append(finalize.name()).append('\n');
 		}
 		for (PlannedPartition detach : plan.detaches()) {
 			builder.append("detach|").append(detach.schemaName()).append('.').append(detach.name()).append('\n');

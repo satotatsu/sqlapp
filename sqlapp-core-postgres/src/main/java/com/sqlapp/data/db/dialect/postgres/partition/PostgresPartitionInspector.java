@@ -43,7 +43,8 @@ public class PostgresPartitionInspector implements PartitionInspector {
 				continue;
 			}
 			result.add(new ExistingPartition(table.getSchemaName(), table.getName(),
-					PostgresPartitionBoundParser.parse(expression(table, partitionParent)), kind(table)));
+					PostgresPartitionBoundParser.parse(expression(table, partitionParent)), kind(table),
+					"true".equals(table.getSpecifics().get(PostgresTableReader.DETACH_PENDING_SPECIFIC))));
 		}
 		return result;
 	}

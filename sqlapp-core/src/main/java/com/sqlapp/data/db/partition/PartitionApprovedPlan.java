@@ -48,7 +48,7 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 
 	/** Operation of a plan. */
 	public enum Operation {
-		CREATE_PARTITION, DETACH_PARTITION
+		CREATE_PARTITION, DETACH_PARTITION, FINALIZE_PARTITION
 	}
 
 	/**
@@ -72,13 +72,49 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 
 	/**
 	 * @param plan a plan of one policy
-	 * @return the operations of the plan, as approved operations: the partitions
-	 *         to create, then the partitions to detach
+	 * @return the operations of the plan, as approved operations, in the order
+	 *         they run: the pending detaches to finish, the partitions to create,
+	 *         then the partitions to detach
 	 */
 	public static List<ApprovedOperation> operations(PartitionPlan plan) {
-		List<ApprovedOperation> result = new ArrayList<>(creates(plan));
+		List<ApprovedOperation> result = new ArrayList<>(finalizes(plan));
+		result.addAll(creates(plan));
 		int order = 1;
 		for (PlannedPartition detach : plan.detaches()) {
+			result.add(operation(Operation.DETACH_PARTITION, order++, detach));
+		}
+		return result;
+	}
+
+	/**
+	 * @param plan a plan of one policy
+	 * @return the pending detaches to finish of the plan, as approved operations
+	 */
+	public static List<ApprovedOperation> finalizes(PartitionPlan plan) {
+		List<ApprovedOperation> result = new ArrayList<>();
+		int order = 1;
+		for (PlannedPartition finalize : plan.finalizes()) {
+			result.add(operation(Operation.FINALIZE_PARTITION, order++, finalize));
+		}
+		return result;
+	}
+
+	/**
+	 * @param plan a plan of one policy
+	 * @return the partitions to detach of the plan, as approved operations
+	 */
+	public static List<ApprovedOperation> detaches(PartitionPlan plan) {
+		return detaches(plan.detaches());
+	}
+
+	/**
+	 * @param detaches partitions to detach, in order
+	 * @return them as approved operations
+	 */
+	public static List<ApprovedOperation> detaches(List<PlannedPartition> detaches) {
+		List<ApprovedOperation> result = new ArrayList<>();
+		int order = 1;
+		for (PlannedPartition detach : detaches) {
 			result.add(operation(Operation.DETACH_PARTITION, order++, detach));
 		}
 		return result;

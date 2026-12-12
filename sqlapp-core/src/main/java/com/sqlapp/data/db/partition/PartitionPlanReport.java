@@ -102,6 +102,7 @@ public final class PartitionPlanReport {
 			expiry.put("action", policy.expiry().action().name());
 			expiry.put("mode", policy.expiry().mode().name());
 			expiry.put("maxPerRun", policy.expiry().maxPerRun());
+			expiry.put("finalizePending", policy.expiry().finalizePending());
 			resolved.put("expiry", expiry);
 		} else {
 			resolved.put("expiry", null);
@@ -125,6 +126,10 @@ public final class PartitionPlanReport {
 		List<Object> operations = new ArrayList<>();
 		if (plan != null) {
 			int order = 1;
+			for (PlannedPartition finalize : plan.finalizes()) {
+				operations.add(operation("FINALIZE_PARTITION", order++, finalize));
+			}
+			order = 1;
 			for (PlannedPartition create : plan.creates()) {
 				operations.add(operation("CREATE_PARTITION", order++, create));
 			}
@@ -233,6 +238,9 @@ public final class PartitionPlanReport {
 				for (PlannedPartition expired : plan.expired()) {
 					builder.append("  expired ").append(expired.name()).append(' ')
 							.append(expired.bound().expression()).append('\n');
+				}
+				for (PlannedPartition finalize : plan.finalizes()) {
+					builder.append("  finalize ").append(finalize.name()).append(" (checked against the run records when applied)\n");
 				}
 				for (PlannedPartition detach : plan.detaches()) {
 					builder.append("  detach ").append(detach.name());

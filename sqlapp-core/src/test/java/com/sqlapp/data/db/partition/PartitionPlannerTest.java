@@ -483,7 +483,7 @@ class PartitionPlannerTest {
 
 			@Override
 			public boolean requiresNoTransaction(DetachMode mode) {
-				return mode == DetachMode.CONCURRENTLY;
+				return mode != DetachMode.NORMAL;
 			}
 		};
 	}
@@ -514,5 +514,60 @@ class PartitionPlannerTest {
 		PartitionPlan normal = planner.plan(expiring(1), parent(DataType.DATE), partitions, List.of(),
 				concurrentFactory(true), PG, NOW);
 		assertEquals(0, count(normal, Code.CONCURRENT_DETACH_WITH_DEFAULT));
+	}
+
+	private static List<ExistingPartition> withPending() {
+		List<ExistingPartition> partitions = new java.util.ArrayList<>();
+		for (ExistingPartition partition : oldPartitions()) {
+			partitions.add(new ExistingPartition(partition.schemaName(), partition.name(), partition.bound(),
+					ExistingPartition.Kind.TABLE, partition.name().equals("events_p202607")));
+		}
+		return partitions;
+	}
+
+	private static PartitionPolicy finalizing(int maxPerRun) {
+		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
+				Period.ofMonths(2), null,
+				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, maxPerRun, true));
+	}
+
+	@Test
+	void aPendingDetachBlocksNewDetachesUnlessItIsFinished() {
+		PartitionPlan plan = planner.plan(concurrentPolicy(), parent(DataType.DATE), withPending(), List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertTrue(plan.finalizes().isEmpty());
+		assertTrue(plan.detaches().isEmpty());
+		assertEquals(2, plan.expiryDeferred());
+		assertEquals(1, count(plan, Code.DETACH_PENDING));
+	}
+
+	@Test
+	void plansTheFinishFirstAndCountsIt() {
+		PartitionPlan one = planner.plan(finalizing(1), parent(DataType.DATE), withPending(), List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202607"), names(one.finalizes()));
+		assertEquals("DETACH events_p202607 FINALIZE", one.finalizes().getFirst().sql().getFirst().getSqlText());
+		assertFalse(one.finalizes().getFirst().transactional());
+		assertEquals(PartitionPrecondition.Status.UNCONFIRMED,
+				one.finalizes().getFirst().preconditions().getFirst().status());
+		assertTrue(one.detaches().isEmpty());
+		assertEquals(2, one.expiryDeferred());
+		PartitionPlan three = planner.plan(finalizing(3), parent(DataType.DATE), withPending(), List.of(),
+				concurrentFactory(true), PG, NOW);
+		assertEquals(List.of("events_p202608", "events_p202609"), names(three.detaches()));
+		assertEquals(0, three.expiryDeferred());
+	}
+
+	@Test
+	void theFinishNeedsADatabaseThatCanDoIt() {
+		PartitionPlan plan = planner.plan(finalizing(1), parent(DataType.DATE), withPending(), List.of(),
+				concurrentFactory(false), PG, NOW);
+		assertTrue(count(plan, Code.UNSUPPORTED_OPERATION) >= 1);
+	}
+
+	@Test
+	void aPolicyCannotAskForFinalizeAsItsAction() {
+		assertThrows(IllegalArgumentException.class,
+				() -> new PartitionExpiry(PartitionExpiry.Action.FINALIZE, PartitionExpiry.Mode.NORMAL, null));
 	}
 }

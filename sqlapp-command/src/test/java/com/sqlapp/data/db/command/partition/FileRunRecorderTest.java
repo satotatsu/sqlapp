@@ -17,7 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sqlapp.data.db.partition.DatabaseIdentity;
 import com.sqlapp.data.db.partition.PartitionApplyResult;
+import com.sqlapp.data.db.partition.ParentTableIdentity;
+import com.sqlapp.data.db.partition.PartitionDetachRecords;
 import com.sqlapp.data.db.partition.PartitionExpiryResult;
+import com.sqlapp.data.db.partition.PartitionRunRecorder;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionRunInfo;
 
@@ -89,5 +92,54 @@ class FileRunRecorderTest {
 		String summary = Files.readString(run.resolve("run.json"), StandardCharsets.UTF_8);
 		assertTrue(summary.contains("\"expiryStatus\" : \"NOT_ALLOWED\""), summary);
 		assertTrue(summary.contains("\"successful\" : false"), summary);
+	}
+
+	private static void write(Path file, String json) throws IOException {
+		Files.createDirectories(file.getParent());
+		Files.writeString(file, json, StandardCharsets.UTF_8);
+	}
+
+	private static String run(String system) {
+		return "{\"runId\":\"r\",\"database\":{\"systemIdentifier\":\"" + system
+				+ "\",\"databaseId\":\"2\",\"databaseName\":\"app\"}}";
+	}
+
+	private static final String STARTED = """
+			{"status":"EXPIRY_STARTED","expiry":{"operation":"DETACH","mode":"CONCURRENTLY","parentId":100,
+			"status":"STARTED","targets":[{"order":1,"schemaName":"public","name":"events_p202608","id":1000,
+			"lowerTyped":"2026-08-01","upperTyped":"2026-09-01"}]}}""";
+
+	@Test
+	void findsTheStartedDetachesOfTheDatabaseAndTheTable() throws IOException {
+		Path runs = directory.resolve("runs");
+		write(runs.resolve("a/run.json"), run("1"));
+		write(runs.resolve("a/events.json"), STARTED);
+		write(runs.resolve("b/run.json"), run("9"));
+		write(runs.resolve("b/events.json"), STARTED);
+		write(runs.resolve("c/run.json"), run("1"));
+		write(runs.resolve("c/other.json"), STARTED.replace("\"parentId\":100", "\"parentId\":200"));
+		write(runs.resolve("c/plain.json"), "{\"status\":\"APPLIED\"}");
+		PartitionDetachRecords.Lookup lookup = new FileRunRecorder(runs).find(new DatabaseIdentity("1", "2", "app"),
+				new ParentTableIdentity(100, "public", "events"));
+		assertEquals(List.of(), lookup.problems());
+		assertEquals(1, lookup.detaches().size());
+		PartitionDetachRecords.StartedDetach started = lookup.detaches().getFirst();
+		assertEquals("CONCURRENTLY", started.mode());
+		assertEquals("STARTED", started.status());
+		assertEquals(
+				new PartitionRunRecorder.DetachTarget("public", "events_p202608", 1000, "2026-08-01", "2026-09-01"),
+				started.target());
+	}
+
+	@Test
+	void reportsRecordsThatCannotBeRead() throws IOException {
+		Path runs = directory.resolve("runs");
+		write(runs.resolve("a/run.json"), run("1"));
+		write(runs.resolve("a/events.json"), "{\"expiry\":");
+		write(runs.resolve("b/run.json"), "not json");
+		PartitionDetachRecords.Lookup lookup = new FileRunRecorder(runs).find(new DatabaseIdentity("1", "2", "app"),
+				new ParentTableIdentity(100, "public", "events"));
+		assertEquals(2, lookup.problems().size(), lookup.problems().toString());
+		assertTrue(lookup.detaches().isEmpty());
 	}
 }

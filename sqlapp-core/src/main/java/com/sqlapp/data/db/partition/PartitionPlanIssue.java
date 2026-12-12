@@ -76,7 +76,13 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 * allow while the table has a default partition. It does not fall back to
 		 * a normal detach.
 		 */
-		CONCURRENT_DETACH_WITH_DEFAULT
+		CONCURRENT_DETACH_WITH_DEFAULT,
+		/**
+		 * A concurrent detach of a partition is pending. No new partition is
+		 * detached until it is finished with {@code FINALIZE}, by hand or with
+		 * {@link PartitionExpiry#finalizePending()}.
+		 */
+		DETACH_PENDING
 	}
 
 	public PartitionPlanIssue {

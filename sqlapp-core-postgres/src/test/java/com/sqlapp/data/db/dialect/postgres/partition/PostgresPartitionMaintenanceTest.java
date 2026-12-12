@@ -260,6 +260,8 @@ class PostgresPartitionMaintenanceTest {
 		partitioned.toPartitioning();
 		partitioned.getPartitioning().setPartitioningType("LIST");
 		Table ordinary = child("events_o", "'2026-03-01 00:00:00+00'", "'2026-04-01 00:00:00+00'");
+		ordinary.getSpecifics().put(com.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader.DETACH_PENDING_SPECIFIC,
+				"true");
 		java.util.List<com.sqlapp.data.db.partition.ExistingPartition> found = new PostgresPartitionInspector()
 				.partitionsOf(parent(), java.util.List.of(foreign, partitioned, ordinary));
 		org.junit.jupiter.api.Assertions.assertEquals(
@@ -267,5 +269,7 @@ class PostgresPartitionMaintenanceTest {
 						com.sqlapp.data.db.partition.ExistingPartition.Kind.PARTITIONED_TABLE,
 						com.sqlapp.data.db.partition.ExistingPartition.Kind.TABLE),
 				found.stream().map(com.sqlapp.data.db.partition.ExistingPartition::kind).toList());
+		org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(false, false, true),
+				found.stream().map(com.sqlapp.data.db.partition.ExistingPartition::detachPending).toList());
 	}
 }
