@@ -474,8 +474,8 @@ with existing commands.
 
 ## 14. Live-data checks (2026-12-12)
 
-Status: implemented 2026-12-12 (see 14.8); the decisions in 14.5 await the user's
-confirmation. This section specifies item 3 of section 10. Nothing here changes the
+Status: implemented 2026-12-12 (see 14.8); the decisions in 14.2 to 14.5 were
+approved by the user on 2026-12-12. This section specifies item 3 of section 10. Nothing here changes the
 static diagnosis of sections 3 to 7.
 
 ### 14.1 Purpose and boundary
