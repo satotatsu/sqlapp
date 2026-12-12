@@ -53,6 +53,20 @@ public interface MigrationModelExecutor {
 	}
 
 	/**
+	 * Looks up, on a connection other than the one of the run, the outcome of the
+	 * transaction that the evidence names.
+	 *
+	 * @return {@code committed}, {@code aborted} or {@code in progress}, or null
+	 *         when the server no longer keeps the status
+	 * @throws UnsupportedOperationException when the engine offers no lookup or
+	 *                                       the evidence names no transaction
+	 */
+	default String transactionStatus(Connection connection, MigrationModelTransactionEvidence evidence)
+			throws SQLException {
+		throw new UnsupportedOperationException("This model engine cannot look up a transaction outcome.");
+	}
+
+	/**
 	 * Called once per evaluated statement before JDBC prepare, for builds and model
 	 * unit tests.
 	 */

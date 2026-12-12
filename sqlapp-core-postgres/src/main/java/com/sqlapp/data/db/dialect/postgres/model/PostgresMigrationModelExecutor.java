@@ -323,6 +323,29 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 	}
 
+	/**
+	 * {@code pg_xact_status(xid8)} on PostgreSQL 13 or later, otherwise
+	 * {@code txid_status(bigint)}. The ID is checked and bound, never spliced.
+	 */
+	@Override
+	public String transactionStatus(Connection connection, MigrationModelTransactionEvidence evidence)
+			throws SQLException {
+		if (evidence == null || evidence.transactionId() == null || !evidence.transactionId().matches("\\d{1,20}")
+				|| !("xid8".equals(evidence.transactionIdType()) || "bigint".equals(evidence.transactionIdType())))
+			throw new UnsupportedOperationException("The evidence names no PostgreSQL top-level transaction ID.");
+		boolean xid8 = "xid8".equals(evidence.transactionIdType());
+		if (xid8 && connection.getMetaData().getDatabaseMajorVersion() < 13)
+			throw new UnsupportedOperationException("An xid8 transaction ID needs PostgreSQL 13 or later to look up.");
+		try (PreparedStatement statement = connection.prepareStatement(
+				xid8 ? "SELECT pg_catalog.pg_xact_status(?::xid8)" : "SELECT pg_catalog.txid_status(?::bigint)")) {
+			statement.setString(1, evidence.transactionId());
+			try (var rows = statement.executeQuery()) {
+				rows.next();
+				return rows.getString(1);
+			}
+		}
+	}
+
 	private void requireRun(Connection connection) throws SQLException {
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");

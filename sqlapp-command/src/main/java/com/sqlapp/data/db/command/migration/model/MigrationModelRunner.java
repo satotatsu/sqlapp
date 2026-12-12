@@ -89,8 +89,18 @@ public final class MigrationModelRunner {
 		}
 	}
 
-	/** A commit about to be sent; see {@link Options#beforeCommit()}. */
-	public record CommitAttempt(String runId, String attemptId, MigrationModelTransactionEvidence evidence) {
+	/**
+	 * A commit about to be sent; see {@link Options#beforeCommit()}. It is sent
+	 * only after every model was built and every ERROR data test passed.
+	 *
+	 * @param models    results of the built models
+	 * @param dataTests data test results, or null when no tests were given
+	 */
+	public record CommitAttempt(String runId, String attemptId, MigrationModelTransactionEvidence evidence,
+			List<ModelResult> models, MigrationModelDataTests.Results dataTests) {
+		public CommitAttempt {
+			models = models == null ? List.of() : List.copyOf(models);
+		}
 	}
 
 	/**
@@ -208,7 +218,8 @@ public final class MigrationModelRunner {
 			if (reason == null) {
 				if (transactional) {
 					if (options.beforeCommit() != null)
-						options.beforeCommit().accept(new CommitAttempt(runId, attemptId, evidence));
+						options.beforeCommit()
+								.accept(new CommitAttempt(runId, attemptId, evidence, results, dataTests));
 					try {
 						connection.commit();
 					} catch (SQLException | RuntimeException failure) {

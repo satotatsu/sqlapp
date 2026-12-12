@@ -90,6 +90,15 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 */
 	private List<String> warnings = List.of();
 	private MigrationModelRunner.Result result;
+	/** The commit last sent by this run; see {@link #getUncertainCommit()}. */
+	@lombok.Getter(lombok.AccessLevel.NONE)
+	private MigrationModelRunner.CommitAttempt commitAttempt;
+	/**
+	 * The commit whose acknowledgement was lost, sent after every model was built
+	 * and every ERROR data test passed; null otherwise.
+	 */
+	@lombok.Setter(lombok.AccessLevel.NONE)
+	private MigrationModelRunner.CommitAttempt uncertainCommit;
 	private MigrationModelDataTests.Results dataTestResults;
 
 	@Override
@@ -98,6 +107,8 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		warnings = List.of();
 		result = null;
 		dataTestResults = null;
+		commitAttempt = null;
+		uncertainCommit = null;
 		if (getDataSource() == null) {
 			throw new CommandException("Migration model data source is required.");
 		}
@@ -157,6 +168,10 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 								dataTestsEnabled ? resolved.dataTests() : List.of(),
 								new MigrationModelExecutionSettings(replacement, lockTimeout), this::beforeCommit));
 			} catch (final MigrationModelTransactionException e) {
+				if (e.outcome() == MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN
+						&& commitAttempt != null && commitAttempt.attemptId().equals(e.attemptId())) {
+					uncertainCommit = commitAttempt;
+				}
 				if (e.result() == null) {
 					// No state file, target mapping or publication follows an unknown outcome.
 					throw new CommandException(e.getMessage(), e);
@@ -216,6 +231,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 * operator can look up the outcome if the acknowledgement is lost.
 	 */
 	private void beforeCommit(final MigrationModelRunner.CommitAttempt attempt) {
+		commitAttempt = attempt;
 		final var evidence = attempt.evidence();
 		if (evidence == null || evidence.transactionId() == null) {
 			info("Migration model run ", attempt.runId(), " attempt ", attempt.attemptId(), " committing");
