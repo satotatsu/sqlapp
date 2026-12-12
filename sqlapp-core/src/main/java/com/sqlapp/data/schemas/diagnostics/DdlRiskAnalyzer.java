@@ -19,6 +19,7 @@ import com.sqlapp.data.diagnostics.DiagnosticScope;
 import com.sqlapp.data.diagnostics.DiagnosticConfigurationException;
 import com.sqlapp.data.diagnostics.DiagnosticTarget;
 import com.sqlapp.data.diagnostics.EvidenceMethod;
+import com.sqlapp.data.diagnostics.LiveDataCheck;
 import com.sqlapp.data.diagnostics.RuleEvaluation;
 import com.sqlapp.data.diagnostics.RuleOutcome;
 import com.sqlapp.data.diagnostics.VerificationStatus;
@@ -116,13 +117,26 @@ public final class DdlRiskAnalyzer {
 		if (difference.getState().isChanged()) {
 			walker.node(difference);
 		}
-		final Application application = policy.apply(walker.findings);
+		DdlRiskLiveData liveData = DdlRiskLiveData.NOT_PERFORMED;
+		List<DiagnosticFinding> findings = walker.findings;
+		VerificationStatus liveStatus = VerificationStatus.NOT_PERFORMED;
+		if (options.liveData() != null) {
+			final LiveDataChecks.Outcome outcome = LiveDataChecks.run(options.liveData(), database, walker.plans);
+			liveData = outcome.liveData();
+			findings = findings.stream().map(finding -> {
+				final VerificationStatus status = outcome.statuses().get(finding.id());
+				return status == null ? finding : finding.withLiveDataVerification(status);
+			}).toList();
+			liveStatus = LiveDataCheck.combine(outcome.statuses().values());
+		}
+		final Application application = policy.apply(findings);
 		final List<String> notes = new ArrayList<>(options.inputNotes());
 		notes.add(DdlRiskCoverage.COMPLETENESS_NOTE);
 		final DdlRiskCoverage coverage = new DdlRiskCoverage(options.sqlFiles(),
 				options.sqlFiles().isEmpty() ? "NOT_CHECKED_NONE_LISTED" : "NOT_ANALYZED",
-				DdlRiskCoverage.UNCHECKED_CATEGORIES, notes, VerificationStatus.NOT_PERFORMED,
-				equalsHandler.getColumnRenameDetection());
+				liveData.performed() ? DdlRiskCoverage.UNCHECKED_CATEGORIES_WITH_LIVE_DATA
+						: DdlRiskCoverage.UNCHECKED_CATEGORIES,
+				notes, liveStatus, equalsHandler.getColumnRenameDetection());
 		final int indeterminate = (int) walker.evaluations.stream()
 				.filter(evaluation -> evaluation.outcome() == RuleOutcome.INDETERMINATE).count();
 		final List<ConfigurationDiagnostic> diagnostics = new ArrayList<>(renameDiagnostics);
@@ -132,7 +146,7 @@ public final class DdlRiskAnalyzer {
 				diagnostics, coverage);
 		return new DdlRiskResult(DdlRiskRules.RULESET_ID, DdlRiskRules.RULESET_VERSION, DdlRiskRules.ALL, database,
 				walker.changes, walker.evaluations, application.findings(), diagnostics, coverage, summary, policy,
-				policyResult);
+				policyResult, liveData);
 	}
 
 	/**
@@ -277,6 +291,9 @@ public final class DdlRiskAnalyzer {
 		final List<SchemaChange> changes = new ArrayList<>();
 		final List<RuleEvaluation> evaluations = new ArrayList<>();
 		final List<DiagnosticFinding> findings = new ArrayList<>();
+		final List<LiveDataChecks.Plan> plans = new ArrayList<>();
+		/** Table before the change of the modified table being walked. */
+		private Table beforeTable;
 		private int changeSequence;
 		private int findingSequence;
 		private final EqualsHandler equalsHandler;
@@ -373,6 +390,7 @@ public final class DdlRiskAnalyzer {
 				dropTable(before, null);
 				return;
 			}
+			beforeTable = before;
 			final List<DbObjectDifference> columns = new ArrayList<>();
 			final List<DbObjectDifference> constraints = new ArrayList<>();
 			final List<DbObjectDifference> indexes = new ArrayList<>();
@@ -447,9 +465,14 @@ public final class DdlRiskAnalyzer {
 				}
 				final String changeId = inScope(SchemaChangeKind.ADD_COLUMN, target, null, List.of(), null,
 						ColumnTypes.describe(after), null);
-				evaluate(DdlRiskRules.ADD_NOT_NULL_COLUMN, changeId, target, DefaultValues.classify(after),
+				final String findingId = evaluate(DdlRiskRules.ADD_NOT_NULL_COLUMN, changeId, target,
+						DefaultValues.classify(after),
 						"Add a constant default, add the column as nullable and fill it before setting NOT NULL, "
 								+ "or confirm that the table is empty.");
+				if (findingId != null) {
+					plans.add(LiveDataChecks.rowCount(findingId, DdlRiskRules.ADD_NOT_NULL_COLUMN.id(), changeId,
+							beforeTable));
+				}
 				return;
 			}
 			final DiagnosticTarget target = columnTarget(table, after);
@@ -468,14 +491,21 @@ public final class DdlRiskAnalyzer {
 			final String changeId = inScope(kind, target, previous, properties, ColumnTypes.describe(before),
 					ColumnTypes.describe(after), note);
 			if (typeChanged) {
-				evaluate(DdlRiskRules.NARROWING_TYPE_CHANGE, changeId, target, ColumnTypes.compare(before, after),
+				final String findingId = evaluate(DdlRiskRules.NARROWING_TYPE_CHANGE, changeId, target,
+						ColumnTypes.compare(before, after),
 						"Check that every stored value fits the new type, for example its maximum length, range and "
 								+ "convertibility, before applying the change.");
+				if (findingId != null) {
+					plans.add(LiveDataChecks.typeChange(findingId, DdlRiskRules.NARROWING_TYPE_CHANGE.id(), changeId,
+							beforeTable, before, after));
+				}
 			}
 			if (notNullAdded) {
-				evaluate(DdlRiskRules.SET_NOT_NULL, changeId, target,
+				final String findingId = evaluate(DdlRiskRules.SET_NOT_NULL, changeId, target,
 						Comparison.risk("Rows whose value is NULL make the change fail."),
 						"Fill or delete the NULL values before applying the change, or keep the column nullable.");
+				plans.add(LiveDataChecks.nullCount(findingId, DdlRiskRules.SET_NOT_NULL.id(), changeId, beforeTable,
+						before.getName()));
 			}
 		}
 
@@ -517,6 +547,8 @@ public final class DdlRiskAnalyzer {
 							+ "unique keys.",
 					"Check the existing rows for duplicate and NULL key values before applying the change.", null);
 			uniqueFindings.put(List.of(nullToEmpty(unique.getName()), columnNames(unique.getColumns())), findingId);
+			plans.add(LiveDataChecks.uniqueness(findingId, DdlRiskRules.ADD_UNIQUENESS.id(), changeId, beforeTable,
+					keyNames(unique.getColumns()), unique.isPrimaryKey(), null));
 		}
 
 		private void index(final Table table, final DbObjectDifference difference,
@@ -550,10 +582,14 @@ public final class DdlRiskAnalyzer {
 								+ "once, by finding " + shared + "."));
 				return;
 			}
-			risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
+			final String findingId = risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
 					"Existing rows with duplicate key values make the unique index fail; the result also depends on "
 							+ "the database's NULL handling for unique keys.",
 					"Check the existing rows for duplicate key values before applying the change.", note);
+			plans.add(LiveDataChecks.uniqueness(findingId, DdlRiskRules.ADD_UNIQUENESS.id(), changeId, beforeTable,
+					keyNames(after.getColumns()), false,
+					after.getWhere() != null ? "Partial index: the predicate is not evaluated against live data."
+							: null));
 		}
 
 		private void other(final DbObjectDifference difference, final OutOfScopeReason reason) {
@@ -599,14 +635,15 @@ public final class DdlRiskAnalyzer {
 			return String.format(Locale.ROOT, "C%04d", ++changeSequence);
 		}
 
-		private void evaluate(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
+		/** @return the finding ID when a risk is detected, otherwise {@code null} */
+		private String evaluate(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
 				final Comparison comparison, final String action) {
 			if (comparison.outcome() == RuleOutcome.RISK_DETECTED) {
-				risk(rule, changeId, target, comparison.reason(), action, null);
-			} else {
-				evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, comparison.outcome(),
-						EvidenceMethod.STATIC_SCHEMA, List.of(), comparison.reason()));
+				return risk(rule, changeId, target, comparison.reason(), action, null);
 			}
+			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, comparison.outcome(),
+					EvidenceMethod.STATIC_SCHEMA, List.of(), comparison.reason()));
+			return null;
 		}
 
 		private String risk(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
@@ -676,6 +713,11 @@ public final class DdlRiskAnalyzer {
 
 	private static List<String> columnNames(final List<ReferenceColumn> columns) {
 		return columns.stream().map(column -> nullToEmpty(column.getName())).toList();
+	}
+
+	/** Key column names; {@code null} for an element without a name. */
+	private static List<String> keyNames(final List<ReferenceColumn> columns) {
+		return columns.stream().map(ReferenceColumn::getName).toList();
 	}
 
 	private static String describeColumns(final List<ReferenceColumn> columns) {

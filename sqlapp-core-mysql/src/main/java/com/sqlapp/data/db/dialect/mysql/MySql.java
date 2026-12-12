@@ -296,6 +296,11 @@ public class MySql extends Dialect {
 		return "MySQL";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

@@ -3,12 +3,14 @@
 sqlapp diagnoses the risks of a schema change before it is applied. Give it the
 Schema XML before and after the change; `diagnoseDdlRisk` compares the two with
 the same schema diff that `generateDiffSql` uses and reports the changes that can
-lose data or fail on existing rows. No database is read and no SQL is run.
+lose data or fail on existing rows. By default no database is read and no SQL is
+run; the optional [live-data checks](#live-data-checks) count the rows that would
+make a change fail.
 
 The report is review evidence, not a safety guarantee. It lists what the rules
-checked, what they could not decide and what was out of scope. Live data is not
-checked in this release, so a detected risk means "this can fail or lose data,
-depending on the rows", not "this will fail".
+checked, what they could not decide and what was out of scope. Without live-data
+checks a detected risk means "this can fail or lose data, depending on the rows",
+not "this will fail".
 
 ## Minimal example
 
@@ -94,6 +96,63 @@ failing the policy. A suppression that matches nothing produces a
 ready-to-paste suppression for every unsuppressed finding, with an empty reason
 that must be filled in.
 
+## Live-data checks
+
+Live-data checks are opt-in. Configure `dataSource` for the database that the
+change will be applied to, in its state before the change, and enable the checks:
+
+```groovy
+diagnoseDdlRisk {
+    beforeSchemaFile = file("schema/before.xml")
+    afterSchemaFile = file("schema/after.xml")
+    reportFile = layout.buildDirectory.file("reports/ddl-risk.json")
+    liveDataEnabled = true
+    liveDataQueryTimeoutSeconds = 60
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+}
+```
+
+A `dataSource` without `liveDataEnabled` (or `liveData.enabled` in a configuration
+file) is a configuration error, so a connection is never used by accident. With a
+data source the task is never up to date.
+
+Only findings of DDL003 to DDL006 are checked, and only with counting queries:
+
+| Rule | Check | Fails when |
+|---|---|---|
+| `DDL004` | `NULL_COUNT` | a row is NULL |
+| `DDL005` | `DUPLICATE_COUNT` (and `NULL_COUNT` for a primary key) | a key value without NULLs occurs twice, or a primary key column is NULL |
+| `DDL006` | `ROW_COUNT` | the table has rows |
+| `DDL003` | `VALUE_RANGE`, `SCALE_LOSS`, `MAX_LENGTH` | a value is outside the new integer or decimal range, has more fractional digits than the new scale, or is longer than the new character length |
+
+Each check is `PASSED`, `FAILED` or `INDETERMINATE`, and the finding's
+`liveDataVerification` combines them (`FAILED` before `INDETERMINATE` before
+`PASSED`). `INDETERMINATE` covers repeated keys that contain NULLs (the result
+depends on the product's NULL handling), expression and partial indexes, type
+family and other conversions, character lengths on a dialect without a verified
+length function (PostgreSQL, MySQL, MariaDB, H2 and HSQLDB have one) and query
+timeouts. DDL001 and DDL002 stay `NOT_PERFORMED`.
+
+The static diagnosis does not change: outcomes, evidence (`STATIC_SCHEMA`) and
+severities stay as they are, and each check is recorded with evidence `LIVE_DATA`.
+An unsuppressed finding whose check `FAILED` fails the policy whatever its
+severity, unless `failOnLiveDataFailure` is `false`. A suppressed finding does not
+fail, but the Markdown report points out the failed check next to the suppression.
+`PASSED` never lowers a severity or passes a policy that the static diagnosis
+fails: the check is a snapshot, and rows written later are not covered.
+
+The connection is set read-only where the driver allows it, auto-commit is turned
+off and the transaction is rolled back. The report keeps the counts, the SQL that
+was run, the connected product and version, the time and the isolation level. Row
+values, minimum and maximum values, the JDBC URL and the user name are not stored.
+A connection to another product is a configuration error; another version is a
+warning. A missing table or column and any SQL error other than a timeout are
+`DATABASE_ERROR` execution failures.
+
 ## Configuration file
 
 Instead of the task properties, set only `configFile`. Relative paths are resolved
@@ -111,6 +170,10 @@ columnRenamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
 sqlFiles: [migrations/V3__manual.sql]
 policy:
   failOnSeverity: ERROR
+  failOnLiveDataFailure: true   # default
+liveData:                       # opt-in, needs the task's dataSource
+  enabled: true
+  queryTimeoutSeconds: 60
 ```
 
 A setting given in both the configuration file and a task property is an error;
@@ -123,6 +186,7 @@ settings are not merged.
 | Policy failed | Reports written, then `DdlRiskCommandException` with `POLICY_FAILED` |
 | Invalid configuration, missing database product or version, invalid or contradicting rename declarations | `CONFIGURATION_ERROR` |
 | Broken or unreadable Schema XML or rename declaration file | `INPUT_ERROR` |
+| Live-data connection or query failed, or a table or column is missing in the connected database | `DATABASE_ERROR` |
 | Report cannot be written | `IO_ERROR` |
 
 Execution failures are never turned into an indeterminate outcome. When possible a
@@ -132,7 +196,8 @@ are written atomically in UTF-8, and a report path equal to an input is rejected
 The JSON report (`artifactType: sqlapp.ddl-risk-report`, `formatVersion: 1`)
 contains the inputs with their SHA-256 (including `columnRenamesFile`), the ruleset, the database conditions, the
 effective policy, coverage, a summary, every change, every rule evaluation, the
-findings and the configuration diagnostics. The summary can be recomputed from the
+findings, the configuration diagnostics and `liveData` (whether the checks ran,
+their conditions and every check). The summary can be recomputed from the
 details. `reportFingerprint` covers the whole report except itself and changes when
 any value changes, but not when the JSON is reformatted; `configurationFingerprint`
 stays the same across runs with the same settings.
@@ -148,7 +213,9 @@ if (!result.policyPassed()) {
 ```
 
 `before` and `after` are both a `Catalog`, a `Schema` or a `Table`. The API never
-throws for a failed policy; it returns `policyPassed() == false`.
+throws for a failed policy; it returns `policyPassed() == false`. Add
+`.withLiveData(new LiveDataOptions(dataSource, 60))` to run the live-data checks;
+`result.liveData()` holds them.
 
 ## Notes
 

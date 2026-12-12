@@ -23,21 +23,36 @@ import java.util.Set;
  *                            the policy
  * @param ruleSeverities      severity overrides by rule ID
  * @param suppressions        accepted risks
+ * @param failOnLiveDataFailure whether an unsuppressed finding whose live-data
+ *                            verification FAILED fails the policy, whatever its
+ *                            severity
  */
 public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnIndeterminate,
-		Map<String, DiagnosticSeverity> ruleSeverities, List<DiagnosticSuppression> suppressions) {
+		Map<String, DiagnosticSeverity> ruleSeverities, List<DiagnosticSuppression> suppressions,
+		boolean failOnLiveDataFailure) {
 
 	/**
 	 * Fails on ERROR, does not fail on INDETERMINATE, with no overrides or
 	 * suppressions.
 	 */
 	public static final DiagnosticPolicy DEFAULT = new DiagnosticPolicy(SeverityThreshold.ERROR, false, Map.of(),
-			List.of());
+			List.of(), true);
 
 	public DiagnosticPolicy {
 		Objects.requireNonNull(failOnSeverity, "failOnSeverity");
 		ruleSeverities = Map.copyOf(new LinkedHashMap<>(ruleSeverities));
 		suppressions = List.copyOf(suppressions);
+	}
+
+	/** A policy that fails on live-data failures (the default). */
+	public DiagnosticPolicy(final SeverityThreshold failOnSeverity, final boolean failOnIndeterminate,
+			final Map<String, DiagnosticSeverity> ruleSeverities, final List<DiagnosticSuppression> suppressions) {
+		this(failOnSeverity, failOnIndeterminate, ruleSeverities, suppressions, true);
+	}
+
+	/** @return this policy with another live-data failure condition */
+	public DiagnosticPolicy withFailOnLiveDataFailure(final boolean value) {
+		return new DiagnosticPolicy(failOnSeverity, failOnIndeterminate, ruleSeverities, suppressions, value);
 	}
 
 	/**
@@ -115,7 +130,8 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 	}
 
 	/**
-	 * Evaluates the failure conditions. Suppressed findings never fail the policy;
+	 * Evaluates the failure conditions. Suppressed findings never fail the policy,
+	 * not even when their live-data check failed;
 	 * configuration diagnostics cannot be suppressed.
 	 *
 	 * @param findings                 findings after {@link #apply(List)}
@@ -136,6 +152,14 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 				.filter(diagnostic -> failOnSeverity.fails(diagnostic.severity())).count();
 		if (failingConfiguration > 0) {
 			reasons.add(failingConfiguration + " configuration diagnostic(s) at or above " + failOnSeverity);
+		}
+		if (failOnLiveDataFailure) {
+			final long liveFailures = findings.stream().filter(
+					finding -> !finding.isSuppressed() && finding.liveDataVerification() == VerificationStatus.FAILED)
+					.count();
+			if (liveFailures > 0) {
+				reasons.add(liveFailures + " unsuppressed finding(s) failed the live-data check");
+			}
 		}
 		if (failOnIndeterminate && indeterminateEvaluations > 0) {
 			reasons.add(indeterminateEvaluations + " indeterminate rule evaluation(s) with failOnIndeterminate");

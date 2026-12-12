@@ -2,13 +2,14 @@
 
 sqlapp は、スキーマ変更を適用する前にそのリスクを診断します。変更前と変更後の
 Schema XML を渡すと、`diagnoseDdlRisk` は `generateDiffSql` と同じスキーマ差分で
-両者を比較し、データを失う変更や既存の行で失敗する変更を報告します。DB は読まず、
-SQL も実行しません。
+両者を比較し、データを失う変更や既存の行で失敗する変更を報告します。既定では DB を
+読まず、SQL も実行しません。任意の[実データ検査](#live-data-checks)を有効にすると、
+変更を失敗させる行を数えます。
 
 レポートはレビューの根拠であり、安全の保証ではありません。ルールが検査した内容、
-判定できなかった内容、範囲外だった内容を一覧にします。このリリースでは実データを
-検査しないため、リスクの検出は「行によっては失敗する、またはデータを失う」という
-意味で、「必ず失敗する」という意味ではありません。
+判定できなかった内容、範囲外だった内容を一覧にします。実データ検査をしない場合、
+リスクの検出は「行によっては失敗する、またはデータを失う」という意味で、「必ず
+失敗する」という意味ではありません。
 
 ## 最小の例 {#minimal-example}
 
@@ -93,6 +94,61 @@ suppressions:
 レポートには、抑止されていない各 finding について、そのまま貼れる抑止の設定が
 付きます。理由は空欄なので、記入する必要があります。
 
+## 実データ検査 {#live-data-checks}
+
+実データ検査は明示的に有効にしたときだけ動きます。変更を適用する DB（変更前の状態）
+を `dataSource` に設定し、検査を有効にします。
+
+```groovy
+diagnoseDdlRisk {
+    beforeSchemaFile = file("schema/before.xml")
+    afterSchemaFile = file("schema/after.xml")
+    reportFile = layout.buildDirectory.file("reports/ddl-risk.json")
+    liveDataEnabled = true
+    liveDataQueryTimeoutSeconds = 60
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+}
+```
+
+`liveDataEnabled`（設定ファイルでは `liveData.enabled`）なしで `dataSource` を
+指定すると設定エラーになり、接続が意図せず使われることはありません。DataSource を
+指定した場合、タスクは UP-TO-DATE になりません。
+
+検査するのは DDL003〜DDL006 の finding だけで、実行するのは件数を数える問合せだけです。
+
+| ルール | 検査 | 失敗する条件 |
+|---|---|---|
+| `DDL004` | `NULL_COUNT` | NULL の行がある |
+| `DDL005` | `DUPLICATE_COUNT`（主キーでは `NULL_COUNT` も） | NULL を含まないキー値が2回以上ある、または主キー列が NULL |
+| `DDL006` | `ROW_COUNT` | 表に行がある |
+| `DDL003` | `VALUE_RANGE`、`SCALE_LOSS`、`MAX_LENGTH` | 値が新しい整数・DECIMAL の範囲外、新しい scale より小数桁が多い、または新しい文字長より長い |
+
+各検査は `PASSED`、`FAILED`、`INDETERMINATE` のいずれかになり、finding の
+`liveDataVerification` はそれらをまとめた値です（優先順は `FAILED`、`INDETERMINATE`、
+`PASSED`）。`INDETERMINATE` になるのは、NULL を含む
+重複キー（製品の NULL の扱いで結果が変わる）、式索引・部分索引、型の系統変更などの
+変換、検証済みの文字長関数を持たない Dialect での文字長（PostgreSQL、MySQL、MariaDB、
+H2、HSQLDB は対応済み）、問合せのタイムアウトです。DDL001 と DDL002 は
+`NOT_PERFORMED` のままです。
+
+静的な診断は変わりません。判定結果、根拠（`STATIC_SCHEMA`）、重要度はそのままで、
+各検査は根拠 `LIVE_DATA` として記録します。検査が `FAILED` の抑止されていない
+finding は、重要度に関係なくポリシーを失敗させます（`failOnLiveDataFailure` を
+`false` にした場合を除く）。抑止済みの finding は失敗させませんが、Markdown
+レポートでは抑止と並べて検査の失敗を示します。`PASSED` は重要度を下げず、静的診断で
+失敗するポリシーを合格にもしません。検査はその時点のスナップショットで、後から
+書き込まれた行は対象外だからです。
+
+接続はドライバが許す範囲で読み取り専用にし、自動コミットを切り、トランザクションは
+ロールバックします。レポートには件数、実行した SQL、接続先の製品とバージョン、時刻、
+分離レベルを残します。行の値、最小値・最大値、JDBC URL、ユーザー名は保存しません。
+別の製品への接続は設定エラー、別のバージョンは警告です。表や列がない場合と、
+タイムアウト以外の SQL エラーは `DATABASE_ERROR` の実行失敗です。
+
 ## 設定ファイル {#configuration-file}
 
 タスクのプロパティの代わりに、`configFile` だけを設定することもできます。相対パスは
@@ -110,6 +166,10 @@ columnRenamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
 sqlFiles: [migrations/V3__manual.sql]
 policy:
   failOnSeverity: ERROR
+  failOnLiveDataFailure: true   # default
+liveData:                       # opt-in, needs the task's dataSource
+  enabled: true
+  queryTimeoutSeconds: 60
 ```
 
 同じ設定を設定ファイルとタスクのプロパティの両方で指定するとエラーです。設定は
@@ -122,6 +182,7 @@ policy:
 | ポリシーが失敗した | レポートを書いた後、`POLICY_FAILED` の `DdlRiskCommandException` |
 | 設定が不正、DB 製品やバージョンがない、rename の宣言が不正または矛盾している | `CONFIGURATION_ERROR` |
 | Schema XML や rename の宣言ファイルが壊れている、読めない | `INPUT_ERROR` |
+| 実データ検査の接続や問合せが失敗した、または接続先 DB に表や列がない | `DATABASE_ERROR` |
 | レポートを書けない | `IO_ERROR` |
 
 実行の失敗を判定不能に変えることはありません。可能な場合は、
@@ -131,8 +192,8 @@ UTF-8 で、置き換えが一度に済む方式で書き込みます。入力�
 
 JSON レポート（`artifactType: sqlapp.ddl-risk-report`、`formatVersion: 1`）には、
 入力とその SHA-256（`columnRenamesFile` を含む）、ルールセット、DB の条件、適用されたポリシー、検査範囲、要約、
-すべての変更、すべてのルール評価、finding、設定の診断が入ります。要約は明細から
-再計算できます。`reportFingerprint` は自分自身を除くレポート全体を対象とし、
+すべての変更、すべてのルール評価、finding、設定の診断、`liveData`（検査を実行したか、
+その条件、すべての検査）が入ります。要約は明細から再計算できます。`reportFingerprint` は自分自身を除くレポート全体を対象とし、
 値が変われば変わりますが、JSON の整形だけでは変わりません。
 `configurationFingerprint` は、同じ設定で実行する限り変わりません。
 
@@ -148,6 +209,8 @@ if (!result.policyPassed()) {
 
 `before` と `after` は、どちらも `Catalog`、`Schema`、`Table` のいずれかです。
 ポリシーが失敗しても API は例外を投げず、`policyPassed() == false` を返します。
+実データ検査を行うには `.withLiveData(new LiveDataOptions(dataSource, 60))` を足します。
+結果は `result.liveData()` で参照できます。
 
 ## 補足 {#notes}
 

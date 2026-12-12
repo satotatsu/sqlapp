@@ -15,6 +15,7 @@ import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
 import com.sqlapp.data.db.command.diagnostics.DiagnoseDdlRiskCommand;
+import com.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 
 /**
  * Diagnoses the DDL risks between two Schema XML files without a database
@@ -30,9 +31,21 @@ import com.sqlapp.data.db.command.diagnostics.DiagnoseDdlRiskCommand;
  * </pre>
  *
  * Alternatively set only {@code configFile}; a setting given both ways is an error.
+ * <p>
+ * Live-data checks are opt-in: configure {@code dataSource} for the database
+ * before the change and set {@code liveDataEnabled = true} (or
+ * {@code liveData.enabled} in the configuration file). Only counting queries
+ * are run.
+ * </p>
  */
 @DisableCachingByDefault(because = "Reports are review evidence and the task fails on policy results")
-public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCommand> {
+public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCommand>
+		implements OptionalDataSourceTaskProperty {
+
+	public DiagnoseDdlRiskTask() {
+		// The database is not a tracked input: with a data source the task always runs.
+		getOutputs().upToDateWhen(task -> !((DiagnoseDdlRiskTask) task).getDataSource().isConfigured());
+	}
 
 	public void call(final Action<DiagnoseDdlRiskTask> action) {
 		action.execute(this);
@@ -103,6 +116,24 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@Optional
 	public abstract Property<Boolean> getFailOnIndeterminate();
 
+	/**
+	 * Fails on an unsuppressed finding whose live-data check failed; true when
+	 * neither this nor the policy sets it.
+	 */
+	@Input
+	@Optional
+	public abstract Property<Boolean> getFailOnLiveDataFailure();
+
+	/** Runs the live-data checks with {@code dataSource}. */
+	@Input
+	@Optional
+	public abstract Property<Boolean> getLiveDataEnabled();
+
+	/** Query timeout per live-data check in seconds. */
+	@Input
+	@Optional
+	public abstract Property<Integer> getLiveDataQueryTimeoutSeconds();
+
 	/** Hand-written SQL files, listed in the report as not analyzed. */
 	@InputFiles
 	@Optional
@@ -151,6 +182,15 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		}
 		if (getFailOnIndeterminate().isPresent()) {
 			command.setFailOnIndeterminate(getFailOnIndeterminate().get());
+		}
+		if (getFailOnLiveDataFailure().isPresent()) {
+			command.setFailOnLiveDataFailure(getFailOnLiveDataFailure().get());
+		}
+		if (getLiveDataEnabled().isPresent()) {
+			command.setLiveDataEnabled(getLiveDataEnabled().get());
+		}
+		if (getLiveDataQueryTimeoutSeconds().isPresent()) {
+			command.setLiveDataQueryTimeoutSeconds(getLiveDataQueryTimeoutSeconds().get());
 		}
 		command.setSqlFiles(new java.util.ArrayList<>(getSqlFiles().getFiles()));
 	}

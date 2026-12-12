@@ -126,7 +126,7 @@
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
   "docs/gradle-plugin/partition-maintenance.md": "8dfedf0ec2cbcd70b3be717481f747840970ec54a9b5aefa437e98e38fff9a9c",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
-  "docs/development/ddl-risk-diagnostics-design.md": "74f3838f8d6486656f8e762d069d01002c6c49cf7e06e3f20d616cc14ab5376e",
+  "docs/development/ddl-risk-diagnostics-design.md": "c360d9e55633b0f77f57b9b32b2ab091ddce0d666a5c86aecce5ddbfbc0b3c9a",
   "docs/development/sqlapp-transform-spec.md": "29d21633f31ddcffa6e2809e5a3ac404f65b5f58b8dbf42f0cb5ebb7c852217f",
   "docs/development/ai-guide.md": "664ff095b91de2860e1c691d20a54116f7c41175c106e64bc8c679dd88783e12",
   "docs/development/design-principles.md": "e6f6cca9629993cb2d5f8435f3ac61c3d51314960580a112187f7ab1672cbcaf",
@@ -142,7 +142,7 @@
   "sqlapp-elk-svg/README.md": "30aab503d42c7cb75f03114015f56fc45458da773c6bdf374cfa63774b6d784e",
   "docs/releases/README.md": "6fbe2b7c3fc6f74b0eab9f6453eb8389dc98b573b38c1df5d757e6b9dfb8b30c",
   "docs/releases/1.0.0.md": "719623081f5af5989471380f24ac242de376f9af0af7543dde959ef52b43ccf4",
-  "docs/gradle-plugin/ddl-risk-diagnostics.md": "9ff96651e7e14ba549e09dc1c972f57c0c51ce9a53b65577a8e3c36e7c781498",
+  "docs/gradle-plugin/ddl-risk-diagnostics.md": "c6e0be3e1ac1d76e7df9e3b76021c8106c13f5f0a0be11893cb4427996c3c0e5",
   "docs/development/column-rename-declaration-design.md": "8ae0f275234e6c412836d30464c60f1fd80d0bad24b22556a9b12c5a8d68ff82",
   "docs/gradle-plugin/column-renames.md": "a7ac4c4ac40a3b22b40f585fe19212e9ae43cf5a2a911dc94b6593d026f64234"
 }

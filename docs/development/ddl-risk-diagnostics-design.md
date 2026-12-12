@@ -361,7 +361,7 @@ automatic approval come later.
    dependency to core.
 2. A strict drift match check of the whole database or an explicit scope. It does not
    replace the existing compatibility check.
-3. Live-data checks such as NULLs, duplicates, maximum length and convertibility.
+3. Live-data checks such as NULLs, duplicates, maximum length and convertibility (see section 14).
    The connection is given explicitly, and nothing runs by default.
 4. Declarative diffs of reference data, CI/SARIF adapters, and more adapters for
    existing plans and reports.
@@ -471,3 +471,138 @@ Additions and decisions beyond the specification:
 The Japanese translation (`site/translations/ja/`) and the runnable example in
 `examples/gradle/` are done. Not yet done: the Swing view and automatic integration
 with existing commands.
+
+## 14. Live-data checks (2026-12-12)
+
+Status: implemented 2026-12-12 (see 14.8); the decisions in 14.5 await the user's
+confirmation. This section specifies item 3 of section 10. Nothing here changes the
+static diagnosis of sections 3 to 7.
+
+### 14.1 Purpose and boundary
+
+A data-dependent finding of DDL003 to DDL006 only says that the change can fail
+depending on the data. A live-data check connects to the database that the change will
+be applied to and counts the rows that would make it fail. The result fills the
+`liveDataVerification` slot of the finding that already exists; it never changes the
+static outcome, the evidence method of the rule evaluation or the effective severity.
+
+- Opt-in. Checks run only when a connection is given explicitly. Without one, every
+  finding stays `NOT_PERFORMED`, exactly as in the first release.
+- Read-only. Only `SELECT COUNT(*)` style queries are run. No DDL or DML, no lock
+  statements. The connection is set read-only where the driver allows it, auto-commit
+  is turned off and the transaction is rolled back at the end.
+- Counts only. Row values, minimum/maximum values and sample rows are never stored.
+  The report keeps the SQL text that was run (identifiers only, no data), the counts
+  and the conditions of the check.
+- A snapshot. `PASSED` means no violating rows were found at the time of the check.
+  Rows written after the check, other sessions and replication lag are not covered.
+- Whether Atlas or another tool offers similar checks is not stated or compared here.
+
+### 14.2 Checks per rule
+
+The connected database holds the state before the change, so every query uses the
+names before the change (`previousTarget` for a rename).
+
+| Rule | Check | `FAILED` when | `PASSED` when | `INDETERMINATE` when |
+|---|---|---|---|---|
+| DDL004 | `NULL_COUNT`: rows where the column is NULL | count > 0 | count = 0 | never, except the conditions of 14.3 |
+| DDL005 primary key | `NULL_COUNT` over the key columns and `DUPLICATE_COUNT` | any NULL key or any duplicate key group | both are 0 | expression or partial definition |
+| DDL005 unique constraint / index | `DUPLICATE_COUNT`: key groups with more than one row, split into groups without and with a NULL key column | a duplicate group without NULLs exists | no duplicate group at all | only duplicate groups that contain NULLs exist (the result depends on the product's NULL handling), or an expression / partial index |
+| DDL006 | `ROW_COUNT` of the table | count > 0 | count = 0 (empty table) | never, except the conditions of 14.3 |
+| DDL003 integer / decimal integer part | `VALUE_RANGE`: rows outside the new range | count > 0 | count = 0 | the new range is not known |
+| DDL003 decimal fractional part | `SCALE_LOSS`: rows where `value <> ROUND(value, newScale)` | count > 0 | count = 0 | — |
+| DDL003 character length | `MAX_LENGTH`: rows longer than the new length, in characters | count > 0 | count = 0 | the product has no known character length function in this release, or the length unit is not characters |
+| DDL003 other cases | `CONVERTIBILITY` (type family change, national to non-national, fractional seconds, binary length, array dimension, approximate numbers) | — | — | always: not supported in this release |
+
+Only findings (`RISK_DETECTED`) are checked. `NO_RISK_DETECTED` and `INDETERMINATE`
+rule evaluations are not changed by live data in this release.
+DDL001 and DDL002 stay `NOT_PERFORMED`: counting rows there measures how much data
+would be lost, not whether the DDL fails, and is left for a later release.
+
+The character length function comes from the dialect resolved from the connection
+(`Dialect.getCharacterLengthFunction()`, `null` by default). The PostgreSQL (and
+dialects derived from it), MySQL (and MariaDB), H2 and HSQLDB dialects return
+`CHAR_LENGTH`. Other products are `INDETERMINATE` with that reason until their
+dialect provides a verified function.
+Identifiers are quoted with the dialect resolved from the connection, in the same way
+as generated SQL.
+
+### 14.3 Conditions, errors and the connected database
+
+- The product name of the connection must match the product of the diagnosis
+  (ignoring case); otherwise it is a configuration error and no query is run. A
+  different version is recorded as a warning in the check conditions.
+- A table or column that does not exist in the connected database is an execution
+  failure (wrong database or wrong input), never `INDETERMINATE`.
+- A query timeout (`SQLTimeoutException`, from the optional `queryTimeoutSeconds`) is
+  a controlled condition: that check is `INDETERMINATE` with the reason. Every other
+  `SQLException` is an execution failure.
+- The result records the product name and version from the connection, the time of
+  the check (UTC), the transaction isolation level and whether read-only was accepted.
+  The JDBC URL and the user name are not recorded.
+
+### 14.4 Result and report
+
+`DdlRiskResult` gets a `liveData` part: whether checks ran, the conditions of 14.3 and
+one `LiveDataCheck` per executed or skipped check (findingId, ruleId, changeId, check
+kind, status, counts, SQL text, reason). The finding's `liveDataVerification` becomes
+the combined status of its checks: `FAILED` if any check failed, otherwise
+`INDETERMINATE` if any check was indeterminate, otherwise `PASSED`. The evidence of a
+check is `LIVE_DATA`; the finding and the rule evaluation stay `STATIC_SCHEMA`.
+The summary adds the number of findings per live-data status. The coverage
+`liveDataVerification` becomes `PASSED`, `FAILED`, `INDETERMINATE` or `NOT_PERFORMED`
+by the same combination over the checked findings.
+The JSON report adds the fields to the same formatVersion: a report without a
+`liveData` part still reads as "not performed".
+
+### 14.5 Policy
+
+- `failOnLiveDataFailure` (default `true`): an unsuppressed finding whose live-data
+  verification is `FAILED` fails the policy, independently of `failOnSeverity`. A
+  `FAILED` check is concrete evidence that the change fails on the current data.
+- A suppressed finding with a `FAILED` check does not fail the policy; the report shows
+  it next to the suppression so the accepted risk can be reviewed again.
+- `PASSED` never lowers the severity, removes a finding or passes a policy that the
+  static diagnosis fails. Accepting a risk is still done by a suppression with a
+  reason.
+- A live-data `INDETERMINATE` is not a failure condition and is not counted by
+  `failOnIndeterminate`, which keeps its first-release meaning (rule outcomes).
+
+### 14.6 Entry points
+
+- Java: `DdlRiskOptions.withLiveData(LiveDataOptions)` with a `DataSource` and an
+  optional query timeout. `DdlRiskAnalyzer.analyze` runs the static diagnosis first and
+  the checks after it. The connection is opened once and closed at the end.
+- Command: `DiagnoseDdlRiskCommand` accepts a `DataSource` (as other data-source
+  commands do) and `liveData: { enabled: true, queryTimeoutSeconds: 60 }` in the
+  configuration file. A data source without `enabled: true` is a configuration error,
+  so that a connection is never used by accident.
+- Gradle: `diagnoseDdlRisk` takes the optional `dataSource` block of the other database
+  tasks and `liveDataEnabled` / `liveDataQueryTimeoutSeconds` / `failOnLiveDataFailure`.
+  With a data source the task is never up to date.
+
+### 14.7 Tests
+
+Tests use a disposable in-memory HSQLDB database: for each check, rows that make it
+`FAILED`, no such rows (`PASSED`), duplicate groups that contain NULLs (`INDETERMINATE`)
+and an unsupported length function. Also verify the product mismatch, a missing table
+as an execution failure, a timeout as `INDETERMINATE`, that no row values appear in the
+report, that the static outcome and severity are unchanged, and the policy rules of
+14.5 through the Java API, the command and Gradle.
+
+### 14.8 Implementation status (2026-12-12)
+
+- core: `LiveDataOptions`, `DdlRiskLiveData`, `DdlRiskLiveDataException` and the
+  package-private `LiveDataChecks` in `com.sqlapp.data.schemas.diagnostics`;
+  `LiveDataCheck` and `DiagnosticPolicy.failOnLiveDataFailure` in
+  `com.sqlapp.data.diagnostics`; `FailureKind.DATABASE_ERROR`;
+  `Dialect.getCharacterLengthFunction()`.
+- `DdlRiskResult.liveData()`, `DdlRiskSummary.findingsByLiveDataVerification()` and
+  the `liveData` part of the JSON report (same formatVersion). The configuration
+  fingerprint changes only when live data is involved, so earlier fingerprints stay
+  the same.
+- command: `DiagnoseDdlRiskCommand` now extends `AbstractDataSourceCommand`;
+  `liveData` in the configuration file and `failOnLiveDataFailure` in the policy.
+- Gradle: `diagnoseDdlRisk` implements the optional `dataSource`.
+- Tests use in-memory HSQLDB (core, command and Gradle). No external database was
+  used.

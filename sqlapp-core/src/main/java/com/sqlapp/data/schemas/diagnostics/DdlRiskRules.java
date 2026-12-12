@@ -27,7 +27,7 @@ public final class DdlRiskRules {
 			"Existing column is dropped", true, List.of("NON_NULL_COUNT"));
 	public static final DiagnosticRule NARROWING_TYPE_CHANGE = new DiagnosticRule("DDL003", 1,
 			DiagnosticSeverity.WARNING, "Column type narrows its value range or changes its type family", true,
-			List.of("VALUE_RANGE", "MAX_LENGTH", "CONVERTIBILITY"));
+			List.of("VALUE_RANGE", "SCALE_LOSS", "MAX_LENGTH", "CONVERTIBILITY"));
 	public static final DiagnosticRule SET_NOT_NULL = new DiagnosticRule("DDL004", 1, DiagnosticSeverity.WARNING,
 			"Existing column becomes NOT NULL", true, List.of("NULL_COUNT"));
 	public static final DiagnosticRule ADD_UNIQUENESS = new DiagnosticRule("DDL005", 1, DiagnosticSeverity.WARNING,
