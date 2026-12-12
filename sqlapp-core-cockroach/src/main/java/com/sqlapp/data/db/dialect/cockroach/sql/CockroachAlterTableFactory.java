@@ -32,7 +32,7 @@ public class CockroachAlterTableFactory extends PostgresAlterTableFactory {
 			builder.alter().table().name(before, getOptions().isDecorateSchemaName()).rename().to().name(after, false);
 			addSql(result, builder, SqlType.ALTER, after);
 			before = before.clone().setName(after.getName());
-			difference = before.diff(after);
+			difference = before.diff(after, difference.getUsedEqualsHandler());
 		}
 		result.addAll(super.createDiffSql(difference));
 		if (result.isEmpty() && !difference.getChangedProperties().isEmpty())

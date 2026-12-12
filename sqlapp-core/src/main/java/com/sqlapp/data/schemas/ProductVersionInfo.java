@@ -56,10 +56,12 @@ public class ProductVersionInfo extends AbstractBean implements Serializable {
 	private Integer revision = null;
 
 	public Dialect toDialect() {
-		if (name == null || majorVersion == null || minorVersion == null) {
+		if (name == null || majorVersion == null) {
 			return DialectResolver.getInstance().getDialect("standard", 0, 0, revision);
 		}
-		return DialectResolver.getInstance().getDialect(name, majorVersion, minorVersion, revision);
+		// A missing minor version is the first release of the major version.
+		return DialectResolver.getInstance().getDialect(name, majorVersion, minorVersion != null ? minorVersion : 0,
+				revision);
 	}
 
 	/**

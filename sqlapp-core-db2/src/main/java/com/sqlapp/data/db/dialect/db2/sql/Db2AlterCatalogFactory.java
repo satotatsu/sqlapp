@@ -78,7 +78,7 @@ public class Db2AlterCatalogFactory extends AlterCatalogFactory {
 			Db2RowPermissions.set(schema, List.of(), List.of());
 		for (Schema schema : afterNative.getSchemas())
 			Db2RowPermissions.set(schema, List.of(), List.of());
-		result.addAll(super.createDiffSql(beforeNative.diff(afterNative)));
+		result.addAll(super.createDiffSql(beforeNative.diff(afterNative, difference.getUsedEqualsHandler())));
 		for (String sql : functionMappings)
 			addSql(result, createSqlBuilder(getDialect())._add(sql),
 					sql.startsWith("COMMENT ") ? SqlType.SET_COMMENT : SqlType.CREATE, target);

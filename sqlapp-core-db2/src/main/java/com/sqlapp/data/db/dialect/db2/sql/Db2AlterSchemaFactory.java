@@ -39,7 +39,7 @@ public class Db2AlterSchemaFactory extends AlterSchemaFactory {
 		afterNative.setDialect(getDialect());
 		Db2RowPermissions.set(beforeNative, List.of(), List.of());
 		Db2RowPermissions.set(afterNative, List.of(), List.of());
-		result.addAll(super.createDiffSql(beforeNative.diff(afterNative)));
+		result.addAll(super.createDiffSql(beforeNative.diff(afterNative, difference.getUsedEqualsHandler())));
 		for (String sql : plan.afterSql())
 			addSql(result, createSqlBuilder(getDialect())._add(sql), SqlType.ALTER, target);
 		return result;

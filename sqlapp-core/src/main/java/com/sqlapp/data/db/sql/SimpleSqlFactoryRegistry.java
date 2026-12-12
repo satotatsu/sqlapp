@@ -633,6 +633,21 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 		return ret;
 	}
 
+	/**
+	 * Whether an object's dialect can drive this registry's factories: the same
+	 * dialect class, a version of it or a version it derives from.
+	 */
+	private static boolean sameFamily(final Dialect objectDialect, final Dialect registryDialect) {
+		if (objectDialect == null) {
+			return false;
+		}
+		if (registryDialect == null) {
+			return true;
+		}
+		return registryDialect.getClass().isInstance(objectDialect)
+				|| objectDialect.getClass() != Dialect.class && objectDialect.getClass().isInstance(registryDialect);
+	}
+
 	protected void setDialect(final SqlFactory<?> sqlFactory, final Object val) {
 		if (sqlFactory == null) {
 			return;
@@ -641,7 +656,9 @@ public class SimpleSqlFactoryRegistry implements SqlFactoryRegistry {
 		if (val != null) {
 			dialect = SimpleBeanUtils.getValue(val, "dialect");
 		}
-		if (dialect == null) {
+		if (!sameFamily(dialect, this.getDialect())) {
+			// The factories belong to this registry's product: an object without a
+			// resolved dialect, or with another product's, uses the registry's one.
 			dialect = this.getDialect();
 		}
 		SimpleBeanUtils.setValue(sqlFactory, "dialect", dialect);
