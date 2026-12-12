@@ -20,9 +20,12 @@ import com.sqlapp.data.schemas.EqualsHandler;
  *                        {@link com.sqlapp.data.schemas.DefaultSchemaEqualsHandler}
  * @param inputNotes      statements of the caller about the inputs, recorded
  *                        in the coverage
+ * @param unsetExpectedMatches whether a property that the expected Schema
+ *                        leaves unset matches any actual value (the database
+ *                        default); used by the DDL rehearsal
  */
 public record SchemaDriftOptions(DiagnosticPolicy policy, String databaseProduct, String databaseVersion,
-		EqualsHandler equalsHandler, List<String> inputNotes) {
+		EqualsHandler equalsHandler, List<String> inputNotes, boolean unsetExpectedMatches) {
 
 	public SchemaDriftOptions {
 		Objects.requireNonNull(policy, "policy");
@@ -32,23 +35,31 @@ public record SchemaDriftOptions(DiagnosticPolicy policy, String databaseProduct
 	}
 
 	public static SchemaDriftOptions defaults() {
-		return new SchemaDriftOptions(DiagnosticPolicy.DEFAULT, null, null, null, List.of());
+		return new SchemaDriftOptions(DiagnosticPolicy.DEFAULT, null, null, null, List.of(), false);
 	}
 
 	public SchemaDriftOptions withPolicy(final DiagnosticPolicy value) {
-		return new SchemaDriftOptions(value, databaseProduct, databaseVersion, equalsHandler, inputNotes);
+		return new SchemaDriftOptions(value, databaseProduct, databaseVersion, equalsHandler, inputNotes,
+				unsetExpectedMatches);
 	}
 
 	public SchemaDriftOptions withDatabase(final String product, final String version) {
-		return new SchemaDriftOptions(policy, product, version, equalsHandler, inputNotes);
+		return new SchemaDriftOptions(policy, product, version, equalsHandler, inputNotes,
+				unsetExpectedMatches);
 	}
 
 	public SchemaDriftOptions withEqualsHandler(final EqualsHandler value) {
-		return new SchemaDriftOptions(policy, databaseProduct, databaseVersion, value, inputNotes);
+		return new SchemaDriftOptions(policy, databaseProduct, databaseVersion, value, inputNotes,
+				unsetExpectedMatches);
 	}
 
 	public SchemaDriftOptions withInputNotes(final List<String> value) {
-		return new SchemaDriftOptions(policy, databaseProduct, databaseVersion, equalsHandler, value);
+		return new SchemaDriftOptions(policy, databaseProduct, databaseVersion, equalsHandler, value,
+				unsetExpectedMatches);
+	}
+
+	public SchemaDriftOptions withUnsetExpectedMatches(final boolean value) {
+		return new SchemaDriftOptions(policy, databaseProduct, databaseVersion, equalsHandler, inputNotes, value);
 	}
 
 	private static String blankToNull(final String value) {

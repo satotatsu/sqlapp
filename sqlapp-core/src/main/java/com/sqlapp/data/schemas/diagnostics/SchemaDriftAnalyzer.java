@@ -112,7 +112,7 @@ public final class SchemaDriftAnalyzer {
 				condition.beforeVersion(), condition.afterVersion(), condition.source());
 		final EqualsHandler equalsHandler = options.equalsHandler() != null ? options.equalsHandler()
 				: new DefaultSchemaEqualsHandler();
-		final Walker walker = new Walker(equalsHandler);
+		final Walker walker = new Walker(equalsHandler, options.unsetExpectedMatches());
 		if (expected instanceof Catalog catalog) {
 			walker.catalog(catalog, (Catalog) actual);
 		} else if (expected instanceof Schema schema) {
@@ -123,6 +123,9 @@ public final class SchemaDriftAnalyzer {
 		}
 		final Application application = policy.apply(walker.findings);
 		final List<String> notes = new ArrayList<>(options.inputNotes());
+		if (options.unsetExpectedMatches()) {
+			notes.add(SchemaDriftCoverage.UNSET_EXPECTED_NOTE);
+		}
 		notes.add(SchemaDriftCoverage.SCOPE_NOTE);
 		final SchemaDriftCoverage coverage = new SchemaDriftCoverage(SchemaDriftCoverage.CHECKED_OBJECT_TYPES,
 				SchemaDriftCoverage.UNCHECKED_CATEGORIES, SchemaDriftCoverage.TEXT_WITHOUT_NORMALIZATION, notes);
@@ -246,11 +249,13 @@ public final class SchemaDriftAnalyzer {
 		final List<RuleEvaluation> evaluations = new ArrayList<>();
 		final List<DiagnosticFinding> findings = new ArrayList<>();
 		private final EqualsHandler equalsHandler;
+		private final boolean unsetExpectedMatches;
 		private int itemSequence;
 		private int findingSequence;
 
-		Walker(final EqualsHandler equalsHandler) {
+		Walker(final EqualsHandler equalsHandler, final boolean unsetExpectedMatches) {
 			this.equalsHandler = equalsHandler;
+			this.unsetExpectedMatches = unsetExpectedMatches;
 		}
 
 		void catalog(final Catalog expected, final Catalog actual) {
@@ -442,7 +447,10 @@ public final class SchemaDriftAnalyzer {
 			}
 			final List<Index> unmatchedActual = new ArrayList<>();
 			for (final Index index : actual.getIndexes()) {
-				if (expected.getIndexes().get(index.getName()) == null) {
+				if (expected.getIndexes().get(index.getName()) == null && !(unsetExpectedMatches
+						&& expected.getConstraints().get(index.getName()) instanceof UniqueConstraint)) {
+					// With unset expected values, the index that backs an expected
+					// unique constraint or primary key of the same name is not extra.
 					unmatchedActual.add(index);
 				}
 			}
@@ -662,14 +670,48 @@ public final class SchemaDriftAnalyzer {
 		 * Identity properties are ignored, and so are qualifying catalog or schema
 		 * names that the expected input leaves unset.
 		 */
-		private static boolean ignored(final String property, final Difference<?> difference) {
+		private boolean ignored(final String property, final Difference<?> difference) {
 			if (IDENTITY.contains(property)) {
+				return true;
+			}
+			if (unsetExpectedMatches && onlyUnsetExpected(difference)) {
+				// The expected Schema leaves the property to the database default.
 				return true;
 			}
 			final String lower = property.toLowerCase(java.util.Locale.ROOT);
 			return (lower.endsWith("catalogname") || lower.endsWith("schemaname")) && difference.getOriginal() == null
 					&& !(difference instanceof DbObjectDifference)
 					&& !(difference instanceof DbObjectDifferenceCollection);
+		}
+
+		/**
+		 * Whether a difference consists only of values that the expected side
+		 * leaves unset (null, or an empty collection or map), also inside the
+		 * modified children of an object or collection.
+		 */
+		private static boolean onlyUnsetExpected(final Difference<?> difference) {
+			if (difference instanceof DbObjectDifferenceCollection collection) {
+				for (final DbObjectDifference child : collection.getList()) {
+					if (child.getState().isChanged() && !onlyUnsetExpected(child)) {
+						return false;
+					}
+				}
+				return true;
+			}
+			if (difference instanceof DbObjectDifference object) {
+				if (object.getState() != com.sqlapp.data.schemas.State.Modified) {
+					return !object.getState().isChanged();
+				}
+				for (final Difference<?> child : object.getChangedProperties().values()) {
+					if (!onlyUnsetExpected(child)) {
+						return false;
+					}
+				}
+				return true;
+			}
+			final Object expected = difference.getOriginal();
+			return expected == null || expected instanceof Collection<?> c && c.isEmpty()
+					|| expected instanceof Map<?, ?> m && m.isEmpty();
 		}
 
 		private static boolean isObjectDifference(final Difference<?> difference) {

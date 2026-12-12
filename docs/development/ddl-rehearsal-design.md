@@ -1,9 +1,7 @@
 # DDL rehearsal on a development database
 
-Status: draft specification for review (2026-12-12). Not implemented.
-
-Type and setting names in this document are proposals for new APIs and do not imply
-that such APIs already exist.
+Status: approved 2026-12-12 (the proposals of section 9); first release implemented
+the same day, see section 10.
 
 ## 1. Purpose
 
@@ -33,8 +31,8 @@ the severity of a static finding.
 
 The rehearsal target is given explicitly as a data source and is never inferred.
 
-- Rehearsal runs only with `rehearsal.enabled: true` (Gradle `rehearsalEnabled`).
-  A data source without it is a configuration error, as for live-data checks.
+- Rehearsal runs only with `rehearsalEnabled` set. Without it the command stops
+  with a configuration error, as for live-data checks.
 - Before anything runs, every schema that the Schema before the change names must be
   empty in the target: no tables, views, sequences, routines, triggers or types that
   the dialect reader can see. A non-empty schema is a configuration error that lists
@@ -60,7 +58,9 @@ is added to core, command or the Gradle plugin.
 
 The migration statements are, by default, the statements that `generateDiffSql`
 generates for the two Schema models. When `sqlFiles` is given, those files are
-rehearsed instead, split with the existing SQL splitter, in the order given. Both
+rehearsed instead, split with the existing SQL splitter, in the order given; each
+statement's source is `file#n`. Generated statements use the dialect of the connected
+database, so they match its product and version; the inputs are not changed. Both
 cases record each statement's text, outcome, SQLState, message and elapsed time.
 `APPLY` stops at the first failing statement; later statements are recorded as
 `NOT_RUN`.
@@ -108,8 +108,10 @@ outcomes (section 7 of the drift design).
   optional statements and policy, returning `DdlRehearsalResult`. Product-specific
   behavior stays in the dialect (SQL factories, reader); core has no product
   conditionals.
-- command: `RehearseDdlCommand`, with a YAML configuration like `diagnoseDdlRisk`
-  (`beforeSchemaFile`, `afterSchemaFile`, `sqlFiles`, `rehearsal`, `policy`).
+- command: `RehearseDdlCommand`, with properties (`beforeSchemaFile`,
+  `afterSchemaFile`, `sqlFiles`, `rehearsalEnabled`, `keepObjects`,
+  `failOnIndeterminate`, `statementTimeoutSeconds`, `policyFile`, reports and
+  `normalizedSchemaFile`). A YAML configuration file is later work.
 - Gradle: `rehearseDdl` in the `sqlapp schema` group; never up to date.
 
 ## 8. Tests
@@ -121,11 +123,36 @@ outcomes (section 7 of the drift design).
 - PostgreSQL in the cloud environment (local service) for one end-to-end case,
   including the normalized schema file. No external or production database.
 
-## 9. Open decisions
+## 9. Decisions
 
-1. Disposable target: require empty schemas (proposed) or allow dropping existing
-   objects with an extra flag.
-2. Statements: generated diff by default and `sqlFiles` instead (proposed), or only
-   `sqlFiles`.
-3. Cleanup by default (proposed) or keep objects by default.
-4. Empty tables in the first release (proposed) or seeded rows.
+Approved by the maintainer on 2026-12-12:
+
+1. Disposable target: empty schemas are required; existing objects are never
+   dropped.
+2. Statements: the generated diff by default, `sqlFiles` instead when given.
+3. Cleanup by default; `keepObjects` keeps the objects.
+4. Empty tables in the first release; seeded rows are later work.
+
+## 10. Implementation status (2026-12-12)
+
+- core: `DdlRehearsal`, `DdlRehearsalOptions`, `DdlRehearsalResult` and
+  `DdlRehearsalException` in `com.sqlapp.data.schemas.diagnostics`.
+- The comparison uses `SchemaDriftAnalyzer` with the new option
+  `SchemaDriftOptions.unsetExpectedMatches`: a property that the expected Schema
+  leaves unset (null, or an empty collection or map, also inside modified children
+  such as the columns of a constraint) is treated as the database default, and the
+  index that backs an expected primary key or unique constraint of the same name is
+  not extra. `checkSchemaDrift` keeps the strict default.
+- Cleanup drops the objects of each target schema in repeated passes until none is
+  left, then drops the schemas the rehearsal created.
+- command: `RehearseDdlCommand`, `DdlRehearsalReport` (JSON
+  `sqlapp.ddl-rehearsal-report` format 1, Markdown, console text) and
+  `DdlRehearsalCommandException`. Gradle: `rehearseDdl`, never up to date.
+- Tests: in-memory HSQLDB (core via `sqlapp-core-hsql`, command, Gradle) and
+  PostgreSQL 16 in the cloud environment
+  (`PostgresDdlRehearsalIntegrationTest`, enabled by
+  `SQLAPP_TEST_POSTGRES_REHEARSAL_URL`). No external or production database.
+- Found while testing on PostgreSQL: SQL generated from a Schema model whose product
+  version does not resolve to the PostgreSQL dialect fails in
+  `PostgresAlterTableFactory`; the rehearsal avoids this by generating with the
+  connected dialect.

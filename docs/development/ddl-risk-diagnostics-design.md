@@ -358,7 +358,7 @@ automatic approval come later.
 
 1. Rehearsal and normalization on an isolated development database. Check and reuse
    the capabilities and dependencies of the existing sqlapp-docker; add no Docker
-   dependency to core. Specified in [DDL rehearsal](ddl-rehearsal-design.md) (draft).
+   dependency to core. Specified and implemented in [DDL rehearsal](ddl-rehearsal-design.md).
 2. A strict drift match check of the whole database or an explicit scope. It does not
    replace the existing compatibility check.
 3. Live-data checks such as NULLs, duplicates, maximum length and convertibility (see section 14).
