@@ -50,7 +50,9 @@ public class ValueSetColumnTypeMatcher implements ColumnTypeMatcher {
 				});
 	}
 
-	/** Splits outside quoted literals, retaining their original quoting and escapes. */
+	/**
+	 * Splits outside quoted literals, retaining their original quoting and escapes.
+	 */
 	private static List<String> splitValues(String value) {
 		List<String> values = CommonUtils.list();
 		int start = 0;

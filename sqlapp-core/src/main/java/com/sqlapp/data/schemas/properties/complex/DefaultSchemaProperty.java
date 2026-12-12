@@ -33,10 +33,11 @@ import com.sqlapp.util.SimpleBeanUtils;
  * @author satoh
  * 
  */
-public interface DefaultSchemaProperty<T extends DbCommonObject<?>> extends DefaultSchemaNameProperty<T>{
+public interface DefaultSchemaProperty<T extends DbCommonObject<?>> extends DefaultSchemaNameProperty<T> {
 
-	default Schema getDefaultSchema(){
-		Schema obj= SimpleBeanUtils.getField(this, SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel().replaceAll("Name", ""));
+	default Schema getDefaultSchema() {
+		Schema obj = SimpleBeanUtils.getField(this,
+				SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setDefaultSchema(obj);
 		}
@@ -44,31 +45,31 @@ public interface DefaultSchemaProperty<T extends DbCommonObject<?>> extends Defa
 	}
 
 	@SuppressWarnings("unchecked")
-	default T setDefaultSchema(Schema value){
-		if (this instanceof DbCommonObject){
-			value=SchemaUtils.getSchemaFromParent(value, (DbCommonObject<?>)this);
+	default T setDefaultSchema(Schema value) {
+		if (this instanceof DbCommonObject) {
+			value = SchemaUtils.getSchemaFromParent(value, (DbCommonObject<?>) this);
 		}
 		SimpleBeanUtils.setField(this, SchemaProperties.DEFAULT_SCHEMA_NAME.getLabel().replaceAll("Name", ""), value);
-		return (T)this;
+		return (T) this;
 	}
 
 	@Override
-	default String getDefaultSchemaName(){
-		return getDefaultSchema()==null?null:getDefaultSchema().getName();
+	default String getDefaultSchemaName() {
+		return getDefaultSchema() == null ? null : getDefaultSchema().getName();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	default T setDefaultSchemaName(String name) {
-		if (CommonUtils.isEmpty(name)){
+		if (CommonUtils.isEmpty(name)) {
 			this.setDefaultSchema(null);
-		} else{
-			if (this.getDefaultSchema()==null||!CommonUtils.eq(this.getDefaultSchemaName(), name)){
-				Schema obj=new Schema(name);
+		} else {
+			if (this.getDefaultSchema() == null || !CommonUtils.eq(this.getDefaultSchemaName(), name)) {
+				Schema obj = new Schema(name);
 				this.setDefaultSchema(obj);
 			}
 		}
-		return (T)this;
+		return (T) this;
 	}
-	
+
 }

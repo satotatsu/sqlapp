@@ -41,11 +41,8 @@ import com.sqlapp.util.ToStringBuilder;
  * @author SATOH
  * 
  */
-public final class ExcludeConstraint extends Constraint implements 
-	IndexTypeProperty<ExcludeConstraint>
-	,IndexProperty<ExcludeConstraint>
-	,ReferenceColumnsProperty<ExcludeConstraint>
-	{
+public final class ExcludeConstraint extends Constraint implements IndexTypeProperty<ExcludeConstraint>,
+		IndexProperty<ExcludeConstraint>, ReferenceColumnsProperty<ExcludeConstraint> {
 
 	/**
 	 * serialVersionUID
@@ -62,26 +59,22 @@ public final class ExcludeConstraint extends Constraint implements
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param name
-	 *            制約名
+	 * @param name 制約名
 	 */
 	public ExcludeConstraint(String name) {
 		super(name);
 	}
 
-	
 	@Override
-	protected Supplier<Constraint> newInstance(){
-		return ()->new ExcludeConstraint();
+	protected Supplier<Constraint> newInstance() {
+		return () -> new ExcludeConstraint();
 	}
 
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param column
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param column         制約のあるカラム
 	 */
 	public ExcludeConstraint(String constraintName, Column column) {
 		super(constraintName);
@@ -91,10 +84,8 @@ public final class ExcludeConstraint extends Constraint implements
 	/**
 	 * コンストラクタ
 	 * 
-	 * @param constraintName
-	 *            制約名
-	 * @param columns
-	 *            制約のあるカラム
+	 * @param constraintName 制約名
+	 * @param columns        制約のあるカラム
 	 */
 	public ExcludeConstraint(String constraintName, Column... columns) {
 		super(constraintName);
@@ -119,7 +110,7 @@ public final class ExcludeConstraint extends Constraint implements
 	 * カラムを追加します
 	 * 
 	 * @param columnName カラム名
-	 * @param with 排他制約
+	 * @param with       排他制約
 	 */
 	public ExcludeConstraint addColumn(final String columnName, String with) {
 		if (!this.getColumns().contains(columnName)) {
@@ -160,16 +151,14 @@ public final class ExcludeConstraint extends Constraint implements
 	 * @param columns
 	 * @param targetColumns
 	 */
-	public static boolean eqColumnNames(
-			final ReferenceColumnCollection columns,
+	public static boolean eqColumnNames(final ReferenceColumnCollection columns,
 			final ReferenceColumnCollection targetColumns) {
 		if (columns.size() != targetColumns.size()) {
 			return false;
 		}
 		int size = columns.size();
 		for (int i = 0; i < size; i++) {
-			if (!eqIgnoreCase(columns.get(i).getName(), targetColumns.get(i)
-					.getName())) {
+			if (!eqIgnoreCase(columns.get(i).getName(), targetColumns.get(i).getName())) {
 				return false;
 			}
 		}
@@ -177,19 +166,16 @@ public final class ExcludeConstraint extends Constraint implements
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (this.getIndexName() != null
-				&& !CommonUtils.eqIgnoreCase(this.getName(), getIndexName())) {
+		if (this.getIndexName() != null && !CommonUtils.eqIgnoreCase(this.getName(), getIndexName())) {
 			stax.writeAttribute(SchemaProperties.INDEX_NAME.getLabel(), this.getIndexName());
 		}
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(getColumns())) {
 			getColumns().writeXml(stax);
@@ -243,14 +229,13 @@ public final class ExcludeConstraint extends Constraint implements
 		super.cloneProperties(clone);
 	}
 
-
-	public Table getTable(){
+	public Table getTable() {
 		if (this.getParent() != null) {
 			return this.getParent().getTable();
 		}
 		return null;
 	}
-	
+
 	@Override
 	public String getTableName() {
 		if (this.getParent() != null) {
@@ -278,13 +263,13 @@ public final class ExcludeConstraint extends Constraint implements
 
 	@Override
 	public boolean like(Object obj) {
-		if (!(obj instanceof ExcludeConstraint)){
+		if (!(obj instanceof ExcludeConstraint)) {
 			return false;
 		}
-		ExcludeConstraint con=(ExcludeConstraint)obj;
-		if (!CommonUtils.eq(this.getName(), con.getName())){
-			if (this.getParent()!=null&&con.getParent()!=null){
-				if (this.getParent().contains(con.getName())||con.getParent().contains(this.getName())){
+		ExcludeConstraint con = (ExcludeConstraint) obj;
+		if (!CommonUtils.eq(this.getName(), con.getName())) {
+			if (this.getParent() != null && con.getParent() != null) {
+				if (this.getParent().contains(con.getName()) || con.getParent().contains(this.getName())) {
 					return false;
 				}
 			}
@@ -294,7 +279,7 @@ public final class ExcludeConstraint extends Constraint implements
 		}
 		return false;
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -303,7 +288,7 @@ public final class ExcludeConstraint extends Constraint implements
 	@Override
 	public String toStringSimple() {
 		ToStringBuilder builder = new ToStringBuilder(this.getSimpleName());
-		if (this.getParent()==null){
+		if (this.getParent() == null) {
 			builder.add(SchemaProperties.CATALOG_NAME.getLabel(), this.getCatalogName());
 			builder.add(SchemaProperties.SCHEMA_NAME.getLabel(), this.getSchemaName());
 		}
@@ -311,14 +296,14 @@ public final class ExcludeConstraint extends Constraint implements
 		builder.add(SchemaObjectProperties.REFERENCE_COLUMNS.getLabel(), this.getColumns().toStringSimple());
 		return builder.toString();
 	}
-	
+
 	@Override
 	protected ExcludeConstraint instance() {
 		return this;
 	}
-	
+
 	@Override
-	public ExcludeConstraint setEnable(boolean bool){
+	public ExcludeConstraint setEnable(boolean bool) {
 		super.setEnable(bool);
 		return instance();
 	}
@@ -328,7 +313,7 @@ public final class ExcludeConstraint extends Constraint implements
 		super.setDeferrability(deferrability);
 		return instance();
 	}
-	
+
 	@Override
 	public ExcludeConstraint setDeferrability(String deferrability) {
 		super.setDeferrability(deferrability);

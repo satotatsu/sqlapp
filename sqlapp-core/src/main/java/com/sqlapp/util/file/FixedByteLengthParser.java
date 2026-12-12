@@ -109,6 +109,7 @@ public class FixedByteLengthParser extends AbstractFixedByteLength implements Au
 
 	/**
 	 * Reads complete fixed-size records, including configured line-break bytes.
+	 * 
 	 * @throws EOFException if the final record is incomplete
 	 */
 	public void readAll(final BiConsumer<byte[], Long> cons) throws IOException {
@@ -127,6 +128,7 @@ public class FixedByteLengthParser extends AbstractFixedByteLength implements Au
 
 	/**
 	 * Reads complete fixed-size records as schema rows.
+	 * 
 	 * @throws EOFException if the final record is incomplete
 	 */
 	public void readAllRecord(final BiConsumer<Row, Long> cons) throws IOException {
@@ -153,8 +155,8 @@ public class FixedByteLengthParser extends AbstractFixedByteLength implements Au
 			return false;
 		}
 		if (length != buffer.length) {
-			throw new EOFException("Incomplete fixed-length record: expected " + buffer.length
-					+ " bytes but read " + length + ".");
+			throw new EOFException(
+					"Incomplete fixed-length record: expected " + buffer.length + " bytes but read " + length + ".");
 		}
 		return true;
 	}

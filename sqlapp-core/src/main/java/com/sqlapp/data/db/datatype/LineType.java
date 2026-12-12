@@ -25,47 +25,53 @@ import com.sqlapp.data.geometry.Lseg;
 
 /**
  * LSEGを表す型
+ * 
  * @author satoh
  *
  */
-public class LineType extends AbstractNoSizeType<LineType>{
+public class LineType extends AbstractNoSizeType<LineType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Lseg> converter=Converters.getDefault().getConverter(Lseg.class);
+	protected Converter<Lseg> converter = Converters.getDefault().getConverter(Lseg.class);
+
 	/**
 	 * コンストラクタ
 	 */
-	public LineType(){
+	public LineType() {
 		this(DataType.LINE.getTypeName());
 	}
 
-	protected LineType(String dataTypeName){
+	protected LineType(String dataTypeName) {
 		this.setDataType(DataType.LINE);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
-	
-	/* (non-Javadoc)
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof LineType)){
+		if (!(obj instanceof LineType)) {
 			return false;
 		}
 		return true;

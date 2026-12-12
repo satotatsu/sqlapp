@@ -19,7 +19,7 @@
 
 package com.sqlapp.data.schemas.properties;
 
-public interface IdProperty<T>{
+public interface IdProperty<T> {
 	/**
 	 * idを取得します
 	 * 

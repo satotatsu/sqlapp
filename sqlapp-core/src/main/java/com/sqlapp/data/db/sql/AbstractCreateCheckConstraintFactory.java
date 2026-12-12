@@ -34,7 +34,8 @@ import com.sqlapp.util.AbstractSqlBuilder;
  * 
  */
 public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSqlBuilder<?>>
-		extends AbstractCreateNamedObjectFactory<CheckConstraint, S> implements AddTableObjectDetailFactory<CheckConstraint, S>{
+		extends AbstractCreateNamedObjectFactory<CheckConstraint, S>
+		implements AddTableObjectDetailFactory<CheckConstraint, S> {
 
 	@Override
 	public List<SqlOperation> createSql(final CheckConstraint obj) {
@@ -45,7 +46,6 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 		addSql(sqlList, builder, SqlType.CREATE, obj);
 		return sqlList;
 	}
-
 
 	@Override
 	public void addCreateObject(final CheckConstraint obj, S builder) {
@@ -66,9 +66,9 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 	public void addObjectDetail(final CheckConstraint obj, Table table, S builder) {
 		validateConstraintEnforcement(obj);
 		builder.constraint().space();
-		if (table!=null){
+		if (table != null) {
 			builder.name(obj, false);
-		} else{
+		} else {
 			builder.name(obj, false);
 		}
 		builder.check();
@@ -79,25 +79,24 @@ public abstract class AbstractCreateCheckConstraintFactory<S extends AbstractSql
 		addDeferrability(obj, builder);
 		addCheckConstraintAfter(obj, builder);
 	}
-	
+
 	protected void addDeferrability(CheckConstraint constraint, S builder) {
 		if (constraint.getDeferrability() == null) {
 			return;
 		}
-		//builder.space().append(constraint.getDeferrability());
+		// builder.space().append(constraint.getDeferrability());
 	}
-	
+
 	/**
 	 * Check制約のオプション設定用のメソッドです
 	 * 
 	 * @param constraint
 	 * @param builder
 	 */
-	protected void addCheckConstraintOption(CheckConstraint constraint,
-			S builder) {
+	protected void addCheckConstraintOption(CheckConstraint constraint, S builder) {
 
 	}
-	
+
 	protected void addCheckConstraintAfter(CheckConstraint constraint, S builder) {
 
 	}

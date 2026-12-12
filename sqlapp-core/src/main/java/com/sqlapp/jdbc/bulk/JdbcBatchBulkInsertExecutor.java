@@ -20,7 +20,9 @@ import com.sqlapp.jdbc.sql.JdbcParameterBinder;
 import com.sqlapp.util.CommonUtils;
 import com.sqlapp.util.iterator.IteratorCloseUtils;
 
-/** Portable streaming bulk executor based on {@link PreparedStatement} batches. */
+/**
+ * Portable streaming bulk executor based on {@link PreparedStatement} batches.
+ */
 public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 	private static final int DEFAULT_BATCH_SIZE = 1_000;
 	private final Dialect dialect;
@@ -30,8 +32,7 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 	}
 
 	@Override
-	public long execute(final Connection connection, final Table table,
-			final BulkOption options) throws SQLException {
+	public long execute(final Connection connection, final Table table, final BulkOption options) throws SQLException {
 		java.util.Objects.requireNonNull(connection, "connection");
 		java.util.Objects.requireNonNull(table, "table");
 		validateOptions(options);
@@ -39,19 +40,19 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		final List<Column> columns = writableColumns(table, effective);
 		for (var column : columns) {
 			var type = typedDbDataType(column);
-			if (type != null && type.getJdbcTypeHandler() instanceof com.sqlapp.data.db.datatype.IntervalTypeHandler interval
+			if (type != null
+					&& type.getJdbcTypeHandler() instanceof com.sqlapp.data.db.datatype.IntervalTypeHandler interval
 					&& !interval.supportsJdbcBinding(column))
-				throw new IllegalArgumentException("Column " + column.getName() + " requires NATIVE transport; JDBC_BATCH cannot bind this interval declaration");
+				throw new IllegalArgumentException("Column " + column.getName()
+						+ " requires NATIVE transport; JDBC_BATCH cannot bind this interval declaration");
 		}
-		final int batchSize = effective.getBatchSize() == null
-				? DEFAULT_BATCH_SIZE : effective.getBatchSize();
+		final int batchSize = effective.getBatchSize() == null ? DEFAULT_BATCH_SIZE : effective.getBatchSize();
 		if (batchSize <= 0) {
 			throw new IllegalArgumentException("batchSize must be greater than zero");
 		}
 		final Iterator<Row> rows = table.getRows().iterator();
 		Throwable failure = null;
-		try (PreparedStatement statement = connection.prepareStatement(
-				createInsertSql(table, columns))) {
+		try (PreparedStatement statement = connection.prepareStatement(createInsertSql(table, columns))) {
 			if (effective.getBulkCopyTimeout() != null) {
 				statement.setQueryTimeout(effective.getBulkCopyTimeout());
 			}
@@ -82,8 +83,7 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		}
 	}
 
-	protected List<Column> writableColumns(final Table table,
-			final BulkOption options) {
+	protected List<Column> writableColumns(final Table table, final BulkOption options) {
 		final List<Column> columns = new ArrayList<>();
 		for (final Column column : table.getColumns()) {
 			if (!column.isHidden() && CommonUtils.isEmpty(column.getFormula())
@@ -92,15 +92,14 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 			}
 		}
 		if (columns.isEmpty()) {
-			throw new IllegalArgumentException(
-					"No writable JDBC batch columns: " + table.getName());
+			throw new IllegalArgumentException("No writable JDBC batch columns: " + table.getName());
 		}
 		return columns;
 	}
 
 	protected String createInsertSql(final Table table, final List<Column> columns) {
-		final Table insertTable = new Table(table.getName())
-				.setCatalogName(table.getCatalogName()).setSchemaName(table.getSchemaName());
+		final Table insertTable = new Table(table.getName()).setCatalogName(table.getCatalogName())
+				.setSchemaName(table.getSchemaName());
 		for (final Column source : columns) {
 			final Column column = source.clone();
 			// JDBC bulk binds every selected value explicitly. Remove generation
@@ -122,14 +121,13 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		registry.getTableOptions().setOptimisticLockColumn(column -> false);
 		final var nodes = registry.createSqlNodes(insertTable, SqlType.INSERT);
 		if (nodes.isEmpty()) {
-			throw new IllegalStateException("No INSERT SQL factory is available for "
-					+ dialect.getClass().getName());
+			throw new IllegalStateException("No INSERT SQL factory is available for " + dialect.getClass().getName());
 		}
 		return nodes.get(0).eval(insertTable.newRow()).getSql();
 	}
 
-	protected void bind(final PreparedStatement statement, final Row row,
-			final List<Column> columns) throws SQLException {
+	protected void bind(final PreparedStatement statement, final Row row, final List<Column> columns)
+			throws SQLException {
 		for (int i = 0; i < columns.size(); i++) {
 			final Column column = columns.get(i);
 			bindValue(statement, i + 1, column, row.get(column));
@@ -138,10 +136,10 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 
 	/**
 	 * Binds one value with the JDBC type handler of the column's data type, the
-	 * same binding used for typed parameters elsewhere. Values of columns without
-	 * a concrete dialect type (no data type, DOMAIN, no registered handler, or
-	 * OTHER whose handler has not opted into column binding) are bound by their
-	 * Java class.
+	 * same binding used for typed parameters elsewhere. Values of columns without a
+	 * concrete dialect type (no data type, DOMAIN, no registered handler, or OTHER
+	 * whose handler has not opted into column binding) are bound by their Java
+	 * class.
 	 *
 	 * @param statement statement
 	 * @param index     one-based parameter index
@@ -149,8 +147,8 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 	 * @param value     value to bind
 	 * @throws SQLException when binding fails
 	 */
-	protected void bindValue(final PreparedStatement statement, final int index,
-			final Column column, final Object value) throws SQLException {
+	protected void bindValue(final PreparedStatement statement, final int index, final Column column,
+			final Object value) throws SQLException {
 		final DbDataType<?> dbDataType = typedDbDataType(column);
 		if (dbDataType == null) {
 			JdbcParameterBinder.bind(statement, dialect, null, index, value);
@@ -166,7 +164,8 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 		}
 		final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
 		if (type.isOther() && (dbDataType == null || dbDataType.getJdbcTypeHandler() == null
-				|| !dbDataType.getJdbcTypeHandler().supportsOtherJdbcBinding())) return null;
+				|| !dbDataType.getJdbcTypeHandler().supportsOtherJdbcBinding()))
+			return null;
 		if (column.getArrayDimension() > 0 && dbDataType != null
 				&& !(dbDataType.getJdbcTypeHandler() instanceof com.sqlapp.data.db.datatype.IntervalTypeHandler))
 			return null;
@@ -183,8 +182,7 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 			if (value < 0 && value != Statement.SUCCESS_NO_INFO) {
 				throw new SQLException("JDBC bulk returned an invalid update count: " + value);
 			}
-			affected = addCount(affected,
-					value == Statement.SUCCESS_NO_INFO ? 1 : value);
+			affected = addCount(affected, value == Statement.SUCCESS_NO_INFO ? 1 : value);
 		}
 		return affected;
 	}
@@ -198,11 +196,9 @@ public class JdbcBatchBulkInsertExecutor implements BulkInsertExecutor {
 	}
 
 	protected void validateOptions(final BulkOption options) {
-		if (options != null && (options.isAllowEncryptedValueModifications()
-				|| options.isCheckConstraints() || options.isFireTriggers()
-				|| options.isTableLock() || options.isUseTransaction())) {
-			throw new IllegalArgumentException(
-					"JDBC batch does not support the requested vendor bulk options");
+		if (options != null && (options.isAllowEncryptedValueModifications() || options.isCheckConstraints()
+				|| options.isFireTriggers() || options.isTableLock() || options.isUseTransaction())) {
+			throw new IllegalArgumentException("JDBC batch does not support the requested vendor bulk options");
 		}
 	}
 }

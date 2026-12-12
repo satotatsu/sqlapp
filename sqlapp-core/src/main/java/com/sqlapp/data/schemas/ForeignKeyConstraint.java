@@ -128,7 +128,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 		}
 		// A same-named table in the owner's catalog must not replace a bound
 		// reference to another catalog, including a metadata-only target stub.
-		if (externalRelatedCatalogName() != null) return relatedColumns.getTable();
+		if (externalRelatedCatalogName() != null)
+			return relatedColumns.getTable();
 		Table table = SchemaUtils.getTableOnlyFromParent(this.getRelatedTableSchemaName(), this.getRelatedTableName(),
 				this);
 		if (table == null) {
@@ -140,10 +141,14 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 	private String externalRelatedCatalogName() {
 		Table target = relatedColumns == null ? null : relatedColumns.getTable();
 		String catalog = target == null ? null : target.getCatalogName();
-		return catalog == null || getCatalogName() == null || java.util.Objects.equals(catalog, getCatalogName()) ? null : catalog;
+		return catalog == null || getCatalogName() == null || java.util.Objects.equals(catalog, getCatalogName()) ? null
+				: catalog;
 	}
 
-	@Override public String getRelatedTableCatalogName() { return externalRelatedCatalogName(); }
+	@Override
+	public String getRelatedTableCatalogName() {
+		return externalRelatedCatalogName();
+	}
 
 	/**
 	 * リレーションのバリデーションを行います
@@ -192,7 +197,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 			return false;
 		}
 		ForeignKeyConstraint val = (ForeignKeyConstraint) obj;
-		if (!equals(SchemaProperties.RELATED_TABLE_CATALOG_NAME, val, equalsHandler)) return false;
+		if (!equals(SchemaProperties.RELATED_TABLE_CATALOG_NAME, val, equalsHandler))
+			return false;
 		if (!equals(SchemaProperties.RELATED_TABLE_SCHEMA_NAME, val, equalsHandler)) {
 			return false;
 		}
@@ -466,7 +472,8 @@ public final class ForeignKeyConstraint extends AbstractColumnConstraint<Foreign
 			return false;
 		}
 		ForeignKeyConstraint con = (ForeignKeyConstraint) obj;
-		if (!java.util.Objects.equals(externalRelatedCatalogName(), con.externalRelatedCatalogName())) return false;
+		if (!java.util.Objects.equals(externalRelatedCatalogName(), con.externalRelatedCatalogName()))
+			return false;
 		if (!CommonUtils.eq(this.getName(), con.getName())) {
 			if (this.getParent() != null && con.getParent() != null) {
 				if (this.getParent().contains(con.getName()) || con.getParent().contains(this.getName())) {

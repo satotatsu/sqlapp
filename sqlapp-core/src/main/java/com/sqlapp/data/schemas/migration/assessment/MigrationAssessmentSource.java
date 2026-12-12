@@ -6,11 +6,14 @@ import java.util.Objects;
 
 import com.sqlapp.data.schemas.Schema;
 
-/** Canonical source metadata and collection evidence, including explicit coverage.
- * Native source details may be retained in Schema specifics. Assessors must not
- * mutate the supplied schemas or follow lazy row iterators without authorization. */
-public record MigrationAssessmentSource(List<Schema> schemas, MigrationAssessment assessment,
-		boolean dataScanned, boolean relationshipsCollected, MigrationDataProfile dataProfile) {
+/**
+ * Canonical source metadata and collection evidence, including explicit
+ * coverage. Native source details may be retained in Schema specifics.
+ * Assessors must not mutate the supplied schemas or follow lazy row iterators
+ * without authorization.
+ */
+public record MigrationAssessmentSource(List<Schema> schemas, MigrationAssessment assessment, boolean dataScanned,
+		boolean relationshipsCollected, MigrationDataProfile dataProfile) {
 	/** Source-compatible metadata/legacy-provider constructor. */
 	public MigrationAssessmentSource(final List<Schema> schemas, final MigrationAssessment assessment,
 			final boolean dataScanned, final boolean relationshipsCollected) {
@@ -33,5 +36,7 @@ public record MigrationAssessmentSource(List<Schema> schemas, MigrationAssessmen
 		}
 	}
 
-	public String sourceProduct() { return schemas.getFirst().getProductName(); }
+	public String sourceProduct() {
+		return schemas.getFirst().getProductName();
+	}
 }

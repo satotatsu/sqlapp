@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface OperatorBindingArgumentsProperty<T> extends OperatorBindingArgumentsGetter{
+public interface OperatorBindingArgumentsProperty<T> extends OperatorBindingArgumentsGetter {
 }

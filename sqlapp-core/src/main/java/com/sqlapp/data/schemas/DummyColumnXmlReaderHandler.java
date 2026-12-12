@@ -28,7 +28,7 @@ package com.sqlapp.data.schemas;
 class DummyColumnXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<DummyColumn> {
 
 	public DummyColumnXmlReaderHandler() {
-		super(()->new DummyColumn());
+		super(() -> new DummyColumn());
 	}
 
 	@Override

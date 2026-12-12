@@ -31,6 +31,6 @@ import com.sqlapp.data.schemas.DbObjectCollection;
  * @author tatsuo satoh
  * 
  */
-public interface AddDbObjectPredicate extends BiPredicate<DbObjectCollection<?>, DbObject<?>>,Serializable{
+public interface AddDbObjectPredicate extends BiPredicate<DbObjectCollection<?>, DbObject<?>>, Serializable {
 
 }

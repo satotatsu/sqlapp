@@ -22,7 +22,7 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.ArgumentRoutine;
 import com.sqlapp.data.schemas.NamedArgumentCollection;
 
-public interface ArgumentsProperty<T extends ArgumentRoutine<?>>{
-	
+public interface ArgumentsProperty<T extends ArgumentRoutine<?>> {
+
 	NamedArgumentCollection<T> getArguments();
 }

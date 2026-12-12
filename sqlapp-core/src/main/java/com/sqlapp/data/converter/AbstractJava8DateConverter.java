@@ -136,7 +136,9 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		throw new UnsupportedOperationException(message, ext);
 	}
 
-	/** Set by parseDate while only formats that read the whole text are accepted. */
+	/**
+	 * Set by parseDate while only formats that read the whole text are accepted.
+	 */
 	private static final ThreadLocal<Boolean> WHOLE_TEXT = new ThreadLocal<>();
 
 	protected abstract T parse(String value, DateTimeFormatter dateTimeFormatter);
@@ -568,10 +570,10 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	}
 
 	/**
-	 * current date/time keywords (lower case): now, current..., sys...,
-	 * getdate(), localtimestamp ... written as one word (or "current date"), with
-	 * optional parentheses such as {@code now()} or {@code current_timestamp(3)}.
-	 * Sentences such as "system error" are no longer treated as the current time.
+	 * current date/time keywords (lower case): now, current..., sys..., getdate(),
+	 * localtimestamp ... written as one word (or "current date"), with optional
+	 * parentheses such as {@code now()} or {@code current_timestamp(3)}. Sentences
+	 * such as "system error" are no longer treated as the current time.
 	 */
 	private static final Pattern CURRENT_TEXT_PATTERN = Pattern.compile(
 			"(now|today|current(?:[_ ]?[a-z0-9_]+)?|sys[a-z0-9_]*|getdate|getutcdate|localtimestamp|localtime)\\s*(?:\\(\\s*[0-9]*\\s*\\))?");

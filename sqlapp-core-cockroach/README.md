@@ -328,3 +328,34 @@ CockroachDB does not support PostgreSQL `CHECKPOINT`. Its registry leaves
 execution. Standard `COPY_FROM`, `COPY_TO` and constraint validation remain
 available. Newer PostgreSQL COPY options are checked against the inherited
 PostgreSQL 11 compatibility baseline.
+
+## sqlapp Transform
+
+VIEW, TABLE and INCREMENTAL models reuse PostgreSQL validation and materialization
+with dedicated CockroachDB ownership comments. Use `replacement=DELETE` explicitly;
+TRUNCATE is rejected to preserve relation identity and transaction guarantees.
+
+The Runner requires a writable SERIALIZABLE transaction. It sets
+`autocommit_before_ddl=off` and `default_int_size=4` **locally to the run**, preventing
+DDL from committing earlier models and preserving the Schema INT contract. These
+settings are restored by commit or rollback. Stage tables are ordinary uniquely
+named tables in the current schema, created and dropped in that transaction;
+experimental temporary tables are not enabled. The current schema must exist and
+the executing role needs CREATE there. Internal hidden columns are excluded from
+model column contracts.
+
+CockroachDB does not use PostgreSQL advisory locks here. Concurrent publications
+are controlled by SERIALIZABLE conflict detection and ordinary database locks;
+a conflicting run may fail with SQLSTATE 40001 instead of waiting at beginRun.
+There is no automatic retry of model SQL or volatile expressions. `lockTimeout`
+applies to database lock waits, not a pre-acquired advisory lock. On model or data
+test failure the complete run is rolled back; never catch a low-level executor
+failure and continue the same transaction. Compatible existing tables retain
+identity and dependent views; structural changes and unsafe output features are
+rejected.
+
+Transaction evidence has no transaction ID or post-commit status query. A lost
+commit acknowledgement remains uncertain and requires reconciliation. No new
+module dependency or YAML format is introduced. Qualification uses disposable
+single-node 24.3/25.4 containers; multi-node and cloud deployments need separate
+qualification.

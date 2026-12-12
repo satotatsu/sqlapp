@@ -38,8 +38,8 @@ public class RowComparisonOperatorBindVariableNodeFactory
 		extends AbstractCommentNodeFactory<RowComparisonOperatorBindVariableNode> {
 
 	static {
-		MATCH_PATTERNS = new Pattern[] { Pattern
-				.compile("(?<value>\\s*/\\*ROW\\s*(?<operator>>=|>|<=|<|=)\\s*\\((?<selector>.*?)\\)\\*/)") };
+		MATCH_PATTERNS = new Pattern[] {
+				Pattern.compile("(?<value>\\s*/\\*ROW\\s*(?<operator>>=|>|<=|<|=)\\s*\\((?<selector>.*?)\\)\\*/)") };
 	}
 
 	protected static Pattern[] MATCH_PATTERNS;

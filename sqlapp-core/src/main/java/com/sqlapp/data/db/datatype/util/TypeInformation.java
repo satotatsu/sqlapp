@@ -40,8 +40,7 @@ import com.sqlapp.data.schemas.properties.DataTypeNameProperty;
 import com.sqlapp.util.CommonUtils;
 
 /**
- * 型情報
- * Defaults retain their origin so metadata can replace them while explicit
+ * 型情報 Defaults retain their origin so metadata can replace them while explicit
  * declaration parameters remain authoritative. Explicit setters clear the
  * corresponding default marker.
  */
@@ -147,7 +146,9 @@ public class TypeInformation {
 		this.setDefaultLength = setDefaultLength;
 	}
 
-	/** Whether the scale was supplied as a default rather than explicitly declared. */
+	/**
+	 * Whether the scale was supplied as a default rather than explicitly declared.
+	 */
 	public boolean isSetDefaultScale() {
 		return setDefaultScale;
 	}
@@ -279,8 +280,8 @@ public class TypeInformation {
 	/**
 	 * lengthを設定します
 	 * 
-	 * Explicit values retain their length after unit expansion. Defaults apply
-	 * only when the value is omitted; maxima do not truncate explicit values.
+	 * Explicit values retain their length after unit expansion. Defaults apply only
+	 * when the value is omitted; maxima do not truncate explicit values.
 	 *
 	 * @param value length
 	 * @param multi K OR M OR G

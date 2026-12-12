@@ -31,6 +31,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
 | デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| スキーマ変更を適用する前に、データ損失や失敗のリスクを確認する | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |
@@ -73,6 +74,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 - [Command API入門](getting-started/command-api.md)：Javaからのコマンド実行、DataSource所有権、トランザクション、失敗。
 - [ログと診断](logging-and-diagnostics.md)：コマンド、Log4j、Gradle出力の区別と安全な診断材料。
 - [アップグレード](upgrading.md)：依存関係、Schema XML、生成SQL、DB操作、ロールバックの確認。
+- [リリースノート](releases/README.md)：各リリースで追加・変更された内容。1.0.0 から。
 - [配布成果物と依存関係](artifacts.md)：ユースケース別の成果物と実行時依存関係。
 - [データコンバーター](data/converters.md)：`sqlapp-core`の値変換機能。
 - [Schema Viewpoints](schema/viewpoints.md)：ドキュメントとローダーで共有する名前付きテーブル選択。

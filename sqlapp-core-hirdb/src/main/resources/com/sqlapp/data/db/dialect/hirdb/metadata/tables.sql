@@ -1,6 +1,6 @@
 SELECT t.* 
 FROM MASTER.SQL_TABLES t
-WHERE t.TABLE_TYPE = 'BASE TABLE'
+WHERE t.TABLE_TYPE IN ('BASE TABLE', 'GLOBAL TEMPORARY')
 /*if isNotEmpty(schemaName) */
 AND t.TABLE_SCHEMA IN /*schemaName*/('%')
 /*end*/

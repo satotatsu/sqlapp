@@ -84,6 +84,10 @@ class PostgresMigrationModelExecutorTest {
 		assertNull(PostgresMigrationModelExecutor.Marker.parse("user comment"));
 		assertNull(PostgresMigrationModelExecutor.Marker.parse("sqlapp-transform:1 model=a schema=b"));
 		assertNull(PostgresMigrationModelExecutor.Marker.parse("sqlapp-transform:1 model=a schema=b relation=c unknown=d"));
+		String auroraPrefix = "sqlapp-aurora-postgres-transform:1";
+		assertNull(PostgresMigrationModelExecutor.Marker.parse(marker.text(auroraPrefix)));
+		assertNull(PostgresMigrationModelExecutor.Marker.parse(marker.text(), auroraPrefix));
+		assertEquals(marker, PostgresMigrationModelExecutor.Marker.parse(marker.text(auroraPrefix), auroraPrefix));
 	}
 
 	@Test void lockKeysAreStableAndMillisNeverRoundToNoLimit() {

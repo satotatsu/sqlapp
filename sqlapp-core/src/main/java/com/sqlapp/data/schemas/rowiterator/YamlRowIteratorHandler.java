@@ -23,23 +23,25 @@ import java.io.File;
 
 import com.sqlapp.data.schemas.function.RowValueConverter;
 import com.sqlapp.util.YamlConverter;
+
 /**
  * YAMLの行のIterator
+ * 
  * @author tatsuo satoh
  *
  */
-public class YamlRowIteratorHandler extends JsonRowIteratorHandler{
-	
-	public YamlRowIteratorHandler(File file, YamlConverter jsonConverter, RowValueConverter valueConverter){
+public class YamlRowIteratorHandler extends JsonRowIteratorHandler {
+
+	public YamlRowIteratorHandler(File file, YamlConverter jsonConverter, RowValueConverter valueConverter) {
 		super(file, jsonConverter, valueConverter);
 	}
 
-	public YamlRowIteratorHandler(File file, YamlConverter jsonConverter){
+	public YamlRowIteratorHandler(File file, YamlConverter jsonConverter) {
 		super(file, jsonConverter);
 	}
 
-	public YamlRowIteratorHandler(File file){
+	public YamlRowIteratorHandler(File file) {
 		super(file, new YamlConverter());
 	}
-	
+
 }

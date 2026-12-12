@@ -34,29 +34,27 @@ import com.sqlapp.util.xml.StaxElementHandler;
 class SubPartitionXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<SubPartition> {
 
 	public SubPartitionXmlReaderHandler() {
-		super(()->new SubPartition());
+		super(() -> new SubPartition());
 	}
 
 	@Override
-	protected boolean isAutoRegistProp(ISchemaProperty prop){
-		if (prop==SchemaObjectProperties.SUB_PARTITIONS){
+	protected boolean isAutoRegistProp(ISchemaProperty prop) {
+		if (prop == SchemaObjectProperties.SUB_PARTITIONS) {
 			return false;
 		}
 		return true;
 	}
-	
+
 	@Override
-	public void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	public void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		setValue((SubPartition) ownObject, name, childObject);
 	}
 
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
+	 * @see com.sqlapp.dataset.AbstractSchemaHandler#createNewInstance(java.lang.
 	 * Object)
 	 */
 	@Override
@@ -80,12 +78,12 @@ class SubPartitionXmlReaderHandler extends AbstractNamedObjectXmlReaderHandler<S
 	 * (non-Javadoc)
 	 * 
 	 * @see
-	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object
-	 * , java.lang.String, java.lang.String, java.lang.Object)
+	 * com.sqlapp.dataset.xml.AbstractSchemaHandler#getInstance(java.lang.Object ,
+	 * java.lang.String, java.lang.String, java.lang.Object)
 	 */
 	@Override
-	protected SubPartition getInstance(Object parentObject, String name,
-			String specificName, String schemaName, SubPartition obj) {
+	protected SubPartition getInstance(Object parentObject, String name, String specificName, String schemaName,
+			SubPartition obj) {
 		SubPartitionCollection partitionCollection = getPartitionCollection(parentObject);
 		if (partitionCollection != null) {
 			SubPartition c = partitionCollection.get(name);

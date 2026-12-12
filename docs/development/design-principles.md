@@ -80,6 +80,12 @@ is to convert whenever a reasonable value exists rather than reject input.
 
 ## Migration behavior
 
+- The schema diff never infers a column rename by default
+  (`ColumnRenameDetection.NONE`): a removed and an added column are a DROP and an
+  ADD, in generated SQL and in DDL risk diagnostics. A wrong guess would keep old
+  values in a column with a different meaning, and most databases cannot add a
+  column in the middle of a table. `INFER` keeps the previous positional matching;
+  explicit renames declared in Schema XML are a later step. (2026-12)
 - The goal of migration is to arrive, not to be perfectly strict. Convert
   automatically, including approximations; report semantic differences; continue
   past warnings; carry unsupported items through to the summary; and require the

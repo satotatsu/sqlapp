@@ -640,6 +640,15 @@ Verified on real databases: SQL Server views with UNION ALL, a scalar subquery
 and a correlated EXISTS created on PostgreSQL 17; the same from PostgreSQL to
 MySQL 8.4 and back from MySQL's stored definitions to PostgreSQL.
 
+Oracle CLOB binding and partition query count (2026-12-12): the generic CLOB
+and NCLOB handlers bind a String with `setObject(value, Types.CLOB)`, which the
+Oracle 23.26 driver rejects with ORA-17004; `OracleTextLobHandler` binds a
+character stream (`OracleBulkUpsertTest.sustainsChunkedLobAndDuplicateLoad`
+passes again). `OracleMetadataAuditAssertions` counted 10 queries against the
+expected 9: the table query now joins ALL_PART_TABLES for the partition
+compression; the count stays the same for one and several tables, so only the
+expectation changed.
+
 Oracle as transfer target (2026-12-12): Oracle connections report no catalog,
 so the data job's `targetTable` was `SCHEMA.table`, which
 `BulkMigrationJobConfigurationResolver` completes with the source table's

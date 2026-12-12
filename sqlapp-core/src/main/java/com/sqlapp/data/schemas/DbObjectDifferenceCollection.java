@@ -38,8 +38,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author 竜夫
  * 
  */
-public class DbObjectDifferenceCollection extends
-		AbstractDifference<DbObjectCollection<?>> {
+public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCollection<?>> {
 	/**
 	 * serialVersionUID
 	 */
@@ -50,57 +49,66 @@ public class DbObjectDifferenceCollection extends
 	 */
 	private List<DbObjectDifference> list = CommonUtils.list();
 
-	protected DbObjectDifferenceCollection(DbObjectCollection<?> original,
-			DbObjectCollection<?> target) {
+	protected DbObjectDifferenceCollection(DbObjectCollection<?> original, DbObjectCollection<?> target) {
 		this(null, original, target, new EqualsHandler());
 	}
 
-	protected DbObjectDifferenceCollection(String propertyName,
-			DbObjectCollection<?> original, DbObjectCollection<?> target) {
+	protected DbObjectDifferenceCollection(String propertyName, DbObjectCollection<?> original,
+			DbObjectCollection<?> target) {
 		this(propertyName, original, target, new EqualsHandler());
 	}
 
-	protected DbObjectDifferenceCollection(String propertyName,
-			DbObjectCollection<?> original, DbObjectCollection<?> target,
-			EqualsHandler equalsHandler, boolean skipDiff) {
+	protected DbObjectDifferenceCollection(String propertyName, DbObjectCollection<?> original,
+			DbObjectCollection<?> target, EqualsHandler equalsHandler, boolean skipDiff) {
 		super(propertyName, original, target, equalsHandler);
 		if (!skipDiff) {
 			diff();
 		}
 	}
 
-	protected DbObjectDifferenceCollection(DbObjectCollection<?> original,
-			DbObjectCollection<?> target, EqualsHandler equalsHandler) {
+	protected DbObjectDifferenceCollection(DbObjectCollection<?> original, DbObjectCollection<?> target,
+			EqualsHandler equalsHandler) {
 		this(null, original, target, equalsHandler, false);
 	}
 
-	protected DbObjectDifferenceCollection(String propertyName,
-			DbObjectCollection<?> original, DbObjectCollection<?> target,
-			EqualsHandler equalsHandler) {
+	protected DbObjectDifferenceCollection(String propertyName, DbObjectCollection<?> original,
+			DbObjectCollection<?> target, EqualsHandler equalsHandler) {
 		this(propertyName, original, target, equalsHandler, false);
 	}
 
+	/**
+	 * @return whether this diff inferred column renames;
+	 *         {@link ColumnRenameDetection#NONE} means that every unmatched column
+	 *         is a genuine DROP or ADD
+	 */
+	public ColumnRenameDetection getColumnRenameDetection() {
+		return this.getEqualsHandler() == null ? ColumnRenameDetection.NONE
+				: this.getEqualsHandler().getColumnRenameDetection();
+	}
 
 	@Override
-	public DbObjectDifferenceCollection reverse(){
-		DbObjectDifferenceCollection reverse=new DbObjectDifferenceCollection(this.getPropertyName(), this.getTarget(), this.getOriginal(), this.getEqualsHandler(), true);
+	public DbObjectDifferenceCollection reverse() {
+		DbObjectDifferenceCollection reverse = new DbObjectDifferenceCollection(this.getPropertyName(),
+				this.getTarget(), this.getOriginal(), this.getEqualsHandler(), true);
 		return reverse;
 	}
-	
+
 	/**
 	 * 変更されたプロパティを取得します
+	 * 
 	 * @param propertyName
 	 * @param clazz
 	 */
-	public List<DbObjectPropertyDifference> findModifiedProperties(Dialect dialect, String propertyName, Class<? extends DbObject<?>> clazz){
-		List<DbObjectPropertyDifference> result=CommonUtils.list();
-		for(DbObjectDifference diff:this.getList()){
-			List<DbObjectPropertyDifference> childResult=diff.findModifiedProperties(dialect, propertyName, clazz);
+	public List<DbObjectPropertyDifference> findModifiedProperties(Dialect dialect, String propertyName,
+			Class<? extends DbObject<?>> clazz) {
+		List<DbObjectPropertyDifference> result = CommonUtils.list();
+		for (DbObjectDifference diff : this.getList()) {
+			List<DbObjectPropertyDifference> childResult = diff.findModifiedProperties(dialect, propertyName, clazz);
 			result.addAll(childResult);
 		}
 		return result;
 	}
-	
+
 	@Override
 	protected void diff() {
 		if (!isDbObject(this.getOriginal(), this.getTarget())) {
@@ -108,7 +116,8 @@ public class DbObjectDifferenceCollection extends
 		}
 		// Routine signatures replace named parameters rather than migrating stored
 		// column data. Do not infer column renames or apply column ambiguity guards.
-		if (this.getOriginal() instanceof NamedArgumentCollection<?> || this.getTarget() instanceof NamedArgumentCollection<?>) {
+		if (this.getOriginal() instanceof NamedArgumentCollection<?>
+				|| this.getTarget() instanceof NamedArgumentCollection<?>) {
 			diffObjects();
 			return;
 		}
@@ -121,8 +130,7 @@ public class DbObjectDifferenceCollection extends
 
 	@SuppressWarnings("unchecked")
 	protected void diffObjects() {
-		DbObjectDiff<DbObject<?>> diff = new DbObjectDiff<DbObject<?>>(
-				(List<DbObject<?>>) this.getOriginal(),
+		DbObjectDiff<DbObject<?>> diff = new DbObjectDiff<DbObject<?>>((List<DbObject<?>>) this.getOriginal(),
 				(List<DbObject<?>>) this.getTarget(), this.getEqualsHandler());
 		int osize = this.getOriginal().size();
 		int tsize = this.getTarget().size();
@@ -130,117 +138,127 @@ public class DbObjectDifferenceCollection extends
 		while (i < osize || j < tsize) {
 			DbObject<?> oobj = null;
 			DbObject<?> tobj = null;
-			while(i < osize){
+			while (i < osize) {
 				oobj = this.getOriginal().get(i);
 				i++;
-				if (diff.getLcs1().containsKey(i-1)){
+				if (diff.getLcs1().containsKey(i - 1)) {
 					break;
 				}
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(
-						oobj, null, this.getEqualsHandler());
+				DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, null, this.getEqualsHandler());
 				addDbObjectDifference(dbObjectDifference);
-				oobj=null;
+				oobj = null;
 			}
-			while(j < tsize){
-				if (oobj!=null){
-					if (this.getTarget() instanceof AbstractNamedObjectCollection){
-						tobj=((AbstractNamedObjectCollection<?>)this.getTarget()).find((AbstractNamedObject<?>)oobj);
+			while (j < tsize) {
+				if (oobj != null) {
+					if (this.getTarget() instanceof AbstractNamedObjectCollection) {
+						tobj = ((AbstractNamedObjectCollection<?>) this.getTarget())
+								.find((AbstractNamedObject<?>) oobj);
 					}
-					if (tobj!=null){
+					if (tobj != null) {
 						break;
 					}
 				}
 				tobj = this.getTarget().get(j);
 				j++;
-				if (diff.getLcs2().containsKey(j-1)){
+				if (diff.getLcs2().containsKey(j - 1)) {
 					break;
 				}
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(
-						null, tobj, this.getEqualsHandler());
+				DbObjectDifference dbObjectDifference = new DbObjectDifference(null, tobj, this.getEqualsHandler());
 				addDbObjectDifference(dbObjectDifference);
 			}
-			if (oobj!=null&&tobj != null){
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(
-						oobj, tobj, this.getEqualsHandler());
+			if (oobj != null && tobj != null) {
+				DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, tobj, this.getEqualsHandler());
 				addDbObjectDifference(dbObjectDifference);
 				continue;
 			}
 		}
 		this.setState(getState(list));
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected void diffColumns() {
 		if (!isColumns(this.getOriginal(), this.getTarget())) {
 			return;
 		}
 		DbObjectDiff<AbstractColumn<?>> diff = new DbObjectDiff<AbstractColumn<?>>(
-				(List<AbstractColumn<?>>) this.getOriginal(),
-				(List<AbstractColumn<?>>) this.getTarget(), this.getEqualsHandler());
+				(List<AbstractColumn<?>>) this.getOriginal(), (List<AbstractColumn<?>>) this.getTarget(),
+				this.getEqualsHandler());
 		int osize = this.getOriginal().size();
 		int tsize = this.getTarget().size();
 		int i = 0, j = 0;
-		List<AbstractColumn<?>> added1=CommonUtils.list();
-		List<AbstractColumn<?>> added2=CommonUtils.list();
+		List<AbstractColumn<?>> added1 = CommonUtils.list();
+		List<AbstractColumn<?>> added2 = CommonUtils.list();
 		while (i < osize || j < tsize) {
 			List<AbstractColumn<?>> removedGap = CommonUtils.list();
 			List<AbstractColumn<?>> addedGap = CommonUtils.list();
 			AbstractColumn<?> oobj = null;
 			AbstractColumn<?> tobj = null;
-			while(i < osize){
-				oobj = (AbstractColumn<?>)this.getOriginal().get(i);
+			while (i < osize) {
+				oobj = (AbstractColumn<?>) this.getOriginal().get(i);
 				i++;
-				if (diff.getLcs1().containsKey(i-1)){
+				if (diff.getLcs1().containsKey(i - 1)) {
 					break;
 				}
-				AbstractColumn<?> tColumn=getColumn((List<AbstractColumn<?>>)this.getTarget(),oobj.getName());
-				if (tColumn!=null&&!diff.getLcs2().containsValue(tColumn)&&!added2.contains(tColumn)){
-					DbObjectDifference dbObjectDifference = new DbObjectDifference(
-							oobj, tColumn, this.getEqualsHandler());
+				AbstractColumn<?> tColumn = getColumn((List<AbstractColumn<?>>) this.getTarget(), oobj.getName());
+				if (tColumn != null && !diff.getLcs2().containsValue(tColumn) && !added2.contains(tColumn)) {
+					DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, tColumn,
+							this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
 					added2.add(tColumn);
-				} else{
-					DbObjectDifference dbObjectDifference = new DbObjectDifference(
-							oobj, null, this.getEqualsHandler());
+				} else {
+					DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, null, this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
-					if (tColumn == null) removedGap.add(oobj);
+					if (tColumn == null)
+						removedGap.add(oobj);
 				}
 			}
-			while(j < tsize){
-				tobj = (AbstractColumn<?>)this.getTarget().get(j);
+			while (j < tsize) {
+				tobj = (AbstractColumn<?>) this.getTarget().get(j);
 				j++;
-				if (diff.getLcs2().containsKey(j-1)) {
+				if (diff.getLcs2().containsKey(j - 1)) {
 					break;
 				}
-				AbstractColumn<?> oColumn=getColumn((List<AbstractColumn<?>>)this.getOriginal(),tobj.getName());
-				if (oColumn!=null&&!diff.getLcs1().containsValue(oColumn)&&!added1.contains(oColumn)){
-					DbObjectDifference dbObjectDifference = new DbObjectDifference(
-							oColumn, tobj, this.getEqualsHandler());
+				AbstractColumn<?> oColumn = getColumn((List<AbstractColumn<?>>) this.getOriginal(), tobj.getName());
+				if (oColumn != null && !diff.getLcs1().containsValue(oColumn) && !added1.contains(oColumn)) {
+					DbObjectDifference dbObjectDifference = new DbObjectDifference(oColumn, tobj,
+							this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
 					added1.add(oColumn);
-				} else{
-					DbObjectDifference dbObjectDifference = new DbObjectDifference(
-							null, tobj, this.getEqualsHandler());
+				} else {
+					DbObjectDifference dbObjectDifference = new DbObjectDifference(null, tobj, this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
-					if (oColumn == null) addedGap.add(tobj);
+					if (oColumn == null)
+						addedGap.add(tobj);
 				}
 			}
-			// Match changed slots before emitting the next common anchor. Otherwise a
-			// middle-column rename is mistaken for DROP/ADD while a trailing rename is not.
-			if (!removedGap.isEmpty() && !addedGap.isEmpty()) {
+			// With INFER, match changed slots before emitting the next common anchor.
+			// Otherwise a middle-column rename is mistaken for DROP/ADD while a trailing
+			// rename is not. With NONE (the default) the columns stay a DROP and an ADD.
+			if (!removedGap.isEmpty() && !addedGap.isEmpty()
+					&& this.getEqualsHandler() != null
+					&& this.getEqualsHandler().getColumnRenameDetection() == ColumnRenameDetection.INFER) {
 				if (removedGap.size() != 1 || addedGap.size() != 1)
-					throw new IllegalArgumentException("Ambiguous column changes: split renames from additions/deletions");
+					throw new IllegalArgumentException(
+							"Ambiguous column changes: split renames from additions/deletions");
 				AbstractColumn<?> before = removedGap.getFirst(), after = addedGap.getFirst();
-				added1.add(before); added2.add(after);
+				added1.add(before);
+				added2.add(after);
 				addDbObjectDifferenceForColumn(new DbObjectDifference(before, after, getEqualsHandler()));
 			}
-			if (diff.getLcs1().containsKey(i - 1) && diff.getLcs2().containsKey(j - 1)
-					&& !added1.contains(oobj)&&!added2.contains(tobj)){
-				if (oobj!=null&&tobj != null){
+			if (diff.getLcs1().containsKey(i - 1) && diff.getLcs2().containsKey(j - 1) && !added1.contains(oobj)
+					&& !added2.contains(tobj)) {
+				if (oobj != null && tobj != null) {
 					added1.add(oobj);
 					added2.add(tobj);
-					DbObjectDifference dbObjectDifference = new DbObjectDifference(
-							oobj, tobj, this.getEqualsHandler());
+					if (getColumnRenameDetection() != ColumnRenameDetection.INFER
+							&& !java.util.Objects.equals(oobj.getName(), tobj.getName())) {
+						// The common subsequence can align columns of different names.
+						// Without rename inference they are a DROP and an ADD.
+						addDbObjectDifferenceForColumn(new DbObjectDifference(oobj, null, this.getEqualsHandler()));
+						addDbObjectDifferenceForColumn(new DbObjectDifference(null, tobj, this.getEqualsHandler()));
+						continue;
+					}
+					DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, tobj, this.getEqualsHandler());
 					addDbObjectDifferenceForColumn(dbObjectDifference);
 					continue;
 				}
@@ -248,21 +266,21 @@ public class DbObjectDifferenceCollection extends
 		}
 		this.setState(getState(list));
 	}
-	
-	private AbstractColumn<?> getColumn(Collection<AbstractColumn<?>> columns, String name){
-		for(AbstractColumn<?> column:columns){
-			if (name.equals(column.getName())){
+
+	private AbstractColumn<?> getColumn(Collection<AbstractColumn<?>> columns, String name) {
+		for (AbstractColumn<?> column : columns) {
+			if (name.equals(column.getName())) {
 				return column;
 			}
 		}
 		return null;
 	}
-	
+
 	protected boolean isColumns(Object... args) {
 		for (Object obj : args) {
 			if (obj instanceof AbstractSchemaObjectCollection) {
-				for(AbstractSchemaObject<?> o:(AbstractSchemaObjectCollection<?>)obj){
-					if (o instanceof AbstractColumn){
+				for (AbstractSchemaObject<?> o : (AbstractSchemaObjectCollection<?>) obj) {
+					if (o instanceof AbstractColumn) {
 						return true;
 					}
 				}
@@ -271,7 +289,6 @@ public class DbObjectDifferenceCollection extends
 		return false;
 	}
 
-	
 	private void addDbObjectDifference(DbObjectDifference dbObjectDifference) {
 		dbObjectDifference.setParentDifference(this);
 		getList().add(dbObjectDifference);
@@ -282,15 +299,18 @@ public class DbObjectDifferenceCollection extends
 		// A matched pair supersedes provisional additions/deletions from the LCS walk.
 		// Use identity: equal-looking columns can belong to different positions/owners.
 		if (dbObjectDifference.getOriginal() != null && dbObjectDifference.getTarget() != null) {
-			getList().removeIf(existing ->
-					existing.getOriginal() == dbObjectDifference.getOriginal() && existing.getTarget() == null
+			getList().removeIf(existing -> existing.getOriginal() == dbObjectDifference.getOriginal()
+					&& existing.getTarget() == null
 					|| existing.getOriginal() == null && existing.getTarget() == dbObjectDifference.getTarget());
-		} else if (getList().stream().anyMatch(existing -> existing.getOriginal() != null && existing.getTarget() != null
-				&& (dbObjectDifference.getOriginal() != null && existing.getOriginal() == dbObjectDifference.getOriginal()
-						|| dbObjectDifference.getTarget() != null && existing.getTarget() == dbObjectDifference.getTarget()))) {
+		} else if (getList().stream()
+				.anyMatch(existing -> existing.getOriginal() != null && existing.getTarget() != null
+						&& (dbObjectDifference.getOriginal() != null
+								&& existing.getOriginal() == dbObjectDifference.getOriginal()
+								|| dbObjectDifference.getTarget() != null
+										&& existing.getTarget() == dbObjectDifference.getTarget()))) {
 			return;
 		}
-		if (!getList().contains(dbObjectDifference)){
+		if (!getList().contains(dbObjectDifference)) {
 			getList().add(dbObjectDifference);
 		}
 	}
@@ -321,8 +341,7 @@ public class DbObjectDifferenceCollection extends
 	 * 
 	 * @param states
 	 */
-	public static List<DbObjectDifference> getByStates(
-			Collection<DbObjectDifference> c, State... states) {
+	public static List<DbObjectDifference> getByStates(Collection<DbObjectDifference> c, State... states) {
 		Set<State> set = CommonUtils.set(states);
 		List<DbObjectDifference> result = CommonUtils.list();
 		for (DbObjectDifference diff : c) {
@@ -350,36 +369,36 @@ public class DbObjectDifferenceCollection extends
 		return getByStates(this.list, states);
 	}
 
-	public DbObjectDifference find(java.util.function.Function<DbObjectDifference, Boolean> func){
-		for(DbObjectDifference obj:list){
-			if (func.apply(obj)){
+	public DbObjectDifference find(java.util.function.Function<DbObjectDifference, Boolean> func) {
+		for (DbObjectDifference obj : list) {
+			if (func.apply(obj)) {
 				return obj;
 			}
 		}
 		return null;
 	}
-	
-	public Map<String, DbObjectDifference> toMap(){
-		return toMap(obj->true);
+
+	public Map<String, DbObjectDifference> toMap() {
+		return toMap(obj -> true);
 	}
-	
-	public Map<String, DbObjectDifference> toMap(java.util.function.Function<DbObjectDifference, Boolean> func){
-		Map<String, DbObjectDifference> map=CommonUtils.linkedMap();
-		list.stream().filter(obj->func.apply(obj)).forEach(obj->{
-			Object original=obj.getOriginal();
-			Object target=obj.getTarget();
-			if (original instanceof NameProperty){
-				NameProperty<?> nameProperty=(NameProperty<?>)original;
+
+	public Map<String, DbObjectDifference> toMap(java.util.function.Function<DbObjectDifference, Boolean> func) {
+		Map<String, DbObjectDifference> map = CommonUtils.linkedMap();
+		list.stream().filter(obj -> func.apply(obj)).forEach(obj -> {
+			Object original = obj.getOriginal();
+			Object target = obj.getTarget();
+			if (original instanceof NameProperty) {
+				NameProperty<?> nameProperty = (NameProperty<?>) original;
 				map.put(nameProperty.getName(), obj);
 			}
-			if (target instanceof NameProperty){
-				NameProperty<?> nameProperty=(NameProperty<?>)original;
+			if (target instanceof NameProperty) {
+				NameProperty<?> nameProperty = (NameProperty<?>) original;
 				map.put(nameProperty.getName(), obj);
 			}
 		});
 		return map;
 	}
-	
+
 	@Override
 	protected void toString(ToStringBuilder builder) {
 		SeparatedStringBuilder sepBuilder = new SeparatedStringBuilder("");
@@ -406,41 +425,41 @@ public class DbObjectDifferenceCollection extends
 		}
 		return 0;
 	}
-	
+
 	@Override
 	public void removeRecursive(BiPredicate<String, Difference<?>> predicate) {
-		Set<DbObjectDifference> children=CommonUtils.set();
-		for(DbObjectDifference child:this.list){
-			if (predicate.test(null, child)){
+		Set<DbObjectDifference> children = CommonUtils.set();
+		for (DbObjectDifference child : this.list) {
+			if (predicate.test(null, child)) {
 				children.add(child);
 			}
 		}
-		for(DbObjectDifference child:children){
+		for (DbObjectDifference child : children) {
 			this.list.remove(child);
 		}
-		for(DbObjectDifference child:this.list){
-			if (!child.getState().isChanged()){
+		for (DbObjectDifference child : this.list) {
+			if (!child.getState().isChanged()) {
 				children.add(child);
 			}
 		}
-		for(DbObjectDifference child:children){
+		for (DbObjectDifference child : children) {
 			this.list.remove(child);
 		}
-		if (this.list.size()==0){
+		if (this.list.size() == 0) {
 			this.setState(State.Unchanged);
 		}
 	}
 
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof DbObjectDifferenceCollection)){
+		if (!(obj instanceof DbObjectDifferenceCollection)) {
 			return false;
 		}
-		DbObjectDifferenceCollection cst=(DbObjectDifferenceCollection)obj;
-		if (!this.getList().equals(cst.getList())){
+		DbObjectDifferenceCollection cst = (DbObjectDifferenceCollection) obj;
+		if (!this.getList().equals(cst.getList())) {
 			return false;
 		}
 		return true;

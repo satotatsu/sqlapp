@@ -393,9 +393,14 @@ class HiRDBObjectsIntegrationTest {
 			f.connection.rollback();
 			f.execute(f.sql(table, SqlType.DROP));
 			f.execute(ddl);
-			f.execute("INSERT INTO " + f.name("ARRAY_T") + " VALUES(1,ARRAY[10,20,30])");
+			f.execute("INSERT INTO " + f.name("ARRAY_T") + " VALUES(1,"
+					+f.dialect.getSqlValueDefinition(array,new int[]{10,20,30})+")");
 			assertEquals(20, f.scalar("SELECT VALS[2] FROM " + f.name("ARRAY_T")));
 			f.connection.commit();
+			var widened=actual.clone(); widened.getColumns().get("VALS").setArrayDimensionUpperBound(5);
+			for(var operation:f.dialect.createSqlFactoryRegistry().getSqlFactory(actual,SqlType.ALTER).createDiffSql(actual.diff(widened))) f.execute(operation.getSqlText());
+			f.execute("INSERT INTO "+f.name("ARRAY_T")+" VALUES(2,"+f.dialect.getSqlValueDefinition(widened.getColumns().get("VALS"),new int[]{10,20,30,40,50})+")");
+			assertEquals(50,f.scalar("SELECT VALS[5] FROM "+f.name("ARRAY_T")+" WHERE ID=2")); f.connection.commit();
 		}
 	}
 
@@ -423,6 +428,69 @@ class HiRDBObjectsIntegrationTest {
 				assertFalse(rows.next());
 			}
 			f.connection.commit();
+		}
+	}
+
+	@Test
+	void temporaryTablesRecreateWithBothLifetimes() throws Exception {
+		verifyTemporaryTables(false);
+	}
+
+	@Test
+	void viewsRecreateWithColumnAliases() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("VIEW_T");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var view = new View("SQLAPP_HIRDB_VIEW_V");
+			view.setSchemaName(f.schema);
+			view.setStatement("SELECT ID FROM " + f.name("VIEW_T") + " WHERE ID > 0");
+			view.getColumns().add(new Column("VALUE_ID").setDataType(DataType.INT));
+			f.create(f.sql(view, SqlType.CREATE), f.sql(view, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getViewReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(view.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("VALUE_ID", actual.getColumns().getFirst().getName());
+			f.connection.rollback();
+			f.execute(f.sql(view, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("VIEW_T") + " VALUES(7)");
+			assertEquals(7, f.scalar("SELECT VALUE_ID FROM " + f.name("VIEW_V")));
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void temporaryTablesRespectCommitLifetime() throws Exception {
+		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")),
+				"Requires an existing temporary-table RD area; DDL alone does not require one");
+		verifyTemporaryTables(true);
+	}
+
+	private void verifyTemporaryTables(boolean verifyData) throws Exception {
+		try (var f = new Fixture()) {
+			for (String lifetime : List.of("D", "P")) {
+				var table = f.table("TMP_" + lifetime).setTableType(Table.TableType.Temporary);
+				table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", lifetime);
+				f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+				var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+				reader.setSchemaName(f.schema);
+				reader.setObjectName(table.getName());
+				var actual = reader.getAllFull(f.connection).getFirst();
+				assertEquals(Table.TableType.Temporary, actual.getTableType());
+				assertEquals(lifetime, actual.getSpecifics().get("hirdb.TMP_COMMIT_ROWS"));
+				f.connection.rollback();
+				f.execute(f.sql(table, SqlType.DROP));
+				f.execute(f.sql(actual, SqlType.CREATE));
+				if (!verifyData)
+					continue;
+				f.execute("INSERT INTO " + f.name("TMP_" + lifetime) + " VALUES(1)");
+				assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+				f.connection.commit();
+				assertEquals("P".equals(lifetime) ? 1 : 0,
+						f.scalar("SELECT COUNT(*) FROM " + f.name("TMP_" + lifetime)));
+				f.connection.rollback();
+			}
 		}
 	}
 

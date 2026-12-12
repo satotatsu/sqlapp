@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class SettingCollection extends
-		AbstractNamedObjectCollection<Setting> implements HasParent<Catalog>
-, NewElement<Setting, SettingCollection>{
+public final class SettingCollection extends AbstractNamedObjectCollection<Setting>
+		implements HasParent<Catalog>, NewElement<Setting, SettingCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1;
@@ -46,18 +45,17 @@ public final class SettingCollection extends
 	protected SettingCollection(Catalog catalog) {
 		super(catalog);
 	}
-	
+
 	@Override
-	protected Supplier<SettingCollection> newInstance(){
-		return ()->new SettingCollection();
+	protected Supplier<SettingCollection> newInstance() {
+		return () -> new SettingCollection();
 	}
 
 	@Override
-	public SettingCollection clone(){
-		return (SettingCollection)super.clone();
+	public SettingCollection clone() {
+		return (SettingCollection) super.clone();
 	}
 
-	
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -91,6 +89,6 @@ public final class SettingCollection extends
 
 	@Override
 	protected Supplier<Setting> getElementSupplier() {
-		return ()->new Setting();
+		return () -> new Setting();
 	}
 }

@@ -30,20 +30,20 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.TripleKeyMap;
 import static com.sqlapp.util.CommonUtils.*;
 
-public abstract class ConstraintReader<T extends Constraint> extends TableObjectReader<T>{
+public abstract class ConstraintReader<T extends Constraint> extends TableObjectReader<T> {
 	/**
 	 * 更新ルール
 	 */
-	protected static final String UPDATE_RULE="update_rule";
+	protected static final String UPDATE_RULE = "update_rule";
 	/**
 	 * 削除ルール
 	 */
-	protected static final String DELETE_RULE="delete_rule";
-	
-	protected static final String MATCH_OPTION="match_option";
-	
-	protected static final String DEFERRABILITY="deferrability";
-	
+	protected static final String DELETE_RULE = "delete_rule";
+
+	protected static final String MATCH_OPTION = "match_option";
+
+	protected static final String DEFERRABILITY = "deferrability";
+
 	protected ConstraintReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -51,8 +51,8 @@ public abstract class ConstraintReader<T extends Constraint> extends TableObject
 	/**
 	 * 制約名
 	 */
-	private String constraintName=null;
-	
+	private String constraintName = null;
+
 	public String getConstraintName() {
 		return constraintName;
 	}
@@ -63,37 +63,38 @@ public abstract class ConstraintReader<T extends Constraint> extends TableObject
 
 	@Override
 	public void loadFull(Connection connection, Table table) {
-		List<T> list=getAllFull(connection);
-		int size=list.size();
-		List<Constraint> c=getSchemaObjectList(table);
-		for(int i=0;i<size;i++){
-			Constraint obj=list.get(i);
+		List<T> list = getAllFull(connection);
+		int size = list.size();
+		List<Constraint> c = getSchemaObjectList(table);
+		for (int i = 0; i < size; i++) {
+			Constraint obj = list.get(i);
 			c.add(obj);
 		}
 	}
 
 	@Override
 	public void load(Connection connection, Table table) {
-		List<T> list=getAll(connection);
-		int size=list.size();
-		List<Constraint> c=getSchemaObjectList(table);
-		for(int i=0;i<size;i++){
-			Constraint obj=list.get(i);
+		List<T> list = getAll(connection);
+		int size = list.size();
+		List<Constraint> c = getSchemaObjectList(table);
+		for (int i = 0; i < size; i++) {
+			Constraint obj = list.get(i);
 			c.add(obj);
 		}
 	}
-	
+
 	/**
 	 * リストからTripleKeyMapに変換します
+	 * 
 	 * @param list
 	 */
 	@Override
-	protected TripleKeyMap<String, String, String, List<T>> toKeyMap(List<T> list){
-		TripleKeyMap<String, String, String, List<T>> map=new TripleKeyMap<String, String, String, List<T>>();
-		for(T obj:list){
-			List<T> tableConsts=map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName());
-			if (tableConsts==null){
-				tableConsts=list();
+	protected TripleKeyMap<String, String, String, List<T>> toKeyMap(List<T> list) {
+		TripleKeyMap<String, String, String, List<T>> map = new TripleKeyMap<String, String, String, List<T>>();
+		for (T obj : list) {
+			List<T> tableConsts = map.get(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName());
+			if (tableConsts == null) {
+				tableConsts = list();
 				map.put(obj.getCatalogName(), obj.getSchemaName(), obj.getTableName(), tableConsts);
 			}
 			tableConsts.add(obj);
@@ -105,18 +106,18 @@ public abstract class ConstraintReader<T extends Constraint> extends TableObject
 	 * カタログ名、スキーマ名、テーブル名、制約名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
-		this.setTableName(context, nativeCaseString(connection,  this.getObjectName()));
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getConstraintName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = newParametersContext(connection, this.getCatalogName(), this.getSchemaName());
+		this.setTableName(context, nativeCaseString(connection, this.getObjectName()));
+		context.put(getNameLabel(), nativeCaseString(connection, this.getConstraintName()));
 		return context;
 	}
-	
+
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return "constraintName";
 	}
-	
+
 	protected ConstraintCollection getSchemaObjectList(Table table) {
 		return table.getConstraints();
 	}

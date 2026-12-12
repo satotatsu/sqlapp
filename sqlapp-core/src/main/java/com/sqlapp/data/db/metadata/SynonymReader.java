@@ -24,22 +24,26 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.Synonym;
 
-public abstract class SynonymReader extends AbstractSchemaObjectReader<Synonym>{
+public abstract class SynonymReader extends AbstractSchemaObjectReader<Synonym> {
 
 	protected SynonymReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.SYNONYMS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.SYNONYM.getCamelCaseNameLabel();
 	}
 }

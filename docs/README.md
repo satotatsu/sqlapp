@@ -32,6 +32,7 @@ references at the documentation root. Old page paths retain links to the current
 | Try sqlapp without a database | [Offline customer/order demo](getting-started/offline-demo.md) | [HTML documentation](schema/html-documentation.md) |
 | Compare Schema XML, review/apply Schema migrations or inspect data plans in a desktop GUI | [Swing migration review](../sqlapp-swing/README.md) | [Versioned migrations](gradle-plugin/versioned-migrations.md) |
 | Add sqlapp tasks to a Gradle build | [Gradle plugin getting started](gradle-plugin/getting-started.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | Use the Schema model or SQL APIs from Java | [Java API getting started](getting-started/java-api.md) | [Published artifacts](artifacts.md) |
@@ -103,6 +104,8 @@ the relevant guides.
   Log4j, and Gradle output and lists safe diagnostic evidence.
 - [Upgrading sqlapp](upgrading.md) provides dependency, Schema XML, generated
   SQL, database-workflow, and rollback checks for a version change.
+- [Release notes](releases/README.md) list what each sqlapp release adds and
+  changes, starting with 1.0.0.
 - [Published artifacts and dependency selection](artifacts.md) lists the core,
   command, renderer, test, plugin, and database-dialect artifacts with Gradle
   and Maven examples, plus the files attached to each module publication.

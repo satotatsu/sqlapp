@@ -31,7 +31,8 @@ import com.sqlapp.util.CommonUtils;
  * @author tatsuo satoh
  * 
  */
-public abstract class AbstractDdlAutoCommitOffFactory<S extends AbstractSqlBuilder<?>> extends AbstractSqlFactory<DbCommonObject<?>,S> {
+public abstract class AbstractDdlAutoCommitOffFactory<S extends AbstractSqlBuilder<?>>
+		extends AbstractSqlFactory<DbCommonObject<?>, S> {
 
 	@Override
 	public List<SqlOperation> createSql(DbCommonObject<?> obj) {
@@ -40,14 +41,14 @@ public abstract class AbstractDdlAutoCommitOffFactory<S extends AbstractSqlBuild
 
 	@Override
 	public List<SqlOperation> createSql() {
-		List<SqlOperation> sqlList=CommonUtils.list();
-		S builder=this.createSqlBuilder(this.getDialect());
+		List<SqlOperation> sqlList = CommonUtils.list();
+		S builder = this.createSqlBuilder(this.getDialect());
 		createSqlInternal(builder);
-		addSql(sqlList, builder, SqlType.DDL_AUTOCOMMIT_OFF, (DbCommonObject<?>)null);
+		addSql(sqlList, builder, SqlType.DDL_AUTOCOMMIT_OFF, (DbCommonObject<?>) null);
 		return sqlList;
 	}
-	
-	protected void createSqlInternal(S builder){
+
+	protected void createSqlInternal(S builder) {
 		builder.set().transaction().autocommit().off();
 	}
 

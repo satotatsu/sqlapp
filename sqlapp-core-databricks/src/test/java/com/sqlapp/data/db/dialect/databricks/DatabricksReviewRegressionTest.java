@@ -50,7 +50,7 @@ class DatabricksReviewRegressionTest {
 		before.getColumns().add(new Column("old").setDataType(DataType.INT).setRemarks("before"));
 		Table after = before.clone();
 		after.getColumns().get("old").setName("new").setRemarks("after").setNotNull(true);
-		var operations = dialect.createSqlFactoryRegistry().createSql(before.diff(after), SqlType.ALTER);
+		var operations = dialect.createSqlFactoryRegistry().createSql(before.diff(after, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER);
 		assertEquals(3, operations.size());
 		assertTrue(operations.getFirst().getSqlText().contains("RENAME COLUMN `old` TO `new`"));
 		assertTrue(operations.get(1).getSqlText().contains("ALTER COLUMN `new` SET NOT NULL"));

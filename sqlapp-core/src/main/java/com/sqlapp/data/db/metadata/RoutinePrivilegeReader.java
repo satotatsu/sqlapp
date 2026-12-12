@@ -26,11 +26,11 @@ import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.RoutinePrivilege;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class RoutinePrivilegeReader extends AbstractCatalogObjectMetadataReader<RoutinePrivilege>{
+public abstract class RoutinePrivilegeReader extends AbstractCatalogObjectMetadataReader<RoutinePrivilege> {
 	/**
 	 * オブジェクト名
 	 */
-	private String objectName=null;
+	private String objectName = null;
 
 	public String getObjectName() {
 		return objectName;
@@ -45,7 +45,7 @@ public abstract class RoutinePrivilegeReader extends AbstractCatalogObjectMetada
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.ROUTINE_PRIVILEGES;
 	}
 
@@ -53,17 +53,17 @@ public abstract class RoutinePrivilegeReader extends AbstractCatalogObjectMetada
 	 * カタログ名、スキーマ名、ディレクトリ名を含むパラメタコンテキストを作成します。
 	 */
 	@Override
-	protected ParametersContext defaultParametersContext(Connection connection){
-		ParametersContext context=super.defaultParametersContext(connection);
-		context.put(getNameLabel(), nativeCaseString(connection,  this.getObjectName()));
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		ParametersContext context = super.defaultParametersContext(connection);
+		context.put(getNameLabel(), nativeCaseString(connection, this.getObjectName()));
 		return context;
 	}
 
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return "objectName";
 	}
 
-	protected String getObjectName(ParametersContext context){
-		return (String)context.get(getNameLabel());
+	protected String getObjectName(ParametersContext context) {
+		return (String) context.get(getNameLabel());
 	}
 }

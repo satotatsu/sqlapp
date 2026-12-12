@@ -5,5 +5,6 @@ import com.sqlapp.data.schemas.ClusteringMethod;
 
 public interface ClusteringMethodProperty<T> {
 	ClusteringMethod getClusteringMethod();
+
 	T setClusteringMethod(ClusteringMethod value);
 }

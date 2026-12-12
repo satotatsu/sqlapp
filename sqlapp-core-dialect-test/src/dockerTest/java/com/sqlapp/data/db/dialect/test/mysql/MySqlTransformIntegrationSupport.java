@@ -9,12 +9,12 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.db.dialect.test.MySqlFamilyTransformIntegrationSupport;
 
-abstract class MySqlTransformIntegrationSupport extends MySqlFamilyTransformIntegrationSupport {
+public abstract class MySqlTransformIntegrationSupport extends MySqlFamilyTransformIntegrationSupport {
 	private MySQLContainer mysql;
-	abstract String image();
+	protected abstract String image();
 	@Override protected int lowerCaseTableNames() { return 0; }
 	@BeforeAll
-	void start() {
+	protected void start() {
 		mysql = ReusableTestcontainers.configure(new MySQLContainer(image())
 				.withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin", "--default-time-zone=+00:00", "--lower-case-table-names=" + lowerCaseTableNames())
 				.withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true")
@@ -25,8 +25,9 @@ abstract class MySqlTransformIntegrationSupport extends MySqlFamilyTransformInte
 		} catch (SQLException failure) { throw new IllegalStateException(failure); }
 	}
 	@AfterAll
-	void stop() { if (mysql != null) ReusableTestcontainers.stop(mysql); }
-	@Override protected Connection connection() throws SQLException { return mysql.createConnection(""); }
+	protected void stop() { if (mysql != null) ReusableTestcontainers.stop(mysql); }
+	@Override protected Connection connection() throws SQLException { return adaptConnection(mysql.createConnection("")); }
+	protected Connection adaptConnection(Connection connection) throws SQLException { return connection; }
 	@Override protected javax.sql.DataSource dataSource() throws SQLException {
 		var source = new com.mysql.cj.jdbc.MysqlDataSource();
 		source.setURL(mysql.getJdbcUrl()); source.setUser(mysql.getUsername()); source.setPassword(mysql.getPassword());

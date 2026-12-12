@@ -20,16 +20,17 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * InputStream Node Factory
+ * 
  * @author satoh
  *
  */
-public class InputStreamNodeFactory extends AbstractCommentNodeFactory<InputStreamNode>{
+public class InputStreamNodeFactory extends AbstractCommentNodeFactory<InputStreamNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		  Pattern.compile("(?<value>/\\*@in\\s+(?<expression>.+?)\\s*\\*/)")
-	};
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("(?<value>/\\*@in\\s+(?<expression>.+?)\\s*\\*/)") };
 
 	@Override
 	public InputStreamNode newInstance() {

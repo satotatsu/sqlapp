@@ -41,24 +41,52 @@ import com.sqlapp.data.geometry.Polygon;
  * <h2>sqlapp の幾何型 → 空間型</h2>
  * <table border="1">
  * <caption>変換規則</caption>
- * <tr><th>sqlapp</th><th>空間型</th></tr>
- * <tr><td>Point</td><td>POINT</td></tr>
- * <tr><td>Lseg</td><td>2点の LINESTRING</td></tr>
- * <tr><td>開いた Path</td><td>LINESTRING(2点以上。始点と終点が同じものは閉じた Path と区別できないためエラー)</td></tr>
- * <tr><td>閉じた Path</td><td>終点に始点を加えた LINESTRING(環)</td></tr>
- * <tr><td>Polygon</td><td>外周1つの POLYGON(終点に始点を加える。3点以上)</td></tr>
- * <tr><td>Box</td><td>軸に平行な長方形の POLYGON</td></tr>
- * <tr><td>Circle</td><td>{@value #CIRCLE_SEGMENTS} 角形で近似した POLYGON。近似のため円には戻せない</td></tr>
- * <tr><td>Line</td><td>無限直線に対応する空間型がないためエラー</td></tr>
+ * <tr>
+ * <th>sqlapp</th>
+ * <th>空間型</th>
+ * </tr>
+ * <tr>
+ * <td>Point</td>
+ * <td>POINT</td>
+ * </tr>
+ * <tr>
+ * <td>Lseg</td>
+ * <td>2点の LINESTRING</td>
+ * </tr>
+ * <tr>
+ * <td>開いた Path</td>
+ * <td>LINESTRING(2点以上。始点と終点が同じものは閉じた Path と区別できないためエラー)</td>
+ * </tr>
+ * <tr>
+ * <td>閉じた Path</td>
+ * <td>終点に始点を加えた LINESTRING(環)</td>
+ * </tr>
+ * <tr>
+ * <td>Polygon</td>
+ * <td>外周1つの POLYGON(終点に始点を加える。3点以上)</td>
+ * </tr>
+ * <tr>
+ * <td>Box</td>
+ * <td>軸に平行な長方形の POLYGON</td>
+ * </tr>
+ * <tr>
+ * <td>Circle</td>
+ * <td>{@value #CIRCLE_SEGMENTS} 角形で近似した POLYGON。近似のため円には戻せない</td>
+ * </tr>
+ * <tr>
+ * <td>Line</td>
+ * <td>無限直線に対応する空間型がないためエラー</td>
+ * </tr>
  * </table>
  * SRID は持たない。座標に NaN / Infinity を含む値は WKT で表せないためエラーにする。
  *
- * <h2>空間型 → sqlapp の幾何型</h2>
- * 変換先の型ごとに、上の規則の逆で変換する。閉じた Path は「始点と終点が同じ LINESTRING」から作り、最後の点を除く。 Box
- * は軸に平行な長方形の POLYGON からだけ作り、PostgreSQL と同じく(右上, 左下)の順にする。
+ * <h2>空間型 → sqlapp の幾何型</h2> 変換先の型ごとに、上の規則の逆で変換する。閉じた Path は「始点と終点が同じ
+ * LINESTRING」から作り、最後の点を除く。 Box は軸に平行な長方形の POLYGON からだけ作り、PostgreSQL と同じく(右上,
+ * 左下)の順にする。
  * <ul>
  * <li>SRID は捨てる(sqlapp の幾何型は SRID を持たない)。</li>
- * <li>Z / M を持つ値、空の図形、穴のある POLYGON、Multi 系 / GeometryCollection はエラーにする(sqlapp の幾何型は2次元)。</li>
+ * <li>Z / M を持つ値、空の図形、穴のある POLYGON、Multi 系 / GeometryCollection はエラーにする(sqlapp
+ * の幾何型は2次元)。</li>
  * <li>Circle / Line へは変換できない。</li>
  * </ul>
  */
@@ -75,11 +103,9 @@ public final class SpatialGeometryConversions {
 	/**
 	 * sqlapp の幾何型を空間型に変換します。
 	 *
-	 * @param value
-	 *            sqlapp の幾何型
+	 * @param value sqlapp の幾何型
 	 * @return 空間型
-	 * @throws IllegalArgumentException
-	 *             対応する空間型がない場合
+	 * @throws IllegalArgumentException 対応する空間型がない場合
 	 */
 	public static Geometry<?> toSpatial(final AbstractGeometry value) {
 		if (value == null) {
@@ -135,7 +161,8 @@ public final class SpatialGeometryConversions {
 
 	private static String ring(final AbstractPoint2D[] points, final String type) {
 		if (points.length < 3) {
-			throw new IllegalArgumentException(type + " needs 3 or more points to be a POLYGON. points=" + points.length);
+			throw new IllegalArgumentException(
+					type + " needs 3 or more points to be a POLYGON. points=" + points.length);
 		}
 		return coordinates(closed(points));
 	}
@@ -177,7 +204,8 @@ public final class SpatialGeometryConversions {
 
 	private static String number(final double value) {
 		if (Double.isNaN(value) || Double.isInfinite(value)) {
-			throw new IllegalArgumentException("Coordinates must be finite to convert to a spatial geometry. value=" + value);
+			throw new IllegalArgumentException(
+					"Coordinates must be finite to convert to a spatial geometry. value=" + value);
 		}
 		return Double.toString(value);
 	}
@@ -187,21 +215,18 @@ public final class SpatialGeometryConversions {
 	/**
 	 * 空間型を sqlapp の幾何型に変換します。SRID は捨てます。
 	 *
-	 * @param value
-	 *            空間型
-	 * @param type
-	 *            変換先の型
+	 * @param value 空間型
+	 * @param type  変換先の型
 	 * @return sqlapp の幾何型
-	 * @throws IllegalArgumentException
-	 *             変換先の型で表せない場合
+	 * @throws IllegalArgumentException 変換先の型で表せない場合
 	 */
 	public static <T extends AbstractGeometry> T fromSpatial(final Geometry<?> value, final Class<T> type) {
 		if (value == null) {
 			return null;
 		}
 		if (value.hasZ() || value.hasM()) {
-			throw new IllegalArgumentException(
-					type.getSimpleName() + " is two-dimensional and can't hold Z or M coordinates. value=" + wkt(value));
+			throw new IllegalArgumentException(type.getSimpleName()
+					+ " is two-dimensional and can't hold Z or M coordinates. value=" + wkt(value));
 		}
 		if (value.isEmpty()) {
 			throw new IllegalArgumentException(type.getSimpleName() + " can't be empty. value=" + wkt(value));
@@ -242,8 +267,7 @@ public final class SpatialGeometryConversions {
 		}
 		final int n = value.getNumPositions();
 		if (n < 4) {
-			throw new IllegalArgumentException(
-					type.getSimpleName() + " needs 3 or more points. value=" + wkt(value));
+			throw new IllegalArgumentException(type.getSimpleName() + " needs 3 or more points. value=" + wkt(value));
 		}
 		return n;
 	}
@@ -279,8 +303,8 @@ public final class SpatialGeometryConversions {
 
 	private static void require(final boolean condition, final Geometry<?> value, final Class<?> type) {
 		if (!condition) {
-			throw new IllegalArgumentException(
-					value.getGeometryType() + " can't be converted to " + type.getSimpleName() + ". value=" + wkt(value));
+			throw new IllegalArgumentException(value.getGeometryType() + " can't be converted to "
+					+ type.getSimpleName() + ". value=" + wkt(value));
 		}
 	}
 

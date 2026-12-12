@@ -169,7 +169,8 @@ public class Oracle extends Dialect {
 		});
 		// CLOB
 		getDbDataTypes().addClob(LEN_2GB, type -> {
-			type.setCreateFormat("CLOB");
+			type.setCreateFormat("CLOB")
+					.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.oracle.util.OracleTextLobHandler(false));
 		});
 		// LONGVARCHAR
 		getDbDataTypes().addLongVarchar("LONG", LEN_2GB, type -> {
@@ -181,7 +182,8 @@ public class Oracle extends Dialect {
 		getDbDataTypes().addNVarchar("NVARCHAR2", 4000);
 		// NCLOB
 		getDbDataTypes().addNClob(LEN_2GB, type -> {
-			type.setCreateFormat("NCLOB");
+			type.setCreateFormat("NCLOB")
+					.setJdbcTypeHandler(new com.sqlapp.data.db.dialect.oracle.util.OracleTextLobHandler(true));
 		});
 		// BLOB
 		getDbDataTypes().addBlob(LEN_2GB, type -> {

@@ -44,8 +44,8 @@ public final class StrictPartitionValueParser implements PartitionValueParser {
 	}
 
 	private static DateTimeFormatter dateTime(boolean offset) {
-		DateTimeFormatterBuilder builder = new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd")
-				.optionalStart().appendLiteral(' ').optionalEnd().optionalStart().appendLiteral('T').optionalEnd()
+		DateTimeFormatterBuilder builder = new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd").optionalStart()
+				.appendLiteral(' ').optionalEnd().optionalStart().appendLiteral('T').optionalEnd()
 				.appendPattern("HH:mm:ss").optionalStart().appendFraction(ChronoField.NANO_OF_SECOND, 1, 9, true)
 				.optionalEnd();
 		if (offset) {

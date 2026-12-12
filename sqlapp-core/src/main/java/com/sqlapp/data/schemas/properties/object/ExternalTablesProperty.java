@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface ExternalTablesProperty<T> extends ExternalTablesGetter{
+public interface ExternalTablesProperty<T> extends ExternalTablesGetter {
 }

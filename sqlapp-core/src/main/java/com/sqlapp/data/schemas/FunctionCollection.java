@@ -27,9 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class FunctionCollection extends
-		AbstractSchemaObjectCollection<Function> implements HasParent<Schema>
-, NewElement<Function, FunctionCollection>{
+public final class FunctionCollection extends AbstractSchemaObjectCollection<Function>
+		implements HasParent<Schema>, NewElement<Function, FunctionCollection> {
 
 	/**
 	 * serialVersionUID
@@ -48,22 +47,21 @@ public final class FunctionCollection extends
 	protected FunctionCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<FunctionCollection> newInstance(){
-		return ()->new FunctionCollection();
+	protected Supplier<FunctionCollection> newInstance() {
+		return () -> new FunctionCollection();
 	}
 
 	@Override
-	public FunctionCollection clone(){
-		return (FunctionCollection)super.clone();
+	public FunctionCollection clone() {
+		return (FunctionCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractSchemaObjectCollection#equals(java.lang
+	 * @see com.sqlapp.data.schemas.AbstractSchemaObjectCollection#equals(java.lang
 	 * .Object, com.sqlapp.data.schemas.EqualsHandler)
 	 */
 	@Override
@@ -94,6 +92,6 @@ public final class FunctionCollection extends
 
 	@Override
 	protected Supplier<Function> getElementSupplier() {
-		return ()->new Function();
+		return () -> new Function();
 	}
 }

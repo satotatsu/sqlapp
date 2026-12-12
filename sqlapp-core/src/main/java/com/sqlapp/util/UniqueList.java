@@ -31,38 +31,39 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * An ordered list of distinct elements. Bulk additions retain the first occurrence.
- * Adding an existing element has no effect. Replacing an element with a value
- * already held at another position throws {@link IllegalArgumentException}.
- * Iterators and sublists preserve the same uniqueness rules across the entire list.
+ * An ordered list of distinct elements. Bulk additions retain the first
+ * occurrence. Adding an existing element has no effect. Replacing an element
+ * with a value already held at another position throws
+ * {@link IllegalArgumentException}. Iterators and sublists preserve the same
+ * uniqueness rules across the entire list.
  */
-public class UniqueList<T> implements List<T>,Serializable,Cloneable{
+public class UniqueList<T> implements List<T>, Serializable, Cloneable {
 	/**
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 1L;
-	
-	private Set<T> innerSet=CommonUtils.set();
-	
-	protected List<T> inner=CommonUtils.list();
-	
-	public UniqueList(){
+
+	private Set<T> innerSet = CommonUtils.set();
+
+	protected List<T> inner = CommonUtils.list();
+
+	public UniqueList() {
 	}
-	
+
 	@Override
-	public boolean add(final T obj){
-		if (innerSet.contains(obj)){
+	public boolean add(final T obj) {
+		if (innerSet.contains(obj)) {
 			return false;
 		}
-		final boolean ret= inner.add(obj);
+		final boolean ret = inner.add(obj);
 		validate();
 		return ret;
 	}
 
 	@Override
-	public void add(final int i, final T obj){
+	public void add(final int i, final T obj) {
 		Objects.checkIndex(i, size() + 1);
-		if (innerSet.contains(obj)){
+		if (innerSet.contains(obj)) {
 			return;
 		}
 		inner.add(i, obj);
@@ -71,12 +72,12 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 	}
 
 	@Override
-	public boolean addAll(Collection<? extends T> args){
+	public boolean addAll(Collection<? extends T> args) {
 		return addAll(size(), args);
 	}
 
 	@Override
-	public boolean addAll(final int i, Collection<? extends T> args){
+	public boolean addAll(final int i, Collection<? extends T> args) {
 		final Set<T> seen = CommonUtils.set(innerSet);
 		args = args.stream().filter(seen::add).collect(Collectors.toList());
 		final boolean ret = inner.addAll(i, args);
@@ -84,7 +85,7 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 		return ret;
 	}
 
-	protected void validate(){
+	protected void validate() {
 		refreshMembership();
 	}
 
@@ -125,8 +126,8 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 
 	@Override
 	public boolean remove(final Object o) {
-		final boolean bool= inner.remove(o);
-		if (bool){
+		final boolean bool = inner.remove(o);
+		if (bool) {
 			validate();
 		}
 		return bool;
@@ -139,14 +140,14 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 
 	@Override
 	public boolean removeAll(final Collection<?> c) {
-		final boolean bool=inner.removeAll(c);
+		final boolean bool = inner.removeAll(c);
 		validate();
 		return bool;
 	}
 
 	@Override
 	public boolean retainAll(final Collection<?> c) {
-		final boolean bool=inner.retainAll(c);
+		final boolean bool = inner.retainAll(c);
 		validate();
 		return bool;
 	}
@@ -165,14 +166,14 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 	@Override
 	public T set(final int index, final T element) {
 		checkReplacement(inner.get(index), element);
-		final T obj= inner.set(index, element);
+		final T obj = inner.set(index, element);
 		validate();
 		return obj;
 	}
 
 	@Override
 	public T remove(final int index) {
-		final T obj= inner.remove(index);
+		final T obj = inner.remove(index);
 		validate();
 		return obj;
 	}
@@ -201,9 +202,9 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 	public List<T> subList(final int fromIndex, final int toIndex) {
 		return view(inner.subList(fromIndex, toIndex));
 	}
-	
+
 	@Override
-	public boolean equals(final Object obj){
+	public boolean equals(final Object obj) {
 		return this == obj || inner.equals(obj);
 	}
 
@@ -225,7 +226,8 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 	}
 
 	// Views update membership without invoking validate(): subclasses may reorder
-	// the backing list there, which would invalidate an iterator during its own update.
+	// the backing list there, which would invalidate an iterator during its own
+	// update.
 	private ListIterator<T> wrap(final ListIterator<T> iterator) {
 		return new ListIterator<T>() {
 			private T previous;
@@ -379,21 +381,21 @@ public class UniqueList<T> implements List<T>,Serializable,Cloneable{
 	}
 
 	@Override
-	public String toString(){
-		final SeparatedStringBuilder builder=new SeparatedStringBuilder(",");
+	public String toString() {
+		final SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
 		builder.setStart("(").setEnd(")");
 		builder.add(this);
 		return builder.toString();
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
-	public UniqueList<T> clone(){
+	public UniqueList<T> clone() {
 		UniqueList<T> clone;
 		try {
-			clone = (UniqueList<T>)super.clone();
-			clone.inner=CommonUtils.list();
-			clone.innerSet=CommonUtils.set();
+			clone = (UniqueList<T>) super.clone();
+			clone.inner = CommonUtils.list();
+			clone.innerSet = CommonUtils.set();
 			clone.addAll(this);
 			return clone;
 		} catch (final CloneNotSupportedException e) {

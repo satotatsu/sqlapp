@@ -91,7 +91,7 @@ class SapHanaColumnDdlTest {
 	private String alter(Dialect dialect, Table original, Table target) {
 		var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
-		return registry.createSql(original.diff(target), SqlType.ALTER).stream()
+		return registry.createSql(original.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER).stream()
 				.map(op -> op.getSqlText().replaceAll("\\s+", " ").replace("( ", "("))
 				.collect(java.util.stream.Collectors.joining("; "));
 	}

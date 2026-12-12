@@ -1,6 +1,6 @@
 # DDL リスク診断と共通レポート契約 {#ddl-risk-diagnostics-and-shared-report-contracts}
 
-状態: 承認済み仕様、未実装。承認日: 2026-12-05。
+状態: 承認済み仕様。初版は 2026-12-12 に実装（第13節を参照）。承認日: 2026-12-05。
 
 本書はレビュー承認済みの日本語仕様である。実装後の利用者向けガイドは
 `docs/` の英語を正本とし、日本語版は対応する翻訳パスに配置する。
@@ -332,3 +332,34 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 本書のみを追加し、既存の作業中ファイル・公開 API・成果物形式は変更していない。
 実装・ビルド・テスト・DB 接続は実施していない。
 この日本語レビュー稿の英語正本と翻訳対は未作成であり、翻訳済みとは扱わない。
+
+## 13. 初版の実装状況 (2026-12-12)
+
+利用者向けガイドは [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md)。
+
+- core: `com.sqlapp.data.diagnostics`（共通契約と `FingerprintBuilder`）、
+  `com.sqlapp.data.schemas.diagnostics`（`DdlRiskAnalyzer`、DDL001〜006）、
+  `MigrationAssessmentDiagnostics`（assessment adapter）。
+- command: `DiagnoseDdlRiskCommand`、YAML 設定、JSON / Markdown / console 出力。
+- Gradle: `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`。
+- `MigrationPlanArtifact` と `MigrationExecutionReport` の fingerprint は
+  `FingerprintBuilder.addLegacy` に移した。golden fixture テストで旧値と一致することを確認。
+
+仕様からの補足・判断:
+
+- schema diff の列 rename 推定は既定で行わない（`ColumnRenameDetection.NONE`、2026-12-12 決定）。
+  名前の変わった列は DROP + ADD（DDL002 など）として診断する。SQL 生成で `INFER` を
+  使う場合は診断にも同じ値を設定し、推定された rename は `RENAME_COLUMN` として
+  意図の確認を note に残す。明示的な rename の宣言（EXPLICIT）は
+  [列の rename の明示宣言](column-rename-declaration-design.md) で検討中。
+- 削除されたスキーマの表はそれぞれ DDL001 で診断する。
+- DATABASE evidence の assessment finding も `STATIC_SCHEMA` とし、元の値は provenance に残す
+  （カタログ情報であり実データ測定ではないため）。
+- `AbstractColumn.equals` は `isFixedScale()` が true の型（scale を持つ DECIMAL・NUMERIC など）で
+  SCALE を比較していなかった（条件が逆）。writeXml と同じ条件に直し、scale だけの変更も
+  diff・SQL 生成・DDL003 に現れるようにした（2026-12-12）。
+- TIME / TIMESTAMP の秒の小数桁は length に保持されているため、DDL003 は length で比較する。
+
+未対応: 日本語翻訳（`site/translations/ja/`）、`examples/gradle/` の実行例、
+Swing 表示、既存コマンドとの自動連携。
+

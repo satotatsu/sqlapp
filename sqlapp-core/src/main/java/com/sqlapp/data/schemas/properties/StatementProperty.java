@@ -25,23 +25,24 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Definition IF
+ * 
  * @author satoh
  *
  */
-public interface StatementProperty<T> extends StatementGetter,StatementSetter<T>{
+public interface StatementProperty<T> extends StatementGetter, StatementSetter<T> {
 
 	@SuppressWarnings("unchecked")
 	default T addStatement(String... texts) {
 		if (this.getStatement() == null) {
 			this.setStatement(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getStatement().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -49,14 +50,13 @@ public interface StatementProperty<T> extends StatementGetter,StatementSetter<T>
 		if (this.getStatement() == null) {
 			this.setStatement(CommonUtils.list());
 		}
-		if (texts==null){
-			return (T)this;
+		if (texts == null) {
+			return (T) this;
 		}
 		for (String text : texts) {
 			this.getStatement().add(text);
 		}
-		return (T)this;
+		return (T) this;
 	}
-
 
 }

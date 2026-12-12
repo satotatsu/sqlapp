@@ -45,12 +45,16 @@ class GetPropertyMapEqualsHandler extends EqualsHandler {
 		return false;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.schemas.EqualsHandler#equals(java.lang.String, java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object, java.util.function.BooleanSupplier)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.data.schemas.EqualsHandler#equals(java.lang.String,
+	 * java.lang.Object, java.lang.Object, java.lang.Object, java.lang.Object,
+	 * java.util.function.BooleanSupplier)
 	 */
 	@Override
-	protected boolean valueEquals(String propertyName, Object object1, Object object2,
-			Object value1, Object value2, BooleanSupplier p) {
+	protected boolean valueEquals(String propertyName, Object object1, Object object2, Object value1, Object value2,
+			BooleanSupplier p) {
 		if (dbObject == object1) {
 			result.put(propertyName, value1);
 		}
@@ -68,9 +72,9 @@ class GetPropertyMapEqualsHandler extends EqualsHandler {
 	public Map<String, Object> getResult() {
 		return result;
 	}
-	
+
 	@Override
-	public GetPropertyMapEqualsHandler clone(){
-		return (GetPropertyMapEqualsHandler)super.clone();
+	public GetPropertyMapEqualsHandler clone() {
+		return (GetPropertyMapEqualsHandler) super.clone();
 	}
 }

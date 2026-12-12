@@ -28,7 +28,7 @@ class SqlServerReviewRegressionTest {
 	}
 
 	private List<SqlOperation> alter(Dialect d, Table before, Table after) {
-		return d.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER).createDiffSql(before.diff(after));
+		return d.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER).createDiffSql(before.diff(after, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
 	}
 
 	@Test

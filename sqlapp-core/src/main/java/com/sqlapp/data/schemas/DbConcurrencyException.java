@@ -18,12 +18,14 @@
  */
 
 package com.sqlapp.data.schemas;
+
 /**
  * DBConcurrencyException例外
+ * 
  * @author SATOH
  *
  */
-public class DbConcurrencyException extends DataException{
+public class DbConcurrencyException extends DataException {
 
 	/**
 	 * serialVersionUID
@@ -33,14 +35,14 @@ public class DbConcurrencyException extends DataException{
 	/**
 	 * コンストラクタ
 	 */
-	public DbConcurrencyException(){
+	public DbConcurrencyException() {
 	}
 
 	/**
 	 * 
 	 * @param message
 	 */
-	public DbConcurrencyException(String message){
+	public DbConcurrencyException(String message) {
 		super(message);
 	}
 
@@ -48,7 +50,7 @@ public class DbConcurrencyException extends DataException{
 	 * 
 	 * @param e
 	 */
-	public DbConcurrencyException(Exception e){
+	public DbConcurrencyException(Exception e) {
 		super(e);
 	}
 }

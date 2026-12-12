@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface AssembliesProperty<T> extends AssembliesGetter{
+public interface AssembliesProperty<T> extends AssembliesGetter {
 }

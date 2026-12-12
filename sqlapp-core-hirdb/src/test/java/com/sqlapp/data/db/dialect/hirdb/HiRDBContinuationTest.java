@@ -50,6 +50,47 @@ class HiRDBContinuationTest {
 		var builder=dialect.createSqlBuilder()._add("SELECT X"); assertThrows(IllegalArgumentException.class,()->builder.limit(3,-1)); assertEquals("SELECT X",builder.toString());
 		assertThrows(IllegalArgumentException.class,()->builder.limit((long)Integer.MAX_VALUE+1));
 	}
+	@Test void createsTemporaryTableAndRejectsInvalidLifetime() {
+		var table=arrayTable(1,3).setTableType(Table.TableType.Temporary);
+		var registry=dialect.createSqlFactoryRegistry();
+		assertTrue(registry.createSql(table,SqlType.CREATE).getFirst().getSqlText().startsWith("CREATE GLOBAL TEMPORARY TABLE"));
+		assertTrue(registry.createSql(table,SqlType.CREATE).getFirst().getSqlText().endsWith("ON COMMIT DELETE ROWS"));
+		table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS","P");
+		assertTrue(registry.createSql(table,SqlType.CREATE).getFirst().getSqlText().endsWith("ON COMMIT PRESERVE ROWS"));
+		table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS","INVALID");
+		assertThrows(IllegalArgumentException.class,()->registry.createSql(table,SqlType.CREATE));
+		table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS","P");
+		table.setTableSpaceName("AREA");
+		assertThrows(UnsupportedOperationException.class,()->registry.createSql(table,SqlType.CREATE));
+		table.setTableSpaceName(null);
+		var target=table.clone(); target.getSpecifics().put("hirdb.TMP_COMMIT_ROWS","D");
+		assertThrows(UnsupportedOperationException.class,()->registry.getSqlFactory(table,SqlType.ALTER).createDiffSql(table.diff(target)));
+		table.setTableType(Table.TableType.File);
+		assertThrows(IllegalArgumentException.class,()->registry.createSql(table,SqlType.CREATE));
+	}
+	@Test void readsTemporaryLifetimeInTheTableQuery() {
+		var calls=new AtomicInteger();var queries=new ArrayList<String>();
+		var connection=FakeJdbc.connection(calls,queries,sql->List.of(row("TABLE_SCHEMA","APP","TABLE_NAME","T",
+			"TABLE_TYPE","GLOBAL TEMPORARY","TMP_COMMIT_ROWS","P","N_CHECK",0)));
+		var tables=dialect.getCatalogReader().getSchemaReader().getTableReader().getAll(connection);
+		assertEquals(1,calls.get());
+		assertEquals(Table.TableType.Temporary,tables.getFirst().getTableType());
+		assertEquals("P",tables.getFirst().getSpecifics().get("hirdb.TMP_COMMIT_ROWS"));
+	}
+	@Test void arrayLiteralsPreserveElementsAndRejectOverflowOrNesting() {
+		var column=arrayTable(1,3).getColumns().getFirst();
+		assertEquals("ARRAY[1,2,3]",dialect.getSqlValueDefinition(column,new int[]{1,2,3}));
+		assertEquals("ARRAY[1,NULL]",dialect.getSqlValueDefinition(column,Arrays.asList(1,null)));
+		assertEquals("NULL",dialect.getSqlValueDefinition(column,List.of()));
+		assertThrows(IllegalArgumentException.class,()->dialect.getSqlValueDefinition(column,new int[]{1,2,3,4}));
+		assertThrows(IllegalArgumentException.class,()->dialect.getSqlValueDefinition(column,new int[][]{{1,2}}));
+	}
+	@Test void altersOnlyGrowingArrayBounds() {
+		var table=arrayTable(1,3); var widened=table.clone(); widened.getColumns().getFirst().setArrayDimensionUpperBound(5);
+		var factory=dialect.createSqlFactoryRegistry().getSqlFactory(table,SqlType.ALTER);
+		assertEquals("ALTER TABLE A CHANGE V ARRAY[5]",factory.createDiffSql(table.diff(widened)).getFirst().getSqlText());
+		assertThrows(UnsupportedOperationException.class,()->factory.createDiffSql(widened.diff(table)));
+	}
 	private Map<String,Object> parameter(int number,String mode) {
 		byte[] source="CREATE PROCEDURE APP.P(IN A INT,OUT B INT,INOUT C INT) BEGIN SET B=A; SET C=C+1; END".getBytes(StandardCharsets.UTF_8);
 		return row("ROUTINE_SCHEMA","APP","ROUTINE_NAME","P","SPECIFIC_NAME","P1","N_PARAM",3,"DEF_SOURCE",source,"SOURCE_SIZE",source.length,"ROUTINE_VALID","Y","ROUTINE_COMMENT",null,

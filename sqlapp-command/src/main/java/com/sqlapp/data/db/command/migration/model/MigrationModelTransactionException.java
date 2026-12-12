@@ -24,8 +24,8 @@ public class MigrationModelTransactionException extends SQLException {
 		 */
 		COMMIT_UNCERTAIN,
 		/**
-		 * The run failed and its rollback was not acknowledged; the connection was
-		 * left as it was, without restoring auto-commit, which could commit.
+		 * The run failed and its rollback was not acknowledged; the connection was left
+		 * as it was, without restoring auto-commit, which could commit.
 		 */
 		ROLLBACK_UNCONFIRMED
 	}
@@ -47,7 +47,8 @@ public class MigrationModelTransactionException extends SQLException {
 	private static String message(final Outcome outcome, final String runId, final String attemptId,
 			final MigrationModelTransactionEvidence evidence) {
 		final StringBuilder message = new StringBuilder("Migration model run ").append(runId).append(" attempt ")
-				.append(attemptId).append(": ").append(outcome == Outcome.COMMIT_UNCERTAIN
+				.append(attemptId).append(": ")
+				.append(outcome == Outcome.COMMIT_UNCERTAIN
 						? "the commit was not acknowledged, so the models may or may not be committed."
 						: "the rollback was not acknowledged, so the outcome of the run is not known.");
 		if (evidence != null && evidence.transactionId() != null) {

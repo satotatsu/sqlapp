@@ -3,6 +3,5 @@ package com.sqlapp.jdbc.bulk;
 
 /** Write operation used for each resumable migration chunk. */
 public enum BulkMigrationMode {
-	INSERT,
-	UPSERT
+	INSERT, UPSERT
 }

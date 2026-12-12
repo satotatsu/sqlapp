@@ -36,7 +36,7 @@ class FirebirdGeneratedColumnAlterSqlTest {
 	void expressionRenameAndCommentPreserveTheNewColumnName() {
 		Table original = table(false), target = original.clone();
 		target.getColumns().get(0).setName("renamed value").setFormula("5+6").setRemarks("日本語");
-		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(original.diff(target),
+		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(original.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
 				SqlType.ALTER);
 		assertEquals(3, sql.size());
 		assertTrue(sql.get(0).getSqlText().endsWith(" TO \"renamed value\""));

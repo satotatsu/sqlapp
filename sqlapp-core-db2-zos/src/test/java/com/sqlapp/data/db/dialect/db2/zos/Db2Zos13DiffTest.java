@@ -147,7 +147,7 @@ class Db2Zos13DiffTest {
 
 	private String alter(Table before, Table after) {
 		return join(dialect.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER)
-				.createDiffSql(before.diff(after)));
+				.createDiffSql(before.diff(after, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER))));
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

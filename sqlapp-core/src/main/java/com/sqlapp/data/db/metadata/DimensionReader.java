@@ -24,27 +24,31 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.Dimension;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class DimensionReader extends AbstractSchemaObjectReader<Dimension>{
+public abstract class DimensionReader extends AbstractSchemaObjectReader<Dimension> {
 
 	/**
 	 * DIMENSION名
 	 */
-	protected static final String DIMENSION_NAME="dimension_name";
-	
+	protected static final String DIMENSION_NAME = "dimension_name";
+
 	protected DimensionReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.DIMENSIONS;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.DIMENSION.getCamelCaseNameLabel();
 	}
 }

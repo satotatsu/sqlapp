@@ -295,6 +295,29 @@ public class HiRDB extends Dialect {
 
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
+		if (value != null && column.getArrayDimension() > 0) {
+			int bound = column.getArrayDimensionUpperBound();
+			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1 || bound < 2 || bound > 30000)
+				throw new IllegalArgumentException("HiRDB array literals require inclusive bounds 1..N, N=2..30000");
+			var values = new java.util.ArrayList<Object>();
+			if (value instanceof java.util.Collection<?> collection) {
+				if (collection.size() > bound) throw new IllegalArgumentException("HiRDB array exceeds its maximum element count");
+				values.addAll(collection);
+			} else if (value.getClass().isArray()) {
+				int length = java.lang.reflect.Array.getLength(value);
+				if (length > bound) throw new IllegalArgumentException("HiRDB array exceeds its maximum element count");
+				for (int i=0;i<length;i++) values.add(java.lang.reflect.Array.get(value,i));
+			} else throw new IllegalArgumentException("HiRDB array literals require an array or Collection");
+			if (values.isEmpty()) return "NULL"; // Native HiRDB arrays represent zero elements as NULL.
+			var scalar = column.clone().setArrayDimension(0).setArrayDimensionLowerBound(0).setArrayDimensionUpperBound(0);
+			var literals = new java.util.StringJoiner(",", "ARRAY[", "]");
+			for (Object element : values) {
+				if (element != null && (element instanceof java.util.Collection<?> || element.getClass().isArray()))
+					throw new IllegalArgumentException("HiRDB arrays cannot contain nested arrays");
+				literals.add(getSqlValueDefinition(scalar,element));
+			}
+			return literals.toString();
+		}
 		if (value != null && column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML) {
 			if (!(value instanceof String text))
 				throw new IllegalArgumentException(

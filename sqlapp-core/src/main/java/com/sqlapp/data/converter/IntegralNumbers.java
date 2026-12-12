@@ -27,11 +27,10 @@ final class IntegralNumbers {
 	 * @param min      smallest allowed value
 	 * @param max      largest allowed value
 	 * @return the truncated value within {@code [min, max]}
-	 * @throws ConverterException when the truncated value is out of range or not
-	 *                            a finite number
+	 * @throws ConverterException when the truncated value is out of range or not a
+	 *                            finite number
 	 */
-	static long toLong(final Number value, final Object original, final String type, final long min,
-			final long max) {
+	static long toLong(final Number value, final Object original, final String type, final long min, final long max) {
 		final long result;
 		if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
 				|| value instanceof java.util.concurrent.atomic.AtomicInteger
@@ -79,9 +78,9 @@ final class IntegralNumbers {
 	}
 
 	/**
-	 * Reads big-endian two's complement bytes. Shorter arrays are sign-extended
-	 * and longer arrays are accepted when the value fits, instead of failing
-	 * with {@code BufferUnderflowException} or ignoring the extra bytes.
+	 * Reads big-endian two's complement bytes. Shorter arrays are sign-extended and
+	 * longer arrays are accepted when the value fits, instead of failing with
+	 * {@code BufferUnderflowException} or ignoring the extra bytes.
 	 */
 	static long fromBytes(final byte[] bytes, final String type, final long min, final long max) {
 		if (bytes.length == 0) {

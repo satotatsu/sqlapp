@@ -5,10 +5,12 @@ import java.util.HashSet;
 
 /** Shared validation for keys owned by one Schema table. */
 final class PhysicalLayoutSupport {
-	private PhysicalLayoutSupport() { }
+	private PhysicalLayoutSupport() {
+	}
 
 	static String expression(String value) {
-		if (value != null && value.isBlank()) throw new IllegalArgumentException("Layout expression must not be blank");
+		if (value != null && value.isBlank())
+			throw new IllegalArgumentException("Layout expression must not be blank");
 		return value;
 	}
 
@@ -19,12 +21,16 @@ final class PhysicalLayoutSupport {
 			throw new IllegalArgumentException("Physical layout requires columns or an expression");
 		if (!required && (expression != null || !keys.isEmpty()))
 			throw new IllegalArgumentException("This physical layout mode does not accept keys");
-		if (table == null) return;
+		if (table == null)
+			return;
 		var found = new HashSet<Column>();
 		for (ReferenceColumn key : keys) {
 			Column column = table.getColumns().get(key.getName());
-			if (column == null) throw new IllegalArgumentException("Unknown physical layout column " + key.getName() + " in " + table.getName());
-			if (!found.add(column)) throw new IllegalArgumentException("Duplicate physical layout column " + key.getName());
+			if (column == null)
+				throw new IllegalArgumentException(
+						"Unknown physical layout column " + key.getName() + " in " + table.getName());
+			if (!found.add(column))
+				throw new IllegalArgumentException("Duplicate physical layout column " + key.getName());
 			if (key.getTableName() != null && !key.getTableName().equals(table.getName()))
 				throw new IllegalArgumentException("Physical layout column belongs to another table: " + key.getName());
 			key.setColumn(column);

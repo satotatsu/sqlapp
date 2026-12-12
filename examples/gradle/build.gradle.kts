@@ -2,6 +2,7 @@ import com.sqlapp.gradle.plugins.*
 import com.sqlapp.gradle.plugins.extension.MigrationExtension
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.compile.GroovyCompile
 import org.gradle.api.tasks.compile.JavaCompile
 
@@ -192,6 +193,23 @@ tasks.register("mvSchemaXml") {
     }
 }
 
+// diagnoseDdlRisk is available from sqlapp 0.94.0. With an older sqlappVersion the task
+// does not exist and this block configures nothing.
+tasks
+    .matching { it.name == "diagnoseDdlRisk" }
+    .configureEach {
+        val ddlRisk = layout.projectDirectory.dir("src/main/ddl-risk")
+        (property("beforeSchemaFile") as RegularFileProperty).set(ddlRisk.file("before.xml"))
+        (property("afterSchemaFile") as RegularFileProperty).set(ddlRisk.file("after.xml"))
+        (property("policyFile") as RegularFileProperty).set(ddlRisk.file("policy.yaml"))
+        (property("reportFile") as RegularFileProperty).set(
+            layout.buildDirectory.file("reports/ddl-risk/ddl-risk.json")
+        )
+        (property("markdownReportFile") as RegularFileProperty).set(
+            layout.buildDirectory.file("reports/ddl-risk/ddl-risk.md")
+        )
+    }
+
 tasks.named<GenerateDiffSqlTask>("generateDiffSql") {
     originalFile.set(baselineSchema)
     targetFile.set(latestSchema)
@@ -280,8 +298,8 @@ tasks.register<GenerateDataTask>("generateData") {
     foreignKeyDefinitionDirectory.set(layout.projectDirectory.dir("src/main/foreignkey"))
     dataSource { properties.from(dataSourceFile) }
     evaluator { addPackageImport("functions") }
-    // This standalone example targets the published 0.90.0 plugin API.
-    queryCommitInterval.set(500L)
+    // Commit after each JDBC batch (dmlBatchSize defaults to 500 rows).
+    batchesPerCommit.set(1L)
     onlyCurrentSchema.set(true)
 }
 

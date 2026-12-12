@@ -38,6 +38,19 @@ sample inputs; database snapshots and exported data must be generated locally.
 MySQL diagnostic tasks (`showConnections`, `showErrors`, `showWarnings`) require
 an explicitly configured MySQL connection.
 
+## Check a schema change
+
+`diagnoseDdlRisk` compares the fictional `src/main/ddl-risk/before.xml` and
+`after.xml` without a database connection and writes
+`build/reports/ddl-risk/ddl-risk.json` and `ddl-risk.md`. `policy.yaml` accepts
+the two intended drops with a reason; the other findings are warnings and do not
+fail the build. The task is available from sqlapp 0.94.0; with an older
+`sqlappVersion` the configuration block does nothing.
+
+```shell
+./gradlew diagnoseDdlRisk
+```
+
 ## Develop against local artifacts
 
 Publish the required sqlapp plugin, its marker and runtime dependencies to your

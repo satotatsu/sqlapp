@@ -23,6 +23,13 @@ DBタスクはこのディレクトリから実行してください。接続設
 `migrationDown` はテーブルを削除し、`mvSchemaXml` はベースラインを置換します。
 入力を確認して必要なタスクだけ実行してください。変換タスクは元ファイルを保持します。
 
+スキーマ変更のリスク診断は `diagnoseDdlRisk` で試せます。DBに接続せず、架空の
+`src/main/ddl-risk/before.xml` と `after.xml` を比較し、
+`build/reports/ddl-risk/` に JSON と Markdown のレポートを出力します。
+`policy.yaml` では意図した2件の削除を理由付きで許可しているため、残りの警告では
+ビルドは失敗しません。このタスクは sqlapp 0.94.0 以降で使えます。それより古い
+`sqlappVersion` では設定ブロックは何もしません。
+
 ローカル開発版を試す場合は、プラグイン・マーカー・依存ライブラリをMavenローカルへ
 公開した後、`-PuseLocalSqlapp=true -PsqlappVersion=0.90.0` を指定します。
 バージョンは実際に公開したものに合わせてください。

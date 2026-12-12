@@ -50,15 +50,13 @@ public class SetHandler extends AbstractCollectionHandler<Set<String>> {
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
-	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler,
-	 * java.lang.String, java.lang.Object, java.lang.Object)
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
+	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler, java.lang.String,
+	 * java.lang.Object, java.lang.Object)
 	 */
 	@Override
-	protected void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	protected void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		Set<String> result = cast(ownObject);
 		result.add((String) childObject);
 	}

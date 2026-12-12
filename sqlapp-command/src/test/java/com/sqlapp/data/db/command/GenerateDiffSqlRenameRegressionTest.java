@@ -15,11 +15,32 @@ class GenerateDiffSqlRenameRegressionTest {
 		return table;
 	}
 
+	private static DefaultSchemaEqualsHandler infer() {
+		return new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER);
+	}
+
+	@Test
+	void defaultGeneratesDropAndAddInsteadOfAGuessedRename() {
+		Table before = table(), after = before.clone();
+		after.getColumns().get("old").setName("new").setRemarks("changed");
+		GenerateDiffSqlCommand command = new GenerateDiffSqlCommand();
+		command.setOriginal(before);
+		command.setTarget(after);
+		command.setSqlFactoryRegistry(before.getDialect().createSqlFactoryRegistry());
+		command.run();
+		String sql = command.getSqlOperations().stream().map(op -> op.getSqlText())
+				.collect(java.util.stream.Collectors.joining("\n")).toUpperCase(Locale.ROOT);
+		assertTrue(sql.contains("DROP"), sql);
+		assertTrue(sql.contains("ADD"), sql);
+		assertFalse(sql.contains("RENAME"), sql);
+	}
+
 	@Test
 	void commandAndSwapGenerateRenameWithoutDeletingTheColumn() {
 		Table before = table(), after = before.clone();
 		after.getColumns().get("old").setName("new").setRemarks("changed");
 		GenerateDiffSqlCommand command = new GenerateDiffSqlCommand();
+		command.setEqualsHandler(infer());
 		command.setOriginal(before);
 		command.setTarget(after);
 		command.setSqlFactoryRegistry(before.getDialect().createSqlFactoryRegistry());
@@ -44,6 +65,7 @@ class GenerateDiffSqlRenameRegressionTest {
 		after.getColumns().get("old").setName("new").setRemarks("changed");
 		after.getColumns().add(new Column("extra").setDataType(DataType.BIGINT));
 		GenerateDiffSqlCommand command = new GenerateDiffSqlCommand();
+		command.setEqualsHandler(infer());
 		command.setOriginal(before);
 		command.setTarget(after);
 		command.setSqlFactoryRegistry(before.getDialect().createSqlFactoryRegistry());

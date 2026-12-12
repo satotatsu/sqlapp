@@ -478,8 +478,8 @@ public final class TransferJobPreparationService {
 	/**
 	 * The target table of a task. A target connection without a catalog (Oracle)
 	 * gives {@code .schema.table}: {@code schema.table} would keep the source
-	 * table's catalog, such as a PostgreSQL database name, and the target table
-	 * was then not found.
+	 * table's catalog, such as a PostgreSQL database name, and the target table was
+	 * then not found.
 	 */
 	private static String targetIdentity(String catalog, String schema, String table) {
 		final String identity = identity(catalog, schema, table);

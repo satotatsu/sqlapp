@@ -47,8 +47,8 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 
 	/**
 	 * Enables evaluation of dynamic SQL for every row, flushing the current batch
-	 * whenever the SQL changes. The default is false: only fixed SQL templates
-	 * are accepted and their bind values are refreshed with {@code reEval()}.
+	 * whenever the SQL changes. The default is false: only fixed SQL templates are
+	 * accepted and their bind values are refreshed with {@code reEval()}.
 	 */
 	public void setEvaluateSqlPerRow(boolean evaluateSqlPerRow) {
 		this.evaluateSqlPerRow = evaluateSqlPerRow;
@@ -157,7 +157,8 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 					ParametersContext parameters = (ParametersContext) obj;
 					for (BindVariableNode binding : bindings) {
 						if (parameters.getOperator(binding.getBindParameter().getName()) != null) {
-							throw new IllegalArgumentException("Dynamic parameter operators require setEvaluateSqlPerRow(true)");
+							throw new IllegalArgumentException(
+									"Dynamic parameter operators require setEvaluateSqlPerRow(true)");
 						}
 					}
 				}
@@ -181,7 +182,8 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 				} else {
 					rememberResources();
 					if (!getNode().reEval(obj, sqlParameters)) {
-						throw new IllegalArgumentException("Batch parameter structure changed; use setEvaluateSqlPerRow(true)");
+						throw new IllegalArgumentException(
+								"Batch parameter structure changed; use setEvaluateSqlPerRow(true)");
 					}
 				}
 				if (statement == null) {

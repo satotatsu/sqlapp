@@ -18,6 +18,35 @@ Update explicit imports to the shared enum and recompile consumers with all
 updated sqlapp modules. Existing model YAML and MySQL ownership/lineage markers
 are unchanged; MariaDB uses its own ownership namespace.
 
+## Schema diff
+
+The schema diff no longer guesses column renames. When one column disappears and
+another appears at the same position, the diff now reports a DROP and an ADD, and
+`generateDiffSql` generates them, instead of a `RENAME COLUMN`. A wrong guess used to
+keep the old values in a column with a different meaning; a DROP is now visible, and
+`diagnoseDdlRisk` reports it as `DDL002`. Most databases cannot add a column in the
+middle of a table, so the position was weak evidence for a rename.
+
+To keep the previous behavior, set the rename detection of the equals handler to
+`INFER`:
+
+```groovy
+generateDiffSql {
+    equalsHandler {
+        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+    }
+}
+```
+
+In Java, use `new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER)`.
+With `NONE`, the Firebird and H2 ALTER factories no longer reject a table diff that
+has both a dropped and an added column. With `INFER`, the previous ambiguity checks
+still apply.
+
+The diff now also compares the scale of types that have one, such as DECIMAL and
+NUMERIC. A change of only the scale used to be ignored and is now a difference that
+generates SQL.
+
 ## SQL generation
 
 The generic JDBC column reader now rejects generated columns when their expression

@@ -46,17 +46,10 @@ import com.sqlapp.util.ToStringBuilder;
  * 
  */
 public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
-		implements HasParent<ExternalTableCollection>
-		,TypeSchemaNameProperty<ExternalTable> 
-		,TypeNameProperty<ExternalTable> 
-		,DefaultDirectoryNameProperty<ExternalTable> 
-		,DirectoryNameProperty<ExternalTable> 
-		,LocationProperty<ExternalTable> 
-		,RejectLimitProperty<ExternalTable> 
-		,AccessTypeProperty<ExternalTable> 
-		,AccessParametersProperty<ExternalTable> 
-		,PropertyProperty<ExternalTable> 
-{
+		implements HasParent<ExternalTableCollection>, TypeSchemaNameProperty<ExternalTable>,
+		TypeNameProperty<ExternalTable>, DefaultDirectoryNameProperty<ExternalTable>,
+		DirectoryNameProperty<ExternalTable>, LocationProperty<ExternalTable>, RejectLimitProperty<ExternalTable>,
+		AccessTypeProperty<ExternalTable>, AccessParametersProperty<ExternalTable>, PropertyProperty<ExternalTable> {
 	/**
 	 * serialVersionUID
 	 */
@@ -108,8 +101,8 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	@Override
-	protected Supplier<ExternalTable> newInstance(){
-		return ()->new ExternalTable();
+	protected Supplier<ExternalTable> newInstance() {
+		return () -> new ExternalTable();
 	}
 
 	/*
@@ -169,8 +162,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.TYPE_SCHEMA_NAME.getLabel(), this.getTypeSchemaName());
 		stax.writeAttribute(SchemaProperties.TYPE_NAME.getLabel(), this.getTypeName());
@@ -183,8 +175,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(getAccessParameters())) {
 			stax.newLine();
@@ -219,8 +210,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param type
-	 *            the type to set
+	 * @param type the type to set
 	 */
 	public ExternalTable setType(Type type) {
 		if (type != null && type.getParent() == null) {
@@ -230,42 +220,40 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 		}
 		return this;
 	}
-	
+
 	@Override
-	public String getTypeName(){
-		if (this.getType()==null){
+	public String getTypeName() {
+		if (this.getType() == null) {
 			return null;
 		}
 		return this.getType().getName();
 	}
-	
+
 	/**
-	 * @param typeSchemaName
-	 *            the typeSchemaName to set
+	 * @param typeSchemaName the typeSchemaName to set
 	 */
 	@Override
 	public ExternalTable setTypeSchemaName(String typeSchemaName) {
-		if (this.getType()==null){
+		if (this.getType() == null) {
 			this.type = new Type();
 		}
 		this.getType().setSchemaName(typeSchemaName);
 		return instance();
 	}
-	
+
 	/**
-	 * @param typeName
-	 *            the typeName to set
+	 * @param typeName the typeName to set
 	 */
 	@Override
 	public ExternalTable setTypeName(String typeName) {
 		if (isEmpty(typeName)) {
 			this.type = null;
 		} else {
-			if (this.getType()!=null){
-				if (!CommonUtils.eq(this.getType().getName(),typeName)){
+			if (this.getType() != null) {
+				if (!CommonUtils.eq(this.getType().getName(), typeName)) {
 					this.setType(new Type(typeName));
 				}
-			} else{
+			} else {
 				this.setType(new Type(typeName));
 			}
 		}
@@ -280,8 +268,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 			return type;
 		}
 		if (eq(this.getTypeSchemaName(), type.getSchemaName())) {
-			Type getType = this.getParent().getSchema().getTypes()
-					.get(type.getName());
+			Type getType = this.getParent().getSchema().getTypes().get(type.getName());
 			if (getType != null) {
 				return getType;
 			}
@@ -290,8 +277,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 			if (this.getParent().getSchema().getParent() == null) {
 				return type;
 			}
-			Schema schema = this.getParent().getSchema().getParent()
-					.get(type.getSchemaName());
+			Schema schema = this.getParent().getSchema().getParent().get(type.getSchemaName());
 			if (schema == null) {
 				return type;
 			}
@@ -307,8 +293,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	 * @return the defaultDirectory
 	 */
 	public Directory getDefaultDirectory() {
-		if (this.defaultDirectory != null
-				&& this.defaultDirectory.getParent() == null) {
+		if (this.defaultDirectory != null && this.defaultDirectory.getParent() == null) {
 			this.defaultDirectory = getDirectoryFromParent(defaultDirectory);
 		}
 		return defaultDirectory;
@@ -319,8 +304,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 		if (catalog == null) {
 			return directory;
 		}
-		Directory getDirectory = catalog.getDirectories().get(
-				directory.getName());
+		Directory getDirectory = catalog.getDirectories().get(directory.getName());
 		if (getDirectory != null) {
 			return getDirectory;
 		}
@@ -339,8 +323,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param defaultDirectory
-	 *            the defaultDirectory to set
+	 * @param defaultDirectory the defaultDirectory to set
 	 */
 	public ExternalTable setDefaultDirectory(Directory defaultDirectory) {
 		if (defaultDirectory != null && defaultDirectory.getParent() == null) {
@@ -352,8 +335,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param defaultDirectoryName
-	 *            the defaultDirectoryName to set
+	 * @param defaultDirectoryName the defaultDirectoryName to set
 	 */
 	@Override
 	public ExternalTable setDefaultDirectoryName(String defaultDirectoryName) {
@@ -390,8 +372,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param directory
-	 *            the directory to set
+	 * @param directory the directory to set
 	 */
 	public ExternalTable setDirectory(Directory directory) {
 		if (directory != null && directory.getParent() == null) {
@@ -403,8 +384,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param directory
-	 *            the directory to set
+	 * @param directory the directory to set
 	 */
 	@Override
 	public ExternalTable setDirectoryName(String directory) {
@@ -425,8 +405,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param location
-	 *            the location to set
+	 * @param location the location to set
 	 */
 	@Override
 	public ExternalTable setLocation(String location) {
@@ -443,8 +422,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param rejectLimit
-	 *            the rejectLimit to set
+	 * @param rejectLimit the rejectLimit to set
 	 */
 	@Override
 	public ExternalTable setRejectLimit(String rejectLimit) {
@@ -461,8 +439,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param accessType
-	 *            the accessType to set
+	 * @param accessType the accessType to set
 	 */
 	@Override
 	public ExternalTable setAccessType(String accessType) {
@@ -479,8 +456,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param accessParameters
-	 *            the accessParameters to set
+	 * @param accessParameters the accessParameters to set
 	 */
 	@Override
 	public ExternalTable setAccessParameters(String accessParameters) {
@@ -497,8 +473,7 @@ public final class ExternalTable extends AbstractSchemaObject<ExternalTable>
 	}
 
 	/**
-	 * @param property
-	 *            the property to set
+	 * @param property the property to set
 	 */
 	@Override
 	public ExternalTable setProperty(String property) {

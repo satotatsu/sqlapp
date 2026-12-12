@@ -390,14 +390,15 @@ public class StringHolder implements Cloneable, Serializable {
 	static int findLineEnd(String text, int from) {
 		for (int i = from; i < text.length(); i++) {
 			char c = text.charAt(i);
-			if (c == '\r' || c == '\n') return i;
+			if (c == '\r' || c == '\n')
+				return i;
 		}
 		return text.length();
 	}
 
 	private int afterLineEnd(int end) {
-		return end + (end + 1 < context.length() && context.charAt(end) == '\r'
-				&& context.charAt(end + 1) == '\n' ? 2 : 1);
+		return end + (end + 1 < context.length() && context.charAt(end) == '\r' && context.charAt(end + 1) == '\n' ? 2
+				: 1);
 	}
 
 	public boolean hasNext() {

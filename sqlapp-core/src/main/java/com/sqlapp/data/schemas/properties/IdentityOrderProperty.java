@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface IdentityOrderProperty<T> {
-	
+
 	boolean isIdentityOrder();
 
 	T setIdentityOrder(boolean value);

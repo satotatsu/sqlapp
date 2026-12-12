@@ -13,6 +13,34 @@ MySQL固有の例外クラスと`outcome()`／`target()`の意味は維持しま
 明示的なimportを共通enumへ変更し、更新したsqlappモジュールと一緒に再コンパイルしてください。
 既存のモデルYAMLとMySQLの所有権／lineageマーカーは変更しません。MariaDBは専用の所有権名前空間を使います。
 
+## Schema の差分 {#schema-diff}
+
+スキーマ差分は列の rename を推測しなくなりました。列が1つ消えて同じ位置に別の列が
+現れた場合、差分は DROP と ADD として報告し、`generateDiffSql` も `RENAME COLUMN`
+ではなく DROP と ADD を生成します。以前は推測を誤ると、意味の違う列に古い値が残って
+いました。いまは DROP が見えるようになり、`diagnoseDdlRisk` は `DDL002` として
+報告します。多くの DB はテーブルの途中に列を追加できないため、位置は rename の
+根拠として弱いものでした。
+
+以前の動作を維持するには、equals handler の rename 検出を `INFER` にします。
+
+```groovy
+generateDiffSql {
+    equalsHandler {
+        setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+    }
+}
+```
+
+Java では `new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER)` を使います。
+`NONE` では、Firebird と H2 の ALTER の factory は、削除された列と追加された列の
+両方を含むテーブルの差分を拒否しなくなりました。`INFER` では、以前のあいまいさの
+検査がそのまま適用されます。
+
+差分は、DECIMAL や NUMERIC のように scale を持つ型の scale も比較するように
+なりました。以前は scale だけの変更が無視されていましたが、いまは差分として
+SQL を生成します。
+
 ## SQL世代 {#sql-generation}
 
 汎用 JDBC 列リーダーは、式を保存できない場合に生成された列を拒否するようになりました。生成式または完全なテーブル DDL を読み取るベンダー メタデータリーダーを使用します。派生リーダーは、`createColumn` または `completeColumn` に `Column.formula` を設定できます。後者は検証前に実行され、Access メタデータがネイティブ ファイルから計算列式を提供できるようになります。メタデータを一括で強化するリーダーは、`validateGeneratedColumn` をオーバーライドして、強化後に検証できます。

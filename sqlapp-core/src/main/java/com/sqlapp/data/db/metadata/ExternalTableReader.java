@@ -24,22 +24,26 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.ExternalTable;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 
-public abstract class ExternalTableReader extends AbstractSchemaObjectReader<ExternalTable>{
-	
+public abstract class ExternalTableReader extends AbstractSchemaObjectReader<ExternalTable> {
+
 	protected ExternalTableReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.EXTERNAL_TABLES;
 	}
 
-	/* (non-Javadoc)
-	 * @see com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel()
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see
+	 * com.sqlapp.data.db.dialect.metadata.AbstractNamedMetadataFactory#getNameLabel
+	 * ()
 	 */
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.TABLE.getCamelCaseNameLabel();
 	}
 }

@@ -119,16 +119,25 @@ public class SqlTokenizer {
 		onStatement(statement.toString());
 	}
 
-	/** Validates a lexical statement with comments replaced by spaces, before scanning the next one. */
+	/**
+	 * Validates a lexical statement with comments replaced by spaces, before
+	 * scanning the next one.
+	 */
 	protected void onStatement(String statement) {
 	}
 
-	/** Dialects may validate executable comments; ordinary comments have no effect by default. */
+	/**
+	 * Dialects may validate executable comments; ordinary comments have no effect
+	 * by default.
+	 */
 	protected void onComment(String comment) {
 	}
 
-	/** Masks literals and complex quoted identifiers for offline statement checks. */
-	protected String maskStringLiterals(String statement, boolean doubleQuotedIdentifiers, boolean backtickIdentifiers) {
+	/**
+	 * Masks literals and complex quoted identifiers for offline statement checks.
+	 */
+	protected String maskStringLiterals(String statement, boolean doubleQuotedIdentifiers,
+			boolean backtickIdentifiers) {
 		StringBuilder code = new StringBuilder(statement);
 		for (int i = 0; i < statement.length();) {
 			int end = getQuotedTextEnd(statement, i);
@@ -148,7 +157,10 @@ public class SqlTokenizer {
 		return code.toString();
 	}
 
-	/** Dialects can add quoted forms; the result is exclusive, or -1 for ordinary SQL. */
+	/**
+	 * Dialects can add quoted forms; the result is exclusive, or -1 for ordinary
+	 * SQL.
+	 */
 	protected int getQuotedTextEnd(String sql, int start) {
 		char quote = sql.charAt(start);
 		if (quote == '\'' || quote == '"')
@@ -265,7 +277,9 @@ public class SqlTokenizer {
 		return null;
 	}
 
-	/** Registers a half-open quoted-text or comment range for dialect tokenizers. */
+	/**
+	 * Registers a half-open quoted-text or comment range for dialect tokenizers.
+	 */
 	protected void addTextMarker(TextMarker marker) {
 		textMarkers.put(marker.getStart(), marker);
 	}

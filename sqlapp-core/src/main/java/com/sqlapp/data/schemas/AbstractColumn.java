@@ -134,7 +134,9 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	private TypeStructure typeStructure;
 
 	@Override
-	public TypeStructure getTypeStructure() { return typeStructure; }
+	public TypeStructure getTypeStructure() {
+		return typeStructure;
+	}
 
 	@Override
 	@SuppressWarnings("unchecked")
@@ -142,6 +144,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		this.typeStructure = value;
 		return (T) this;
 	}
+
 	/** ENUM、SET型の値のセット */
 	private Set<String> values = linkedSet();
 	/** DB2 String unit(eg. CODEUNITS16) */
@@ -241,7 +244,8 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 				return false;
 			}
 		}
-		if (this.getDataType() == null || !this.getDataType().isFixedScale()) {
+		// isFixedScale() means "the type has a scale", as in writeXml.
+		if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
 			if (!equals(SchemaProperties.SCALE, val, equalsHandler)) {
 				return false;
 			}
@@ -583,7 +587,8 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 
 	@Override
 	public T setIdentityCache(boolean value) {
-		if (this.getSequence() == null) this.setSequence(new Sequence());
+		if (this.getSequence() == null)
+			this.setSequence(new Sequence());
 		this.getSequence().setCache(value);
 		return instance();
 	}
@@ -624,7 +629,8 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 
 	@Override
 	public T setIdentityCycle(boolean value) {
-		if (this.getSequence() == null) this.setSequence(new Sequence());
+		if (this.getSequence() == null)
+			this.setSequence(new Sequence());
 		this.getSequence().setCycle(value);
 		return instance();
 	}
@@ -639,7 +645,8 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 
 	@Override
 	public T setIdentityOrder(boolean value) {
-		if (this.getSequence() == null) this.setSequence(new Sequence());
+		if (this.getSequence() == null)
+			this.setSequence(new Sequence());
 		this.getSequence().setOrder(value);
 		return instance();
 	}
@@ -736,7 +743,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 			builder.add(SchemaProperties.LENGTH, this.getLength());
 			builder.add(SchemaProperties.OCTET_LENGTH, this.getOctetLength());
 		}
-		if (this.getDataType() == null || !this.getDataType().isFixedScale()) {
+		if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
 			builder.add(SchemaProperties.SCALE, this.getScale());
 		}
 		if (this.isIdentity()) {
@@ -831,7 +838,8 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		}
 		stax.writeAttribute(SchemaProperties.VECTOR_ELEMENT_DATA_TYPE.getLabel(), this.getVectorElementDataType());
 		stax.writeAttribute(SchemaProperties.VECTOR_DIMENSION.getLabel(), this.getVectorDimension());
-		stax.writeAttribute(SchemaProperties.TYPE_STRUCTURE.getLabel(), this.getTypeStructure() == null ? null : this.getTypeStructure().toString());
+		stax.writeAttribute(SchemaProperties.TYPE_STRUCTURE.getLabel(),
+				this.getTypeStructure() == null ? null : this.getTypeStructure().toString());
 		stax.writeAttribute(SchemaProperties.FORMULA.getLabel(), this.getFormula());
 		if (!isEmpty(this.getFormula())) {
 			if (this.isFormulaPersisted()) {

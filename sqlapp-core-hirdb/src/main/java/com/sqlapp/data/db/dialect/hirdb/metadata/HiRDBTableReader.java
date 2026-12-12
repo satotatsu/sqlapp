@@ -55,6 +55,13 @@ public class HiRDBTableReader extends TableReader {
 					return;
 				Table table = createTable(getString(rs, "TABLE_NAME"));
 				table.setSchemaName(schema);
+				if ("GLOBAL TEMPORARY".equals(getString(rs, "TABLE_TYPE"))) {
+					table.setTableType(Table.TableType.Temporary);
+					String commitRows = getString(rs, "TMP_COMMIT_ROWS");
+					if (!"D".equals(commitRows) && !"P".equals(commitRows))
+						throw new SQLException("Unknown HiRDB temporary-table lifetime: " + commitRows);
+					table.getSpecifics().put("hirdb.TMP_COMMIT_ROWS", commitRows);
+				}
 				table.setRemarks(getString(rs, "TABLE_COMMENT"));
 				table.setTableSpaceName(getString(rs, "RDAREA_NAME"));
 				int checkCount = rs.getInt("N_CHECK");

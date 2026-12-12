@@ -79,8 +79,7 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 		List<SqlOperation> sqlList = list();
 		Map<String, Object> map = catalog.toMap();
 		for (String name : getCreateCollectionOrder()) {
-			AbstractDbObjectCollection<?> sc = (AbstractDbObjectCollection<?>) map
-					.get(name);
+			AbstractDbObjectCollection<?> sc = (AbstractDbObjectCollection<?>) map.get(name);
 			if (sc != null) {
 				addCreateDbObjectCollection(name, sc, sqlList);
 			}
@@ -88,14 +87,14 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 		return sqlList;
 	}
 
-	protected void addCreateDbObjectCollection(String propertyName,
-			AbstractDbObjectCollection<?> sc, List<SqlOperation> sqlList) {
+	protected void addCreateDbObjectCollection(String propertyName, AbstractDbObjectCollection<?> sc,
+			List<SqlOperation> sqlList) {
 		List<SqlOperation> projections = list();
-		for(AbstractDbObject<?> schemaObject:sc){
+		for (AbstractDbObject<?> schemaObject : sc) {
 			@SuppressWarnings("rawtypes")
-			SqlFactory sqlFactory=this.getSqlFactoryRegistry().getSqlFactory(schemaObject, SqlType.CREATE);
+			SqlFactory sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(schemaObject, SqlType.CREATE);
 			@SuppressWarnings("unchecked")
-			List<SqlOperation> operations=sqlFactory.createSql(schemaObject);
+			List<SqlOperation> operations = sqlFactory.createSql(schemaObject);
 			for (SqlOperation operation : operations) {
 				if (SchemaObjectProperties.SCHEMAS.getLabel().equals(propertyName)
 						&& operation.getOriginal() instanceof com.sqlapp.data.schemas.Projection) {

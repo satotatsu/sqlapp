@@ -27,7 +27,9 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.*;
 
 final class JdbcTreeDataExecutionTracker {
-	private record Key(TableIdentity table, SqlType operation) { }
+	private record Key(TableIdentity table, SqlType operation) {
+	}
+
 	private final Map<Key, long[]> counts = new LinkedHashMap<>();
 	long completedBatches;
 	long committedBatches;
@@ -43,16 +45,23 @@ final class JdbcTreeDataExecutionTracker {
 		context = new FailureContext(Phase.SQL, identity(table), operation);
 	}
 
-	void business() { context = new FailureContext(Phase.BUSINESS, null, null); }
+	void business() {
+		context = new FailureContext(Phase.BUSINESS, null, null);
+	}
 
 	void record(Table table, SqlType operation, int[] result, int expected) {
-		if (result == null) result = new int[0];
+		if (result == null)
+			result = new int[0];
 		long[] values = counts.computeIfAbsent(new Key(identity(table), operation), key -> new long[8]);
 		for (int count : result) {
-			if (count >= 0) values[0] += count;
-			else if (count == Statement.SUCCESS_NO_INFO) values[1]++;
-			else if (count == Statement.EXECUTE_FAILED) values[2]++;
-			else values[3]++;
+			if (count >= 0)
+				values[0] += count;
+			else if (count == Statement.SUCCESS_NO_INFO)
+				values[1]++;
+			else if (count == Statement.EXECUTE_FAILED)
+				values[2]++;
+			else
+				values[3]++;
 		}
 		values[3] += Math.max(0, expected - result.length);
 		dirty = true;
@@ -60,9 +69,12 @@ final class JdbcTreeDataExecutionTracker {
 
 	void record(Table table, SqlType operation, long count) {
 		long[] values = counts.computeIfAbsent(new Key(identity(table), operation), key -> new long[8]);
-		if (count >= 0) values[0] += count;
-		else if (count == Statement.SUCCESS_NO_INFO) values[1]++;
-		else values[3]++;
+		if (count >= 0)
+			values[0] += count;
+		else if (count == Statement.SUCCESS_NO_INFO)
+			values[1]++;
+		else
+			values[3]++;
 		dirty = true;
 	}
 
@@ -83,9 +95,11 @@ final class JdbcTreeDataExecutionTracker {
 	}
 
 	JdbcTreeDataExecutionResult snapshot(boolean successful, TransactionOutcome outcome) {
-		return new JdbcTreeDataExecutionResult(successful, counts.entrySet().stream()
-				.map(entry -> new OperationResult(entry.getKey().table(), entry.getKey().operation(),
-						snapshot(entry.getValue(), 0), snapshot(entry.getValue(), 4))).toList(),
+		return new JdbcTreeDataExecutionResult(successful,
+				counts.entrySet().stream()
+						.map(entry -> new OperationResult(entry.getKey().table(), entry.getKey().operation(),
+								snapshot(entry.getValue(), 0), snapshot(entry.getValue(), 4)))
+						.toList(),
 				completedBatches, committedBatches, commits, outcome, successful ? null : context);
 	}
 }

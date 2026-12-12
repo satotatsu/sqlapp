@@ -21,36 +21,40 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * TINYINTを表す型
+ * 
  * @author satoh
  *
  */
-public class TinyIntType extends AbstractNoSizeType<TinyIntType>{
+public class TinyIntType extends AbstractNoSizeType<TinyIntType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public TinyIntType(){
+	public TinyIntType() {
 		this(DataType.TINYINT.getTypeName());
 	}
-	
-	protected TinyIntType(String dataTypeName){
+
+	protected TinyIntType(String dataTypeName) {
 		this.setDataType(DataType.TINYINT);
 		this.initialize(dataTypeName);
 		this.setOctetSize(1L);
 		setDefaultValueLiteral("0");
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof TinyIntType)){
+		if (!(obj instanceof TinyIntType)) {
 			return false;
 		}
 		return true;

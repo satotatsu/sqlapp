@@ -42,7 +42,8 @@ public abstract class AbstractTableFactory<S extends AbstractSqlBuilder<?>> exte
 	protected void validateTableDefinition(final Table table) {
 		validateTableStorage(table);
 		validatePhysicalLayout(table);
-		for (var constraint : table.getConstraints()) validateConstraintEnforcement(constraint);
+		for (var constraint : table.getConstraints())
+			validateConstraintEnforcement(constraint);
 	}
 
 	/** Dialects must explicitly consume physical layout metadata. */
@@ -54,12 +55,10 @@ public abstract class AbstractTableFactory<S extends AbstractSqlBuilder<?>> exte
 
 	/** Reject storage metadata unless the dialect explicitly implements its SQL. */
 	protected void validateTableStorage(final Table table) {
-		if (table.getStorageManagement() != null || table.getTableFormat() != null
-				|| table.getFileFormat() != null || table.getStorageLocation() != null)
+		if (table.getStorageManagement() != null || table.getTableFormat() != null || table.getFileFormat() != null
+				|| table.getStorageLocation() != null)
 			throw new UnsupportedOperationException("Table storage metadata requires dialect-specific SQL support");
 	}
-
-
 
 	protected void addSelectAllColumns(final Table obj, final S builder) {
 		if (this.getTableOptions().getSelectAllColumnAsAsterisk().test(obj)

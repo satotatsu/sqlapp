@@ -225,13 +225,17 @@ class PostgresMigrationModelsIntegrationTest {
 
 	MigrationModelPlan mixedPlan() {
 		return MigrationModelPlan.of(List.of(
-			new MigrationModel("a", schema, "SELECT id, value FROM " + schema + ".raw", MigrationModel.Materialization.TABLE, Map.of()),
-			new MigrationModel("b", schema, "SELECT id, value * 2 AS doubled FROM /*$ref*/a", MigrationModel.Materialization.VIEW, Map.of()),
-			new MigrationModel("c", schema, "SELECT sum(doubled) AS total FROM /*$ref*/b", MigrationModel.Materialization.TABLE, Map.of())),
-			List.of());
+				new MigrationModel("a", schema, "SELECT id, value FROM " + schema + ".raw",
+						MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("b", schema, "SELECT id, value * 2 AS doubled FROM /*$ref*/a",
+						MigrationModel.Materialization.VIEW, Map.of()),
+				new MigrationModel("c", schema, "SELECT sum(doubled) AS total FROM /*$ref*/b",
+						MigrationModel.Materialization.TABLE, Map.of())),
+				List.of());
 	}
 
-	@Test void runnerRebuildsMixedTableViewTableChainRepeatedly() throws Exception {
+	@Test
+	void runnerRebuildsMixedTableViewTableChainRepeatedly() throws Exception {
 		var plan = mixedPlan();
 		for (int value : List.of(10, 15, 20)) {
 			sql("UPDATE " + schema + ".raw SET value=" + value);
@@ -242,28 +246,35 @@ class PostgresMigrationModelsIntegrationTest {
 				assertNotNull(result.runId());
 				assertNotNull(result.evidence().transactionId());
 			}
-			assertEquals(java.math.BigInteger.valueOf(value * 2L), new java.math.BigInteger(scalar("SELECT total FROM " + schema + ".c").toString()));
+			assertEquals(java.math.BigInteger.valueOf(value * 2L),
+					new java.math.BigInteger(scalar("SELECT total FROM " + schema + ".c").toString()));
 		}
 	}
 
 	/** Delegates to a real connection; commit and rollback can be made to fail. */
 	static java.sql.Connection failing(java.sql.Connection real, boolean commitThenFail, boolean failCommit,
 			boolean failRollback, List<String> calls) {
-		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(PostgresMigrationModelsIntegrationTest.class.getClassLoader(),
-			new Class<?>[]{java.sql.Connection.class}, (proxy, method, args) -> {
-				calls.add(method.getName() + (args == null || args.length != 1 ? "" : "(" + args[0] + ")"));
-				if (method.getName().equals("commit") && failCommit) {
-					if (commitThenFail) real.commit();
-					throw new java.sql.SQLException("acknowledgement lost", "08006");
-				}
-				if (method.getName().equals("rollback") && (args == null) && failRollback)
-					throw new java.sql.SQLException("connection lost", "08006");
-				try { return method.invoke(real, args); }
-				catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
-			});
+		return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+				PostgresMigrationModelsIntegrationTest.class.getClassLoader(),
+				new Class<?>[] { java.sql.Connection.class }, (proxy, method, args) -> {
+					calls.add(method.getName() + (args == null || args.length != 1 ? "" : "(" + args[0] + ")"));
+					if (method.getName().equals("commit") && failCommit) {
+						if (commitThenFail)
+							real.commit();
+						throw new java.sql.SQLException("acknowledgement lost", "08006");
+					}
+					if (method.getName().equals("rollback") && (args == null) && failRollback)
+						throw new java.sql.SQLException("connection lost", "08006");
+					try {
+						return method.invoke(real, args);
+					} catch (java.lang.reflect.InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
 	}
 
-	@Test void lostCommitAcknowledgementIsUncertainAndCarriesTheTransactionId() throws Exception {
+	@Test
+	void lostCommitAcknowledgementIsUncertainAndCarriesTheTransactionId() throws Exception {
 		for (boolean committed : List.of(false, true)) {
 			var plan = mixedPlan();
 			List<MigrationModelRunner.CommitAttempt> attempts = new ArrayList<>();
@@ -271,9 +282,9 @@ class PostgresMigrationModelsIntegrationTest {
 			try (var real = database.getConnection()) {
 				var connection = failing(real, committed, true, false, calls);
 				var options = new MigrationModelRunner.Options(false, List.of(),
-					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT, attempts::add);
+						com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.DEFAULT, attempts::add);
 				var failure = assertThrows(MigrationModelTransactionException.class,
-					() -> MigrationModelRunner.run(connection, plan, plan.models(), options));
+						() -> MigrationModelRunner.run(connection, plan, plan.models(), options));
 				assertEquals(MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, failure.outcome());
 				assertEquals(1, attempts.size());
 				assertEquals(attempts.getFirst().evidence(), failure.evidence());
@@ -290,14 +301,17 @@ class PostgresMigrationModelsIntegrationTest {
 		}
 	}
 
-	@Test void unacknowledgedRollbackIsUncertainAndLeavesAutoCommitAlone() throws Exception {
+	@Test
+	void unacknowledgedRollbackIsUncertainAndLeavesAutoCommitAlone() throws Exception {
 		var plan = MigrationModelPlan.of(List.of(
-			new MigrationModel("a", schema, "SELECT 1 AS id", MigrationModel.Materialization.TABLE, Map.of()),
-			new MigrationModel("b", schema, "SELECT 1/0 AS id", MigrationModel.Materialization.TABLE, Map.of())), List.of());
+				new MigrationModel("a", schema, "SELECT 1 AS id", MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("b", schema, "SELECT 1/0 AS id", MigrationModel.Materialization.TABLE, Map.of())),
+				List.of());
 		List<String> calls = new ArrayList<>();
 		try (var real = database.getConnection()) {
 			var connection = failing(real, false, false, true, calls);
-			var failure = assertThrows(MigrationModelTransactionException.class, () -> MigrationModelRunner.run(connection, plan));
+			var failure = assertThrows(MigrationModelTransactionException.class,
+					() -> MigrationModelRunner.run(connection, plan));
 			assertEquals(MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, failure.outcome());
 			assertNotNull(failure.evidence());
 			assertFalse(calls.contains("setAutoCommit(true)"), calls.toString());
@@ -308,13 +322,15 @@ class PostgresMigrationModelsIntegrationTest {
 		assertNull(scalar("SELECT to_regclass('" + schema + ".a')"));
 	}
 
-	@Test void commandReplacesWithDeleteAndReportsTransaction() throws Exception {
+	@Test
+	void commandReplacesWithDeleteAndReportsTransaction() throws Exception {
 		var command = command(yaml("value", 1));
 		command.setReplacement(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.DELETE);
 		command.setLockTimeout(java.time.Duration.ofSeconds(1));
 		command.setStateFile(directory.resolve("state.json").toFile());
 		command.run();
-		assertEquals(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.DELETE, command.getResult().evidence().replacement());
+		assertEquals(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.DELETE,
+				command.getResult().evidence().replacement());
 		assertEquals(1000L, command.getResult().evidence().lockTimeoutMillis());
 		assertTrue(Files.exists(directory.resolve("state.json")));
 	}

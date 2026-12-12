@@ -31,7 +31,7 @@ public enum State {
 	/**
 	 * Unchanged
 	 */
-	Unchanged(){
+	Unchanged() {
 		@Override
 		public boolean isChanged() {
 			return false;
@@ -40,52 +40,53 @@ public enum State {
 	/**
 	 * Added
 	 */
-	Added(){
+	Added() {
 		@Override
-		public boolean isAdded(){
+		public boolean isAdded() {
 			return true;
 		}
+
 		@Override
-		public State reverse(){
+		public State reverse() {
 			return Deleted;
 		}
 	},
 	/**
 	 * Modified
 	 */
-	Modified(){
+	Modified() {
 		@Override
-		public boolean isModified(){
+		public boolean isModified() {
 			return true;
 		}
 	},
 	/**
 	 * Deleted
 	 */
-	Deleted(){
+	Deleted() {
 		@Override
-		public State reverse(){
+		public State reverse() {
 			return Added;
 		}
+
 		@Override
-		public boolean isDeleted(){
+		public boolean isDeleted() {
 			return true;
 		}
-	},
-	;
+	},;
 
 	private State() {
 	}
 
-	public boolean isAdded(){
+	public boolean isAdded() {
 		return false;
 	}
 
-	public boolean isDeleted(){
+	public boolean isDeleted() {
 		return false;
 	}
 
-	public boolean isModified(){
+	public boolean isModified() {
 		return false;
 	}
 
@@ -95,29 +96,30 @@ public enum State {
 	public boolean isChanged() {
 		return true;
 	}
-	
-	public State reverse(){
+
+	public State reverse() {
 		return this;
 	}
-	
+
 	/**
 	 * 2つのオブジェクトからStateを取得します。
+	 * 
 	 * @param original 変更元のオブジェクト
-	 * @param target 変更後のオブジェクト
+	 * @param target   変更後のオブジェクト
 	 * @return 対応するState
 	 */
-	public static State getState(Object original, Object target){
-		if (!CommonUtils.eq(original, target)){
-			if (original==null){
+	public static State getState(Object original, Object target) {
+		if (!CommonUtils.eq(original, target)) {
+			if (original == null) {
 				return State.Added;
-			}else if (target==null){
+			} else if (target == null) {
 				return State.Deleted;
-			} else{
+			} else {
 				return State.Modified;
 			}
-		} else{
+		} else {
 			return State.Unchanged;
 		}
 	}
-	
+
 }

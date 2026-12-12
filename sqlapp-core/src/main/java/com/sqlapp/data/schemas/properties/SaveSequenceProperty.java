@@ -21,5 +21,6 @@ package com.sqlapp.data.schemas.properties;
 
 public interface SaveSequenceProperty<T> {
 	boolean isSaveSequence();
+
 	T setSaveSequence(boolean value);
 }

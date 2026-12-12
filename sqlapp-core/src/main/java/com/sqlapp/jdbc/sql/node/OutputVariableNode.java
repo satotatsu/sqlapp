@@ -36,10 +36,12 @@ import com.sqlapp.jdbc.sql.SqlParameterCollection;
  * <ul>
  * <li>既定: 数値と真偽値はそのまま出力します。それ以外の値は文字・数字・{@code _}・{@code .}
  * だけで構成される場合に限り出力し、それ以外は {@link SqlSecurityException} とします。</li>
- * <li>{@code /*#expression;literal*\/}: 値を {@link Dialect#toStringLiteral(String)} で文字列リテラルとして
- * 出力します。既定では {@code '} を {@code ''} にエスケープし、バックスラッシュを含む値は拒否します。
+ * <li>{@code /*#expression;literal*\/}: 値を
+ * {@link Dialect#toStringLiteral(String)} で文字列リテラルとして 出力します。既定では {@code '} を
+ * {@code ''} にエスケープし、バックスラッシュを含む値は拒否します。
  * MySQL・PostgreSQL系はバックスラッシュもエスケープします。</li>
- * <li>{@code /*#expression;identifier*\/}: 値全体を {@link Dialect#quoteIdentifier(String)} で1つの識別子として
+ * <li>{@code /*#expression;identifier*\/}: 値全体を
+ * {@link Dialect#quoteIdentifier(String)} で1つの識別子として
  * クォートして出力します。空文字の場合は何も出力しません。</li>
  * <li>{@code /*#expression;raw*\/}: 値を加工せずに出力します。信頼できる値にだけ使用してください。</li>
  * </ul>

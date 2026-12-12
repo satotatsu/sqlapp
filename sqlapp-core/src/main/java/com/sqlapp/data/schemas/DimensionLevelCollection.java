@@ -25,10 +25,8 @@ import java.util.function.Supplier;
  * DimensionLevelのコレクション
  * 
  */
-public class DimensionLevelCollection extends
-		AbstractSchemaObjectCollection<DimensionLevel> implements
-		HasParent<Dimension>
-, NewElement<DimensionLevel, DimensionLevelCollection>{
+public class DimensionLevelCollection extends AbstractSchemaObjectCollection<DimensionLevel>
+		implements HasParent<Dimension>, NewElement<DimensionLevel, DimensionLevelCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -46,22 +44,22 @@ public class DimensionLevelCollection extends
 	protected DimensionLevelCollection(Dimension dimension) {
 		super(dimension);
 	}
-	
+
 	@Override
-	protected Supplier<DimensionLevelCollection> newInstance(){
-		return ()->new DimensionLevelCollection();
+	protected Supplier<DimensionLevelCollection> newInstance() {
+		return () -> new DimensionLevelCollection();
 	}
 
 	@Override
-	public DimensionLevelCollection clone(){
-		return (DimensionLevelCollection)super.clone();
+	public DimensionLevelCollection clone() {
+		return (DimensionLevelCollection) super.clone();
 	}
-	
+
 	@Override
 	protected String getSimpleName() {
 		return "levels";
 	}
-	
+
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
 		if (!(obj instanceof DimensionLevelCollection)) {
@@ -80,7 +78,7 @@ public class DimensionLevelCollection extends
 	 */
 	@Override
 	public Dimension getParent() {
-		return (Dimension)super.getParent();
+		return (Dimension) super.getParent();
 	}
 
 	@Override
@@ -90,6 +88,6 @@ public class DimensionLevelCollection extends
 
 	@Override
 	protected Supplier<DimensionLevel> getElementSupplier() {
-		return ()->new DimensionLevel();
+		return () -> new DimensionLevel();
 	}
 }

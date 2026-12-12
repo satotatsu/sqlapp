@@ -118,6 +118,12 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	@Override
+	public DefaultSchemaEqualsHandler setColumnRenameDetection(final ColumnRenameDetection columnRenameDetection) {
+		super.setColumnRenameDetection(columnRenameDetection);
+		return this;
+	}
+
+	@Override
 	public DefaultSchemaEqualsHandler clone() {
 		return (DefaultSchemaEqualsHandler) super.clone();
 	}

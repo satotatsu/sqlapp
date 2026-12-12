@@ -27,25 +27,22 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.TableSpace;
 
-public abstract class TableSpaceReader extends
-		AbstractCatalogNamedObjectMetadataReader<TableSpace> {
+public abstract class TableSpaceReader extends AbstractCatalogNamedObjectMetadataReader<TableSpace> {
 
 	protected TableSpaceReader(Dialect dialect) {
 		super(dialect);
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.TABLE_SPACES;
 	}
 
 	@Override
-	protected void setMetadataDetail(Connection connection, TableSpace obj)
-			throws SQLException {
+	protected void setMetadataDetail(Connection connection, TableSpace obj) throws SQLException {
 		obj.setDialect(this.getDialect());
 		this.setObjectName(obj.getName());
-		TableSpaceFileReader tableFileReader = this
-				.getTableSpaceFileReader();
+		TableSpaceFileReader tableFileReader = this.getTableSpaceFileReader();
 		if (tableFileReader != null) {
 			tableFileReader.loadFull(connection, obj);
 		}

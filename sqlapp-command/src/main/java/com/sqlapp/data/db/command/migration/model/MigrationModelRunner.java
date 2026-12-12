@@ -59,8 +59,8 @@ public final class MigrationModelRunner {
 	 * @param transactional whether failure rolls every model of the run back
 	 * @param runId         ID of the run
 	 * @param attemptId     ID of the transaction attempt of the run
-	 * @param evidence      transaction details captured before the commit, or
-	 *                      null when the engine records none
+	 * @param evidence      transaction details captured before the commit, or null
+	 *                      when the engine records none
 	 */
 	public record Result(List<ModelResult> models, MigrationModelDataTests.Results dataTests, boolean committed,
 			boolean transactional, String runId, String attemptId, MigrationModelTransactionEvidence evidence) {
@@ -207,8 +207,8 @@ public final class MigrationModelRunner {
 					} catch (SQLException | RuntimeException failure) {
 						rollbackQuietly(connection, failure);
 						throw new MigrationModelTransactionException(
-								MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, runId, attemptId,
-								evidence, failure);
+								MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN, runId, attemptId, evidence,
+								failure);
 					}
 					ended = true;
 				}
@@ -255,8 +255,7 @@ public final class MigrationModelRunner {
 			if (failure != null)
 				failure.addSuppressed(rollback);
 			throw new MigrationModelTransactionException(
-					MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, runId, attemptId, evidence,
-					cause);
+					MigrationModelTransactionException.Outcome.ROLLBACK_UNCONFIRMED, runId, attemptId, evidence, cause);
 		}
 	}
 

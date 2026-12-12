@@ -19,5 +19,5 @@
 
 package com.sqlapp.data.schemas.properties.object;
 
-public interface SettingsProperty<T> extends SettingsGetter{
+public interface SettingsProperty<T> extends SettingsGetter {
 }

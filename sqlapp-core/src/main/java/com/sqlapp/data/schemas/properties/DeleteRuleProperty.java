@@ -22,14 +22,14 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.CascadeRule;
 
 public interface DeleteRuleProperty<T> {
-	
+
 	CascadeRule getDeleteRule();
 
 	T setDeleteRule(CascadeRule deleteRule);
 
 	@SuppressWarnings("unchecked")
-	default T setDeleteRule(String updateRule){
+	default T setDeleteRule(String updateRule) {
 		setDeleteRule(CascadeRule.parse(updateRule));
-		return (T)this;
+		return (T) this;
 	}
 }

@@ -208,7 +208,9 @@ public class StatementHolder implements Closeable {
 		return holder.getStatement();
 	}
 
-	/** Refreshes cached values without rebuilding SQL or executing pending batches. */
+	/**
+	 * Refreshes cached values without rebuilding SQL or executing pending batches.
+	 */
 	void rebind(Object context, SqlParameterCollection parameters, PreparedStatement statement) throws SQLException {
 		if (!getSqlNode().reEval(context, parameters)) {
 			throw new SQLException("Cannot reuse prepared SQL: parameter structure changed or requires SQL evaluation. "

@@ -25,6 +25,6 @@ import java.util.function.BiConsumer;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.AbstractSqlBuilder;
 
-public interface TableSqlBuilder <S extends AbstractSqlBuilder<?>> extends BiConsumer<Table, S>,Serializable{
-	
+public interface TableSqlBuilder<S extends AbstractSqlBuilder<?>> extends BiConsumer<Table, S>, Serializable {
+
 }

@@ -24,13 +24,17 @@ public interface MaxDynamicResultSetsProperty<T> {
 	 * MaxDynamicResultSetsを取得します
 	 */
 	Integer getMaxDynamicResultSets();
+
 	/**
 	 * maxDynamicResultSetsを設定します
+	 * 
 	 * @param maxDynamicResultSets
 	 */
 	T setMaxDynamicResultSets(int maxDynamicResultSets);
+
 	/**
 	 * maxDynamicResultSetsを設定します
+	 * 
 	 * @param maxDynamicResultSets
 	 */
 	T setMaxDynamicResultSets(Number maxDynamicResultSets);

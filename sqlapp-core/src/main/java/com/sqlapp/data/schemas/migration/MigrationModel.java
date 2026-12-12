@@ -53,8 +53,7 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 			throw new IllegalArgumentException("Model sql is required: " + name);
 		}
 		materialization = materialization == null ? Materialization.VIEW : materialization;
-		parameters = parameters == null ? Map.of()
-				: java.util.Collections.unmodifiableMap(new TreeMap<>(parameters));
+		parameters = parameters == null ? Map.of() : java.util.Collections.unmodifiableMap(new TreeMap<>(parameters));
 		columns = columns == null ? List.of() : List.copyOf(columns);
 		primaryKey = primaryKey == null ? List.of() : List.copyOf(primaryKey);
 		if (!columns.isEmpty() && materialization == Materialization.VIEW) {
@@ -68,7 +67,8 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 			throw new IllegalArgumentException(
 					"Parameter " + INCREMENTAL_PARAMETER + " is set by the runner and cannot be defined: " + name);
 		}
-		if (parameters.keySet().stream().anyMatch(key -> key.equalsIgnoreCase("ref") || key.equalsIgnoreCase("source"))) {
+		if (parameters.keySet().stream()
+				.anyMatch(key -> key.equalsIgnoreCase("ref") || key.equalsIgnoreCase("source"))) {
 			throw new IllegalArgumentException(
 					"Parameters ref and source are reserved: /*$ref*/ and /*$source*/ are model references: " + name);
 		}
@@ -135,9 +135,9 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 		TABLE,
 		/**
 		 * Merges the query result into the existing table by primary key. The query
-		 * reads its own table through a reference to itself to select the rows to
-		 * add; {@link MigrationModel#INCREMENTAL_PARAMETER} tells it whether the
-		 * table is being added to. Rows are never deleted.
+		 * reads its own table through a reference to itself to select the rows to add;
+		 * {@link MigrationModel#INCREMENTAL_PARAMETER} tells it whether the table is
+		 * being added to. Rows are never deleted.
 		 */
 		INCREMENTAL
 	}

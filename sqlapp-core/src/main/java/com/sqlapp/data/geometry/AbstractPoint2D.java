@@ -26,60 +26,64 @@ import com.sqlapp.util.HashCodeBuilder;
  * POINT型
  *
  */
-public abstract class AbstractPoint2D extends AbstractGeometry{
-    /** serialVersionUID */
+public abstract class AbstractPoint2D extends AbstractGeometry {
+	/** serialVersionUID */
 	private static final long serialVersionUID = 3280634501061893212L;
-	/** X座標  */
-    private double x=0d;
-    /** Y座標  */
-    private double y=0d;
+	/** X座標 */
+	private double x = 0d;
+	/** Y座標 */
+	private double y = 0d;
 
-    /**
-     */
-    protected AbstractPoint2D(){
-    }
+	/**
+	 */
+	protected AbstractPoint2D() {
+	}
 
-    /**
-     * @param x X座標
-     * @param y Y座標
-     */
-    public AbstractPoint2D(double x, double y){
-        this.x = x;
-        this.y = y;
-    }
+	/**
+	 * @param x X座標
+	 * @param y Y座標
+	 */
+	public AbstractPoint2D(double x, double y) {
+		this.x = x;
+		this.y = y;
+	}
 
-    /* (non-Javadoc)
-     * @see java.lang.Object#toString()
-     */
-    @Override
-    public String toString(){
-    	StringBuilder builder=new StringBuilder();
-    	builder.append("(").append(x).append(",").append(y).append(")");
-    	return builder.toString();
-    }
-    
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#toString()
+	 */
+	@Override
+	public String toString() {
+		StringBuilder builder = new StringBuilder();
+		builder.append("(").append(x).append(",").append(y).append(")");
+		return builder.toString();
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof AbstractPoint2D)){
+		if (!(obj instanceof AbstractPoint2D)) {
 			return false;
 		}
-		AbstractPoint2D cst=(AbstractPoint2D)obj;
-		if (!CommonUtils.eq(this.getX(), cst.getX())){
+		AbstractPoint2D cst = (AbstractPoint2D) obj;
+		if (!CommonUtils.eq(this.getX(), cst.getX())) {
 			return false;
 		}
-		if (!CommonUtils.eq(this.getY(), cst.getY())){
+		if (!CommonUtils.eq(this.getY(), cst.getY())) {
 			return false;
 		}
 		return true;
 	}
-    
-    /**
+
+	/**
 	 * @return the x
 	 */
 	public double getX() {
@@ -107,27 +111,33 @@ public abstract class AbstractPoint2D extends AbstractGeometry{
 		this.y = y;
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
 	@Override
-	protected void hashCode(HashCodeBuilder builder){
+	protected void hashCode(HashCodeBuilder builder) {
 		builder.append(x);
 		builder.append(y);
 	}
-	
-	/* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public abstract AbstractPoint2D clone();
-    
-    /* (non-Javadoc)
-     * @see com.sqlapp.data.geometric.AbstractGeometry#getDimension()
-     */
-    @Override
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public abstract AbstractPoint2D clone();
+
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see com.sqlapp.data.geometric.AbstractGeometry#getDimension()
+	 */
+	@Override
 	public int getDimension() {
 		return 2;
 	}
-    
+
 }

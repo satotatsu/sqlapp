@@ -10,23 +10,21 @@ import java.util.Map;
 /**
  * Database operations of applying partition maintenance. Each dialect that
  * supports applying returns an implementation from
- * {@link com.sqlapp.data.db.dialect.Dialect#createPartitionApplySupport()}.
- * The SQL of these operations stays in the dialect.
+ * {@link com.sqlapp.data.db.dialect.Dialect#createPartitionApplySupport()}. The
+ * SQL of these operations stays in the dialect.
  */
 public interface PartitionApplySupport {
 
 	/**
 	 * @param connection connection
-	 * @return identity of the database; parts that cannot be read are
-	 *         {@code null}
+	 * @return identity of the database; parts that cannot be read are {@code null}
 	 */
 	DatabaseIdentity identify(Connection connection);
 
 	/**
 	 * @return the table, or {@code null} when it does not exist
 	 */
-	ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName)
-			throws SQLException;
+	ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName) throws SQLException;
 
 	/**
 	 * Sets the time limits of the current transaction. The connection is not in
@@ -53,15 +51,15 @@ public interface PartitionApplySupport {
 	boolean lock(Connection connection, ParentTableIdentity parent, Duration wait) throws SQLException;
 
 	/**
-	 * Checks, for the user of the connection, the permissions to add partitions
-	 * to the table in the schema.
+	 * Checks, for the user of the connection, the permissions to add partitions to
+	 * the table in the schema.
 	 */
 	PermissionCheck checkPermissions(Connection connection, ParentTableIdentity parent, String partitionSchemaName)
 			throws SQLException;
 
 	/**
-	 * Checks, for the user of the connection, the permissions to detach
-	 * partitions in the schema from the table.
+	 * Checks, for the user of the connection, the permissions to detach partitions
+	 * in the schema from the table.
 	 */
 	PermissionCheck checkDetachPermissions(Connection connection, ParentTableIdentity parent,
 			String partitionSchemaName) throws SQLException;
@@ -80,16 +78,15 @@ public interface PartitionApplySupport {
 
 	/**
 	 * @return names of the partitions of {@code parent} with a detach pending, as
-	 *         {@code schema.name}; empty where the database has no pending
-	 *         detach
+	 *         {@code schema.name}; empty where the database has no pending detach
 	 */
 	default List<String> pendingDetaches(Connection connection, ParentTableIdentity parent) throws SQLException {
 		return List.of();
 	}
 
 	/**
-	 * Takes the run lock of the table for the session, without waiting. It is
-	 * the same lock as {@link #tryLock}, held until
+	 * Takes the run lock of the table for the session, without waiting. It is the
+	 * same lock as {@link #tryLock}, held until
 	 * {@link #unlockSession(Connection, ParentTableIdentity)}, so that it lasts
 	 * over the transactions of a concurrent detach.
 	 */
@@ -133,8 +130,8 @@ public interface PartitionApplySupport {
 	/**
 	 * A table as a partition of a partitioned table.
 	 *
-	 * @param id   identifier of the table (PostgreSQL OID), or {@code null} when
-	 *             it does not exist
+	 * @param id   identifier of the table (PostgreSQL OID), or {@code null} when it
+	 *             does not exist
 	 * @param kind state
 	 */
 	record PartitionState(Long id, Kind kind) {
@@ -146,8 +143,8 @@ public interface PartitionApplySupport {
 			/** A partition of the table with a detach pending. */
 			DETACH_PENDING,
 			/**
-			 * A partition of the table that is not an ordinary table, such as a
-			 * partitioned or a foreign table; it is not detached automatically.
+			 * A partition of the table that is not an ordinary table, such as a partitioned
+			 * or a foreign table; it is not detached automatically.
 			 */
 			NOT_ORDINARY,
 			/** An ordinary table, not a partition. */

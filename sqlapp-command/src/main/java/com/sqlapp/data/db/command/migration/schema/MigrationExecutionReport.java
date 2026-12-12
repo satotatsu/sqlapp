@@ -1,13 +1,11 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.command.migration.schema;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+
+import com.sqlapp.data.diagnostics.FingerprintBuilder;
 
 /** Machine-readable audit result for one migration command invocation. */
 public record MigrationExecutionReport(int formatVersion, String reportFingerprint, long startedAtEpochMillis,
@@ -121,7 +119,7 @@ public record MigrationExecutionReport(int formatVersion, String reportFingerpri
 			Objects.requireNonNull(selectedRepeatables, "selectedRepeatables");
 			Objects.requireNonNull(committedRepeatables, "committedRepeatables");
 		}
-		final StringBuilder value = new StringBuilder();
+		final FingerprintBuilder value = new FingerprintBuilder();
 		add(value, formatVersion);
 		add(value, startedAtEpochMillis);
 		add(value, finishedAtEpochMillis);
@@ -136,16 +134,14 @@ public record MigrationExecutionReport(int formatVersion, String reportFingerpri
 			add(value, committedRepeatables);
 		}
 		add(value, failure);
-		try {
-			return "sha256:" + HexFormat.of().formatHex(
-					MessageDigest.getInstance("SHA-256").digest(value.toString().getBytes(StandardCharsets.UTF_8)));
-		} catch (final NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+		return value.sha256();
 	}
 
-	private static void add(final StringBuilder builder, final Object value) {
-		final String text = String.valueOf(value);
-		builder.append(text.length()).append(':').append(text).append(';');
+	/**
+	 * Legacy encoding of shipped format versions; see
+	 * {@link FingerprintBuilder#addLegacy(Object)}.
+	 */
+	private static void add(final FingerprintBuilder builder, final Object value) {
+		builder.addLegacy(value);
 	}
 }

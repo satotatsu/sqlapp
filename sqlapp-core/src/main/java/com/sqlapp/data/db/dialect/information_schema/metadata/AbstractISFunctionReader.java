@@ -48,8 +48,7 @@ public abstract class AbstractISFunctionReader extends FunctionReader {
 	}
 
 	@Override
-	protected List<Function> doGetAll(final Connection connection,
-			final ParametersContext context,
+	protected List<Function> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNode(productVersionInfo);
 		final List<Function> result = list();
@@ -64,8 +63,7 @@ public abstract class AbstractISFunctionReader extends FunctionReader {
 	}
 
 	protected SqlNode getSqlNode(ProductVersionInfo productVersionInfo) {
-		SqlNode node = getSqlNodeCache(AbstractISFunctionReader.class).getString(
-				"functions.sql");
+		SqlNode node = getSqlNodeCache(AbstractISFunctionReader.class).getString("functions.sql");
 		return node;
 	}
 

@@ -28,8 +28,7 @@ import java.lang.reflect.Constructor;
  * @author tatsuo satoh
  * 
  */
-public class EnumArrayConverter extends
-		AbstractArrayConverter<Enum<?>[], Enum<?>> {
+public class EnumArrayConverter extends AbstractArrayConverter<Enum<?>[], Enum<?>> {
 
 	private Class<?> clazz;
 	Constructor<?> constructor;
@@ -40,8 +39,7 @@ public class EnumArrayConverter extends
 	private static final long serialVersionUID = 1270901769247762247L;
 
 	@SuppressWarnings("unchecked")
-	protected EnumArrayConverter(Class<?> clazz,
-			@SuppressWarnings("rawtypes") EnumConverter unitConverter) {
+	protected EnumArrayConverter(Class<?> clazz, @SuppressWarnings("rawtypes") EnumConverter unitConverter) {
 		super(unitConverter);
 		this.clazz = unitConverter.getEnumClass();
 	}

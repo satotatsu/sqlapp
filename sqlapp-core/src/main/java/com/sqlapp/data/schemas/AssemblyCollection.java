@@ -28,9 +28,7 @@ import java.util.function.Supplier;
  * 
  */
 public class AssemblyCollection extends AbstractNamedObjectCollection<Assembly>
-		implements HasParent<Catalog>
-	, NewElement<Assembly, AssemblyCollection>
-	{
+		implements HasParent<Catalog>, NewElement<Assembly, AssemblyCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
@@ -49,15 +47,15 @@ public class AssemblyCollection extends AbstractNamedObjectCollection<Assembly>
 	}
 
 	@Override
-	protected Supplier<AssemblyCollection> newInstance(){
-		return ()->new AssemblyCollection();
+	protected Supplier<AssemblyCollection> newInstance() {
+		return () -> new AssemblyCollection();
 	}
-	
+
 	@Override
-	public AssemblyCollection clone(){
-		return (AssemblyCollection)super.clone();
+	public AssemblyCollection clone() {
+		return (AssemblyCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -81,11 +79,11 @@ public class AssemblyCollection extends AbstractNamedObjectCollection<Assembly>
 
 	@Override
 	protected Supplier<Assembly> getElementSupplier() {
-		return ()->new Assembly();
+		return () -> new Assembly();
 	}
-	
+
 	@Override
-	public Assembly newElement(){
+	public Assembly newElement() {
 		return super.newElementInternal();
 	}
 }

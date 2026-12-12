@@ -18,13 +18,16 @@
  */
 
 package com.sqlapp.data.schemas.properties;
+
 /**
  * PurgeInterval IF
+ * 
  * @author satoh
  *
  */
 public interface PurgeIntervalProperty<T> {
 
 	String getPurgeInterval();
+
 	T setPurgeInterval(String value);
 }

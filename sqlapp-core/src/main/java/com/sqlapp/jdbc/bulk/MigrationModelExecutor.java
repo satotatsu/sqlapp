@@ -15,18 +15,21 @@ import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
 public interface MigrationModelExecutor {
 
 	/** Whether the caller must wrap a complete run in one transaction. */
-	default boolean supportsTransactions() { return true; }
+	default boolean supportsTransactions() {
+		return true;
+	}
 
 	/** Validates the selected build before any model is changed. */
-	default void validateModels(Connection connection, java.util.List<MigrationModel> models) throws SQLException { }
+	default void validateModels(Connection connection, java.util.List<MigrationModel> models) throws SQLException {
+	}
 
 	/**
 	 * Starts a run after {@link #validateModels} and before the first model is
-	 * built. For a transactional executor the caller has already turned
-	 * auto-commit off, so the executor may take transaction-scoped locks and
-	 * settings and check the outputs again under them; validateModels itself
-	 * must stay read-only. The default accepts only the default settings, so a
-	 * setting the engine cannot honour fails before any change.
+	 * built. For a transactional executor the caller has already turned auto-commit
+	 * off, so the executor may take transaction-scoped locks and settings and check
+	 * the outputs again under them; validateModels itself must stay read-only. The
+	 * default accepts only the default settings, so a setting the engine cannot
+	 * honour fails before any change.
 	 *
 	 * @param models   the selected models, in build order
 	 * @param settings execution settings of the run
@@ -34,7 +37,8 @@ public interface MigrationModelExecutor {
 	default void beginRun(Connection connection, java.util.List<MigrationModel> models,
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (!settings.isDefault()) {
-			throw new IllegalArgumentException("This model engine does not support the replacement mode or lock timeout settings: " + settings);
+			throw new IllegalArgumentException(
+					"This model engine does not support the replacement mode or lock timeout settings: " + settings);
 		}
 	}
 
@@ -46,8 +50,12 @@ public interface MigrationModelExecutor {
 		return null;
 	}
 
-	/** Called once per evaluated statement before JDBC prepare, for builds and model unit tests. */
-	default void prepareParameters(com.sqlapp.jdbc.sql.SqlParameterCollection parameters) { }
+	/**
+	 * Called once per evaluated statement before JDBC prepare, for builds and model
+	 * unit tests.
+	 */
+	default void prepareParameters(com.sqlapp.jdbc.sql.SqlParameterCollection parameters) {
+	}
 
 	/** Quoted identifier for a model, source or column name. */
 	String identifier(String name);
@@ -62,9 +70,9 @@ public interface MigrationModelExecutor {
 	String fixtureRelation(MigrationModelUnitTest.Fixture fixture);
 
 	/**
-	 * Creates or replaces the model relation from its resolved SELECT. The
-	 * caller owns the transaction when {@link #supportsTransactions()} is true;
-	 * otherwise it must use auto-commit and publications remain after later failures.
+	 * Creates or replaces the model relation from its resolved SELECT. The caller
+	 * owns the transaction when {@link #supportsTransactions()} is true; otherwise
+	 * it must use auto-commit and publications remain after later failures.
 	 *
 	 * @param selectSql model SQL whose references are already resolved; it may
 	 *                  still contain sqlapp comment-template parameters
@@ -104,12 +112,12 @@ public interface MigrationModelExecutor {
 	 * nontransactional executors publish rows and lineage together per model.
 	 *
 	 * @param selectSql   resolved model SQL
-	 * @param incremental true to merge the rows into the existing table by
-	 *                    primary key, false to replace the table with all rows
+	 * @param incremental true to merge the rows into the existing table by primary
+	 *                    key, false to replace the table with all rows
 	 * @param fingerprint lineage fingerprint to record
 	 */
-	default void materializeIncremental(final Connection connection, final MigrationModel model,
-			final String selectSql, final boolean incremental, final String fingerprint) throws SQLException {
+	default void materializeIncremental(final Connection connection, final MigrationModel model, final String selectSql,
+			final boolean incremental, final String fingerprint) throws SQLException {
 		throw new UnsupportedOperationException("Incremental models are not supported by this engine.");
 	}
 }

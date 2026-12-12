@@ -116,7 +116,7 @@ class PhoenixAlterViewTest {
 		final var columnRename = original.clone();
 		columnRename.getColumns().get(0).setName("renamed");
 		assertThrows(UnsupportedOperationException.class,
-				() -> registry.createSql(original.diff(columnRename), SqlType.ALTER));
+				() -> registry.createSql(original.diff(columnRename, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER));
 	}
 
 	@Test

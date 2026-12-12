@@ -36,33 +36,32 @@ import com.sqlapp.util.xml.SetValue;
 import com.sqlapp.util.xml.StaxElementHandler;
 import com.sqlapp.util.xml.TransparentHandler;
 
-abstract class AbstractObjectXmlReaderHandler<T> extends
-		AbstractStaxElementHandler {
+abstract class AbstractObjectXmlReaderHandler<T> extends AbstractStaxElementHandler {
 
 	protected Map<String, SetValue<T, ?>> setValueMap = upperMap();
 
 	private Supplier<T> supplier;
-	
-	private XmlReaderOptions readerOptions=new XmlReaderOptions();
-	
+
+	private XmlReaderOptions readerOptions = new XmlReaderOptions();
+
 	protected AbstractObjectXmlReaderHandler() {
 		initializeSetValue();
 		registerChild(new EmptyTextSkipHandler());
 	}
 
 	protected AbstractObjectXmlReaderHandler(Supplier<T> supplier) {
-		this.supplier=supplier;
+		this.supplier = supplier;
 		initializeSetValue();
 		registerChild(new EmptyTextSkipHandler());
 	}
-	
+
 	protected void initializeSetValue() {
 	}
 
-	protected T createNewInstance(){
+	protected T createNewInstance() {
 		return supplier.get();
 	}
-	
+
 	protected void register(String name, SetValue<T, ?> setValue) {
 		setValueMap.put(name, setValue);
 	}
@@ -73,17 +72,16 @@ abstract class AbstractObjectXmlReaderHandler<T> extends
 	}
 
 	protected void registerTextHandler(ISchemaProperty schemaProperty) {
-		setValueMap.put(schemaProperty.getLabel(), (target, name,value)->schemaProperty.setValue(target, value));
+		setValueMap.put(schemaProperty.getLabel(), (target, name, value) -> schemaProperty.setValue(target, value));
 		registerTransparent(schemaProperty.getLabel(), new NotEmptyTextHandler());
 	}
-
 
 	/**
 	 * @return the readerOptions
 	 */
 	public XmlReaderOptions getReaderOptions() {
-		if (this.getParent() instanceof AbstractObjectXmlReaderHandler){
-			return ((AbstractObjectXmlReaderHandler<?>)this.getParent()).getReaderOptions();
+		if (this.getParent() instanceof AbstractObjectXmlReaderHandler) {
+			return ((AbstractObjectXmlReaderHandler<?>) this.getParent()).getReaderOptions();
 		}
 		return readerOptions;
 	}
@@ -92,28 +90,27 @@ abstract class AbstractObjectXmlReaderHandler<T> extends
 	 * @param readerOptions the readerOptions to set
 	 */
 	public void setReaderOptions(XmlReaderOptions readerOptions) {
-		if (readerOptions!=null){
+		if (readerOptions != null) {
 			this.readerOptions = readerOptions;
 		}
 	}
 
-	protected boolean isDbObject(Class<?> clazz){
-		if (DbInfo.class.equals(clazz)){
+	protected boolean isDbObject(Class<?> clazz) {
+		if (DbInfo.class.equals(clazz)) {
 			return true;
 		}
-		if (DbCommonObject.class.isAssignableFrom(clazz)){
+		if (DbCommonObject.class.isAssignableFrom(clazz)) {
 			return true;
 		}
-		if (clazz.isArray()){
-			if (DbCommonObject.class.isAssignableFrom(clazz.getComponentType())){
+		if (clazz.isArray()) {
+			if (DbCommonObject.class.isAssignableFrom(clazz.getComponentType())) {
 				return true;
 			}
 		}
 		return false;
 	}
-	
-	protected void registerTransparent(final String localName,
-			StaxElementHandler... childs) {
+
+	protected void registerTransparent(final String localName, StaxElementHandler... childs) {
 		TransparentHandler elementHandler = new TransparentHandler(childs) {
 			@Override
 			public String getLocalName() {
@@ -131,8 +128,7 @@ abstract class AbstractObjectXmlReaderHandler<T> extends
 	}
 
 	@Override
-	protected void doHandle(StaxReader reader, Object parentObject)
-			throws XMLStreamException {
+	protected void doHandle(StaxReader reader, Object parentObject) throws XMLStreamException {
 		T obj = null;
 		if (parentObject instanceof ChildObjectHolder) {
 			obj = ((ChildObjectHolder) parentObject).getValue();
@@ -158,15 +154,13 @@ abstract class AbstractObjectXmlReaderHandler<T> extends
 		callParent(reader, getLocalName(), parentObject, obj);
 	}
 
-	protected void finishDoHandle(StaxReader reader, Object parentObject,
-			T ownObject) {
+	protected void finishDoHandle(StaxReader reader, Object parentObject, T ownObject) {
 
 	}
 
 	protected abstract T createNewInstance(Object parentObject);
 
-	protected void setValue(T obj, String key, Object value)
-			throws XMLStreamException {
+	protected void setValue(T obj, String key, Object value) throws XMLStreamException {
 		SetValue<T, Object> setValue = cast(setValueMap.get(key));
 		if (setValue != null && value != null) {
 			setValue.setValue(obj, key, value);
@@ -176,16 +170,14 @@ abstract class AbstractObjectXmlReaderHandler<T> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
-	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler,
-	 * java.lang.String, java.lang.Object, java.lang.Object)
+	 * @see com.sqlapp.util.xml.AbstractStaxElementHandler#doCallback(com.sqlapp.
+	 * util.StaxReader, com.sqlapp.util.xml.StaxElementHandler, java.lang.String,
+	 * java.lang.Object, java.lang.Object)
 	 */
 	@SuppressWarnings("unchecked")
 	@Override
-	protected void doCallback(StaxReader reader, StaxElementHandler child,
-			String name, Object ownObject, Object childObject)
-			throws XMLStreamException {
+	protected void doCallback(StaxReader reader, StaxElementHandler child, String name, Object ownObject,
+			Object childObject) throws XMLStreamException {
 		setValue((T) ownObject, name, childObject);
 	}
 

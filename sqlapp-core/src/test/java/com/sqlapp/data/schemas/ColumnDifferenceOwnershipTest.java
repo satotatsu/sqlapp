@@ -13,7 +13,37 @@ class ColumnDifferenceOwnershipTest {
 		return table;
 	}
 	private DbObjectDifferenceCollection columns(Table before, Table after) {
-		return (DbObjectDifferenceCollection) before.diff(after).getProperties().get("columns");
+		return (DbObjectDifferenceCollection) before.diff(after,
+				new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER))
+				.getProperties().get("columns");
+	}
+	@Test void defaultDiffSplitsAPureRenameAtAnyPosition() {
+		for (int position = 0; position < 3; position++) {
+			Table before = new Table("t");
+			for (int i = 0; i < 3; i++) before.getColumns().add(new Column("c" + i).setDataType(DataType.INT));
+			Table after = before.clone(); after.getColumns().get(position).setName("renamed");
+			var diff = (DbObjectDifferenceCollection) before.diff(after).getProperties().get("columns");
+			assertUniqueOwnership(diff);
+			assertTrue(diff.getList(State.Modified).isEmpty(), "position " + position);
+			assertEquals(1, diff.getList(State.Deleted).size());
+			assertEquals(1, diff.getList(State.Added).size());
+		}
+		Table single = new Table("t"); single.getColumns().add(new Column("a").setDataType(DataType.INT));
+		Table renamed = single.clone(); renamed.getColumns().getFirst().setName("b");
+		var diff = (DbObjectDifferenceCollection) single.diff(renamed).getProperties().get("columns");
+		assertEquals(1, diff.getList(State.Deleted).size());
+		assertEquals(1, diff.getList(State.Added).size());
+	}
+	@Test void defaultDiffNeverInfersARename() {
+		Table before = table(), after = before.clone();
+		after.getColumns().get("old").setName("new").setRemarks("after");
+		var diff = (DbObjectDifferenceCollection) before.diff(after).getProperties().get("columns");
+		assertUniqueOwnership(diff);
+		assertTrue(diff.getList(State.Modified).isEmpty());
+		assertEquals(1, diff.getList(State.Deleted).size());
+		assertEquals(1, diff.getList(State.Added).size());
+		assertEquals("old", diff.getList(State.Deleted).getFirst().getOriginal(Column.class).getName());
+		assertEquals("new", diff.getList(State.Added).getFirst().getTarget(Column.class).getName());
 	}
 	private void assertUniqueOwnership(DbObjectDifferenceCollection diff) {
 		Set<DbObject<?>> originals = Collections.newSetFromMap(new IdentityHashMap<>());

@@ -29,8 +29,7 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public final class XmlSchema extends AbstractSchemaObject<XmlSchema> implements
-		HasParent<XmlSchemaCollection> {
+public final class XmlSchema extends AbstractSchemaObject<XmlSchema> implements HasParent<XmlSchemaCollection> {
 	/**
 	 * serialVersionUID
 	 */
@@ -52,11 +51,10 @@ public final class XmlSchema extends AbstractSchemaObject<XmlSchema> implements
 	}
 
 	@Override
-	protected Supplier<XmlSchema> newInstance(){
-		return ()->new XmlSchema();
+	protected Supplier<XmlSchema> newInstance() {
+		return () -> new XmlSchema();
 	}
-	
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 

@@ -26,21 +26,26 @@ final class TransferEmptyStrings {
 	private TransferEmptyStrings() {
 	}
 
-	/** Warnings for one table, and the conversions that write its empty strings as NULL. */
+	/**
+	 * Warnings for one table, and the conversions that write its empty strings as
+	 * NULL.
+	 */
 	record Result(List<String> warnings, Map<String, String> conversions) {
 	}
 
-	/** Writes an empty string as NULL, so verification compares what Oracle stores. */
+	/**
+	 * Writes an empty string as NULL, so verification compares what Oracle stores.
+	 */
 	static final String TO_NULL = "value == '' ? null : value";
 
 	/**
 	 * Counts the empty strings of each transferred variable-length character column
 	 * of the source table. Fixed-length CHAR columns are left out: they are read
 	 * padded. A nullable column with empty strings gets a conversion to NULL, so
-	 * the copy writes what Oracle stores and verification treats {@code ''} and NULL
-	 * as equal; a NOT NULL one is reported under the compatibility policy, because
-	 * Oracle rejects the rows. Primary key columns and columns that already have a
-	 * conversion are reported but not converted.
+	 * the copy writes what Oracle stores and verification treats {@code ''} and
+	 * NULL as equal; a NOT NULL one is reported under the compatibility policy,
+	 * because Oracle rejects the rows. Primary key columns and columns that already
+	 * have a conversion are reported but not converted.
 	 *
 	 * @param converted source columns that already have a conversion
 	 */
@@ -80,8 +85,8 @@ final class TransferEmptyStrings {
 					continue;
 				}
 				final Column column = columns.get(i);
-				final String label = CODE + " Table " + table.getName() + ", column " + column.getName() + ": "
-						+ count + (count == 1 ? " row has" : " rows have") + " an empty string, which "
+				final String label = CODE + " Table " + table.getName() + ", column " + column.getName() + ": " + count
+						+ (count == 1 ? " row has" : " rows have") + " an empty string, which "
 						+ targetDialect.getProductName() + " stores as NULL";
 				if (column.isNotNull()) {
 					TransferSchemaPreparation.compatibility(policy, warnings, label
@@ -91,7 +96,8 @@ final class TransferEmptyStrings {
 							+ ". The column is a key or already converted, so verification compares them with the source and reports the table as mismatched.");
 				} else {
 					conversions.put(column.getName(), TO_NULL);
-					warnings.add(label + ". The copy writes them as NULL and verification treats '' and NULL as equal for this column; check that applications read NULL as empty.");
+					warnings.add(label
+							+ ". The copy writes them as NULL and verification treats '' and NULL as equal for this column; check that applications read NULL as empty.");
 				}
 			}
 		} catch (final java.sql.SQLException | RuntimeException failure) {
@@ -111,10 +117,13 @@ final class TransferEmptyStrings {
 				&& column.getFormula() == null;
 	}
 
-	/** An empty value; SQL Server ignores trailing spaces in {@code = ''} and LEN. */
+	/**
+	 * An empty value; SQL Server ignores trailing spaces in {@code = ''} and LEN.
+	 */
 	private static String empty(final Dialect dialect, final Column column) {
 		final String name = dialect.quote(column.getName());
-		final String product = dialect.getProductName() == null ? "" : dialect.getProductName().toLowerCase(Locale.ROOT);
+		final String product = dialect.getProductName() == null ? ""
+				: dialect.getProductName().toLowerCase(Locale.ROOT);
 		if (product.contains("sql server")) {
 			return "DATALENGTH(" + name + ") = 0";
 		}

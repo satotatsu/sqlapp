@@ -33,14 +33,9 @@ import com.sqlapp.util.EqualsUtils;
 import com.sqlapp.util.StaxWriter;
 import com.sqlapp.util.ToStringBuilder;
 
-abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
-		AbstractDbObject<T> implements Comparable<T>
-	, GrantorNameProperty<T> 
-	, GranteeNameProperty<T> 
-	, PrivilegeProperty<T> 
-	, GrantableProperty<T>
-	, PrivilegeStateProperty<T>
-{
+abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends AbstractDbObject<T>
+		implements Comparable<T>, GrantorNameProperty<T>, GranteeNameProperty<T>, PrivilegeProperty<T>,
+		GrantableProperty<T>, PrivilegeStateProperty<T> {
 	/**
 	 * serialVersionUID
 	 */
@@ -52,9 +47,9 @@ abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
 	/** オブジェクトについての権限 */
 	private String privilege;
 	/** 許可ステート */
-	private PrivilegeState state =null;
+	private PrivilegeState state = null;
 	/** 権限を与えられたユーザが、さらに他のユーザにも 同じ権限を与えることを許可 */
-	private boolean grantable = (Boolean)SchemaProperties.GRANTABLE.getDefaultValue();
+	private boolean grantable = (Boolean) SchemaProperties.GRANTABLE.getDefaultValue();
 
 	/**
 	 * 権限付与を実行したユーザーを取得します
@@ -178,8 +173,7 @@ abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
 	}
 
 	/**
-	 * @param grantable
-	 *            the grantable to set
+	 * @param grantable the grantable to set
 	 */
 	@Override
 	public T setGrantable(boolean grantable) {
@@ -198,12 +192,10 @@ abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
 		return instance();
 	}
 
-	protected abstract void writeAttributeXml(StaxWriter stax)
-			throws XMLStreamException;
+	protected abstract void writeAttributeXml(StaxWriter stax) throws XMLStreamException;
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.GRANTOR_NAME.getLabel(), this.getGrantorName());
 		stax.writeAttribute(SchemaProperties.GRANTEE_NAME.getLabel(), this.getGranteeName());
@@ -249,8 +241,8 @@ abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
 		if (!equals(SchemaProperties.GRANTEE_NAME, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.PRIVILEGE, val,
-				equalsHandler, EqualsUtils.getEqualsIgnoreCaseSupplier(this.getPrivilege(), val.getPrivilege()))) {
+		if (!equals(SchemaProperties.PRIVILEGE, val, equalsHandler,
+				EqualsUtils.getEqualsIgnoreCaseSupplier(this.getPrivilege(), val.getPrivilege()))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.PRIVILEGE_STATE, val, equalsHandler)) {
@@ -271,8 +263,7 @@ abstract class AbstractPrivilege<T extends AbstractPrivilege<T>> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
+	 * @see com.sqlapp.data.schemas.AbstractDbObject#like(com.sqlapp.data.schemas
 	 * .AbstractDbObject)
 	 */
 	@Override

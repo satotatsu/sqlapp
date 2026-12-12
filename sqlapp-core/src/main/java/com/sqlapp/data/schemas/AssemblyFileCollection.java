@@ -21,11 +21,8 @@ package com.sqlapp.data.schemas;
 
 import java.util.function.Supplier;
 
-public final class AssemblyFileCollection extends
-		AbstractNamedObjectCollection<AssemblyFile> implements
-		HasParent<Assembly>
-	, NewElement<AssemblyFile, AssemblyFileCollection>
-	{
+public final class AssemblyFileCollection extends AbstractNamedObjectCollection<AssemblyFile>
+		implements HasParent<Assembly>, NewElement<AssemblyFile, AssemblyFileCollection> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -1098985877736989046L;
@@ -44,15 +41,15 @@ public final class AssemblyFileCollection extends
 	protected AssemblyFileCollection(Assembly assembly) {
 		super(assembly);
 	}
-	
+
 	@Override
-	protected Supplier<AssemblyFileCollection> newInstance(){
-		return ()->new AssemblyFileCollection();
+	protected Supplier<AssemblyFileCollection> newInstance() {
+		return () -> new AssemblyFileCollection();
 	}
-	
+
 	@Override
-	public AssemblyFileCollection clone(){
-		return (AssemblyFileCollection)super.clone();
+	public AssemblyFileCollection clone() {
+		return (AssemblyFileCollection) super.clone();
 	}
 
 	public Assembly getAssembly() {
@@ -60,15 +57,14 @@ public final class AssemblyFileCollection extends
 	}
 
 	@Override
-	public Assembly getParent(){
-		return (Assembly)super.getParent();
+	public Assembly getParent() {
+		return (Assembly) super.getParent();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObjectList#equals(java.lang.Object)
+	 * @see com.sqlapp.data.schemas.AbstractNamedObjectList#equals(java.lang.Object)
 	 */
 	@Override
 	public boolean equals(Object obj, EqualsHandler equalsHandler) {
@@ -80,14 +76,14 @@ public final class AssemblyFileCollection extends
 		}
 		return equalsHandler.equalsResult(this, obj);
 	}
-	
+
 	@Override
 	protected Supplier<AssemblyFile> getElementSupplier() {
-		return ()->new AssemblyFile();
+		return () -> new AssemblyFile();
 	}
-	
+
 	@Override
-	public AssemblyFile newElement(){
+	public AssemblyFile newElement() {
 		return super.newElementInternal();
 	}
 }

@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface HashesProperty<T> {
-	
+
 	boolean isHashes();
 
 	T setHashes(boolean value);

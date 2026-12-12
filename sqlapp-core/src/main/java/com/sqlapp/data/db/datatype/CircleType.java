@@ -25,47 +25,53 @@ import com.sqlapp.data.geometry.Circle;
 
 /**
  * CIRCLEを表す型
+ * 
  * @author satoh
  *
  */
-public class CircleType extends AbstractNoSizeType<CircleType>{
+public class CircleType extends AbstractNoSizeType<CircleType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Circle> converter=Converters.getDefault().getConverter(Circle.class);
+	protected Converter<Circle> converter = Converters.getDefault().getConverter(Circle.class);
+
 	/**
 	 * コンストラクタ
 	 */
-	public CircleType(){
+	public CircleType() {
 		this(DataType.CIRCLE.getTypeName());
 	}
-	
-	protected CircleType(String dataTypeName){
+
+	protected CircleType(String dataTypeName) {
 		this.setDataType(DataType.CIRCLE);
 		initialize(dataTypeName);
 		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), converter));
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof CircleType)){
+		if (!(obj instanceof CircleType)) {
 			return false;
 		}
 		return true;

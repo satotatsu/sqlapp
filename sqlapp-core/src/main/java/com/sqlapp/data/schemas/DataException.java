@@ -23,10 +23,11 @@ import com.sqlapp.exceptions.SqlappException;
 
 /**
  * Schema関連例外
+ * 
  * @author AUJ00076
  *
  */
-public class DataException extends SqlappException{
+public class DataException extends SqlappException {
 
 	/**
 	 * serialVersionUID
@@ -36,20 +37,20 @@ public class DataException extends SqlappException{
 	/**
 	 * コンストラクタ
 	 */
-	public DataException(){
+	public DataException() {
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public DataException(String message){
+	public DataException(String message) {
 		super(message);
 	}
 
 	/**
 	 * コンストラクタ
 	 */
-	public DataException(Exception e){
+	public DataException(Exception e) {
 		super(e);
 	}
 }

@@ -20,16 +20,17 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * ELSE IFノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class ElseIfNodeFactory extends AbstractCommentNodeFactory<ElseIfNode>{
+public class ElseIfNodeFactory extends AbstractCommentNodeFactory<ElseIfNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile("[ \\t]*(?<value>--[ \\t]*else[ \\t]+if[ ]+(?<expression>[^\\r\\n]+))")
-	};
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("[ \\t]*(?<value>--[ \\t]*else[ \\t]+if[ ]+(?<expression>[^\\r\\n]+))") };
 
 	@Override
 	public ElseIfNode newInstance() {

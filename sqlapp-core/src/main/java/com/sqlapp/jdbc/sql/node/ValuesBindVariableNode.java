@@ -34,9 +34,9 @@ import com.sqlapp.util.SeparatedStringBuilder;
 /**
  * VALUES 句で利用する複数のバインド変数のノード
  * <p>
- * Without explicit bind directives, the body is sample SQL and all table columns
- * are bound from each source row. Use explicit bind directives to select
- * individual columns.
+ * Without explicit bind directives, the body is sample SQL and all table
+ * columns are bound from each source row. Use explicit bind directives to
+ * select individual columns.
  * 
  * @author satoh
  *
@@ -89,8 +89,8 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 					final SqlParameterCollection rowParameters = i == 0 ? firstRowParameters
 							: evalRow(rows.get(i), sqlParameters);
 					builder.add(rowParameters.getSql().trim());
-					rowParameters.getBindParameters().forEach(parameter -> parameter.stream()
-							.forEach(holder.getBindParameters()::add));
+					rowParameters.getBindParameters()
+							.forEach(parameter -> parameter.stream().forEach(holder.getBindParameters()::add));
 				}
 			} else {
 				builder.setOpenQuate("(").setCloseQuate(")");
@@ -117,8 +117,8 @@ public class ValuesBindVariableNode extends NeedsEndNode {
 					final SqlParameterCollection rowParameters = i == 0 ? firstRowParameters
 							: evalRow(rows.get(i), sqlParameters);
 					builder.add(createSelectText(unwrapRowExpression(rowParameters.getSql()), dummyTable));
-					rowParameters.getBindParameters().forEach(parameter -> parameter.stream()
-							.forEach(holder.getBindParameters()::add));
+					rowParameters.getBindParameters()
+							.forEach(parameter -> parameter.stream().forEach(holder.getBindParameters()::add));
 				}
 			} else {
 				for (int i = 0; i < size; i++) {

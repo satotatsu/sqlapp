@@ -36,7 +36,8 @@ public class ReplaceDefinitionSqlFactory extends AbstractSqlFactory<Object, Abst
 	}
 
 	/**
-	 * The SQL that replaces {@code original} with {@code target}: DROP, then CREATE.
+	 * The SQL that replaces {@code original} with {@code target}: DROP, then
+	 * CREATE.
 	 */
 	protected List<SqlOperation> replace(final Object original, final Object target) {
 		final List<SqlOperation> result = new ArrayList<>();

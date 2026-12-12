@@ -48,7 +48,7 @@ public abstract class AbstractCreateTriggerFactory<S extends AbstractSqlBuilder<
 
 	protected void addCreateObjectDetail(final Trigger obj, S builder) {
 		addEventManipulationText(obj, builder);
-		if (obj.getTableName()!=null){
+		if (obj.getTableName() != null) {
 			builder.lineBreak();
 			builder.on();
 			if (!CommonUtils.eq(obj.getSchemaName(), obj.getTableSchemaName())) {
@@ -63,11 +63,11 @@ public abstract class AbstractCreateTriggerFactory<S extends AbstractSqlBuilder<
 	protected void addEventManipulationText(final Trigger obj, S builder) {
 		SeparatedStringBuilder sepBuilder = new SeparatedStringBuilder(" OR ");
 		sepBuilder.add(obj.getEventManipulation());
-		if (obj.getActionTiming()!=null){
+		if (obj.getActionTiming() != null) {
 			builder.lineBreak();
 			builder._add(obj.getActionTiming());
 		}
-		if (!CommonUtils.isEmpty(obj.getEventManipulation())){
+		if (!CommonUtils.isEmpty(obj.getEventManipulation())) {
 			builder.lineBreak();
 			builder.space()._add(sepBuilder.toString());
 		}
@@ -75,20 +75,20 @@ public abstract class AbstractCreateTriggerFactory<S extends AbstractSqlBuilder<
 
 	protected void addCreateTriggerBody(final Trigger obj, S builder) {
 		builder.lineBreak();
-		if (obj.getActionOrientation()==null){
+		if (obj.getActionOrientation() == null) {
 			builder.forEach().row();
-		} else{
+		} else {
 			builder.forEach().space()._add(obj.getActionOrientation());
 		}
-		if (!CommonUtils.isEmpty(obj.getWhen())){
+		if (!CommonUtils.isEmpty(obj.getWhen())) {
 			addWhen(obj, builder);
 		}
 		builder.lineBreak();
 		builder._add(toString(obj.getStatement()));
 	}
-	
-	protected void addWhen(final Trigger obj, S builder){
-		
+
+	protected void addWhen(final Trigger obj, S builder) {
+
 	}
 
 }

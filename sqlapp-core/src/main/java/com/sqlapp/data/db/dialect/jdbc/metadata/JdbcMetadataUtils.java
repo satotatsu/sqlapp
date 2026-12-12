@@ -39,11 +39,14 @@ import com.sqlapp.data.schemas.View;
 
 public class JdbcMetadataUtils {
 
-	/** Converts the standard JDBC datetime display width to fractional-second precision.
-	 * Vendor declarations (for example DATETIME qualifiers) remain the owning reader's responsibility.
+	/**
+	 * Converts the standard JDBC datetime display width to fractional-second
+	 * precision. Vendor declarations (for example DATETIME qualifiers) remain the
+	 * owning reader's responsibility.
 	 */
 	public static Long columnPrecision(int sqlType, String typeName, Long displaySize) throws SQLException {
-		if (typeName == null || !typeName.matches("(?is)(TIME|TIMESTAMP)(?:\\s*\\(\\d+\\))?(?:\\s+(?:WITH|WITHOUT)\\s+TIME\\s+ZONE)?")) {
+		if (typeName == null || !typeName
+				.matches("(?is)(TIME|TIMESTAMP)(?:\\s*\\(\\d+\\))?(?:\\s+(?:WITH|WITHOUT)\\s+TIME\\s+ZONE)?")) {
 			return displaySize;
 		}
 		int base = switch (sqlType) {
@@ -53,8 +56,10 @@ public class JdbcMetadataUtils {
 		case java.sql.Types.TIMESTAMP_WITH_TIMEZONE -> 25;
 		default -> -1;
 		};
-		if (base < 0) return displaySize;
-		if (displaySize != null && displaySize == base) return 0L;
+		if (base < 0)
+			return displaySize;
+		if (displaySize != null && displaySize == base)
+			return 0L;
 		if (displaySize != null && displaySize >= base + 2 && displaySize <= base + 10) {
 			return displaySize - base - 1;
 		}
@@ -187,7 +192,8 @@ public class JdbcMetadataUtils {
 			}
 			boolean autoIncrement = metaData.isAutoIncrement(i);
 			Column column = new Column(colName);
-			// ResultSetMetaData.getScale directly reports fractional-second precision for datetime values.
+			// ResultSetMetaData.getScale directly reports fractional-second precision for
+			// datetime values.
 			Long length = isTemporal(sqlType) ? Long.valueOf(scale) : Long.valueOf(precision);
 			dialect.setDbType(sqlType, productDataType, length, scale, column);
 			column.setNullable(allowDBNull);

@@ -21,10 +21,11 @@ package com.sqlapp.data.converter;
 
 /**
  * double配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class DoubleArrayConverter extends AbstractArrayConverter<double[],Double>{
+public class DoubleArrayConverter extends AbstractArrayConverter<double[], Double> {
 
 	/**
 	 * serialVersionUID
@@ -42,10 +43,10 @@ public class DoubleArrayConverter extends AbstractArrayConverter<double[],Double
 
 	@Override
 	protected void setArray(double[] array, int i, Double value) {
-		if (value!=null){
-			array[i]=value;
-		} else{
-			array[i]=0;
+		if (value != null) {
+			array[i] = value;
+		} else {
+			array[i] = 0;
 		}
 	}
 

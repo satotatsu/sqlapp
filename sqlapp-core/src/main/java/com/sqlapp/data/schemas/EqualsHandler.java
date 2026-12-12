@@ -50,6 +50,29 @@ public class EqualsHandler implements Cloneable {
 		return true;
 	};
 
+	private ColumnRenameDetection columnRenameDetection = ColumnRenameDetection.NONE;
+
+	/**
+	 * @return whether the diff infers column renames; {@link ColumnRenameDetection#NONE}
+	 *         by default
+	 */
+	public ColumnRenameDetection getColumnRenameDetection() {
+		return columnRenameDetection;
+	}
+
+	/**
+	 * Sets whether the diff infers column renames. Do not change a shared instance
+	 * such as {@link #DEFAULT_INSTANCE}; use a new instance instead.
+	 *
+	 * @param columnRenameDetection NONE or INFER
+	 * @return this
+	 */
+	public EqualsHandler setColumnRenameDetection(final ColumnRenameDetection columnRenameDetection) {
+		this.columnRenameDetection = java.util.Objects.requireNonNull(columnRenameDetection,
+				"columnRenameDetection");
+		return this;
+	}
+
 	/**
 	 * @return the referenceEqualsPredicate
 	 */

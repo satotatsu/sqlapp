@@ -33,8 +33,7 @@ import com.sqlapp.util.StaxWriter;
  * 
  */
 public final class RolePrivilege extends AbstractPrivilege<RolePrivilege>
-		implements AdminProperty<RolePrivilege>,
-		HasParent<RolePrivilegeCollection> {
+		implements AdminProperty<RolePrivilege>, HasParent<RolePrivilegeCollection> {
 	/** serialVersionUID */
 	private static final long serialVersionUID = 1L;
 	/** admin */
@@ -42,10 +41,10 @@ public final class RolePrivilege extends AbstractPrivilege<RolePrivilege>
 
 	public RolePrivilege() {
 	}
-	
+
 	@Override
-	protected Supplier<RolePrivilege> newInstance(){
-		return ()->new RolePrivilege();
+	protected Supplier<RolePrivilege> newInstance() {
+		return () -> new RolePrivilege();
 	}
 
 	/*
@@ -92,8 +91,7 @@ public final class RolePrivilege extends AbstractPrivilege<RolePrivilege>
 	}
 
 	/**
-	 * @param admin
-	 *            the admin to set
+	 * @param admin the admin to set
 	 */
 	@Override
 	public RolePrivilege setAdmin(boolean admin) {

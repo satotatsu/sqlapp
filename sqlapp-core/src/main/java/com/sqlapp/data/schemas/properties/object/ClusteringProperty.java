@@ -5,5 +5,6 @@ import com.sqlapp.data.schemas.Clustering;
 
 public interface ClusteringProperty<T> {
 	Clustering getClustering();
+
 	T setClustering(Clustering value);
 }

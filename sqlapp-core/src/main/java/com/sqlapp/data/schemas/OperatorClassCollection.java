@@ -27,10 +27,8 @@ import java.util.function.Supplier;
  * @author satoh
  * 
  */
-public final class OperatorClassCollection extends
-		AbstractSchemaObjectCollection<OperatorClass> implements
-		HasParent<Schema> 
-	, NewElement<OperatorClass, OperatorClassCollection>{
+public final class OperatorClassCollection extends AbstractSchemaObjectCollection<OperatorClass>
+		implements HasParent<Schema>, NewElement<OperatorClass, OperatorClassCollection> {
 
 	/**
 	 * serialVersionUID
@@ -49,17 +47,17 @@ public final class OperatorClassCollection extends
 	protected OperatorClassCollection(Schema schema) {
 		super(schema);
 	}
-	
+
 	@Override
-	protected Supplier<OperatorClassCollection> newInstance(){
-		return ()->new OperatorClassCollection();
+	protected Supplier<OperatorClassCollection> newInstance() {
+		return () -> new OperatorClassCollection();
 	}
 
 	@Override
-	public OperatorClassCollection clone(){
-		return (OperatorClassCollection)super.clone();
+	public OperatorClassCollection clone() {
+		return (OperatorClassCollection) super.clone();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -81,7 +79,7 @@ public final class OperatorClassCollection extends
 	protected String getSimpleName() {
 		return "operatorClasses";
 	}
-	
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -99,6 +97,6 @@ public final class OperatorClassCollection extends
 
 	@Override
 	protected Supplier<OperatorClass> getElementSupplier() {
-		return ()->new OperatorClass();
+		return () -> new OperatorClass();
 	}
 }

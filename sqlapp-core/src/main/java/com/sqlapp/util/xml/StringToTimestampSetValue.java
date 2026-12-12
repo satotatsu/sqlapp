@@ -26,25 +26,25 @@ import javax.xml.stream.XMLStreamException;
 import com.sqlapp.data.converter.Converter;
 import com.sqlapp.data.converter.Converters;
 
-public abstract class StringToTimestampSetValue<T> extends AbstractSetValue<T, String>{
+public abstract class StringToTimestampSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<Timestamp> converter=Converters.getDefault().getConverter(Timestamp.class);
-	
+	private Converter<Timestamp> converter = Converters.getDefault().getConverter(Timestamp.class);
+
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {
-		Timestamp val=converter.convertObject(setValue);
-		if (val==null){
+		Timestamp val = converter.convertObject(setValue);
+		if (val == null) {
 			raiseError(target, name, setValue);
 		}
-		if (val!=null){
+		if (val != null) {
 			setValue(target, val);
 		}
 	}
 
-	protected abstract void setValue(T target, Timestamp ts)throws XMLStreamException ;
+	protected abstract void setValue(T target, Timestamp ts) throws XMLStreamException;
 
 	@Override
-	public String toString(){
+	public String toString() {
 		return StringToTimestampSetValue.class.getName();
 	}
 }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<catalog xml:space="preserve" name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7">
+	<schemas>
+		<schema name="PUBLIC">
+			<tables>
+				<table name="CUSTOMERS">
+					<columns>
+						<column name="CUSTOMER_ID" dataType="INT" notNull="true"/>
+						<column name="NAME" dataType="VARCHAR" length="100" notNull="true"/>
+						<column name="EMAIL" dataType="VARCHAR" length="200"/>
+						<column name="FAX" dataType="VARCHAR" length="20"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="PK_CUSTOMERS">
+							<columns>
+								<column name="CUSTOMER_ID"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+				<table name="ORDERS">
+					<columns>
+						<column name="ORDER_ID" dataType="BIGINT" notNull="true"/>
+						<column name="CUSTOMER_ID" dataType="INT" notNull="true"/>
+						<column name="AMOUNT" dataType="DECIMAL" length="10" scale="2"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="PK_ORDERS">
+							<columns>
+								<column name="ORDER_ID"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+				<table name="ORDER_NOTES">
+					<columns>
+						<column name="NOTE_ID" dataType="INT" notNull="true"/>
+						<column name="NOTE" dataType="VARCHAR" length="1000"/>
+					</columns>
+				</table>
+			</tables>
+		</schema>
+	</schemas>
+</catalog>

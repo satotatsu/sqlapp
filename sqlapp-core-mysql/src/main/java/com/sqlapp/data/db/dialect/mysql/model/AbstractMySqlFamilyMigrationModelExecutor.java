@@ -71,6 +71,8 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	protected String columnDefaultExpression() { return "COLUMN_DEFAULT"; }
 	protected String connectionSettingsHint() { return "configure JDBC connectionTimeZone=UTC and forceConnectionTimeZoneToSession=true"; }
 	protected void validateSessionModes(Set<String> modes) { }
+	/** Engine checks before preflight and each use of an already validated model. */
+	protected void validatePublicationConnection(Connection connection) throws SQLException { }
 	protected String castBackType(String type) { return mysqlCastType(type); }
 	protected MySqlCreateTableFactory tableFactory() {
 		return new MySqlCreateTableFactory() {
@@ -132,6 +134,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 			}
 		}
 		if (models.isEmpty()) return;
+		validatePublicationConnection(connection);
 		try (var statement = connection.createStatement(); var rows = statement.executeQuery(
 				"SELECT @@session.sql_mode,@@session.innodb_strict_mode,@@lower_case_table_names,@@session.time_zone,@@character_set_connection")) {
 			rows.next();
@@ -177,6 +180,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 	private void ensureValidated(Connection connection, MigrationModel model) throws SQLException {
 		if (validatedConnection != connection || !connection.getAutoCommit() || !Objects.equals(database, connection.getCatalog()) || !validatedModels.contains(model))
 			validateModels(connection, List.of(model));
+		else validatePublicationConnection(connection);
 	}
 	@Override
 	public IncrementalState incrementalState(Connection connection, MigrationModel model) throws SQLException {

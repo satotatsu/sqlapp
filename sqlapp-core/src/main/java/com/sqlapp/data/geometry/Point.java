@@ -19,53 +19,57 @@
 
 package com.sqlapp.data.geometry;
 
-
 /**
  * POINT型
  *
  */
-public class Point extends AbstractPoint2D{
-    /** serialVersionUID */
+public class Point extends AbstractPoint2D {
+	/** serialVersionUID */
 	private static final long serialVersionUID = 3280634501061893212L;
 
-    /**
-     * コンストラクタ
-     */
-    public Point(){
-    }
+	/**
+	 * コンストラクタ
+	 */
+	public Point() {
+	}
 
-    /**
-     * @param x X座標
-     * @param y Y座標
-     */
-    public Point(double x, double y){
-    	super(x, y);
-    }
-    
-	/* (non-Javadoc)
+	/**
+	 * @param x X座標
+	 * @param y Y座標
+	 */
+	public Point(double x, double y) {
+		super(x, y);
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof Point)){
+		if (!(obj instanceof Point)) {
 			return false;
 		}
 		return true;
 	}
 
-	/* (non-Javadoc)
-     * @see java.lang.Object#clone()
-     */
-    @Override
-    public Point clone(){
-    	return new Point(this.getX(), this.getY());
-    }
-    
+	/*
+	 * (non-Javadoc)
+	 * 
+	 * @see java.lang.Object#clone()
+	 */
+	@Override
+	public Point clone() {
+		return new Point(this.getX(), this.getY());
+	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#getDimension()
 	 */
 	@Override
@@ -73,17 +77,17 @@ public class Point extends AbstractPoint2D{
 		return 2;
 	}
 
-
-	
 	/**
 	 * java.awt.Pointへ変換します
 	 */
-    public java.awt.Point toJava2D(){
-    	java.awt.Point point=new java.awt.Point((int)this.getX(), (int)this.getY());
-    	return point;
-    }
+	public java.awt.Point toJava2D() {
+		java.awt.Point point = new java.awt.Point((int) this.getX(), (int) this.getY());
+		return point;
+	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.geometric.AbstractGeometry#parse(java.lang.String)
 	 */
 	@Override

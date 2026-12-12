@@ -23,10 +23,11 @@ import java.time.Period;
 
 /**
  * Period配列のコンバーター
+ * 
  * @author satoh
  *
  */
-public class PeriodArrayConverter extends AbstractArrayConverter<Period[],Period>{
+public class PeriodArrayConverter extends AbstractArrayConverter<Period[], Period> {
 
 	/**
 	 * serialVersionUID
@@ -44,7 +45,7 @@ public class PeriodArrayConverter extends AbstractArrayConverter<Period[],Period
 
 	@Override
 	protected void setArray(final Period[] array, final int i, final Period value) {
-		array[i]=value;
+		array[i] = value;
 	}
 
 }

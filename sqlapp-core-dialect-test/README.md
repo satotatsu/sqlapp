@@ -3,7 +3,7 @@
 This project contains opt-in integration tests that run sqlapp dialects
 against real database engines provided by Testcontainers.
 
-## MySQL Transform
+## MySQL and MariaDB Transform
 
 MariaDB uses the same staging/publication assertions with engine-specific
 container setup and additional DEFAULT, FLOAT and system-versioning cases:
@@ -17,7 +17,7 @@ This creates/removes disposable 10.5/11.4/11.8 MariaDB containers, including an
 See the [MariaDB guide](../sqlapp-core-mariadb/README.md).
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*MySql*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
 ```
 
 Starts disposable `mysql:8.0` and `mysql:8.4` containers; the latter is also run
@@ -25,6 +25,45 @@ with `lower_case_table_names=1`. Covers VIEW/TABLE/INCREMENTAL, conversion
 validation, publication failures, YAML commands and pipeline PUBLISH to embedded
 HSQLDB. No pre-existing database is used. See the [MySQL guide](../sqlapp-core-mysql/README.md)
 for session requirements and transaction limits.
+
+## Aurora MySQL Transform: upstream compatibility only
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraMySql*TransformIntegrationTest'
+```
+
+Runs the shared Transform contract on disposable local MySQL 8.0/8.4 containers
+with test-only Aurora JDBC identity, including an 8.4 case-folding run. Covers
+VIEW/TABLE/INCREMENTAL, YAML commands and PUBLISH, ownership separation and
+reader rejection after cached preflight. It does not connect to AWS or emulate
+Aurora service behavior. See the [Aurora MySQL guide](../sqlapp-core-aurora-mysql/README.md).
+
+## Aurora PostgreSQL Transform: upstream compatibility only
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AuroraPostgres*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.postgres.Postgres17TransformIntegrationTest'
+```
+
+Uses disposable PostgreSQL 14.22/15.17/16.13/17.9 containers and a test-only JDBC
+identity wrapper. Native SQL, transactions, roles, output locks and command/
+pipeline publication are checked against the shared PostgreSQL contract. Test
+schemas and the privilege-test role are created/deleted only inside each owned
+container. Neither command contacts AWS or existing databases, and no Aurora
+service behavior is emulated. See the [Aurora PostgreSQL guide](../sqlapp-core-aurora-postgres/README.md).
+
+## AlloyDB Transform: official Omni engines
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AlloyDB*TransformIntegrationTest'
+```
+
+Creates/removes official `google/alloydbomni:15.17.0`, `16.8.0` and `17.9.0`
+containers with 256 MiB shared memory, private schemas and a temporary test role.
+Uses actual automatic AlloyDB identification and the shared PostgreSQL Transform
+contract, including command/PUBLISH, locks, transaction status and rollback.
+It does not contact managed Google Cloud AlloyDB or existing databases. See the
+[AlloyDB guide](../sqlapp-core-alloydb/README.md) for boundaries and prerequisites.
 
 ## Test separation
 

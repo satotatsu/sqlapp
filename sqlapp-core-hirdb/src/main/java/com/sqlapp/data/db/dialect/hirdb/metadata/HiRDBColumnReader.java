@@ -32,8 +32,8 @@ import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
 
 /**
- * Uses one JDBC getColumns call and, for abstract types, one set-based catalog
- * query for the requested set. Never queries per column.
+ * Uses one JDBC getColumns call plus one set-based catalog query for abstract
+ * types and array bounds. Never queries per column.
  */
 public class HiRDBColumnReader extends JdbcColumnReader {
 	/**

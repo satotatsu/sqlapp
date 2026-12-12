@@ -23,6 +23,6 @@ class RoutineArgumentDifferenceTest {
 	void tableColumnAmbiguityStillFailsClosed() {
 		var before = new Table("t"); before.getColumns().add(new Column("x").setDataType(DataType.INT)); before.getColumns().add(new Column("y").setDataType(DataType.INT));
 		var after = before.clone(); after.getColumns().clear(); after.getColumns().add(new Column("z").setDataType(DataType.VARCHAR));
-		assertThrows(IllegalArgumentException.class, () -> before.diff(after, new DefaultSchemaEqualsHandler()));
+		assertThrows(IllegalArgumentException.class, () -> before.diff(after, new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER)));
 	}
 }

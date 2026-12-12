@@ -20,7 +20,7 @@
 package com.sqlapp.data.schemas.properties;
 
 public interface HasErrorsProperty<T> {
-	
+
 	boolean getHasErrors();
 
 	T setHasErrors(boolean value);

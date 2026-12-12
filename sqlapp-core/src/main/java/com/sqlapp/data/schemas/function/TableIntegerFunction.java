@@ -24,6 +24,6 @@ import java.util.function.Function;
 
 import com.sqlapp.data.schemas.Table;
 
-public interface TableIntegerFunction extends Function<Table, Integer>, Serializable{
+public interface TableIntegerFunction extends Function<Table, Integer>, Serializable {
 
 }

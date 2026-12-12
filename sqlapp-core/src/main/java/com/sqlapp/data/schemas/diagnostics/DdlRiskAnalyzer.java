@@ -1,0 +1,628 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package com.sqlapp.data.schemas.diagnostics;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+import com.sqlapp.data.diagnostics.DiagnosticFinding;
+import com.sqlapp.data.diagnostics.DiagnosticPolicy;
+import com.sqlapp.data.diagnostics.DiagnosticPolicy.Application;
+import com.sqlapp.data.diagnostics.DiagnosticPolicy.PolicyEvaluation;
+import com.sqlapp.data.diagnostics.DiagnosticRule;
+import com.sqlapp.data.diagnostics.DiagnosticScope;
+import com.sqlapp.data.diagnostics.DiagnosticConfigurationException;
+import com.sqlapp.data.diagnostics.DiagnosticTarget;
+import com.sqlapp.data.diagnostics.EvidenceMethod;
+import com.sqlapp.data.diagnostics.RuleEvaluation;
+import com.sqlapp.data.diagnostics.RuleOutcome;
+import com.sqlapp.data.diagnostics.VerificationStatus;
+import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.CheckConstraint;
+import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.Constraint;
+import com.sqlapp.data.schemas.DbCommonObject;
+import com.sqlapp.data.schemas.DbObject;
+import com.sqlapp.data.schemas.DbObjectDifference;
+import com.sqlapp.data.schemas.DbObjectDifferenceCollection;
+import com.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
+import com.sqlapp.data.schemas.Difference;
+import com.sqlapp.data.schemas.EqualsHandler;
+import com.sqlapp.data.schemas.ExcludeConstraint;
+import com.sqlapp.data.schemas.ForeignKeyConstraint;
+import com.sqlapp.data.schemas.Index;
+import com.sqlapp.data.schemas.ReferenceColumn;
+import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.State;
+import com.sqlapp.data.schemas.Table;
+import com.sqlapp.data.schemas.UniqueConstraint;
+import com.sqlapp.data.schemas.diagnostics.ColumnTypes.Comparison;
+import com.sqlapp.data.schemas.properties.CatalogNameProperty;
+import com.sqlapp.data.schemas.properties.NameProperty;
+import com.sqlapp.data.schemas.properties.SchemaNameProperty;
+import com.sqlapp.data.schemas.properties.TableNameProperty;
+
+/**
+ * Diagnoses the risks of the structural changes between two Schema models of one
+ * database. This is the high-level entry point of DDL risk diagnostics.
+ * <p>
+ * The changes are taken from the same schema diff that SQL generation uses. The
+ * diagnostics are offline: no database is read and no SQL is executed. Each
+ * in-scope change is evaluated by every applicable rule of {@link DdlRiskRules};
+ * every other change is kept as out of scope with its reason. Hand-written SQL is
+ * not analyzed.
+ * </p>
+ *
+ * <pre>
+ * DdlRiskResult result = DdlRiskAnalyzer.analyze(before, after);
+ * if (!result.policyPassed()) { ... }
+ * </pre>
+ *
+ * The result is not a safety guarantee: NO_RISK_DETECTED only means that the
+ * recorded rule found nothing under the recorded conditions.
+ */
+public final class DdlRiskAnalyzer {
+
+	private DdlRiskAnalyzer() {
+	}
+
+	/** Analyzes with the default options. */
+	public static DdlRiskResult analyze(final DbCommonObject<?> before, final DbCommonObject<?> after) {
+		return analyze(before, after, DdlRiskOptions.defaults());
+	}
+
+	/**
+	 * Analyzes the changes from {@code before} to {@code after}. Both must be a
+	 * {@link Catalog}, a {@link Schema} or a {@link Table} of the same kind. The
+	 * inputs are not modified.
+	 *
+	 * @throws DiagnosticConfigurationException when the policy or the database
+	 *                                          conditions are invalid or missing
+	 * @throws DdlRiskInputException            when the inputs cannot be diagnosed
+	 */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	public static DdlRiskResult analyze(final DbCommonObject<?> before, final DbCommonObject<?> after,
+			final DdlRiskOptions options) {
+		Objects.requireNonNull(before, "before");
+		Objects.requireNonNull(after, "after");
+		Objects.requireNonNull(options, "options");
+		if (before.getClass() != after.getClass()
+				|| !(before instanceof Catalog || before instanceof Schema || before instanceof Table)) {
+			throw new DdlRiskInputException("Both inputs must be a Catalog, a Schema or a Table of the same kind: "
+					+ before.getClass().getSimpleName() + ", " + after.getClass().getSimpleName());
+		}
+		final DiagnosticPolicy policy = options.policy();
+		policy.validate(DdlRiskRules.ALL);
+		final DatabaseCondition database = resolveDatabase(before, after, options);
+		final EqualsHandler equalsHandler = options.equalsHandler() != null ? options.equalsHandler()
+				: new DefaultSchemaEqualsHandler();
+		final DbObjectDifference difference = ((DbObject) before).diff((DbObject) after, equalsHandler);
+		final Walker walker = new Walker();
+		if (difference.getState().isChanged()) {
+			walker.node(difference);
+		}
+		final Application application = policy.apply(walker.findings);
+		final List<String> notes = new ArrayList<>(options.inputNotes());
+		notes.add(DdlRiskCoverage.COMPLETENESS_NOTE);
+		final DdlRiskCoverage coverage = new DdlRiskCoverage(options.sqlFiles(),
+				options.sqlFiles().isEmpty() ? "NOT_CHECKED_NONE_LISTED" : "NOT_ANALYZED",
+				DdlRiskCoverage.UNCHECKED_CATEGORIES, notes, VerificationStatus.NOT_PERFORMED,
+				equalsHandler.getColumnRenameDetection());
+		final int indeterminate = (int) walker.evaluations.stream()
+				.filter(evaluation -> evaluation.outcome() == RuleOutcome.INDETERMINATE).count();
+		final PolicyEvaluation policyResult = policy.evaluate(application.findings(), indeterminate,
+				application.diagnostics());
+		final DdlRiskSummary summary = DdlRiskSummary.of(walker.changes, walker.evaluations, application.findings(),
+				application.diagnostics(), coverage);
+		return new DdlRiskResult(DdlRiskRules.RULESET_ID, DdlRiskRules.RULESET_VERSION, DdlRiskRules.ALL, database,
+				walker.changes, walker.evaluations, application.findings(), application.diagnostics(), coverage,
+				summary, policy, policyResult);
+	}
+
+	// ---------------------------------------------------------------- database
+
+	private record Product(String name, String version) {
+	}
+
+	static DatabaseCondition resolveDatabase(final DbCommonObject<?> before, final DbCommonObject<?> after,
+			final DdlRiskOptions options) {
+		final Product from = product(before);
+		final Product to = product(after);
+		final String product;
+		final boolean productFromOptions = options.databaseProduct() != null;
+		if (productFromOptions) {
+			product = options.databaseProduct();
+			checkContradiction("product", "before", from.name(), product);
+			checkContradiction("product", "after", to.name(), product);
+		} else if (from.name() == null && to.name() == null) {
+			throw missing("The database product is recorded in neither Schema XML file.");
+		} else if (from.name() == null || to.name() == null) {
+			throw missing("Only the " + (from.name() == null ? "after" : "before") + " Schema XML records the "
+					+ "database product. It is not copied to the other input; set it for both inputs.");
+		} else if (!from.name().equalsIgnoreCase(to.name())) {
+			throw new DiagnosticConfigurationException("The inputs are of different database products ("
+					+ from.name() + ", " + to.name() + "). DDL risk diagnostics compare two states of one database; "
+					+ "use the migration assessment for a migration between products.");
+		} else {
+			product = to.name();
+		}
+		final String beforeVersion;
+		final String afterVersion;
+		final boolean versionFromOptions = options.databaseVersion() != null;
+		if (versionFromOptions) {
+			checkVersion("before", from.version(), options.databaseVersion());
+			checkVersion("after", to.version(), options.databaseVersion());
+			beforeVersion = options.databaseVersion();
+			afterVersion = options.databaseVersion();
+		} else if (from.version() == null && to.version() == null) {
+			throw missing("The database version is recorded in neither Schema XML file.");
+		} else if (from.version() == null || to.version() == null) {
+			throw missing("Only the " + (from.version() == null ? "after" : "before") + " Schema XML records the "
+					+ "database version. It is not copied to the other input; set it for both inputs.");
+		} else {
+			beforeVersion = from.version();
+			afterVersion = to.version();
+		}
+		final String source = productFromOptions && versionFromOptions ? "OPTIONS"
+				: productFromOptions || versionFromOptions ? "SCHEMA_AND_OPTIONS" : "SCHEMA";
+		return new DatabaseCondition(product, beforeVersion, afterVersion, source);
+	}
+
+	private static DiagnosticConfigurationException missing(final String message) {
+		return new DiagnosticConfigurationException(message
+				+ " Set databaseProduct and databaseVersion, for example: databaseProduct: PostgreSQL, "
+				+ "databaseVersion: \"16\".");
+	}
+
+	private static void checkContradiction(final String what, final String side, final String recorded,
+			final String configured) {
+		if (recorded != null && !recorded.equalsIgnoreCase(configured)) {
+			throw new DiagnosticConfigurationException("The " + side + " Schema XML records database " + what + " "
+					+ recorded + ", which contradicts the configured " + configured + ".");
+		}
+	}
+
+	private static void checkVersion(final String side, final String recorded, final String configured) {
+		if (recorded == null) {
+			return;
+		}
+		final String[] a = recorded.split("\\.");
+		final String[] b = configured.split("\\.");
+		for (int i = 0; i < Math.min(a.length, b.length); i++) {
+			if (!a[i].strip().equals(b[i].strip())) {
+				throw new DiagnosticConfigurationException("The " + side + " Schema XML records database version "
+						+ recorded + ", which contradicts the configured " + configured + ".");
+			}
+		}
+	}
+
+	private static Product product(final DbCommonObject<?> object) {
+		String name = null;
+		Integer major = null;
+		Integer minor = null;
+		Integer revision = null;
+		if (object instanceof Catalog catalog) {
+			name = catalog.getProductName();
+			major = catalog.getProductMajorVersion();
+			minor = catalog.getProductMinorVersion();
+			revision = catalog.getProductRevision();
+		} else {
+			final Schema schema = object instanceof Schema value ? value : ((Table) object).getSchema();
+			if (schema != null) {
+				name = schema.getProductName();
+				major = schema.getProductMajorVersion();
+				minor = schema.getProductMinorVersion();
+				revision = schema.getProductRevision();
+			}
+		}
+		String version = null;
+		if (major != null) {
+			version = major.toString();
+			if (minor != null) {
+				version += "." + minor;
+				if (revision != null) {
+					version += "." + revision;
+				}
+			}
+		}
+		return new Product(name == null || name.isBlank() ? null : name.strip(), version);
+	}
+
+	// ---------------------------------------------------------------- walk
+
+	private static final String RENAME_NOTE = "The schema diff inferred a rename (columnRenameDetection INFER), "
+			+ "so generated SQL renames the column and keeps its data. Confirm that a rename is intended.";
+
+	/** Collects changes, evaluations and raw findings in diff order. */
+	private static final class Walker {
+		final List<SchemaChange> changes = new ArrayList<>();
+		final List<RuleEvaluation> evaluations = new ArrayList<>();
+		final List<DiagnosticFinding> findings = new ArrayList<>();
+		private int changeSequence;
+		private int findingSequence;
+
+		void node(final DbObjectDifference difference) {
+			final Object object = difference.getTarget() != null ? difference.getTarget() : difference.getOriginal();
+			if (object instanceof Table) {
+				table(difference);
+			} else if (object instanceof Schema schema) {
+				schema(difference, schema);
+			} else if (object instanceof Catalog catalog) {
+				final List<String> properties = children(difference);
+				if (!properties.isEmpty()) {
+					outOfScope(SchemaChangeKind.MODIFY_CATALOG,
+							new DiagnosticTarget(null, null, "CATALOG", null, catalog.getName()), null,
+							OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				}
+			} else {
+				other(difference, OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE);
+			}
+		}
+
+		/** Walks child objects and returns the names of the changed scalar properties. */
+		private List<String> children(final DbObjectDifference difference) {
+			final List<String> scalars = new ArrayList<>();
+			for (final Map.Entry<String, Difference<?>> entry : difference.getChangedProperties().entrySet()) {
+				final Difference<?> value = entry.getValue();
+				if (value instanceof DbObjectDifferenceCollection collection) {
+					for (final DbObjectDifference child : collection.getList()) {
+						if (child.getState().isChanged()) {
+							node(child);
+						}
+					}
+				} else if (value instanceof DbObjectDifference child) {
+					node(child);
+				} else {
+					scalars.add(entry.getKey());
+				}
+			}
+			return scalars;
+		}
+
+		private void schema(final DbObjectDifference difference, final Schema schema) {
+			final DiagnosticTarget target = new DiagnosticTarget(schema.getCatalogName(), schema.getName(), "SCHEMA",
+					null, null);
+			if (difference.getState() == State.Added) {
+				outOfScope(SchemaChangeKind.ADD_SCHEMA, target, null, OutOfScopeReason.NEW_OBJECT, List.of(), null,
+						null, "A new schema and its objects have no existing rows.");
+			} else if (difference.getState() == State.Deleted) {
+				outOfScope(SchemaChangeKind.DROP_SCHEMA, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, List.of(),
+						null, null, "The tables of the dropped schema are diagnosed as dropped tables.");
+				for (final Table table : schema.getTables()) {
+					dropTable(table, "The table is dropped with its schema.");
+				}
+			} else {
+				final List<String> properties = children(difference);
+				if (!properties.isEmpty()) {
+					outOfScope(SchemaChangeKind.MODIFY_SCHEMA, target, null, OutOfScopeReason.NO_APPLICABLE_RULE,
+							properties, null, null, null);
+				}
+			}
+		}
+
+		private void table(final DbObjectDifference difference) {
+			final Table before = (Table) difference.getOriginal();
+			final Table after = (Table) difference.getTarget();
+			if (difference.getState() == State.Added) {
+				outOfScope(SchemaChangeKind.ADD_TABLE, tableTarget(after), null, OutOfScopeReason.NEW_OBJECT,
+						List.of(), null, null, "A new table has no existing rows; its columns and constraints are not "
+								+ "subject to the data-dependent rules.");
+				return;
+			}
+			if (difference.getState() == State.Deleted) {
+				dropTable(before, null);
+				return;
+			}
+			final List<DbObjectDifference> columns = new ArrayList<>();
+			final List<DbObjectDifference> constraints = new ArrayList<>();
+			final List<DbObjectDifference> indexes = new ArrayList<>();
+			final List<DbObjectDifference> others = new ArrayList<>();
+			final List<String> scalars = new ArrayList<>();
+			for (final Map.Entry<String, Difference<?>> entry : difference.getChangedProperties().entrySet()) {
+				final Difference<?> value = entry.getValue();
+				final List<DbObjectDifference> items = new ArrayList<>();
+				if (value instanceof DbObjectDifferenceCollection collection) {
+					collection.getList().stream().filter(child -> child.getState().isChanged()).forEach(items::add);
+				} else if (value instanceof DbObjectDifference child) {
+					items.add(child);
+				} else {
+					scalars.add(entry.getKey());
+					continue;
+				}
+				for (final DbObjectDifference item : items) {
+					final Object object = item.getTarget() != null ? item.getTarget() : item.getOriginal();
+					if (object instanceof Column) {
+						columns.add(item);
+					} else if (object instanceof Constraint) {
+						constraints.add(item);
+					} else if (object instanceof Index) {
+						indexes.add(item);
+					} else {
+						others.add(item);
+					}
+				}
+			}
+			columns.forEach(item -> column(after, item));
+			final Map<List<Object>, String> uniqueFindings = new HashMap<>();
+			constraints.forEach(item -> constraint(after, item, uniqueFindings));
+			indexes.forEach(item -> index(after, item, uniqueFindings));
+			others.forEach(item -> other(item, OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE));
+			if (!scalars.isEmpty()) {
+				outOfScope(SchemaChangeKind.MODIFY_TABLE, tableTarget(after), previous(before, after),
+						OutOfScopeReason.NO_APPLICABLE_RULE, scalars, null, null, null);
+			}
+		}
+
+		private void dropTable(final Table table, final String note) {
+			final DiagnosticTarget target = tableTarget(table);
+			final String changeId = inScope(SchemaChangeKind.DROP_TABLE, target, null, List.of(),
+					table.getColumns().size() + " column(s)", null, note);
+			risk(DdlRiskRules.DROP_TABLE, changeId, target,
+					"Dropping the table deletes all of its rows. Whether the table is empty is not verified.",
+					"Confirm that the table is no longer needed and that its data is archived or migrated. "
+							+ "Suppress the finding with a reason when the drop is intended.",
+					note);
+		}
+
+		private void column(final Table table, final DbObjectDifference difference) {
+			final Column before = (Column) difference.getOriginal();
+			final Column after = (Column) difference.getTarget();
+			if (difference.getState() == State.Deleted) {
+				final DiagnosticTarget target = columnTarget(table, before);
+				final String changeId = inScope(SchemaChangeKind.DROP_COLUMN, target, null, List.of(),
+						ColumnTypes.describe(before), null, null);
+				risk(DdlRiskRules.DROP_COLUMN, changeId, target,
+						"Dropping the column deletes its values in every row.",
+						"Confirm that the values are no longer needed or are migrated. Suppress the finding with a "
+								+ "reason when the drop is intended.",
+						null);
+				return;
+			}
+			if (difference.getState() == State.Added) {
+				final DiagnosticTarget target = columnTarget(table, after);
+				if (!after.isNotNull()) {
+					outOfScope(SchemaChangeKind.ADD_COLUMN, target, null, OutOfScopeReason.NO_APPLICABLE_RULE,
+							List.of(), null, ColumnTypes.describe(after), "A nullable column needs no value for "
+									+ "existing rows.");
+					return;
+				}
+				final String changeId = inScope(SchemaChangeKind.ADD_COLUMN, target, null, List.of(), null,
+						ColumnTypes.describe(after), null);
+				evaluate(DdlRiskRules.ADD_NOT_NULL_COLUMN, changeId, target, DefaultValues.classify(after),
+						"Add a constant default, add the column as nullable and fill it before setting NOT NULL, "
+								+ "or confirm that the table is empty.");
+				return;
+			}
+			final DiagnosticTarget target = columnTarget(table, after);
+			final boolean renamed = !Objects.equals(before.getName(), after.getName());
+			final DiagnosticTarget previous = renamed ? columnTarget(table, before) : null;
+			final SchemaChangeKind kind = renamed ? SchemaChangeKind.RENAME_COLUMN : SchemaChangeKind.MODIFY_COLUMN;
+			final List<String> properties = new ArrayList<>(difference.getChangedProperties().keySet());
+			final boolean typeChanged = ColumnTypes.typeChanged(before, after);
+			final boolean notNullAdded = !before.isNotNull() && after.isNotNull();
+			final String note = renamed ? RENAME_NOTE : null;
+			if (!typeChanged && !notNullAdded) {
+				outOfScope(kind, target, previous, OutOfScopeReason.NO_APPLICABLE_RULE, properties,
+						ColumnTypes.describe(before), ColumnTypes.describe(after), note);
+				return;
+			}
+			final String changeId = inScope(kind, target, previous, properties, ColumnTypes.describe(before),
+					ColumnTypes.describe(after), note);
+			if (typeChanged) {
+				evaluate(DdlRiskRules.NARROWING_TYPE_CHANGE, changeId, target, ColumnTypes.compare(before, after),
+						"Check that every stored value fits the new type, for example its maximum length, range and "
+								+ "convertibility, before applying the change.");
+			}
+			if (notNullAdded) {
+				evaluate(DdlRiskRules.SET_NOT_NULL, changeId, target,
+						Comparison.risk("Rows whose value is NULL make the change fail."),
+						"Fill or delete the NULL values before applying the change, or keep the column nullable.");
+			}
+		}
+
+		private void constraint(final Table table, final DbObjectDifference difference,
+				final Map<List<Object>, String> uniqueFindings) {
+			final Constraint before = (Constraint) difference.getOriginal();
+			final Constraint after = (Constraint) difference.getTarget();
+			final Constraint current = after != null ? after : before;
+			final DiagnosticTarget target = constraintTarget(table, current);
+			final List<String> properties = new ArrayList<>(difference.getChangedProperties().keySet());
+			final SchemaChangeKind kind = difference.getState() == State.Added ? SchemaChangeKind.ADD_CONSTRAINT
+					: difference.getState() == State.Deleted ? SchemaChangeKind.DROP_CONSTRAINT
+							: SchemaChangeKind.MODIFY_CONSTRAINT;
+			if (difference.getState() == State.Deleted) {
+				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				return;
+			}
+			if (!(current instanceof UniqueConstraint unique)) {
+				final OutOfScopeReason reason = current instanceof CheckConstraint
+						|| current instanceof ForeignKeyConstraint || current instanceof ExcludeConstraint
+								? OutOfScopeReason.RULE_NOT_IMPLEMENTED
+								: OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE;
+				outOfScope(kind, target, null, reason, properties, null, null,
+						reason == OutOfScopeReason.RULE_NOT_IMPLEMENTED
+								? "Existing rows can violate the new constraint; this rule is not implemented yet and "
+										+ "no absence of violations is inferred."
+								: null);
+				return;
+			}
+			if (difference.getState() == State.Modified && !redefinesUniqueness(properties)) {
+				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				return;
+			}
+			final String changeId = inScope(kind, target, previous(before, after), properties, null,
+					describeColumns(unique.getColumns()), null);
+			final String findingId = risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
+					"Existing rows with duplicate key values" + (unique.isPrimaryKey() ? " or NULL keys" : "")
+							+ " make the change fail; the result also depends on the database's NULL handling for "
+							+ "unique keys.",
+					"Check the existing rows for duplicate and NULL key values before applying the change.", null);
+			uniqueFindings.put(List.of(nullToEmpty(unique.getName()), columnNames(unique.getColumns())), findingId);
+		}
+
+		private void index(final Table table, final DbObjectDifference difference,
+				final Map<List<Object>, String> uniqueFindings) {
+			final Index before = (Index) difference.getOriginal();
+			final Index after = (Index) difference.getTarget();
+			final Index current = after != null ? after : before;
+			final DiagnosticTarget target = indexTarget(table, current);
+			final List<String> properties = new ArrayList<>(difference.getChangedProperties().keySet());
+			final SchemaChangeKind kind = difference.getState() == State.Added ? SchemaChangeKind.ADD_INDEX
+					: difference.getState() == State.Deleted ? SchemaChangeKind.DROP_INDEX
+							: SchemaChangeKind.MODIFY_INDEX;
+			final boolean newUniqueness = after != null && after.isUnique() && (difference.getState() == State.Added
+					|| !before.isUnique() || redefinesUniqueness(properties));
+			if (!newUniqueness) {
+				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				return;
+			}
+			final String note = after.getWhere() != null
+					? "Partial index: the predicate and NULL semantics are not verified against live data."
+					: null;
+			final String changeId = inScope(kind, target, previous(before, after), properties, null,
+					"UNIQUE " + describeColumns(after.getColumns()), note);
+			final String shared = uniqueFindings
+					.get(List.of(nullToEmpty(after.getName()), columnNames(after.getColumns())));
+			if (shared != null) {
+				evaluations.add(new RuleEvaluation(DdlRiskRules.ADD_UNIQUENESS.id(),
+						DdlRiskRules.ADD_UNIQUENESS.version(), changeId, RuleOutcome.RISK_DETECTED,
+						EvidenceMethod.STATIC_SCHEMA, List.of(shared),
+						"The index backs the unique constraint of the same name and columns; the risk is reported "
+								+ "once, by finding " + shared + "."));
+				return;
+			}
+			risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
+					"Existing rows with duplicate key values make the unique index fail; the result also depends on "
+							+ "the database's NULL handling for unique keys.",
+					"Check the existing rows for duplicate key values before applying the change.", note);
+		}
+
+		private void other(final DbObjectDifference difference, final OutOfScopeReason reason) {
+			final Object object = difference.getTarget() != null ? difference.getTarget() : difference.getOriginal();
+			final SchemaChangeKind kind = difference.getState() == State.Added ? SchemaChangeKind.ADD_OBJECT
+					: difference.getState() == State.Deleted ? SchemaChangeKind.DROP_OBJECT
+							: SchemaChangeKind.MODIFY_OBJECT;
+			final List<String> properties = difference.getState() == State.Modified
+					? new ArrayList<>(difference.getChangedProperties().keySet())
+					: List.of();
+			outOfScope(kind, objectTarget(object), null, reason, properties, null, null, null);
+		}
+
+		private static boolean redefinesUniqueness(final List<String> properties) {
+			return properties.stream().map(name -> name.toLowerCase(Locale.ROOT))
+					.anyMatch(name -> name.contains("column") || name.contains("primary") || name.equals("unique")
+							|| name.equals("where") || name.contains("expression"));
+		}
+
+		// ---------------------------------------------------------- records
+
+		private String inScope(final SchemaChangeKind kind, final DiagnosticTarget target,
+				final DiagnosticTarget previous, final List<String> properties, final String before,
+				final String after, final String note) {
+			final String changeId = nextChangeId();
+			changes.add(new SchemaChange(changeId, kind, target, previous, DiagnosticScope.IN_SCOPE, null, properties,
+					before, after, note));
+			return changeId;
+		}
+
+		private void outOfScope(final SchemaChangeKind kind, final DiagnosticTarget target,
+				final DiagnosticTarget previous, final OutOfScopeReason reason, final List<String> properties,
+				final String before, final String after, final String note) {
+			changes.add(new SchemaChange(nextChangeId(), kind, target, previous, DiagnosticScope.OUT_OF_SCOPE, reason,
+					properties, before, after, note));
+		}
+
+		private String nextChangeId() {
+			return String.format(Locale.ROOT, "C%04d", ++changeSequence);
+		}
+
+		private void evaluate(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
+				final Comparison comparison, final String action) {
+			if (comparison.outcome() == RuleOutcome.RISK_DETECTED) {
+				risk(rule, changeId, target, comparison.reason(), action, null);
+			} else {
+				evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, comparison.outcome(),
+						EvidenceMethod.STATIC_SCHEMA, List.of(), comparison.reason()));
+			}
+		}
+
+		private String risk(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
+				final String reason, final String action, final String note) {
+			final String findingId = String.format(Locale.ROOT, "F%04d", ++findingSequence);
+			findings.add(new DiagnosticFinding(findingId, rule.id(), changeId, target, rule.defaultSeverity(),
+					rule.defaultSeverity(), EvidenceMethod.STATIC_SCHEMA, reason, action, null, rule.requiresLiveData(),
+					rule.liveDataChecks(), VerificationStatus.NOT_PERFORMED, null, Map.of()));
+			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, RuleOutcome.RISK_DETECTED,
+					EvidenceMethod.STATIC_SCHEMA, List.of(findingId), note));
+			return findingId;
+		}
+	}
+
+	// ---------------------------------------------------------------- targets
+
+	private static DiagnosticTarget tableTarget(final Table table) {
+		return new DiagnosticTarget(table.getCatalogName(), table.getSchemaName(), "TABLE", null, table.getName());
+	}
+
+	private static DiagnosticTarget columnTarget(final Table table, final Column column) {
+		return new DiagnosticTarget(table.getCatalogName(), table.getSchemaName(), "COLUMN", table.getName(),
+				column.getName());
+	}
+
+	private static DiagnosticTarget constraintTarget(final Table table, final Constraint constraint) {
+		final String type;
+		if (constraint instanceof UniqueConstraint unique) {
+			type = unique.isPrimaryKey() ? "PRIMARY_KEY" : "UNIQUE_CONSTRAINT";
+		} else if (constraint instanceof CheckConstraint) {
+			type = "CHECK_CONSTRAINT";
+		} else if (constraint instanceof ForeignKeyConstraint) {
+			type = "FOREIGN_KEY";
+		} else {
+			type = typeName(constraint);
+		}
+		return new DiagnosticTarget(table.getCatalogName(), table.getSchemaName(), type, table.getName(),
+				constraint.getName());
+	}
+
+	private static DiagnosticTarget indexTarget(final Table table, final Index index) {
+		return new DiagnosticTarget(table.getCatalogName(), table.getSchemaName(), "INDEX", table.getName(),
+				index.getName());
+	}
+
+	private static DiagnosticTarget objectTarget(final Object object) {
+		final String catalog = object instanceof CatalogNameProperty<?> value ? value.getCatalogName() : null;
+		final String schema = object instanceof SchemaNameProperty<?> value ? value.getSchemaName() : null;
+		final String parent = object instanceof TableNameProperty<?> value ? value.getTableName() : null;
+		final String name = object instanceof NameProperty<?> value ? value.getName() : null;
+		return new DiagnosticTarget(catalog, schema, typeName(object), parent, name);
+	}
+
+	private static DiagnosticTarget previous(final Object before, final Object after) {
+		if (before == null || after == null) {
+			return null;
+		}
+		final String beforeName = before instanceof NameProperty<?> value ? value.getName() : null;
+		final String afterName = after instanceof NameProperty<?> value ? value.getName() : null;
+		return Objects.equals(beforeName, afterName) ? null : objectTarget(before);
+	}
+
+	/** {@code ForeignKeyConstraint} becomes {@code FOREIGN_KEY_CONSTRAINT}. */
+	private static String typeName(final Object object) {
+		return object.getClass().getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
+	}
+
+	private static List<String> columnNames(final List<ReferenceColumn> columns) {
+		return columns.stream().map(column -> nullToEmpty(column.getName())).toList();
+	}
+
+	private static String describeColumns(final List<ReferenceColumn> columns) {
+		return "(" + String.join(", ", columnNames(columns)) + ")";
+	}
+
+	private static String nullToEmpty(final String value) {
+		return value == null ? "" : value;
+	}
+}

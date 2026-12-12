@@ -22,7 +22,7 @@ package com.sqlapp.data.schemas.properties.object;
 import com.sqlapp.data.schemas.FunctionReturningReferenceTable;
 
 public interface FunctionReturningReferenceTableProperty<T> {
-	
+
 	FunctionReturningReferenceTable getTable();
 
 	T setTable(FunctionReturningReferenceTable value);

@@ -22,12 +22,12 @@ package com.sqlapp.data.schemas.properties;
 import com.sqlapp.data.schemas.IdentityGenerationType;
 
 public interface IdentityGenerationTypeProperty<T> {
-	
+
 	IdentityGenerationType getIdentityGenerationType();
 
 	T setIdentityGenerationType(IdentityGenerationType value);
 
-	default T setIdentityGenerationType(String value){
+	default T setIdentityGenerationType(String value) {
 		return setIdentityGenerationType(IdentityGenerationType.parse(value));
 	}
 }

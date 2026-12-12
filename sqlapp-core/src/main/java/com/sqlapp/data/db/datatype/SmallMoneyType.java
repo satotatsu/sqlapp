@@ -21,47 +21,53 @@ package com.sqlapp.data.db.datatype;
 
 /**
  * 10進数整数型(32bit)を表す型
+ * 
  * @author satoh
  *
  */
-public class SmallMoneyType extends AbstractNoSizeType<SmallMoneyType>{
+public class SmallMoneyType extends AbstractNoSizeType<SmallMoneyType> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -8658816953027318522L;
+
 	/**
 	 * コンストラクタ
 	 */
-	public SmallMoneyType(){
+	public SmallMoneyType() {
 		this(DataType.SMALLMONEY.getTypeName());
 	}
-	
+
 	/**
 	 * コンストラクタ
 	 */
-	public SmallMoneyType(String dataTypeName){
+	public SmallMoneyType(String dataTypeName) {
 		this.setDataType(DataType.SMALLMONEY);
 		this.initialize(dataTypeName);
 		this.setOctetSize(4L);
 		setDbSpecificType(true);
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
 	@Override
-	public int hashCode(){
+	public int hashCode() {
 		return super.hashCode();
 	}
 
-	/* (non-Javadoc)
+	/*
+	 * (non-Javadoc)
+	 * 
 	 * @see com.sqlapp.data.db.datatype.DbDataType#equals(java.lang.Object)
 	 */
 	@Override
-	public boolean equals(Object obj){
-		if (!super.equals(obj)){
+	public boolean equals(Object obj) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		if (!(obj instanceof SmallMoneyType)){
+		if (!(obj instanceof SmallMoneyType)) {
 			return false;
 		}
 		return true;

@@ -13,8 +13,8 @@ import java.util.Set;
  * @param message         explanation, or {@code null}
  * @param executedSql     SQL that was run, in order
  * @param partitions      partitions the operations were for, in order
- * @param deferredByLimit expired partitions left for later runs by the limit
- *                        of the policy
+ * @param deferredByLimit expired partitions left for later runs by the limit of
+ *                        the policy
  */
 public record PartitionExpiryResult(Status status, PartitionApplySupport.FailureKind failureKind, String sqlState,
 		String message, List<String> executedSql, List<String> partitions, int deferredByLimit) {
@@ -29,7 +29,10 @@ public record PartitionExpiryResult(Status status, PartitionApplySupport.Failure
 		NO_CHANGE,
 		/** The policy has an expiry operation the apply does not allow. */
 		NOT_ALLOWED,
-		/** Not applied: the creation, the clock, the plan, an approval or a permission did not allow it. */
+		/**
+		 * Not applied: the creation, the clock, the plan, an approval or a permission
+		 * did not allow it.
+		 */
 		NOT_APPLIED,
 		/** Not applied: another run holds the run lock of the table. */
 		DEFERRED_CONCURRENT,
@@ -44,9 +47,9 @@ public record PartitionExpiryResult(Status status, PartitionApplySupport.Failure
 		/** The commit result was not known, and the tables are in neither state. */
 		NEEDS_REVIEW,
 		/**
-		 * A detach of the table is pending: a concurrent detach was interrupted, or
-		 * one of another program is waiting. It needs {@code FINALIZE}; no new
-		 * detach is started.
+		 * A detach of the table is pending: a concurrent detach was interrupted, or one
+		 * of another program is waiting. It needs {@code FINALIZE}; no new detach is
+		 * started.
 		 */
 		PENDING_DETACH
 	}
@@ -56,8 +59,8 @@ public record PartitionExpiryResult(Status status, PartitionApplySupport.Failure
 			Status.VERIFIED_APPLIED);
 
 	/** No expiry operation. */
-	public static final PartitionExpiryResult NONE = new PartitionExpiryResult(Status.NONE, null, null, null,
-			List.of(), List.of(), 0);
+	public static final PartitionExpiryResult NONE = new PartitionExpiryResult(Status.NONE, null, null, null, List.of(),
+			List.of(), 0);
 
 	public PartitionExpiryResult {
 		executedSql = executedSql == null ? List.of() : List.copyOf(executedSql);

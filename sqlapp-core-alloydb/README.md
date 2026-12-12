@@ -16,6 +16,138 @@ but the tested public registry had neither `18.3.0` nor `18.1.0`; no unexecuted
 
 ## Use
 
+### Transform models
+
+AlloyDB/Omni 15–17 has a dedicated VIEW, TABLE and INCREMENTAL provider. Use
+`ExecuteMigrationModelsCommand`, `MigrationModelRunner`, Gradle
+`executeMigrationModels` or `runMigrationPipeline` with the existing model
+configuration. PostgreSQL's transaction, staging, validation, output locks and
+privilege checks are reused. No new dependency, special driver or mandatory
+YAML property is added. Version resolution remains 15–17; ordinary PostgreSQL
+and Aurora PostgreSQL retain separate providers.
+
+```yaml
+models:
+  - name: order_totals
+    schema: mart
+    materialized: incremental
+    columns:
+      - {name: id, type: INT}
+      - {name: amount, type: "DECIMAL(12,2)"}
+    primaryKey: [id]
+    query: SELECT id, amount FROM incoming_orders
+```
+
+Connect to a writable primary, using a read-write connection/transaction.
+AlloyDB and Aurora share `PostgresModelConnections.requireWriter`: it checks
+the JDBC read-only flag, `pg_catalog.pg_is_in_recovery()` and
+`pg_catalog.current_setting('transaction_read_only')` without changing settings.
+Preflight, run initialization and model writes reject readers/read-only or
+unknown status before staging/output mutation, including after `beginRun`.
+The check is not a role lock and does not prevent failover or add automatic
+reconnect/retry. See Google's [Omni recovery-state guidance](https://docs.cloud.google.com/alloydb/omni/kubernetes/17.5.0/docs/troubleshoot-kubernetes-operator).
+
+The Runner owns one transaction; model or data-test failure rolls back model
+rows and management/lineage comments. Low-level callers must disable autocommit
+and call `beginRun` before building; the executor uses savepoints and never
+commits or owns the connection. Prefer the Runner/command/pipeline for ordinary
+use. Compatible TABLE rebuilds preserve relation identity, indexes, grants,
+comments and dependent views. TRUNCATE is the default; optional DELETE keeps
+ordinary snapshot readers on old committed rows and leaves vacuum work.
+INCREMENTAL upserts complete declared primary keys, preserves absent keys and
+supports composite/key-only models and empty deltas. Parameters, fixtures,
+data tests and fullRefresh follow PostgreSQL semantics. VIEW uses compatible
+CREATE OR REPLACE. Structural/PK/kind changes and incompatible view columns
+are refused, including with fullRefresh.
+
+Management/lineage comments use `sqlapp-alloydb-transform:1`, including resolved
+model/schema/relation names. Existing PostgreSQL and Aurora markers are not
+adopted. Preserve/move such outputs aside after review rather than changing
+their markers to bypass validation. Existing default PostgreSQL/Aurora marker
+formats are unchanged. Owner and data-privilege requirements remain enforced;
+incoming FKs, write-altering triggers/rules, policies, inheritance/partitions,
+identity/generated columns and owned sequences retain the common restrictions.
+
+The native PostgreSQL output advisory-lock identity is shared across all three
+providers, so changing product selection cannot bypass exclusion for the same
+output. The default transaction-local lock timeout is three seconds. Catalog
+preflight remains one set-based query for selected outputs; separate connection
+role probes do not issue a metadata SELECT per table/column/index. Applications
+writing the same outputs still need coordination, and there is no common input
+snapshot guarantee.
+
+Transaction evidence reports product `AlloyDB`, engine version, top-level
+`xid8`, replacement mode, timeout and a `pg_xact_status` query. Lost commit
+acknowledgement or unconfirmed rollback remains uncertain: inspect outputs,
+lineage and reports, and use the recorded query on the same cluster/database
+primary when available. Old/discarded status or unavailable service permissions
+does not prove rollback. No automatic recovery platform is introduced.
+
+Transform does not explicitly enable/populate the columnar engine, change its
+flags or recreate vendor indexes. Engine-managed caches/population still follow
+the database configuration. Relational correctness tests do not qualify columnar/vector
+performance, HA, managed IAM/roles or Google Cloud failover.
+
+```shell
+./gradlew :sqlapp-core-alloydb:test :sqlapp-core-alloydb:assemble
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*AlloyDB*TransformIntegrationTest'
+```
+
+The second command creates/removes official Omni 15.17.0/16.8.0/17.9.0
+containers with 256 MiB shared memory. Each owns its test schemas and temporary
+privilege-test role. It uses real automatic AlloyDB identification, with no JDBC
+product-name wrapper and no external connection environment variables. The
+shared contract covers native SQL, TRUNCATE/DELETE, keys/value preservation,
+lineage, privileges, output locks, transaction status, rollback and command/
+pipeline PUBLISH. Additional cases check provider/marker separation, read-only
+rejection and unchanged columnar configuration. Managed Google Cloud AlloyDB
+Transform remains unverified; these commands do not run `alloydbExternalTest`.
+
+#### Executed Transform verification (2026-12-12)
+
+Java 25 / repository Gradle Wrapper, with task-local build outputs:
+
+| Official image | Reported PostgreSQL engine | Tests | Failures / errors / skips |
+| --- | --- | ---: | --- |
+| `google/alloydbomni:15.17.0` | 15.17 | 16 | 0 / 0 / 0 |
+| `google/alloydbomni:16.8.0` | 16.8 | 16 | 0 / 0 / 0 |
+| `google/alloydbomni:17.9.0` | 17.9 | 16 | 0 / 0 / 0 |
+
+The same run passed 15 Aurora-identity upstream PostgreSQL 17.9 regression cases
+and 12 ordinary PostgreSQL 17.9 cases: 75 container cases total. Module tests
+passed for AlloyDB (38), Aurora PostgreSQL (29) and PostgreSQL (605 passed, 19
+existing external-DB cases skipped); AlloyDB assembly also passed. An initial
+matrix attempt stopped at Docker initialization while the daemon was offline.
+After restoring Docker, the entire matrix was rerun successfully. Every test
+used an owned disposable local container; no managed-service endpoint was used.
+
+### Transform（日本語）
+
+AlloyDB／Omni 15〜17のVIEW／TABLE／INCREMENTAL providerを実装しました。Postgresの
+トランザクション・一時表・検証・権限・advisory lockを再利用し、新しい依存・ドライバー・
+必須設定は追加しません。既存のRunner・コマンド・Gradleタスク・pipelineと同じYAMLを使います。
+
+Auroraとwriter／read-write検査を共通化し、JDBCのread-onlyフラグ、pg_is_in_recovery、
+transaction_read_onlyを設定変更なしで確認します。事前検証・run開始・モデル構築前に検査し、
+beginRun後も再確認します。readerや不明な状態で一時表／出力を変更せずに停止します。
+role固定やfailover防止、自動再接続／再実行の保証ではありません。
+
+通常はRunnerが所有する1トランザクションで実行し、モデル／データテストの失敗で行・所有権・
+lineageコメントをrollbackします。TABLEは管理表の実体・索引・権限・コメント・依存VIEWを維持し、
+既定のTRUNCATEまたは任意指定のDELETEで行を置換します。INCREMENTALは完全なPKで追加・更新し、
+デルタにない行を維持します。列／PK／種別の自動変更はありません。
+
+所有権はsqlapp-alloydb-transform:1専用コメントで管理し、Postgres／Auroraの出力を自動取得しません。
+既定3秒のlock_timeoutとadvisory lockは共通の実装を使います。結果にはAlloyDBの製品名、transaction ID、
+状態確認SQLなどを残します。commit不明／rollback未確認では出力・lineage・レポートを確認してから
+再実行してください。columnar設定やキャッシュ管理、vector性能の調整は行いません。
+
+検証は公式Omni 15／16／17の使い捨てコンテナで実際のサーバー自動識別を使います。
+製品名を差し替えたPostgreSQLではありません。Google Cloudの管理サービスでのTransform実機検証は
+未実施で、HA・管理role・IAM・failoverの確認は別途必要です。
+
+### Dialect selection
+
 Add `com.sqlapp:sqlapp-core-alloydb` at the same version as the other sqlapp
 artifacts. Continue using the existing high-level entry point:
 

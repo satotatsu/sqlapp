@@ -48,9 +48,8 @@ public abstract class AbstractCatalogObjectMetadataReader<T extends AbstractDbOb
 	}
 
 	@SuppressWarnings("unchecked")
-	protected AbstractDbObjectCollection<T> getSchemaObjectList(
-			Catalog catalog){
-		return (AbstractDbObjectCollection<T>)getSchemaObjectProperties().getValue(catalog);
+	protected AbstractDbObjectCollection<T> getSchemaObjectList(Catalog catalog) {
+		return (AbstractDbObjectCollection<T>) getSchemaObjectProperties().getValue(catalog);
 	}
 
 	protected abstract SchemaObjectProperties getSchemaObjectProperties();
@@ -60,8 +59,7 @@ public abstract class AbstractCatalogObjectMetadataReader<T extends AbstractDbOb
 	 * 
 	 */
 	protected ParametersContext defaultParametersContext(Connection connection) {
-		ParametersContext context = newParametersContext(connection,
-				this.getCatalogName());
+		ParametersContext context = newParametersContext(connection, this.getCatalogName());
 		return context;
 	}
 }

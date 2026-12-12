@@ -358,8 +358,8 @@ public class BulkMigrationJobConfigurationResolver {
 		// ".schema.table": a target without a catalog, such as Oracle, where
 		// schema.table would keep the source table's catalog.
 		final boolean noCatalog = parts.length == 3 && parts[0].isEmpty();
-		if (parts.length < 1 || parts.length > 3 || java.util.Arrays.stream(parts).skip(noCatalog ? 1 : 0)
-				.anyMatch(String::isBlank)) {
+		if (parts.length < 1 || parts.length > 3
+				|| java.util.Arrays.stream(parts).skip(noCatalog ? 1 : 0).anyMatch(String::isBlank)) {
 			throw new CommandException("targetTable must be table, schema.table, catalog.schema.table or"
 					+ " .schema.table: " + effectiveName);
 		}

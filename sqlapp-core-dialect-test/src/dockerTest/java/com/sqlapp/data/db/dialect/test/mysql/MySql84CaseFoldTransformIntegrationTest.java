@@ -2,6 +2,6 @@
 package com.sqlapp.data.db.dialect.test.mysql;
 
 class MySql84CaseFoldTransformIntegrationTest extends MySqlTransformIntegrationSupport {
-	@Override String image() { return "mysql:8.4"; }
+	@Override protected String image() { return "mysql:8.4"; }
 	@Override protected int lowerCaseTableNames() { return 1; }
 }

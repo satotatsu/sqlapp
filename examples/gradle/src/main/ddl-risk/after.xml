@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<catalog xml:space="preserve" name="PUBLIC" productName="HSQL Database Engine" productMajorVersion="2" productMinorVersion="7">
+	<schemas>
+		<schema name="PUBLIC">
+			<tables>
+				<table name="CUSTOMERS">
+					<columns>
+						<column name="CUSTOMER_ID" dataType="INT" notNull="true"/>
+						<column name="NAME" dataType="VARCHAR" length="50" notNull="true"/>
+						<column name="EMAIL" dataType="VARCHAR" length="200" notNull="true"/>
+						<column name="STATUS" dataType="VARCHAR" length="10" notNull="true" defaultValue="'ACTIVE'"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="PK_CUSTOMERS">
+							<columns>
+								<column name="CUSTOMER_ID"/>
+							</columns>
+						</primaryKeyConstraint>
+						<uniqueConstraint name="UK_CUSTOMERS_EMAIL">
+							<columns>
+								<column name="EMAIL"/>
+							</columns>
+						</uniqueConstraint>
+					</constraints>
+				</table>
+				<table name="ORDERS">
+					<columns>
+						<column name="ORDER_ID" dataType="BIGINT" notNull="true"/>
+						<column name="CUSTOMER_ID" dataType="INT" notNull="true"/>
+						<column name="AMOUNT" dataType="DECIMAL" length="8" scale="2"/>
+						<column name="ORDERED_AT" dataType="TIMESTAMP" notNull="true" defaultValue="CURRENT_TIMESTAMP"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="PK_ORDERS">
+							<columns>
+								<column name="ORDER_ID"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+			</tables>
+		</schema>
+	</schemas>
+</catalog>

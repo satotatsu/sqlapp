@@ -43,7 +43,7 @@ public abstract class AbstractCreateMviewLogFactory<S extends AbstractSqlBuilder
 		} else {
 			builder.create().materialized().view().log().on();
 			builder.name(obj, this.getOptions().isDecorateSchemaName());
-			if (!CommonUtils.isEmpty(obj.getTableSpaceName())){
+			if (!CommonUtils.isEmpty(obj.getTableSpaceName())) {
 				builder.lineBreak()._add(obj.getTableSpaceName());
 			}
 		}

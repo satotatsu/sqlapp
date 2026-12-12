@@ -155,7 +155,7 @@ other table changes use the restricted diff-based ALTER implementation above.
 Catalog queries are local to this module. A table set uses one `SQL_TABLES`
 query, one JDBC `getColumns` call, two set-based index queries (indexes and
 primary keys), one `SQL_REFERENTIAL_CONSTRAINTS` query and one `SQL_CHECKS` query
-(six calls in total, or seven when abstract-column resolution is needed). The query count does
+plus one set-based column-type/array-bound query (seven calls for a nonempty table set). The query count does
 not grow per table or column. Multiple-table JDBC selections are widened and
 filtered in memory, rather than narrowed to the first selected table.
 
@@ -178,21 +178,43 @@ Only basic table metadata is currently a recreation target. CHECK and foreign-ke
 recreation require the encoding and referenced primary-key information described
 above. FIX/partitioned/
 shared table attributes are retained in specifics and table recreation rejects
-them. Cluster/plugin/excluded-value indexes also fail explicitly. Generic JDBC
+them. Other plugin and excluded-value indexes also fail explicitly. Generic JDBC
 column metadata is not a complete representation of HiRDB-specific attributes;
-arrays, SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and column
+SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and column
 recovery settings still require catalog enrichment before round-trip support.
 
 ## Remaining work before claiming server support
 
-- Remaining ALTER TABLE changes, standalone CHECK/FOREIGN KEY changes, catalog DDL,
-  procedure argument modeling, array function signatures, synonyms, privileges and temporary tables.
-- Other plugin/partial-structure/partitioned indexes, cluster-key column/order changes,
-  advanced table storage and column attributes.
-- Arrays, user-defined type metadata, sequence current values/identity behavior,
-  pagination and dummy-table SELECT.
-- JDBC bulk transfer behavior, transaction guarantees, DDL rollback behavior,
-  datatype literals, reserved words and byte-length boundary verification.
+| Remaining area | Status / limitation |
+| --- | --- |
+| General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
+| Temporary tables | Basic GLOBAL TEMPORARY TABLE DDL, lifetime metadata and recreation are implemented. Data access requires a temporary-table RD area; the trial lacks one. Constraints/indexes and specialized table kinds remain unsupported. |
+| Physical metadata | FIX/shared/partitioned tables, SYSTEM GENERATED/WITH DEFAULT, LOB placement, compression and recovery attributes need enrichment and recreation support. |
+| Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
+| Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
+| Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
+| Administration | Catalog, privilege and synonym operations are not claimed as supported. |
+| Data transfer | JDBC arrays/XML/interval transfer, bulk warnings/counts and transaction/DDL rollback guarantees need separate verification. |
+| Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
+
+Procedure parameters now share the function parameter decoder and are fetched in
+one joined query. IN, OUT and INOUT directions and callable outputs were verified
+on 10-00, as were CHECK/FK recreation, rejection of invalid rows and DELETE CASCADE.
+
+One-dimensional repeating columns use `Column.arrayDimension=1`, lower bound 1
+and inclusive upper bound 2..30000 (a native array-bound convention). CREATE,
+batched bound extraction and element access were verified on 10-00. Scalar
+constraints, unsupported element types and multidimensional shapes are rejected.
+Java arrays/collections produce `ARRAY[...]` literals; empty arrays produce NULL.
+Growing bounds generate `ALTER TABLE ... CHANGE ... ARRAY[n]`; shrinking is rejected.
+Literal-based insertion and bound growth from 3 to 5 elements were also verified
+on 10-00, including insertion and retrieval of the fifth element after ALTER.
+
+`HiRDB.createSqlBuilder()` now returns `HiRDBSqlBuilder`, adding `limit(rows)`,
+`limit(rows, offset)` and `offset(rows)`. Limits are validated before appending.
+LIMIT 0, ordered LIMIT/OFFSET and LIMIT ALL OFFSET were verified on 10-00.
+These are additive APIs; procedure arguments and repeating-column bounds now
+appear in extracted Schema models. No shared-core API or dependency changed.
 
 Unsupported registered operations and unregistered object/SQL combinations throw
 an exception instead of returning an empty script. Do not treat this initial
@@ -305,8 +327,9 @@ this repository.
 ```
 
 `hirdbIntegrationTest` is separate from `test` and `check`, uses the selected schema,
-and issues no DDL/DML. It currently checks product resolution and complete table
-metadata loading. It has not been executed against a server. Review generated DDL
+and its read-only smoke tests issue no DDL/DML; dedicated DDL tests additionally
+require explicit opt-in. Product resolution, metadata loading and the dedicated
+scenarios above have been executed against 10-00. Review generated DDL
 before performing a separate, explicitly authorized recreation test in another
 empty schema. Then expand coverage to data round trips, defaults, quoted and
 Japanese names, key/index order, LOBs, error propagation and transaction behavior.
@@ -336,7 +359,7 @@ HiRDBの構文に変換できないため拒否します。CHECK制約の取得�
 
 差分ベースの限定的なALTER、スキーマDDL、順序数生成子の定義、ルーチン・トリガの
 完全なCREATE定義の取得・再生成、HiRDB固有の間隔型を追加しました。順序数生成子の現在値、
-CHECK・外部キーの単独追加削除、繰返し列、物理配置・列属性の完全な往復は未対応です。
+CHECK・外部キーの単独追加削除、物理配置・列属性の完全な往復は未対応です。
 通常・UNIQUE・PRIMARYクラスタキーは`IndexType.Clustered`でモデル化し、表のCREATE内に
 生成します。列順・降順・一意性・RDエリアを保持した実機再生成を確認しました。空表では非PRIMARY
 クラスタキーの一意性を単独で切替可能です。列の入替などは未対応です。INTEGER・SMALLINT・DECIMALシーケンス、引数付き手続き・関数、
@@ -350,3 +373,48 @@ XMLプラグイン索引`SI_IDX`を含むUSER1全体の取得も成功しまし�
 通常テストはDB接続なしです。実機テストは別タスクです。専用オブジェクトの作成・変更・削除には
 追加で`HIRDB_ALLOW_DDL=true`を設定し、上記の専用テストメソッドを選択してください。
 既存の同名表があれば停止し、削除しません。CHECK取得時の文字コード指定も引き続き必要です。
+
+今回の追加では、手続きのIN／OUT／INOUT引数と出力値、1次元繰返し列の取得・再生成・
+要素参照、LIMIT／OFFSET、CHECK・外部キーの再生成と違反拒否・CASCADEを10-00で確認しました。
+配列リテラルによる挿入と上限3→5への拡張、拡張後の第5要素の挿入・取得も実機確認済みです。
+一時表は`TableType.Temporary`で作成・取得・再生成できます。COMMIT時の動作は
+`hirdb.TMP_COMMIT_ROWS=D`（既定DELETE）／`P`（PRESERVE）で指定します。
+両定義の実機再生成は確認済みです。データ操作は試用環境の一時表用RDエリア不足で
+`KFPA19704-E`となり、COMMIT時のデータ寿命は未検証です。
+一時表の制約・索引・明示RDエリアは未対応として拒否し、ALTERも拒否します。
+未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
+
+The latest 10-00 regression run passed 14 selected real-database tests with no skips.
+It excluded XML index creation because its dedicated LOB area had already been
+removed; the schema-wide read-only test still included the existing SI_IDX.
+Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
+and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
+The offline module check passed 63 tests. The temporary-table data-lifetime test
+was excluded from this successful regression; its earlier INSERT attempt failed
+with NO_RDAREA as described below.
+
+## Temporary tables (10-00)
+
+Use the usual table CREATE entry point with `tableType=Temporary`. The optional
+`hirdb.TMP_COMMIT_ROWS` specific accepts `D` (default, DELETE ROWS) or `P`
+(PRESERVE ROWS). Invalid values and lifetime attributes on permanent tables fail.
+The existing table-set query reads both BASE TABLE and GLOBAL TEMPORARY entries,
+preserving the native lifetime in the Schema model without additional queries.
+Basic CREATE, full metadata extraction, DROP and recreation were verified for
+both lifetimes. The shared-core API and dependencies are unchanged.
+
+Constraints/indexes, explicit RD areas, BLOB and abstract-type temporary columns
+are outside this implementation. Temporary-table ALTER is rejected (10-00 does
+not support ALTER TABLE on temporary tables). Specialized non-file table kinds
+are still rejected rather than downgraded to permanent tables.
+
+The local data-access attempt failed with KFPA19704-E (NO_RDAREA); no temporary
+RD area was created or existing storage changed. To test INSERT and COMMIT
+lifetime semantics after an administrator prepares a suitable temporary-table
+RD area, explicitly set `HIRDB_ALLOW_TEMPORARY_DATA=true` and select
+`*temporaryTablesRespectCommitLifetime`. This prerequisite is separate from
+`HIRDB_ALLOW_DDL`. Without it, that data test is skipped, while
+`*temporaryTablesRecreateWithBothLifetimes` still verifies DDL and metadata.
+
+View recreation with modeled column aliases and complete source readback was
+also executed on 10-00, including a SELECT from the recreated view.

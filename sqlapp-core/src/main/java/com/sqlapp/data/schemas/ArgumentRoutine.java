@@ -42,15 +42,9 @@ import com.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
-		Routine<T> implements ExecuteAsProperty<T>, SpecificNameProperty<T>,DeterministicProperty<T>
-	,ParallelProperty<T>
-	,SqlDataAccessProperty<T>
-	,SqlSecurityProperty<T>
-	,SavepointLevelProperty<T>
-	,MaxDynamicResultSetsProperty<T>
-	,ArgumentsProperty<T>
-	{
+public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends Routine<T> implements ExecuteAsProperty<T>,
+		SpecificNameProperty<T>, DeterministicProperty<T>, ParallelProperty<T>, SqlDataAccessProperty<T>,
+		SqlSecurityProperty<T>, SavepointLevelProperty<T>, MaxDynamicResultSetsProperty<T>, ArgumentsProperty<T> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = 8421121636119616875L;
@@ -81,8 +75,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/** 引数 */
-	protected NamedArgumentCollection<T> arguments = new NamedArgumentCollection<T>(
-			this);
+	protected NamedArgumentCollection<T> arguments = new NamedArgumentCollection<T>(this);
 	/** 決定性 */
 	private Boolean deterministic = null;
 	/** 平行実行 */
@@ -106,8 +99,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractSchemaObject#equals(java.lang.Object,
+	 * @see com.sqlapp.data.schemas.AbstractSchemaObject#equals(java.lang.Object,
 	 * com.sqlapp.data.schemas.EqualsHandler)
 	 */
 	@Override
@@ -137,8 +129,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 		if (!equals(SchemaProperties.SAVEPOINT_LEVEL, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.MAX_DYNAMIC_RESULT_SETS, val,
-				equalsHandler)) {
+		if (!equals(SchemaProperties.MAX_DYNAMIC_RESULT_SETS, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaObjectProperties.ARGUMENTS, val, equalsHandler)) {
@@ -150,8 +141,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	/*
 	 * (non-Javadoc)
 	 * 
-	 * @see
-	 * com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
+	 * @see com.sqlapp.data.schemas.AbstractNamedObject#toStringDetail(com.sqlapp
 	 * .util.ToStringBuilder)
 	 */
 	@Override
@@ -168,8 +158,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	@Override
-	protected void writeXmlOptionalAttributes(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.DETERMINISTIC.getLabel(), this.getDeterministic());
 		stax.writeAttribute(SchemaProperties.PARALLEL.getLabel(), this.getParallel());
@@ -177,13 +166,11 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 		stax.writeAttribute(SchemaProperties.SQL_SECURITY.getLabel(), this.getSqlSecurity());
 		stax.writeAttribute(SchemaProperties.EXECUTE_AS.getLabel(), this.getExecuteAs());
 		stax.writeAttribute(SchemaProperties.SAVEPOINT_LEVEL.getLabel(), this.getSavepointLevel());
-		stax.writeAttribute(SchemaProperties.MAX_DYNAMIC_RESULT_SETS.getLabel(),
-				this.getMaxDynamicResultSets());
+		stax.writeAttribute(SchemaProperties.MAX_DYNAMIC_RESULT_SETS.getLabel(), this.getMaxDynamicResultSets());
 	}
 
 	@Override
-	protected void writeXmlOptionalValues(StaxWriter stax)
-			throws XMLStreamException {
+	protected void writeXmlOptionalValues(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalValues(stax);
 		if (!isEmpty(this.getArguments())) {
 			this.getArguments().writeXml(stax);
@@ -195,8 +182,8 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	 */
 	protected void renewParent() {
 		if (this.getParent() != null) {
-			if (this.getParent() instanceof AbstractBaseDbObjectCollection){
-				((AbstractBaseDbObjectCollection<?>)this.getParent()).renew();
+			if (this.getParent() instanceof AbstractBaseDbObjectCollection) {
+				((AbstractBaseDbObjectCollection<?>) this.getParent()).renew();
 			}
 		}
 	}
@@ -210,8 +197,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param deterministic
-	 *            the deterministic to set
+	 * @param deterministic the deterministic to set
 	 */
 	@Override
 	public T setDeterministic(Boolean deterministic) {
@@ -245,8 +231,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param sqlDataAccess
-	 *            the sqlDataAccess to set
+	 * @param sqlDataAccess the sqlDataAccess to set
 	 */
 	@Override
 	public T setSqlDataAccess(SqlDataAccess sqlDataAccess) {
@@ -263,8 +248,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param sqlSecurity
-	 *            the sqlSecurity to set
+	 * @param sqlSecurity the sqlSecurity to set
 	 */
 	@Override
 	public T setSqlSecurity(SqlSecurity sqlSecurity) {
@@ -281,8 +265,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param executeAs
-	 *            the executeAs to set
+	 * @param executeAs the executeAs to set
 	 */
 	@Override
 	public T setExecuteAs(String executeAs) {
@@ -305,8 +288,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param savepointLevel
-	 *            the savepointLevel to set
+	 * @param savepointLevel the savepointLevel to set
 	 */
 	@Override
 	public T setSavepointLevel(SavepointLevel savepointLevel) {
@@ -323,8 +305,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	/**
-	 * @param maxDynamicResultSets
-	 *            the maxDynamicResultSets to set
+	 * @param maxDynamicResultSets the maxDynamicResultSets to set
 	 */
 	@Override
 	public T setMaxDynamicResultSets(Number maxDynamicResultSets) {
@@ -335,10 +316,9 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 		}
 		return instance();
 	}
-	
+
 	/**
-	 * @param maxDynamicResultSets
-	 *            the maxDynamicResultSets to set
+	 * @param maxDynamicResultSets the maxDynamicResultSets to set
 	 */
 	@Override
 	public T setMaxDynamicResultSets(int maxDynamicResultSets) {
@@ -347,7 +327,7 @@ public abstract class ArgumentRoutine<T extends ArgumentRoutine<T>> extends
 	}
 
 	@Override
-	protected void validate(){
+	protected void validate() {
 		this.arguments.validate();
 	}
 }

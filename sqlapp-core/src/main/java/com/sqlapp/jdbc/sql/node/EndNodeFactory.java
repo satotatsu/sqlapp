@@ -20,17 +20,18 @@
 package com.sqlapp.jdbc.sql.node;
 
 import java.util.regex.Pattern;
+
 /**
  * endノードのファクトリ
+ * 
  * @author satoh
  *
  */
-public class EndNodeFactory extends AbstractCommentNodeFactory<EndNode>{
+public class EndNodeFactory extends AbstractCommentNodeFactory<EndNode> {
 
-	protected static final Pattern[] MATCH_PATTERNS=new Pattern[]{
-		Pattern.compile("/\\*end\\*/", Pattern.CASE_INSENSITIVE)
-	};
-    
+	protected static final Pattern[] MATCH_PATTERNS = new Pattern[] {
+			Pattern.compile("/\\*end\\*/", Pattern.CASE_INSENSITIVE) };
+
 	@Override
 	public EndNode newInstance() {
 		return new EndNode();

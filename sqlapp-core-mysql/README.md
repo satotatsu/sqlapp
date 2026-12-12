@@ -133,7 +133,7 @@ Opt-in tests create and remove disposable MySQL containers; they never read
 external connection environment variables:
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*MySql*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
 ```
 
 The ordinary module tests require no database. Real-engine verification uses

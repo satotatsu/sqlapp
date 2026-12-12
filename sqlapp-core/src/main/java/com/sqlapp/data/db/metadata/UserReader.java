@@ -24,19 +24,19 @@ import com.sqlapp.data.schemas.DbObjects;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.User;
 
-public abstract class UserReader extends AbstractCatalogNamedObjectMetadataReader<User>{
+public abstract class UserReader extends AbstractCatalogNamedObjectMetadataReader<User> {
 	/**
 	 * ユーザー名
 	 */
-	protected static final String USER_NAME="user_name";
+	protected static final String USER_NAME = "user_name";
 	/**
 	 * パスワード
 	 */
-	public static final String PASSWORD="password";
+	public static final String PASSWORD = "password";
 	/**
 	 * オブジェクト名
 	 */
-	private String objectName=null;
+	private String objectName = null;
 
 	public String getObjectName() {
 		return objectName;
@@ -51,12 +51,12 @@ public abstract class UserReader extends AbstractCatalogNamedObjectMetadataReade
 	}
 
 	@Override
-	protected SchemaObjectProperties getSchemaObjectProperties(){
+	protected SchemaObjectProperties getSchemaObjectProperties() {
 		return SchemaObjectProperties.USERS;
 	}
 
 	@Override
-	protected String getNameLabel(){
+	protected String getNameLabel() {
 		return DbObjects.USER.getCamelCaseNameLabel();
 	}
 }

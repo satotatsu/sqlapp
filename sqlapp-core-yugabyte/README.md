@@ -213,3 +213,35 @@ set-based query, including range-split boundaries. Sequence configuration uses
 the shared single-query PostgreSQL reader on both YSQL engine baselines.
 See the [metadata audit fixes](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11)
 for query-count coverage and preserved HASH grouping behavior.
+
+## sqlapp Transform
+
+VIEW, TABLE and INCREMENTAL models use the shared PostgreSQL executor on the
+**PG15 YSQL engine**, with product-specific ownership comments. PG11 YSQL retains
+its existing metadata and SQL support but has no Transform provider.
+
+Configure `replacement=DELETE` explicitly. TRUNCATE is not transactional in YSQL
+and is rejected before output changes. The server must expose and enable
+`yb_ddl_transaction_block_enabled` and `yb_enable_advisory_locks`, with
+`yb_disable_ddl_transaction_block_for_read_committed=off`. sqlapp checks these
+capabilities without enabling server flags. Transactional DDL is an early-access
+YugabyteDB feature: enable it only under the vendor's supported conditions,
+including its CDC restrictions. See [transactional DDL](https://docs.yugabyte.com/stable/architecture/transactions/transactional-ddl/).
+
+The Runner owns one transaction for the complete run. Per-model savepoints are
+not used because YSQL restricts their combination with DDL. On any model or data
+test failure, roll back the complete run; do not catch an executor failure and
+continue materializing models on that transaction. Existing compatible tables
+retain identity, indexes, grants and dependent views. Structural rebuilds and
+unsupported PostgreSQL output features are rejected. Native transaction advisory
+locks coordinate sqlapp output writers. They do not coordinate other applications.
+
+PostgreSQL local XIDs do **not** establish the outcome of a distributed DocDB
+transaction. Evidence therefore has no transaction ID or status query. A lost
+commit acknowledgement remains uncertain and requires reconciliation, never a
+blind retry. No new module dependency or YAML format is introduced.
+
+The dedicated disposable-container tests target `yugabytedb/yugabyte:2026.1.2.0-b137`
+with transactional DDL explicitly enabled; the release number is distinct from
+the PG15 engine version. Multi-node and managed-service behavior needs separate
+qualification.

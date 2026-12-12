@@ -40,6 +40,23 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	public List<SqlOperation> createSql(Table table) {
+		if (table.getTableType() != null && table.getTableType() != Table.TableType.File
+				&& table.getTableType() != Table.TableType.Temporary)
+			throw new UnsupportedOperationException("HiRDB specialized table DDL is not implemented");
+		String commitRows = table.getSpecifics().get("hirdb.TMP_COMMIT_ROWS");
+		if (commitRows != null && (table.getTableType() != Table.TableType.Temporary
+				|| (!"D".equals(commitRows) && !"P".equals(commitRows))))
+			throw new IllegalArgumentException("hirdb.TMP_COMMIT_ROWS requires a temporary table and D or P");
+		if (table.getTableType() == Table.TableType.Temporary) {
+			if (table.getTableSpaceName() != null || !table.getConstraints().isEmpty() || !table.getIndexes().isEmpty())
+				throw new UnsupportedOperationException("HiRDB temporary-table areas, constraints and indexes are not implemented");
+			for (Column column : table.getColumns())
+				if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.BLOB
+						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML
+						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER
+						|| column.getCheckConstraint() != null)
+					throw new UnsupportedOperationException("Unsupported HiRDB temporary-table column: " + column.getName());
+		}
 		if (getOptions().isCreateIfNotExists())
 			throw new UnsupportedOperationException("HiRDB has no CREATE TABLE IF NOT EXISTS");
 		if (table.getColumns().isEmpty())
@@ -60,6 +77,14 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 		if (clusters > 1)
 			throw new IllegalArgumentException("HiRDB permits only one CLUSTER KEY per table");
 		return super.createSql(table);
+	}
+
+	@Override
+	protected void addCreateObject(Table table, AbstractSqlBuilder<?> builder) {
+		if (table.getTableType() == Table.TableType.Temporary)
+			builder._add("CREATE GLOBAL TEMPORARY TABLE ").name(table, getOptions().isDecorateSchemaName());
+		else
+			super.addCreateObject(table, builder);
 	}
 
 	@Override
@@ -86,6 +111,11 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	protected void addOption(Table table, AbstractSqlBuilder<?> builder) {
+		if (table.getTableType() == Table.TableType.Temporary) {
+			builder._add(" ON COMMIT ")._add("P".equals(table.getSpecifics().get("hirdb.TMP_COMMIT_ROWS"))
+					? "PRESERVE" : "DELETE")._add(" ROWS");
+			return;
+		}
 		if (table.getTableSpaceName() != null)
 			builder._add(" IN ").name(table.getTableSpaceName());
 	}

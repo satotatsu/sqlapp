@@ -39,7 +39,7 @@ public abstract class AbstractCreateViewFactory<S extends AbstractSqlBuilder<?>>
 		if (!isEmpty(obj.getDefinition())) {
 			builder._add(obj.getDefinition());
 		} else {
-			if (!CommonUtils.isEmpty(obj.getStatement())){
+			if (!CommonUtils.isEmpty(obj.getStatement())) {
 				createObject(obj, builder);
 				builder.name(obj, this.getOptions().isDecorateSchemaName());
 				builder.lineBreak().as();
