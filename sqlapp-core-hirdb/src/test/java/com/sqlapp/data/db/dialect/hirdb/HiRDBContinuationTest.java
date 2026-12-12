@@ -275,6 +275,78 @@ class HiRDBContinuationTest {
 		assertThrows(UnsupportedOperationException.class, () -> factory.createDiffSql(widened.diff(table)));
 	}
 
+	@Test
+	void nativeColumnDefaultValidationKeepsGeneratedDatesDistinctFromIdentity() {
+		var table = new Table("T");
+		var column = new Column("D").setDataType(DataType.DATE).setNotNull(true);
+		table.getColumns().add(column);
+		column.getSpecifics().put("hirdb.DEFAULT_COLUMN", "Y");
+		column.getSpecifics().put("hirdb.SYSTEM_GENERATED", "Y");
+		var registry = dialect.createSqlFactoryRegistry();
+		assertTrue(registry.createSql(table, SqlType.CREATE).getFirst().getSqlText()
+				.contains("NOT NULL WITH DEFAULT SYSTEM GENERATED"));
+		column.setDefaultValue("CURRENT_DATE");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		column.setDefaultValue(null).setDataType(DataType.INT);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		column.getSpecifics().put("hirdb.SYSTEM_GENERATED", "N");
+		column.setNotNull(false);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+	}
+
+	@Test
+	void lobColumnRequiresPlacementAndKeepsDeclaredLength() {
+		var table = new Table("T");
+		var column = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+		table.getColumns().add(column);
+		var registry = dialect.createSqlFactoryRegistry();
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		column.getSpecifics().put("hirdb.LOB_RDAREA", "LOB");
+		column.getSpecifics().put("hirdb.RECOVERY_TYPE", "A");
+		assertTrue(registry.createSql(table, SqlType.CREATE).getFirst().getSqlText()
+				.contains("BLOB(1024) RECOVERY ALL IN LOB"));
+		column.setDataType(DataType.INT);
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.CREATE));
+	}
+
+	@Test
+	void columnCompressionAndSuppressionRejectIneffectiveOrInvalidSettings() {
+		var table = new Table("T");
+		var column = new Column("B").setDataType(DataType.BINARY).setLength(1024);
+		table.getColumns().add(column);
+		column.getSpecifics().put("hirdb.COMPRESS_COLUMN", "Y");
+		column.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", "31999");
+		var registry = dialect.createSqlFactoryRegistry();
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		column.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", "32000");
+		assertTrue(registry.createSql(table, SqlType.CREATE).getFirst().getSqlText().contains("COMPRESSED BY 32000"));
+		column.setLength(255);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		column.getSpecifics().clear();
+		column.setDataType(DataType.CHAR).setLength(4);
+		column.getSpecifics().put("hirdb.SUPPRESS_INF", "Y");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+	}
+
+	@Test
+	void sharedTableRequiresPermanentFixedLayout() {
+		var table = new Table("T");
+		table.getColumns().add(new Column("ID").setDataType(DataType.INT).setNotNull(true));
+		table.getSpecifics().put("hirdb.SHARED", "S");
+		var registry = dialect.createSqlFactoryRegistry();
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+		table.getSpecifics().put("hirdb.FIX_TABLE", "F");
+		assertTrue(
+				registry.createSql(table, SqlType.CREATE).getFirst().getSqlText().startsWith("CREATE SHARE FIX TABLE"));
+		table.setTableType(Table.TableType.Temporary);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+	}
+
+	@Test void blobFunctionSignatureDoesNotRequireColumnStorage() {
+		var function=new Function("F"); function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
+		assertTrue(dialect.createSqlFactoryRegistry().createSql(function,SqlType.DROP).getFirst().getSqlText().contains("BLOB(1024)"));
+	}
+
 	private Map<String, Object> parameter(int number, String mode) {
 		byte[] source = "CREATE PROCEDURE APP.P(IN A INT,OUT B INT,INOUT C INT) BEGIN SET B=A; SET C=C+1; END"
 				.getBytes(StandardCharsets.UTF_8);

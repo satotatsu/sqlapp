@@ -48,6 +48,11 @@ final class HiRDBPhysicalSupport {
 
 	static void validateTable(Table table) {
 		var values = table.getSpecifics();
+		String shared = values.get("hirdb.SHARED");
+		if (shared != null && !"S".equals(shared))
+			throw new IllegalArgumentException("hirdb.SHARED must be S");
+		if (shared != null && (!fixed(table) || table.getTableType() == Table.TableType.Temporary))
+			throw new IllegalArgumentException("HiRDB SHARE requires a permanent FIX table");
 		String fixed = values.get("hirdb.FIX_TABLE");
 		if (fixed != null && !Set.of("F", "N").contains(fixed))
 			throw new IllegalArgumentException("hirdb.FIX_TABLE must be F or N");

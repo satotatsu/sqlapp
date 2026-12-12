@@ -275,25 +275,65 @@ of errors. None of this requires a journal-based admission or resolution service
 
 ### Delivery 1b: structural rebuild and recovery integration
 
-Status: proposed; outside delivery 1a acceptance.
+Status: proposed; scope narrowed to two items on 2026-12-12; outside delivery 1a acceptance.
 
-Defer structural changes and incompatible VIEW replacement to 1b. Plan catalog
-changes before mutation, refuse unsupported external dependencies, detach affected
-selected views in reverse existing dependency order and rebuild every model in
-new mixed dependency order, including TABLE -> VIEW -> TABLE. Never use CASCADE;
-partial selections must not silently expand. All changes share the model transaction.
+1b adds exactly two capabilities: structural rebuild and restart after an uncertain
+commit. Other findings are deferred or unsupported, as listed at the end of this section.
 
-Add automatic transaction-status lookup and pipeline restart integration in 1b.
-An in-progress, unavailable or otherwise unconfirmed outcome is not retryable
-by inference. Reuse the existing definition/connection checks and explicitly
-require no external change to carried data; definition hashes do not prove content.
-Attempt IDs are result evidence, not per-run relation comments; do not add an advisory-lock/marker
-inference framework where native transaction status suffices.
+#### Structural rebuild
 
-The pipeline may pass simple run/attempt/phase information to its internal command.
-This is result correlation, not a separate nested admission/authorization system.
-Keep confirmed MODELS commit distinct from PUBLISH failure and overall run status.
-A failed report write must not imply rollback. Reuse existing transfer outcomes.
+A TABLE whose columns or primary key change, a TABLE/VIEW kind change and an
+incompatible VIEW replacement are rebuilt by dropping and recreating the relation
+inside the model transaction, only when the user sets an explicit rebuild option.
+Without the option, the 1a rejection remains.
+
+- Plan every catalog change before the first change. Every relation that depends
+  on a rebuilt output must be a selected, sqlapp-managed VIEW of the same run; any
+  other dependency is rejected. Never use CASCADE and never widen a partial selection.
+- Detach only the affected dependent views, in reverse order of the existing
+  dependencies. Then build every selected model in the new plan order, mixing TABLE
+  and VIEW nodes, so that `TABLE -> VIEW -> TABLE` works. Do not recreate the
+  detached views together at the end.
+- Dropping a table loses its indexes, grants, non-marker comments and other
+  attached objects that sqlapp does not recreate. The pre-run review report lists
+  each of them, and the explicit option allows their loss. Use the existing review
+  and fingerprint path; do not add a new approval system.
+- Markers, lineage and rows commit or roll back with the rest of the run.
+
+#### Restart after an uncertain commit
+
+When the MODELS step ends with an uncertain commit, its model result stores
+structured evidence: run and attempt IDs, the top-level transaction ID and type,
+the server version, and the fact that the commit was attempted after every model
+was built and every required data test passed. A transaction ID alone is not enough.
+
+Resuming such a run keeps the existing checks (latest run, same definitions, same
+engine) and then looks up the transaction on a new connection with the
+version-specific status function.
+
+| Status | Action |
+|---|---|
+| committed | Carry over MODELS and DATA_TESTS, as for a succeeded step |
+| aborted | Build MODELS again |
+| in progress, NULL or lookup failure | Refuse to resume and show the manual procedure |
+
+`committed` proves that the earlier transaction committed, not what the outputs
+contain now. Like any carried-over successful step, the carry-over assumes no
+external change and does not detect one.
+
+The pipeline may pass run, attempt and phase information to its internal command
+for result correlation only. Keep a confirmed MODELS commit distinct from a PUBLISH
+failure and from the overall run status. A failed report write does not imply rollback.
+
+#### Deferred and unsupported
+
+Deferred: keeping user-created indexes and grants across a structural rebuild;
+checking the metadata-update privilege for fullRefresh during preflight (it needs
+an executor SPI change, and the run rolls back meanwhile); unifying run records.
+
+Unsupported: CASCADE or implicit inclusion of external dependents; classifying
+commit failures by SQLSTATE, which the status lookup replaces; structural rebuild
+on other dialects, which follows their own work.
 
 ### Execution records {#durable-execution-journal-and-api-boundary}
 

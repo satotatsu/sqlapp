@@ -33,6 +33,7 @@ references at the documentation root. Old page paths retain links to the current
 | Compare Schema XML, review/apply Schema migrations or inspect data plans in a desktop GUI | [Swing migration review](../sqlapp-swing/README.md) | [Versioned migrations](gradle-plugin/versioned-migrations.md) |
 | Add sqlapp tasks to a Gradle build | [Gradle plugin getting started](gradle-plugin/getting-started.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Check that a database still matches its Schema XML | [Schema drift match check](gradle-plugin/schema-drift.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | Use the Schema model or SQL APIs from Java | [Java API getting started](getting-started/java-api.md) | [Published artifacts](artifacts.md) |

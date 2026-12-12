@@ -576,7 +576,15 @@ public class DbUtils {
 	 */
 	public static void setColumnMetadata(Dialect dialect, ResultSet resultSet, Table table) {
 		try {
-			ResultSetMetaData metaData = resultSet.getMetaData();
+			setColumnMetadata(dialect, resultSet.getMetaData(), table);
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/** Reads the same Schema column metadata without executing a prepared query. */
+	public static void setColumnMetadata(Dialect dialect, ResultSetMetaData metaData, Table table) {
+		try {
 			int colCount = metaData.getColumnCount();
 			String catalogName = null;
 			String schemaName = null;

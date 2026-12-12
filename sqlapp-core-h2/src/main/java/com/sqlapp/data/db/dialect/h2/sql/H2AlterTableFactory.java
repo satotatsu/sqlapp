@@ -19,7 +19,8 @@ public class H2AlterTableFactory extends AbstractAlterTableFactory<H2SqlBuilder>
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		var changes = difference.toDifference().getChangedProperties(getDialect());
 		var columns = (DbObjectDifferenceCollection) changes.get(SchemaObjectProperties.COLUMNS.getLabel());
-		// Without rename inference an unmatched DROP and ADD are what the caller asked for.
+		// Without rename inference an unmatched DROP and ADD are what the caller asked
+		// for.
 		if (columns != null && columns.getColumnRenameDetection() == ColumnRenameDetection.INFER
 				&& !columns.getList(State.Deleted).isEmpty() && !columns.getList(State.Added).isEmpty())
 			throw new IllegalArgumentException(

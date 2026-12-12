@@ -233,7 +233,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> file(final File file, final String sha256) {
+	static Map<String, Object> file(final File file, final String sha256) {
 		if (file == null) {
 			return null;
 		}
@@ -243,7 +243,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind,
+	static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind,
 			final String stage, final String message) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("status", status.name());
@@ -272,7 +272,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> policy(final DiagnosticPolicy policy) {
+	static Map<String, Object> policy(final DiagnosticPolicy policy) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("failOnSeverity", policy.failOnSeverity().name());
 		map.put("failOnIndeterminate", policy.failOnIndeterminate());
@@ -326,7 +326,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static Map<String, Object> target(final DiagnosticTarget target) {
+	static Map<String, Object> target(final DiagnosticTarget target) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("catalog", target.catalog());
 		map.put("schema", target.schema());
@@ -356,7 +356,7 @@ public final class DdlRiskReport {
 		return builder.sha256();
 	}
 
-	private static Map<String, Object> withFingerprint(final Map<String, Object> map) {
+	static Map<String, Object> withFingerprint(final Map<String, Object> map) {
 		map.remove("reportFingerprint");
 		map.put("reportFingerprint", fingerprint(map));
 		return map;
@@ -373,7 +373,7 @@ public final class DdlRiskReport {
 		return builder.sha256();
 	}
 
-	private static void fingerprint(final FingerprintBuilder builder, final Object value) {
+	static void fingerprint(final FingerprintBuilder builder, final Object value) {
 		if (value == null) {
 			builder.addNull();
 		} else if (value instanceof Map<?, ?> map) {
@@ -397,7 +397,7 @@ public final class DdlRiskReport {
 		}
 	}
 
-	private static String write(final Map<String, Object> map) {
+	static String write(final Map<String, Object> map) {
 		return MAPPER.writeValueAsString(map) + System.lineSeparator();
 	}
 
@@ -429,7 +429,7 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	private static String producerVersion() {
+	static String producerVersion() {
 		final String version = DdlRiskReport.class.getPackage() == null ? null
 				: DdlRiskReport.class.getPackage().getImplementationVersion();
 		return version == null ? "unknown" : version;
@@ -698,11 +698,11 @@ public final class DdlRiskReport {
 		return md.toString();
 	}
 
-	private static void row(final StringBuilder md, final String label, final int count) {
+	static void row(final StringBuilder md, final String label, final int count) {
 		md.append("| ").append(label).append(" | ").append(count).append(" |\n");
 	}
 
-	private static void fence(final StringBuilder md, final String language, final String text) {
+	static void fence(final StringBuilder md, final String language, final String text) {
 		int longest = 0;
 		int run = 0;
 		for (int i = 0; i < text.length(); i++) {

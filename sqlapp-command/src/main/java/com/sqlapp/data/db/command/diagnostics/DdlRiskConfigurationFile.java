@@ -197,7 +197,7 @@ public final class DdlRiskConfigurationFile {
 		}
 	}
 
-	private static JsonNode parse(final File file, final String what) {
+	static JsonNode parse(final File file, final String what) {
 		final String text;
 		try {
 			text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
@@ -213,13 +213,17 @@ public final class DdlRiskConfigurationFile {
 	}
 
 	private static void fail(final List<String> errors, final File file) {
+		fail(errors, file, "DDL risk configuration");
+	}
+
+	static void fail(final List<String> errors, final File file, final String what) {
 		if (!errors.isEmpty()) {
-			throw new DiagnosticConfigurationException("DDL risk configuration has errors: " + file
+			throw new DiagnosticConfigurationException(what + " has errors: " + file
 					+ System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", errors));
 		}
 	}
 
-	private static PolicySettings policy(final JsonNode node, final String path, final List<String> errors) {
+	static PolicySettings policy(final JsonNode node, final String path, final List<String> errors) {
 		if (node == null || !node.isObject()) {
 			errors.add(label(path) + "a mapping is required");
 			return new PolicySettings(DiagnosticPolicy.DEFAULT, false, false, false);
@@ -343,7 +347,7 @@ public final class DdlRiskConfigurationFile {
 		return value == null || value.isNull() ? null : value.asString();
 	}
 
-	private static String scalar(final JsonNode node, final String key, final String path, final List<String> errors) {
+	static String scalar(final JsonNode node, final String key, final String path, final List<String> errors) {
 		final JsonNode value = node.get(key);
 		if (value == null || value.isNull()) {
 			return null;
@@ -355,7 +359,7 @@ public final class DdlRiskConfigurationFile {
 		return value.asString().strip();
 	}
 
-	private static List<String> texts(final JsonNode node, final String key, final List<String> errors) {
+	static List<String> texts(final JsonNode node, final String key, final List<String> errors) {
 		final JsonNode value = node.get(key);
 		final List<String> result = new ArrayList<>();
 		if (value == null || value.isNull()) {
@@ -376,7 +380,7 @@ public final class DdlRiskConfigurationFile {
 		return result;
 	}
 
-	private static File path(final JsonNode node, final String key, final File base, final boolean required,
+	static File path(final JsonNode node, final String key, final File base, final boolean required,
 			final List<String> errors) {
 		final String value = scalar(node, key, "", errors);
 		if (value == null) {
@@ -393,7 +397,7 @@ public final class DdlRiskConfigurationFile {
 		return file.isAbsolute() || base == null ? file.getAbsoluteFile() : new File(base, value).getAbsoluteFile();
 	}
 
-	private static void unknownKeys(final JsonNode node, final Set<String> keys, final String path,
+	static void unknownKeys(final JsonNode node, final Set<String> keys, final String path,
 			final List<String> errors) {
 		for (final Iterator<String> names = node.propertyNames().iterator(); names.hasNext();) {
 			final String name = names.next();

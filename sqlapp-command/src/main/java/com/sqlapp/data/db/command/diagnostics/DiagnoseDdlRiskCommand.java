@@ -411,7 +411,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 					e.addSuppressed(ignored);
 				}
 			}
-			throw new DdlRiskFileException("DDL risk report cannot be written: " + file + ": " + e.getMessage(), e);
+			throw new DdlRiskFileException("Report cannot be written: " + file + ": " + e.getMessage(), e);
 		}
 	}
 }
