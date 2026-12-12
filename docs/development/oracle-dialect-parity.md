@@ -1,96 +1,96 @@
-# Oracle DialectとPostgreSQL Dialectの比較
+# Oracle Dialect compared with the PostgreSQL Dialect
 
-確認日: 2026-10-15。比較対象はDB固有のSQL構文の数ではなく、共有Schemaモデル、メタデータ読取、DDL再生成、バージョン分離、テストの実装状況。
-ソースコード・単体テストと各節に記載したDocker実DBによる確認であり、全Oracleバージョンの実DB互換性は未検証。
+Reviewed: 2026-10-15. The comparison is not about the number of database-specific SQL constructs. It covers the shared Schema model, metadata reading, DDL regeneration, version separation and the state of the tests.
+It is based on source code, unit tests and the real Docker databases named in each section. Real-database compatibility with every Oracle version has not been verified.
 
-日付別の「残件」「未検証」は記録時点の状態であり、後続の実装・Docker検証結果は
-[履歴](oracle-dialect-parity-history.md)の2026-10-18／2026-10-19の各節に記載する。基本比較とOracle固有の高度な拡張は区別する。
+The dated "remaining work" and "not verified" items describe the state at the time they were recorded. Later implementation and Docker verification results are in the
+2026-10-18 and 2026-10-19 sections of the [history](oracle-dialect-parity-history.md). The basic comparison is kept separate from advanced Oracle-specific extensions.
 
-## 比較結果
+## Comparison results
 
-### 現在も残る主な制限（2026-10-19）
+### Main limitations that remain (2026-10-19)
 
-下記は現在の実装で明示的に制限しているOracle固有の拡張であり、後続の日付節で実装済みの
-一般的な複合SPLIT／MERGE、圧縮保守や単純IOTまで未対応という意味ではない。
-過去の日付節の「未対応」は、その時点の状態として読む。
+The items below are Oracle-specific extensions that the current implementation deliberately restricts. They do not mean that
+general composite SPLIT/MERGE, compression maintenance or simple IOTs, which later dated sections implemented, are unsupported.
+Read "not supported" in older dated sections as the state at that time.
 
-- 複合HASH親のADD。子HASHのADD／COALESCEとは別の経路。
-- 複数のRANGE／LIST子キーを持つ親SPLIT／MERGEのルーティング復元と、有限末尾の子を持つ親MERGE。
-  複数列RANGEのADD・単純／IOT SPLIT／MERGEとは別の制限。
-- 保守中の任意の個別物理属性編集、親SPLIT／MERGEの混在圧縮、複雑なIOT全体MOVE。
-  対応済みの圧縮モード・PCTFREE・表領域変更の範囲は各節とREADMEに記載する。
-- 完全DDLとして保存するオブジェクト内部の任意の構造化編集と、custom indextype／Text preference等の
-  前提オブジェクトの自動再生成。
-- 複数DDLを使う保守計画全体のONLINE保証、自動ロールバック・再開。
+- ADD for a composite HASH parent. This is a different path from ADD/COALESCE for HASH subpartitions.
+- Restoring the routing of a parent SPLIT/MERGE that has multiple RANGE/LIST subpartition keys, and parent MERGE with a bounded last subpartition.
+  This is a separate limitation from multi-column RANGE ADD and simple/IOT SPLIT/MERGE.
+- Arbitrary editing of individual physical attributes during maintenance, mixed compression in parent SPLIT/MERGE, and complex whole-IOT MOVE.
+  The supported range of compression modes, PCTFREE and tablespace changes is described in each section and in the README.
+- Arbitrary structured editing of the inside of objects stored as complete DDL, and automatic regeneration of prerequisite objects such as
+  custom indextypes and Text preferences.
+- An ONLINE guarantee, automatic rollback and resume for a whole maintenance plan that uses several DDL statements.
 
-実DB検証は各節に明示した所有DockerのOracle23／固定26aiのケースに限定する。
-全Oracle版・全オプションの互換性、並行DML負荷・ロック待ち時間を一括して確認したものではない。
+Real-database verification is limited to the cases named in each section on the owned Docker Oracle 23 and the pinned 26ai.
+It does not confirm compatibility with every Oracle version and option, nor behavior under concurrent DML load or lock wait times, as a whole.
 
-### 2026-10-17時点の完了判定と残件の区分
+### Completion criteria and classification of remaining work as of 2026-10-17
 
-比較の完了条件は、共有Schemaで扱う基本オブジェクトについて読取・再CREATE・基本ALTER・
-版境界・取得権限不足時の挙動を確認し、確認された欠落を修正すること。
-Oracle固有構文をすべて構造化して編集可能にすることを、PostgreSQLとの基本比較の
-完了条件に追加し続けない。過去の「残件」はOracle固有の高度な拡張も含んでいる。
+The comparison is complete when, for the basic objects handled by the shared Schema, reading, re-CREATE, basic ALTER,
+version boundaries and the behavior with insufficient catalog privileges have been checked, and the gaps found have been fixed.
+Making every Oracle-specific construct structured and editable is not to keep being added to the completion criteria of the basic
+comparison with PostgreSQL. Earlier "remaining work" lists also included advanced Oracle-specific extensions.
 
-- 基本経路の確定不具合: 今回、通常CREATE TABLEのpartition生成呼出し欠落、
-  LISTのVALUES IN、空のsubpartition括弧、HASH子個数の欠落を修正した。
-- 高度な拡張として未対応: 複合HASH親ADD、複合SPLIT/MERGE、高度な物理属性編集、
-  複雑なIOT MOVE、opaque DDL内部の構造化編集、LISTの複数キー・式の差分保守。
-- 前提モデルの設計が必要: custom indextype/Text preference等の自動再生成。
-  INDEXTYPE等の共通表現・依存順・共有前提の重複処理を含むため、通常の索引DDL再生成とは区別する。
-- 検証上の残件: 実Oracleでの取得→CREATE/ALTER往復。外部DB接続は未承認であり実施していない。
+- Confirmed defects on the basic path: this round fixed the missing partition generation call in ordinary CREATE TABLE,
+  VALUES IN for LIST, empty subpartition parentheses and the missing HASH subpartition count.
+- Not supported, as advanced extensions: composite HASH parent ADD, composite SPLIT/MERGE, advanced physical attribute editing,
+  complex IOT MOVE, structured editing inside opaque DDL, and diff maintenance of LIST with multiple keys or expressions.
+- Needs a prerequisite model design: automatic regeneration of custom indextypes, Text preferences and similar.
+  This involves a common representation of INDEXTYPE and similar objects, dependency order and de-duplication of shared prerequisites, so it is kept separate from ordinary index DDL regeneration.
+- Remaining verification: a round trip of read, then CREATE/ALTER on a real Oracle. Connecting to an external database was not approved and was not done.
 
-単体テスト成功だけで全体同等性を認定しない。追加する構文数ではなく、基本経路の
-確認結果と具体的な未対応範囲を完了報告の基準とする。
+Passing unit tests alone does not establish overall parity. Completion reports are judged by the results of checking the basic
+paths and by the concrete unsupported scope, not by the number of constructs added.
 
-| 領域 | Oracleの実装状況と今回の確認 |
+| Area | Oracle implementation status and this review |
 | --- | --- |
-| バージョン解決 | `OracleDialectResolver`に旧版～26aiの分岐がある。26aiの`23.26`境界は既存実装を維持。 |
-| テーブル・列・制約・索引 | 専用ReaderとSQL Factoryがある。11g/12c/23aiの差分Reader、索引・パーティションの一括補完処理を確認。存在確認であり全オプションの同等性を認定するものではない。 |
-| ビュー・マテリアライズドビュー | 23ai/26aiのduality view補完、MviewのCREATE／REFRESHと基本設定、10g以降の完全DDL保持に対応。高度な設定の構造化編集と実DB検証は残る。 |
-| シーケンス | 共通Schemaモデルを使用し、18c以降のscale/session用クエリを分離。既存単体テストあり。 |
-| 関数・プロシージャ | PostgreSQLと同様に再生成情報を保持すべき経路で、Oracleの引数既定値・ヘッダーが失われる問題を修正。 |
-| トリガー | PostgreSQLは所有スキーマと定義を保持。Oracleのスキーマ欠落、ヘッダー消失、不正な文レベルトリガーSQL、条件欠落、無効状態の欠落を修正。 |
-| Oracle固有オブジェクト | package/type/synonym/db link/dimension等の既存Reader/Factoryあり。PACKAGE／TYPEと各BODYは完全ソースDDLを保持し、ヘッダー・名前付きENDの欠落とCREATEの二重付与を修正。PostgreSQL固有のextension/publication等との件数比較は機能不足の判定に使わない。 |
-| bulk処理 | 既存のinsert/upsert/set-based snapshot providerと単体テストあり。今回変更なし。 |
-| Domain | 23ai/26aiの単一列・複数列、26aiのFlexible関連付け、完全DDL保持、CREATE／ALTER／DROPの依存順に対応。構造化ALTERはDISPLAY／ORDER・object注釈に限定し、型・制約・完全definitionの変更は明示的に拒否する。 |
+| Version resolution | `OracleDialectResolver` has branches from old versions up to 26ai. The existing `23.26` boundary for 26ai is kept. |
+| Tables, columns, constraints, indexes | Dedicated readers and SQL factories exist. Checked the 11g/12c/23ai difference readers and the bulk completion of indexes and partitions. This confirms existence; it does not establish parity for every option. |
+| Views, materialized views | Supports duality view completion for 23ai/26ai, CREATE/REFRESH and basic settings for mviews, and keeping complete DDL from 10g on. Structured editing of advanced settings and real-database verification remain. |
+| Sequences | Uses the common Schema model, with separate queries for scale/session from 18c on. Existing unit tests. |
+| Functions, procedures | On the path that, as in PostgreSQL, must keep regeneration information, fixed the loss of Oracle argument defaults and headers. |
+| Triggers | PostgreSQL keeps the owning schema and the definition. Fixed the missing schema, lost header, invalid statement-level trigger SQL, missing condition and missing disabled state for Oracle. |
+| Oracle-specific objects | Readers/factories exist for package/type/synonym/db link/dimension and others. PACKAGE/TYPE and each BODY keep the complete source DDL; fixed the missing header and named END and the doubled CREATE. A count comparison with PostgreSQL-specific extension/publication and similar is not used to judge missing features. |
+| Bulk processing | Existing insert/upsert/set-based snapshot providers and unit tests. No change this round. |
+| Domain | Supports 23ai/26ai single-column and multi-column domains, 26ai Flexible associations, keeping complete DDL, and the dependency order of CREATE/ALTER/DROP. Structured ALTER is limited to DISPLAY/ORDER and object annotations; changes to the type, constraints or the complete definition are explicitly rejected. |
 
-## 修正した再生成経路
+## Fixed regeneration paths
 
-`OracleFunctionReader`と`OracleProcedureReader`は、既存の一括`ALL_SOURCE`取得結果を
-完全な`CREATE OR REPLACE` DDLとして`definition`へ保存する。
-`ALL_ARGUMENTS.DEFAULTED`から既定式を復元することはできないため、引数の既定値を
-`NULL`と推測しない。代わりに引数の`specifics.DEFAULTED=true`を保持し、正確な式は
-ルーチン全体の定義から再生成する。`AUTHID`、SQL macro、名前付きEND等もソースに残る。
-ソースが取得できなければ対象名を含む例外で失敗する。
+`OracleFunctionReader` and `OracleProcedureReader` store the existing bulk `ALL_SOURCE` result as
+complete `CREATE OR REPLACE` DDL in `definition`.
+A default expression cannot be restored from `ALL_ARGUMENTS.DEFAULTED`, so argument defaults are not guessed as
+`NULL`. Instead the argument keeps `specifics.DEFAULTED=true`, and the exact expression is regenerated
+from the definition of the whole routine. `AUTHID`, SQL macros, named END and similar also stay in the source.
+If the source cannot be read, reading fails with an exception that names the object.
 
-Function/ProcedureのCREATE Factoryは完全なDDLを受け付けるとともに、従来の
-`FUNCTION ...` / `PROCEDURE ...`で始まるユーザー定義も引き続き受け付ける。
-公開メソッド、モジュール依存、設定形式の変更はない。読み出したSchema XMLでは
-これらのルーチンの主な再生成情報が`statement`から`definition`へ移る。
-定義内の識別子や引数を変更する場合は定義自体も更新する必要がある。
+The Function/Procedure CREATE factories accept complete DDL and still accept user definitions that start with the traditional
+`FUNCTION ...` / `PROCEDURE ...`.
+There is no change to public methods, module dependencies or configuration formats. In Schema XML that was read,
+the main regeneration information of these routines moves from `statement` to `definition`.
+To change identifiers or arguments in a definition, the definition itself must also be updated.
 
-`OracleTriggerReader`は`OWNER`を設定し、`DESCRIPTION`、`WHEN_CLAUSE`と`TRIGGER_BODY`から完全な
-CREATE DDLを保持する。これにより`UPDATE OF`、`REFERENCING`、`WHEN`、複合トリガーや
-DBイベントのヘッダーを汎用モデルへ無理に分解せず保存する。定義の取得失敗を明示する。
-CREATE Factoryはこの定義を使用し、無効トリガーには後続の`ALTER TRIGGER ... DISABLE`を生成する。
-モデルから生成する文レベルトリガーでは`FOR EACH STATEMENT`を生成せず、行レベルの条件は`WHEN`で生成する。
-名前変更と有効状態変更はOracle構文に合わせて別々のALTER操作として返す。
+`OracleTriggerReader` sets `OWNER` and keeps complete CREATE DDL built from `DESCRIPTION`, `WHEN_CLAUSE` and `TRIGGER_BODY`.
+This stores the headers of `UPDATE OF`, `REFERENCING`, `WHEN`, compound triggers and
+database event triggers without forcing them into the generic model. A failure to read the definition is reported explicitly.
+The CREATE factory uses this definition and, for a disabled trigger, generates a following `ALTER TRIGGER ... DISABLE`.
+Statement-level triggers generated from the model do not generate `FOR EACH STATEMENT`, and row-level conditions are generated with `WHEN`.
+Renaming and changing the enabled state are returned as separate ALTER operations, following Oracle syntax.
 
-すべてOracleの基本Dialectから継承する範囲の変更であり、新しいカタログ列やバージョン固有SQLは追加していない。
-オブジェクトごとの追加SELECTもない。
+All of these changes are within what is inherited from the basic Oracle Dialect; no new catalog columns or version-specific SQL were added.
+There is no additional SELECT per object either.
 
-## 検証
+## Verification
 
-- `OracleRoutineRecreationTest`: 基本Dialect、11gR2、19c、21c、23ai、26aiで既定式・AUTHID・名前付きENDの再生成、Schema XML往復、従来形式の定義、ソース欠落。
-- `OracleTriggerRecreationTest`: 所有者・ヘッダー・本体・無効状態の保持、Schema XML往復、モデルからの行/文トリガー生成。
-- `OracleTriggerFactoryTest`: 既存CREATEと、名前変更→無効化の2操作。
-- Java 21、repository Gradle WrapperでOracleモジュール全体の単体テストを実行。
-- PostgreSQLモジュールのtestタスクは成功（UP-TO-DATE）。実DBテストは今回実行していない。
-- CommandのOracle移行評価関連テストとGradleプラグインのOracle関連テストも成功。
+- `OracleRoutineRecreationTest`: regeneration of default expressions, AUTHID and named END with the basic Dialect, 11gR2, 19c, 21c, 23ai and 26ai, Schema XML round trip, traditional definitions, and missing source.
+- `OracleTriggerRecreationTest`: keeping the owner, header, body and disabled state, Schema XML round trip, and generating row/statement triggers from the model.
+- `OracleTriggerFactoryTest`: the existing CREATE, and the two operations of rename followed by disable.
+- Ran the unit tests of the whole Oracle module with Java 21 and the repository Gradle Wrapper.
+- The test task of the PostgreSQL module succeeded (UP-TO-DATE). Real-database tests were not run this time.
+- The Command tests related to Oracle migration assessment and the Oracle-related tests of the Gradle plugin also succeeded.
 
-実行コマンド（`--gradle-user-home .gradle-user-home`を各コマンドに指定）:
+Commands run (`--gradle-user-home .gradle-user-home` was given to each command):
 
 ```powershell
 .\gradlew.bat :sqlapp-core-oracle:test
@@ -98,22 +98,22 @@ CREATE Factoryはこの定義を使用し、無効トリガーには後続の`AL
 .\gradlew.bat :sqlapp-command:test --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*'
 ```
 
-初回のWrapper取得はネットワーク制約で失敗し、許可された再実行で取得した。
-追加テストの初回コンパイルでFactory取得メソッド名を修正し、再実行で成功。
-利用側テストの短い`*Oracle*`フィルタはWindowsでディレクトリ名へ展開されタスク選択に失敗したため、
-完全修飾クラス名のフィルタで再実行して成功した。
+The first Wrapper download failed because of network restrictions and was obtained on an approved rerun.
+The first compilation of the added tests needed a fix to a factory getter method name and succeeded on rerun.
+The short `*Oracle*` filter in the consumer tests was expanded to directory names on Windows and failed to select tasks,
+so the tests were rerun with fully qualified class name filters and succeeded.
 
-高度なdata use case domainのモデル化、duality viewの詳細、権限差による挙動、実DBでのDDL実行を含む
-全体の同等性は、この単体テスト結果だけでは確認できない。既存の
-`sqlapp-core-dialect-test/src/dockerTest`を使う実DB検証は別途必要。
+Overall parity, including modeling of advanced data use case domains, details of duality views, behavior that depends on privileges, and DDL execution on a real database,
+cannot be confirmed from these unit test results alone. Separate real-database verification with the existing
+`sqlapp-core-dialect-test/src/dockerTest` is needed.
 
-## 変更履歴
+## Change history
 
-日付付きの実装・検証の記録は[Oracle DialectとPostgreSQL Dialectの比較: 履歴](oracle-dialect-parity-history.md)に移しました。
-各項目は記録した時点の状態で、後の項目で置き換えられている場合があります。
+The dated implementation and verification records were moved to [Oracle Dialect compared with the PostgreSQL Dialect: history](oracle-dialect-parity-history.md).
+Each entry describes the state at the time it was recorded and may be superseded by later entries.
 
-## 過去のOracle仕様参照
+## Earlier Oracle specification references
 
-- [ALL_ARGUMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_ARGUMENTS.html): DEFAULTEDは有無のみ、DEFAULT_VALUEは将来用。
-- [ALL_TRIGGERS](https://docs.oracle.com/en/database/oracle/oracle-database/18/refrn/ALL_TRIGGERS.html): DESCRIPTIONは作成文の再構築用、TRIGGER_BODYは本体。
-- [ALTER TRIGGER構文](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/img_text/alter_trigger.html): RENAMEとENABLE/DISABLEは別の選択肢。
+- [ALL_ARGUMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_ARGUMENTS.html): DEFAULTED only says whether there is a default; DEFAULT_VALUE is reserved for future use.
+- [ALL_TRIGGERS](https://docs.oracle.com/en/database/oracle/oracle-database/18/refrn/ALL_TRIGGERS.html): DESCRIPTION is for rebuilding the creating statement; TRIGGER_BODY is the body.
+- [ALTER TRIGGER syntax](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/img_text/alter_trigger.html): RENAME and ENABLE/DISABLE are separate alternatives.

@@ -2,11 +2,11 @@
 
 状態: 実装済み。承認・実装日: 2026-12-12。
 
-本書は承認済みの日本語仕様である。§11 に実装との差分をまとめる。前提は [設計方針](design-principles.md) の
+本書は承認済みの仕様である。§11 に実装との差分をまとめる。前提は [設計方針](design-principles.md) の
 「スキーマ差分は既定で列の rename を推定しない」と、
 [DDL リスク診断の設計](ddl-risk-diagnostics-design.md) である。
 
-## 1. 目的
+## 1. 目的 {#1-purpose}
 
 `ColumnRenameDetection.NONE` を既定にしたことで、意図しない rename による
 「意味の違う列に古い値が残る」問題はなくなった。代わりに、本当に rename したい
@@ -20,14 +20,14 @@
 - 生成 SQL・DDL リスク診断・差分表示が同じ宣言で同じ結果になる。
 - 宣言が古くなったり実態と合わなくなったりしたら、黙って無視せず知らせる。
 
-## 2. 宣言をどこに置くか（決定事項）
+## 2. 宣言をどこに置くか（決定事項） {#2-where-declarations-live-decided}
 
 候補は2つある。
 
 | 案 | 内容 | 長所 | 短所 |
 |---|---|---|---|
 | A. 外部の宣言ファイル | `renames.yaml` などに「どのテーブルのどの列をどの名前へ」を書き、差分の入力として渡す | 両方の Schema XML が `exportSchemaXml` の出力でも使える。XML の形式を変えない | Schema XML とは別のファイルを管理する |
-| B. Schema XML の列属性 | 変更後の XML の列に `renamedFrom="旧名"` を書く | 目標スキーマと一緒に管理できる | DB から出力した XML には入らない（DB は旧名を覚えていない）。再出力で消える。XML 形式の変更が必要 |
+| B. Schema XML の列属性 | 変更後の XML の列に `renamedFrom="OLD_NAME"` を書く | 目標スキーマと一緒に管理できる | DB から出力した XML には入らない（DB は旧名を覚えていない）。再出力で消える。XML 形式の変更が必要 |
 
 sqlapp の典型的な使い方は「ベースラインを出力 → 開発 DB を変更 → 再出力して比較」
 で、比較する両方の XML が DB からの出力である。この場合 B は使えない。
@@ -35,7 +35,7 @@ sqlapp の典型的な使い方は「ベースラインを出力 → 開発 DB �
 **決定（2026-12-12）：A（外部の宣言ファイル）とする。** Schema XML に rename の
 宣言は入れない（B は採らない）。
 
-## 3. 宣言ファイルの形式（案）
+## 3. 宣言ファイルの形式（案） {#3-declaration-file-format-proposal}
 
 ```yaml
 formatVersion: 1
@@ -58,7 +58,7 @@ columns:
 - Java API では同じ内容を `ColumnRenameDeclarations`（不変のリスト）として渡す。
   YAML の読み込みは command が担当する（DDL リスク診断と同じ分担）。
 
-## 4. 差分での扱い
+## 4. 差分での扱い {#4-treatment-in-the-diff}
 
 `ColumnRenameDetection.EXPLICIT` のとき、列の差分は次の順で決める。
 
@@ -93,7 +93,7 @@ rename のつもりが DROP＋ADD になり、自動で切り替えるとモー�
 `EXPLICIT` と `INFER` は排他とし、初版では併用しない。推測に頼らないために宣言を
 使うので、併用すると推測を誤ったときの問題が戻るためである。
 
-## 5. SQL 生成
+## 5. SQL 生成 {#5-sql-generation}
 
 宣言で対になった列は、今の `INFER` の組と同じ `Modified`（名前の変更）なので、
 既存の `addRenameOrAlterColumn` と各 Dialect の rename の生成をそのまま使う。
@@ -104,7 +104,7 @@ Firebird と H2 の「DROP と ADD が同時にあれば rename の可能性が�
 検査は、`EXPLICIT` では `NONE` と同じく働かせない。宣言がない組は意図した DROP と
 ADD だからである。
 
-## 6. DDL リスク診断
+## 6. DDL リスク診断 {#6-ddl-risk-diagnostics}
 
 - 宣言で対になった変更は `RENAME_COLUMN` として記録し、note に「宣言による
   rename」と宣言の `note` を残す。`INFER` の推測による rename とは区別する
@@ -115,7 +115,7 @@ ADD だからである。
   として出し、抑止できない。
 - 宣言ファイルは入力として、パスと SHA-256 をレポートに記録する。
 
-## 7. 利用経路
+## 7. 利用経路 {#7-entry-points}
 
 同じ宣言ファイルを、差分を使うすべての入口で指定できるようにする。生成 SQL と
 診断で別の宣言を使うことを防ぐためである。
@@ -125,13 +125,13 @@ ADD だからである。
 | `generateDiffSql` / `GenerateDiffSqlCommand` | `columnRenameDetection`、`columnRenamesFile` |
 | `diffSchemaXml` / `DiffCommand` | 同上 |
 | `diagnoseDdlRisk` / `DiagnoseDdlRiskCommand` | 同上（設定ファイルのキーも追加） |
-| 同期系（`SynchronizeSchemaCommand` など） | 後続で検討 |
+| `synchronizeSchema` / `SynchronizeSchemaCommand` | 同上（§11 を参照） |
 
 Java API では `DefaultSchemaEqualsHandler` に宣言を持たせ、
 `setColumnRenameDetection(EXPLICIT)` と一緒に設定する案とする。差分は今と同じ
 equals handler で決まり、生成 SQL と診断が同じ結果になる。
 
-## 8. 範囲外
+## 8. 範囲外 {#8-out-of-scope}
 
 - テーブル・インデックス・制約の rename の宣言（形式だけ予約する）。
 - Schema XML の `renamedFrom` 属性（案 B）。採らないと決めた。
@@ -139,7 +139,7 @@ equals handler で決まり、生成 SQL と診断が同じ結果になる。
 - rename の自動提案（`INFER` が推測した組を宣言ファイルの下書きとして出力する機能は、
   後続の候補として有用）。
 
-## 9. 受入条件（案）
+## 9. 受入条件（案） {#9-acceptance-criteria-proposal}
 
 - 宣言した列は、位置に関係なく rename になる。宣言していない名前の変更は DROP と ADD。
 - 宣言と型変更の組み合わせで、各 Dialect の rename と型変更の SQL が今の `INFER`
@@ -149,14 +149,14 @@ equals handler で決まり、生成 SQL と診断が同じ結果になる。
 - 同じ宣言で `generateDiffSql` と `diagnoseDdlRisk` の変更一覧が一致する。
 - 識別子の大文字小文字、引用が必要な名前、ドットを含む名前を検証する。
 
-## 10. 決定事項
+## 10. 決定事項 {#10-decisions}
 
 1. ~~宣言の置き場所~~：外部ファイル（案 A）に決定。
 2. ~~適用済み・未使用の宣言の扱い~~：警告に決定。矛盾・重複・連鎖・入れ替えはエラー。
 3. ~~宣言を渡したときのモード~~：`EXPLICIT` の明示を求める。自動では切り替えない。
 4. ~~`INFER` と宣言の併用~~：初版では併用しない（排他）。
 
-## 11. 実装メモ（2026-12-12）
+## 11. 実装メモ（2026-12-12） {#11-implementation-notes-2026-12-12}
 
 - core: `ColumnRenameDetection.EXPLICIT`、`ColumnRenameDeclaration`（1件の宣言）、
   `ColumnRenameDeclarations`（不変のリスト。重複・連鎖・入れ替えを生成時に拒否し、
@@ -182,4 +182,12 @@ equals handler で決まり、生成 SQL と診断が同じ結果になる。
   Schema XML を元の向きで読み直していたため、バージョンダウンの SQL が順方向と同じに
   なっていた（既存の不具合）。読み込みを入れ替えの向きに合わせて直し、宣言は逆向きに
   適用する。
+- `synchronizeSchema`（`SynchronizeSchemaCommand`）にも `columnRenameDetection` と
+  `columnRenamesFile` を追加した（2026-12-12）。変更前はデータベースから読んだ
+  スキーマ、変更後は Schema XML である。宣言は、その実行のすべてのオブジェクトの
+  差分を作った後、SQL を流す前に `check` でまとめて検査する。矛盾があれば
+  データベースを変えずに失敗し、警告はログに出す。複数のオブジェクトをまとめて
+  検査するため、`ColumnRenameDeclarations.checkAll`（`Iterable` を受け取る）を加えた。
+  `AbstractSynchronizeCommand` は、1回の実行で使う equals handler を
+  `diffEqualsHandler()` で1度だけ決め、各オブジェクトの差分に渡す。
 - 利用者向けの説明は [列の rename の宣言](../gradle-plugin/column-renames.md)。

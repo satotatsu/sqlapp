@@ -1,11 +1,11 @@
-# ClickHouse を移行先・移行元とする Schema 変換
+# ClickHouse を移行先・移行元とする Schema 変換 {#schema-conversion-with-clickhouse-as-migration-target-and-source}
 
 状態: 実装済み。PostgreSQL 17.9 を移行元とする統合検証は ClickHouse 24.8 と 25.8 で確認済み。起草・改訂: 2026-12-05。
 
-本書はレビュー用の日本語仕様である。ここに記載する型名・設定名・ruleId は
+本書はレビュー用に書いた仕様である。ここに記載する型名・設定名・ruleId は
 新規 API の提案であり、既存 API の存在を示さない。
 
-## 1. 目的と原則
+## 1. 目的と原則 {#1-purpose-and-principles}
 
 異種 DB から ClickHouse への移行で、PK・制約・索引・パーティションを持つ
 普通の表を扱えるようにする。あわせて、ClickHouse を移行元とするときの
@@ -21,7 +21,7 @@
 - 既存の `compatibilityPolicy`（WARN / ERROR）と既定値移行
   （[Default value migration](default-value-migration.md)）の考え方に合わせる。
 
-## 2. 適用範囲と差し込み位置
+## 2. 適用範囲と差し込み位置 {#2-scope-and-insertion-point}
 
 対象は、移行元の製品が ClickHouse 以外で、移行先が ClickHouse の場合とする。
 ClickHouse から ClickHouse への移行は、従来どおり読み取った完全な定義を使い、
@@ -33,11 +33,11 @@ FK の付け替え、既定値の変換（`TransferDefaultConversions`）、CHEC
 CREATE を生成している。本仕様の変換は CHECK 変換の後、SQL 生成の前に入れる。
 
 ```text
-元 Schema（変更しない）
-  -> 複製・名前の付け替え・FK の付け替え
-  -> 既定値変換 -> CHECK 変換
-  -> 移行先の表変換（本仕様）   … 候補 Schema + 構造化診断
-  -> 既存の SQL Factory（厳密な CREATE）
+Original Schema (unchanged)
+  -> copy, rename, re-target FKs
+  -> default value conversion -> CHECK conversion
+  -> target table conversion (this specification)   ... candidate Schema + structured diagnostics
+  -> existing SQL Factory (strict CREATE)
 ```
 
 表単位の変換は移行先 Dialect が担当する。提案として、
@@ -50,7 +50,7 @@ transfer への組み込みは `sqlapp-command` に置く。新しいモジュ�
 assessment の `MigrationTargetDdlGenerator` と APPLY_DIFFERENCES の異種 DB 差分は
 後続とする（§7）。
 
-## 3. 既定の変換
+## 3. 既定の変換 {#3-default-conversions}
 
 | 元の定義 | 既定の扱い | 診断の区分 |
 |---|---|---|
@@ -85,7 +85,7 @@ assessment の `MigrationTargetDdlGenerator` と APPLY_DIFFERENCES の異種 DB 
 - `SchemaMode.CREATE_MISSING_WITH_IDENTITY` は ClickHouse が identity 列を
   持たないため、移行先が ClickHouse の場合は設定エラーとする。
 
-### 再開と再試行
+### 再開と再試行 {#resume-and-retry}
 
 移行先に一意性がなくなるため、チャンクを再投入しても DB は重複行を拒否しない。
 現行の transfer は非トランザクションの移行先への自動チャンク再開・再試行を
@@ -93,12 +93,12 @@ assessment の `MigrationTargetDdlGenerator` と APPLY_DIFFERENCES の異種 DB 
 本仕様はこの制限を維持し、警告を出して再開を許可する方式は取らない。
 重複防止の方式は後続の仕様とする（§7）。
 
-## 4. 任意指定の変換
+## 4. 任意指定の変換 {#4-optional-conversions}
 
 既定では行わず、設定した場合だけ行う。どちらも近似であり、報告では
 「変換」として記録する。失われる保証の報告は取り消さない。
 
-### 補助索引（skip index）への変換
+### 補助索引（skip index）への変換 {#conversion-to-secondary-indexes-skip-index}
 
 一意でない、列だけからなる索引だけを、指定した型の skip index に変換する。
 一意索引は設定にかかわらず変換せず、常に省略する（`CHMIG004`）。
@@ -107,8 +107,8 @@ assessment の `MigrationTargetDdlGenerator` と APPLY_DIFFERENCES の異種 DB 
 targetConversion:
   clickhouse:
     indexes:
-      mode: SKIP_INDEX        # OMIT（既定）| SKIP_INDEX
-      type: minmax            # 例: minmax, bloom_filter, set(100)
+      mode: SKIP_INDEX        # OMIT (default) | SKIP_INDEX
+      type: minmax            # e.g. minmax, bloom_filter, set(100)
       granularity: 1
 ```
 
@@ -116,7 +116,7 @@ targetConversion:
 - 既存パートへの適用（`MATERIALIZE INDEX`）は行わない。CREATE 時点の表には
   既存パートがないため、初回 CREATE では影響しない。
 
-### パーティション式の明示指定
+### パーティション式の明示指定 {#explicit-partition-expressions}
 
 表ごとに、利用者が書いたパーティション式をそのまま使う。sqlapp は推測しない。
 
@@ -126,7 +126,7 @@ targetConversion:
     tables:
       orders:
         partitionBy: toYYYYMM(order_date)
-        orderBy: (customer_id, order_id)   # 任意。指定時は PK からの変換より優先
+        orderBy: (customer_id, order_id)   # optional; takes precedence over the PK conversion
 ```
 
 初版で受け付ける構文と、静的な確認の範囲は次のとおりとする。
@@ -142,9 +142,9 @@ targetConversion:
 - 式の意味（元のパーティション境界と一致するか）は検証しない。
 - `orderBy` に式を書きたい場合の対応は後続とする。
 
-## 5. 診断
+## 5. 診断 {#5-diagnostics}
 
-### 区分と既定の重要度
+### 区分と既定の重要度 {#categories-and-default-severity}
 
 各診断は次の区分のどれか一つを持つ。一つの元定義から複数の診断が出てよい
 （例: PK → ORDER BY は「変換」と「失われる保証」の二件）。
@@ -165,7 +165,7 @@ targetConversion:
 本仕様の変換より前に実行される既存の検査（`ordinary` によるパーティション表の検査など）が
 先に例外を投げ、`CHMIG` の解析まで到達しないことがある。
 
-### 初版の ruleId
+### 初版の ruleId {#ruleids-of-the-first-release}
 
 ruleId は初版公開後に変更・再利用しない。
 
@@ -186,7 +186,7 @@ ruleId は初版公開後に変更・再利用しない。
 各診断には、元・候補の表の構造化 ID、元定義の名前と列、候補での扱い、
 理由、推奨対応を持たせる。
 
-### 既存の診断との関係
+### 既存の診断との関係 {#relation-to-existing-diagnostics}
 
 transfer の `Plan` は現在、文字列の `warnings` と、構造化された既定値変換の結果
 （`TransferDefaultConversion` の一覧）を持つ。本仕様の診断は、既定値変換と同じく
@@ -197,7 +197,7 @@ transfer の `Plan` は現在、文字列の `warnings` と、構造化された
 `com.sqlapp.data.diagnostics`）が実装されたら、adapter で変換できるようにする。
 本仕様のためにその実装を前倒しはしない。
 
-## 6. ClickHouse の String をテキストとして読む（移行元の設定）
+## 6. ClickHouse の String をテキストとして読む（移行元の設定） {#6-reading-clickhouse-string-as-text-source-setting}
 
 移行先の変換設定とは独立した、移行元側の設定とする。
 
@@ -208,7 +208,7 @@ transfer の `Plan` は現在、文字列の `warnings` と、構造化された
 ```yaml
 sourceOptions:
   clickhouse:
-    stringType: TEXT          # BINARY（既定）| TEXT
+    stringType: TEXT          # BINARY (default) | TEXT
 ```
 
 - 対象は `String`、`Nullable(String)`、`LowCardinality(String)`、
@@ -226,7 +226,7 @@ sourceOptions:
 - この設定は計画の fingerprint に含める。
 - 検証（verify）は復号後のテキストと移行先の値を比較する。
 
-## 7. 範囲外（後続）
+## 7. 範囲外（後続） {#7-out-of-scope-later}
 
 - ReplicatedMergeTree、`ON CLUSTER`、MergeTree 以外のエンジンの既定化
 - APPLY_DIFFERENCES での異種 DB 差分、assessment の DDL 生成への組み込み
@@ -236,12 +236,12 @@ sourceOptions:
 - DateTime64 の精度を移行先に引き継ぐ改善（レビュー指摘 5）と、
   タイムゾーンなしの値の解釈（指摘 6）は別の変更として扱う
 
-## 8. 未決事項
+## 8. 未決事項 {#8-open-questions}
 
 1. **FixedString のテキスト扱い。** 末尾の NUL 埋めを除くかどうかは値の変換に当たる。
    また NUL を含む文字列を拒否する移行先がある。初版では対象外とし、別途決める。
 
-## 9. 必要なテスト
+## 9. 必要なテスト {#9-required-tests}
 
 単体テスト（`sqlapp-core-clickhouse` と `sqlapp-command`）:
 

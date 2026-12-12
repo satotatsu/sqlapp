@@ -2,156 +2,181 @@
 
 Status: approved specification; first release implemented 2026-12-12 (see section 13). Approved: 2026-12-05.
 
-本書はレビュー承認済みの日本語仕様である。実装後の利用者向けガイドは
-`docs/` の英語を正本とし、日本語版は対応する翻訳パスに配置する。
-ここに記載する型名・設定名は新規 API の提案であり、既存 API の存在を示さない。
+This specification was approved after review. The English files in `docs/` are the
+source for the user guides written after the implementation, and the Japanese
+versions are placed at the matching translation paths.
+Type and setting names in this document are proposals for new APIs and do not imply
+that such APIs already exist.
 
-## 1. 目的と初版の完成形
+## 1. Purpose and the first release
 
-sqlapp は汎用 DB ツールであり、マイグレーションは現在の主な対象である。
-DDL 診断を異種 DB 移行だけの機能にはしない。
+sqlapp is a general database tool, and migration is currently its main use.
+DDL diagnostics are not limited to migrations between different database products.
 
-初版では、変更前・変更後の Schema を指定すると、構造化された変更一覧と
-DDL リスク診断、適用範囲、抑止、失敗判定を得られるようにする。
-Java API、command、Gradle は同一の診断器とポリシー評価器を利用する。
-診断はオフラインで完結し、DB 接続・DDL/DML 実行は行わない。
+In the first release, given the Schema before and after a change, the user gets a
+structured list of changes, DDL risk diagnostics, coverage, suppressions and a
+failure decision. The Java API, the command and Gradle use the same analyzer and
+policy evaluator. Diagnostics run offline: they neither connect to a database nor
+run DDL or DML.
 
-安全性の保証ではなく、何を検査し、何を検査できず、何を意図的に許可したかを
-レビュー可能にすることが目的である。Atlas との機能同等性や、Atlas が特定の
-実データ検査を提供していないことは、本仕様の前提としない。
+The goal is not a safety guarantee but making it reviewable what was checked, what
+could not be checked and what was deliberately allowed. Feature parity with Atlas,
+or whether Atlas offers a particular live-data check, is not a premise of this
+specification.
 
-## 2. 現在の実装と配置方針
+## 2. Current implementation and placement
 
-| 現在の実装 | 確認できた役割 | 本仕様での扱い |
+| Current implementation | Confirmed role | Treatment in this specification |
 |---|---|---|
-| [MigrationAssessment](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` に ruleId、severity、evidence、object、reason、action、reference を保持 | 公開 record と enum を維持し、共通契約への adapter を追加 |
-| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | フェーズ別 DDL 成果物の fingerprint と承認条件を検証 | DDL の意味を診断する機能とは区別。検証器をリスク診断器に転用しない |
-| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Schema 差分を共有 SQL Factory に渡して SQL を生成 | 同じ差分を診断へ入力。生成 SQL の文字列から差分を逆推定しない |
-| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | テーブル・列・主キーを中心とした互換性検査 | 意味と既定動作を維持。一致検査は後続の別機能 |
-| [MigrationSqlInspection](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | SQL 文・バッチ境界のプレビュー | SQL の意味解析や安全性診断として表示しない |
-| [PartitionPlanReport](../../sqlapp-core/src/main/java/com/sqlapp/data/db/partition/PartitionPlanReport.java) | パーティション専用 JSON/text レポート | 既存形式を維持。共通契約への将来の adapter を想定 |
+| [MigrationAssessment](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/assessment/MigrationAssessment.java) | `Finding` holds ruleId, severity, evidence, object, reason, action and reference | Keep the public record and enums; add an adapter to the shared contract |
+| [VerifyDatabaseMigrationDdlPhasesCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/assessment/VerifyDatabaseMigrationDdlPhasesCommand.java) | Verifies the fingerprints and approval conditions of phased DDL artifacts | Distinct from diagnosing what DDL means. The verifier is not reused as a risk analyzer |
+| [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java) | Passes the Schema diff to the shared SQL factories and generates SQL | The same diff is the input of the diagnostics. The diff is never reconstructed from the generated SQL text |
+| [SchemaCompatibilityAnalyzer](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/migration/SchemaCompatibilityAnalyzer.java) | Compatibility check centered on tables, columns and primary keys | Its meaning and default behavior are kept. A drift match check is a separate later feature |
+| [MigrationSqlInspection](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationSqlInspection.java) | Preview of SQL statements and batch boundaries | Not presented as semantic SQL analysis or safety diagnostics |
+| [PartitionPlanReport](../../sqlapp-core/src/main/java/com/sqlapp/data/db/partition/PartitionPlanReport.java) | Partition-specific JSON/text report | The existing format is kept. A future adapter to the shared contract is anticipated |
 
-共通の診断型は `sqlapp-core` の移行パッケージ外、提案パッケージ
-`com.sqlapp.data.diagnostics` に配置する。DDL 固有の変更・ルールは
-`com.sqlapp.data.schemas.diagnostics` に置く。
-共有モデルを複数の利用経路と assessment から利用するため core が必要である。
-YAML/JSON ファイル I/O、レポート出力と command は `sqlapp-command` が担当する。
-Gradle は lazy property の公開と command 呼び出しだけを担当する。
-新しいモジュール依存は初版では追加しない。
+The shared diagnostic types live in `sqlapp-core`, outside the migration packages, in
+the proposed package `com.sqlapp.data.diagnostics`. DDL-specific changes and rules go
+in `com.sqlapp.data.schemas.diagnostics`.
+core is required because the shared model is used by several entry points and by the
+assessment. YAML/JSON file I/O, report output and the command belong to
+`sqlapp-command`. Gradle only exposes lazy properties and calls the command.
+The first release adds no new module dependency.
 
-assessment adapter は `BLOCKER → ERROR`、`WARNING → WARNING`、`REVIEW → INFO`
-と変換し、元の重要度・evidence を provenance に保持する。
-これは表示用の変換であり、既存 assessment の blocker 判定を変更しない。
-旧 API が持たない「検出なし」「判定不能」の結果を adapter が作り出してはならない。
+The assessment adapter maps `BLOCKER → ERROR`, `WARNING → WARNING` and `REVIEW → INFO`,
+and keeps the original severity and evidence in the provenance.
+This mapping is for display and does not change the blocker decision of the existing
+assessment. The adapter must not invent "no risk detected" or "indeterminate"
+results that the old API does not have.
 
-## 3. 対象範囲と変更一覧
+## 3. Scope and the list of changes
 
-初版の入力は、同じ DB 製品・互換なバージョン条件の変更前後 Schema とする。
-command は Schema XML を読み込む。製品・バージョン情報が欠ける場合は
-明示指定を要求し、矛盾や異種 DB の組み合わせは設定エラーにする。
-Java API も同じ入力条件を検証する。
+The input of the first release is the Schema before and after a change, for the same
+database product with compatible version conditions.
+The command reads Schema XML. When the product or version is missing, it must be
+given explicitly; contradictions and combinations of different products are
+configuration errors. The Java API validates the same input conditions.
 
-Schema の既存差分表現から、変更前後の完全なオブジェクト ID を保持した
-`SchemaChange` 一覧を作る。SQL を生成する場合は同じ差分と既存 SQL Factory を使う。
-SQL の生成・実行に対応していることを診断結果から推論してはならない。
+From the existing diff representation of the Schema, build a list of `SchemaChange`
+entries that keep the full object IDs before and after the change. When SQL is
+generated, it uses the same diff and the existing SQL factories.
+Support for generating or running SQL must not be inferred from the diagnostics.
 
-初版は DROP TABLE、DROP COLUMN、列の型・容量変更、既存列の NOT NULL 化、
-NOT NULL 列追加、一意制約・主キー・一意インデックス追加を診断する。
-その他の変更は一覧から落とさず、範囲外の理由を記録する。
-新規テーブル内の制約など、既存行を持たないことがモデルから確実なケースは
-データ依存リスクの対象にしない。
+The first release diagnoses DROP TABLE, DROP COLUMN, column type and capacity changes,
+making an existing column NOT NULL, adding a NOT NULL column, and adding a unique
+constraint, primary key or unique index.
+Other changes are not dropped from the list; the reason they are out of scope is
+recorded. Cases where the model shows for certain that there are no existing rows,
+such as constraints in a new table, are not subject to data-dependent risks.
 
-明示的に rename と表現された変更は rename として保持する。
-類似した名前だけで DROP と ADD を rename に置き換えない。
-入力の取得漏れを「削除」と誤認しないよう、選択範囲と入力完全性に関する
-呼出側の宣言・注意事項をレポートに残す。XML の存在だけで DB 全体の完全性を保証しない。
+A change explicitly expressed as a rename is kept as a rename.
+A DROP and an ADD are never replaced by a rename only because the names are similar.
+So that an object missing from the input is not mistaken for a deletion, the report
+keeps the caller's statements and notes about the selected scope and the completeness
+of the input. The existence of an XML file alone does not guarantee that the whole
+database is covered.
 
-手書き SQL の意味解析は初版の範囲外。
-任意の `sqlFiles` を任意設定として受け取り、そのファイルごとに範囲外を記録できるが、
-SQL 単独では診断を開始できない。ファイル未指定時は「手書き SQL 未検査」を明示する。
-ファイルに含まれる文数・変更数を解析できたかのように数えない。
+Semantic analysis of hand-written SQL is out of scope for the first release.
+Any `sqlFiles` can be given as an optional setting and are recorded as out of scope
+per file, but SQL alone cannot start a diagnosis. When no file is given, the report
+states explicitly that hand-written SQL was not checked.
+Statements and changes in those files are not counted as if they had been analyzed.
 
-## 4. 適用範囲・判定・重要度・根拠
+## 4. Coverage, outcome, severity and evidence
 
-以下は別々の軸とする。
+These are separate axes.
 
-| 軸 | 値と意味 |
+| Axis | Values and meaning |
 |---|---|
-| 適用範囲 | `IN_SCOPE` / `OUT_OF_SCOPE`。後者には理由を必須とする |
-| 判定状態 | 対象内のみ `RISK_DETECTED` / `NO_RISK_DETECTED` / `INDETERMINATE` |
-| 重要度 | `INFO < WARNING < ERROR`。既定値と変更後の値を両方保持 |
-| 根拠の方式 | 初版は `STATIC_SCHEMA`。後続で `LIVE_DATA`、`REHEARSAL` を追加可能 |
-| 検証状態 | `NOT_PERFORMED` / `PASSED` / `FAILED` / `INDETERMINATE`。初版の実データ検証は必ず `NOT_PERFORMED` |
-| 実行状態 | `COMPLETED` / `FAILED`。ポリシー不合格と処理失敗は別 |
+| Coverage | `IN_SCOPE` / `OUT_OF_SCOPE`. The latter requires a reason |
+| Outcome | Only in scope: `RISK_DETECTED` / `NO_RISK_DETECTED` / `INDETERMINATE` |
+| Severity | `INFO < WARNING < ERROR`. Both the default and the effective value are kept |
+| Evidence method | `STATIC_SCHEMA` in the first release. `LIVE_DATA` and `REHEARSAL` can be added later |
+| Verification status | `NOT_PERFORMED` / `PASSED` / `FAILED` / `INDETERMINATE`. Live-data verification is always `NOT_PERFORMED` in the first release |
+| Execution status | `COMPLETED` / `FAILED`. A policy failure and a processing failure are different |
 
-判定の単位は「対象変更と適用ルール」の組とする。
-適用可能なルールの評価を `RuleEvaluation` として保存し、リスク検出時は
-一つ以上の `DiagnosticFinding` を関連付ける。
-対象内だが型容量の意味を比較できないなどのケースは `INDETERMINATE` とする。
-未実装オブジェクトを診断対象に含めたことにして判定不能件数を膨らませない。
+The unit of judgment is the pair of a change and an applicable rule.
+The evaluation of each applicable rule is stored as a `RuleEvaluation`; when a risk is
+detected, one or more `DiagnosticFinding` entries are associated with it.
+A case that is in scope but cannot be compared, for example because the meaning of a
+type's capacity is unknown, is `INDETERMINATE`.
+Objects that are not implemented are not counted as diagnosed, which would inflate
+the number of indeterminate results.
 
-一つの変更でリスク検出と別ルールの判定不能が同時に存在してよい。
-全体に「安全」という bool を設けない。`NO_RISK_DETECTED` は、記録したルールと
-入力条件の範囲で検出がなかったことだけを意味する。
+One change may have a detected risk and an indeterminate result from another rule at
+the same time. There is no overall "safe" boolean. `NO_RISK_DETECTED` only means that
+nothing was detected within the recorded rules and input conditions.
 
-Finding の必須情報は、安定した ruleId、changeId、構造化対象 ID、
-既定/実効重要度、根拠、理由、推奨対応とする。参照 URL は任意。
-対象 ID は catalog/schema/type/name/parent の分離形式で、ドット結合文字列を
-識別子として使わない。短名の曖昧解決を禁止し、引用・大小文字規則を維持する。
+A finding requires a stable ruleId, a changeId, a structured target ID, the default
+and effective severity, evidence, a reason and a recommended action. A reference URL
+is optional. The target ID is split into catalog/schema/type/name/parent; a
+dot-joined string is never used as an identifier. Ambiguous resolution of short names
+is forbidden, and quoting and letter-case rules are preserved.
 
-データ依存ルールは `requiresLiveData=true` と必要な検査種別を保持する。
-静的な危険性の検出と、実データ上の失敗の立証を混同しない。
-将来の検査証跡には DB identity、検査時刻、snapshot/isolation 条件、件数や測定値、
-検査方法を格納できるようにする。行値・機密データは既定で保存しない。
+Data-dependent rules keep `requiresLiveData=true` and the kinds of checks they need.
+Detecting a static hazard is not confused with proving a failure on real data.
+Future check evidence can store the database identity, the time of the check, the
+snapshot/isolation conditions, counts or measured values, and the method of the check.
+Row values and sensitive data are not stored by default.
 
-## 5. 初版のルール
+## 5. First-release rules
 
-ID は初版公開後に変更・再利用しない。意味の非互換変更は新 ID とする。
-ルール一覧と個別の ruleVersion を成果物に保持する。
+IDs are never changed or reused after the first release is published. An incompatible
+change of meaning gets a new ID.
+Artifacts keep the list of rules and each rule's ruleVersion.
 
-| ruleId | 条件 | 既定重要度 | 静的診断の意味 |
+| ruleId | Condition | Default severity | Meaning of the static diagnosis |
 |---|---|---|---|
-| `DDL001` | 既存テーブル削除 | ERROR | 格納データを失う可能性。空であることは未検証 |
-| `DDL002` | 既存列削除 | ERROR | 当該列のデータを失う可能性 |
-| `DDL003` | 値域縮小または型の系統をまたぐ変更 | WARNING | 桁あふれ・切捨て・情報損失・変換失敗がデータ次第で発生 |
-| `DDL004` | 既存列の nullable → NOT NULL | WARNING | NULL が残っていれば失敗する可能性 |
-| `DDL005` | 既存テーブルへの一意制約・主キー・一意インデックス追加 | WARNING | 重複や NULL、DB の一意性規則次第で失敗する可能性 |
-| `DDL006` | 既存テーブルへの NOT NULL 列追加 | WARNING（検出時） | default/identity の分類により検出・非検出・判定不能を分ける |
+| `DDL001` | Dropping an existing table | ERROR | Stored data may be lost. Whether the table is empty is not verified |
+| `DDL002` | Dropping an existing column | ERROR | The data of the column may be lost |
+| `DDL003` | Narrowing the value range, or changing to another type family | WARNING | Overflow, truncation, information loss or conversion failure depending on the data |
+| `DDL004` | Changing an existing column from nullable to NOT NULL | WARNING | May fail if NULLs remain |
+| `DDL005` | Adding a unique constraint, primary key or unique index to an existing table | WARNING | May fail depending on duplicates, NULLs and the database's uniqueness rules |
+| `DDL006` | Adding a NOT NULL column to an existing table | WARNING (when detected) | Detected, not detected or indeterminate depending on the default/identity classification |
 
-型縮小は単に length/scale の数値比較で判定しない。
-DECIMAL は整数部と小数部の表現範囲、文字列は長さ単位、数値は符号と値域を考慮する。
-共通 core で証明できる型の関係から始め、DB 固有型、単位不明、照合条件依存、
-比較条件不明の同系統変換は `INDETERMINATE` とする。
-VARCHAR → INTEGER、TIMESTAMP → DATE など、異なる型の系統への変更は
-`RISK_DETECTED` とする。失敗が確定したという意味ではなく、値依存の変換失敗や
-情報損失の可能性を検出したものとする。型の系統自体を識別できない場合は判定不能。
+Narrowing is not decided by simply comparing length/scale numbers.
+DECIMAL considers the ranges of the integer and fractional parts, strings the length
+unit, and numbers the sign and value range.
+Start with the type relationships that the shared core can prove; DB-specific types,
+unknown units, collation-dependent cases and conversions within the same family under
+unknown conditions are `INDETERMINATE`.
+A change to a different type family, such as VARCHAR → INTEGER or TIMESTAMP → DATE, is
+`RISK_DETECTED`. This does not mean that failure is certain; it means a value-dependent
+conversion failure or information loss is possible. When the type family itself cannot
+be identified, the result is indeterminate.
 
-DDL005 は Schema モデルの一意インデックスも対象にする。同じ物理的な一意性が
-制約と backing index の両方に現れる場合は、確実な関連情報に基づいて重複診断を避ける。
-式・部分インデックスも追加のリスク自体は検出するが、式評価・predicate・NULL の
-意味に関する実データ検証は未実施として残す。
+DDL005 also covers unique indexes in the Schema model. When the same physical
+uniqueness appears both as a constraint and as its backing index, duplicate findings
+are avoided based on reliable association information.
+For expression and partial indexes the added risk itself is detected, but live-data
+verification of expression evaluation, predicates and NULL semantics remains not
+performed.
 
-DDL006 は次の分類とし、ロック・書換えの可能性はこのルールから分離する。
+DDL006 uses the following classification; the possibility of locks or rewrites is
+separated from this rule.
 
-| default / identity | 判定 | 条件・限界 |
+| default / identity | Outcome | Conditions and limits |
 |---|---|---|
-| default なし、identity なし | RISK_DETECTED | 既存行への値供給を確認できない |
-| 非 NULL の定数リテラル default | NO_RISK_DETECTED | 対象型で表現可能と静的に確認できるもの。例：INTEGER に DEFAULT 0 |
-| DEFAULT NULL または型に収まらない定数 | RISK_DETECTED | 定数であっても NOT NULL/型の条件を満たさない |
-| 関数・揮発的な式・認識できない式 | INDETERMINATE | 式を実行して確認しない。文字列の見た目だけで定数扱いしない |
-| identity あり | INDETERMINATE | 既存行への採番動作は製品・バージョン条件に依存し、初版では未検証 |
-| 定数の型適合性・解釈が不明 | INDETERMINATE | 暗黙 cast、SQL mode、文字コード等を推測しない |
+| No default, no identity | RISK_DETECTED | Values for existing rows cannot be confirmed |
+| Non-NULL constant literal default | NO_RISK_DETECTED | Only when it is statically confirmed to fit the target type. Example: DEFAULT 0 for INTEGER |
+| DEFAULT NULL, or a constant that does not fit the type | RISK_DETECTED | Even a constant does not satisfy the NOT NULL or type condition |
+| Function, volatile expression or unrecognized expression | INDETERMINATE | The expression is not run to check it. A text that looks like a constant is not treated as one |
+| Identity | INDETERMINATE | How existing rows are numbered depends on product and version conditions and is not verified in the first release |
+| The type fit or interpretation of the constant is unknown | INDETERMINATE | Implicit casts, SQL mode, character sets and similar are not guessed |
 
-定数 default による検出なしは、既存行に供給する値の観点だけの判定であり、
-DDL の対応可否、ロック・書換え、実行成功を保証しない。
-明示 rename、既知の同型、証明できる拡張は関連ルールで検出なしにできる。
+"No risk detected" for a constant default only concerns the values supplied to
+existing rows; it does not guarantee that the DDL is supported, the locks or rewrites,
+or that it runs successfully.
+Explicit renames, known identical types and provable widenings can be "no risk
+detected" for the related rules.
 
-ロック、テーブル書換え、オンライン DDL、暗黙 commit の製品別診断は後続とし、
-初版レポートでは未検査項目として明示する。将来の製品別ルールは owning dialect に置く。
+Product-specific diagnostics of locks, table rewrites, online DDL and implicit commits
+come later; the first-release report lists them explicitly as not checked. Future
+product-specific rules belong in the owning dialect.
 
-## 6. ポリシーと抑止
+## 6. Policy and suppressions
 
-設定例（提案、初版の単独診断用）：
+Configuration example (proposal, for standalone diagnosis in the first release):
 
 ```yaml
 beforeSchemaFile: schema/before.xml
@@ -175,192 +200,274 @@ policy:
       reason: Approved removal after the retention period
 ```
 
-最小設定は before/after の二つ。JSON/text の診断を確認でき、DB 接続不要。
-`failOnSeverity` は `INFO` / `WARNING` / `ERROR` / `NONE`、既定は ERROR。
-`failOnIndeterminate` の既定は false。
-範囲外は判定不能に含めず、初版では単独の失敗条件にしない。
-厳格運用でも failOnIndeterminate だけで全範囲が検査済みになるわけではないことを表示する。
+The minimum configuration is the two files, before and after. The JSON/text diagnosis
+can be reviewed without a database connection.
+`failOnSeverity` is `INFO` / `WARNING` / `ERROR` / `NONE`, ERROR by default.
+`failOnIndeterminate` is false by default.
+Out-of-scope results are not counted as indeterminate and are not a failure condition
+on their own in the first release.
+Even in strict use, the report states that failOnIndeterminate alone does not mean
+that everything was checked.
 
-抑止は ruleId と完全な構造化対象 ID の一致で評価し、理由を必須とする。
-初版は glob、全ルール抑止、任意 SQL コメントによる抑止を提供しない。
-同じ ruleId/target の重複抑止、未知 ruleId、不正な重要度、空理由、未知設定キーは設定エラー。
-未解決の短名は推測しない。target の null は wildcard ではなく未設定 catalog 等の厳密値。
+A suppression matches by ruleId and the complete structured target ID, and a reason
+is required.
+The first release offers no globs, no suppression of all rules and no suppression by
+arbitrary SQL comments.
+Duplicate suppressions for the same ruleId/target, unknown ruleIds, invalid
+severities, empty reasons and unknown configuration keys are configuration errors.
+Unresolved short names are not guessed. A null in target is not a wildcard but the
+exact value, such as an unset catalog.
 
-抑止は検出された finding にのみ適用する。判定不能と処理エラーは抑止できない。
-抑止済みでも判定は RISK_DETECTED のまま、finding に suppressionId と理由を保持する。
-重要度変更と抑止によって入力・変更一覧・元の評価を書き換えない。
+Suppressions apply only to detected findings. Indeterminate results and processing
+errors cannot be suppressed.
+A suppressed result stays RISK_DETECTED, and the finding keeps the suppressionId and
+the reason.
+Severity changes and suppressions do not rewrite the input, the list of changes or
+the original evaluation.
 
-finding に一件も一致しなかった抑止は `CONFIG_UNUSED_SUPPRESSION` の WARNING を出す。
-この警告は抑止対象外であり、通常の重要度閾値では失敗対象になる。
-一つの抑止が同一対象・ルールの複数 finding に一致する場合は全件を記録する。
+A suppression that matched no finding produces a WARNING
+`CONFIG_UNUSED_SUPPRESSION`.
+This warning cannot be suppressed and fails under the normal severity threshold.
+When one suppression matches several findings for the same target and rule, all of
+them are recorded.
 
-各 finding の JSON/Markdown レポートに、完全な target（null を明示）と ruleId を
-埋めたコピー可能な抑止 YAML 断片を付ける。名前の引用・escape を正しく行い、
-id は重複しない提案値、reason は利用者が記入する空値とする。未記入のままでは
-設定エラーとなることを表示し、許可理由を自動で捏造しない。
+The JSON/Markdown report gives each finding a copyable suppression YAML fragment
+filled with the complete target (with nulls written out) and the ruleId. Names are
+quoted and escaped correctly, id is a suggested value that does not collide, and
+reason is an empty value for the user to fill in. The report states that it is a
+configuration error while unfilled; a reason for allowing it is never invented.
 
-## 7. 集計と失敗条件
+## 7. Summary and failure conditions
 
-集計は単位を明示し、次をそれぞれ出力する。
+The summary states its units and reports each of the following:
 
-- 対象内/範囲外の変更数、範囲外理由別件数。
-- ルール評価数と三つの判定状態別件数。
-- finding 数（実効重要度別、抑止済み/未抑止別）。
-- 未使用抑止数と設定診断数。
-- 実データ検証の実施状態。
+- The number of in-scope and out-of-scope changes, and the counts per out-of-scope
+  reason.
+- The number of rule evaluations and the counts per outcome.
+- The number of findings (per effective severity, suppressed and unsuppressed).
+- The number of unused suppressions and configuration diagnostics.
+- Whether live-data verification was performed.
 
-変更数とルール評価数と finding 数は一致しなくてよい。
-手書き SQL ファイル数は別枠にし、変更数に足さない。
-集計を保存済み明細から再計算できることを要件とする。
+The numbers of changes, rule evaluations and findings need not match.
+Hand-written SQL files are counted separately and are not added to the changes.
+The summary must be recomputable from the stored details.
 
-ポリシー不合格は、未抑止 finding または設定警告が重要度閾値以上、
-あるいは failOnIndeterminate=true で対象内の判定不能が存在する場合。
-`NONE` は重要度条件だけを無効化し、判定不能条件は独立して適用する。
+The policy fails when an unsuppressed finding or a configuration warning is at or
+above the severity threshold, or when failOnIndeterminate=true and an in-scope
+indeterminate result exists.
+`NONE` only disables the severity condition; the indeterminate condition applies
+independently.
 
-診断完了とポリシー合否を別フィールドで返す。
-ポリシー不合格でも明細とレポートを完成させてから command を失敗させる。
-Java の診断 API はポリシー不合格で例外を投げず、結果に policyPassed=false を返す。
-command は結果を保持してポリシー例外を送出し、Gradle はビルド失敗へ変換する。
-プロセス起動経路がある場合は成功=0、不合格・実行失敗=非0とし、数値の区別は
-既存 launcher の契約に合わせる。JSON の failureKind で確実に区別できるようにする。
+Completion of the diagnosis and the policy result are returned in separate fields.
+Even when the policy fails, the details and reports are completed before the command
+fails.
+The Java diagnostics API does not throw on a policy failure; the result has
+policyPassed=false.
+The command keeps the result and throws a policy exception, and Gradle turns it into a
+build failure.
+Where a process entry point exists, success is 0 and a policy failure or execution
+failure is non-zero; the exact numbers follow the existing launcher contract. The
+JSON failureKind distinguishes them reliably.
 
-設定不正、XML 破損、識別子の曖昧性、I/O エラー、内部例外は実行失敗であり、
-INDETERMINATE に変換しない。制御された未対応条件だけを判定不能とする。
-実行失敗時は可能なら failureKind と段階を持つ失敗レポートを出すが、
-不完全な解析を COMPLETED として扱わない。書出し失敗も実行失敗とし元の例外を保持する。
-出力先と入力ファイルの衝突を拒否し、UTF-8 と atomic replacement を使う。
+Invalid configuration, broken XML, ambiguous identifiers, I/O errors and internal
+exceptions are execution failures and are never turned into INDETERMINATE. Only
+controlled unsupported conditions are indeterminate.
+On an execution failure a failure report with failureKind and the phase is written
+when possible, but an incomplete analysis is never treated as COMPLETED. A failure to
+write output is also an execution failure and keeps the original exception.
+Output paths that collide with input files are rejected, and output uses UTF-8 and
+atomic replacement.
 
-## 8. 共通 plan/report 契約
+## 8. Shared plan/report contract
 
-全成果物を一つの巨大な型に統合しない。診断・識別子・provenance と envelope 規約を
-共有し、DDL/assessment/partition などのドメイン payload は維持する。
+Not every artifact is merged into one large type. Diagnostics, identifiers,
+provenance and envelope conventions are shared, and domain payloads such as
+DDL/assessment/partition are kept.
 
-新規成果物の共通項目は artifactType、formatVersion、generatedAt (UTC)、
-producerVersion、入力 fingerprints、設定 fingerprint、ruleset/version、
-対象 DB 条件、実行状態、policyPassed、failureKind、coverage、summary、findings とする。
-DDL payload は変更前後の ID、changeId と全ルール評価を含む。
-将来の live verification は追加フィールド/新 formatVersion で拡張する。
+The common fields of new artifacts are artifactType, formatVersion, generatedAt (UTC),
+producerVersion, input fingerprints, the configuration fingerprint, ruleset/version,
+the target database conditions, the execution status, policyPassed, failureKind,
+coverage, summary and findings.
+The DDL payload contains the IDs before and after, the changeId and every rule
+evaluation.
+Future live verification extends this with added fields or a new formatVersion.
 
-fingerprint の正規化は既存実装を調査・再利用し、独立した canonical JSON 方式を新設しない。
+Fingerprint normalization investigates and reuses the existing implementation; no
+independent canonical JSON scheme is introduced.
 [MigrationPlanArtifact](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
-は JSON の bytes ではなく、固定順のフィールドを `長さ:値;` で連結して UTF-8 で
-SHA-256 に渡している。表示用 JSON の整形と fingerprint 入力表現を分離する。
-このエンコード・hash 処理を互換性テスト付きで共通化し、新規成果物でも利用する。
-既存の長さの単位、null 表現、順序、旧 formatVersion の計算は一切変更しない。
-新規型のフィールド順とリスト順、型・null の区別はバージョン化した入力契約として
-明記し、既存方式に曖昧さがあれば新規型のエンコードで区別する。旧 hash の修正とは分離する。
-fingerprint は `sha256:` と小文字 hex。成果物の fingerprint は自己フィールドを除く
-全内容を対象とし、承認対象が何であるかを明記する。
-入力ファイルの SHA-256 とモデルの意味的 fingerprint は混同しない。
-初版は正確な入力 bytes の SHA-256 を保持し、意味的正規化は行わない。
-時刻を含む report fingerprint と、再実行で安定する入力/設定 fingerprint を分ける。
-fingerprint は真正性の署名ではなく、外部に保持した期待値と照合して使う。
+does not hash JSON bytes; it joins fields in a fixed order as `length:value;` and passes the
+UTF-8 bytes to SHA-256. The formatting of display JSON is separate from the
+fingerprint input representation.
+This encoding and hashing is shared, with compatibility tests, and used by the new
+artifacts too.
+The existing length unit, null representation, order and the calculation for old
+formatVersions are not changed at all.
+For the new types, the field order, list order and the distinction between types and
+null are specified as a versioned input contract; if the existing scheme is ambiguous,
+the new types' encoding distinguishes the cases. This is kept separate from fixing old
+hashes.
+A fingerprint is `sha256:` followed by lowercase hex. An artifact's fingerprint covers
+all of its content except the field itself, and states what is being approved.
+The SHA-256 of an input file and the semantic fingerprint of a model are not
+confused.
+The first release keeps the SHA-256 of the exact input bytes and does no semantic
+normalization.
+The report fingerprint, which includes the time, is separate from the input and
+configuration fingerprints, which are stable across runs.
+A fingerprint is not a signature of authenticity; it is compared with an expected
+value kept elsewhere.
 
-既存 MigrationPlan、実行 report、partition JSON の formatVersion・fingerprint 計算は
-変更しない。初版は assessment adapter と新規 DDL report までを実装対象にし、
-他の adapter は後続とする。Schema XML の形式変更は不要。
+The formatVersion and fingerprint calculations of the existing MigrationPlan,
+execution report and partition JSON are not changed. The first release implements the
+assessment adapter and the new DDL report; other adapters come later. No Schema XML
+format change is needed.
 
-## 9. 提案 API と利用経路
+## 9. Proposed API and entry points
 
-高レベル入口は `DdlRiskAnalyzer.analyze(before, after, options)`。
-結果から変更一覧、全評価、finding、coverage、policy 結果を取得できる。
-通常利用者に planner/store/listener の組立てを要求しない。
-入力モデルは変更せず、結果は immutable とする。
+The high-level entry point is `DdlRiskAnalyzer.analyze(before, after, options)`.
+The result gives the list of changes, every evaluation, the findings, the coverage and
+the policy result.
+Ordinary users are not required to assemble planners, stores or listeners.
+The input models are not changed, and the result is immutable.
 
-command は `DiagnoseDdlRiskCommand`、Gradle は `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`
-を追加する案とする。設定ファイル一つ、または before/after と任意の policy を指定できる。
-同じ設定を二重指定した場合は曖昧な上書きをせずエラーにする。
-DB 製品・バージョンは XML にあれば追加入力を不要とする。欠ける場合に使う
-`databaseProduct` / `databaseVersion` は設定ファイルまたは Gradle task に一度保存できる。
-片側に情報があるだけでは他方へ黙って補完せず、両入力へ適用する明示設定を要求する。
-XML と設定の矛盾はエラー。欠落時のエラーには不足項目と設定例を表示する。
-ファイルは command に集約し、Gradle は適切な Input/Output annotation と lazy 型を使う。
-既存の migration / generateDiffSql の既定挙動には診断を自動挿入しない。
-既存コマンドとの自動連携はこの単独経路の完成後に追加する。
+The proposal adds `DiagnoseDdlRiskCommand` to the command module and
+`diagnoseDdlRisk` / `DiagnoseDdlRiskTask` to Gradle. They take one configuration file,
+or before/after and an optional policy.
+The same setting given twice is an error instead of an ambiguous override.
+When the XML records the database product and version, no extra input is needed. When
+it does not, `databaseProduct` / `databaseVersion` can be stored once in the
+configuration file or the Gradle task.
+Information on one side alone is not silently copied to the other; an explicit setting
+that applies to both inputs is required.
+A contradiction between the XML and the settings is an error. The error for missing
+information names what is missing and shows a configuration example.
+File handling is gathered in the command, and Gradle uses the appropriate Input/Output
+annotations and lazy types.
+Diagnostics are not inserted automatically into the default behavior of the existing
+migration / generateDiffSql.
+Automatic integration with existing commands is added after this standalone path is
+complete.
 
-初版の出力は JSON、Markdown と簡潔な console summary。
-全形式で範囲外・判定不能・抑止済み件数と「安全保証ではない」を表示する。
-Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は後続。
+The first release outputs JSON, Markdown and a short console summary.
+Every format shows the numbers of out-of-scope, indeterminate and suppressed results,
+and that this is not a safety guarantee.
+Markdown escapes identifiers and similar text. SARIF, posting to pull requests and
+automatic approval come later.
 
-## 10. 後続の機能境界
+## 10. Boundaries of later features
 
-1. 隔離した開発用 DB によるリハーサルと正規化。既存 sqlapp-docker の能力と
-   依存を確認して再利用し、core に Docker 依存を追加しない。
-2. DB 全体または明示範囲の厳密なドリフト一致検査。既存互換性検査を置換しない。
-3. NULL/重複/最大長/変換可能性等の実データ検査。接続は明示指定、既定で実行しない。
-4. 参照データの宣言的差分、CI/SARIF の adapter、既存 plan/report の追加 adapter。
-5. CHECK 制約・外部キー追加のデータ依存ルール。初版では未対応ルールによる
-   範囲外として明示し、既存行に違反がないと推論しない。
-6. Swing から同じ高レベル API を利用する診断表示。初版の実装には含めない。
-7. 共通のデフォルト値関数定義と Dialect 対応表との連携。CURRENT_TIMESTAMP、
-   CURRENT_DATE 等は初版では判定不能を維持し、対象製品・バージョン・型に対する
-   既存行への値供給が確認できたものだけ、後続で DDL006 の検出なしへ拡張する。
-8. identity 列追加の Dialect 別判定。追加構文の対応可否と既存行への採番動作を
-   製品・バージョン別に検証する。初版は判定不能を維持する。
+1. Rehearsal and normalization on an isolated development database. Check and reuse
+   the capabilities and dependencies of the existing sqlapp-docker; add no Docker
+   dependency to core.
+2. A strict drift match check of the whole database or an explicit scope. It does not
+   replace the existing compatibility check.
+3. Live-data checks such as NULLs, duplicates, maximum length and convertibility.
+   The connection is given explicitly, and nothing runs by default.
+4. Declarative diffs of reference data, CI/SARIF adapters, and more adapters for
+   existing plans and reports.
+5. Data-dependent rules for adding CHECK constraints and foreign keys. In the first
+   release they are stated as out of scope because the rules are not supported, and
+   no conclusion is drawn that existing rows do not violate them.
+6. A diagnostics view in Swing using the same high-level API. Not part of the first
+   implementation.
+7. Integration with shared definitions of default value functions and the dialect
+   support table. CURRENT_TIMESTAMP, CURRENT_DATE and similar stay indeterminate in the
+   first release; DDL006 is later extended to "no risk detected" only where values for
+   existing rows are confirmed for the target product, version and type.
+8. Dialect-specific decisions for adding identity columns. Support for the syntax and
+   how existing rows are numbered are verified per product and version. The first
+   release keeps them indeterminate.
 
-正規化では DB 製品/バージョン、encoding、collation、SQL mode、timezone、拡張等を
-記録する。本番条件との差異が判明したら警告し、条件を取得できない場合も不明として表示。
-正規化・リハーサル成功から本番のロック時間や性能を保証しない。
+Normalization records the database product/version, encoding, collation, SQL mode,
+timezone, extensions and similar. A difference from the production conditions is a
+warning, and conditions that cannot be read are shown as unknown.
+A successful normalization or rehearsal does not guarantee production lock times or
+performance.
 
-## 11. 受入条件と検証
+## 11. Acceptance criteria and verification
 
-- 各ルールで検出/非検出/判定不能を必要な境界例で検証する。DECIMAL の整数部、
-  符号、不明な長さ単位、default/identity 付き列、空の新規テーブルを含む。
-- VARCHAR → INTEGER と TIMESTAMP → DATE をリスク検出し、未知型は判定不能になる。
-  一意インデックス追加と backing index の重複処理を検証する。
-- DDL006 の default 分類表の全行、DEFAULT NULL、定数の型不適合、関数式を検証する。
-- 抑止 YAML 断片の round-trip と null/引用名、reason 未記入の拒否を検証する。
-- 製品・バージョンの XML 内指定、保存設定での指定、欠落・矛盾のエラーを検証する。
-- 同一変更でリスクと判定不能が併存し、集計が明細から再現できる。
-- 手書き SQL と未対応オブジェクトが消失せず、範囲外と判定不能を区別できる。
-- 引用名、ドットを含む名前、catalog/schema の重複、rename を検証する。
-- 重要度変更、抑止理由・原診断の保持、未使用抑止、未知ルール、重複設定を検証する。
-- 閾値 × 判定不能 × 抑止の組合せで API/command/Gradle の合否が一致する。
-- 実行例外が判定不能にならず、失敗時のレポート・出力衝突・atomic replacement を検証する。
-- JSON round-trip、fingerprint 改変検知、formatVersion 拒否、Markdown escaping を検証する。
-- fingerprint 共通化前後で、旧 formatVersion を含む既存成果物の hash が変わらない
-  golden fixture テストを必須とする。表示用 JSON の整形変更で hash が変わらないことも確認する。
-- assessment adapter が既存の Finding と blocker 判定を変更しないことを検証する。
-- 初版テストに外部 DB は不要。core の変更テスト、command、Gradle の順に実行する。
+- Verify detected, not detected and indeterminate for each rule with the necessary
+  boundary cases, including DECIMAL integer parts, sign, unknown length units, columns
+  with default/identity and empty new tables.
+- VARCHAR → INTEGER and TIMESTAMP → DATE are detected as risks, and unknown types are
+  indeterminate. Verify adding a unique index and the handling of duplicate backing
+  indexes.
+- Verify every row of the DDL006 default classification table, DEFAULT NULL, constants
+  that do not fit the type and function expressions.
+- Verify the round trip of the suppression YAML fragment, nulls and quoted names, and
+  the rejection of an unfilled reason.
+- Verify the product and version given in the XML or in stored settings, and the
+  errors for missing or contradicting values.
+- A risk and an indeterminate result can coexist for the same change, and the summary
+  can be reproduced from the details.
+- Hand-written SQL and unsupported objects do not disappear, and out of scope is
+  distinguishable from indeterminate.
+- Verify quoted names, names containing a dot, overlapping catalog/schema names and
+  renames.
+- Verify severity changes, keeping suppression reasons and the original diagnosis,
+  unused suppressions, unknown rules and duplicate settings.
+- The pass/fail results of the API, command and Gradle agree for combinations of
+  threshold, indeterminate results and suppressions.
+- Execution exceptions do not become indeterminate; verify the failure report, output
+  collisions and atomic replacement.
+- Verify the JSON round trip, detection of a tampered fingerprint, rejection of an
+  unknown formatVersion and Markdown escaping.
+- Golden fixture tests are required to show that hashes of existing artifacts,
+  including old formatVersions, do not change when the fingerprint code is shared.
+  Also confirm that formatting changes of display JSON do not change hashes.
+- Verify that the assessment adapter does not change the existing Finding or blocker
+  decision.
+- First-release tests need no external database. Run the changed core tests, then the
+  command, then Gradle.
 
-実装時は task reference、Java/command ガイド、実行可能な Gradle 例、対応する日本語翻訳を
-更新する。初版公開前に実際の public API 名と設定をドキュメント・テストで一致させる。
+The implementation updates the task reference, the Java/command guides, a runnable
+Gradle example and the matching Japanese translations. Before the first release is
+published, the actual public API names and settings are made consistent in the
+documentation and tests.
 
-## 12. この仕様の検証状況
+## 12. Verification status of this specification
 
-既存コードとモジュール指示を読み、配置と互換性の制約を確認した。
-本書のみを追加し、既存の作業中ファイル・公開 API・成果物形式は変更していない。
-実装・ビルド・テスト・DB 接続は実施していない。
-この日本語レビュー稿の英語正本と翻訳対は未作成であり、翻訳済みとは扱わない。
+The existing code and module instructions were read to confirm the placement and
+compatibility constraints.
+When the specification was written, only this document was added; no work-in-progress
+file, public API or artifact format was changed.
+The specification itself was not built, tested or run against a database; the
+implementation is described in section 13.
+This English version is the source, and the Japanese version is its translation.
 
-## 13. 初版の実装状況 (2026-12-12)
+## 13. First-release implementation status (2026-12-12)
 
-利用者向けガイドは [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md)。
+The user guide is [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md).
 
-- core: `com.sqlapp.data.diagnostics`（共通契約と `FingerprintBuilder`）、
-  `com.sqlapp.data.schemas.diagnostics`（`DdlRiskAnalyzer`、DDL001〜006）、
-  `MigrationAssessmentDiagnostics`（assessment adapter）。
-- command: `DiagnoseDdlRiskCommand`、YAML 設定、JSON / Markdown / console 出力。
-- Gradle: `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`。
-- `MigrationPlanArtifact` と `MigrationExecutionReport` の fingerprint は
-  `FingerprintBuilder.addLegacy` に移した。golden fixture テストで旧値と一致することを確認。
+- core: `com.sqlapp.data.diagnostics` (the shared contract and `FingerprintBuilder`),
+  `com.sqlapp.data.schemas.diagnostics` (`DdlRiskAnalyzer`, DDL001 to DDL006) and
+  `MigrationAssessmentDiagnostics` (the assessment adapter).
+- command: `DiagnoseDdlRiskCommand`, YAML configuration, and JSON / Markdown / console
+  output.
+- Gradle: `diagnoseDdlRisk` / `DiagnoseDdlRiskTask`.
+- The fingerprints of `MigrationPlanArtifact` and `MigrationExecutionReport` moved to
+  `FingerprintBuilder.addLegacy`. Golden fixture tests confirm that they match the old
+  values.
 
-仕様からの補足・判断:
+Additions and decisions beyond the specification:
 
-- schema diff の列 rename 推定は既定で行わない（`ColumnRenameDetection.NONE`、2026-12-12 決定）。
-  名前の変わった列は DROP + ADD（DDL002 など）として診断する。SQL 生成で `INFER` を
-  使う場合は診断にも同じ値を設定し、推定された rename は `RENAME_COLUMN` として
-  意図の確認を note に残す。明示的な rename の宣言（EXPLICIT）は
-  [列の rename の明示宣言](column-rename-declaration-design.md) で実装した。
-  宣言による rename は `renameSource: DECLARED` とし、DDL002 は出さない。
-- 削除されたスキーマの表はそれぞれ DDL001 で診断する。
-- DATABASE evidence の assessment finding も `STATIC_SCHEMA` とし、元の値は provenance に残す
-  （カタログ情報であり実データ測定ではないため）。
-- `AbstractColumn.equals` は `isFixedScale()` が true の型（scale を持つ DECIMAL・NUMERIC など）で
-  SCALE を比較していなかった（条件が逆）。writeXml と同じ条件に直し、scale だけの変更も
-  diff・SQL 生成・DDL003 に現れるようにした（2026-12-12）。
-- TIME / TIMESTAMP の秒の小数桁は length に保持されているため、DDL003 は length で比較する。
+- The schema diff does not infer column renames by default
+  (`ColumnRenameDetection.NONE`, decided 2026-12-12). A column whose name changed is
+  diagnosed as a DROP + ADD (DDL002 and so on). When SQL generation uses `INFER`, set
+  the same value for the diagnostics; an inferred rename is reported as `RENAME_COLUMN`
+  with a note asking to confirm the intent. Explicit rename declarations (EXPLICIT) are
+  implemented in [explicit column rename declarations](column-rename-declaration-design.md).
+  A declared rename has `renameSource: DECLARED` and produces no DDL002.
+- Each table of a dropped schema is diagnosed with DDL001.
+- Assessment findings with DATABASE evidence are `STATIC_SCHEMA` too, and the original
+  value is kept in the provenance (it is catalog information, not a measurement of
+  real data).
+- `AbstractColumn.equals` did not compare SCALE for types whose `isFixedScale()` is
+  true (DECIMAL, NUMERIC and other types with a scale), because the condition was
+  inverted. It now uses the same condition as writeXml, so a change of scale alone
+  appears in the diff, the generated SQL and DDL003 (2026-12-12).
+- Fractional seconds of TIME / TIMESTAMP are kept in length, so DDL003 compares length.
 
-未対応: 日本語翻訳（`site/translations/ja/`）、`examples/gradle/` の実行例、
-Swing 表示、既存コマンドとの自動連携。
-
+The Japanese translation (`site/translations/ja/`) and the runnable example in
+`examples/gradle/` are done. Not yet done: the Swing view and automatic integration
+with existing commands.

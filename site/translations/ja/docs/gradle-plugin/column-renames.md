@@ -90,8 +90,25 @@ diagnoseDdlRisk {
 `withVersionDown` を使うと、`generateDiffSql` はバージョンダウン用の SQL に宣言を
 逆向きに適用し、列の名前を元に戻します。
 
-スキーマの同期（`SynchronizeSchemaTask` と `SynchronizeSchemaCommand`）は、まだ
-宣言ファイルを読みません。
+## スキーマの同期 {#schema-synchronization}
+
+`synchronizeSchema` はデータベースと Schema XML を比べます。そのため、変更前の
+スキーマはデータベースです。設定は同じ2つです。
+
+```groovy
+synchronizeSchema {
+    columnRenameDetection = "EXPLICIT"
+    columnRenamesFile = file("schema/renames.yaml")
+}
+```
+
+- `table` には、データベースが返す名前を書きます。たとえば、同じデータベースから
+  `exportSchemaXml` で出力したときに記録されるカタログ名とスキーマ名です。
+- 宣言は、SQL を流す前に、その実行のすべてのオブジェクトに対してまとめて検査
+  します。エラーがあれば、データベースを変えずにタスクが失敗します。警告はログに
+  出します。
+- rename を流した後の実行では、その宣言は `RENAME_ALREADY_APPLIED` になります。
+  これで SQL は変わらないので、同じファイルは消すまで置いたままにできます。
 
 ## Java API {#java-api}
 

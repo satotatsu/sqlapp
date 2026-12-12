@@ -1,4 +1,4 @@
-# AI支援によるDB内ロジック移行仕様案
+# AI支援によるDB内ロジック移行仕様案 {#draft-specification-ai-assisted-migration-of-in-database-logic}
 
 作成日: 2026-11-19
 
@@ -6,7 +6,7 @@
 
 状態: 相互レビュー用ドラフト。本文の追加機能、名称、成果物形式は未実装であり、公開APIの確定仕様ではない。
 
-## 1. 目的と決定方針
+## 1. 目的と決定方針 {#1-purpose-and-decisions}
 
 sqlappが既に担うRDB間の型・構造変換、データ移行、検証に、Trigger・Procedure・Functionの変換結果を合流させる。
 処理本体の異種方言への翻訳は外部の生成AIまたは人が担当する。sqlappは変換依頼の生成、結果の限定取り込み、整合確認、DDL生成、既存移行への接続を担当する。
@@ -17,7 +17,7 @@ AIを利用せず人が同じ成果物を作っても利用できる。
 初期版の対象DBペアはOracle → PostgreSQLに固定する。元Triggerと、その変換で必要になるPostgreSQLのTrigger Functionを対象とし、外側CREATEの解析対象もPostgreSQLに限定する。一般のFunction/Procedureは後続段階とする。
 実行する製品バージョンは前後モデルから必須で解決する。ペアを選んだことは全バージョン対応を意味しない。実装着手時にOracle 19c → PostgreSQL 16を最初の検証プロファイルとし、Reader/Factory/CREATE識別の試験と許可された実DB試験の根拠を得るまで「実証済み」と表示しない。他バージョンの自動適用は検証プロファイル追加まで対象外とし、オフライン資料出力と区別する。
 
-## 2. 確認済みの既存基盤
+## 2. 確認済みの既存基盤 {#2-existing-foundations-that-were-confirmed}
 
 - Schema XMLはDB製品・バージョン、スキーマオブジェクトの共通表現を保持し、Dialect解決とDDL生成に利用する。
 - Trigger・Procedure・FunctionにはSchemaモデル、DialectごとのMetadataReaderとSQL Factoryがある。ただし取得・再生成の対応範囲はDB・バージョン・オブジェクトに依存する。
@@ -36,7 +36,7 @@ AIを利用せず人が同じ成果物を作っても利用できる。
 - [データ移行と検証](../migration/verification-and-recovery.md)
 - [lifecycleと永続状態](../migration/jobs.md)
 
-## 3. 利用者の流れと差し込み位置
+## 3. 利用者の流れと差し込み位置 {#3-user-flow-and-insertion-point}
 
 1. 既存のTransfer Jobで対象テーブル、移行先、型・名前のマッピングを決める。
 2. 共通のSchema準備処理から変換前モデルと移行先候補モデルを取得する。型・構造の確定後、最終DDLの確定前に「DB内ロジックの変換依頼を出力」を選ぶ。
@@ -48,9 +48,9 @@ AIを利用せず人が同じ成果物を作っても利用できる。
 通常の利用者に前後XMLや内部フェーズの手動作成を要求しない。保存済みの前後XMLから始めるオフライン経路も用意する。
 既存のテーブル・データだけの移行は追加設定なしで維持する。
 
-## 4. 変換依頼の入力と出力
+## 4. 変換依頼の入力と出力 {#4-input-and-output-of-the-conversion-request}
 
-### 入力
+### 入力 {#input}
 
 - 共通Schema準備処理で解決した元Schemaと移行先候補Schema、または同等の保存済みXML。
 - 既存ジョブと解決済みマッピング。XMLから一意に分かる情報は再入力させない。
@@ -61,7 +61,7 @@ DB製品・バージョンはモデルから解決し、欠落・不明・矛盾
 動的SQLを含む本体から完全な依存関係を自動抽出できるとは扱わない。
 本文中のテーブル名検索は関連候補の表示にのみ使い、実行順や対象除外の根拠にしない。初期版はデータ移行の意味的指紋・マッピング・入力Schemaの変更で依頼全体を再確認対象にする。ロジック判断だけの変更は依頼の入力事実を書き換えず、ロジックのレビュー・適用計画を再確認対象にする。指紋の区分は節8に定義する。
 
-### 出力一式（ファイル名は仮称）
+### 出力一式（ファイル名は仮称） {#output-set-file-names-are-provisional}
 
 | ファイル | 内容 |
 |---|---|
@@ -81,7 +81,7 @@ M1は完全な元定義と取得できた属性を保持し、単純な表所属
 
 採番Trigger＋SequenceからIDENTITYへの置換は、今回確認した共通`ColumnMigration`・Transferマッピング投影には検出処理を確認できていない。`Oracle12cColumnReader`が既存IDENTITYのGENERATION_TYPE/SEQUENCE_NAMEを読むこととは別機能である。初期版は「型変換済みだから採番Triggerも不要」と推定しない。将来、元の採番条件・明示値/NULL時の挙動・Sequence共有・ロード後の次値を含む同等性根拠が得られた場合のみ、スキーマ側解決の候補として分類する。
 
-## 5. 生成プロンプトの必須条件
+## 5. 生成プロンプトの必須条件 {#5-required-conditions-for-the-generated-prompt}
 
 - 指定DB製品・バージョンを対象とし、機能対応が不確かな点は明記する。AIの学習知識だけで検証済みと主張しない。
 - 移行先のテーブル・カラム・型・制約およびデータ変換方針は確定条件とし、変更しない。
@@ -91,7 +91,7 @@ M1は完全な元定義と取得できた属性を保持し、単純な表所属
 - DB接続やSQL実行を依頼せず、候補の定義と説明、未解決事項、検証例を返す。
 - 初期版の返却は生成先オブジェクトごとの完全なCREATE DDLとする。sqlapp固有XMLの編集や本体の構成要素への分解は要求しない。
 
-## 6. 返却形式と取り込み
+## 6. 返却形式と取り込み {#6-return-format-and-import}
 
 `response/<artifact-id>.sql`と`response.json`を返却する。生成先オブジェクトごとに1ファイル・1つのCREATE文とし、本文内の文とトップレベルの文を区別する。ファイル名はDB識別子を直接使わない安全な成果物IDとする。
 JSONには元対象と生成先IDの対応、SQLファイルと指紋、理由、未解決事項、明示依存、適用順を保持する。DDL本体はSQLファイルにのみ保存する。厳密なフィールド・スキーマは実装前レビューで確定する。
@@ -111,7 +111,7 @@ sqlappが対象Schemaオブジェクトを構築し、DDLを`definition`とし�
 定義の取り込み成功、DDL生成成功、DB上の作成成功、動作検証成功は別の事実である。
 AIが返す「完了」や自己評価をsqlappの検証結果に置き換えない。
 
-### リハーサルとカタログ差分
+### リハーサルとカタログ差分 {#rehearsal-and-catalog-difference}
 
 明示的に指定・許可されたリハーサル先で、作成前後に同じ範囲のメタデータを収集し、既存`DbObjectDifference`を利用して、宣言した生成先だけが追加・承認された変更を受けたことを照合する。原則は新規作成。既存オブジェクトの置換は個別承認なしに行わない。
 前後モデル、収集範囲、取得失敗、比較規則、DDL指紋、差分、作成結果を証跡に残す。比較中は対象範囲への他作業を排除できる環境を用いる。比較不能な場合は確認成功にしない。
@@ -122,7 +122,7 @@ AIが返す「完了」や自己評価をsqlappの検証結果に置き換えな
 初期対象のPostgreSQL PL/pgSQLでは、本文中のSQLの解析・名前解決の一部はその文の初回実行まで遅延される。存在しない表・列への参照があっても、本文の書き方によってはCREATEが成功し得る。「作成成功＋カタログ一致」は依存の完全解決や発火成功を証明しない。証跡には必ず「作成・カタログ確認済み／動作未検証」を区別して残す。
 根拠: [PostgreSQL 16 PL/pgSQLの実装・計画キャッシュ](https://www.postgresql.org/docs/16/plpgsql-implementation.html#PLPGSQL-PLAN-CACHING)。CREATE時に全く検査しないという意味ではなく、作成時検査の設定や本文・言語によって検査範囲は異なる。
 
-### 部分失敗後の再開
+### 部分失敗後の再開 {#resume-after-partial-failure}
 
 候補、レビュー、リハーサル証跡が同じ指紋に結び付くことを確認し、移行先カタログと期待モデルを照合する。
 
@@ -133,7 +133,7 @@ AIが返す「完了」や自己評価をsqlappの検証結果に置き換えな
 AIのDDLとReaderが返す定義は書式や表現が異なり得る。`DbObjectDifference`単独でSQL意味同等性を判定できるとは扱わない。Dialectごとの限定的・試験済み比較規則、または同じReaderによるリハーサル後の期待モデルを使い、本文・権限・重要属性を安易に比較対象外にしない。
 CREATE OR REPLACEの可用性や無害性を再開の前提にしない。データ転送の再開可否は既存Bulk側の条件で別途判定し、ロジックだけの再試行でデータを無条件に再転送しない。
 
-## 7. 適用順と既存実行系への接続
+## 7. 適用順と既存実行系への接続 {#7-application-order-and-connection-to-existing-execution-systems}
 
 定義の合流はDDL確定前に行い、実際の適用順は依存とロード方針から決める。
 
@@ -150,7 +150,7 @@ DBAが別途適用する場合に限り、SQLマイグレーション用ファ�
 GUI/Gradleは同じcommand境界を使い、独立した実行状態機械を作らない。対象DDLやデータ転送が失敗したら後続ロジックを適用しない。検証無効の既存設定は維持するが、検証を省略した事実を表示し検証済みにしない。
 DDLの暗黙commitや部分成功を記録し、全工程の原子的rollbackを保証しない。部分適用後は履歴と実DBを再確認し、無条件にSQLを再実行しない。
 
-## 8. 状態表示と互換性
+## 8. 状態表示と互換性 {#8-status-display-and-compatibility}
 
 対象別に、元定義の取得状況、候補取り込み状況、人のレビュー、DDL生成、DB適用、動作検証、未解決事項を独立して表示する。状態は成果物・指紋・実行結果から導出し、重複するタスク状態を永続化しない。
 「適用済み」を「意味の同等性検証済み」に昇格させない。
@@ -163,7 +163,7 @@ DDLの暗黙commitや部分成功を記録し、全工程の原子的rollbackを
 既存Job YAMLとSchema XMLは変更不要の経路を維持する。追加の選択・成果物参照は任意設定とし、既存の接続先やDBバージョンを重複記載させない。
 対象選択・対象外の判断・適用方針・明示依存・成果物参照はJob YAMLの任意セクションに保存する。承認記録はYAMLに含めず、作業ディレクトリ側の独立した成果物とする。資料と返却物はJob相対パスで参照する。既存設定の読込を維持し、追加項目名・形式バージョン移行は実装前に確定する。
 
-### 指紋と承認の分離
+### 指紋と承認の分離 {#separating-fingerprints-from-approval}
 
 | 区分 | 対象と用途 |
 |---|---|
@@ -180,9 +180,9 @@ AI依頼は承認より前に作成し、データ移行の意味的指紋と固
 
 実装の最初に`Prepared.dataJob().fingerprint()`と解決済みBulk計画の既存指紋の再利用を確認する。ロジック設定が生成データJobへ混入しなければ、データ側の整合確認を新設せず利用できる可能性がある。ただし`SCHEMA_ONLY`ではdataJobがnullであり、Schema準備の計画指紋も別に存在する。ファイルパス・生成値による指紋変動も試験し、単独のdataJob指紋を全経路の意味的指紋と即断しない。必要な既存指紋の組を参照する方式を優先し、新規正規化アルゴリズムは不足が実証された場合のみ追加する。
 
-## 9. 実装段階と担当モジュール
+## 9. 実装段階と担当モジュール {#9-implementation-stages-and-responsible-modules}
 
-### 段階1: Trigger移行の往復と適用（初期版の完成範囲）
+### 段階1: Trigger移行の往復と適用（初期版の完成範囲） {#stage-1-round-trip-and-application-of-trigger-migration-the-completed-scope-of-the-first-release}
 
 選択テーブルのTrigger列挙、依頼出力、DDL＋manifest取り込み、差分・未対応表示、指定リハーサル先の作成前後カタログ確認、同じ成果物のTransferでのロード後適用まで。
 sqlapp-core、sqlapp-command、Gradleアダプターまでを含む。Job YAMLの任意セクション、指紋分離、外部承認記録、TransferのPhase/Outcome拡張はこの段階で実装する。
@@ -199,12 +199,12 @@ sqlapp-core、sqlapp-command、Gradleアダプターまでを含む。Job YAML�
 
 M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は必須。データ/ロジックのレビュー無効化を分離する実行統合はM4で完成させる。M1の時点で依頼に自己の出力先・承認を指紋入力として含めない。Job項目の完全な実行契約はM4で検証するが、資料形式はM1/M2で固定する。
 
-### 段階2: Swingの操作画面
+### 段階2: Swingの操作画面 {#stage-2-swing-screens}
 
 段階1の共通commandを使い、Swingに依頼出力・返却取り込み・差分レビュー・承認操作を追加する。独自の解釈や指紋計算を持たない。
 同じ保存JobをGUIとGradleで利用する。既存の準備・マッピング・レビュー無効化と統合し、利用者にXMLの手動管理を必須にしない。
 
-### 段階3: 対象と検証の拡充
+### 段階3: 対象と検証の拡充 {#stage-3-broadening-targets-and-verification}
 
 一般のFunction/Procedure、前提Function、複雑な依存の対応を実証に応じて拡充し、ロジック動作検証結果を関連付ける。
 任意の追加検査として、plpgsql_check等の拡張による静的検査、明示的な試験データでのTrigger発火・Function実行を検討する。初期版で拡張を必須化・自動導入しない。ロールバックを使う試験でもシーケンスや外部作用まで元に戻るとは保証せず、隔離環境と明示許可を前提にする。
@@ -221,7 +221,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 初期段階で依存モジュールやSchema XMLの公開形式を増やすことを前提にしない。
 新しいJava型・コマンド・設定項目名はまだ確定しない。
 
-## 10. 受け入れ条件とテスト
+## 10. 受け入れ条件とテスト {#10-acceptance-criteria-and-tests}
 
 - 前後XMLからDB製品・バージョンを取得し、欠落・矛盾を具体的に報告する。
 - 行データなしで依頼を出力でき、元モデルと入力ファイルは不変。
@@ -244,7 +244,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 実装時は変更クラス、変更モジュール、直接依存の順でJava 25とGradle Wrapperにより検証する。
 本ドラフト作成時点では実装・ビルド・DB試験は実施していない。
 
-## 11. Claudeとの相互レビュー項目
+## 11. Claudeとの相互レビュー項目 {#11-items-for-mutual-review-with-claude}
 
 このドラフトと、節2に挙げた既存設計・実装根拠を合わせてレビューする。重大度と該当節を示し、事実と提案を区別して指摘する。
 
@@ -261,7 +261,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 
 レビューの返答は、確認済みの問題、推奨変更、未確定事項に分ける。ファイルを直接変更する場合は事前に担当範囲を調整する。
 
-## 12. Claudeレビューへの対応記録（2026-11-20）
+## 12. Claudeレビューへの対応記録（2026-11-20） {#12-record-of-responses-to-the-claude-review-2026-11-20}
 
 | 指摘 | 採否と理由 | 反映箇所 |
 |---|---|---|
@@ -276,7 +276,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 | 補足4: 判断はJob任意セクション | 修正採用。判断はYAML、承認は外部成果物。データ/ロジックの意味的指紋を分離し循環を避ける | 8 |
 | 初期版を列挙からTransfer適用までにする | 採用。旧段階1のオフラインのみという区切りを改訂し、1対多を必須化 | 9、10 |
 
-### 次回レビューで確定する事項
+### 次回レビューで確定する事項 {#items-to-settle-in-the-next-review}
 
 1. 節13のDDL/manifest契約・Job任意セクション案のレビューと機械可読JSON Schemaへの落とし込み。
 2. Oracle 19c → PostgreSQL 16について、definitionのみのFactory再生成・CREATE識別・カタログ比較規則の試験結果と実DB検証根拠。プロファイル拡張は別途判断する。
@@ -284,7 +284,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 4. 補助オブジェクト名はAIが提案し、取り込み時に衝突・識別・依存を検証する案。自動改名は本文参照との不整合を避けるため行わない。
 5. ロジック適用だけを再試行する入口と、部分適用の実DB照合に用いる期待モデル・証跡の保存形式。
 
-### 第二回レビューへの対応
+### 第二回レビューへの対応 {#responses-to-the-second-review}
 
 | 指摘 | 採否と理由 | 反映箇所 |
 |---|---|---|
@@ -294,15 +294,15 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 | A: 初期DBペアの固定 | 採用。Oracle → PostgreSQL、最初の検証プロファイルは19c → 16。未試験の対応を主張しない | 1、9 |
 | B: PostgreSQLの作成時検査の限界 | 採用。初回実行まで遅延する検査を明記。追加検査は任意の後続候補 | 6、9、10 |
 
-### 第三回レビューの補足への対応
+### 第三回レビューの補足への対応 {#responses-to-the-notes-of-the-third-review}
 
 - dataJob指紋の流用を最初に調べる方針を採用。SCHEMA_ONLYとSchema準備計画を含む不足範囲を節8に明記。
 - 段階1をM1〜M4へ分割。指紋分離の実行統合はM4だが、固定資料の整合検査はM1から行う。
 - 次のレビュー対象として、manifestとJob項目の具体案を節13に追加。以下は実装済みAPIではない。
 
-## 13. M1/M2の入出力契約案（レビュー対象）
+## 13. M1/M2の入出力契約案（レビュー対象） {#13-proposed-inputoutput-contract-for-m1m2-under-review}
 
-### 共通規則
+### 共通規則 {#common-rules}
 
 - `format`は文書種別、`formatVersion`は整数1。未知の版・項目、重複JSONキー、必須値の欠落を拒否する。
 - 指紋はUTF-8ファイルの正確なバイト列に対する`sha256:`＋小文字16進64桁。自己の指紋フィールドを文書内へ埋めない。参照する側が保持する。
@@ -314,7 +314,7 @@ M1/M2でも固定入力・資料・DDLのバイト指紋による整合検査は
 - `sourceId`/`artifactId`はsqlappが生成する不透明ID。DB名からファイルパスを作らない。AIは入力のsourceIdを再利用し、新規artifactIdは`a`＋数字の一意なローカルIDを付ける。
 - DB識別子は実DB/Schemaモデルの正確な綴りで保持し、schema・name・table等を別フィールドで表す。引用符を名前文字列へ埋めない。型・識別子の正規化は対象Dialectで行う。
 
-### 依頼manifest: `manifest.json`
+### 依頼manifest: `manifest.json` {#request-manifest-manifestjson}
 
 M1の実装と一致する正規の契約。M2はこの定義に従って読み込み、記載のない項目・値は拒否する。
 
@@ -359,7 +359,7 @@ M1の実装と一致する正規の契約。M2はこの定義に従って読み�
 全棚卸しを保持しつつ、AIはREQUESTEDだけを処理する。
 Jobからの出力では`dataEvidence`を追加し、利用できる既存dataJob/計画/Schema準備/マッピングの指紋を記録する（M4）。オフラインXML入力ではJobを必須にしない。M4では不足する実行証跡を改めて生成し、オフライン資料を実行承認の代用にしない。
 
-### 表・列の対応: `changes.json`
+### 表・列の対応: `changes.json` {#table-and-column-correspondence-changesjson}
 
 | 項目 | 型・意味 |
 |---|---|
@@ -373,11 +373,11 @@ Jobからの出力では`dataEvidence`を追加し、利用できる既存dataJo
 - 列: `columns`の各要素は`source`、`target`、`resolution`、`candidates`、`reason`。resolutionは`EXACT`/`IGNORE_CASE`/`UNMATCHED`/`UNRESOLVED`。同名の候補が複数ある場合、または同じ移行先列を複数の移行元列が選んだ場合は`UNRESOLVED`とし、`target: null`、候補と理由を出す。列の未解決はTriggerを依頼対象外にしないが、`COLUMN_MAPPING_UNRESOLVED`診断を出し、AIには推測せずUNRESOLVEDで返すよう指示する。
 - `unmatchedTargetColumns`は、どの移行元列の候補にもならなかった移行先列。
 
-### 依頼状態: `request-state.json`
+### 依頼状態: `request-state.json` {#request-state-request-statejson}
 
 workDir直下に置き、AIには渡さない。`format`（`sqlapp-logic-request-state`）、`formatVersion`（1）、`requestId`、`manifest`（`path: request/manifest.json`と`fingerprint`）、`origin`（入力Schema XML元ファイルの`sourceSchemaFile`/`targetSchemaFile`指紋）、`createdAt`（ISO-8601）。
 
-### AI返却manifest: `response.json`
+### AI返却manifest: `response.json` {#ai-return-manifest-responsejson}
 
 以下は1対多の例。AIはrequestIdを転記する。長い指紋の転記・計算は要求しない。指紋はsqlappがworkDir内の固定依頼から検証する。
 
@@ -420,7 +420,7 @@ workDir直下に置き、AIには渡さない。`format`（`sqlapp-logic-request
 - `dependsOn`は返却内artifactIdだけを参照する。移行先テーブルなど既存前提は依頼の移行先モデルで解決する。未知の外部依存はnotesへ報告しUNRESOLVEDにする。
 - 取り込み後はSQLとresponseを固定し、算出指紋・依頼指紋・識別照合結果を別の取り込み証跡へ保存する。AI返却を上書きしない。
 
-### Triggerを作らない方針の提案
+### Triggerを作らない方針の提案 {#proposals-not-to-create-a-trigger}
 
 resultには任意の`suggestion`を認める。存在する場合statusはUNRESOLVEDとし、通常の自動適用へ進めない。
 
@@ -429,12 +429,12 @@ resultには任意の`suggestion`を認める。存在する場合statusはUNRES
   "sourceId": "s2",
   "status": "UNRESOLVED",
   "artifactIds": [],
-  "notes": ["採番の移行先方針の確認が必要"],
+  "notes": ["The target numbering policy needs to be confirmed"],
   "suggestion": {
     "type": "REPLACE_WITH_SCHEMA",
-    "reason": "採番をIDENTITYまたはDEFAULTへ移す案",
+    "reason": "Move the numbering to IDENTITY or DEFAULT",
     "targetColumn": {"catalog": null, "schema": "public", "table": "orders", "name": "id"},
-    "checks": ["明示値とNULL時の扱い", "Sequenceの共有", "ロード後の次値"]
+    "checks": ["Handling of explicit values and NULL", "Sequence sharing", "Next value after loading"]
   }
 }
 ```
@@ -442,7 +442,7 @@ resultには任意の`suggestion`を認める。存在する場合statusはUNRES
 typeは`REPLACE_WITH_SCHEMA`/`NOT_NEEDED`。共通必須はreasonとchecks（空配列可）。REPLACE_WITH_SCHEMAはtargetColumnを必須とする。NOT_NEEDEDはtargetColumnを持たない。SQL実行やSchema自動変更を意味しない。
 利用者が既存Schema準備・マッピング等で代替を決め、その内容を検証した後、提案理由を対象外判断へ転記できる。対象外にしても代替が実装済みとは表示しない。構造変更後は依頼の入力指紋が変わるため再依頼する。AIの提案だけで`SCHEMA_RESOLVED`等の成功状態へ変更しない。
 
-### Job YAMLの任意セクション案
+### Job YAMLの任意セクション案 {#proposed-optional-section-in-the-job-yaml}
 
 最小指定は`logic: {workDir: work/logic/run-001}`とする。workDirは有効セクションの必須項目。有効化だけで自動適用しない。セクション省略時は既存挙動。
 
@@ -459,7 +459,7 @@ logic:
         schema: APP
         name: ORDERS_ID_TRG
         table: {catalog: null, schema: APP, name: ORDERS}
-      reason: アプリ側へ移設するため
+      reason: Moved to the application
 ```
 
 - `workDir`配下に依頼と返却を固定配置する。返却未作成でも依頼生成・棚卸しは可能。自動適用を要求して返却がなければエラー。依頼の再生成は新しいworkDirへ行い、Job参照を更新する。
@@ -474,7 +474,7 @@ logic:
 
 この節はフィールド契約のレビュー案であり、JSON Schemaファイル・Java型・Gradleタスク名は未実装。上限値、受理するCREATEの細部、証跡のJSON SchemaはM1/M2実装時に試験付きで確定する。
 
-### 第四回レビューへの対応
+### 第四回レビューへの対応 {#responses-to-the-fourth-review}
 
 - excludeを依頼内sourceIdから元Triggerの完全identityへ変更。判断の維持と承認の再確認を分離した。
 - Trigger不要・Schema代替の提案を構造化した。statusはUNRESOLVEDのまま、利用者の判断へつなぐ。
@@ -482,18 +482,18 @@ logic:
 - 補助Function共有を初期版では禁止。Oracleの非対応Trigger形式はM1で一覧化する。
 - 既存IDENTITYのメタデータ取得は確認したが、採番Trigger＋Sequenceの自動IDENTITY化は確認できていないため、既存能力としては扱わない。
 
-## 14. M1実装状況（2026-11-21）
+## 14. M1実装状況（2026-11-21） {#14-m1-implementation-status-2026-11-21}
 
 M1（Triggerの棚卸しと依頼の出力）を実装した。M2以降（返却の取り込み、リハーサル、Transferでの適用）は未実装。
 
-### 入口
+### 入口 {#entry-points}
 
 - command: `com.sqlapp.data.db.command.migration.logic.GenerateLogicMigrationRequestCommand`
 - Gradle: `generateLogicMigrationRequest`（`sourceSchemaFile`、`targetSchemaFile`、`workDir`）
 
 保存済みの移行元Schema XML（Oracle）と移行先Schema XML（PostgreSQL）を入力とし、存在しない`workDir`へ一式を原子的に公開する。DB・AIへの接続、入力ファイルの変更は行わない。製品が異なる組、製品・メジャーバージョンが記録されていないXML、既存の`workDir`はエラーにする。19c → 16以外のバージョンは依頼を出力できるが、`verificationProfile`をnullにして警告する。
 
-### §13の契約からの差分・補足
+### §13の契約からの差分・補足 {#differences-from-and-additions-to-the-contract-in-13}
 
 以下は実装時に§13へ追加した事項の経緯である。正規の定義は§13（依頼manifest、`changes.json`、`request-state.json`）にまとめた。
 
@@ -506,36 +506,36 @@ M1（Triggerの棚卸しと依頼の出力）を実装した。M2以降（返却
 7. `request.md`は英語で出力する。§5の必須条件と§13の返却形式（requestIdの転記、`suggestion`を含む）を記載し、依頼対象の一覧を末尾に付ける。
 8. Triggerの一括取得は、既存の`OracleTriggerReader`が1回の問い合わせで全件を読むため、Reader側の変更は不要だった。
 
-### 検証
+### 検証 {#verification}
 
 - `GenerateLogicMigrationRequestCommandTest`（初版8件。第五回対応後は12件）：出力構成、指紋とrequest-stateの一致、行データの除去、入力の不変、全Triggerの分類、列対応、対象外指定、既存workDir・非対応ペア・バージョン欠落の拒否。
 - `GenerateLogicMigrationRequestTaskTest`（2件）とタスク数の検査（`DbPluginTaskGroupTest`を52件に更新）。
 - `:sqlapp-command:test`は全件成功。`:sqlapp-gradle-plugin:test`は、本変更と無関係の既存3件（`CountAllTableTaskTest`、`SqlQueryTaskTest`、`docs/examples`を参照する`GenerateDataTaskPropertiesTest`）を除いて成功。前2件は本変更を外した状態でも同じく失敗することを確認した。
 - 実行環境はLinux上のJava 25.0.5.1とGradle 9.8.1（Wrapperと同じ版）。必要なモジュールだけを含むリポジトリの複製でビルドし、テスト用JVMのヒープを3GBにした。実際のOracle DBから出力したSchema XMLでの確認は未実施。
 
-### 第五回レビュー（M1実装）への対応（2026-11-21）
+### 第五回レビュー（M1実装）への対応（2026-11-21） {#response-to-the-fifth-review-m1-implementation-2026-11-21}
 
 - 名前照合の衝突: 表は移行元XMLの全表について照合し、同じ移行先表を複数の移行元表が選んだ場合は双方を`TARGET_TABLE_UNRESOLVED`にする。列は同名候補の複数、同じ移行先列の重複選択を`UNRESOLVED`として候補・理由を出す。
 - COMPOUNDの誤判定: Readerの種別を優先し、種別がない場合だけ宣言部を字句単位で判定する（`OracleTriggerHeader`）。コメント・文字列に語句を含む通常のTriggerと、種別あり・なしの実際のcompound Triggerを回帰テストに追加した。
 - 契約: §13に`identity.table: null`の許容、REQUESTEDの必須項目、追加した項目と値、`changes.json`と`request-state.json`の定義を反映した。
 - テスト: `GenerateLogicMigrationRequestCommandTest` 12件、`OracleTriggerHeaderTest` 2件、`:sqlapp-command:test`全件が成功。
 
-### M2への申し送り
+### M2への申し送り {#handover-to-m2}
 
 - 最初の結合テストは、M1が実際に出力した一式をそのまま読み込む。同じmanifestに`REQUESTED`、`TARGET_TABLE_UNRESOLVED`、表に属さないTriggerを含め、棚卸し全体を読めることと、返却の`results`をREQUESTEDに限定することを同時に確認する。
 
-## 15. M2実装状況（2026-11-27）
+## 15. M2実装状況（2026-11-27） {#15-m2-implementation-status-2026-11-27}
 
 M2（返却の取り込み、PostgreSQLのCREATE識別、モデルへの取り込みとDDL再生成）を実装した。M3（リハーサル先での作成とカタログ差分）以降は未実装。
 
-### 入口
+### 入口 {#entry-points-1}
 
 - command: `com.sqlapp.data.db.command.migration.logic.ImportLogicMigrationResponseCommand`
 - Gradle: `importLogicMigrationResponse`（`workDir`）
 
 M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLファイルを置いてから実行する。DB・AIへの接続は行わず、`request/`と`response/`を変更しない。
 
-### 処理と出力
+### 処理と出力 {#processing-and-output}
 
 1. `request-state.json`と`request/manifest.json`、manifestが参照する入力4ファイルの指紋を照合する。§13の契約で厳密に読み込み（未知項目・重複キー・末尾の余分なトークンを拒否）、`REQUESTED`の対象に表と移行先表があることを確かめる。
 2. `response.json`を厳密に読み込み、構造を検査する。問題はすべて集めてから、取り込み全体を失敗させる（`import/`は作らない）。
@@ -555,7 +555,7 @@ M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLフ�
 
 各artifactには、返却SQLのファイル指紋、識別した宣言（`orReplace`、名前、timing・events・orientation、呼び出すFunctionなど）、再生成DDLの指紋、問題を記録する。
 
-### 全体を失敗させる問題
+### 全体を失敗させる問題 {#problems-that-fail-the-whole-import}
 
 - 依頼一式の指紋の不一致、`request-state.json`の欠落、別の依頼の`requestId`
 - 形式・版の違い、未知項目、重複キー、必須項目の欠落、サイズ上限（JSON・SQLとも1 MiB）超過
@@ -564,7 +564,7 @@ M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLフ�
 - artifactの不備：ID形式（`a`＋数字）、重複、未参照、複数の結果からの参照（共有）、別の対象のartifactへの`dependsOn`、循環、FUNCTIONの`argumentTypes`欠落や`table`指定、TRIGGERの`table`欠落や`argumentTypes`指定、同名オブジェクトの重複宣言
 - ファイルの不備：`response/`直下の単純な`*.sql`名以外、複数artifactからの参照、欠落、`response/`内の宣言外のファイル
 
-### 対象ごとに`REJECTED`にする問題
+### 対象ごとに`REJECTED`にする問題 {#problems-that-make-an-object-rejected}
 
 - 1ファイルに文が1つでない、CREATE FUNCTION／CREATE TRIGGER以外、識別できない構文
 - FUNCTION：スキーマ修飾のない名前、宣言との名前の不一致、引数あり、`RETURNS trigger`以外、`LANGUAGE plpgsql`以外、本体（`AS`）なし、`SECURITY DEFINER`、移行先スキーマの不在、移行先モデルに同名Functionがある、どのTriggerからも呼ばれない
@@ -574,7 +574,7 @@ M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLフ�
 
 元Triggerとtiming・events・orientationが異なる場合は、拒否せず`TRIGGER_FORM_CHANGED`のWARN診断を出す（PostgreSQLで分割・変更が必要な場合があるため、判断はレビューに委ねる）。
 
-### §13から追加・具体化した決定（要レビュー）
+### §13から追加・具体化した決定（要レビュー） {#decisions-added-or-made-concrete-relative-to-13-need-review}
 
 1. 名前のスキーマ修飾を必須にした（Function名、Triggerの`ON`の表、`EXECUTE FUNCTION`の呼出先）。search_pathに依存する解決を推測しないため。`request.md`にも同じ指示を追加した。
 2. `OR REPLACE`は受理し、宣言に`orReplace: true`として記録する。既存オブジェクトを置き換えるかどうかの判断はM3/M4で行う。
@@ -583,7 +583,7 @@ M1が作った`workDir`の`response/`に、変換者が`response.json`とSQLフ�
 5. PostgreSQLの外側CREATE識別（`PostgresCreateStatement`）は、当面sqlapp-commandに置いた。方言モジュールへ移すかは、他の移行先DBを追加する時点で判断する。
 6. 方言モジュール（sqlapp-core-postgres）は、受理候補があってDDLを再生成するときだけ必要にした。未解決の返却だけなら方言なしで取り込める。
 
-### 検証
+### 検証 {#verification-1}
 
 - `PostgresCreateStatementTest`（7件）：本体・コメント・文字列内の語句や`;`を無視した識別、引用識別子と大小文字の扱い、複数文・CREATE以外・非対応形式の拒否。
 - `ImportLogicMigrationResponseCommandTest`（10件）：M1が実際に出力した一式（REQUESTED、TARGET_TABLE_UNRESOLVED、表に属さないTriggerを含む）への取り込み、1対多の受理と適用順、XML読み戻しとFactory再生成、入力の不変、再取り込みの拒否、対象ごとの拒否と他対象の継続、MISSINGと形の変化の診断、REQUESTED以外への返却・別依頼・未知項目・重複キー・依頼の改ざん・共有・循環・範囲外パス・宣言外ファイル・状態ファイル欠落での全体失敗。

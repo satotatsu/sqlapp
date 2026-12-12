@@ -1,4 +1,4 @@
-# Oracle DialectとPostgreSQL Dialectの比較
+# Oracle DialectとPostgreSQL Dialectの比較 {#oracle-dialect-compared-with-the-postgresql-dialect}
 
 確認日: 2026-10-15。比較対象はDB固有のSQL構文の数ではなく、共有Schemaモデル、メタデータ読取、DDL再生成、バージョン分離、テストの実装状況。
 ソースコード・単体テストと各節に記載したDocker実DBによる確認であり、全Oracleバージョンの実DB互換性は未検証。
@@ -6,9 +6,9 @@
 日付別の「残件」「未検証」は記録時点の状態であり、後続の実装・Docker検証結果は
 [履歴](oracle-dialect-parity-history.md)の2026-10-18／2026-10-19の各節に記載する。基本比較とOracle固有の高度な拡張は区別する。
 
-## 比較結果
+## 比較結果 {#comparison-results}
 
-### 現在も残る主な制限（2026-10-19）
+### 現在も残る主な制限（2026-10-19） {#main-limitations-that-remain-2026-10-19}
 
 下記は現在の実装で明示的に制限しているOracle固有の拡張であり、後続の日付節で実装済みの
 一般的な複合SPLIT／MERGE、圧縮保守や単純IOTまで未対応という意味ではない。
@@ -26,7 +26,7 @@
 実DB検証は各節に明示した所有DockerのOracle23／固定26aiのケースに限定する。
 全Oracle版・全オプションの互換性、並行DML負荷・ロック待ち時間を一括して確認したものではない。
 
-### 2026-10-17時点の完了判定と残件の区分
+### 2026-10-17時点の完了判定と残件の区分 {#completion-criteria-and-classification-of-remaining-work-as-of-2026-10-17}
 
 比較の完了条件は、共有Schemaで扱う基本オブジェクトについて読取・再CREATE・基本ALTER・
 版境界・取得権限不足時の挙動を確認し、確認された欠落を修正すること。
@@ -56,7 +56,7 @@ Oracle固有構文をすべて構造化して編集可能にすることを、Po
 | bulk処理 | 既存のinsert/upsert/set-based snapshot providerと単体テストあり。今回変更なし。 |
 | Domain | 23ai/26aiの単一列・複数列、26aiのFlexible関連付け、完全DDL保持、CREATE／ALTER／DROPの依存順に対応。構造化ALTERはDISPLAY／ORDER・object注釈に限定し、型・制約・完全definitionの変更は明示的に拒否する。 |
 
-## 修正した再生成経路
+## 修正した再生成経路 {#fixed-regeneration-paths}
 
 `OracleFunctionReader`と`OracleProcedureReader`は、既存の一括`ALL_SOURCE`取得結果を
 完全な`CREATE OR REPLACE` DDLとして`definition`へ保存する。
@@ -81,7 +81,7 @@ CREATE Factoryはこの定義を使用し、無効トリガーには後続の`AL
 すべてOracleの基本Dialectから継承する範囲の変更であり、新しいカタログ列やバージョン固有SQLは追加していない。
 オブジェクトごとの追加SELECTもない。
 
-## 検証
+## 検証 {#verification}
 
 - `OracleRoutineRecreationTest`: 基本Dialect、11gR2、19c、21c、23ai、26aiで既定式・AUTHID・名前付きENDの再生成、Schema XML往復、従来形式の定義、ソース欠落。
 - `OracleTriggerRecreationTest`: 所有者・ヘッダー・本体・無効状態の保持、Schema XML往復、モデルからの行/文トリガー生成。
@@ -107,12 +107,12 @@ CREATE Factoryはこの定義を使用し、無効トリガーには後続の`AL
 全体の同等性は、この単体テスト結果だけでは確認できない。既存の
 `sqlapp-core-dialect-test/src/dockerTest`を使う実DB検証は別途必要。
 
-## 変更履歴
+## 変更履歴 {#change-history}
 
 日付付きの実装・検証の記録は[Oracle DialectとPostgreSQL Dialectの比較: 履歴](oracle-dialect-parity-history.md)に移しました。
 各項目は記録した時点の状態で、後の項目で置き換えられている場合があります。
 
-## 過去のOracle仕様参照
+## 過去のOracle仕様参照 {#earlier-oracle-specification-references}
 
 - [ALL_ARGUMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_ARGUMENTS.html): DEFAULTEDは有無のみ、DEFAULT_VALUEは将来用。
 - [ALL_TRIGGERS](https://docs.oracle.com/en/database/oracle/oracle-database/18/refrn/ALL_TRIGGERS.html): DESCRIPTIONは作成文の再構築用、TRIGGER_BODYは本体。

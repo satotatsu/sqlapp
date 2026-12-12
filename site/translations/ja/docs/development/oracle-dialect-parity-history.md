@@ -1,11 +1,11 @@
-# Oracle DialectとPostgreSQL Dialectの比較: 履歴
+# Oracle DialectとPostgreSQL Dialectの比較: 履歴 {#oracle-dialect-compared-with-the-postgresql-dialect-history}
 
 [Oracle DialectとPostgreSQL Dialectの比較](oracle-dialect-parity.md)
 
 2026-12-11に[Oracle DialectとPostgreSQL Dialectの比較](oracle-dialect-parity.md)から移した、日付付きの実装・検証の記録です。元の順番のまま残しています。
 各項目は記録した時点の状態です。後の項目や元のページの内容で置き換えられている場合があります。
 
-## 継続対応: 26ai Duality ViewとDomain
+## 継続対応: 26ai Duality ViewとDomain {#follow-up-26ai-duality-views-and-domains}
 
 Oracle26aiに専用Catalog/Schema/View ReaderとSQL Factory Registryを追加した。
 既存の一括Duality Viewクエリに`LOGICAL_REPLICATION`を追加し、23ai側のクエリには
@@ -19,7 +19,7 @@ view.setSchemaName("APP");
 OracleJsonDualityViewUtils.setJsonRelationalDualityView(view, true);
 view.setStatement("SELECT JSON {'_id': c.ID} FROM CUSTOMERS c");
 view.getSpecifics().put(OracleJsonDualityViewUtils.LOGICAL_REPLICATION, true);
-// Oracle26aiのCREATE Factoryが AS ENABLE LOGICAL REPLICATION を生成する。
+// The Oracle26ai CREATE Factory generates AS ENABLE LOGICAL REPLICATION.
 ```
 
 `false`はDISABLE、未設定なら句を追加しない。不正値、通常ビューへの設定、
@@ -52,7 +52,7 @@ Oracle全119単体テストと前掲Command／GradleプラグインのOracle関�
 - [CREATE構文](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlqr/SQL-Statements.html)
 - [レプリケーション前提条件](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/alter-json-relational-duality-view.html)
 
-## 継続対応: 複数の名前付きDomain CHECK
+## 継続対応: 複数の名前付きDomain CHECK {#follow-up-multiple-named-domain-checks}
 
 Oracleの`useCaseDomains.sql`がCHECKを先頭1件へ絞り込む処理を廃止した。
 PostgreSQLでも式をANDで結合して制約名を失っていたため、共有Schemaモデルに
@@ -119,7 +119,7 @@ Commandの生成系・Oracle関連とGradleプラグインのOracle関連テス�
 [Oracle ALL_DOMAIN_CONSTRAINTS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_DOMAIN_CONSTRAINTS.html)、
 [PostgreSQL CREATE DOMAIN](https://www.postgresql.org/docs/18/sql-createdomain.html)。
 
-## 継続対応: 複数列Domain・参照・Duality詳細
+## 継続対応: 複数列Domain・参照・Duality詳細 {#follow-up-multi-column-domains-references-and-duality-details}
 
 共有モデルに任意の`Domain.columns`と`DomainColumn`を追加した。
 従来のscalar Domainの設定やXMLは維持し、列を設定した場合だけ追加のXML要素を出力する。
@@ -167,7 +167,7 @@ definition内のSQL識別子は名前変更に自動追従しない。
 ```java
 table.getColumns().add(new Column("LOCATION").setDomain(address).setDomainColumnName("CITY"));
 table.getColumns().add(new Column("POSTCODE").setDomain(address).setDomainColumnName("ZIP"));
-// DOMAIN ADDRESS(LOCATION, POSTCODE) をDomainの列順で生成する。
+// Generates DOMAIN ADDRESS(LOCATION, POSTCODE) in the Domain's column order.
 ```
 
 同じDomainを複数回関連付ける場合は各グループの列に同じ
@@ -217,7 +217,7 @@ Flexible／Enumerated Domain、名前付きNOT NULL、single-column Domainの注
 - [Duality tables](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_JSON_DUALITY_VIEW_TABS.html)
 - [Duality columns](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_JSON_DUALITY_VIEW_TAB_COLS.html)
 
-## 2026-10-16: Domain型情報の追加確認
+## 2026-10-16: Domain型情報の追加確認 {#2026-10-16-additional-check-of-domain-type-information}
 
 Oracle 23ai/26aiのscalar Domainクエリに既存カタログのCOLLATIONを追加し、
 Domainモデル・XML・CREATE DOMAINのCOLLATE句まで保持する。
@@ -233,7 +233,7 @@ DISPLAY／ORDERの複数行式は既存specificsのXML属性で改行が正規�
 この確認の初回テストでは改行保持の期待値が失敗し、その変更を取り下げて対象テストを再実行した。
 実DBへの接続と生成DDLの実行は行っていない。
 
-## 2026-10-16: 完全DDLのDomainとテーブル関連付け
+## 2026-10-16: 完全DDLのDomainとテーブル関連付け {#2026-10-16-domains-with-complete-ddl-and-table-associations}
 
 代替型Domainでも主型の構成列を一括取得し、テーブル列との対応順をXML経由で保持する。
 構成列クエリはDATA_TYPE_ID=1に限定する。代替型自体は完全DDLで保持し、補助列から作り直さない。
@@ -247,7 +247,7 @@ Flexible Domainのテーブル関連付けはUSINGのdiscriminant対応が必須
 対象テスト成功後、Gradle WrapperでOracle全143件、commandのgenerator／Oracle評価関連149件、
 Gradle pluginのOracle関連1件が成功した。未変更のcore・PostgreSQL・H2は再実行していない。
 
-## 2026-10-16: Flexible DomainのUSING対応
+## 2026-10-16: Flexible DomainのUSING対応 {#2026-10-16-using-for-flexible-domains}
 
 Oracle26aiのReaderはFLEXIBLE Domainの構成列を追加の一括SELECTで取得する。
 ALL_DOMAIN_COLS.DISCRIMINANTをDomainColumnのspecifics.oracle.domain.discriminantへ保持し、
@@ -277,7 +277,7 @@ Gradle pluginのOracle関連1件が成功した。未変更のcore・PostgreSQL�
 仕様参照: [ALL_DOMAIN_COLS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_DOMAIN_COLS.html)、
 [Flexible Domain関連付け](https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/registering-application-data-usage-database.html)。
 
-## 2026-10-16: 単一列Domain参照のALTER TABLE
+## 2026-10-16: 単一列Domain参照のALTER TABLE {#2026-10-16-alter-table-for-single-column-domain-references}
 
 Oracle23ai/26ai用のALTER TABLE Factoryを追加した。単一列のDomain解除・別Domainへの切替では、
 既存の列変更処理より前に専用の`MODIFY (column) DROP DOMAIN`を生成する。
@@ -300,7 +300,7 @@ Gradle pluginのOracle関連1件が成功した。未変更のcore・PostgreSQL�
 
 仕様参照: [Domain関連付け解除](https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/registering-application-data-usage-database.html)。
 
-## 2026-10-16: 複数列DomainのグループALTER
+## 2026-10-16: 複数列DomainのグループALTER {#2026-10-16-group-alter-for-multi-column-domains}
 
 CREATEとALTERで関連付けグループの解決・構成列検証・通常列／判別列の順序を共有する。
 ALTERは元と先のグループを比較し、変更された旧グループを解除してから列変更処理へ委譲し、
@@ -309,7 +309,7 @@ ALTERは元と先のグループを比較し、変更された旧グループを
 
 ```sql
 ALTER TABLE APP.T MODIFY (CX, CY) DROP DOMAIN;
--- 必要な物理列変更
+-- required physical column changes
 ALTER TABLE APP.T MODIFY (CX, CY) ADD DOMAIN APP.PAIR;
 ```
 
@@ -325,7 +325,7 @@ Gradle pluginのOracle関連1件が成功した。未変更のcore・PostgreSQL�
 
 仕様参照: [複数列／Flexible Domainの関連付け変更](https://docs.oracle.com/en/database/oracle/oracle-database/26/adfns/registering-application-data-usage-database.html)。
 
-## 2026-10-16: ライフサイクル・依存順・読取再現性の一括対応
+## 2026-10-16: ライフサイクル・依存順・読取再現性の一括対応 {#2026-10-16-lifecycle-dependency-order-and-read-reproducibility-in-one-change}
 
 次の経路を一まとまりとして実装・検証した。
 
@@ -375,7 +375,7 @@ core 1187件、PostgreSQL 300件、H2 49件のtestタスクも成功（この3�
 [Annotations](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/annotations_clause.html)、
 [ALL_DOMAIN_COLS](https://docs.oracle.com/en/database/oracle/oracle-database/26/refrn/ALL_DOMAIN_COLS.html)。
 
-## 2026-10-16: Catalog追加差分のSchema横断依存順
+## 2026-10-16: Catalog追加差分のSchema横断依存順 {#2026-10-16-cross-schema-dependency-order-in-catalog-addition-diffs}
 
 Oracle23ai/26aiのCatalog ALTERは追加Domainと、その前提・利用側のSQLを依存関係で並べる。
 追加するシーケンス・型・package等やCatalog-level作成オブジェクトを前提にし、Domain間の依存情報を
@@ -386,7 +386,7 @@ Oracle23ai/26aiのCatalog ALTERは追加Domainと、その前提・利用側のS
 検証した代表例は次の順序になる:
 
 ```text
-BASE.SEQ / BASE.X → BASE.D → APP.CHOICE → APP.T → APP.Tの索引 → APP.TV
+BASE.SEQ / BASE.X → BASE.D → APP.CHOICE → APP.T → indexes of APP.T → APP.TV
 ```
 
 既存Schemaの変更だけでなく、新規Schemaを含むCatalog差分も対象とする。
@@ -417,7 +417,7 @@ Gradle pluginのOracle関連1件が成功した（失敗・skip 0件）。
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
-## 2026-10-16: Domainメタデータの整合性と文字型推定
+## 2026-10-16: Domainメタデータの整合性と文字型推定 {#2026-10-16-consistency-of-domain-metadata-and-character-type-inference}
 
 対象はOracle 23ai/26ai、変更モジュールはsqlapp-core-oracleのみ。
 公開API・共通モデル・XML形式は変更していない。
@@ -448,7 +448,7 @@ core・PostgreSQL・H2は今回再実行していない。git diff --checkも成
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
-## 2026-10-16: PACKAGE／TYPEと各BODYの再生成
+## 2026-10-16: PACKAGE／TYPEと各BODYの再生成 {#2026-10-16-regenerating-packagetype-and-each-body}
 
 OraclePackageReader／OraclePackageBodyReaderは、従来の正規表現による本文抽出をやめ、
 一括ALL_SOURCEのヘッダーと本文を完全なCREATE OR REPLACE DDLとしてdefinitionへ保存する。
@@ -478,7 +478,7 @@ git diff --checkも成功した。意図的な生成ファイルの変更はな�
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
-## 2026-10-16: Materialized ViewのCREATE／REFRESH
+## 2026-10-16: Materialized ViewのCREATE／REFRESH {#2026-10-16-createrefresh-of-materialized-views}
 
 OracleCreateMviewFactoryの構造化生成から不正なOR REPLACEを除去し、
 既存Readerが保持するspecifics.BUILD_MODE（IMMEDIATE／DEFERRED）、
@@ -521,7 +521,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [ALL_MVIEWS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_MVIEWS.html)
 - [DBMS_MVIEW](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_MVIEW.html)
 
-## 2026-10-16: 残る一括読取・Materialized View再現性・注釈識別子
+## 2026-10-16: 残る一括読取・Materialized View再現性・注釈識別子 {#2026-10-16-remaining-bulk-reads-materialized-view-reproducibility-and-annotation-identifiers}
 
 Oracle10gMviewReaderの既存一覧クエリにDBMS_METADATA.GET_DDL('MATERIALIZED_VIEW',...)
 を加え、完全なCREATE DDLをdefinitionに保持する。statementのqueryと構造化列は補助情報として
@@ -570,7 +570,7 @@ git diff --checkも成功した。意図的な生成ファイルの変更はな�
 - [ALL_DB_LINKS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_DB_LINKS.html)
 - [Distributed Database Concepts](https://docs.oracle.com/en/database/oracle/oracle-database/19/admin/distributed-database-concepts.html)
 
-## 2026-10-16: DBMS_METADATA権限不足時の継続
+## 2026-10-16: DBMS_METADATA権限不足時の継続 {#2026-10-16-continuing-when-dbms_metadata-privileges-are-missing}
 
 上記のMview完全DDL取得を、通常一覧とDDL補完の2つの一括SELECTに分離した。
 10g～26aiでDBMS_METADATAが許可されればdefinitionを保持し、
@@ -601,7 +601,7 @@ OracleAdvancedDomainDefinitionTestをGradleの--testsで指定して実行した
 前節と同じOracle全体・command generator／Oracle assessment・plugin Oracleの
 テストコマンドを実行した。いずれも--gradle-user-home .gradle-user-homeを指定した。
 
-## 2026-10-16: DDL補完途中の権限失敗
+## 2026-10-16: DDL補完途中の権限失敗 {#2026-10-16-privilege-failure-partway-through-ddl-completion}
 
 26ai Domainの完全DDL補完を一時コレクションへ保存し、補完SELECTが成功してから
 通常読取モデルへ反映するように修正した。途中で権限エラーが発生した場合、
@@ -627,7 +627,7 @@ core・PostgreSQL・H2は今回再実行していない。git diff --checkも成
 .\gradlew.bat :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue
 ```
 
-## 2026-10-16: GET_DDLなしのMview補助設定
+## 2026-10-16: GET_DDLなしのMview補助設定 {#2026-10-16-auxiliary-mview-settings-without-get_ddl}
 
 OracleMviewReaderは既存ALL_MVIEWS一覧からREWRITE_ENABLED、USE_NO_INDEX、
 COMPILE_STATEをspecificsに保持し、COMPILE_STATEが取得できた場合はvalidにも反映する。
@@ -656,7 +656,7 @@ core・PostgreSQL・H2は今回再実行していない。git diff --checkも成
 - [Oracle9i ALL_MVIEWS](https://docs.oracle.com/cd/B10500_01/server.920/a96536/ch286.htm)
 - [Oracle19c ALL_MVIEWS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_MVIEWS.html)
 
-## 2026-10-16: テーブル・列・制約・索引の一括再監査
+## 2026-10-16: テーブル・列・制約・索引の一括再監査 {#2026-10-16-re-audit-of-tables-columns-constraints-and-indexes-together}
 
 今回の変更はsqlapp-core-oracle内に限定し、共有Schemaモデルと既存のSQL Factory経路を使用した。
 公開APIの削除、XML／設定形式の変更、モジュール依存追加、追加SELECTはない。
@@ -721,7 +721,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [ALL_TABLES](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TABLES.html)
 - [CREATE TABLE](https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/CREATE-TABLE.html)
 
-## 2026-10-16: 不可視列・IDENTITY生成方式ALTER・共通LOB表領域
+## 2026-10-16: 不可視列・IDENTITY生成方式ALTER・共通LOB表領域 {#2026-10-16-invisible-columns-alter-of-the-identity-generation-mode-and-a-common-lob-tablespace}
 
 12c以降の通常列クエリは、HIDDEN_COLUMN=YESかつUSER_GENERATED=YESの不可視列を
 通常のユーザー列と一緒に取得する。システム隠し列の専用取得とは分け、不可視列には
@@ -775,7 +775,7 @@ core・PostgreSQL・H2は今回再実行していない。git diff --checkも成
 - [ALL_LOBS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_LOBS.html)
 - [LOB Storage](https://docs.oracle.com/en/database/oracle/oracle-database/19/adlob/managing-LOBs.html)
 
-## 2026-10-16: IDENTITYオプションALTERとXML属性順
+## 2026-10-16: IDENTITYオプションALTERとXML属性順 {#2026-10-16-alter-of-identity-options-and-xml-attribute-order}
 
 Oracle 12c以降の既存IDENTITY列で、生成方式だけでなくINCREMENT BY、MINVALUE／MAXVALUE、
 CYCLE／NOCYCLE、CACHE／NOCACHE、ORDER／NOORDERの変更をALTER TABLE MODIFYへ反映する。
@@ -813,7 +813,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 
 - [ALTER TABLE identity_options](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)
 
-## 2026-10-16: 仮想列の式ALTERとコメント差分
+## 2026-10-16: 仮想列の式ALTERとコメント差分 {#2026-10-16-alter-of-virtual-column-expressions-and-comment-diffs}
 
 11g以降の既存仮想列は、formulaだけの変更をALTER TABLE MODIFY
 (column GENERATED ALWAYS AS (...) VIRTUAL)で生成する。DROP／ADD、型・DEFAULTの再指定は行わない。
@@ -849,7 +849,7 @@ core・PostgreSQL・H2は今回再実行していない。git diff --checkも成
 - [ALTER TABLE](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)
 - [modify_virtcol_properties](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlqr/Subclauses.html)
 
-## 2026-10-16: 単純IOTと索引圧縮の再生成
+## 2026-10-16: 単純IOTと索引圧縮の再生成 {#2026-10-16-regenerating-simple-iots-and-index-compression}
 
 sqlapp-core-oracleで、単純な索引構成表をORGANIZATION INDEXとして再生成する。
 ALL_TABLESとALL_INDEXESを一括参照してIOTの表領域を保持し、overflow/mapping用の内部表と
@@ -881,7 +881,7 @@ git diff --checkも成功し、意図的な生成ファイル変更はない。
 - [ALL_TABLES](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/refrn/ALL_TABLES.html)
 - [Managing Indexes](https://docs.oracle.com/en/database/oracle/oracle-database/23/admin/managing-indexes.html)
 
-## 2026-10-16: 索引の可視性と使用可否の再生成
+## 2026-10-16: 索引の可視性と使用可否の再生成 {#2026-10-16-regenerating-index-visibility-and-usability}
 
 sqlapp-core-oracleでALL_INDEXES.STATUSをoracle.index.statusに保持し、通常の非partition索引の
 UNUSABLEをCREATE INDEXへ反映する。制約のenableとは別の情報として扱う。
@@ -915,7 +915,7 @@ Oracle全220件、command関連149件、Gradle plugin関連1件が成功した
 - [ALL_INDEXES](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_INDEXES.html)
 - [CREATE INDEX](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/CREATE-INDEX.html)
 
-## 2026-10-16: 索引partitionの圧縮と継承
+## 2026-10-16: 索引partitionの圧縮と継承 {#2026-10-16-compression-and-inheritance-of-index-partitions}
 
 sqlapp-core-oracleで、既存のALL_IND_PARTITIONS/ALL_IND_SUBPARTITIONS一括取得から
 ENABLED・ADVANCED LOW/HIGH・DISABLEDを保持する。nullを圧縮有効と誤認しない。
@@ -960,7 +960,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [ALL_IND_SUBPARTITIONS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_IND_SUBPARTITIONS.html)
 - [CREATE INDEX](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-INDEX.html)
 
-## 2026-10-16: 既存索引の状態ALTERとREBUILD
+## 2026-10-16: 既存索引の状態ALTERとREBUILD {#2026-10-16-state-alter-and-rebuild-of-existing-indexes}
 
 sqlapp-core-oracleでIndexのALTER/REBUILD factoryを登録した。
 Table差分でも、既存索引の可視性・使用可否だけの変更はDROP/CREATEではなくALTER INDEXを生成する。
@@ -1003,7 +1003,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [Managing Indexes](https://docs.oracle.com/en/database/oracle/oracle-database/19/admin/managing-indexes.html)
 - [Oracle 10g ALTER INDEX](https://docs.oracle.com/cd/B13789_01/server.101/b10759/statements_1008.htm)
 
-## 2026-10-16: 索引partition/subpartitionの状態と回復
+## 2026-10-16: 索引partition/subpartitionの状態と回復 {#2026-10-16-state-and-recovery-of-index-partitionssubpartitions}
 
 sqlapp-core-oracleで既存のALL_IND_PARTITIONS/ALL_IND_SUBPARTITIONS一括取得から
 STATUSを各partition/subpartitionのoracle.index.statusへ保持する。
@@ -1048,7 +1048,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [ALL_IND_SUBPARTITIONS](https://docs.oracle.com/en/database/oracle/oracle-database/18/refrn/ALL_IND_SUBPARTITIONS.html)
 - [Oracle 10g Partition Maintenance](https://docs.oracle.com/cd/B12037_01/server.101/b10739/partiti.htm)
 
-## 2026-10-16: IOTを除く索引REBUILDオプションをまとめて対応
+## 2026-10-16: IOTを除く索引REBUILDオプションをまとめて対応 {#2026-10-16-index-rebuild-options-other-than-iot-handled-together}
 
 sqlapp-core-oracleで、通常索引の表領域移動・prefix/advanced圧縮変更をREBUILDにまとめる。
 CREATE/REBUILDの圧縮構文とバージョン検証はOracleIndexCompressionへ共通化し、
@@ -1107,7 +1107,7 @@ IOT、特殊索引専用のライフサイクル、partition境界や個数の�
 - [11g ALTER INDEX](https://docs.oracle.com/cd/B28359_01/server.111/b28286/statements_1009.htm)
 - [10g ALTER INDEX](https://docs.oracle.com/cd/B13789_01/server.101/b10759/statements_1008.htm)
 
-## 2026-10-16: Domain索引の再生成とパラメータALTER
+## 2026-10-16: Domain索引の再生成とパラメータALTER {#2026-10-16-regenerating-domain-indexes-and-alter-of-parameters}
 
 sqlapp-core-oracleの既存ALL_INDEXES一括取得で、Domain/FunctionDomain索引の
 ITYP_OWNER・ITYP_NAME・PARAMETERS・DOMIDX_STATUS・DOMIDX_OPSTATUSを保持する。
@@ -1161,7 +1161,7 @@ custom indextype自体の作成・依存解決、partition構造変更は未対�
 - [Building Domain Indexes](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/addci/building-domain-indexes.html)
 - [Oracle 10g ALTER INDEX](https://docs.oracle.com/cd/B13789_01/server.101/b10759/statements_1008.htm)
 
-## 2026-10-16: Local Domain索引のpartition対応
+## 2026-10-16: Local Domain索引のpartition対応 {#2026-10-16-partitions-of-local-domain-indexes}
 
 sqlapp-core-oracleで、既存のALL_IND_PARTITIONS一括取得からDomain/FunctionDomain索引の
 partitionごとのPARAMETERSとDOMIDX_OPSTATUSを保持する。改行等を含む値は索引本体と同じ
@@ -1206,7 +1206,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 - [CREATE INDEX](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-INDEX.html)
 - [ALTER INDEX](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-INDEX.html)
 
-## 2026-10-16: 特殊索引の完全DDLとGlobal partition構造変更
+## 2026-10-16: 特殊索引の完全DDLとGlobal partition構造変更 {#2026-10-16-complete-ddl-of-special-indexes-and-global-partition-structure-changes}
 
 IOTを除き、sqlapp-core-oracleの残項目をまとめて対応した。
 JOIN・未対応catalog種別・Domain索引の完全DDLをDBMS_METADATA.GET_DDL('INDEX', name, owner)で
@@ -1262,7 +1262,7 @@ git diff --checkも成功した。意図的な生成ファイル変更はない�
 実DB往復検証、custom indextype/Text preference等の前提オブジェクト作成、完全DDL内部の構造編集、
 Local索引の基表と一体のpartition構造変更は残る。
 
-## 2026-10-16: Local索引と基表のRANGE partition SPLIT
+## 2026-10-16: Local索引と基表のRANGE partition SPLIT {#2026-10-16-range-partition-split-of-local-indexes-and-the-base-table}
 
 Oracle 10g以降のheap表について、単一の単純RANGE partitionを二分する差分を
 `ALTER TABLE ... SPLIT PARTITION ... AT (...) INTO (...) UPDATE INDEXES (...)`に変換する。
@@ -1290,7 +1290,7 @@ SPLIT以外のLocal partition構造変更は残る。
 
 仕様: [Oracle ALTER TABLEのSPLITとUPDATE INDEXES](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)。
 
-## 2026-10-16: IOT再生成・明示オプション・MOVEとLocal索引MERGE
+## 2026-10-16: IOT再生成・明示オプション・MOVEとLocal索引MERGE {#2026-10-16-iot-regeneration-explicit-options-move-and-local-index-merge}
 
 IOTを対象に追加した。Oracle 10g以降のIOTはDBMS_METADATA.GET_DDL('TABLE',...)を
 対象集合で一括取得し、完全CREATE TABLE DDLをUTF-8/Base64の
@@ -1352,7 +1352,7 @@ Java 21とGradle WrapperでOracle全306件、関連command 149件、plugin 1件�
 [IOT ALTERとpartition索引保守の制限](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/ALTER-TABLE.html)、
 [MERGE partition](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/maintenance-partition-tables-indexes.html)。
 
-## 2026-10-16: Local索引ADD/DROPとIOT partition保守
+## 2026-10-16: Local索引ADD/DROPとIOT partition保守 {#2026-10-16-local-index-adddrop-and-iot-partition-maintenance}
 
 Table ALTERの高水準入口に専用plannerを追加した。共通モデル、設定形式、公開API、
 依存関係、MetadataReader、DialectResolverは変更しない。
@@ -1407,7 +1407,7 @@ before自体のsnapshotが古い場合や、別の構造変更を混在させる
 [Oracle 12.2 IOT ALTER制約](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/sqlrf/ALTER-TABLE.html)、
 [Oracle partition保守](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/maintenance-partition-tables-indexes.html)。
 
-## 2026-10-16: IOT Local索引のSPLIT/MERGEと匿名PL/SQLのSQL往復
+## 2026-10-16: IOT Local索引のSPLIT/MERGEと匿名PL/SQLのSQL往復 {#2026-10-16-splitmerge-of-iot-local-indexes-and-sql-round-trip-of-anonymous-plsql}
 
 Oracle 12c以降の単純RANGE IOTについて、通常・非圧縮Local secondary indexを伴う
 SPLIT/MERGEを追加した。主処理のALTER TABLEにはUPDATE INDEXESを付けず、
@@ -1474,7 +1474,7 @@ custom indextype/Text preferenceの調査で確認した点:
 [ODCIIndexGetMetadata](https://docs.oracle.com/en/database/oracle/oracle-database/19/addci/extensible-indexing-interface.html)、
 [CTX_REPORT.CREATE_INDEX_SCRIPT](https://docs.oracle.com/en/database/oracle/oracle-database/19/ccref/CTX_REPORT-package.html)。
 
-## 2026-10-16: 圧縮Local secondary indexと保存DDLを持つ単純IOTのroot MOVE
+## 2026-10-16: 圧縮Local secondary indexと保存DDLを持つ単純IOTのroot MOVE {#2026-10-16-compressed-local-secondary-indexes-and-root-move-of-simple-iots-with-saved-ddl}
 
 IOT SPLIT/MERGE後のLocal索引保守に、prefix圧縮、ADVANCED LOW/HIGH、明示的NOCOMPRESSを追加した。
 既存の`OracleIndexCompression`と`OracleIndexPartitionCompression`を使って生成・検証する。
@@ -1517,7 +1517,7 @@ opaque DDL内部の構造編集と実DB往復検証は残る。
 仕様: [ALTER INDEXとpartition圧縮](https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/ALTER-INDEX.html)、
 [IOT MOVEとoverflow/mapping制約](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)。
 
-## 2026-10-17: 単純LIST表とLocal索引のADD/DROP PARTITION
+## 2026-10-17: 単純LIST表とLocal索引のADD/DROP PARTITION {#2026-10-17-adddrop-partition-of-simple-list-tables-and-local-indexes}
 
 Oracle 10g以降のheap表で、単純LIST partitionを一つ末尾に追加、または一つ削除する
 変更をLocal索引保守プランナーで扱う。ADDは`VALUES (...)`を生成し、自動生成される
@@ -1546,7 +1546,7 @@ MetadataReader、DialectResolver、共通モデル、公開API、依存関係は
 LISTのSPLIT/MERGE、複雑なIOT MOVE、実DB往復検証は残る。
 仕様: [Oracle ALTER TABLE・LIST partitionの制限](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)。
 
-## 2026-10-17: Local索引を伴うLIST SPLIT/MERGE
+## 2026-10-17: Local索引を伴うLIST SPLIT/MERGE {#2026-10-17-list-splitmerge-with-local-indexes}
 
 Oracle 10g以降のheap表で、単純LIST partitionの二分割と隣接位置の二partition結合を
 既存RANGEプランナーに統合した。`SPLIT PARTITION ... VALUES (...)`と
@@ -1582,7 +1582,7 @@ RANGE/LISTのpartition操作で識別子の引用設定を保持する。
 仕様: [Oracle 10g ALTER TABLE](https://docs.oracle.com/cd/B19306_01/server.102/b14200/statements_3001.htm)、
 [LIST SPLIT/MERGEとDEFAULT](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/maintenance-partition-tables-indexes.html)。
 
-## 2026-10-17: 単純HASH表のADD/COALESCEとLocal索引保守
+## 2026-10-17: 単純HASH表のADD/COALESCEとLocal索引保守 {#2026-10-17-addcoalesce-of-simple-hash-tables-and-local-index-maintenance}
 
 Oracle 10g以降の単純HASH heap表で、末尾partitionを一つ追加、または一つ減らすdiffを扱う。
 ADDは`ADD PARTITION name [TABLESPACE name] UPDATE INDEXES`を生成し、再hashに伴う
@@ -1617,7 +1617,7 @@ MetadataReaderとDialectResolverは変更しない。8/9用defaultDialectでは�
 仕様: [Oracle 10g ALTER TABLE](https://docs.oracle.com/cd/B19306_01/server.102/b14200/statements_3001.htm)、
 [Oracle ALTER TABLE・HASH ADD/COALESCE](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)。
 
-## 2026-10-17: 複合partitionのDROPとHASH COALESCE
+## 2026-10-17: 複合partitionのDROPとHASH COALESCE {#2026-10-17-drop-of-composite-partitions-and-hash-coalesce}
 
 複合heap表の変更を専用プランナーで検証する。RANGE-HASH/RANGE-LISTはOracle 10g以降、
 それ以外のRANGE/LIST/HASHの組合せは保守的に12c以降を対象とする。
@@ -1656,7 +1656,7 @@ DROPで行を保持したい場合に自動でMERGEへ読み替えることは�
 仕様: [Oracle DROP PARTITION/SUBPARTITION](https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/ALTER-TABLE.html)、
 [HASH COALESCE SUBPARTITION](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)。
 
-## 2026-10-17: 既存親へのsubpartition ADD
+## 2026-10-17: 既存親へのsubpartition ADD {#2026-10-17-subpartition-add-to-an-existing-parent}
 
 複合heap表の既存親へ、RANGE/LIST/HASH subpartitionを一つ末尾追加するdiffに対応した。
 RANGE-HASH/RANGE-LISTはOracle 10g以降、RANGE-RANGEとLIST-LISTは保守的に12c以降。
@@ -1690,7 +1690,7 @@ MetadataReader、DialectResolverは変更せず、追加SELECTもない。
 [UPDATE INDEXES構文](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/img_text/update_all_indexes_clause.html)、
 [Local subpartition指定](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/img_text/update_index_subpartition.html)。
 
-## 2026-10-17: 複合RANGE/LIST親partitionのADD
+## 2026-10-17: 複合RANGE/LIST親partitionのADD {#2026-10-17-add-of-composite-rangelist-parent-partitions}
 
 複合heap表のRANGE/LIST親partitionを一つ末尾追加するdiffに対応した。
 新しい親はsubpartition一覧を明示し、templateから生成される名前を推測しない。
@@ -1722,7 +1722,7 @@ MetadataReader、DialectResolverの変更と追加SELECTはない。
 仕様: [複合親ADDとLocal索引](https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/ALTER-TABLE.html)、
 [UPDATE INDEXES親・子指定](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/img_text/update_index_partition.html)。
 
-## 2026-10-17: 通常CREATE TABLEのpartition再生成を修正
+## 2026-10-17: 通常CREATE TABLEのpartition再生成を修正 {#2026-10-17-fixed-partition-regeneration-in-ordinary-create-table}
 
 OracleCreateTableFactoryからOracleCreatePartitioningFactoryへの呼出しがなく、
 通常CREATE TABLEのSQLからSchemaのpartition情報が欠落していた。addOptionの末尾で
@@ -1750,7 +1750,7 @@ OraclePartitionRecreationTestを8件追加し、detail単独ではなく実際�
 生成ファイルの意図的な変更はない。Oracle固有の高度な拡張と実DB検証は冒頭の区分を参照。
 仕様: [CREATE TABLEのpartition・既定subpartition](https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/CREATE-TABLE.html)。
 
-## 2026-10-17: partition CREATEの入力検証
+## 2026-10-17: partition CREATEの入力検証 {#2026-10-17-input-validation-of-partition-create}
 
 通常CREATE TABLEへpartition生成を接続した経路で、キー欠落、RANGE/LISTの一覧欠落、
 境界欠落、HASHへの境界指定、未対応の親partition型を明示的なエラーにした。
@@ -1770,7 +1770,7 @@ OraclePartitionRecreationTestへ2件追加。初回compileのnull overload曖昧
 実DB未実施。共通コードを変更しないためcore/PostgreSQL/H2全体は再実行していない。
 生成ファイルの意図的な変更はない。構文ごとのCREATE版境界と高度な属性の網羅監査は未完了。
 
-## 2026-10-17: 複合partitionのCREATE/ALTER版境界
+## 2026-10-17: 複合partitionのCREATE/ALTER版境界 {#2026-10-17-createalter-version-boundaries-of-composite-partitions}
 
 OraclePartitionVersionsでCREATEと複合ALTERの判定を共通化した。
 RANGE-LISTは8/9共通Dialectへ漏らさず保守的に10g以降、LIST-*とRANGE-RANGEは11g以降。
@@ -1794,7 +1794,7 @@ CREATEの境界テストを3件追加し、複合HASH COALESCEの12c拒否/18c�
 仕様: [11gのpartition方式](https://docs.oracle.com/cd/E24693_01/server.11203/e16541/partition.htm)、
 [12.2の複合HASH方式](https://docs.oracle.com/en/database/oracle/oracle-database/12.2/vldbg/partition-concepts.html)。
 
-## 2026-10-17: RANGE/LIST親partitionの物理属性再生成
+## 2026-10-17: RANGE/LIST親partitionの物理属性再生成 {#2026-10-17-regenerating-physical-attributes-of-rangelist-parent-partitions}
 
 OracleTableReaderがspecificsへ保持する物理属性とCREATE出力を照合した。
 RANGE/LIST親partitionのPCT_FREE/PCT_USED/INI_TRANS/MAX_TRANS/LOGGINGと、
@@ -1824,7 +1824,7 @@ Oracle用fixtureと期待SQLからその不正指定を除去し、対象テス�
 仕様: [physical_attributes_clause](https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/physical_attributes_clause.html)、
 [HASH/subpartitionの属性制限](https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/CREATE-TABLE.html)。
 
-## 2026-10-17: HASH/subpartitionの継承物理属性を解決
+## 2026-10-17: HASH/subpartitionの継承物理属性を解決 {#2026-10-17-resolving-inherited-physical-attributes-of-hashsubpartitions}
 
 カタログ由来のHASH/subpartition物理属性が、表または親からの継承値と一致する場合に
 再CREATEできるようにした。subpartitionは親の明示値を優先し、なければ表の値を使う。
@@ -1846,7 +1846,7 @@ OraclePartitionRecreationTestへ3件追加し、HASHの表既定値、親優先�
 
 最終検証: Oracle全412件、関連command 149件、plugin 1件が成功。失敗・エラー・skipは0。
 
-### この監査で確認した範囲と保留事項
+### この監査で確認した範囲と保留事項 {#scope-confirmed-by-this-audit-and-items-on-hold}
 
 今回のpartition再生成監査で確認した呼出し欠落・LIST構文・既定子・HASH個数・版境界・
 物理属性保持/継承の不具合は修正した。通常CREATEのテストを通し、detail単体だけで判定しない。
@@ -1858,7 +1858,7 @@ OraclePartitionRecreationTestへ3件追加し、HASHの表既定値、親優先�
 custom indextype/Text preference等の前提オブジェクト自動再生成。
 これらを新しい必須構文として自動的に追加し続けず、現状は明示的な制限として記録する。
 
-## 2026-10-17: NULL圧縮値とリモートsynonymの再生成
+## 2026-10-17: NULL圧縮値とリモートsynonymの再生成 {#2026-10-17-regenerating-null-compression-values-and-remote-synonyms}
 
 OracleTableReaderのpartition/subpartition共通処理が、COMPRESSION=NULLを圧縮ありと
 扱っていた。NULLから圧縮を推測しないよう修正し、DISABLED/ENABLEDの既存解釈を維持した。
@@ -1886,7 +1886,7 @@ wildcard型で失敗したが、テスト補助を修正して再実行した。
 生成ファイルの意図的な変更はない。全オブジェクト/全ALTER経路の網羅確認・実DB往復は未完了。
 仕様: [CREATE SYNONYMのremote target](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-SYNONYM.html)。
 
-## 2026-10-17: synonymの差分変更とPUBLIC DROP
+## 2026-10-17: synonymの差分変更とPUBLIC DROP {#2026-10-17-diff-changes-of-synonyms-and-public-drop}
 
 private/public synonymのALTER Factory登録がなかったため、CREATE Factoryを差分変更にも登録した。
 変更状態から通常のregistry経路で解決し、参照先所有者・オブジェクト名・DB linkだけの変更を
@@ -1915,7 +1915,7 @@ identity拒否、無変更、private/public DROPを検証した。初回のDROP�
 生成ファイルの意図的な変更はない。全オブジェクト/全ALTER経路の網羅監査と実DB往復は未完了。
 仕様: [Oracle CREATE SYNONYM・OR REPLACEの制約](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-SYNONYM.html)。
 
-## 2026-10-17: sequenceオプションと複数語DROPの監査
+## 2026-10-17: sequenceオプションと複数語DROPの監査 {#2026-10-17-audit-of-sequence-options-and-multi-word-drop}
 
 PACKAGE BODY/TYPE BODYは既存専用Factoryで正しく生成されていることをregistry経由で確認し、
 旧Dialect/10g/26aiを通す回帰テストを追加した。誤りを確認していないDROP実装は変更しない。
@@ -1940,7 +1940,7 @@ Sequenceテスト3件、複数語DROPテスト1件を追加。実行コマンド
 実DB未実施。共有コードを変更せずcore/PostgreSQL/H2全体は再実行していない。
 生成ファイルの意図的な変更はない。全オブジェクト/全ALTER経路の網羅監査と実DB往復は未完了。
 
-## 2026-10-17: Local索引なしのheap partition変更経路
+## 2026-10-17: Local索引なしのheap partition変更経路 {#2026-10-17-heap-partition-change-path-without-local-indexes}
 
 単純RANGE/LIST表でLocal索引がない場合、旧ALTER経路が不正なADD構文や
 UPDATE INDEXESなしのDROPを生成していた。同じ検証済みプランナーへ統一し、
@@ -1967,7 +1967,7 @@ partitioning null↔nonnullの変換は、旧経路の不正なALTER TABLE PARTI
 実DB未実施。共有コードを変更せずcore/PostgreSQL/H2全体は再実行していない。
 生成ファイルの意図的な変更はない。高度な変換・全操作経路の網羅確認と実DB往復は未完了。
 
-## 2026-10-17: 通常ビューの列・制限・コメントと差分変更
+## 2026-10-17: 通常ビューの列・制限・コメントと差分変更 {#2026-10-17-columns-restrictions-comments-and-diff-changes-of-ordinary-views}
 
 通常ビューが汎用Factoryを使い、モデルの列名一覧とCHECK OPTION/READ ONLYを再生成していなかった。
 OracleCreateViewFactoryを追加・登録し、`CREATE VIEW name (columns) AS statement`と
@@ -2005,7 +2005,7 @@ Oracleの依存先再検証・OR REPLACE制約は実行時に適用される。�
 仕様: [Oracle8のV/O制約](https://docs.oracle.com/cd/A58617_01/server.804/a58242/ch2.htm)、
 [ALL_VIEWSだけではCHECK OPTIONを判定できない理由](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Oracle-Compliance-To-Core-SQL2011.html)。
 
-## 2026-10-17: function/procedureの完全定義置換とdirectory入力検証
+## 2026-10-17: function/procedureの完全定義置換とdirectory入力検証 {#2026-10-17-replacing-complete-definitions-of-functionsprocedures-and-validating-directory-input}
 
 PostgreSQLはfunction ALTERを登録しているが、Oracleはfunction/procedureの変更経路がなかった。
 OracleAlterRoutineFactoryを両型に登録し、更新した完全definitionをCREATE OR REPLACEで出す。
@@ -2036,7 +2036,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 実DB未実施。共有コード変更がなくcore/PostgreSQL/H2全体は再実行していない。
 生成ファイルの意図的な変更はない。全操作経路の網羅確認と実DB往復は未完了。
 
-## 2026-10-17: モデルから生成するルーチン引数
+## 2026-10-17: モデルから生成するルーチン引数 {#2026-10-17-routine-arguments-generated-from-the-model}
 
 - 対象はOracleの既存基底Dialectから26aiまでのFUNCTION／PROCEDURE生成。完全DDLを使用する経路は維持する。
 - `OracleSqlBuilder.argument`で引数名、モード、型の順に生成する。従来のOUT重複と型の後への出力、INOUT表記を修正し、IN OUTとして生成する。
@@ -2046,7 +2046,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 - 構文参照: [Oracle PL/SQL Subprograms](https://docs.oracle.com/en/database/oracle/oracle-database/18/lnpls/plsql-subprograms.html)。実Oracle上のコンパイル・実行は未検証。
 - 検証結果: Oracleモジュール449件、関連Command149件、Gradle Plugin1件が成功（失敗・エラー・スキップ0件）。対象クラスのテスト後、モジュール全体と関連テストを実行した。
 
-## 2026-10-17: Docker実DBでの再生成・権限検証
+## 2026-10-17: Docker実DBでの再生成・権限検証 {#2026-10-17-regeneration-and-privilege-verification-on-a-real-docker-database}
 
 - 使用環境: ローカルTestcontainersのOracle Free 23（`gvenzl/oracle-free:23-slim-faststart`）。コンテナ再利用を無効にし、既存コンテナ・外部DB・本番データは変更しない。
 - `OracleMetadataReaderTest`に、モデルから生成したFUNCTION／PROCEDUREの読取→Schema XML→DROP／再CREATE→呼出しを追加。引用引数名、DEFAULT式、OUT／IN OUTの値を実際に検証する。
@@ -2062,17 +2062,17 @@ Routine置換4件、directory2件を追加。実行コマンド:
 主な実行コマンド（Windowsでは`./gradlew`を`.\gradlew.bat`に置き換え）:
 
 ```shell
-# 全Oracle統合テスト。初回はREAD ONLY重複生成で1件失敗。
+# All Oracle integration tests. The first run failed 1 test because of duplicated READ ONLY generation.
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.*' --gradle-user-home .gradle-user-home
-# 修正・権限ケース追加後。単体450件とメタデータ5件が成功。
+# After the fix and the added privilege case. 450 unit tests and 5 metadata tests passed.
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' --gradle-user-home .gradle-user-home
-# 26aiのメタデータ5件が成功。
+# 5 metadata tests on 26ai passed.
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.oracle.OracleMetadataReaderTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
-# 関連Command149件・Gradle Plugin1件が成功。
+# 149 related Command tests and 1 Gradle Plugin test passed.
 ./gradlew :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-17: RANGEパーティション保守の実DB実行
+## 2026-10-17: RANGEパーティション保守の実DB実行 {#2026-10-17-running-range-partition-maintenance-on-a-real-database}
 
 - `sqlapp-core-dialect-test`に`OraclePartitionMaintenanceTest`を追加した。既存のSQL文字列検証に加え、ヒープ表とIOTそれぞれで、実カタログから取得したTableモデルの差分を標準ALTER Factoryに渡してSPLIT／MERGEを実行する。
 - SPLIT後に再取得したモデルからMERGE差分を作る。各操作後、元の3行のキー・値が保持されること、ローカル索引パーティションの名前・順序とUSABLE状態を確認する。IOTでは生成されたPL/SQLの名前解決・二段階RENAME・REBUILDも実行する。
@@ -2086,12 +2086,12 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OraclePartitionMaintenanceTest' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OraclePartitionMaintenanceTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
-# ADD／DROPの2ケースを追加後、個別に実行。
+# After adding the 2 ADD/DROP cases, run separately.
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OraclePartitionMaintenanceTest.*AddAndDrop*' --gradle-user-home .gradle-user-home
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OraclePartitionMaintenanceTest.*AddAndDrop*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-17: 通常表MOVE実装とIOTパーティション表領域読取
+## 2026-10-17: 通常表MOVE実装とIOTパーティション表領域読取 {#2026-10-17-move-for-ordinary-tables-and-reading-iot-partition-tablespaces}
 
 - 通常表の非パーティション表領域変更は従来の共通ALTER経路では反映されなかった。OracleAlterTableFactoryで、単一の表領域変更を`MOVE TABLESPACE ... UPDATE INDEXES`に変換する。12c Dialectは12.1／12.2を区別できないため、安全に構文を使える18c以降を対象とし、それより前、複数変更、空の移動先、一時表、特殊索引、ONLINE指定は明示的に拒否する。
 - 単純RANGE／LIST通常表の単一パーティションMOVEにも対応する。既存プランナーのIOT MOVEと検証を共用し、索引変更を伴わない表領域変更だけを扱う。通常表ではUPDATE INDEXESを付け、IOTでは従来どおりネイティブMOVEと論理ROWIDによる索引維持を使う。通常表は10g以降、IOTパーティションは従来どおり12c以降に限定する。HASH／複合パーティションMOVEはこの変更の対象外。
@@ -2112,7 +2112,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-17: 複合パーティションの実DB検証と未指定属性の読取
+## 2026-10-17: 複合パーティションの実DB検証と未指定属性の読取 {#2026-10-17-real-database-verification-of-composite-partitions-and-reading-unspecified-attributes}
 
 - `OracleCompositePartitionTest`を追加し、実カタログから取得したモデルの差分でRANGE-HASH親ADD／DROP、RANGE-LIST子ADD／DROP、HASH子COALESCEを実行する。親子の名前、ローカル索引セグメント名とUSABLE状態、グローバル索引の有効状態、索引経由の行データを確認する。DROPでは追加した行だけが消え、COALESCEでは削除対象バケットに行があることを確認したうえで全33行を保持する。
 - 初回のOracle 23では親ADD／DROPとCOALESCEは成功したが、LIST子ADDが圧縮ありと誤判定されて失敗した。`ALL_TAB_PARTITIONS.COMPRESSION=NONE`を有効と扱っていたため、`ENABLED`のみを圧縮ありとして読み取るよう修正した。
@@ -2128,7 +2128,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: 複合表の完全DDLによる再作成
+## 2026-10-18: 複合表の完全DDLによる再作成 {#2026-10-18-re-creating-composite-tables-from-complete-ddl}
 
 - 前回残った、実カタログ由来の子`INITIAL_EXTENT`を含む複合表の再作成に対応した。[Oracle CREATE TABLEの制限](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html)では、子パーティションに任意の物理／STORAGE句を指定できない。カタログ値を捨てたり、不正な子STORAGE句を生成したりせず、IOTで使用している完全CREATE TABLE DDLの保存・再生経路を複合表にも適用する。
 - Oracle10g以降の`OracleTableReader`で、IOTと子パーティションを持つ表を同じ一括GET_DDL問い合わせの対象にする。既存SQLに`ALL_PART_TABLES`のEXISTS条件を追加し、旧版から存在する列だけを使う。旧基底Dialectでは問い合わせを追加しない。Resolverとバージョン継承は変更しない。
@@ -2151,7 +2151,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' --tests '*oracle.OracleMetadataReaderTest.partitionMetadataUsesConstantQueryCounts' --tests '*oracle.OracleMetadataReaderTest.recreatesIotAndReadOnlyViewThroughMetadataXml' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: 複合パーティション保守とHASH MOVEの一括実装
+## 2026-10-18: 複合パーティション保守とHASH MOVEの一括実装 {#2026-10-18-composite-partition-maintenance-and-hash-move-implemented-together}
 
 - Oracleの既存ALTER Table Factoryから、複合表のRANGE／LIST子SPLIT・MERGE、RANGE／LIST／HASH子MOVE、単純HASHパーティションMOVE、RANGE-HASH親SPLIT・MERGEを扱う。変更はOracleモジュールとDockerテスト、文書に限定し、公開API・Schema XML・設定形式・依存関係・DialectResolverは変更しない。
 - 子の分割・結合では、対象親のSchema子モデルを単純パーティションとして投影し、既存`OracleLocalPartitionSplit`の境界保存・LIST集合・索引対応・不変属性の検証を共用する。SQLのPARTITION／SUBPARTITION切替を生成時に行い、識別子や文字列をSQL生成後の置換で書き換えない。他の親や索引の同時変更、名前衝突、ローカル索引の境界不一致、圧縮、特殊索引、ONLINE指定は拒否する。
@@ -2180,7 +2180,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-core-oracle:test :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: LIST-HASH親のSPLIT／MERGE
+## 2026-10-18: LIST-HASH親のSPLIT／MERGE {#2026-10-18-splitmerge-of-list-hash-parents}
 
 - RANGE-HASH親の既存プランナーをLIST-HASHにも適用した。親の値集合とDEFAULTの検証・SQL生成は共通のLIST保守処理を使い、HASH子の数・属性・名前とLocal索引状態の復元は既存の一括カタログ処理を使う。[Oracleの保守仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/maintenance-partition-tables-indexes.html)に従う。
 - LIST-*の既存バージョン境界によりOracle11g以降を対象とし、10gでは拒否する。Resolver、公開API、設定形式、共有Schemaモデル、依存バージョンは変更しない。変更モジュールはOracleとdialect-test。
@@ -2196,7 +2196,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: 同じ複合親の複数子MOVE
+## 2026-10-18: 同じ複合親の複数子MOVE {#2026-10-18-move-of-several-children-of-the-same-composite-parent}
 
 - Oracleは複合親に対する直接の`MOVE PARTITION`を禁止しており、[ORA-14257の対処](https://docs.oracle.com/en/error-help/db/ora-14257/)は子を個別に移動することとなる。既存のSchema差分による子MOVEを拡張し、同じ親の複数の子に対する表領域変更から、子の順序で`MOVE SUBPARTITION ... TABLESPACE ... UPDATE INDEXES`を生成する。子ごとに異なる移動先も指定できる。
 - すべての変更・索引状態を検証してからSQL一覧を返す。親属性・境界・子数・名前・索引配置は変更しない。移動対象Local子は明示的USABLEを必須とし、通常索引、非圧縮、ONLINEなしという既存制限を維持する。親のTABLESPACEは既定属性なので、この操作では自動変更しない。親に属する全子を移動する場合も、Schemaモデルの対象子それぞれのTABLESPACEを設定する。
@@ -2213,7 +2213,7 @@ Routine置換4件、directory2件を追加。実行コマンド:
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.grouped*' --tests '*OracleCompositeAlterTest.*ChildMove*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: 複合親の境界復元、圧縮とONLINE保守
+## 2026-10-18: 複合親の境界復元、圧縮とONLINE保守 {#2026-10-18-restoring-bounds-of-composite-parents-compression-and-online-maintenance}
 
 - RANGE-RANGE／RANGE-LIST／LIST-RANGE／LIST-LIST親のSPLIT／MERGEを追加した。既存の親境界・Local索引検証を再利用し、ネイティブ親DDLの後に対象親の子を行を削除せず結合・再分割して境界を復元し、既存の名前・表領域・Local索引状態の復元へつなぐ。[Oracle仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)上、親MERGEに子の境界を直接指定することはできない。
 - この境界復元は単一の子キー、同じ子数・境界・物理属性を維持する変更、末尾MAXVALUE／DEFAULTを対象とする。子ごとの表領域と名前は復元できる。子数や境界変更、個別の異なる物理属性、有限の末尾境界、複数子キーは事前に拒否する。Oracleがテンプレートから有限末尾を生成した場合も、復元前に実カタログを調べ明示的に停止する。親DDLは既にコミットされている可能性があり、自動ロールバックは保証しない。
@@ -2239,7 +2239,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-18: 圧縮親と有限境界を持つ子のSPLIT
+## 2026-10-18: 圧縮親と有限境界を持つ子のSPLIT {#2026-10-18-split-of-compressed-parents-and-children-with-bounded-last-bounds}
 
 - RANGE／LIST親のSPLITでは、子RANGE／LISTの境界をOracleが既存パーティションから継承するため、再結合・再分割を省く。分割後に名前・順序で子を一括取得し、HIGH_VALUEと件数が要求モデルに一致することを確認してから、既存の名前・表領域・索引状態を復元する。子ごとのSELECTは追加せず、非HASHのSPLITは集合問い合わせ3回、MERGEは従来の4回となる。[Oracleの継承仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)に従う。
 - これにより、単一キーの有限RANGE末尾やDEFAULTなしのLIST子も親SPLITで保持できる。境界を変える同時変更、重複LIST値、異なる個別物理属性、4000 UTF-8バイトを超える比較境界はSQL生成前に拒否する。比較は文字列リテラルの大文字小文字を保持し、引用符をエスケープする。有限末尾の親MERGEは、OracleがMAXVALUE／DEFAULTを生成する場合に余剰の子を安全に削除できないため、引き続き明示的に拒否する。
@@ -2255,7 +2255,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 表レベル圧縮既定値を持つ複合親の保守
+## 2026-10-19: 表レベル圧縮既定値を持つ複合親の保守 {#2026-10-19-maintenance-of-composite-parents-with-a-table-level-compression-default}
 
 - RANGE／LIST親のSPLIT／MERGEで、表レベルに圧縮既定値がある場合の一律拒否を除いた。既存の親圧縮句と子の属性継承・境界復元を使い、表の設定を変更せずに保守する。Oracleの[パーティション圧縮](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/partition-table-compression.html)と[保守時の継承](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/maintenance-partition-tables-indexes.html)に従う。
 - 対象はBASIC／ADVANCED（OLTP）で、親と子が同じ圧縮設定を持ち、Local索引が非圧縮の組合せ。表既定値の同時変更、親子で異なる圧縮、圧縮Local索引、有限末尾の親MERGEは引き続き拒否する。明示圧縮句の11gR2以降という判定とResolverは変更しない。過去バージョンの実DB検証は今回の対象外。実DB検証は所有する使い捨てDockerだけで行い、表領域・データファイルとコンテナを終了時に削除した。外部・本番DBには接続していない。
@@ -2271,7 +2271,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 圧縮Local索引を持つ親子の保守
+## 2026-10-19: 圧縮Local索引を持つ親子の保守 {#2026-10-19-maintenance-of-parents-and-children-with-compressed-local-indexes}
 
 - 親SPLIT／MERGEで圧縮Local索引を一律拒否していた制約を、索引・親・子が同じモードを継承する場合に緩和した。prefix圧縮とADVANCED LOW／HIGHを既存のOracleIndexCompression／OracleIndexPartitionCompressionで検証し、既存の版境界（LOWは12c、HIGHは18c）を維持する。親・子の圧縮上書きと、保守と同時の索引属性変更は拒否する。古いDBの実DB検証は行わない。
 - 単純パーティションの既存Local索引SPLIT検証も同じ継承条件に揃え、複合子のSPLIT／MERGEから再利用する。子MOVEは既存のUPDATE INDEXES経路を検証する。カタログ問い合わせの追加はなく、親保守は既存の子数・名前・表領域・索引状態の集合取得と復元を使う。[OracleのLocal索引保守](https://docs.oracle.com/en/database/oracle/oracle-database/21/vldbg/maintenance-partition-tables-indexes.html)に従い、索引ルート・prefix長を維持する。Schemaモデル自体は書き換えない。
@@ -2285,7 +2285,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositeAlterTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 圧縮Local索引のADD／COALESCEとXML再作成
+## 2026-10-19: 圧縮Local索引のADD／COALESCEとXML再作成 {#2026-10-19-addcoalesce-with-compressed-local-indexes-and-xml-re-creation}
 
 - 複合親・子のADDで圧縮Local索引を一律拒否していた制約を緩和し、追加セグメントがルート圧縮設定を継承する場合に対応した。prefix圧縮とADVANCED LOW／HIGHは既存ヘルパーで検証する。追加セグメントの上書き、索引ルートの同時変更、既存セグメントの変更は拒否する。[OracleのLocal索引属性継承](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/index-partitioning.html)に従い、SQLは既存のUPDATE INDEXES経路を使う。カタログ問い合わせと公開API・設定形式・依存関係の追加変更はない。
 - 単体はRANGE／LIST親×子HASH／RANGE／LIST×圧縮3モード、対応する子ADD、モード上書きと旧版拒否を確認する。親ADDは既存の親子を維持し、子ADDはRANGE-*／LIST-LISTという従来の方式制限を維持する。表・親の圧縮、HASH親ADD、任意の物理属性上書きは今回広げない。版境界も従来の圧縮・方式別検証を使う。
@@ -2299,7 +2299,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*oracle.OracleCompositePartitionTest' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 表・親の圧縮既定値があるADD
+## 2026-10-19: 表・親の圧縮既定値があるADD {#2026-10-19-add-with-table-and-parent-compression-defaults}
 
 - 圧縮表・親からのADDの一律拒否を除き、新規の表親・子モデルに指定されたBASIC／ADVANCED（OLTP句）を既存ヘルパーで検証・生成する。親ADDはRANGE／LIST、子ADDはRANGE-*／LIST-LISTという方式境界を維持する。既存セグメントや索引ルートは変更せず、新規モデルがcompression=falseの場合は圧縮既定値の場所でもNOCOMPRESSを明示する。[Oracleの圧縮パーティション仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/partition-table-compression.html)に従う。新規PCTFREE・任意物理属性、HCC方式の指定は今回広げない。
 - 読込側では、従来specifics.COMPRESS_FORだけに保持していた親・子の圧縮モードを共通compressionTypeにも設定する。既存結果セットにCOMPRESS_FOR列がある場合だけ読み、NONE／DISABLEDや列のない過去版ではモードを推測しない。問い合わせ・列のSELECT・公開API・依存関係は追加しないが、読み取ったSchema XMLには親・子のcompressionTypeが現れ、過去の保存モデルとの比較で属性差になる場合がある。既存の圧縮子MOVEテストも要求モードを共通フィールドへ設定するように揃え、アサーションは維持する。
@@ -2321,7 +2321,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.rowChildNocompressWithUncompressedParent' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 圧縮既定値配下の子SPLIT／MERGE
+## 2026-10-19: 圧縮既定値配下の子SPLIT／MERGE {#2026-10-19-child-splitmerge-under-compression-defaults}
 
 - 表・親が圧縮されている場合の子SPLIT／MERGEの一律拒否を除いた。対象は既存のRANGE／LIST子とBASIC／ADVANCEDで、境界・圧縮モード・その他属性を維持する既存のLocal索引保守経路を再利用する。内部で親子モデルを平坦化するときも表または親の圧縮既定値を保持し、非圧縮の子にはNOCOMPRESSを明示する。Local索引のDDLへ表圧縮句は付与しない。[Oracle ALTER TABLE仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-TABLE.html)に従う。
 - 親や表の同時変更、子の圧縮モード変更、HASH子のSPLIT／MERGE、任意のPCTFREEは広げない。BASICは従来どおり明示PCT_FREE=0を要求し、ADVANCEDと圧縮既定値配下のNOCOMPRESSでは明示PCT_FREEが親の既定値と異なる場合に拒否する。版境界・Resolverは変更せず、明示圧縮は11gR2以降の既存判定を使う。公開API・設定形式・メタデータ問い合わせ・依存関係の追加変更はない。
@@ -2340,7 +2340,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: BASIC ADDの既知PCTFREE
+## 2026-10-19: BASIC ADDの既知PCTFREE {#2026-10-19-known-pctfree-for-basic-add}
 
 - 親・子ADDでBASIC圧縮とともに指定されたspecifics.PCT_FREE=0を許可した。圧縮句自体がこの値を決めるためPCTFREE句は生成しない。[OracleのBASIC圧縮既定値](https://docs.oracle.com/en/database/oracle/oracle-database/18/sqlrf/CREATE-TABLE.html)に従う。従来どおりBASICの非ゼロ値、ADVANCED／非圧縮の個別PCTFREE、その他物理属性は拒否する。
 - 最小変更箇所はOracleのADD属性検証で、共有Schema・公開API・設定形式・生成SQL・版境界・DialectResolver・メタデータ取得は変更しない。対象は既存の11gR2以降のBASIC明示圧縮と、対応済みのRANGE／LIST親・RANGE-*／LIST-LIST子ADD。Oracleとdialect-testを変更し、親2方式×子3方式、個別子ADDと不正モード・値の単体検証を追加した。DockerのBASIC ADDケースは要求モデルにPCT_FREE=0を明示し、親・子の読取値、既存属性、データ、索引状態とXML再作成を検証する。
@@ -2357,7 +2357,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.row*Basic' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 複合保守の引用識別子
+## 2026-10-19: 複合保守の引用識別子 {#2026-10-19-quoted-identifiers-in-composite-maintenance}
 
 - 複合パーティションの名前重複・DROP対象の一意性チェックが、大文字小文字を一律に無視していた点を修正した。SQL生成・集合カタログ照合で使っている識別子変換を共有し、明示引用名とSQL Builderの引用設定を反映する。`S11`と`"s11"`は区別し、`S11`と`"S11"`は衝突として扱う。[Oracleの識別子規則](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Database-Object-Names-and-Qualifiers.html)に従う。
 - 対象は複合親／子ADD、子DROP、子MOVE・SPLIT／MERGEと親SPLIT／MERGEの名前チェック、Local索引の対応セグメント。SQL構文・版境界・Resolver・公開API・設定形式・メタデータ問い合わせは変更しない。変更はOracleとdialect-test、README・この文書で、既存の方式制限や不正モデルの拒否は維持する。
@@ -2376,7 +2376,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.quotedCase*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 引用名SPLIT／MERGEの実DB検証追加
+## 2026-10-19: 引用名SPLIT／MERGEの実DB検証追加 {#2026-10-19-added-real-database-verification-of-quoted-name-splitmerge}
 
 - 前節で単体確認に留めていた引用名の親・子SPLIT／MERGEを、圧縮表とprefix圧縮Local索引との組合せでDocker検証する。既存親／子の`P1`と`p1`、`S11`と`s11`に加え、分割後も`plow`と`PLOW`、`c0`と`C0`等を区別し、名前・ルーティング・全行・圧縮モード・PCTFREE・表領域・索引状態をSPLITとMERGE双方で比較する。親3方式（RANGE-HASH／RANGE-RANGE／RANGE-LIST）はBASIC、子RANGE／LISTの2方式は表既定値ADVANCEDを使用する。
 - 変更はdialect-testとREADME・この文書。既存の保守テストを拡張し、MERGE直後の診断問い合わせも固定名P2から要求モデルの親名を使うバインド問い合わせへ変更した。公開API・設定形式・製品コード・Reader・版境界・依存関係は変更しない。新たなOracle構文のサポート追加ではなく、前節の引用識別子修正を既存保守経路の実DBで検証する。
@@ -2394,7 +2394,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.quotedRouting*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 引用名LIST親とONLINE子の検証追加
+## 2026-10-19: 引用名LIST親とONLINE子の検証追加 {#2026-10-19-added-verification-of-quoted-name-list-parents-and-online-children}
 
 - 引用名・表圧縮・prefix圧縮Local索引を組み合わせた検証を、LIST-HASH／LIST-RANGE／LIST-LIST親のSPLIT→MERGEと、RANGE／LIST子のONLINE SPLIT→MERGEへ広げた。大小文字を区別する名前、親子の境界・圧縮モード・PCTFREE・表領域、全行、Local／Global索引状態を各操作後に比較する。ONLINE子では実行前に生成DDLのONLINE句も検証する。
 - 変更はdialect-test、READMEとこの文書。テスト内部の引用名モードをNONE／OFFLINE／ONLINEで区別し、親の複数DDL計画へONLINEを指定しないようテスト側でも検証する。公開API・設定形式・製品コード・Reader・版境界・依存関係は変更しない。今回のONLINEはDDL実行と事後状態の検証であり、並行DML負荷やロック待ち時間を測定するものではない。
@@ -2412,7 +2412,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositeAlterTest.quotedList*' --tests '*OracleCompositeAlterTest.quotedOnline*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: RANGEの文字列MAXVALUE誤判定
+## 2026-10-19: RANGEの文字列MAXVALUE誤判定 {#2026-10-19-range-misdetection-of-maxvalue-in-strings}
 
 - RANGE保守で境界文字列にMAXVALUEという部分文字列があるだけで無限境界と扱っていた点を修正した。文字列`'MAXVALUE'`や代替引用の内容、コメント、引用識別子、別の識別子の一部を除き、独立したMAXVALUEトークンだけを検出する。[Oracleのリテラル仕様](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Literals.html)に従い、通常の引用符エスケープ、q／nq代替引用を扱う。ブロック・行コメントにも対応し、閉じていない引用・ブロックコメントはSQL生成前に拒否する。境界式の評価・並び順・全SQL構文の検証を行うものではない。
 - 変更箇所はOracle内の単純表／IOT ADD、IOT SPLIT／MERGE、複合親／子ADDの有限境界チェック。既存のFactory・Schemaモデル・SQL生成を使い、公開API・設定形式・Reader・問い合わせ・依存関係・DialectResolverや方式ごとの版境界は変更しない。対応済みの各Oracle版で誤拒否を修正するもので、新しいDDL構文を追加しない。
@@ -2431,7 +2431,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteMaxvalueText*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: IOTの有限文字列境界を実DBで検証
+## 2026-10-19: IOTの有限文字列境界を実DBで検証 {#2026-10-19-real-database-verification-of-finite-string-bounds-on-iots}
 
 - 前節で単体確認に留めていたIOTの文字列MAXVALUE境界を、Local二次索引付きIOTの実DBケースへ追加した。ADD→DROPでは既存の有限境界`'MAXVALUE'`の後へパーティションを追加し、文字列MAXVALUEと後続値を挿入する。DROP後は追加パーティション内の行だけが削除されることを確認する。SPLIT→MERGEでは`'MAXVALUE'`を分割点に使い、4行すべてを保持する。
 - 各操作後に全行のキー・値、境界、Local二次索引のセグメント名とUSABLE状態、IOT_TYPE、主キーの有効状態、ルート索引の状態を確認する。変更はdialect-test、READMEとこの文書で、公開API・設定形式・製品コード・Reader・版境界・依存関係は変更しない。
@@ -2449,7 +2449,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*OraclePartitionMaintenanceTest.finiteTextIot*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 複数列RANGEの後続MAXVALUE
+## 2026-10-19: 複数列RANGEの後続MAXVALUE {#2026-10-19-trailing-maxvalue-in-multi-column-range}
 
 - 前節のトークン判定をさらに修正し、先頭キーが有限で後続キーがMAXVALUEである境界を有限として扱う。例えば`(10, MAXVALUE)`の後へのADDや、その境界でのSPLITを一律拒否しない。一方、`(MAXVALUE, 0)`や`(MAXVALUE, MAXVALUE)`は全体として無限境界になるため、先頭のMAXVALUEによる拒否を維持する。[Oracleの複数列RANGE規則](https://docs.oracle.com/database/121/VLDBG/GUID-814DE2FF-7147-42DE-9CAF-5E019BAB8C18.htm)に従う。文字列・代替引用・コメントの除外と閉じ忘れ検証は維持する。境界式の評価や並び順の推測は行わない。
 - 変更はOracleの共通境界判定と単純／IOT／複合ADD、IOT SPLIT／MERGEの呼出し。単純・複合保守で再利用するLocal索引SPLITの分割点も同じ判定に揃え、空白やコメント付きの先頭MAXVALUEを拒否する。公開API・設定形式・Reader・問い合わせ・依存関係・Resolver・各保守方式の版境界は変更しない。複数子キーを持つ親SPLIT／MERGEのルーティング復元制限は広げない。
@@ -2463,7 +2463,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteTuple*' --tests '*OraclePartitionMaintenanceTest.finiteTuple*' -PoracleTestImage=gvenzl/oracle-free:23.26.3-slim-faststart -PoracleExpectedDialect=26ai :sqlapp-command:test --tests 'com.sqlapp.data.db.command.generator.*' --tests 'com.sqlapp.data.db.command.migration.assessment.*Oracle*' :sqlapp-gradle-plugin:test --tests 'com.sqlapp.gradle.plugins.*Oracle*' --continue --gradle-user-home .gradle-user-home
 ```
 
-## 2026-10-19: 複数列RANGEのOracle23追加検証
+## 2026-10-19: 複数列RANGEのOracle23追加検証 {#2026-10-19-additional-oracle23-verification-of-multi-column-range}
 
 - 前節で固定26aiに限定していた5ケースを、所有する使い捨てOracle23 Dockerでも実行した。対象は後続キーがMAXVALUEの単純表・複合親・複合子ADDと、Local二次索引付きIOTのADD／DROP・SPLIT／MERGE。前節と同じアサーションで行・境界・索引状態と有限先頭キーに等しい行の格納先を比較した。
 - 追加実装は行わず、製品コード・テストコード・公開API・設定形式・Reader・版境界・依存関係は変更しない。文書冒頭には現在も残る制限を整理し、過去の未対応記録と区別できるようにした。
@@ -2473,7 +2473,7 @@ var operations = factory.createDiffSql(before.diff(after));
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*OracleCompositePartitionTest.finiteTuple*' --tests '*OraclePartitionMaintenanceTest.finiteTuple*' --gradle-user-home .gradle-user-home
 ```
 
-## 2026-11-14: Dialect本体の設定値の修正
+## 2026-11-14: Dialect本体の設定値の修正 {#2026-11-14-fixes-to-dialect-configuration-values}
 
 Dialectクラス(`Oracle`～`Oracle26ai`、`DialectHolder`、`OracleDialectResolver`)のレビューで確認した、誤ったSQLを生成する設定値を修正した。
 
@@ -2489,7 +2489,7 @@ Dialectクラス(`Oracle`～`Oracle26ai`、`DialectHolder`、`OracleDialectResol
 - システムスキーマに12c以降のOracle管理ユーザー(AUDSYS、XDB、WMSYS、GSMADMIN_INTERNAL等)を追加し、配列はコピーを返す。
 - 冗長な`hashCode`/`equals`の再定義と、`OracleDialectResolver`の9/8系の重複分岐を削除した。等価性はクラス単位のままで動作は変わらない。
 
-## 2026-11-15: MAX_STRING_SIZEの切り替え
+## 2026-11-15: MAX_STRING_SIZEの切り替え {#2026-11-15-switching-max_string_size}
 
 12c以降のVARCHAR2/NVARCHAR2/RAWの最大長は`MAX_STRING_SIZE`で決まる(STANDARD: 4000/4000/2000バイト、EXTENDED: 32767バイト)。従来は12c以降で常にEXTENDEDを前提としていたが、次のように変更した。
 

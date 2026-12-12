@@ -2,11 +2,11 @@
 
 状態: 承認済み仕様。初版は 2026-12-12 に実装（第13節を参照）。承認日: 2026-12-05。
 
-本書はレビュー承認済みの日本語仕様である。実装後の利用者向けガイドは
+本書はレビュー承認済みの仕様である。実装後の利用者向けガイドは
 `docs/` の英語を正本とし、日本語版は対応する翻訳パスに配置する。
 ここに記載する型名・設定名は新規 API の提案であり、既存 API の存在を示さない。
 
-## 1. 目的と初版の完成形
+## 1. 目的と初版の完成形 {#1-purpose-and-the-first-release}
 
 sqlapp は汎用 DB ツールであり、マイグレーションは現在の主な対象である。
 DDL 診断を異種 DB 移行だけの機能にはしない。
@@ -20,7 +20,7 @@ Java API、command、Gradle は同一の診断器とポリシー評価器を利�
 レビュー可能にすることが目的である。Atlas との機能同等性や、Atlas が特定の
 実データ検査を提供していないことは、本仕様の前提としない。
 
-## 2. 現在の実装と配置方針
+## 2. 現在の実装と配置方針 {#2-current-implementation-and-placement}
 
 | 現在の実装 | 確認できた役割 | 本仕様での扱い |
 |---|---|---|
@@ -44,7 +44,7 @@ assessment adapter は `BLOCKER → ERROR`、`WARNING → WARNING`、`REVIEW →
 これは表示用の変換であり、既存 assessment の blocker 判定を変更しない。
 旧 API が持たない「検出なし」「判定不能」の結果を adapter が作り出してはならない。
 
-## 3. 対象範囲と変更一覧
+## 3. 対象範囲と変更一覧 {#3-scope-and-the-list-of-changes}
 
 初版の入力は、同じ DB 製品・互換なバージョン条件の変更前後 Schema とする。
 command は Schema XML を読み込む。製品・バージョン情報が欠ける場合は
@@ -71,7 +71,7 @@ NOT NULL 列追加、一意制約・主キー・一意インデックス追加�
 SQL 単独では診断を開始できない。ファイル未指定時は「手書き SQL 未検査」を明示する。
 ファイルに含まれる文数・変更数を解析できたかのように数えない。
 
-## 4. 適用範囲・判定・重要度・根拠
+## 4. 適用範囲・判定・重要度・根拠 {#4-coverage-outcome-severity-and-evidence}
 
 以下は別々の軸とする。
 
@@ -104,7 +104,7 @@ Finding の必須情報は、安定した ruleId、changeId、構造化対象 ID
 将来の検査証跡には DB identity、検査時刻、snapshot/isolation 条件、件数や測定値、
 検査方法を格納できるようにする。行値・機密データは既定で保存しない。
 
-## 5. 初版のルール
+## 5. 初版のルール {#5-first-release-rules}
 
 ID は初版公開後に変更・再利用しない。意味の非互換変更は新 ID とする。
 ルール一覧と個別の ruleVersion を成果物に保持する。
@@ -149,7 +149,7 @@ DDL の対応可否、ロック・書換え、実行成功を保証しない。
 ロック、テーブル書換え、オンライン DDL、暗黙 commit の製品別診断は後続とし、
 初版レポートでは未検査項目として明示する。将来の製品別ルールは owning dialect に置く。
 
-## 6. ポリシーと抑止
+## 6. ポリシーと抑止 {#6-policy-and-suppressions}
 
 設定例（提案、初版の単独診断用）：
 
@@ -199,7 +199,7 @@ finding に一件も一致しなかった抑止は `CONFIG_UNUSED_SUPPRESSION` �
 id は重複しない提案値、reason は利用者が記入する空値とする。未記入のままでは
 設定エラーとなることを表示し、許可理由を自動で捏造しない。
 
-## 7. 集計と失敗条件
+## 7. 集計と失敗条件 {#7-summary-and-failure-conditions}
 
 集計は単位を明示し、次をそれぞれ出力する。
 
@@ -230,7 +230,7 @@ INDETERMINATE に変換しない。制御された未対応条件だけを判定
 不完全な解析を COMPLETED として扱わない。書出し失敗も実行失敗とし元の例外を保持する。
 出力先と入力ファイルの衝突を拒否し、UTF-8 と atomic replacement を使う。
 
-## 8. 共通 plan/report 契約
+## 8. 共通 plan/report 契約 {#8-shared-planreport-contract}
 
 全成果物を一つの巨大な型に統合しない。診断・識別子・provenance と envelope 規約を
 共有し、DDL/assessment/partition などのドメイン payload は維持する。
@@ -243,7 +243,7 @@ DDL payload は変更前後の ID、changeId と全ルール評価を含む。
 
 fingerprint の正規化は既存実装を調査・再利用し、独立した canonical JSON 方式を新設しない。
 [MigrationPlanArtifact](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanArtifact.java)
-は JSON の bytes ではなく、固定順のフィールドを `長さ:値;` で連結して UTF-8 で
+は JSON の bytes ではなく、固定順のフィールドを `length:value;` で連結して UTF-8 で
 SHA-256 に渡している。表示用 JSON の整形と fingerprint 入力表現を分離する。
 このエンコード・hash 処理を互換性テスト付きで共通化し、新規成果物でも利用する。
 既存の長さの単位、null 表現、順序、旧 formatVersion の計算は一切変更しない。
@@ -260,7 +260,7 @@ fingerprint は真正性の署名ではなく、外部に保持した期待値�
 変更しない。初版は assessment adapter と新規 DDL report までを実装対象にし、
 他の adapter は後続とする。Schema XML の形式変更は不要。
 
-## 9. 提案 API と利用経路
+## 9. 提案 API と利用経路 {#9-proposed-api-and-entry-points}
 
 高レベル入口は `DdlRiskAnalyzer.analyze(before, after, options)`。
 結果から変更一覧、全評価、finding、coverage、policy 結果を取得できる。
@@ -282,7 +282,7 @@ XML と設定の矛盾はエラー。欠落時のエラーには不足項目と�
 全形式で範囲外・判定不能・抑止済み件数と「安全保証ではない」を表示する。
 Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は後続。
 
-## 10. 後続の機能境界
+## 10. 後続の機能境界 {#10-boundaries-of-later-features}
 
 1. 隔離した開発用 DB によるリハーサルと正規化。既存 sqlapp-docker の能力と
    依存を確認して再利用し、core に Docker 依存を追加しない。
@@ -302,7 +302,7 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 記録する。本番条件との差異が判明したら警告し、条件を取得できない場合も不明として表示。
 正規化・リハーサル成功から本番のロック時間や性能を保証しない。
 
-## 11. 受入条件と検証
+## 11. 受入条件と検証 {#11-acceptance-criteria-and-verification}
 
 - 各ルールで検出/非検出/判定不能を必要な境界例で検証する。DECIMAL の整数部、
   符号、不明な長さ単位、default/identity 付き列、空の新規テーブルを含む。
@@ -326,14 +326,14 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 実装時は task reference、Java/command ガイド、実行可能な Gradle 例、対応する日本語翻訳を
 更新する。初版公開前に実際の public API 名と設定をドキュメント・テストで一致させる。
 
-## 12. この仕様の検証状況
+## 12. この仕様の検証状況 {#12-verification-status-of-this-specification}
 
 既存コードとモジュール指示を読み、配置と互換性の制約を確認した。
-本書のみを追加し、既存の作業中ファイル・公開 API・成果物形式は変更していない。
-実装・ビルド・テスト・DB 接続は実施していない。
-この日本語レビュー稿の英語正本と翻訳対は未作成であり、翻訳済みとは扱わない。
+仕様の執筆時点では本書のみを追加し、既存の作業中ファイル・公開 API・成果物形式は変更していない。
+仕様の執筆時点では、実装・ビルド・テスト・DB 接続は実施していない。実装の状況は第13節に記す。
+英語版が正本で、本書はその翻訳である。
 
-## 13. 初版の実装状況 (2026-12-12)
+## 13. 初版の実装状況 (2026-12-12) {#13-first-release-implementation-status-2026-12-12}
 
 利用者向けガイドは [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.md)。
 
@@ -361,6 +361,6 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
   diff・SQL 生成・DDL003 に現れるようにした（2026-12-12）。
 - TIME / TIMESTAMP の秒の小数桁は length に保持されているため、DDL003 は length で比較する。
 
-未対応: 日本語翻訳（`site/translations/ja/`）、`examples/gradle/` の実行例、
-Swing 表示、既存コマンドとの自動連携。
+日本語翻訳（`site/translations/ja/`）と `examples/gradle/` の実行例は対応済み。
+未対応: Swing 表示、既存コマンドとの自動連携。
 
