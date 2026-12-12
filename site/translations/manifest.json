@@ -144,5 +144,6 @@
   "docs/releases/1.0.0.md": "719623081f5af5989471380f24ac242de376f9af0af7543dde959ef52b43ccf4",
   "docs/gradle-plugin/ddl-risk-diagnostics.md": "9ff96651e7e14ba549e09dc1c972f57c0c51ce9a53b65577a8e3c36e7c781498",
   "docs/development/column-rename-declaration-design.md": "8ae0f275234e6c412836d30464c60f1fd80d0bad24b22556a9b12c5a8d68ff82",
-  "docs/gradle-plugin/column-renames.md": "a7ac4c4ac40a3b22b40f585fe19212e9ae43cf5a2a911dc94b6593d026f64234"
+  "docs/gradle-plugin/column-renames.md": "a7ac4c4ac40a3b22b40f585fe19212e9ae43cf5a2a911dc94b6593d026f64234",
+  "docs/development/schema-drift-match-check-design.md": "3da644e849384eac1b2bd5e3c27eb465a4a537f4fb51c1d93ff8b60334df1f9a"
 }
