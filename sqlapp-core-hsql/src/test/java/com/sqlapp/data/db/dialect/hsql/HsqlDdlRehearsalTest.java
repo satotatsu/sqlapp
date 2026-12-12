@@ -66,7 +66,8 @@ class HsqlDdlRehearsalTest {
 	}
 
 	private long count(final String sql) throws SQLException {
-		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+		try (Connection connection = dataSource.getConnection();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery(sql)) {
 			rs.next();
 			return rs.getLong(1);
@@ -117,8 +118,8 @@ class HsqlDdlRehearsalTest {
 		assertEquals(EvidenceMethod.REHEARSAL, result.evidence());
 		assertFalse(result.setup().isEmpty());
 		assertFalse(result.statements().isEmpty());
-		assertTrue(result.statements().stream().allMatch(s -> s.outcome() == StatementOutcome.SUCCEEDED
-				&& DdlRehearsal.GENERATED.equals(s.source())));
+		assertTrue(result.statements().stream()
+				.allMatch(s -> s.outcome() == StatementOutcome.SUCCEEDED && DdlRehearsal.GENERATED.equals(s.source())));
 		assertTrue(result.statements().getFirst().sql().contains("EMAIL"), result.statements().toString());
 		assertNotNull(result.drift());
 		assertNotNull(result.normalized());
@@ -130,10 +131,12 @@ class HsqlDdlRehearsalTest {
 	@Test
 	void failingStatementStopsTheMigration() throws SQLException {
 		final DdlRehearsalResult result = DdlRehearsal.run(catalog(NONE), catalog(ADD_COLUMN),
-				DdlRehearsalOptions.of(dataSource).withStatements(List.of(
-						new RehearsalStatement("V2.sql:1", "ALTER TABLE CUSTOMER ADD COLUMN EMAIL VARCHAR(200)"),
-						new RehearsalStatement("V2.sql:2", "ALTER TABLE NO_SUCH_TABLE ADD COLUMN X INT"),
-						new RehearsalStatement("V2.sql:3", "CREATE INDEX IX_NAME ON CUSTOMER (NAME)"))));
+				DdlRehearsalOptions.of(dataSource)
+						.withStatements(List.of(
+								new RehearsalStatement("V2.sql:1",
+										"ALTER TABLE CUSTOMER ADD COLUMN EMAIL VARCHAR(200)"),
+								new RehearsalStatement("V2.sql:2", "ALTER TABLE NO_SUCH_TABLE ADD COLUMN X INT"),
+								new RehearsalStatement("V2.sql:3", "CREATE INDEX IX_NAME ON CUSTOMER (NAME)"))));
 		assertEquals(Status.FAILED, result.status());
 		assertFalse(result.policyPassed());
 		assertEquals(List.of(StatementOutcome.SUCCEEDED, StatementOutcome.FAILED, StatementOutcome.NOT_RUN),
@@ -148,8 +151,8 @@ class HsqlDdlRehearsalTest {
 	@Test
 	void handWrittenStatementsThatMissAChangeAreDrift() throws SQLException {
 		final DdlRehearsalResult result = DdlRehearsal.run(catalog(NONE), catalog(ADD_COLUMN),
-				DdlRehearsalOptions.of(dataSource).withStatements(List.of(
-						new RehearsalStatement("V2.sql:1", "CREATE INDEX IX_NAME ON CUSTOMER (NAME)"))));
+				DdlRehearsalOptions.of(dataSource).withStatements(
+						List.of(new RehearsalStatement("V2.sql:1", "CREATE INDEX IX_NAME ON CUSTOMER (NAME)"))));
 		assertEquals(Status.FAILED, result.status(), result.reason());
 		assertNotNull(result.drift());
 		assertFalse(result.drift().policyPassed());
