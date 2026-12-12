@@ -165,7 +165,7 @@ public final class MigrationModelRunner {
 		}
 		final String runId = UUID.randomUUID().toString();
 		final String attemptId = UUID.randomUUID().toString();
-		executor.validateModels(connection, selected);
+		executor.reviewModels(connection, selected, options.settings());
 		if (!transactional) {
 			executor.beginRun(connection, selected, options.settings());
 			for (var model : selected) {
@@ -200,7 +200,9 @@ public final class MigrationModelRunner {
 				}
 				final long started = System.nanoTime();
 				try {
-					final String note = build(connection, plan, executor, model, options.fullRefresh());
+					final String built = build(connection, plan, executor, model, options.fullRefresh());
+					final String rebuilt = executor.buildNote(model);
+					final String note = rebuilt == null ? built : built == null ? rebuilt : built + "; " + rebuilt;
 					results.add(new ModelResult(model.name(), model.materialization(), Status.SUCCESS,
 							elapsedMillis(started), note));
 				} catch (SQLException | RuntimeException failure) {
@@ -275,6 +277,18 @@ public final class MigrationModelRunner {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * Read-only review of a run of the selected models with these settings: one
+	 * line per structural rebuild known from the catalog, with the views it
+	 * recreates and the objects it loses. Fails like the run would when an output
+	 * cannot be used.
+	 */
+	public static List<String> review(final Connection connection, final List<MigrationModel> selected,
+			final MigrationModelExecutionSettings settings) throws SQLException {
+		return MigrationModelExecutorResolver.resolve(connection).reviewModels(connection, selected,
+				settings == null ? MigrationModelExecutionSettings.DEFAULT : settings);
 	}
 
 	/**

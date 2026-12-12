@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +42,15 @@ import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
  * <li>A compatible existing table keeps the relation, its indexes, grants,
  * comments and dependent views; only its rows are replaced, by TRUNCATE
  * (default) or DELETE, from the result frozen in a temporary stage. A changed
- * structure, an incompatible view, a kind change and unsupported table features
- * are rejected; nothing is dropped.</li>
+ * structure, an incompatible view and a kind change are rejected unless
+ * {@link MigrationModelExecutionSettings#rebuildStructure()} is set; unsupported
+ * table features are always rejected.</li>
+ * <li>A structural rebuild (Transform 1b) drops the output without CASCADE,
+ * after dropping the selected managed views that depend on it, deepest first.
+ * Every model is then built in plan order, so dropped views are recreated when
+ * their turn comes. Any other dependent object refuses the rebuild; objects
+ * sqlapp does not recreate are reported by {@link #reviewModels} and in
+ * {@link #buildNote}.</li>
  * <li>{@link #beginRun} sets {@code lock_timeout} for the transaction (3
  * seconds by default) and takes a transaction advisory lock per output, so
  * sqlapp runs that write the same outputs exclude each other across connections
@@ -120,6 +128,16 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	private MigrationModelExecutionSettings settings = MigrationModelExecutionSettings.DEFAULT;
 	private long lockTimeoutMillis = DEFAULT_LOCK_TIMEOUT.toMillis();
 	private String currentSchema;
+	/** Whether this run, or this review, may rebuild outputs. */
+	private boolean rebuildAllowed;
+	/** Rebuilds known from the catalog: relation expression to reason. */
+	private final Map<String, String> knownRebuilds = new LinkedHashMap<>();
+	/** Selected models by resolved "schema\0name"; set by {@link #beginRun}. */
+	private final Map<String, MigrationModel> selected = new HashMap<>();
+	/** Relation expressions of the models built so far in this run. */
+	private final java.util.Set<String> built = new HashSet<>();
+	/** Notes of the builds that changed more than rows. */
+	private final Map<String, String> notes = new HashMap<>();
 
 	/** Holds the model result while it is checked, so the query runs once. */
 	private final String stageName = "sqlapp_model_" + java.util.UUID.randomUUID().toString().replace("-", "");
@@ -144,6 +162,15 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 */
 	protected boolean useModelSavepoints() {
 		return true;
+	}
+
+	/**
+	 * Whether structural rebuilds are supported. Only PostgreSQL itself is
+	 * verified; a product built on this executor must verify transactional DROP
+	 * and CREATE on its engine before it overrides this.
+	 */
+	protected boolean supportsStructuralRebuild() {
+		return getClass() == PostgresMigrationModelExecutor.class;
 	}
 
 	/** Safe default for AUTO; distributed descendants may require DELETE. */
@@ -241,9 +268,17 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 					"sqlapp Transform on PostgreSQL requires PostgreSQL 10 or later; the server is "
 							+ connection.getMetaData().getDatabaseProductVersion());
 		validateExecutionConnection(connection);
+		if (settings.rebuildStructure() && !supportsStructuralRebuild())
+			throw new IllegalArgumentException("Structural rebuilds (rebuildStructure) are not supported on "
+					+ dialect.getProductName() + " yet");
 		this.settings = settings.replacement() == MigrationModelExecutionSettings.Replacement.AUTO
-				? new MigrationModelExecutionSettings(defaultReplacement(), settings.lockTimeout())
+				? new MigrationModelExecutionSettings(defaultReplacement(), settings.lockTimeout(),
+						settings.rebuildStructure())
 				: settings;
+		rebuildAllowed = settings.rebuildStructure();
+		selected.clear();
+		built.clear();
+		notes.clear();
 		Duration timeout = settings.lockTimeout() == null ? DEFAULT_LOCK_TIMEOUT : settings.lockTimeout();
 		lockTimeoutMillis = millis(timeout);
 		try (PreparedStatement statement = connection
@@ -262,6 +297,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		Map<Integer, List<String>> names = new HashMap<>();
 		for (MigrationModel model : models) {
 			String schema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+			selected.put(schema + "\u0000" + dialect.unQuote(model.name()), model);
 			int key = lockKey(schema, dialect.unQuote(model.name()));
 			keys.add(key);
 			names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, model.name()));
@@ -277,10 +313,44 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				throw e;
 			}
 		}
-		// Check the outputs again under the locks.
+		// Check the outputs again under the locks, and plan every known rebuild before
+		// the first change.
 		catalogConnection = null;
 		validateModels(connection, models);
+		for (String relation : knownRebuilds.keySet())
+			rebuildPlan(connection, relation, false).requireAllowed();
 		runConnection = connection;
+	}
+
+	@Override
+	public List<String> reviewModels(Connection connection, List<MigrationModel> models,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		if (settings.rebuildStructure() && !supportsStructuralRebuild())
+			throw new IllegalArgumentException("Structural rebuilds (rebuildStructure) are not supported on "
+					+ dialect.getProductName() + " yet");
+		boolean previous = rebuildAllowed;
+		rebuildAllowed = settings.rebuildStructure();
+		try {
+			catalogConnection = null;
+			validateModels(connection, models);
+			List<String> lines = new ArrayList<>();
+			for (var rebuild : knownRebuilds.entrySet()) {
+				RebuildPlan plan = rebuildPlan(connection, rebuild.getKey(), true);
+				plan.requireAllowed();
+				lines.add(plan.describe(rebuild.getValue()));
+			}
+			return lines;
+		} finally {
+			rebuildAllowed = previous;
+			catalogConnection = null;
+			outputs.clear();
+			knownRebuilds.clear();
+		}
+	}
+
+	@Override
+	public String buildNote(MigrationModel model) {
+		return notes.get(relation(model));
 	}
 
 	/**
@@ -451,6 +521,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			}
 		}
 		for (var model : models) {
+			knownRebuilds.remove(relation(model));
 			Output output = outputs.get(relation(model));
 			if (output == null)
 				continue;
@@ -460,6 +531,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 		if (!problems.isEmpty()) {
 			outputs.clear();
+			knownRebuilds.clear();
 			catalogConnection = null;
 			throw new IllegalArgumentException(
 					"Existing outputs cannot be used by sqlapp Transform; nothing was changed:" + problems.stream()
@@ -480,18 +552,27 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				|| !marker.relation().equals(output.name()))
 			return where + " carries the marker of " + qualified(marker.schema(), marker.relation()) + " (model "
 					+ marker.model() + "); a renamed or moved output is not taken over";
-		boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
-		if (view != (output.kind() == 'v'))
-			return where + " is a " + (output.kind() == 'v' ? "view" : "table") + " but model " + model.name()
-					+ " builds a " + (view ? "view" : "table") + "; changing the kind is not supported yet";
 		if (!output.unsafe().isEmpty())
 			return where + " has " + String.join(", ", output.unsafe())
 					+ ", which sqlapp Transform does not support yet";
-		if (!view && model.hasDeclaredColumns() && !sameStructure(model, output))
-			return where + " has columns or a primary key that differ from the declaration of model " + model.name()
-					+ "; structure changes are not supported yet";
-		return null;
+		boolean view = model.materialization() == MigrationModel.Materialization.VIEW;
+		String rebuild = null;
+		if (view != (output.kind() == 'v'))
+			rebuild = "it is a " + (output.kind() == 'v' ? "view" : "table") + " but model " + model.name()
+					+ " builds a " + (view ? "view" : "table");
+		else if (!view && model.hasDeclaredColumns() && !sameStructure(model, output))
+			rebuild = "its columns or primary key differ from the declaration of model " + model.name();
+		if (rebuild == null)
+			return null;
+		if (rebuildAllowed) {
+			knownRebuilds.put(relation(model), rebuild);
+			return null;
+		}
+		return where + ": " + rebuild + "; " + REBUILD_HINT;
 	}
+
+	private static final String REBUILD_HINT = "set rebuildStructure to drop and recreate it, after reviewing what"
+			+ " the rebuild loses";
 
 	private boolean sameStructure(MigrationModel model, Output output) {
 		return expectedContract(model).equals(output.contract())
@@ -522,24 +603,36 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			} else {
 				execute(connection, createStageSql(selectSql), model.parameters());
 				Map<String, String> types = resultTypes(connection);
-				if (output == null) {
+				Output existing = output;
+				if (existing != null && existing.kind() == 'v') {
+					rebuild(connection, model, existing);
+					existing = null;
+				} else if (existing != null) {
+					List<String> staged = types.entrySet().stream()
+							.map(e -> canonicalType(e.getKey() + ":" + e.getValue())).toList();
+					if (!staged.equals(existing.columnTypes())) {
+						String reason = "model " + model.name() + " returns columns " + staged + " but its table has "
+								+ existing.columnTypes();
+						if (!rebuildAllowed)
+							throw new IllegalArgumentException(relation(model) + ": " + reason + "; " + REBUILD_HINT);
+						knownRebuilds.put(relation(model), reason);
+						rebuild(connection, model, existing);
+						existing = null;
+					}
+				}
+				if (existing == null) {
 					createSchema(connection, model);
 					execute(connection, "CREATE TABLE " + relation(model) + " AS SELECT * FROM " + stageRelation(),
 							Map.of());
 					writeMarker(connection, model, "TABLE", null);
 				} else {
-					List<String> staged = types.entrySet().stream()
-							.map(e -> canonicalType(e.getKey() + ":" + e.getValue())).toList();
-					if (!staged.equals(output.columnTypes()))
-						throw new IllegalArgumentException(
-								"Model " + model.name() + " returns columns " + staged + " but its table has "
-										+ output.columnTypes() + "; structure changes are not supported yet");
-					replaceRows(connection, model, output, new ArrayList<>(types.keySet()));
+					replaceRows(connection, model, existing, new ArrayList<>(types.keySet()));
 				}
 				dropStage(connection);
 			}
 		});
 		outputs.remove(relation(model));
+		built.add(relation(model));
 	}
 
 	@Override
@@ -565,6 +658,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				if (output == null)
 					throw new IllegalStateException(
 							"Incremental model " + model.name() + " has no table to merge into");
+				if (knownRebuilds.containsKey(relation(model)))
+					throw new IllegalStateException("Incremental model " + model.name() + " needs a structural rebuild ("
+							+ knownRebuilds.get(relation(model)) + "); run with fullRefresh to rebuild it from all rows");
 				checkKeys(connection, model);
 				execute(connection, upsert(model, relation(model)), Map.of());
 				dropStage(connection);
@@ -573,6 +669,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			}
 		});
 		outputs.remove(relation(model));
+		built.add(relation(model));
 	}
 
 	/**
@@ -582,6 +679,10 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 */
 	private void fill(Connection connection, MigrationModel model, Output output, String lineage) throws SQLException {
 		final List<String> columns = model.columns().stream().map(MigrationModelColumn::name).toList();
+		if (output != null && knownRebuilds.containsKey(relation(model))) {
+			rebuild(connection, model, output);
+			output = null;
+		}
 		if (output == null) {
 			createSchema(connection, model);
 			createTable(connection, model);
@@ -649,6 +750,10 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 
 	private void buildView(Connection connection, MigrationModel model, Output output, String selectSql)
 			throws SQLException {
+		if (output != null && output.kind() != 'v') {
+			rebuild(connection, model, output);
+			output = null;
+		}
 		if (output == null) {
 			createSchema(connection, model);
 			execute(connection, "CREATE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
@@ -657,16 +762,198 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 		if (!output.owner())
 			throw new IllegalArgumentException("Replacing view " + relation(model) + " needs its owner's privileges");
+		// A failed replacement aborts the transaction; keep it usable for a rebuild.
+		var savepoint = rebuildAllowed ? connection.setSavepoint() : null;
 		try {
 			execute(connection, "CREATE OR REPLACE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
 		} catch (SQLException e) {
-			if ("42P16".equals(e.getSQLState()) || "42804".equals(e.getSQLState()))
-				throw new IllegalArgumentException(
-						"View model " + model.name() + " changes the names, types or order of"
-								+ " existing columns; structure changes of views are not supported yet",
-						e);
-			throw e;
+			boolean incompatible = "42P16".equals(e.getSQLState()) || "42804".equals(e.getSQLState());
+			if (savepoint != null) {
+				connection.rollback(savepoint);
+				connection.releaseSavepoint(savepoint);
+				savepoint = null;
+			}
+			if (!incompatible)
+				throw e;
+			String reason = "view model " + model.name() + " changes the names, types or order of existing columns";
+			if (!rebuildAllowed)
+				throw new IllegalArgumentException(relation(model) + ": " + reason + "; " + REBUILD_HINT, e);
+			knownRebuilds.put(relation(model), reason);
+			rebuild(connection, model, output);
+			execute(connection, "CREATE VIEW " + relation(model) + " AS\n" + selectSql, model.parameters());
+			writeMarker(connection, model, "VIEW", null);
+			return;
 		}
+		if (savepoint != null)
+			connection.releaseSavepoint(savepoint);
+	}
+
+	// ---------------------------------------------------------------- rebuild
+
+	/** A relation dropped by a rebuild: the output itself (depth 0) or a view. */
+	private record Dropped(String schema, String name, char kind, int depth, String relation) {
+	}
+
+	/**
+	 * Every catalog change of one rebuild, planned before the first of them.
+	 *
+	 * @param dropped  the output and its dependent views, deepest first
+	 * @param losses   objects that sqlapp does not recreate
+	 * @param refusals reasons the rebuild must not run
+	 */
+	private record RebuildPlan(String relation, List<Dropped> dropped, List<String> losses, List<String> refusals) {
+		void requireAllowed() {
+			if (!refusals.isEmpty())
+				throw new IllegalArgumentException("Structural rebuild of " + relation
+						+ " is refused; nothing was changed:" + refusals.stream()
+								.map(r -> System.lineSeparator() + "  " + r).collect(Collectors.joining()));
+		}
+
+		List<String> views() {
+			return dropped.stream().filter(d -> d.depth() > 0).map(Dropped::relation).toList();
+		}
+
+		String describe(String reason) {
+			return "rebuild " + relation + " (" + reason + "); recreates views " + views() + "; loses "
+					+ (losses.isEmpty() ? "nothing sqlapp knows of" : losses.toString());
+		}
+	}
+
+	/**
+	 * Plans the rebuild of an existing output: the views that depend on it,
+	 * directly or through other views, and what dropping them all loses. Each
+	 * view must be a selected, sqlapp-managed view that this run has not built
+	 * yet; any other dependent object refuses the rebuild. Read-only.
+	 *
+	 * @param review true before a run, when the selection is not known yet
+	 */
+	private RebuildPlan rebuildPlan(Connection connection, String relation, boolean review) throws SQLException {
+		List<Dropped> dropped = new ArrayList<>();
+		List<String> refusals = new ArrayList<>();
+		List<Long> oids = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement("""
+				WITH RECURSIVE dep(oid, depth) AS (
+				    SELECT ?::regclass::oid, 0
+				    UNION
+				    SELECT r.ev_class, dep.depth + 1 FROM dep
+				    JOIN pg_catalog.pg_depend d ON d.refclassid = 'pg_catalog.pg_class'::regclass
+				        AND d.refobjid = dep.oid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
+				    JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid
+				    WHERE r.ev_class <> dep.oid
+				)
+				SELECT c.oid::int8, n.nspname, c.relname, c.relkind::text, %s,
+				    pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), max(dep.depth)
+				FROM dep JOIN pg_catalog.pg_class c ON c.oid = dep.oid
+				JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+				GROUP BY c.oid, n.nspname, c.relname, c.relkind, c.relowner
+				ORDER BY max(dep.depth) DESC, n.nspname, c.relname
+				""".formatted(outputCommentSql()))) {
+			statement.setString(1, relation);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next()) {
+					String schema = rows.getString(2), name = rows.getString(3);
+					char kind = rows.getString(4).charAt(0);
+					int depth = rows.getInt(7);
+					String where = qualified(schema, name);
+					oids.add(rows.getLong(1));
+					if (!rows.getBoolean(6))
+						refusals.add("dropping " + where + " needs its owner's privileges");
+					if (depth > 0) {
+						MigrationModel model = selected.get(schema + "\u0000" + name);
+						Marker marker = Marker.parse(rows.getString(5), managementMarkerPrefix());
+						if (kind != 'v')
+							refusals.add(where + " depends on it and is not a view (relkind " + kind + ")");
+						else if (marker == null || !marker.schema().equals(schema) || !marker.relation().equals(name))
+							refusals.add(where + " depends on it and is not managed by sqlapp Transform");
+						else if (!review && model == null)
+							refusals.add(where + " depends on it but model " + marker.model()
+									+ " is not selected in this run; select it too");
+						else if (!review && built.contains(relation(model)))
+							refusals.add(where + " depends on it but model " + model.name()
+									+ " was already built in this run; declare its reference so that it is built later");
+						if (model != null)
+							where = relation(model);
+					}
+					dropped.add(new Dropped(schema, name, kind, depth, where));
+				}
+			}
+		}
+		String array = oids.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}"));
+		try (PreparedStatement statement = connection.prepareStatement("""
+				SELECT DISTINCT pg_catalog.pg_describe_object(d.classid, d.objid, d.objsubid)
+				FROM pg_catalog.pg_depend d
+				WHERE d.deptype = 'n'
+				AND ((d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(?::oid[]))
+				  OR (d.refclassid = 'pg_catalog.pg_type'::regclass AND d.refobjid IN
+				      (SELECT c.reltype FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]))))
+				AND NOT (d.classid = 'pg_catalog.pg_rewrite'::regclass AND EXISTS (SELECT 1 FROM pg_catalog.pg_rewrite r
+				    WHERE r.oid = d.objid AND r.ev_class = ANY(?::oid[])))
+				ORDER BY 1
+				""")) {
+			for (int i = 1; i <= 3; i++)
+				statement.setString(i, array);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next())
+					refusals.add(rows.getString(1) + " depends on it; sqlapp Transform drops only selected managed views");
+			}
+		}
+		List<String> losses = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement("""
+				SELECT pg_catalog.pg_describe_object(d.classid, d.objid, d.objsubid)
+				FROM pg_catalog.pg_depend d
+				WHERE d.deptype = 'a' AND d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = ANY(?::oid[])
+				AND NOT (d.classid = 'pg_catalog.pg_constraint'::regclass AND EXISTS (SELECT 1
+				    FROM pg_catalog.pg_constraint k WHERE k.oid = d.objid AND k.contype IN ('p', 'n')))
+				UNION SELECT 'privileges on ' || c.oid::regclass::text || ' ' || c.relacl::text
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.relacl IS NOT NULL
+				UNION SELECT 'comment on column ' || a.attname || ' of ' || c.oid::regclass::text
+				FROM pg_catalog.pg_description s JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+				JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = s.objsubid
+				WHERE s.classoid = 'pg_catalog.pg_class'::regclass AND s.objoid = ANY(?::oid[]) AND s.objsubid > 0
+				UNION SELECT 'owner ' || c.relowner::regrole::text || ' of ' || c.oid::regclass::text
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.relowner <> (SELECT r.oid
+				    FROM pg_catalog.pg_roles r WHERE r.rolname = current_user)
+				UNION SELECT 'storage options of ' || c.oid::regclass::text || ' ' || c.reloptions::text
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.reloptions IS NOT NULL
+				ORDER BY 1
+				""")) {
+			for (int i = 1; i <= 5; i++)
+				statement.setString(i, array);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next())
+					losses.add(rows.getString(1));
+			}
+		}
+		return new RebuildPlan(relation, dropped, losses, refusals);
+	}
+
+	/**
+	 * Drops an output whose kind or structure changes, and the selected managed
+	 * views that depend on it, deepest first and without CASCADE. The caller
+	 * creates the output again; dropped views are created again when the run
+	 * reaches them in plan order.
+	 */
+	private void rebuild(Connection connection, MigrationModel model, Output output) throws SQLException {
+		String relation = relation(model);
+		String reason = knownRebuilds.get(relation);
+		if (!rebuildAllowed || reason == null)
+			throw new IllegalStateException("No structural rebuild of " + relation + " was planned");
+		if (!output.owner())
+			throw new IllegalArgumentException("Rebuilding " + relation + " needs its owner's privileges");
+		RebuildPlan plan = rebuildPlan(connection, relation, false);
+		plan.requireAllowed();
+		for (Dropped dropped : plan.dropped()) {
+			String kind = dropped.kind() == 'v' ? "VIEW" : "TABLE";
+			execute(connection, "DROP " + kind + " " + (dropped.depth() == 0 ? relation : dropped.relation())
+					+ " RESTRICT", Map.of());
+			if (dropped.depth() > 0) {
+				outputs.put(dropped.relation(), null);
+				knownRebuilds.remove(dropped.relation());
+			}
+		}
+		knownRebuilds.remove(relation);
+		notes.put(relation, plan.describe(reason).replaceFirst("^rebuild ", "rebuilt ").replace("; recreates views",
+				"; dropped views to recreate in plan order"));
 	}
 
 	protected final String markerText(MigrationModel model, String lineage) {

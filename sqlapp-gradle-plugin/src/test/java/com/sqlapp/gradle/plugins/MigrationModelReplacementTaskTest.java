@@ -28,6 +28,16 @@ class MigrationModelReplacementTaskTest {
 			pipeline.beforeRun(pipelineCommand);
 			assertEquals(replacement, modelCommand.getReplacement());
 			assertEquals(replacement, pipelineCommand.getReplacement());
+			assertFalse(modelCommand.isRebuildStructure());
+			assertFalse(pipelineCommand.isRebuildStructure());
 		}
+		models.getRebuildStructure().set(true);
+		pipeline.getRebuildStructure().set(true);
+		var modelCommand = new ExecuteMigrationModelsCommand();
+		var pipelineCommand = new RunMigrationPipelineCommand();
+		models.beforeRun(modelCommand);
+		pipeline.beforeRun(pipelineCommand);
+		assertTrue(modelCommand.isRebuildStructure());
+		assertTrue(pipelineCommand.isRebuildStructure());
 	}
 }

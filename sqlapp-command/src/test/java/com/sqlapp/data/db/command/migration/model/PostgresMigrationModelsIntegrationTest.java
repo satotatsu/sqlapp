@@ -491,4 +491,95 @@ class PostgresMigrationModelsIntegrationTest {
 		var failure = assertThrows(IllegalArgumentException.class, resume::run);
 		assertTrue(failure.getMessage().contains("pg_xact_status"), failure.getMessage());
 	}
+
+	@Test
+	void runnerRebuildsChangedStructuresInPlanOrder() throws Exception {
+		try (var connection = database.getConnection()) {
+			assertTrue(MigrationModelRunner.run(connection, mixedPlan()).isSuccess());
+		}
+		// a returns one more column (found while building it) and b becomes a table.
+		var changed = MigrationModelPlan.of(List.of(
+				new MigrationModel("a", schema, "SELECT id, value, 1 AS extra FROM " + schema + ".raw",
+						MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("b", schema, "SELECT id, value * 3 AS doubled FROM /*$ref*/a",
+						MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("c", schema, "SELECT sum(doubled) AS total FROM /*$ref*/b",
+						MigrationModel.Materialization.TABLE, Map.of())),
+				List.of());
+		try (var connection = database.getConnection()) {
+			var refused = assertThrows(IllegalArgumentException.class,
+					() -> MigrationModelRunner.run(connection, changed));
+			assertTrue(refused.getMessage().contains("rebuildStructure"), refused.getMessage());
+			var rebuild = new com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.AUTO, null, true);
+			var result = MigrationModelRunner.run(connection, changed, changed.models(),
+					new MigrationModelRunner.Options(false, List.of(), rebuild, null));
+			assertTrue(result.isSuccess());
+			assertTrue(result.models().get(0).message().startsWith("rebuilt "), result.models().get(0).message());
+			assertTrue(connection.getAutoCommit());
+		}
+		assertEquals("r", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".b'::regclass"));
+		assertEquals(1, scalar("SELECT extra FROM " + schema + ".a"));
+		assertEquals("30", scalar("SELECT total FROM " + schema + ".c").toString());
+	}
+
+	@Test
+	void commandAndPipelineReviewRebuildsBeforeTheRun() throws Exception {
+		String models = """
+				models:
+				  - name: fact
+				    schema: %s
+				    materialized: table
+				    columns:
+				      - {name: id, type: INT}
+				%s    primaryKey: [id]
+				    query: SELECT id%s FROM %s.raw
+				  - name: facts
+				    schema: %s
+				    materialized: view
+				    query: SELECT * FROM /*$ref*/fact
+				""";
+		var first = command(models.formatted(schema, "", "", schema, schema));
+		first.run();
+		sql("CREATE INDEX fact_extra ON " + schema + ".fact (id)");
+		String changed = models.formatted(schema, "      - {name: value, type: INT}\n", ", value", schema, schema);
+		assertThrows(RuntimeException.class, () -> command(changed).run());
+		assertEquals(1L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+
+		Files.writeString(directory.resolve("publish.yaml"), """
+				formatVersion: 1
+				source: work
+				target: dst
+				sourceSchema: %s
+				tables: [fact]
+				schemaMode: CREATE_MISSING
+				targetPreparation: STAGED_REPLACE
+				""".formatted(schema));
+		Files.writeString(directory.resolve("pipeline.yaml"), """
+				formatVersion: 1
+				models: models.yaml
+				publish: publish.yaml
+				""");
+		var target = new JDBCDataSource();
+		target.setUrl("jdbc:hsqldb:mem:pgrebuild_" + UUID.randomUUID());
+		target.setUser("SA");
+		target.setPassword("");
+		var plain = pipeline(target, null);
+		var review = pipeline(target, null);
+		review.setRebuildStructure(true);
+		assertNotEquals(plain.validateInputs().fingerprint(), review.validateInputs().fingerprint());
+		review.run();
+		assertEquals(1, review.getModelRebuildReview().size(), review.getModelRebuildReview().toString());
+		assertTrue(review.getModelRebuildReview().get(0).contains("fact_extra"));
+		assertEquals(1L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+
+		var rebuild = command(changed);
+		rebuild.setRebuildStructure(true);
+		rebuild.run();
+		assertEquals(1, rebuild.getRebuildReview().size());
+		assertTrue(rebuild.getRebuildReview().get(0).contains("\"facts\""), rebuild.getRebuildReview().get(0));
+		assertTrue(rebuild.getResult().models().get(0).message().contains("fact_extra"));
+		assertEquals(10, scalar("SELECT value FROM " + schema + ".facts"));
+		assertEquals(0L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+	}
 }

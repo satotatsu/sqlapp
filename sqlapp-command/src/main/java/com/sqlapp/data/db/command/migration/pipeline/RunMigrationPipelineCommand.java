@@ -20,6 +20,7 @@ import com.sqlapp.data.db.command.AbstractDataSourceCommand;
 import com.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
 import com.sqlapp.data.db.command.migration.model.MigrationModelConfigurationResolver;
 import com.sqlapp.data.db.command.migration.model.MigrationModelDataTests;
+import com.sqlapp.data.db.command.migration.model.MigrationModelRunner;
 import com.sqlapp.data.db.command.migration.model.MigrationModelTargetMapping;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.JobReport;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status;
@@ -115,6 +116,17 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * {@link ExecuteMigrationModelsCommand#setLockTimeout}.
 	 */
 	private java.time.Duration lockTimeout;
+	/**
+	 * Let the MODELS step rebuild outputs whose kind or structure changed; see
+	 * {@link ExecuteMigrationModelsCommand#setRebuildStructure(boolean)}. It is
+	 * part of the configuration fingerprint, so approving the fingerprint approves
+	 * the rebuilds. In review only, with the engine dataSource, the rebuilds known
+	 * from the catalog and what they lose are listed.
+	 */
+	private boolean rebuildStructure;
+	/** Rebuild review lines of the last review; see {@link #rebuildStructure}. */
+	@Setter(AccessLevel.NONE)
+	private List<String> modelRebuildReview = List.of();
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -205,7 +217,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 				"load " + (loads.isEmpty() ? "-"
 						: String.join(" ",
 								loads.stream().map(TransferJobConfigurationIO.Snapshot::fingerprint).toList())),
-				"models " + modelsFingerprint, "publish " + publish.fingerprint());
+				"models " + modelsFingerprint, "publish " + publish.fingerprint())
+				+ (rebuildStructure ? "\nmodels rebuildStructure" : "");
 		return new Inputs(pipeline, loads, modelsFingerprint, models, publish, "sha256:"
 				+ MessageDigests.SHA256.checksumAsString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 	}
@@ -265,6 +278,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		if (!allowExecution) {
 			if (previewLoad) {
 				previewLoad(inputs);
+			}
+			modelRebuildReview = List.of();
+			if (rebuildStructure) {
+				reviewModelRebuilds(inputs);
 			}
 			info("Migration pipeline review only; set allowExecution and expectedConfigurationFingerprint to run it.");
 			return;
@@ -427,6 +444,24 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			carryUncertainCommit(earlier, models, carried);
 		}
 		return carried;
+	}
+
+	private void reviewModelRebuilds(final Inputs inputs) {
+		if (getDataSource() == null) {
+			info("Migration pipeline rebuildStructure is set; give the engine dataSource to review the rebuilds.");
+			return;
+		}
+		try (var connection = getDataSource().getConnection()) {
+			modelRebuildReview = MigrationModelRunner.review(connection, inputs.models().plan().models(),
+					new com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(replacement, lockTimeout, true));
+		} catch (java.sql.SQLException e) {
+			throw new CommandException("Model rebuild review failed (" + e.getClass().getName() + ", SQLSTATE "
+					+ e.getSQLState() + ").", e);
+		}
+		info("Migration pipeline structural rebuilds known before the run: ", modelRebuildReview.size());
+		for (final String line : modelRebuildReview) {
+			info("  ", line);
+		}
 	}
 
 	/** Load review lines of {@link #previewLoad}, for tests and callers. */
@@ -707,6 +742,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		command.setStrictReferences(strictReferences);
 		command.setReplacement(replacement);
 		command.setLockTimeout(lockTimeout);
+		command.setRebuildStructure(rebuildStructure);
 		try {
 			command.run();
 		} catch (final RuntimeException e) {

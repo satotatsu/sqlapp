@@ -82,6 +82,20 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 */
 	private java.time.Duration lockTimeout;
 
+	/**
+	 * Drop and recreate an output whose kind or structure changed, together with
+	 * the selected sqlapp-managed views that depend on it. Objects that sqlapp
+	 * does not recreate, such as indexes, grants and comments, are lost; they are
+	 * logged before the run (see {@link #getRebuildReview()}) and in the model
+	 * results. Off by default: such a change then fails before any output
+	 * changes. PostgreSQL only.
+	 */
+	private boolean rebuildStructure;
+
+	/** Structural rebuilds reviewed before the last run; empty when none. */
+	@lombok.Setter(lombok.AccessLevel.NONE)
+	private List<String> rebuildReview = List.of();
+
 	private List<MigrationTransformationTestResult> unitTestResults = List.of();
 	/**
 	 * Relations that model SQL reads by name without {@code /*$ref*&#47;} or
@@ -109,6 +123,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		dataTestResults = null;
 		commitAttempt = null;
 		uncertainCommit = null;
+		rebuildReview = List.of();
 		if (getDataSource() == null) {
 			throw new CommandException("Migration model data source is required.");
 		}
@@ -162,11 +177,19 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			}
 			// Every data test runs, also with modifiedOnly: a changed test must run even
 			// when its model was not rebuilt. The executor declares transaction support.
+			final var settings = new MigrationModelExecutionSettings(replacement, lockTimeout, rebuildStructure);
+			if (rebuildStructure) {
+				rebuildReview = MigrationModelRunner.review(connection, selected, settings);
+				info("Migration model structural rebuilds: ", rebuildReview.isEmpty() ? "none known before the run"
+						: rebuildReview.size());
+				for (final String line : rebuildReview) {
+					warn("Migration model " + line);
+				}
+			}
 			try {
 				result = MigrationModelRunner.run(connection, plan, selected,
 						new MigrationModelRunner.Options(fullRefresh,
-								dataTestsEnabled ? resolved.dataTests() : List.of(),
-								new MigrationModelExecutionSettings(replacement, lockTimeout), this::beforeCommit));
+								dataTestsEnabled ? resolved.dataTests() : List.of(), settings, this::beforeCommit));
 			} catch (final MigrationModelTransactionException e) {
 				if (e.outcome() == MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN
 						&& commitAttempt != null && commitAttempt.attemptId().equals(e.attemptId())) {

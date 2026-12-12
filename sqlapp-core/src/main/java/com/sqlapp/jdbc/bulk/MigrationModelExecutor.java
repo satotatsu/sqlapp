@@ -24,6 +24,27 @@ public interface MigrationModelExecutor {
 	}
 
 	/**
+	 * Read-only review of a run with these settings: validates the selected build
+	 * like {@link #validateModels} and returns one line for each structural rebuild
+	 * known from the catalog, naming the dependent views it recreates and the
+	 * objects it loses. The default validates and returns none; it is meant to be
+	 * shown before a run and does not replace the checks of {@link #beginRun}.
+	 */
+	default java.util.List<String> reviewModels(Connection connection, java.util.List<MigrationModel> models,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		validateModels(connection, models);
+		return java.util.List.of();
+	}
+
+	/**
+	 * Note on how the last build of a model changed its output beyond its rows,
+	 * such as a structural rebuild and what it lost, or null.
+	 */
+	default String buildNote(MigrationModel model) {
+		return null;
+	}
+
+	/**
 	 * Starts a run after {@link #validateModels} and before the first model is
 	 * built. For a transactional executor the caller has already turned auto-commit
 	 * off, so the executor may take transaction-scoped locks and settings and check
@@ -38,7 +59,7 @@ public interface MigrationModelExecutor {
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (!settings.isDefault()) {
 			throw new IllegalArgumentException(
-					"This model engine does not support the replacement mode or lock timeout settings: " + settings);
+					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: " + settings);
 		}
 	}
 

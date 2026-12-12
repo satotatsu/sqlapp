@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
 
-Status: delivery 1a implemented on 2026-12-12; delivery 1b, delivery 2 and delivery 3 proposed.
+Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 and delivery 3 proposed.
 The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
 Only the approved 1a scope and its applicable shared requirements and acceptance
 criteria gate the current implementation; proposed deliveries do not.
@@ -83,7 +83,7 @@ Delivery 1 is deliberately split into 1a and 1b. The objective of 1a is a thin
 PostgreSQL implementation of existing model execution, not a new recovery platform.
 The earlier external-journal requirements are superseded by this scope.
 
-Status: delivery 1a implemented on 2026-12-12; delivery 1b proposed.
+Status: deliveries 1a and 1b implemented on 2026-12-12.
 
 ### Entry points and capability boundary
 
@@ -275,7 +275,7 @@ of errors. None of this requires a journal-based admission or resolution service
 
 ### Delivery 1b: structural rebuild and recovery integration
 
-Status: proposed; scope narrowed to two items on 2026-12-12; outside delivery 1a acceptance.
+Status: implemented on 2026-12-12 for PostgreSQL; scope narrowed to two items on 2026-12-12.
 
 1b adds exactly two capabilities: structural rebuild and restart after an uncertain
 commit. Other findings are deferred or unsupported, as listed at the end of this section.
@@ -300,6 +300,20 @@ Without the option, the 1a rejection remains.
   and fingerprint path; do not add a new approval system.
 - Markers, lineage and rows commit or roll back with the rest of the run.
 
+Implementation: the option is `rebuildStructure` in
+`MigrationModelExecutionSettings`, `executeMigrationModels` and
+`runMigrationPipeline`. The pipeline adds it to the configuration fingerprint,
+and its review lists the known rebuilds when the engine data source is given.
+`MigrationModelExecutor.reviewModels` returns one line per rebuild known from the
+catalog (kind change, declared structure change) with the views it recreates and
+what it loses; `beginRun` plans each of them again under the output locks and
+refuses before the first change. An incompatible VIEW replacement and a changed
+result of a TABLE without declared columns are found when the model is built;
+they are planned and checked at that point, before their first change, and any
+refusal rolls the run back. `buildNote` adds the actual rebuild and losses to the
+model result. Only `PostgresMigrationModelExecutor` itself enables the option;
+products built on it reject it until verified.
+
 #### Restart after an uncertain commit
 
 When the MODELS step ends with an uncertain commit, its model result stores
@@ -320,6 +334,13 @@ version-specific status function.
 `committed` proves that the earlier transaction committed, not what the outputs
 contain now. Like any carried-over successful step, the carry-over assumes no
 external change and does not detect one.
+
+Implementation: the pipeline writes `models-uncertain-commit.json` next to the
+model result only when the commit was sent after a complete build with passing
+required data tests (`MigrationModelRunner.CommitAttempt` carries the model
+results and data test summary). `MigrationModelExecutor.transactionStatus` runs
+the bound status query; PostgreSQL uses `pg_xact_status(xid8)` on 13 or later and
+`txid_status(bigint)` on 10 to 12.
 
 The pipeline may pass run, attempt and phase information to its internal command
 for result correlation only. Keep a confirmed MODELS commit distinct from a PUBLISH

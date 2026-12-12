@@ -848,7 +848,10 @@ with the definitions that are still current, and runs the others:
 - **MODELS** and **DATA_TESTS** are carried over when LOAD was (or the
   pipeline has no load job), MODELS succeeded and the model definitions are
   unchanged, and all required data tests succeeded (or none were configured).
-  Their verified outputs and tests are carried over together.
+  Their verified outputs and tests are carried over together. When MODELS
+  failed only because the commit acknowledgement was lost, the resume looks up
+  the outcome of that transaction instead; see
+  [Transactions and lost commits](#transactions-and-lost-commits).
 - **PUBLISH** always runs. Staging tables that the failed publish retained are
   released as described above, and so are those of a failed staged load job
   (`STAGED_REPLACE` or `INCREMENTAL`) before that job runs again.
@@ -932,14 +935,18 @@ checked result, so ordinary indexes, grants, comments, extra constraints and
 views that read the table stay in place. A VIEW model uses
 `CREATE OR REPLACE VIEW`. Nothing is dropped, and CASCADE is never used.
 
-These cases are refused before the output changes, and need a manual change for
-now:
+These structural changes are refused before the output changes, unless you set
+`rebuildStructure` (see [Structural rebuild](#structural-rebuild)):
 
 - a table whose columns or primary key differ from the declaration (for a TABLE
   model without declared columns, from the columns its query returns), also
   with `fullRefresh`
 - a view whose column names, types or order would change
 - a model that changes between view and table
+
+These cases are always refused before the output changes, and need a manual
+change:
+
 - a table referenced by a foreign key (including a self-reference), or with
   triggers, rules, row security or policies, inheritance or partitions, identity
   or generated columns, or owned (serial) sequences
@@ -980,6 +987,53 @@ machine, still exclude each other. A run that cannot get a lock within
 `lockTimeout` fails before any change. These locks only keep sqlapp runs apart;
 they do not stop other programs from writing, and they do not give a consistent
 snapshot of the inputs.
+
+### Structural rebuild {#structural-rebuild}
+
+Set `rebuildStructure` to let a run drop and recreate an output whose kind or
+structure changed. It is off by default and supported on PostgreSQL only.
+
+```groovy
+executeMigrationModels {
+    rebuildStructure = true     // drops and recreates changed outputs; review the log first
+}
+```
+
+The rebuild runs inside the model transaction, so it commits or rolls back with
+the rest of the run, markers and lineage included:
+
+1. Before the first change, the run collects the views that depend on the
+   output, directly or through other views. Each must be a sqlapp-managed view
+   of a model selected in this run and not built yet. Any other dependent
+   object refuses the rebuild: an unmanaged or unselected view, a materialized
+   view, a function, a table column of the row type, and so on. CASCADE is never
+   used, and the selection is never widened.
+2. When the run reaches the model, it drops those views, deepest first, then
+   the output, and creates the output again.
+3. Every later model is built in plan order as usual. A dropped view is
+   created again when its turn comes, so a `TABLE -> VIEW -> TABLE` chain
+   works. Declare references with `/*$ref*/` so that dependent views come after
+   the output in the plan.
+
+A rebuild loses what sqlapp does not recreate: indexes, constraints other than
+the declared primary key, grants, column comments, storage options, triggers on
+dropped views and the owner when it is not the run's user. The command logs the
+rebuilds known before the run, each with the views it recreates and what it
+loses, for example:
+
+```text
+[WARN] Migration model rebuild "mart"."fact" (its columns or primary key differ from the declaration of model fact); recreates views ["mart"."fact_summary"]; loses [index mart.fact_extra, privileges on mart.fact_summary {app=arwdDxt/app,report=r/app}]
+```
+
+The result of each rebuilt model repeats this. A view whose replacement turns
+out to be incompatible, and a table model without declared columns whose query
+returns other columns, are found only when they are built; their losses appear
+in the model result only. Recreate what you need after the run, for example
+grants and indexes, or keep them in a migration that runs afterwards.
+
+An incremental model that needs a rebuild needs `fullRefresh` as well. YugabyteDB,
+CockroachDB, Aurora PostgreSQL and AlloyDB reject `rebuildStructure` until it is
+verified on them.
 
 ### Privileges {#privileges}
 
@@ -1022,13 +1076,33 @@ again later. NULL means the server no longer keeps the status. Inspect the
 outputs in that case. A connection, privilege or query failure is not an
 `aborted` result. The ID alone does not identify the server, so query the same
 primary and database. A confirmed commit does not show that the outputs have
-not changed since. Automatic lookup and pipeline resume integration are planned
-for delivery 1b.
+not changed since.
+
+`runMigrationPipeline` does this lookup for you. When the MODELS step fails
+because the commit acknowledgement was lost after every model was built and
+every required data test passed, the run directory keeps
+`models-uncertain-commit.json` with the run and attempt IDs, the transaction ID
+and its type, and the server version. Resuming that run with `resumeRun` keeps
+the usual checks (latest run, same definitions, same engine) and then looks up
+the transaction on a new connection:
+
+| Status | Resume |
+|---|---|
+| `committed` | Carries over MODELS and DATA_TESTS, as for a step that succeeded |
+| `aborted` | Builds MODELS again |
+| `in progress`, NULL or a failed lookup | Refused, with the query to run by hand |
+
+`committed` proves that the earlier transaction committed, not what the outputs
+contain now. Like any carried-over step, the carry-over assumes that nothing
+changed the outputs since, and does not check it.
 
 ### Pipeline {#pipeline}
 
 `runMigrationPipeline` resolves the same executor and accepts the same
-`replacement` and `lockTimeout`. Existing LOAD, verified PUBLISH, connection
+`replacement`, `lockTimeout` and `rebuildStructure`. `rebuildStructure` is part
+of the configuration fingerprint, so approving the fingerprint approves the
+rebuilds. A review without `allowExecution` lists the rebuilds known from the
+catalog and what they lose when the engine `dataSource` is set. Existing LOAD, verified PUBLISH, connection
 identity, resume, reporting and transfer safety checks are retained.
 Publication is a separate transfer transaction, not a distributed transaction.
 
@@ -1051,7 +1125,8 @@ tests passed, with no skips. Other major versions were not run for 1a.
 YugabyteDB (PG15 YSQL) and CockroachDB 24.3+ support VIEW, TABLE and INCREMENTAL
 models through the same commands. Leave `replacement` unset (`AUTO`) for DELETE;
 explicit TRUNCATE is rejected. The complete model run, including data tests,
-commits or rolls back together. Schema rebuilds remain unsupported.
+commits or rolls back together. Structural rebuilds (`rebuildStructure`) remain
+unsupported.
 
 YSQL requires transactional DDL and advisory locks enabled explicitly on the
 server; sqlapp checks these capabilities without changing server feature flags.
