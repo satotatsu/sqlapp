@@ -79,7 +79,8 @@ gradlew :sqlapp-core-phoenix:publish -x test
     PostgreSQL relkind f), so a foreign partition is no longer planned again
     (the 42P17 duplicate CREATE). Other readers are unchanged (off by default).
 - Expiry stage 2 (DETACH CONCURRENTLY, pending detection) is implemented and
-  unit-tested only, not yet verified on a real engine:
+  verified on PG 18.4 / 14.x / 11.22 (21 real-engine cases and Gradle; settings
+  and advisory locks checked on the pooled connection after return):
   - mode CONCURRENTLY needs DETACH_CONCURRENTLY (PG14+, else UNSUPPORTED_OPERATION)
     and no default partition (CONCURRENT_DETACH_WITH_DEFAULT, an ERROR that stops
     the table, as other unsupported cases do); never falls back to NORMAL.
@@ -90,8 +91,32 @@ gradlew :sqlapp-core-phoenix:publish -x test
     nothing. A failed concurrent detach is read back: DETACH_PENDING gives
     PENDING_DETACH, ATTACHED stays FAILED; a lost connection is verified through
     a new connection with the lock wait.
-- Next expiry stage: record-based FINALIZE. DROP and archive later.
-- User documentation covers plan/apply; the expiry part is not written yet.
+- Expiry stage 3 (record-based FINALIZE) is implemented and verified on PG 18.4
+  and 14.22 with HikariCP pool 1/2 (23 cases and Gradle; failure cases on 18.4):
+  - policy `expiry.finalizePending: true` plus executor allowedExpiryOperations
+    FINALIZE; the plan reads inhdetachpending (TableReader#setReadDetachPending)
+    and lists FINALIZE_PARTITION first; it counts toward maxPerRun. Without
+    finalizePending a pending detach is a DETACH_PENDING warning and blocks new
+    detaches.
+  - Order: recovery (session lock, replan, strict approved-plan check, pending list,
+    state by OID, schema USAGE, records) -> replan -> create -> new detaches.
+  - Records: every run directory under the same runs directory, any outcome;
+    match by DB identity, parent OID, child OID, name, typed bounds and mode
+    CONCURRENTLY. Missing, unreadable or different records: no finish, the
+    reason and the manual FINALIZE are in the recovery result.
+  - A refused recovery (NOT_ALLOWED, NOT_APPLIED) lets the creation run and
+    fails the run; a recovery that ran its DDL and did not succeed stops every
+    other operation of the table.
+  - Approved plan after a finish: creation compared without the state
+    fingerprint (the finish changed it) and with nothing left to finish; detaches
+    compared after cutting them to maxPerRun minus the finishes, which is what
+    the plan made before the finish listed.
+  - Records in another runs directory are not seen: such a detach is finished
+    by hand.
+- DROP and archive later.
+- User documentation (docs/gradle-plugin/partition-maintenance.md and the ja
+  translation) covers plan, apply, expiry (NORMAL, CONCURRENTLY) and FINALIZE.
+  The ja task-reference keeps its older manifest hash because of earlier drift.
 - Pending decisions:
   - Partition keys that mix columns and expressions: expression elements are kept
     as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
