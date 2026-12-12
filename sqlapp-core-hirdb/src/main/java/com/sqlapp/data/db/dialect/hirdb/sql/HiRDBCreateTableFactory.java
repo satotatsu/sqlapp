@@ -40,6 +40,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	public List<SqlOperation> createSql(Table table) {
+		HiRDBPhysicalSupport.validateTable(table);
 		if (table.getTableType() != null && table.getTableType() != Table.TableType.File
 				&& table.getTableType() != Table.TableType.Temporary)
 			throw new UnsupportedOperationException("HiRDB specialized table DDL is not implemented");
@@ -48,24 +49,31 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 				|| (!"D".equals(commitRows) && !"P".equals(commitRows))))
 			throw new IllegalArgumentException("hirdb.TMP_COMMIT_ROWS requires a temporary table and D or P");
 		if (table.getTableType() == Table.TableType.Temporary) {
-			if (table.getTableSpaceName() != null || !table.getConstraints().isEmpty() || !table.getIndexes().isEmpty())
-				throw new UnsupportedOperationException("HiRDB temporary-table areas, constraints and indexes are not implemented");
+			if (table.getTableSpaceName() != null)
+				throw new UnsupportedOperationException("HiRDB temporary tables cannot specify RD areas");
+			for (var constraint : table.getConstraints())
+				if (!(constraint instanceof com.sqlapp.data.schemas.UniqueConstraint key) || !key.isPrimaryKey()
+						|| key.getIndexType() != null || key.getSpecifics().get("hirdb.RDAREA_NAME") != null)
+					throw new UnsupportedOperationException(
+							"HiRDB temporary tables support only basic primary-key constraints");
+			for (Index index : table.getIndexes())
+				if (index.getIndexType() != null || index.getTableSpaceName() != null)
+					throw new UnsupportedOperationException(
+							"HiRDB temporary indexes require basic B-tree indexes without RD areas");
 			for (Column column : table.getColumns())
 				if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.BLOB
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER
 						|| column.getCheckConstraint() != null)
-					throw new UnsupportedOperationException("Unsupported HiRDB temporary-table column: " + column.getName());
+					throw new UnsupportedOperationException(
+							"Unsupported HiRDB temporary-table column: " + column.getName());
 		}
 		if (getOptions().isCreateIfNotExists())
 			throw new UnsupportedOperationException("HiRDB has no CREATE TABLE IF NOT EXISTS");
 		if (table.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB CREATE TABLE requires columns");
-		if ("F".equals(table.getSpecifics().get("hirdb.FIX_TABLE"))
-				|| table.getSpecifics().get("hirdb.DCOLUMN_NAME") != null
-				|| table.getSpecifics().get("hirdb.SHARED") != null)
-			throw new UnsupportedOperationException(
-					"HiRDB FIX, partitioned or shared table recreation is not implemented");
+		if (table.getSpecifics().get("hirdb.DCOLUMN_NAME") != null || table.getSpecifics().get("hirdb.SHARED") != null)
+			throw new UnsupportedOperationException("HiRDB partitioned or shared table recreation is not implemented");
 		if (!table.getConstraints().getExcludeConstraints().isEmpty())
 			throw new UnsupportedOperationException("HiRDB EXCLUDE constraints are not supported");
 		for (Column column : table.getColumns())
@@ -81,9 +89,14 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 
 	@Override
 	protected void addCreateObject(Table table, AbstractSqlBuilder<?> builder) {
-		if (table.getTableType() == Table.TableType.Temporary)
-			builder._add("CREATE GLOBAL TEMPORARY TABLE ").name(table, getOptions().isDecorateSchemaName());
-		else
+		if (table.getTableType() == Table.TableType.Temporary || HiRDBPhysicalSupport.fixed(table)) {
+			builder._add("CREATE ");
+			if (HiRDBPhysicalSupport.fixed(table))
+				builder._add("FIX ");
+			if (table.getTableType() == Table.TableType.Temporary)
+				builder._add("GLOBAL TEMPORARY ");
+			builder._add("TABLE ").name(table, getOptions().isDecorateSchemaName());
+		} else
 			super.addCreateObject(table, builder);
 	}
 
@@ -112,12 +125,15 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 	@Override
 	protected void addOption(Table table, AbstractSqlBuilder<?> builder) {
 		if (table.getTableType() == Table.TableType.Temporary) {
-			builder._add(" ON COMMIT ")._add("P".equals(table.getSpecifics().get("hirdb.TMP_COMMIT_ROWS"))
-					? "PRESERVE" : "DELETE")._add(" ROWS");
+			HiRDBPhysicalSupport.addTableOptions(table, builder);
+			builder._add(" ON COMMIT ")
+					._add("P".equals(table.getSpecifics().get("hirdb.TMP_COMMIT_ROWS")) ? "PRESERVE" : "DELETE")
+					._add(" ROWS");
 			return;
 		}
 		if (table.getTableSpaceName() != null)
 			builder._add(" IN ").name(table.getTableSpaceName());
+		HiRDBPhysicalSupport.addTableOptions(table, builder);
 	}
 
 	@Override
@@ -131,6 +147,9 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 		for (Index index : table.getIndexes()) {
 			if (index.getIndexType() != IndexType.Clustered || isConstraintIndex(table, index))
 				continue;
+			if ("Y".equals(index.getSpecifics().get("hirdb.EXCEPT_VALUES")))
+				throw new UnsupportedOperationException("HiRDB cluster-key NULL exclusion is not implemented");
+			HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
 			if (index.getColumns().isEmpty() || index.getWhere() != null || !index.getIncludes().isEmpty())
 				throw new IllegalArgumentException(
 						"HiRDB CLUSTER KEY requires plain key columns without INCLUDE/WHERE");
@@ -147,6 +166,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			builder._add(")");
 			if (index.getTableSpaceName() != null)
 				builder._add(" IN ").name(index.getTableSpaceName());
+			HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
 		}
 	}
 

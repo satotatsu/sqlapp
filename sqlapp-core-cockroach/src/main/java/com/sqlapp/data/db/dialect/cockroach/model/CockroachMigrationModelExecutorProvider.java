@@ -7,8 +7,13 @@ import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
 public class CockroachMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
-	@Override public boolean supports(Dialect dialect) {
+	@Override
+	public boolean supports(Dialect dialect) {
 		return dialect instanceof CockroachDB && "CockroachDB".equalsIgnoreCase(dialect.getProductName());
 	}
-	@Override public MigrationModelExecutor create(Dialect dialect) { return new CockroachMigrationModelExecutor(dialect); }
+
+	@Override
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new CockroachMigrationModelExecutor(dialect);
+	}
 }

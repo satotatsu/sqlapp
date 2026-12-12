@@ -31,6 +31,33 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 
 	@Override
 	public void addCreateObject(Index index, AbstractSqlBuilder<?> builder) {
+		HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
+		if (index.getIndexType() != null && (index.getSpecifics().containsKey("hirdb.FREE_AREA")
+				|| index.getSpecifics().containsKey("hirdb.SPLIT_OPT")))
+			throw new UnsupportedOperationException(
+					"HiRDB physical options are implemented only for basic B-tree indexes");
+		if (index.getTable() != null
+				&& index.getTable().getTableType() == com.sqlapp.data.schemas.Table.TableType.Temporary
+				&& (index.getIndexType() != null || index.getTableSpaceName() != null))
+			throw new UnsupportedOperationException(
+					"HiRDB temporary indexes require basic B-tree indexes without RD areas");
+		String exceptValues = index.getSpecifics().get("hirdb.EXCEPT_VALUES");
+		if (exceptValues != null && !"Y".equals(exceptValues) && !"N".equals(exceptValues))
+			throw new IllegalArgumentException("hirdb.EXCEPT_VALUES must be Y or N");
+		if ("Y".equals(exceptValues)) {
+			if (index.getTable() == null)
+				throw new IllegalArgumentException("HiRDB EXCEPT VALUES requires the owning table and columns");
+			if (index.getIndexType() != null || index.getColumns().isEmpty())
+				throw new UnsupportedOperationException("HiRDB EXCEPT VALUES requires a basic B-tree index");
+			String count = index.getSpecifics().get("hirdb.N_EXCEPT_VALUES");
+			if (count != null && !"1".equals(count))
+				throw new IllegalArgumentException("HiRDB NULL exclusion requires one excluded key");
+			for (var reference : index.getColumns()) {
+				var column = index.getTable().getColumns().get(reference.getName());
+				if (column == null || column.isNotNull() || column.getArrayDimension() > 0)
+					throw new IllegalArgumentException("HiRDB EXCEPT VALUES requires known nullable scalar columns");
+			}
+		}
 		if (index.getIndexType() == IndexType.Xml) {
 			if (getOptions().isCreateIfNotExists() || index.isUnique() || index.getWhere() != null
 					|| !index.getIncludes().isEmpty() || index.getColumns().size() != 1
@@ -59,5 +86,12 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		super.addCreateObject(index, builder);
 		if (index.getTableSpaceName() != null)
 			builder._add(" IN ").name(index.getTableSpaceName());
+		HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
+		if ("Y".equals(exceptValues)) {
+			builder._add(" EXCEPT VALUES (");
+			for (int i = 0; i < index.getColumns().size(); i++)
+				builder.comma(i > 0)._add("NULL");
+			builder._add(")");
+		}
 	}
 }

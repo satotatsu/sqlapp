@@ -69,6 +69,12 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 				if ("Y".equals(getString(rs, "CLUSTER_KEY")))
 					key.setIndexType(IndexType.Clustered);
 				String area = getString(rs, "RDAREA_NAME");
+				Object free = rs.getObject("FREE_AREA");
+				if (free != null)
+					key.getSpecifics().put("hirdb.FREE_AREA", free.toString());
+				String split = getString(rs, "SPLIT_OPT");
+				if (split != null)
+					key.getSpecifics().put("hirdb.SPLIT_OPT", split);
 				if (area != null)
 					key.getSpecifics().put("hirdb.RDAREA_NAME", area);
 				key.getColumns().add(new ReferenceColumn(getString(rs, "COLUMN_NAME"))

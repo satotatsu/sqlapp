@@ -458,4 +458,38 @@ class PostgresMigrationModelIntegrationTest {
 			connection.commit();
 		}
 	}
+
+	@Test
+	void modelWithoutSchemaIsNotShadowedByATemporaryTable() throws Exception {
+		var unqualified = new MigrationModel("Order", null, "SELECT 1", MigrationModel.Materialization.TABLE, Map.of(),
+				List.of(), List.of());
+		sql("CREATE SCHEMA " + schema);
+		sql("SET search_path TO " + schema);
+		begin(unqualified).materialize(connection, unqualified, "SELECT 1 AS id");
+		connection.commit();
+		sql("CREATE TEMP TABLE \"Order\" (id integer)");
+		begin(unqualified).materialize(connection, unqualified, "SELECT 2 AS id");
+		assertEquals(2, scalar("SELECT id FROM " + schema + ".\"Order\""));
+		assertEquals(0L, scalar("SELECT count(*) FROM pg_temp.\"Order\""));
+	}
+
+	@Test
+	void foreignKeyAddedAfterBeginRunStopsRowReplacement() throws Exception {
+		var model = declared();
+		sql("CREATE SCHEMA " + schema);
+		begin(model).materialize(connection, model, "SELECT 1 AS id, 'a' AS value");
+		connection.commit();
+		var executor = begin(connection, DELETE, model);
+		var other = open();
+		other.setAutoCommit(true);
+		try (var statement = other.createStatement()) {
+			statement.execute("CREATE TABLE " + schema + ".child (id integer REFERENCES " + schema
+					+ ".\"Order\" (id) ON DELETE CASCADE)");
+		}
+		var failure = assertThrows(IllegalArgumentException.class,
+				() -> executor.materialize(connection, model, "SELECT 2 AS id, 'b' AS value"));
+		assertTrue(failure.getMessage().contains("foreign key"), failure.getMessage());
+		connection.rollback();
+		assertEquals(1, scalar("SELECT id FROM " + schema + ".\"Order\""));
+	}
 }

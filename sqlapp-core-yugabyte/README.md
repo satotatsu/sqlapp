@@ -220,8 +220,8 @@ VIEW, TABLE and INCREMENTAL models use the shared PostgreSQL executor on the
 **PG15 YSQL engine**, with product-specific ownership comments. PG11 YSQL retains
 its existing metadata and SQL support but has no Transform provider.
 
-Configure `replacement=DELETE` explicitly. TRUNCATE is not transactional in YSQL
-and is rejected before output changes. The server must expose and enable
+The default `replacement=AUTO` resolves to DELETE on YSQL. Explicit TRUNCATE
+is not transactional and is rejected before output changes. The server must expose and enable
 `yb_ddl_transaction_block_enabled` and `yb_enable_advisory_locks`, with
 `yb_disable_ddl_transaction_block_for_read_committed=off`. sqlapp checks these
 capabilities without enabling server flags. Transactional DDL is an early-access

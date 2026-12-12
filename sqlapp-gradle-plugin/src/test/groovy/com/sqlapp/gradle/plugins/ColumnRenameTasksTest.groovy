@@ -83,4 +83,69 @@ columns:
 			columnRenamesFile = declarations
 		}.get().exec()
 	}
+
+	private File tableXml(String column) {
+		Table table = new Table("CUSTOMERS")
+		table.setCatalogName("PUBLIC")
+		table.setSchemaName("PUBLIC")
+		table.getColumns().add(new Column("ID").setDataType(DataType.INT))
+		table.getColumns().add(new Column(column).setDataType(DataType.VARCHAR).setLength(20))
+		File directory = new File(testProjectDir, "synchronize")
+		directory.mkdirs()
+		table.writeXml(new File(directory, "customers.xml"))
+		return directory
+	}
+
+	private String synchronizeSchema(Project project, String name, File directory, String detection, File declarations) {
+		String jdbcUrl = "jdbc:hsqldb:mem:" + UUID.randomUUID()
+		java.sql.DriverManager.getConnection(jdbcUrl, "SA", "").withCloseable { connection ->
+			connection.createStatement().execute("CREATE TABLE CUSTOMERS (ID INTEGER, FAX_NUMBER VARCHAR(20))")
+		}
+		def task = project.tasks.register(name, SynchronizeSchemaTask) {
+			delegate.directory = directory
+			includes.add("*.xml")
+			dataSource {
+				driverClassName = "org.hsqldb.jdbc.JDBCDriver"
+				delegate.jdbcUrl = jdbcUrl
+				username = "SA"
+				password = ""
+			}
+			if (detection != null) {
+				columnRenameDetection = detection
+			}
+			columnRenamesFile = declarations
+		}.get()
+		PrintStream out = System.out
+		ByteArrayOutputStream buffer = new ByteArrayOutputStream()
+		System.setOut(new PrintStream(buffer, true, "UTF-8"))
+		try {
+			task.exec()
+		} finally {
+			System.setOut(out)
+		}
+		return buffer.toString("UTF-8").toUpperCase()
+	}
+
+	@Test
+	void synchronizeSchemaRenamesDeclaredColumns() {
+		File directory = tableXml("FAX")
+		Project project = createProject(testProjectDir)
+		String sql = synchronizeSchema(project, "synchronizeSchema", directory, "EXPLICIT", renames())
+		assertTrue(sql.contains("RENAME"), sql)
+		assertFalse(sql.contains("DROP COLUMN"), sql)
+	}
+
+	@Test
+	void synchronizeSchemaRejectsDeclarationsWithoutExplicit() {
+		File directory = tableXml("FAX")
+		Project project = createProject(testProjectDir)
+		def e = assertThrows(RuntimeException) {
+			synchronizeSchema(project, "synchronizeSchema", directory, null, renames())
+		}
+		String messages = ""
+		for (Throwable t = e; t != null; t = t.cause) {
+			messages += t.message + "\n"
+		}
+		assertTrue(messages.contains("EXPLICIT"), messages)
+	}
 }

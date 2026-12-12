@@ -15,7 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.sqlapp.data.db.command.AbstractCommand;
+import com.sqlapp.data.db.command.AbstractDataSourceCommand;
 import com.sqlapp.data.db.command.ColumnRenamesFile;
 import com.sqlapp.data.diagnostics.DiagnosticConfigurationException;
 import com.sqlapp.data.diagnostics.DiagnosticPolicy;
@@ -29,6 +29,8 @@ import com.sqlapp.data.schemas.EqualsHandler;
 import com.sqlapp.data.schemas.SchemaUtils;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskAnalyzer;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskInputException;
+import com.sqlapp.data.schemas.diagnostics.DdlRiskLiveDataException;
+import com.sqlapp.data.schemas.diagnostics.LiveDataOptions;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskOptions;
 import com.sqlapp.data.schemas.diagnostics.DdlRiskResult;
 
@@ -49,10 +51,17 @@ import lombok.Setter;
  * indeterminate outcome. When possible, a failure report is written to
  * {@link #getReportFile()}.
  * </p>
+ * <p>
+ * Live-data checks are opt-in: set a {@link #getDataSource() dataSource} for the
+ * database before the change and enable them with {@code liveData.enabled} in
+ * the configuration file or {@link #getLiveDataEnabled() liveDataEnabled}. A
+ * data source without that setting is a configuration error, so a connection is
+ * never used by accident.
+ * </p>
  */
 @Getter
 @Setter
-public class DiagnoseDdlRiskCommand extends AbstractCommand {
+public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	/** YAML configuration; see {@link DdlRiskConfigurationFile}. */
 	private File configFile;
 	/** Schema XML before the change. */
@@ -89,6 +98,15 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 	 * setting.
 	 */
 	private Boolean failOnIndeterminate;
+	/**
+	 * Fails on an unsuppressed finding whose live-data check failed (default
+	 * true); conflicts with the same policy setting.
+	 */
+	private Boolean failOnLiveDataFailure;
+	/** Runs the live-data checks with the data source; conflicts with liveData. */
+	private Boolean liveDataEnabled;
+	/** Query timeout per live-data check; conflicts with liveData. */
+	private Integer liveDataQueryTimeoutSeconds;
 	/** Hand-written SQL files to list as not analyzed. */
 	private List<File> sqlFiles = new ArrayList<>();
 
@@ -114,7 +132,8 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			final DdlRiskOptions options = DdlRiskOptions.defaults().withPolicy(settings.policy())
 					.withDatabase(settings.product(), settings.version()).withEqualsHandler(equalsHandler)
 					.withSqlFiles(settings.sqlFiles().stream().map(File::getPath).toList())
-					.withInputNotes(settings.inputNotes());
+					.withInputNotes(settings.inputNotes())
+					.withLiveData(liveDataOptions(settings));
 			final DdlRiskResult diagnosed = DdlRiskAnalyzer.analyze(before, after, options);
 			stage = "report";
 			if (settings.report() != null) {
@@ -127,6 +146,8 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			result = diagnosed;
 		} catch (final DiagnosticConfigurationException e) {
 			throw failure(FailureKind.CONFIGURATION_ERROR, stage, e, settings, inputs, generatedAt);
+		} catch (final DdlRiskLiveDataException e) {
+			throw failure(FailureKind.DATABASE_ERROR, stage, e, settings, inputs, generatedAt);
 		} catch (final DdlRiskInputException e) {
 			throw failure(FailureKind.INPUT_ERROR, stage, e, settings, inputs, generatedAt);
 		} catch (final DdlRiskFileException e) {
@@ -134,11 +155,38 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 					inputs, generatedAt);
 		} catch (final RuntimeException e) {
 			throw failure(FailureKind.INTERNAL_ERROR, stage, e, settings, inputs, generatedAt);
+		} finally {
+			if (getDataSource() != null && isCloseDataSource()
+					&& getReleaseConnectionAndCloseDataSourceHandler() != null) {
+				try {
+					getReleaseConnectionAndCloseDataSourceHandler().accept(getDataSource(), null);
+				} catch (final java.sql.SQLException e) {
+					// The checks are complete; a failure to close does not change the result.
+					warn("DataSource cannot be closed: " + e.getMessage());
+				}
+			}
 		}
 		if (!result.policyPassed()) {
 			throw new DdlRiskCommandException(FailureKind.POLICY_FAILED,
 					"DDL risk policy failed: " + String.join("; ", result.policyResult().reasons()), result, null);
 		}
+	}
+
+	private LiveDataOptions liveDataOptions(final Settings settings) {
+		final boolean enabled = settings.liveData() != null && settings.liveData().enabled();
+		if (getDataSource() == null) {
+			if (enabled) {
+				throw new DiagnosticConfigurationException(
+						"Live-data checks are enabled but no dataSource is set. Set the data source of the database "
+								+ "before the change, or remove liveData.enabled.");
+			}
+			return null;
+		}
+		if (!enabled) {
+			throw new DiagnosticConfigurationException("A dataSource is set but live-data checks are not enabled. "
+					+ "Set liveData.enabled: true (or liveDataEnabled) to run them, or remove the dataSource.");
+		}
+		return new LiveDataOptions(getDataSource(), settings.liveData().queryTimeoutSeconds());
 	}
 
 	private DdlRiskCommandException failure(final FailureKind kind, final String stage, final RuntimeException e,
@@ -160,7 +208,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 
 	private record Settings(File before, File after, File report, File markdown, String product, String version,
 			ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy, List<File> sqlFiles,
-			List<String> inputNotes, File config, File policyFile) {
+			List<String> inputNotes, File config, File policyFile, DdlRiskConfigurationFile.LiveDataSettings liveData) {
 	}
 
 	private static EqualsHandler renameHandler(final Settings settings) {
@@ -188,6 +236,9 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			addIfSet(duplicates, "columnRenamesFile", columnRenamesFile);
 			addIfSet(duplicates, "failOnSeverity", failOnSeverity);
 			addIfSet(duplicates, "failOnIndeterminate", failOnIndeterminate);
+			addIfSet(duplicates, "failOnLiveDataFailure", failOnLiveDataFailure);
+			addIfSet(duplicates, "liveDataEnabled", liveDataEnabled);
+			addIfSet(duplicates, "liveDataQueryTimeoutSeconds", liveDataQueryTimeoutSeconds);
 			if (sqlFiles != null && !sqlFiles.isEmpty()) {
 				duplicates.add("sqlFiles");
 			}
@@ -200,7 +251,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 					configuration.reportFile(), configuration.markdownReportFile(), configuration.databaseProduct(),
 					configuration.databaseVersion(), configuration.columnRenameDetection(),
 					configuration.columnRenamesFile(), configuration.policy(), configuration.sqlFiles(),
-					configuration.inputNotes(), configFile.getAbsoluteFile(), null);
+					configuration.inputNotes(), configFile.getAbsoluteFile(), null, configuration.liveData());
 		}
 		if (beforeSchemaFile == null || afterSchemaFile == null) {
 			throw new DiagnosticConfigurationException("Set configFile, or both beforeSchemaFile and afterSchemaFile.");
@@ -208,11 +259,13 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 		DiagnosticPolicy policy = DiagnosticPolicy.DEFAULT;
 		boolean thresholdInFile = false;
 		boolean indeterminateInFile = false;
+		boolean liveFailureInFile = false;
 		if (policyFile != null) {
 			final DdlRiskConfigurationFile.PolicySettings fromFile = DdlRiskConfigurationFile.readPolicy(policyFile);
 			policy = fromFile.policy();
 			thresholdInFile = fromFile.failOnSeveritySet();
 			indeterminateInFile = fromFile.failOnIndeterminateSet();
+			liveFailureInFile = fromFile.failOnLiveDataFailureSet();
 		}
 		if (failOnSeverity != null && thresholdInFile) {
 			throw new DiagnosticConfigurationException(
@@ -222,20 +275,30 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 			throw new DiagnosticConfigurationException(
 					"failOnIndeterminate is set both in policyFile and on the command; set it once.");
 		}
-		if (failOnSeverity != null || failOnIndeterminate != null) {
+		if (failOnLiveDataFailure != null && liveFailureInFile) {
+			throw new DiagnosticConfigurationException(
+					"failOnLiveDataFailure is set both in policyFile and on the command; set it once.");
+		}
+		if (failOnSeverity != null || failOnIndeterminate != null || failOnLiveDataFailure != null) {
 			policy = new DiagnosticPolicy(
 					failOnSeverity != null ? DdlRiskConfigurationFile.threshold(failOnSeverity)
 							: policy.failOnSeverity(),
 					failOnIndeterminate != null ? failOnIndeterminate : policy.failOnIndeterminate(),
-					policy.ruleSeverities(), policy.suppressions());
+					policy.ruleSeverities(), policy.suppressions(),
+					failOnLiveDataFailure != null ? failOnLiveDataFailure : policy.failOnLiveDataFailure());
 		}
+		if (liveDataQueryTimeoutSeconds != null && !Boolean.TRUE.equals(liveDataEnabled)) {
+			throw new DiagnosticConfigurationException("liveDataQueryTimeoutSeconds needs liveDataEnabled=true.");
+		}
+		final DdlRiskConfigurationFile.LiveDataSettings liveData = liveDataEnabled == null ? null
+				: new DdlRiskConfigurationFile.LiveDataSettings(liveDataEnabled, liveDataQueryTimeoutSeconds);
 		return new Settings(beforeSchemaFile.getAbsoluteFile(), afterSchemaFile.getAbsoluteFile(), absolute(reportFile),
 				absolute(markdownReportFile), databaseProduct, databaseVersion,
 				columnRenameDetection == null ? ColumnRenameDetection.NONE
 						: DdlRiskConfigurationFile.renameDetection(columnRenameDetection),
 				absolute(columnRenamesFile), policy,
 				sqlFiles == null ? List.of() : sqlFiles.stream().map(File::getAbsoluteFile).toList(), List.of(), null,
-				absolute(policyFile));
+				absolute(policyFile), liveData);
 	}
 
 	private static void addIfSet(final List<String> names, final String name, final Object value) {
@@ -277,7 +340,7 @@ public class DiagnoseDdlRiskCommand extends AbstractCommand {
 		try {
 			checkOutputs(new Settings(settings.before(), settings.after(), report, null, null, null, null,
 					settings.renamesFile(), null, settings.sqlFiles(), List.of(), settings.config(),
-					settings.policyFile()));
+					settings.policyFile(), null));
 			return false;
 		} catch (final DiagnosticConfigurationException e) {
 			return true;

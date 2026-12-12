@@ -215,6 +215,11 @@ public class H2 extends Dialect {
 		return "H2";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

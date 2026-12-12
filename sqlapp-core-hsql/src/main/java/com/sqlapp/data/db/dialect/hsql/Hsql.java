@@ -145,6 +145,11 @@ public class Hsql extends Dialect {
 		return "HSQL";
 	}
 
+	@Override
+	public String getCharacterLengthFunction() {
+		return "CHAR_LENGTH";
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 

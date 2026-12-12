@@ -20,11 +20,17 @@
 package com.sqlapp.gradle.plugins;
 
 import org.gradle.api.Action;
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
+import com.sqlapp.data.db.command.ColumnRenamesFile;
 import com.sqlapp.data.db.command.SynchronizeSchemaCommand;
 import com.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import com.sqlapp.data.schemas.EqualsHandler;
@@ -44,6 +50,23 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 	@Input
 	public abstract Property<Boolean> getWithVersionDown();
 
+	/**
+	 * NONE (default), INFER or EXPLICIT. Use the same value as for generateDiffSql
+	 * and diagnoseDdlRisk.
+	 */
+	@Input
+	@Optional
+	public abstract Property<String> getColumnRenameDetection();
+
+	/**
+	 * Column rename declarations (YAML), used with EXPLICIT. The database is the
+	 * schema before the change.
+	 */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getColumnRenamesFile();
+
 	private EqualsHandler equalsHandler = new DefaultSchemaEqualsHandler();
 
 	@Internal
@@ -53,6 +76,17 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 
 	public void setEqualsHandler(EqualsHandler equalsHandler) {
 		this.equalsHandler = equalsHandler;
+	}
+
+	@Override
+	protected void beforeRun(SynchronizeSchemaCommand command) {
+		super.beforeRun(command);
+		if (getColumnRenameDetection().isPresent()) {
+			command.setColumnRenameDetection(ColumnRenamesFile.detection(getColumnRenameDetection().get()));
+		}
+		if (getColumnRenamesFile().isPresent()) {
+			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
+		}
 	}
 
 	@Override

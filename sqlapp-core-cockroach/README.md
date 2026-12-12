@@ -332,15 +332,22 @@ PostgreSQL 11 compatibility baseline.
 ## sqlapp Transform
 
 VIEW, TABLE and INCREMENTAL models reuse PostgreSQL validation and materialization
-with dedicated CockroachDB ownership comments. Use `replacement=DELETE` explicitly;
-TRUNCATE is rejected to preserve relation identity and transaction guarantees.
+with dedicated CockroachDB ownership markers. The default `replacement=AUTO`
+resolves to DELETE; explicit TRUNCATE is rejected to preserve relation identity
+and transaction guarantees.
 
 The Runner requires a writable SERIALIZABLE transaction. It sets
 `autocommit_before_ddl=off` and `default_int_size=4` **locally to the run**, preventing
 DDL from committing earlier models and preserving the Schema INT contract. These
 settings are restored by commit or rollback. Stage tables are ordinary uniquely
 named tables in the current schema, created and dropped in that transaction;
-experimental temporary tables are not enabled. The current schema must exist and
+experimental temporary tables are not enabled. VIEW ownership uses the internal
+`_sqlapp_transform_views` table in the current schema, keyed by the view descriptor
+ID and carrying the resolved model identity. It is created transactionally with
+the first VIEW; unrelated tables with that name are rejected. Later runs require
+SELECT on this store, and creating VIEWs also requires INSERT/UPDATE. Keep the
+same current schema across runs; external view drops may leave unused ownership
+rows until the internal store is maintained explicitly. The current schema must exist and
 the executing role needs CREATE there. Internal hidden columns are excluded from
 model column contracts.
 
