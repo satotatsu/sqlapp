@@ -364,3 +364,125 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 日本語翻訳（`site/translations/ja/`）と `examples/gradle/` の実行例は対応済み。
 未対応: Swing 表示、既存コマンドとの自動連携。
 
+
+## 14. 実データ検査（2026-12-12） {#14-live-data-checks-2026-12-12}
+
+状態：2026-12-12 に実装済み（14.8）。14.2〜14.5 の判断は 2026-12-12 にユーザーが承認した。第10節の3を
+具体化する。第3節〜第7節の静的診断は変更しない。
+
+### 14.1 目的と境界 {#141-purpose-and-boundary}
+
+DDL003〜DDL006 のデータ依存の検出結果は、「データ次第で失敗しうる」ことしか示さない。
+実データ検査は、変更を適用する DB に接続し、変更を失敗させる行を数える。
+結果は既存の検出結果の `liveDataVerification` 枠に入れる。静的な判定結果、ルール評価の
+根拠方式、実効重要度は変更しない。
+
+- 明示的に有効化したときだけ動く。接続を明示指定したときだけ検査し、指定がなければ
+  初版と同じく全件 `NOT_PERFORMED` のままとする。
+- 読み取り専用。実行するのは `SELECT COUNT(*)` 形式の問合せだけで、DDL・DML・ロック文は
+  実行しない。ドライバが許す範囲で接続を読み取り専用にし、自動コミットを切り、最後に
+  ロールバックする。
+- 件数だけを記録する。行の値、最小値・最大値、サンプル行は保存しない。レポートには
+  実行した SQL 文（識別子のみでデータを含まない）、件数、検査条件を残す。
+- スナップショットである。`PASSED` は検査時点で違反行が見つからなかったことだけを示し、
+  検査後の書き込み、他セッション、レプリケーション遅延は対象外とする。
+- Atlas など他ツールに同等の検査があるかどうかは、ここでは述べず比較もしない。
+
+### 14.2 ルールごとの検査 {#142-checks-per-rule}
+
+接続先 DB は変更前の状態を持つので、問合せはすべて変更前の名前を使う（名前変更では
+`previousTarget`）。
+
+| ルール | 検査 | `FAILED` の条件 | `PASSED` の条件 | `INDETERMINATE` の条件 |
+|---|---|---|---|---|
+| DDL004 | `NULL_COUNT`：列が NULL の行 | 件数 > 0 | 件数 = 0 | 14.3 の条件以外ではない |
+| DDL005 主キー | キー列の `NULL_COUNT` と `DUPLICATE_COUNT` | NULL キーまたは重複キーのグループがある | 両方 0 | 式または部分定義 |
+| DDL005 一意制約・一意索引 | `DUPLICATE_COUNT`：2行以上あるキーのグループを、NULL のキー列を含まないものと含むものに分けて数える | NULL を含まない重複グループがある | 重複グループがまったくない | NULL を含む重複グループだけがある（製品の NULL の扱いで結果が変わる）、または式索引・部分索引 |
+| DDL006 | 表の `ROW_COUNT` | 件数 > 0 | 件数 = 0（空の表） | 14.3 の条件以外ではない |
+| DDL003 整数・DECIMAL 整数部 | `VALUE_RANGE`：新しい範囲外の行 | 件数 > 0 | 件数 = 0 | 新しい範囲が不明 |
+| DDL003 DECIMAL 小数部 | `SCALE_LOSS`：`value <> ROUND(value, newScale)` の行 | 件数 > 0 | 件数 = 0 | — |
+| DDL003 文字長 | `MAX_LENGTH`：新しい長さ（文字数）を超える行 | 件数 > 0 | 件数 = 0 | 本リリースでは製品の文字長関数が既知でない、または長さの単位が文字でない |
+| DDL003 その他 | `CONVERTIBILITY`（型の系統変更、各国語文字から非各国語文字、秒の小数部、バイナリ長、配列次元、近似数値） | — | — | 常に：本リリースでは未対応 |
+
+検査するのは検出結果（`RISK_DETECTED`）だけである。`NO_RISK_DETECTED` と
+`INDETERMINATE` のルール評価は、本リリースでは実データで変更しない。
+DDL001 と DDL002 は `NOT_PERFORMED` のままとする。そこで行を数えても、DDL が失敗するか
+ではなく失われるデータ量を測ることになるため、後続のリリースに回す。
+
+文字長関数は、接続から解決した Dialect から得る（`Dialect.getCharacterLengthFunction()`、
+既定は `null`）。PostgreSQL（とその派生 Dialect）、MySQL（と MariaDB）、H2、HSQLDB の
+Dialect は `CHAR_LENGTH` を返す。その他の製品は、Dialect が検証済みの関数を提供するまで、
+その理由を付けて `INDETERMINATE` とする。
+識別子は、生成 SQL と同じく、接続から解決した Dialect でクォートする。
+
+### 14.3 条件、エラー、接続先 DB {#143-conditions-errors-and-the-connected-database}
+
+- 接続の製品名は、診断の製品と（大文字小文字を無視して）一致しなければならない。一致しない
+  場合は設定エラーとし、問合せは実行しない。バージョンの違いは検査条件に警告として記録する。
+- 接続先 DB に表や列が存在しない場合は実行失敗（接続先または入力の誤り）とし、
+  `INDETERMINATE` にはしない。
+- 問合せのタイムアウト（任意設定 `queryTimeoutSeconds` による `SQLTimeoutException`）は
+  制御された条件として、その検査を理由付きの `INDETERMINATE` にする。それ以外の
+  `SQLException` は実行失敗とする。
+- 結果には、接続から得た製品名とバージョン、検査時刻（UTC）、トランザクション分離レベル、
+  読み取り専用が受け入れられたかを記録する。JDBC URL とユーザー名は記録しない。
+
+### 14.4 結果とレポート {#144-result-and-report}
+
+`DdlRiskResult` に `liveData` 部を追加する。検査を実行したか、14.3 の条件、検査ごとの
+`LiveDataCheck`（実行したものも省略したものも。findingId、ruleId、changeId、検査種別、
+状態、件数、SQL 文、理由）を持つ。検出結果の `liveDataVerification` は、その検査の状態を
+まとめた値とする。いずれかが失敗なら `FAILED`、そうでなくいずれかが判定不能なら
+`INDETERMINATE`、それ以外は `PASSED`。検査の根拠は `LIVE_DATA` で、検出結果とルール評価は
+`STATIC_SCHEMA` のままとする。
+集計には実データ検証状態ごとの検出結果数を追加する。coverage の `liveDataVerification` は、
+検査した検出結果に同じまとめ方を適用して `PASSED`、`FAILED`、`INDETERMINATE`、
+`NOT_PERFORMED` のいずれかにする。
+JSON レポートは同じ formatVersion のままフィールドを追加する。`liveData` 部のない
+レポートは「未実施」として読む。
+
+### 14.5 ポリシー {#145-policy}
+
+- `failOnLiveDataFailure`（既定 `true`）：実データ検証が `FAILED` の抑止されていない
+  検出結果は、`failOnSeverity` と独立してポリシーを失敗させる。`FAILED` の検査は、
+  現在のデータで変更が失敗する具体的な根拠だからである。
+- 抑止済みの検出結果で検査が `FAILED` の場合はポリシーを失敗させない。受け入れたリスクを
+  見直せるよう、レポートでは抑止と並べて示す。
+- `PASSED` は重要度を下げず、検出結果を消さず、静的診断で失敗するポリシーを合格にもしない。
+  リスクの受け入れは、引き続き理由付きの抑止で行う。
+- 実データの `INDETERMINATE` は失敗条件ではなく、`failOnIndeterminate` の数にも入れない。
+  この設定は初版の意味（ルールの判定結果）を保つ。
+
+### 14.6 利用経路 {#146-entry-points}
+
+- Java：`DdlRiskOptions.withLiveData(LiveDataOptions)` に `DataSource` と任意の問合せ
+  タイムアウトを渡す。`DdlRiskAnalyzer.analyze` は静的診断を先に行い、その後に検査する。
+  接続は1回だけ開き、最後に閉じる。
+- command：`DiagnoseDdlRiskCommand` は他の DataSource 系 command と同じく `DataSource` を
+  受け取り、設定ファイルの `liveData: { enabled: true, queryTimeoutSeconds: 60 }` で有効にする。
+  `enabled: true` のない DataSource 指定は設定エラーとし、接続が意図せず使われないようにする。
+- Gradle：`diagnoseDdlRisk` は他の DB タスクと同じ任意の `dataSource` ブロックと、
+  `liveDataEnabled` / `liveDataQueryTimeoutSeconds` / `failOnLiveDataFailure` を受け取る。
+  DataSource を指定した場合、タスクは UP-TO-DATE にならない。
+
+### 14.7 テスト {#147-tests}
+
+テストは使い捨てのインメモリ HSQLDB を使う。各検査について、`FAILED` になる行、該当行が
+ない場合（`PASSED`）、NULL を含む重複グループ（`INDETERMINATE`）、未対応の文字長関数を
+検証する。あわせて、製品の不一致、表がない場合の実行失敗、タイムアウトの
+`INDETERMINATE`、レポートに行の値が出ないこと、静的な判定結果と重要度が変わらないこと、
+14.5 のポリシー規則を Java API・command・Gradle で検証する。
+
+### 14.8 実装状況 (2026-12-12) {#148-implementation-status-2026-12-12}
+
+- core：`com.sqlapp.data.schemas.diagnostics` に `LiveDataOptions`、`DdlRiskLiveData`、
+  `DdlRiskLiveDataException` と package-private の `LiveDataChecks`。
+  `com.sqlapp.data.diagnostics` に `LiveDataCheck` と `DiagnosticPolicy.failOnLiveDataFailure`。
+  `FailureKind.DATABASE_ERROR`。`Dialect.getCharacterLengthFunction()`。
+- `DdlRiskResult.liveData()`、`DdlRiskSummary.findingsByLiveDataVerification()`、JSON
+  レポートの `liveData` 部（formatVersion は同じ）。configuration fingerprint は
+  実データが関わるときだけ変わるので、以前の fingerprint は変わらない。
+- command：`DiagnoseDdlRiskCommand` は `AbstractDataSourceCommand` を継承する。設定ファイルの
+  `liveData` とポリシーの `failOnLiveDataFailure`。
+- Gradle：`diagnoseDdlRisk` は任意の `dataSource` を実装する。
+- テストはインメモリ HSQLDB を使う（core、command、Gradle）。外部 DB は使っていない。

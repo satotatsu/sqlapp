@@ -11,6 +11,7 @@ import com.sqlapp.data.diagnostics.DiagnosticScope;
 import com.sqlapp.data.diagnostics.DiagnosticSeverity;
 import com.sqlapp.data.diagnostics.RuleEvaluation;
 import com.sqlapp.data.diagnostics.RuleOutcome;
+import com.sqlapp.data.diagnostics.VerificationStatus;
 
 /**
  * Counts computed only from the details of a result, so they can be recomputed
@@ -20,12 +21,14 @@ import com.sqlapp.data.diagnostics.RuleOutcome;
 public record DdlRiskSummary(int changes, int inScopeChanges, int outOfScopeChanges,
 		Map<OutOfScopeReason, Integer> outOfScopeByReason, int ruleEvaluations, Map<RuleOutcome, Integer> outcomes,
 		int findings, Map<DiagnosticSeverity, Integer> unsuppressedFindingsBySeverity, int suppressedFindings,
-		int unusedSuppressions, int configurationDiagnostics, int sqlFilesNotAnalyzed) {
+		int unusedSuppressions, int configurationDiagnostics, int sqlFilesNotAnalyzed,
+		Map<VerificationStatus, Integer> findingsByLiveDataVerification) {
 
 	public DdlRiskSummary {
 		outOfScopeByReason = Map.copyOf(outOfScopeByReason);
 		outcomes = Map.copyOf(outcomes);
 		unsuppressedFindingsBySeverity = Map.copyOf(unsuppressedFindingsBySeverity);
+		findingsByLiveDataVerification = Map.copyOf(findingsByLiveDataVerification);
 	}
 
 	public static DdlRiskSummary of(final List<SchemaChange> changes, final List<RuleEvaluation> evaluations,
@@ -60,10 +63,15 @@ public record DdlRiskSummary(int changes, int inScopeChanges, int outOfScopeChan
 				severities.merge(finding.effectiveSeverity(), 1, Integer::sum);
 			}
 		}
+		final Map<VerificationStatus, Integer> live = new EnumMap<>(VerificationStatus.class);
+		for (final VerificationStatus status : VerificationStatus.values()) {
+			live.put(status, 0);
+		}
+		findings.forEach(finding -> live.merge(finding.liveDataVerification(), 1, Integer::sum));
 		final int unused = (int) configurationDiagnostics.stream()
 				.filter(diagnostic -> ConfigurationDiagnostic.UNUSED_SUPPRESSION.equals(diagnostic.code())).count();
 		return new DdlRiskSummary(changes.size(), inScope, changes.size() - inScope, reasons, evaluations.size(),
 				outcomes, findings.size(), severities, suppressed, unused, configurationDiagnostics.size(),
-				coverage.sqlFilesNotAnalyzed().size());
+				coverage.sqlFilesNotAnalyzed().size(), live);
 	}
 }
