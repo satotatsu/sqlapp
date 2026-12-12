@@ -47,15 +47,15 @@ import com.sqlapp.data.schemas.UniqueConstraint;
 import com.sqlapp.data.schemas.properties.NameProperty;
 
 /**
- * Checks whether an actual Schema still matches the expected Schema. This is the
- * high-level entry point of the drift match check.
+ * Checks whether an actual Schema still matches the expected Schema. This is
+ * the high-level entry point of the drift match check.
  * <p>
  * The comparison uses the same schema diff as SQL generation and is offline:
- * both sides are models, typically the expected Schema XML and the metadata read
- * from the database. Tables, columns, constraints, indexes, views, materialized
- * views and sequences are evaluated by {@link SchemaDriftRules}; every other
- * difference is kept as out of scope. Expression text (defaults, CHECK
- * conditions, view statements, index predicates) is not normalized: a
+ * both sides are models, typically the expected Schema XML and the metadata
+ * read from the database. Tables, columns, constraints, indexes, views,
+ * materialized views and sequences are evaluated by {@link SchemaDriftRules};
+ * every other difference is kept as out of scope. Expression text (defaults,
+ * CHECK conditions, view statements, index predicates) is not normalized: a
  * difference that remains after ignoring whitespace and enclosing parentheses
  * is {@code INDETERMINATE}, not drift.
  * </p>
@@ -68,7 +68,8 @@ import com.sqlapp.data.schemas.properties.NameProperty;
  * The result is not a guarantee: NO_RISK_DETECTED only means that the recorded
  * rule found no difference under the recorded conditions.
  * <p>
- * {@link com.sqlapp.data.schemas.migration.SchemaCompatibilityAnalyzer} is a different check and is not affected.
+ * {@link com.sqlapp.data.schemas.migration.SchemaCompatibilityAnalyzer} is a
+ * different check and is not affected.
  * </p>
  *
  * @see com.sqlapp.data.schemas.migration.SchemaCompatibilityAnalyzer
@@ -104,8 +105,8 @@ public final class SchemaDriftAnalyzer {
 		}
 		final DiagnosticPolicy policy = options.policy();
 		policy.validate(SchemaDriftRules.ALL);
-		final DatabaseCondition condition = DdlRiskAnalyzer.resolveDatabase(expected, actual,
-				options.databaseProduct(), options.databaseVersion(), "expected", "actual",
+		final DatabaseCondition condition = DdlRiskAnalyzer.resolveDatabase(expected, actual, options.databaseProduct(),
+				options.databaseVersion(), "expected", "actual",
 				"The drift match check compares a database with its own Schema; "
 						+ "use the migration assessment for a migration between products.");
 		final DriftDatabaseCondition database = new DriftDatabaseCondition(condition.product(),
@@ -140,7 +141,8 @@ public final class SchemaDriftAnalyzer {
 				coverage, summary, policy, policyResult);
 	}
 
-	// ---------------------------------------------------------------- property classes
+	// ---------------------------------------------------------------- property
+	// classes
 
 	/** Identity properties: the objects are already matched by them. */
 	private static final Set<String> IDENTITY = names(SchemaProperties.NAME.getLabel(),
@@ -287,8 +289,7 @@ public final class SchemaDriftAnalyzer {
 			for (final Table table : expected.getTables()) {
 				final Table other = actual.getTables().get(table.getName());
 				if (other == null) {
-					missing(tableTarget(container, "TABLE", table.getName()),
-							table.getColumns().size() + " column(s)");
+					missing(tableTarget(container, "TABLE", table.getName()), table.getColumns().size() + " column(s)");
 				} else {
 					table(container, table, other);
 				}
@@ -299,8 +300,8 @@ public final class SchemaDriftAnalyzer {
 				}
 				final DiagnosticTarget target = tableTarget(container, "TABLE", table.getName());
 				if (table.getPartitionParent() != null) {
-					outOfScope(SchemaDriftItemKind.EXTRA, target, OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE,
-							List.of(), "Partition of " + table.getPartitionParent().getTableName()
+					outOfScope(SchemaDriftItemKind.EXTRA, target, OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE, List.of(),
+							"Partition of " + table.getPartitionParent().getTableName()
 									+ "; partitions are not checked.");
 				} else {
 					extra(target, table.getColumns().size() + " column(s)");
@@ -430,7 +431,8 @@ public final class SchemaDriftAnalyzer {
 				}
 			}
 			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, CONSTRAINT, CONSTRAINT_TEXT,
-					constraint -> (Constraint) constraint.clone(), (table, constraint) -> constraintTarget(container, table, constraint));
+					constraint -> (Constraint) constraint.clone(),
+					(table, constraint) -> constraintTarget(container, table, constraint));
 		}
 
 		private void indexes(final Container container, final Table expected, final Table actual) {
@@ -454,8 +456,8 @@ public final class SchemaDriftAnalyzer {
 					unmatchedActual.add(index);
 				}
 			}
-			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, INDEX, INDEX_TEXT,
-					Index::clone, (table, index) -> childTarget(container, "INDEX", table, index.getName()));
+			pair(container, expected.getName(), unmatchedExpected, unmatchedActual, INDEX, INDEX_TEXT, Index::clone,
+					(table, index) -> childTarget(container, "INDEX", table, index.getName()));
 		}
 
 		private interface TargetFactory<T> {
@@ -463,11 +465,11 @@ public final class SchemaDriftAnalyzer {
 		}
 
 		/**
-		 * Pairs objects that differ only by name when exactly one candidate matches
-		 * on each side; reports the rest as missing or extra.
+		 * Pairs objects that differ only by name when exactly one candidate matches on
+		 * each side; reports the rest as missing or extra.
 		 */
-		private <T extends DbObject<?>> void pair(final Container container, final String table,
-				final List<T> expected, final List<T> actual, final Classifier classifier, final Set<String> text,
+		private <T extends DbObject<?>> void pair(final Container container, final String table, final List<T> expected,
+				final List<T> actual, final Classifier classifier, final Set<String> text,
 				final java.util.function.UnaryOperator<T> cloner, final TargetFactory<T> targets) {
 			final boolean[][] same = new boolean[expected.size()][actual.size()];
 			for (int i = 0; i < expected.size(); i++) {
@@ -527,8 +529,8 @@ public final class SchemaDriftAnalyzer {
 		}
 
 		@SuppressWarnings("unchecked")
-		private boolean sameDefinition(final DbObject<?> expected, final DbObject<?> copy,
-				final Classifier classifier, final Set<String> text) {
+		private boolean sameDefinition(final DbObject<?> expected, final DbObject<?> copy, final Classifier classifier,
+				final Set<String> text) {
 			if (expected.getClass() != copy.getClass()) {
 				return false;
 			}
@@ -606,8 +608,8 @@ public final class SchemaDriftAnalyzer {
 				}
 			}
 			if (!scalars.isEmpty()) {
-				outOfScope(SchemaDriftItemKind.DIFFERENT, containerTarget, OutOfScopeReason.NO_APPLICABLE_RULE,
-						scalars, null);
+				outOfScope(SchemaDriftItemKind.DIFFERENT, containerTarget, OutOfScopeReason.NO_APPLICABLE_RULE, scalars,
+						null);
 			}
 		}
 
@@ -619,8 +621,7 @@ public final class SchemaDriftAnalyzer {
 			return difference;
 		}
 
-		private Split split(final DbObjectDifference difference, final Classifier classifier,
-				final Set<String> text) {
+		private Split split(final DbObjectDifference difference, final Classifier classifier, final Set<String> text) {
 			final Split split = new Split();
 			for (final Map.Entry<String, Difference<?>> entry : difference.getChangedProperties().entrySet()) {
 				final String property = entry.getKey();
@@ -652,8 +653,8 @@ public final class SchemaDriftAnalyzer {
 		}
 
 		/**
-		 * Text of an expression value: a string, or the lines of a statement joined
-		 * by line breaks. Returns {@code null} for any other value.
+		 * Text of an expression value: a string, or the lines of a statement joined by
+		 * line breaks. Returns {@code null} for any other value.
 		 */
 		private static String text(final Object value) {
 			if (value instanceof String string) {
@@ -685,9 +686,9 @@ public final class SchemaDriftAnalyzer {
 		}
 
 		/**
-		 * Whether a difference consists only of values that the expected side
-		 * leaves unset (null, or an empty collection or map), also inside the
-		 * modified children of an object or collection.
+		 * Whether a difference consists only of values that the expected side leaves
+		 * unset (null, or an empty collection or map), also inside the modified
+		 * children of an object or collection.
 		 */
 		private static boolean onlyUnsetExpected(final Difference<?> difference) {
 			if (difference instanceof DbObjectDifferenceCollection collection) {
@@ -719,8 +720,7 @@ public final class SchemaDriftAnalyzer {
 		}
 
 		private static PropertyDifference property(final String property, final Difference<?> difference) {
-			return new PropertyDifference(property, render(difference.getOriginal()),
-					render(difference.getTarget()));
+			return new PropertyDifference(property, render(difference.getOriginal()), render(difference.getTarget()));
 		}
 
 		private static String render(final Object value) {
@@ -759,10 +759,8 @@ public final class SchemaDriftAnalyzer {
 				if (!decided.isEmpty()) {
 					final List<PropertyDifference> all = new ArrayList<>(decided);
 					all.addAll(text);
-					risk(rule, itemId, target,
-							rule.title() + ": "
-									+ String.join("; ", decided.stream().map(PropertyDifference::describe).toList())
-									+ ".",
+					risk(rule, itemId, target, rule.title() + ": "
+							+ String.join("; ", decided.stream().map(PropertyDifference::describe).toList()) + ".",
 							ALIGN_ACTION, all, textNote);
 				} else if (!text.isEmpty()) {
 					evaluations.add(new RuleEvaluation(rule.id(), rule.version(), itemId, RuleOutcome.INDETERMINATE,

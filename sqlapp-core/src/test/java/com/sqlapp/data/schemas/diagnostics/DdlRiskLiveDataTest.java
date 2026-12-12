@@ -96,16 +96,13 @@ class DdlRiskLiveDataTest {
 		return analyze(after, DiagnosticPolicy.DEFAULT, dataSource);
 	}
 
-	private DdlRiskResult analyze(final Consumer<Table> after, final DiagnosticPolicy policy,
-			final DataSource source) {
+	private DdlRiskResult analyze(final Consumer<Table> after, final DiagnosticPolicy policy, final DataSource source) {
 		return DdlRiskAnalyzer.analyze(catalog(t -> {
-		}), catalog(after),
-				DdlRiskOptions.defaults().withPolicy(policy).withLiveData(new LiveDataOptions(source, 30)));
+		}), catalog(after), DdlRiskOptions.defaults().withPolicy(policy).withLiveData(new LiveDataOptions(source, 30)));
 	}
 
 	private static DiagnosticFinding finding(final DdlRiskResult result, final String ruleId) {
-		final List<DiagnosticFinding> list = result.findings().stream().filter(f -> f.ruleId().equals(ruleId))
-				.toList();
+		final List<DiagnosticFinding> list = result.findings().stream().filter(f -> f.ruleId().equals(ruleId)).toList();
 		assertEquals(1, list.size(), () -> ruleId + ": " + result.findings());
 		return list.getFirst();
 	}
@@ -164,7 +161,8 @@ class DdlRiskLiveDataTest {
 
 	@Test
 	void uniqueKeyDuplicates() throws SQLException {
-		final Consumer<Table> unique = t -> t.getConstraints().addUniqueConstraint("UK_CODE", t.getColumns().get("CODE"));
+		final Consumer<Table> unique = t -> t.getConstraints().addUniqueConstraint("UK_CODE",
+				t.getColumns().get("CODE"));
 		rows("1, 'a', 1.00, 1", "2, 'b', 2.00, 2");
 		assertEquals(VerificationStatus.PASSED, finding(analyze(unique), "DDL005").liveDataVerification());
 		rows("3, 'c', 3.00, NULL", "4, 'd', 4.00, NULL");
@@ -194,8 +192,8 @@ class DdlRiskLiveDataTest {
 	@Test
 	void uniqueIndexOnAnExpressionOrAPredicateIsNotEvaluated() throws SQLException {
 		rows("1, 'a', 1.00, 1");
-		final DdlRiskResult partial = analyze(t -> t.getIndexes().add("IX_CODE", true, t.getColumns().get("CODE"))
-				.setWhere("CODE > 0"));
+		final DdlRiskResult partial = analyze(
+				t -> t.getIndexes().add("IX_CODE", true, t.getColumns().get("CODE")).setWhere("CODE > 0"));
 		final LiveDataCheck check = checks(partial, "DDL005").getFirst();
 		assertEquals(VerificationStatus.INDETERMINATE, check.status());
 		assertNull(check.sql());
@@ -203,8 +201,8 @@ class DdlRiskLiveDataTest {
 
 	@Test
 	void notNullColumnAdditionUsesTheRowCount() throws SQLException {
-		final Consumer<Table> add = t -> t.getColumns().add(new Column("STATUS").setDataType(DataType.INT)
-				.setNotNull(true));
+		final Consumer<Table> add = t -> t.getColumns()
+				.add(new Column("STATUS").setDataType(DataType.INT).setNotNull(true));
 		final DdlRiskResult empty = analyze(add);
 		assertEquals(VerificationStatus.PASSED, finding(empty, "DDL006").liveDataVerification());
 		rows("1, 'a', 1.00, 1");
@@ -253,8 +251,7 @@ class DdlRiskLiveDataTest {
 		assertEquals("MAX_LENGTH", check.kind());
 		assertEquals(VerificationStatus.INDETERMINATE, check.status());
 		assertNull(check.sql());
-		final DdlRiskResult family = analyze(t -> t.getColumns().get("NAME").setDataType(DataType.INT)
-				.setLength(null));
+		final DdlRiskResult family = analyze(t -> t.getColumns().get("NAME").setDataType(DataType.INT).setLength(null));
 		assertEquals("CONVERTIBILITY", checks(family, "DDL003").getFirst().kind());
 		assertEquals(VerificationStatus.INDETERMINATE, finding(family, "DDL003").liveDataVerification());
 		assertTrue(family.policyPassed());
@@ -436,8 +433,7 @@ class DdlRiskLiveDataTest {
 	@Test
 	void missingTableIsAnExecutionFailure() throws SQLException {
 		execute("DROP TABLE CUSTOMER");
-		assertThrows(DdlRiskLiveDataException.class,
-				() -> analyze(t -> t.getColumns().get("NAME").setNotNull(true)));
+		assertThrows(DdlRiskLiveDataException.class, () -> analyze(t -> t.getColumns().get("NAME").setNotNull(true)));
 	}
 
 	@Test

@@ -10,19 +10,19 @@ import com.sqlapp.data.schemas.EqualsHandler;
 /**
  * Options of the schema drift match check.
  *
- * @param policy          severity overrides, suppressions and failure
- *                        conditions
- * @param databaseProduct product for inputs that do not record it, or
- *                        {@code null}
- * @param databaseVersion version for inputs that do not record it, or
- *                        {@code null}
- * @param equalsHandler   handler of the schema diff, or {@code null} for
- *                        {@link com.sqlapp.data.schemas.DefaultSchemaEqualsHandler}
- * @param inputNotes      statements of the caller about the inputs, recorded
- *                        in the coverage
+ * @param policy               severity overrides, suppressions and failure
+ *                             conditions
+ * @param databaseProduct      product for inputs that do not record it, or
+ *                             {@code null}
+ * @param databaseVersion      version for inputs that do not record it, or
+ *                             {@code null}
+ * @param equalsHandler        handler of the schema diff, or {@code null} for
+ *                             {@link com.sqlapp.data.schemas.DefaultSchemaEqualsHandler}
+ * @param inputNotes           statements of the caller about the inputs,
+ *                             recorded in the coverage
  * @param unsetExpectedMatches whether a property that the expected Schema
- *                        leaves unset matches any actual value (the database
- *                        default); used by the DDL rehearsal
+ *                             leaves unset matches any actual value (the
+ *                             database default); used by the DDL rehearsal
  */
 public record SchemaDriftOptions(DiagnosticPolicy policy, String databaseProduct, String databaseVersion,
 		EqualsHandler equalsHandler, List<String> inputNotes, boolean unsetExpectedMatches) {
@@ -44,8 +44,7 @@ public record SchemaDriftOptions(DiagnosticPolicy policy, String databaseProduct
 	}
 
 	public SchemaDriftOptions withDatabase(final String product, final String version) {
-		return new SchemaDriftOptions(policy, product, version, equalsHandler, inputNotes,
-				unsetExpectedMatches);
+		return new SchemaDriftOptions(policy, product, version, equalsHandler, inputNotes, unsetExpectedMatches);
 	}
 
 	public SchemaDriftOptions withEqualsHandler(final EqualsHandler value) {

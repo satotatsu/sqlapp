@@ -43,14 +43,14 @@ final class LiveDataChecks {
 	/**
 	 * One check to run.
 	 *
-	 * @param kind    kind reported in {@link LiveDataCheck#kind()}
-	 * @param op      query
-	 * @param columns column names before the change
-	 * @param lower   inclusive lower bound of OUTSIDE_RANGE
-	 * @param upper   inclusive upper bound of OUTSIDE_RANGE, or the exclusive
-	 *                absolute bound of OUTSIDE_ABS_BOUND
-	 * @param number  scale of SCALE_LOSS or length of MAX_LENGTH
-	 * @param reason  reason of UNSUPPORTED, otherwise {@code null}
+	 * @param kind       kind reported in {@link LiveDataCheck#kind()}
+	 * @param op         query
+	 * @param columns    column names before the change
+	 * @param lower      inclusive lower bound of OUTSIDE_RANGE
+	 * @param upper      inclusive upper bound of OUTSIDE_RANGE, or the exclusive
+	 *                   absolute bound of OUTSIDE_ABS_BOUND
+	 * @param number     scale of SCALE_LOSS or length of MAX_LENGTH
+	 * @param reason     reason of UNSUPPORTED, otherwise {@code null}
 	 * @param expression CHECK expression of CHECK_VIOLATION
 	 * @param refSchema  referenced schema of ORPHANS, or {@code null}
 	 * @param refTable   referenced table of ORPHANS
@@ -65,8 +65,8 @@ final class LiveDataChecks {
 			refColumns = List.copyOf(refColumns);
 		}
 
-		Spec(final String kind, final Op op, final List<String> columns, final BigInteger lower,
-				final BigInteger upper, final Long number, final String reason) {
+		Spec(final String kind, final Op op, final List<String> columns, final BigInteger lower, final BigInteger upper,
+				final Long number, final String reason) {
 			this(kind, op, columns, lower, upper, number, reason, null, null, null, List.of(), false);
 		}
 
@@ -129,16 +129,15 @@ final class LiveDataChecks {
 	/**
 	 * Checks of a DDL007 finding.
 	 *
-	 * @param before         table before the change
-	 * @param columns        referencing column names
-	 * @param refSchema      referenced schema, or {@code null} for the schema of
-	 *                       the table
-	 * @param refTable       referenced table
-	 * @param refColumns     referenced column names
-	 * @param referencedNew  whether the referenced table does not exist before the
-	 *                       change
-	 * @param match          MATCH option: SIMPLE (or {@code null}), FULL or
-	 *                       PARTIAL
+	 * @param before        table before the change
+	 * @param columns       referencing column names
+	 * @param refSchema     referenced schema, or {@code null} for the schema of the
+	 *                      table
+	 * @param refTable      referenced table
+	 * @param refColumns    referenced column names
+	 * @param referencedNew whether the referenced table does not exist before the
+	 *                      change
+	 * @param match         MATCH option: SIMPLE (or {@code null}), FULL or PARTIAL
 	 */
 	static Plan foreignKey(final String findingId, final String ruleId, final String changeId, final Table before,
 			final List<String> columns, final String refSchema, final String refTable, final List<String> refColumns,
@@ -157,12 +156,12 @@ final class LiveDataChecks {
 					null, null, null, null, null, null, null, List.of(), full)));
 		}
 		if (refTable == null || refColumns.size() != columns.size() || refColumns.contains(null)) {
-			return plan(findingId, ruleId, changeId, before, List.of(Spec.unsupported("ORPHAN_COUNT",
-					"The referenced table or columns are not recorded completely.")));
+			return plan(findingId, ruleId, changeId, before, List.of(
+					Spec.unsupported("ORPHAN_COUNT", "The referenced table or columns are not recorded completely.")));
 		}
-		return plan(findingId, ruleId, changeId, before, List.of(new Spec("ORPHAN_COUNT", Op.ORPHANS, columns, null,
-				null, null, null, null, refSchema != null ? refSchema : before.getSchemaName(), refTable, refColumns,
-				full)));
+		return plan(findingId, ruleId, changeId, before,
+				List.of(new Spec("ORPHAN_COUNT", Op.ORPHANS, columns, null, null, null, null, null,
+						refSchema != null ? refSchema : before.getSchemaName(), refTable, refColumns, full)));
 	}
 
 	/** Checks of a DDL008 finding: the table is counted before the expression. */
@@ -172,9 +171,8 @@ final class LiveDataChecks {
 			return plan(findingId, ruleId, changeId, before,
 					List.of(Spec.unsupported("CHECK_VIOLATION_COUNT", "The CHECK expression is not recorded.")));
 		}
-		return plan(findingId, ruleId, changeId, before,
-				List.of(new Spec("CHECK_VIOLATION_COUNT", Op.CHECK_VIOLATION, List.of(), null, null, null, null,
-						expression.strip(), null, null, List.of(), false)));
+		return plan(findingId, ruleId, changeId, before, List.of(new Spec("CHECK_VIOLATION_COUNT", Op.CHECK_VIOLATION,
+				List.of(), null, null, null, null, expression.strip(), null, null, List.of(), false)));
 	}
 
 	private static String missingColumn(final Table before, final List<String> columns) {
@@ -251,18 +249,17 @@ final class LiveDataChecks {
 				return List.of(Spec.unsupported("MAX_LENGTH",
 						"The new length is in bytes; only character lengths are checked in this release."));
 			}
-			return List.of(
-					new Spec("MAX_LENGTH", Op.MAX_LENGTH, List.of(column), null, null, after.getLength(), null));
+			return List.of(new Spec("MAX_LENGTH", Op.MAX_LENGTH, List.of(column), null, null, after.getLength(), null));
 		}
-		return List.of(Spec.unsupported("CONVERTIBILITY", "Live checks of " + ColumnTypes.describeType(before)
-				+ " -> " + ColumnTypes.describeType(after) + " are not supported in this release."));
+		return List.of(Spec.unsupported("CONVERTIBILITY", "Live checks of " + ColumnTypes.describeType(before) + " -> "
+				+ ColumnTypes.describeType(after) + " are not supported in this release."));
 	}
 
 	private static List<Spec> range(final String column, final Column after) {
 		final BigInteger[] range = after.getDataType() == null ? null : ColumnTypes.integerRange(after.getDataType());
 		if (range == null) {
-			return List.of(Spec.unsupported("VALUE_RANGE", "The range of " + ColumnTypes.describeType(after)
-					+ " is product dependent."));
+			return List.of(Spec.unsupported("VALUE_RANGE",
+					"The range of " + ColumnTypes.describeType(after) + " is product dependent."));
 		}
 		return List.of(new Spec("VALUE_RANGE", Op.OUTSIDE_RANGE, List.of(column), range[0], range[1], null, null));
 	}
@@ -274,8 +271,8 @@ final class LiveDataChecks {
 		final int scale = after.getScale() == null ? 0 : after.getScale();
 		final long digits = after.getLength() - scale;
 		if (digits < 0 || digits > 1000) {
-			return List.of(Spec.unsupported("VALUE_RANGE", "The decimal precision is not supported: "
-					+ ColumnTypes.describeType(after) + "."));
+			return List.of(Spec.unsupported("VALUE_RANGE",
+					"The decimal precision is not supported: " + ColumnTypes.describeType(after) + "."));
 		}
 		return List.of(new Spec("VALUE_RANGE", Op.OUTSIDE_ABS_BOUND, List.of(column), null,
 				BigInteger.TEN.pow((int) digits), null, null));
@@ -288,9 +285,8 @@ final class LiveDataChecks {
 	 *
 	 * @throws DiagnosticConfigurationException when the connected product is not
 	 *                                          the diagnosed one
-	 * @throws DdlRiskLiveDataException         when the connection or a query
-	 *                                          fails for another reason than a
-	 *                                          timeout
+	 * @throws DdlRiskLiveDataException         when the connection or a query fails
+	 *                                          for another reason than a timeout
 	 */
 	static Outcome run(final LiveDataOptions options, final DatabaseCondition database, final List<Plan> plans) {
 		final Instant checkedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
@@ -391,10 +387,10 @@ final class LiveDataChecks {
 					+ "length function in this release.");
 		}
 		if (spec.op() == Op.CHECK_VIOLATION) {
-			// The table must exist; only the user-authored expression may fail as indeterminate.
-			count(connection, options, plan, spec,
-					sql(dialect, lengthFunction, plan, new Spec("ROW_COUNT", Op.ROW_COUNT, List.of(), null, null,
-							null, null)));
+			// The table must exist; only the user-authored expression may fail as
+			// indeterminate.
+			count(connection, options, plan, spec, sql(dialect, lengthFunction, plan,
+					new Spec("ROW_COUNT", Op.ROW_COUNT, List.of(), null, null, null, null)));
 		}
 		final String sql = sql(dialect, lengthFunction, plan, spec);
 		try (Statement statement = connection.createStatement()) {
@@ -428,7 +424,9 @@ final class LiveDataChecks {
 		}
 	}
 
-	/** Runs a count that must succeed; a timeout or error is an execution failure. */
+	/**
+	 * Runs a count that must succeed; a timeout or error is an execution failure.
+	 */
 	private static void count(final Connection connection, final LiveDataOptions options, final Plan plan,
 			final Spec spec, final String sql) {
 		try (Statement statement = connection.createStatement()) {
@@ -453,22 +451,22 @@ final class LiveDataChecks {
 		final String name = spec.op() == Op.ROW_COUNT ? "rows" : "violatingRows";
 		final VerificationStatus status = count > 0 ? VerificationStatus.FAILED : VerificationStatus.PASSED;
 		final String reason = switch (spec.op()) {
-		case ROW_COUNT -> count > 0 ? count + " existing row(s) need a value for the new NOT NULL column."
-				: "The table has no rows.";
+		case ROW_COUNT ->
+			count > 0 ? count + " existing row(s) need a value for the new NOT NULL column." : "The table has no rows.";
 		case NULL_COUNT -> count > 0 ? count + " row(s) have a NULL value." : "No row has a NULL value.";
 		case OUTSIDE_RANGE, OUTSIDE_ABS_BOUND -> count > 0 ? count + " row(s) are outside the new value range."
 				: "Every value is within the new value range.";
-		case SCALE_LOSS -> count > 0 ? count + " row(s) have more fractional digits than the new scale "
-				+ spec.number() + "." : "No value has more fractional digits than the new scale.";
+		case SCALE_LOSS ->
+			count > 0 ? count + " row(s) have more fractional digits than the new scale " + spec.number() + "."
+					: "No value has more fractional digits than the new scale.";
 		case MAX_LENGTH -> count > 0 ? count + " row(s) are longer than " + spec.number() + " character(s)."
 				: "No value is longer than " + spec.number() + " character(s).";
-		case ORPHANS -> count > 0 ? count + " row(s) have a key without a referenced row."
-				: "Every key has a referenced row.";
-		case NON_NULL_KEYS -> count > 0
-				? count + " row(s) have a key, but the referenced table is new and has no rows."
+		case ORPHANS ->
+			count > 0 ? count + " row(s) have a key without a referenced row." : "Every key has a referenced row.";
+		case NON_NULL_KEYS -> count > 0 ? count + " row(s) have a key, but the referenced table is new and has no rows."
 				: "No row has a key that needs a referenced row.";
-		case CHECK_VIOLATION -> count > 0 ? count + " row(s) make the CHECK expression false."
-				: "No row makes the CHECK expression false.";
+		case CHECK_VIOLATION ->
+			count > 0 ? count + " row(s) make the CHECK expression false." : "No row makes the CHECK expression false.";
 		default -> throw new IllegalStateException(spec.op().name());
 		};
 		return new LiveDataCheck(plan.findingId(), plan.ruleId(), plan.changeId(), spec.kind(), status,
@@ -515,12 +513,12 @@ final class LiveDataChecks {
 		}
 		case OUTSIDE_RANGE -> "SELECT COUNT(*) FROM " + table + " WHERE " + first + " < " + spec.lower() + " OR "
 				+ first + " > " + spec.upper();
-		case OUTSIDE_ABS_BOUND -> "SELECT COUNT(*) FROM " + table + " WHERE " + first + " <= -" + spec.upper()
-				+ " OR " + first + " >= " + spec.upper();
-		case SCALE_LOSS -> "SELECT COUNT(*) FROM " + table + " WHERE " + first + " <> ROUND(" + first + ", "
-				+ spec.number() + ")";
-		case MAX_LENGTH -> "SELECT COUNT(*) FROM " + table + " WHERE " + Objects.requireNonNull(lengthFunction)
-				+ "(" + first + ") > " + spec.number();
+		case OUTSIDE_ABS_BOUND -> "SELECT COUNT(*) FROM " + table + " WHERE " + first + " <= -" + spec.upper() + " OR "
+				+ first + " >= " + spec.upper();
+		case SCALE_LOSS ->
+			"SELECT COUNT(*) FROM " + table + " WHERE " + first + " <> ROUND(" + first + ", " + spec.number() + ")";
+		case MAX_LENGTH -> "SELECT COUNT(*) FROM " + table + " WHERE " + Objects.requireNonNull(lengthFunction) + "("
+				+ first + ") > " + spec.number();
 		case ORPHANS -> {
 			final String alias = "c.";
 			final List<String> child = columns.stream().map(column -> alias + column).toList();
@@ -533,12 +531,11 @@ final class LiveDataChecks {
 			for (int i = 0; i < child.size(); i++) {
 				join.add("p." + dialect.quote(spec.refColumns().get(i)) + " = " + child.get(i));
 			}
-			final String missing = "NOT EXISTS (SELECT 1 FROM " + ref + " p WHERE " + String.join(" AND ", join)
-					+ ")";
+			final String missing = "NOT EXISTS (SELECT 1 FROM " + ref + " p WHERE " + String.join(" AND ", join) + ")";
 			yield "SELECT COUNT(*) FROM " + table + " c WHERE " + keyCondition(child, spec.matchFull(), missing);
 		}
-		case NON_NULL_KEYS -> "SELECT COUNT(*) FROM " + table + " WHERE "
-				+ keyCondition(columns, spec.matchFull(), null);
+		case NON_NULL_KEYS ->
+			"SELECT COUNT(*) FROM " + table + " WHERE " + keyCondition(columns, spec.matchFull(), null);
 		case CHECK_VIOLATION -> "SELECT COUNT(*) FROM " + table + " WHERE NOT (" + spec.expression() + ")";
 		case UNSUPPORTED -> throw new IllegalStateException("not executable");
 		};
@@ -548,8 +545,8 @@ final class LiveDataChecks {
 	 * Rows that violate a foreign key: under MATCH SIMPLE a key with any NULL is
 	 * not checked; under MATCH FULL a partly NULL key violates as well.
 	 *
-	 * @param missing condition that the referenced row is missing, or
-	 *                {@code null} when no row can be referenced
+	 * @param missing condition that the referenced row is missing, or {@code null}
+	 *                when no row can be referenced
 	 */
 	private static String keyCondition(final List<String> columns, final boolean full, final String missing) {
 		final String allNonNull = columns.stream().map(column -> column + " IS NOT NULL")
@@ -559,7 +556,8 @@ final class LiveDataChecks {
 		}
 		final String allNull = columns.stream().map(column -> column + " IS NULL").collect(Collectors.joining(" AND "));
 		final String partial = "NOT (" + allNull + ") AND (" + anyNull(columns) + ")";
-		return missing == null ? "NOT (" + allNull + ")" : "(" + partial + ") OR (" + allNonNull + " AND " + missing + ")";
+		return missing == null ? "NOT (" + allNull + ")"
+				: "(" + partial + ") OR (" + allNonNull + " AND " + missing + ")";
 	}
 
 	private static String anyNull(final List<String> columns) {

@@ -27,7 +27,10 @@ public record SchemaDriftCoverage(List<String> checkedObjectTypes, List<String> 
 	public static final String SCOPE_NOTE = "Only the containers of the expected input were compared; objects "
 			+ "outside them were not read or checked.";
 
-	/** Recorded when a property left unset in the expected Schema matches any actual value. */
+	/**
+	 * Recorded when a property left unset in the expected Schema matches any actual
+	 * value.
+	 */
 	public static final String UNSET_EXPECTED_NOTE = "Properties that the expected Schema leaves unset were "
 			+ "treated as database defaults and not compared.";
 

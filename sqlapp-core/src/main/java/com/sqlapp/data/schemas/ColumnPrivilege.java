@@ -22,6 +22,7 @@ package com.sqlapp.data.schemas;
 import static com.sqlapp.util.CommonUtils.cast;
 import static com.sqlapp.util.CommonUtils.compare;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
@@ -58,8 +59,35 @@ public final class ColumnPrivilege extends AbstractObjectPrivilege<ColumnPrivile
 
 	@Override
 	public ColumnPrivilege setColumnName(String columnName) {
+		if (Objects.equals(this.columnName, columnName))
+			return this;
 		this.columnName = columnName;
+		invalidateLookup();
 		return this;
+	}
+
+	@Override
+	public ColumnPrivilege setSchemaName(String schemaName) {
+		if (!Objects.equals(getSchemaName(), schemaName)) {
+			super.setSchemaName(schemaName);
+			invalidateLookup();
+		}
+		return this;
+	}
+
+	@Override
+	public ColumnPrivilege setObjectName(String objectName) {
+		if (!Objects.equals(getObjectName(), objectName)) {
+			super.setObjectName(objectName);
+			invalidateLookup();
+		}
+		return this;
+	}
+
+	private void invalidateLookup() {
+		var parent = getParent();
+		if (parent != null)
+			parent.invalidateLookup();
 	}
 
 	@Override

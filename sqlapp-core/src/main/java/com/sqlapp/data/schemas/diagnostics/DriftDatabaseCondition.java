@@ -12,8 +12,7 @@ import java.util.Objects;
  * @param source          {@code SCHEMA}, {@code OPTIONS} or
  *                        {@code SCHEMA_AND_OPTIONS}
  */
-public record DriftDatabaseCondition(String product, String expectedVersion, String actualVersion,
-		String source) {
+public record DriftDatabaseCondition(String product, String expectedVersion, String actualVersion, String source) {
 
 	public DriftDatabaseCondition {
 		Objects.requireNonNull(product, "product");
