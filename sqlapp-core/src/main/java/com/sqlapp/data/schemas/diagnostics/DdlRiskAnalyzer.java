@@ -162,38 +162,54 @@ public final class DdlRiskAnalyzer {
 
 	static DatabaseCondition resolveDatabase(final DbCommonObject<?> before, final DbCommonObject<?> after,
 			final DdlRiskOptions options) {
+		return resolveDatabase(before, after, options.databaseProduct(), options.databaseVersion(), "before", "after",
+				"DDL risk diagnostics compare two states of one database; "
+						+ "use the migration assessment for a migration between products.");
+	}
+
+	/**
+	 * Resolves the database product and versions of two inputs of one product.
+	 *
+	 * @param configuredProduct product from the options, or {@code null}
+	 * @param configuredVersion version from the options, or {@code null}
+	 * @param beforeLabel       name of the first input in messages
+	 * @param afterLabel        name of the second input in messages
+	 * @param crossProductHint  explanation appended when the products differ
+	 */
+	static DatabaseCondition resolveDatabase(final DbCommonObject<?> before, final DbCommonObject<?> after,
+			final String configuredProduct, final String configuredVersion, final String beforeLabel,
+			final String afterLabel, final String crossProductHint) {
 		final Product from = product(before);
 		final Product to = product(after);
 		final String product;
-		final boolean productFromOptions = options.databaseProduct() != null;
+		final boolean productFromOptions = configuredProduct != null;
 		if (productFromOptions) {
-			product = options.databaseProduct();
-			checkContradiction("product", "before", from.name(), product);
-			checkContradiction("product", "after", to.name(), product);
+			product = configuredProduct;
+			checkContradiction("product", beforeLabel, from.name(), product);
+			checkContradiction("product", afterLabel, to.name(), product);
 		} else if (from.name() == null && to.name() == null) {
 			throw missing("The database product is recorded in neither Schema XML file.");
 		} else if (from.name() == null || to.name() == null) {
-			throw missing("Only the " + (from.name() == null ? "after" : "before") + " Schema XML records the "
+			throw missing("Only the " + (from.name() == null ? afterLabel : beforeLabel) + " Schema XML records the "
 					+ "database product. It is not copied to the other input; set it for both inputs.");
 		} else if (!from.name().equalsIgnoreCase(to.name())) {
 			throw new DiagnosticConfigurationException("The inputs are of different database products (" + from.name()
-					+ ", " + to.name() + "). DDL risk diagnostics compare two states of one database; "
-					+ "use the migration assessment for a migration between products.");
+					+ ", " + to.name() + "). " + crossProductHint);
 		} else {
 			product = to.name();
 		}
 		final String beforeVersion;
 		final String afterVersion;
-		final boolean versionFromOptions = options.databaseVersion() != null;
+		final boolean versionFromOptions = configuredVersion != null;
 		if (versionFromOptions) {
-			checkVersion("before", from.version(), options.databaseVersion());
-			checkVersion("after", to.version(), options.databaseVersion());
-			beforeVersion = options.databaseVersion();
-			afterVersion = options.databaseVersion();
+			checkVersion(beforeLabel, from.version(), configuredVersion);
+			checkVersion(afterLabel, to.version(), configuredVersion);
+			beforeVersion = configuredVersion;
+			afterVersion = configuredVersion;
 		} else if (from.version() == null && to.version() == null) {
 			throw missing("The database version is recorded in neither Schema XML file.");
 		} else if (from.version() == null || to.version() == null) {
-			throw missing("Only the " + (from.version() == null ? "after" : "before") + " Schema XML records the "
+			throw missing("Only the " + (from.version() == null ? afterLabel : beforeLabel) + " Schema XML records the "
 					+ "database version. It is not copied to the other input; set it for both inputs.");
 		} else {
 			beforeVersion = from.version();
