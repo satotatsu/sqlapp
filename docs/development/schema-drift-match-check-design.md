@@ -1,6 +1,6 @@
 # Schema drift match check
 
-Status: draft specification for review (2026-12-12). Not implemented.
+Status: draft specification for review (2026-12-12). First release implemented on the same day; see section 9.
 
 Type and setting names in this document are proposals for new APIs and do not imply
 that such APIs already exist.
@@ -91,9 +91,11 @@ decided outcomes. Users who want such differences to fail set
 
 DRIFT001 and DRIFT002 apply to every in-scope object type in this list (tables,
 columns, constraints, indexes, views, materialized views, sequences).
-Each compared object produces one `RuleEvaluation` per applicable rule, so a matching
-object is recorded as `NO_RISK_DETECTED`, not omitted. A finding records the property
-name and both values.
+An object present on both sides produces one `RuleEvaluation` per content rule of its
+type (for example DRIFT003, DRIFT004 and DRIFT010 for a column), so a matching object
+is recorded as `NO_RISK_DETECTED`, not omitted. An object on only one side is evaluated
+by DRIFT001 or DRIFT002; the children of a missing or extra table are not listed one
+by one. A finding records the property name and both values.
 
 Out of scope in this release, listed with `OUT_OF_SCOPE` and a reason, never silently
 dropped: routines, triggers, synonyms, types, domains, packages, privileges, users and
@@ -112,7 +114,7 @@ unused-suppression warnings, and the separation of policy failure from execution
 failure. A failure to connect or read metadata is an execution failure
 (`INPUT_ERROR`), never `INDETERMINATE`.
 
-The report is a new artifact type (`schemaDriftReport`) with the shared envelope. In
+The report is a new artifact type (`sqlapp.schema-drift-report`) with the shared envelope. In
 addition to the DDL risk fields it records the source of the actual side (file with its
 SHA-256, or connection with product/version and the time of reading, without the
 password or URL credentials) and the equals-handler settings. Displays say "drift
@@ -173,3 +175,40 @@ Giving both `actualSchemaFile` and a data source is a configuration error.
   the local PostgreSQL used by other integration tests; the other tests need no
   database).
 - A connection or read failure is an execution failure with a failure report.
+
+## 9. First-release implementation status (2026-12-12)
+
+The user guide is [Schema drift match check](../gradle-plugin/schema-drift.md).
+
+- core: `SchemaDriftAnalyzer`, `SchemaDriftRules` (DRIFT001 to DRIFT010) and the
+  result types in `com.sqlapp.data.schemas.diagnostics`. The database condition
+  resolution of the DDL risk diagnostics is shared.
+- command: `CheckSchemaDriftCommand`, YAML configuration, and JSON / Markdown /
+  console output (`SchemaDriftReport`).
+- Gradle: `checkSchemaDrift` / `CheckSchemaDriftTask`, with an optional data source.
+
+Decisions made during the implementation:
+
+- Text comparison ignores only whitespace outside quoted text and parentheses that
+  enclose the whole expression; letter case is kept. Statements stored as lines are
+  joined with line breaks before comparing.
+- A live database is read only for an expected Catalog or Schema, and only the schemas
+  named in it. For a Table, use `actualSchemaFile`. A schema the database does not
+  have is reported as missing.
+- Connection settings are never read from the YAML configuration; they always come
+  from the command's data source or the task's `dataSource`. The report records the
+  time of reading and the product/version, never the JDBC URL.
+- Identity properties (name, catalog, schema, table name) of matched objects are not
+  compared. A qualifying catalog or schema name that the expected input leaves unset,
+  such as the referenced table's catalog of a foreign key, is not a difference.
+- Collation and character set are column definition (DRIFT003). Remarks are DRIFT010.
+  Index storage options (table space, compression, partitioning) and the backing index
+  name of a constraint are DRIFT010.
+- View columns, constraints and indexes of views are derived from the statement and
+  not compared. Partition children of an actual table are out of scope.
+- DRIFT009 pairing ignores DRIFT010 properties, so a renamed index with a different
+  comment is still paired.
+
+Verification: core unit tests, command tests including an HSQLDB database read live
+and as a snapshot with the same result, and Gradle task tests. Other products are not
+yet verified against a real database.
