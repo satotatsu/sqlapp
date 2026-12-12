@@ -26,7 +26,6 @@ import com.sqlapp.data.db.metadata.FunctionReader;
 import com.sqlapp.data.db.metadata.RoutineArgumentReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.Function;
-import com.sqlapp.data.schemas.NamedArgument;
 import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
 
@@ -70,57 +69,17 @@ public class HiRDBFunctionReader extends FunctionReader {
 					if (valid != null)
 						routine.getSpecifics().put("hirdb.VALID", valid);
 					result.add(routine);
-					routine.getSpecifics().put("hirdb.parameterCount", Integer.toString(rs.getInt("N_PARAM")));
+					int count = rs.getInt("N_PARAM");
+					if (rs.wasNull() || count < 0)
+						throw new SQLException("Missing/invalid HiRDB function parameter count: " + key);
+					routine.getSpecifics().put("hirdb.parameterCount", Integer.toString(count));
 					routines.put(key, routine);
 				}
 				int ordinal = rs.getInt("PARAMETER_NO");
 				if (!rs.wasNull()) {
 					if (ordinal != routine.getArguments().size() + 1)
 						throw new SQLException("Missing/duplicate HiRDB function parameter: " + key + " / " + ordinal);
-					NamedArgument argument = new NamedArgument(getString(rs, "PARAMETER_NAME"));
-					String owner = getString(rs, "UDT_OWNER"), udt = getString(rs, "UDT_NAME");
-					if (udt != null) {
-						argument.setDataType(com.sqlapp.data.db.datatype.DataType.OTHER);
-						argument.getSpecifics().put("hirdb.UDT_OWNER", owner);
-						argument.getSpecifics().put("hirdb.UDT_NAME", udt);
-					} else {
-						String type = getString(rs, "PARAM_DATA_TYPE");
-						String length = getString(rs, "PARAM_DATA_LENGTH");
-						Long precision = null;
-						Integer scale = null;
-						if (length != null && !length.isBlank()) {
-							String value = length.strip();
-							if (value.startsWith("(") && value.endsWith(")"))
-								value = value.substring(1, value.length() - 1);
-							if (!value.matches("\\s*[0-9]+\\s*(?:,\\s*[0-9]+\\s*)?"))
-								throw new SQLException("Invalid HiRDB parameter length: " + length);
-							String[] parts = value.split(",");
-							precision = Long.valueOf(parts[0].strip());
-							if (parts.length == 2)
-								scale = Integer.valueOf(parts[1].strip());
-						}
-						String lob = getString(rs, "PARAM_LOB_LENGTH");
-						if (lob != null && !lob.isBlank()) {
-							precision = Long.valueOf(lob.strip());
-							String unit = getString(rs, "PARAM_LOB_LENGTH_TYPE");
-							long factor = unit == null || unit.isBlank() ? 1 : switch (unit) {
-							case "K" -> 1024L;
-							case "M" -> 1048576L;
-							case "G" -> 1073741824L;
-							default -> throw new SQLException("Unknown LOB length unit: " + unit);
-							};
-							precision = Math.multiplyExact(precision, factor);
-						}
-						if (!getDialect().setDbType(type, precision, scale, argument))
-							throw new SQLException("Unsupported HiRDB function parameter type: " + type);
-					}
-					if (rs.getObject("MAX_ELM") != null)
-						argument.setArrayDimension(1);
-					String charset = getString(rs, "PARMCSET_NAME");
-					if (charset != null) {
-						argument.setCharacterSet(charset);
-						argument.getSpecifics().put("hirdb.PARMCSET_SCHEMA", getString(rs, "PARMCSET_SCHEMA"));
-					}
+					var argument = HiRDBRoutineSupport.readParameter(getDialect(), rs);
 					routine.getArguments().add(argument);
 				}
 			}

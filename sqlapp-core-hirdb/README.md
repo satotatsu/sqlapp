@@ -51,9 +51,9 @@ No existing public API or configuration format is changed.
 | Table DDL | Basic permanent tables, defaults, NOT NULL, unnamed PRIMARY KEY, column/table CHECK, FOREIGN KEY, separate basic indexes and comments |
 | Table changes | Diff-based ADD/DROP columns, rename table/column, widening supported character/binary lengths, SET/DROP DEFAULT, indexes, comments and unnamed primary-key ADD/DROP; unsupported differences fail explicitly |
 | Sequences | CREATE/DROP and set-based dictionary reading; native LOG INTERVAL, public usage and RD area; current value/restart is unavailable |
-| Stored definitions | Procedure/function/trigger readers retain complete executable CREATE definitions; CREATE requires that definition; function DROP requires an unimplemented argument signature |
+| Stored definitions | Procedure/function/trigger readers retain complete executable CREATE definitions; function parameters are also modeled for signature-qualified DROP, including overloads |
 | Other DDL | CREATE/DROP SCHEMA AUTHORIZATION and PURGE TABLE; DROP SCHEMA intrinsically removes schema contents |
-| Index DDL | Basic B-tree indexes; normal, UNIQUE and PRIMARY CLUSTER KEY inside CREATE TABLE; column order and RD area |
+| Index DDL | Basic B-tree indexes; normal, UNIQUE and PRIMARY CLUSTER KEY inside CREATE TABLE; MASTER.IXXML plugin indexes with RD area and plugin settings |
 | View DDL | Full `definition` source, or `statement` with optional modeled column aliases |
 | RD areas | Optional `Table.tableSpaceName` and `Index.tableSpaceName` generate `IN <area>`; primary-key area is retained in the `hirdb.RDAREA_NAME` constraint specific |
 | Metadata | Schemas containing tables/views, permanent tables and their remarks/RD areas, columns using JDBC, basic indexes, primary keys, foreign keys, CHECK expressions with explicit source encoding, full view source |
@@ -70,7 +70,36 @@ with `indexType=Clustered`; model a primary cluster key as the primary
 The dictionary's generated cluster index name is retained for inspection; CREATE
 does not emit it because HiRDB assigns the backing name. Standalone CREATE/DROP
 INDEX and primary-key ALTER operations reject cluster keys. They must be recreated
-with the table, rather than silently changed to ordinary indexes.
+with the table, rather than silently changed to ordinary indexes. Diff-based
+ALTER can change an existing non-primary cluster key's uniqueness using
+`CHANGE CLUSTER KEY [UNIQUE]`. HiRDB requires an empty table; the server enforces
+this condition, and generation never purges data to satisfy it. Key column/order,
+RD-area and primary-cluster-key changes remain explicitly unsupported.
+
+Model an IXXML index with `IndexType.Xml`, one ascending XML column and an explicit
+LOB RD area in `tableSpaceName`. Its plugin type is `MASTER.IXXML`;
+`hirdb.INDEX_TYPE_OWNER` and `hirdb.INDEX_TYPE_NAME` preserve the catalog identity.
+Optional `hirdb.PLUGIN_DESCRIPTION` holds the plugin option text and is emitted as
+an escaped SQL string. Other plugin types and partial-structure XML indexes are
+not translated into IXXML indexes. The target LOB area must have sufficient space,
+an assigned buffer and be available for this plugin index; a sample index's
+occupied RD area cannot simply be reused by a second index.
+
+HiRDB's `MASTER.XML` maps to `DataType.SQLXML`. The old driver reports all abstract
+types as `ADT`; one additional set-based SQL_COLUMNS query resolves XML columns
+by their actual owner/type. Unknown abstract types and unsupported column plugin
+options fail explicitly. XML text literals use `XMLPARSE(DOCUMENT ...)` and must
+have an encoding declaration compatible with the server. Direct XML JDBC value
+transfer is not implemented; use explicit XMLSERIALIZE/XMLPARSE SQL as appropriate.
+
+Function metadata joins SQL_ROUTINE_PARAMS by schema and specific name in one
+query. Ordered arguments, length/scale, qualified UDT identities and character
+sets are retained in addition to the full CREATE definition. DROP uses those
+types, preserves overload identity and supports PUBLIC functions. Missing or
+duplicate parameters fail explicitly. `hirdb.parameterCount` records the verified
+catalog count, including zero. Source-only legacy models need modeled arguments
+or an explicitly verified zero count before DROP. Array signatures remain
+unsupported. No WITH PROGRAM clause is added to invalidate dependent programs.
 
 VARCHAR/NVARCHAR and BINARY require an explicit length. National-character types
 depend on server character encoding and cannot be defined on every HiRDB system
@@ -126,7 +155,7 @@ other table changes use the restricted diff-based ALTER implementation above.
 Catalog queries are local to this module. A table set uses one `SQL_TABLES`
 query, one JDBC `getColumns` call, two set-based index queries (indexes and
 primary keys), one `SQL_REFERENTIAL_CONSTRAINTS` query and one `SQL_CHECKS` query
-(six calls in total). The query count does
+(six calls in total, or seven when abstract-column resolution is needed). The query count does
 not grow per table or column. Multiple-table JDBC selections are widened and
 filtered in memory, rather than narrowed to the first selected table.
 
@@ -157,8 +186,9 @@ recovery settings still require catalog enrichment before round-trip support.
 ## Remaining work before claiming server support
 
 - Remaining ALTER TABLE changes, standalone CHECK/FOREIGN KEY changes, catalog DDL,
-  routine argument modeling/function DROP, synonyms, privileges and temporary tables.
-- Plugin/partitioned indexes, independent cluster-key changes, advanced table storage and column attributes.
+  procedure argument modeling, array function signatures, synonyms, privileges and temporary tables.
+- Other plugin/partial-structure/partitioned indexes, cluster-key column/order changes,
+  advanced table storage and column attributes.
 - Arrays, user-defined type metadata, sequence current values/identity behavior,
   pagination and dummy-table SELECT.
 - JDBC bulk transfer behavior, transaction guarantees, DDL rollback behavior,
@@ -210,14 +240,24 @@ Dictionary CHAR padding and parenthesized sequence DECIMAL precision are handled
 The fixture creates triggers before dependent procedures and drops procedures
 first; it does not invalidate other programs with WITH PROGRAM.
 
-USER1-wide metadata extraction passes the sample cluster keys but still fails
-explicitly on XML_TBL's IXXML plugin index SI_IDX. Generic function DROP remains
-unsupported because the reader does not model a safe argument-type signature;
-the fixture uses its known INTEGER signature for cleanup. Sequence current values
-remain unavailable. The tests do not modify existing sample tables.
+USER1-wide metadata extraction, including XML_TBL and SI_IDX, now passes. A
+dedicated IXXML index is created, read, dropped and recreated with its SAMECASE
+option; a matching-encoding XML document is inserted and queried with XMLEXISTS.
+Cluster uniqueness is toggled in both directions; duplicates are rejected in
+unique mode and accepted in nonunique mode, and changes on nonempty tables are
+rejected by the server. Catalog-derived DROP is verified for INTEGER/VARCHAR
+overloads and a zero-argument function. Sequence current values remain unavailable.
+The tests do not modify existing sample tables.
 
 With explicit authorization for dedicated test objects, set `HIRDB_ALLOW_DDL=true`
 and select the dedicated-object tests:
+
+For the XML test also set `HIRDB_XML_INDEX_RDAREA` to a dedicated, empty, sufficiently
+large LOB RD area with a buffer assignment, and `HIRDB_XML_ENCODING` to the server's
+XML encoding (the standard local trial was verified with `Shift_JIS`). The local
+verification temporarily created a separate LOB area using the installed sample's
+20000-segment allocation and an existing 8KB buffer; it did not resize sample areas.
+These administrative storage operations are not automated by the test task.
 
 ```powershell
 .\gradlew.bat :sqlapp-core-hirdb:hirdbIntegrationTest `
@@ -229,7 +269,7 @@ and select the dedicated-object tests:
 Only `SQLAPP_HIRDB_*` test objects in `HIRDB_SCHEMA` are created and cleaned up.
 An existing object with the same name causes CREATE to fail and is never dropped.
 Without this environment flag the DDL tests are skipped. The schema-wide smoke
-test reads metadata only and is subject to the plugin-index limitation above.
+test reads metadata only and still rejects unsupported plugin types.
 Keep credentials in environment variables. Trial tests remain outside ordinary
 `test`/`check` and need the driver supplied explicitly.
 
@@ -298,11 +338,14 @@ HiRDBの構文に変換できないため拒否します。CHECK制約の取得�
 完全なCREATE定義の取得・再生成、HiRDB固有の間隔型を追加しました。順序数生成子の現在値、
 CHECK・外部キーの単独追加削除、繰返し列、物理配置・列属性の完全な往復は未対応です。
 通常・UNIQUE・PRIMARYクラスタキーは`IndexType.Clustered`でモデル化し、表のCREATE内に
-生成します。列順・降順・一意性・RDエリアを保持した実機再生成を確認しました。クラスタキーの
-単独変更は未対応です。INTEGER・SMALLINT・DECIMALシーケンス、引数付き手続き・関数、
+生成します。列順・降順・一意性・RDエリアを保持した実機再生成を確認しました。空表では非PRIMARY
+クラスタキーの一意性を単独で切替可能です。列の入替などは未対応です。INTEGER・SMALLINT・DECIMALシーケンス、引数付き手続き・関数、
 行トリガも取得→削除→再生成→実行を確認しました。ソースはASCIIで検証しており、非ASCIIの
-文字コードは別途確認が必要です。関数の汎用DROPは引数型シグネチャが未モデル化のため未対応です。
-USER1全体の取得はクラスタ索引を通過しますが、XMLプラグイン索引`SI_IDX`で停止します。
+文字コードは別途確認が必要です。関数の汎用DROPはカタログから一括取得した引数型で生成し、
+オーバーロードと引数なし関数も実機確認済みです。配列シグネチャは未対応です。
+XMLプラグイン索引`SI_IDX`を含むUSER1全体の取得も成功しました。専用IXXML索引は設定保持・
+再生成と、XML文書の挿入・XMLEXISTS検索を検証しました。XML列は`DataType.SQLXML`として
+解決します。実機テストには`HIRDB_XML_INDEX_RDAREA`と`HIRDB_XML_ENCODING`も必要です。
 
 通常テストはDB接続なしです。実機テストは別タスクです。専用オブジェクトの作成・変更・削除には
 追加で`HIRDB_ALLOW_DDL=true`を設定し、上記の専用テストメソッドを選択してください。

@@ -203,6 +203,21 @@ public class HiRDB extends Dialect {
 	}
 
 	@Override
+	public boolean supportsLimit() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsLimitOffset() {
+		return true;
+	}
+
+	@Override
+	public com.sqlapp.data.db.dialect.hirdb.util.HiRDBSqlBuilder createSqlBuilder() {
+		return new com.sqlapp.data.db.dialect.hirdb.util.HiRDBSqlBuilder(this);
+	}
+
+	@Override
 	public boolean supportsSequence() {
 		return true;
 	}
@@ -280,6 +295,12 @@ public class HiRDB extends Dialect {
 
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
+		if (value != null && column.getDataType() == com.sqlapp.data.db.datatype.DataType.SQLXML) {
+			if (!(value instanceof String text))
+				throw new IllegalArgumentException(
+						"HiRDB XML literals require XML text; direct XML JDBC values are not supported");
+			return "XMLPARSE(DOCUMENT " + toStringLiteral(text) + ")";
+		}
 		if (value != null && (column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_YEAR_TO_DAY
 				|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_HOUR_TO_SECOND))
 			return new HiRDBIntervalJdbcTypeHandler(column.getDataType()).literal(value);

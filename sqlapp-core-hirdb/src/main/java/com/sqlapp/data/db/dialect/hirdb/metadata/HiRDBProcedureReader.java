@@ -46,7 +46,7 @@ public class HiRDBProcedureReader extends ProcedureReader {
 	@Override
 	protected List<Procedure> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Procedure> result = new ArrayList<>();
-		var seen = new HashSet<List<String>>();
+		var routines = new LinkedHashMap<List<String>, Procedure>();
 		execute(connection, getSqlNodeCache().getString("procedures.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
@@ -54,22 +54,39 @@ public class HiRDBProcedureReader extends ProcedureReader {
 						specific = getString(rs, "SPECIFIC_NAME");
 				if (getReaderOptions().isExcludeSystemObjects() && "MASTER".equals(schema))
 					return;
-				if (!seen.add(List.of(schema, specific == null ? name : specific)))
-					throw new SQLException("Duplicate HiRDB routine: " + schema + "." + name);
-				String source = HiRDBSourceSupport.decode((HiRDB) getDialect(), rs.getBytes("DEF_SOURCE"),
-						rs.getInt("SOURCE_SIZE"), schema + "." + name);
-				HiRDBSourceSupport.requireCreate(source, "PROCEDURE", schema + "." + name);
-				var routine = new Procedure(name);
-				routine.setSchemaName(schema);
-				routine.setSpecificName(specific);
-				routine.setDefinition(source);
-				routine.setRemarks(getString(rs, "ROUTINE_COMMENT"));
-				String valid = getString(rs, "ROUTINE_VALID");
-				if (valid != null)
-					routine.getSpecifics().put("hirdb.VALID", valid);
-				result.add(routine);
+				var key = List.of(schema, specific == null ? name : specific);
+				var routine = routines.get(key);
+				if (routine == null) {
+					String source = HiRDBSourceSupport.decode((HiRDB) getDialect(), rs.getBytes("DEF_SOURCE"),
+							rs.getInt("SOURCE_SIZE"), schema + "." + name);
+					HiRDBSourceSupport.requireCreate(source, "PROCEDURE", schema + "." + name);
+					routine = new Procedure(name);
+					routine.setSchemaName(schema);
+					routine.setSpecificName(specific);
+					routine.setDefinition(source);
+					routine.setRemarks(getString(rs, "ROUTINE_COMMENT"));
+					String valid = getString(rs, "ROUTINE_VALID");
+					if (valid != null)
+						routine.getSpecifics().put("hirdb.VALID", valid);
+					result.add(routine);
+					int count = rs.getInt("N_PARAM");
+					if (rs.wasNull() || count < 0)
+						throw new SQLException("Missing/invalid HiRDB procedure parameter count: " + key);
+					routine.getSpecifics().put("hirdb.parameterCount", Integer.toString(count));
+					routines.put(key, routine);
+				}
+				int ordinal = rs.getInt("PARAMETER_NO");
+				if (!rs.wasNull()) {
+					if (ordinal != routine.getArguments().size() + 1)
+						throw new SQLException("Missing/duplicate HiRDB procedure parameter: " + key + " / " + ordinal);
+					var argument = HiRDBRoutineSupport.readParameter(getDialect(), rs);
+					routine.getArguments().add(argument);
+				}
 			}
 		});
+		for (var routine : result)
+			if (Integer.parseInt(routine.getSpecifics().get("hirdb.parameterCount")) != routine.getArguments().size())
+				throw new IllegalStateException("Incomplete HiRDB procedure signature: " + routine.getName());
 		return result;
 	}
 

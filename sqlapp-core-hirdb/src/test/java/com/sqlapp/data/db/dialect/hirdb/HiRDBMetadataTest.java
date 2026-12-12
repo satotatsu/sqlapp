@@ -161,6 +161,41 @@ class HiRDBMetadataTest {
 	}
 
 	@Test
+	void resolvesXmlAbstractColumnsInOneAdditionalQueryAcrossTables() {
+		var typeRows = List.of(
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "COLUMN_NAME", "DOC", "UDT_OWNER", "MASTER", "UDT_NAME",
+						"XML", "PLUGIN_DESCRIPTION", null),
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "COLUMN_NAME", "DOC", "UDT_OWNER", "MASTER", "UDT_NAME",
+						"XML", "PLUGIN_DESCRIPTION", null));
+		var base = FakeJdbc.connection(calls, queries, sql -> typeRows);
+		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
+			if (method.getName().equals("getColumns")) {
+				calls.incrementAndGet();
+				return FakeJdbc.rows(List.of(column("A", "T", "DOC", "ADT", java.sql.Types.OTHER, 0),
+						column("A", "U", "DOC", "ADT", java.sql.Types.OTHER, 0)));
+			}
+			return method.invoke(FakeJdbc.metadata("HiRDB", "10.00"), args);
+		});
+		var connection = FakeJdbc.proxy(Connection.class,
+				(proxy, method, args) -> method.getName().equals("getMetaData") ? metadata : method.invoke(base, args));
+		var reader = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
+				.getColumnReader();
+		var context = new com.sqlapp.data.parameter.ParametersContext();
+		context.put("schemaName", "A");
+		context.put("tableName", List.of("T", "U"));
+		var columns = reader.getAll(connection, context);
+		assertEquals(2, calls.get());
+		assertEquals(1, queries.size());
+		assertEquals(2, columns.size());
+		for (var column : columns) {
+			assertEquals(com.sqlapp.data.db.datatype.DataType.SQLXML, column.getDataType());
+			assertNull(column.getLength());
+		}
+		typeRows.getFirst().put("UDT_NAME", "OTHER_TYPE");
+		assertThrows(RuntimeException.class, () -> reader.getAll(connection, context));
+	}
+
+	@Test
 	void readsColumnsInOneJdbcCallAndNormalizesTimestampSize() {
 		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
 			if (method.getName().equals("getColumns")) {
@@ -177,14 +212,15 @@ class HiRDBMetadataTest {
 			default -> FakeJdbc.fallback(method.getReturnType());
 			};
 		});
-		var connection = FakeJdbc.proxy(Connection.class, (proxy, method,
-				args) -> method.getName().equals("getMetaData") ? metadata : FakeJdbc.fallback(method.getReturnType()));
+		var base = FakeJdbc.connection(calls, queries, sql -> List.of());
+		var connection = FakeJdbc.proxy(Connection.class,
+				(proxy, method, args) -> method.getName().equals("getMetaData") ? metadata : method.invoke(base, args));
 		var reader = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
 				.getColumnReader();
 		var context = new com.sqlapp.data.parameter.ParametersContext();
 		context.put("tableName", List.of("T", "U"));
 		var columns = reader.getAll(connection, context);
-		assertEquals(1, calls.get());
+		assertEquals(2, calls.get());
 		assertEquals(2, columns.size());
 		assertEquals(6L, columns.getFirst().getLength());
 		assertEquals("MVARCHAR", columns.get(1).getDataTypeName());
@@ -232,7 +268,7 @@ class HiRDBMetadataTest {
 				.withOptions(Map.of(HiRDB.METADATA_CHARSET_OPTION, "UTF-8"));
 		var tables = configured.getCatalogReader().getSchemaReader().getTableReader().getAllFull(connection);
 		assertEquals(2, tables.size());
-		assertEquals(6, calls.get());
+		assertEquals(7, calls.get());
 		assertEquals(1, tables.get(0).getColumns().size());
 		assertEquals(1, tables.get(1).getColumns().size());
 		assertEquals(1, tables.get(0).getConstraints().getUniqueConstraints().size());

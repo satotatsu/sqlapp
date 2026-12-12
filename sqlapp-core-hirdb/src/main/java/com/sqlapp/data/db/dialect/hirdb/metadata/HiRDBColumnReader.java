@@ -32,7 +32,8 @@ import com.sqlapp.data.schemas.ProductVersionInfo;
 import com.sqlapp.jdbc.ExResultSet;
 
 /**
- * Uses one JDBC getColumns call for the requested set, with no per-column SQL.
+ * Uses one JDBC getColumns call and, for abstract types, one set-based catalog
+ * query for the requested set. Never queries per column.
  */
 public class HiRDBColumnReader extends JdbcColumnReader {
 	/**
@@ -64,6 +65,47 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 					validateGeneratedColumn(rs, column);
 					result.add(column);
 				}
+			}
+			if (!result.isEmpty()) {
+				var unresolved = new java.util.HashMap<List<String>, Column>();
+				var columnsByName = new java.util.HashMap<List<String>, Column>();
+				for (var column : result) {
+					columnsByName.put(List.of(column.getSchemaName(), column.getTableName(), column.getName()), column);
+					if (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER)
+						unresolved.put(List.of(column.getSchemaName(), column.getTableName(), column.getName()),
+								column);
+				}
+				execute(connection, getSqlNodeCache().getString("column-types.sql"), context,
+						new HiRDBResultSetNextHandler() {
+							@Override
+							public void handleResultSetNext(ExResultSet rs) throws SQLException {
+								var key = List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME"),
+										getString(rs, "COLUMN_NAME"));
+								var column = columnsByName.get(key);
+								if (column == null)
+									return;
+								Object maxValue = rs.getObject("MAX_ELM");
+								if (maxValue != null) {
+									int maxElements = ((Number) maxValue).intValue();
+									if (maxElements < 2 || maxElements > 30000)
+										throw new SQLException("Invalid HiRDB array bound: " + key);
+									column.setArrayDimension(1).setArrayDimensionLowerBound(1)
+											.setArrayDimensionUpperBound(maxElements);
+								}
+								if (!unresolved.containsKey(key))
+									return;
+								String owner = getString(rs, "UDT_OWNER"), name = getString(rs, "UDT_NAME");
+								if (!"MASTER".equals(owner) || !"XML".equals(name)
+										|| rs.getString("PLUGIN_DESCRIPTION") != null)
+									throw new SQLException("Unsupported HiRDB abstract column type/options: " + key
+											+ " / " + owner + "." + name);
+								getDialect().setDbType("XML", null, null, column);
+								column.setLength((Long) null).setScale((Integer) null);
+								unresolved.remove(key);
+							}
+						});
+				if (!unresolved.isEmpty())
+					throw new SQLException("Unresolved HiRDB column types: " + unresolved.keySet());
 			}
 			return result;
 		} catch (SQLException ex) {

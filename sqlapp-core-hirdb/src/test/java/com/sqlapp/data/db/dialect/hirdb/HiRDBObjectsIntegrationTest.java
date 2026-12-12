@@ -233,6 +233,10 @@ class HiRDBObjectsIntegrationTest {
 			f.connection.commit();
 			assertThrows(SQLException.class, () -> f.execute("INSERT INTO " + f.name("CL_ALT") + " VALUES (1)"));
 			f.connection.rollback();
+			var revert = registry.getSqlFactory(table, SqlType.ALTER).createDiffSql(target.diff(table));
+			assertThrows(SQLException.class, () -> f.execute(revert.getFirst().getSqlText()),
+					"HiRDB must reject cluster uniqueness changes on a nonempty table");
+			f.connection.rollback();
 			f.execute("PURGE TABLE " + f.name("CL_ALT"));
 			for (var operation : registry.getSqlFactory(table, SqlType.ALTER).createDiffSql(target.diff(table)))
 				f.execute(operation.getSqlText());
@@ -268,9 +272,198 @@ class HiRDBObjectsIntegrationTest {
 			f.connection.rollback();
 			f.execute(f.sql(loaded, SqlType.DROP));
 			f.execute(ddl);
-			f.execute("INSERT INTO " + f.name("XML_T") + " VALUES (1, NULL)");
+			String xmlEncoding = required("HIRDB_XML_ENCODING");
+			assertTrue(xmlEncoding.matches("[A-Za-z][A-Za-z0-9._-]*"));
+			f.execute("INSERT INTO " + f.name("XML_T") + " VALUES (1, "
+					+ f.dialect.getSqlValueDefinition(table.getColumns().get("DOC"),
+							"<?xml version=\"1.0\" encoding=\"" + xmlEncoding + "\"?><root><item>hello</item></root>")
+					+ ")");
+			assertEquals(1, f.scalar(
+					"SELECT COUNT(*) FROM " + f.name("XML_T") + " WHERE XMLEXISTS('/root/item' PASSING BY VALUE DOC)"));
 			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("XML_T")));
 			f.connection.commit();
+		}
+	}
+
+	@Test
+	void checkAndForeignKeysRecreateAndEnforceRules() throws Exception {
+		try (var f = new Fixture()) {
+			var schema = new Schema(f.schema);
+			var parent = f.table("CON_P");
+			var child = f.table("CON_C");
+			schema.getTables().add(parent);
+			schema.getTables().add(child);
+			var pk = new UniqueConstraint("PK").setPrimaryKey(true);
+			pk.getColumns().add("ID");
+			parent.getConstraints().add(pk);
+			parent.getConstraints().add(new CheckConstraint("SQLAPP_HIRDB_CHECK", "ID > 0"));
+			var fk = new ForeignKeyConstraint("SQLAPP_HIRDB_FKEY");
+			fk.getColumns().add(child.getColumns().get("ID"));
+			fk.setRelatedColumns(parent.getColumns().get("ID"));
+			fk.setDeleteRule(CascadeRule.Cascade).setUpdateRule(CascadeRule.Restrict);
+			child.getConstraints().add(fk);
+			f.create(f.sql(parent, SqlType.CREATE), f.sql(parent, SqlType.DROP));
+			f.create(f.sql(child, SqlType.CREATE), f.sql(child, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			var context = new com.sqlapp.data.parameter.ParametersContext();
+			context.put("schemaName", f.schema);
+			context.put("tableName", List.of(parent.getName(), child.getName()));
+			var loaded = reader.getAllFull(f.connection, context);
+			assertEquals(2, loaded.size());
+			var restored = new Schema(f.schema);
+			for (var table : loaded)
+				restored.getTables().add(table);
+			var loadedParent = restored.getTables().get(parent.getName());
+			var loadedChild = restored.getTables().get(child.getName());
+			assertEquals(1, loadedParent.getConstraints().getCheckConstraints().size());
+			assertEquals(CascadeRule.Cascade,
+					loadedChild.getConstraints().getForeignKeyConstraints().getFirst().getDeleteRule());
+			String parentDdl = f.sql(loadedParent, SqlType.CREATE), childDdl = f.sql(loadedChild, SqlType.CREATE);
+			f.connection.rollback();
+			f.execute(f.sql(child, SqlType.DROP));
+			f.execute(f.sql(parent, SqlType.DROP));
+			f.execute(parentDdl);
+			f.execute(childDdl);
+			f.execute("INSERT INTO " + f.name("CON_P") + " VALUES(1)");
+			f.execute("INSERT INTO " + f.name("CON_C") + " VALUES(1)");
+			f.connection.commit();
+			assertThrows(SQLException.class, () -> f.execute("INSERT INTO " + f.name("CON_P") + " VALUES(-1)"));
+			f.connection.rollback();
+			assertThrows(SQLException.class, () -> f.execute("INSERT INTO " + f.name("CON_C") + " VALUES(99)"));
+			f.connection.rollback();
+			f.execute("DELETE FROM " + f.name("CON_P") + " WHERE ID=1");
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("CON_C")));
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void procedureArgumentsPreserveDirectionsAndCallableOutputs() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("ARG_T");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var procedure = new Procedure("SQLAPP_HIRDB_ARGS").setSchemaName(f.schema);
+			procedure.setDefinition("CREATE PROCEDURE " + f.name("ARGS")
+					+ "(IN X INTEGER, OUT Y INTEGER, INOUT Z INTEGER) LANGUAGE SQL BEGIN SET Y=X+1; SET Z=Z+2; INSERT INTO "
+					+ f.name("ARG_T") + " VALUES(X+1+Z); END");
+			f.create(f.sql(procedure, SqlType.CREATE), f.sql(procedure, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getProcedureReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(procedure.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(3, actual.getArguments().size());
+			assertEquals(
+					List.of(com.sqlapp.jdbc.sql.ParameterDirection.Input, com.sqlapp.jdbc.sql.ParameterDirection.Output,
+							com.sqlapp.jdbc.sql.ParameterDirection.Inout),
+					actual.getArguments().stream().map(NamedArgument::getDirection).toList());
+			f.connection.rollback();
+			f.execute(f.sql(procedure, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			try (var call = f.connection.prepareCall("CALL " + f.name("ARGS") + "(?,?,?)")) {
+				call.setInt(1, 10);
+				call.registerOutParameter(2, Types.INTEGER);
+				call.setInt(3, 20);
+				call.registerOutParameter(3, Types.INTEGER);
+				call.execute();
+				assertEquals(11, call.getInt(2));
+				assertEquals(22, call.getInt(3));
+			}
+			assertEquals(33, f.scalar("SELECT ID FROM " + f.name("ARG_T")));
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void arrayColumnsRecreateWithBoundsAndElementValues() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("ARRAY_T");
+			table.getColumns().add(new Column("VALS").setDataType(DataType.INT).setArrayDimension(1)
+					.setArrayDimensionLowerBound(1).setArrayDimensionUpperBound(3));
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(table.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			var array = actual.getColumns().get("VALS");
+			assertEquals(1, array.getArrayDimension());
+			assertEquals(1, array.getArrayDimensionLowerBound());
+			assertEquals(3, array.getArrayDimensionUpperBound());
+			String ddl = f.sql(actual, SqlType.CREATE);
+			f.connection.rollback();
+			f.execute(f.sql(table, SqlType.DROP));
+			f.execute(ddl);
+			f.execute("INSERT INTO " + f.name("ARRAY_T") + " VALUES(1,ARRAY[10,20,30])");
+			assertEquals(20, f.scalar("SELECT VALS[2] FROM " + f.name("ARRAY_T")));
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void nativePaginationPreservesOrderAndOffset() throws Exception {
+		try (var f = new Fixture()) {
+			var table = f.table("PAGE_T");
+			f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+			for (int i = 1; i <= 5; i++)
+				f.execute("INSERT INTO " + f.name("PAGE_T") + " VALUES(" + i + ")");
+			String prefix = "SELECT ID FROM " + f.name("PAGE_T") + " ORDER BY ID";
+			for (String query : List.of(f.dialect.createSqlBuilder()._add(prefix).limit(2, 1).toString(),
+					f.dialect.createSqlBuilder()._add(prefix).offset(1).toString())) {
+				try (var statement = f.connection.createStatement(); var rows = statement.executeQuery(query)) {
+					assertTrue(rows.next());
+					assertEquals(2, rows.getInt(1));
+					assertTrue(rows.next());
+					assertEquals(3, rows.getInt(1));
+					if (query.contains("LIMIT 2"))
+						assertFalse(rows.next());
+				}
+			}
+			try (var statement = f.connection.createStatement();
+					var rows = statement.executeQuery(f.dialect.createSqlBuilder()._add(prefix).limit(0).toString())) {
+				assertFalse(rows.next());
+			}
+			f.connection.commit();
+		}
+	}
+
+	@Test
+	void genericFunctionDropDistinguishesOverloadsAndEmptySignature() throws Exception {
+		try (var f = new Fixture()) {
+			for (DataType type : List.of(DataType.INT, DataType.VARCHAR)) {
+				var function = new Function("SQLAPP_HIRDB_OV_FN").setSchemaName(f.schema);
+				var argument = new NamedArgument("X").setDataType(type);
+				if (type == DataType.VARCHAR)
+					argument.setLength(20);
+				function.getArguments().add(argument);
+				String typeSql = type == DataType.INT ? "INTEGER" : "VARCHAR(20)";
+				function.setDefinition("CREATE FUNCTION " + f.name("OV_FN") + "(X " + typeSql
+						+ ") RETURNS INTEGER LANGUAGE SQL BEGIN RETURN 1; END");
+				f.create(f.sql(function, SqlType.CREATE), f.sql(function, SqlType.DROP));
+			}
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getFunctionReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName("SQLAPP_HIRDB_OV_FN");
+			var functions = reader.getAll(f.connection);
+			assertEquals(2, functions.size());
+			for (var function : functions) {
+				f.connection.rollback();
+				f.execute(f.sql(function, SqlType.DROP));
+				assertEquals(1, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_ROUTINES WHERE ROUTINE_SCHEMA='" + f.schema
+						+ "' AND ROUTINE_NAME='SQLAPP_HIRDB_OV_FN'"));
+				f.connection.rollback();
+				f.execute(f.sql(function, SqlType.CREATE));
+			}
+			var empty = new Function("SQLAPP_HIRDB_EMPTY_FN").setSchemaName(f.schema);
+			empty.setDefinition(
+					"CREATE FUNCTION " + f.name("EMPTY_FN") + "() RETURNS INTEGER LANGUAGE SQL BEGIN RETURN 1; END");
+			empty.getSpecifics().put("hirdb.parameterCount", "0");
+			f.create(f.sql(empty, SqlType.CREATE), f.sql(empty, SqlType.DROP));
+			reader.setObjectName(empty.getName());
+			var actual = reader.getAll(f.connection).getFirst();
+			assertTrue(actual.getArguments().isEmpty());
+			f.connection.rollback();
+			f.execute(f.sql(actual, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
 		}
 	}
 

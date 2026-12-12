@@ -29,9 +29,20 @@ final class HiRDBSqlSupport {
 	static void validateColumn(Column column) {
 		if (column.getDataType() == null)
 			throw new IllegalArgumentException("HiRDB column requires a data type: " + column.getName());
-		if (column.isIdentity() || column.getFormula() != null || column.getArrayDimension() > 0)
+		if (column.isIdentity() || column.getFormula() != null)
 			throw new UnsupportedOperationException(
-					"HiRDB identity, generated and array columns are not implemented: " + column.getName());
+					"HiRDB identity and generated columns are not implemented: " + column.getName());
+		if (column.getArrayDimension() != 0) {
+			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1
+					|| column.getArrayDimensionUpperBound() < 2 || column.getArrayDimensionUpperBound() > 30000)
+				throw new IllegalArgumentException(
+						"HiRDB arrays require one dimension with inclusive bounds 1..N, N=2..30000");
+			if (java.util.Set.of(DataType.BLOB, DataType.BINARY, DataType.VARBINARY, DataType.SQLXML)
+					.contains(column.getDataType()) || column.isNotNull() || column.getDefaultValue() != null
+					|| column.getCheckConstraint() != null)
+				throw new UnsupportedOperationException(
+						"HiRDB arrays cannot use LOB/binary/abstract types or scalar column constraints/defaults");
+		}
 		if (column.getCollation() != null || column.getCharacterSet() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB character set/collation generation is not implemented: " + column.getName());
@@ -93,5 +104,7 @@ final class HiRDBSqlSupport {
 		} else {
 			builder.typeDefinition(type, column.getDataTypeName(), column.getLength(), column.getScale());
 		}
+		if (column.getArrayDimension() == 1)
+			builder._add(" ARRAY[")._add(Integer.toString(column.getArrayDimensionUpperBound()))._add("]");
 	}
 }
