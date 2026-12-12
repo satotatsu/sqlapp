@@ -30,7 +30,7 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		if (!partitionWarnings.isEmpty()) {
 			PostgresPartitionChanges.keepOriginal(original, target);
 		}
-		var result = compose(plan, super.createDiffSql(original.diff(target)));
+		var result = compose(plan, super.createDiffSql(original.diff(target, difference.getUsedEqualsHandler())));
 		result.addAll(0, partitionWarnings);
 		return result;
 	}
