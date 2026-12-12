@@ -717,6 +717,15 @@ Gradle Wrapper。各サーバーで、Executorの単体テスト8件、Executor�
 コマンド／パイプラインの統合テスト6件が、スキップなしで成功しました。第1a段階では他の
 メジャーバージョンは実行していません。
 
+## HSQLDBでの実行 {#hsqldb-execution}
+
+HSQLDB 2.7以降では、同じコマンドとGradleタスクからVIEW、TABLE、INCREMENTALモデルを実行できます。
+既定のAUTOはDELETEを使い、明示的なTRUNCATEと独自のロック待機時間は拒否します。
+DDLは非トランザクション操作です。各モデルの行と増分リネージはまとめて公開しますが、後続モデルやデータテストの失敗後も、先行する公開結果は残ります。
+書き込み可能な自動コミット接続、既存のスキーマ、大文字小文字を区別する既定の照合順序を使ってください。
+他の出力ライターやスキーマ変更との調整は呼び出し側で行います。
+対応するスカラー型、パラメーター処理、所有権、失敗時の復旧は[HSQLDB Transformガイド](../../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。
+
 ## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}
 
 YugabyteDB（PG15 YSQL）とCockroachDB 24.3以降では、同じコマンドからVIEW、TABLE、

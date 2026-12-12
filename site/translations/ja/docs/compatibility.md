@@ -44,7 +44,7 @@
 | Dr.Sum(実験的) | `sqlapp-core-drsum` | Dr.Sum Server 5.x(5.7のマニュアルから作成) | なし。テストはメモリ上の疑似JDBC接続 | Dr.Sumサーバーでは未実行。外部キー、CHECK制約など未対応の機能は近似せず拒否。[対応範囲と制限](../sqlapp-core-drsum/README.md)を参照。 |
  | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 および 5.0 テスト イメージ | Firebird 2.x の互換性は、現在のスイートのコードレベル/モジュールの範囲です。 | 
  | H2 | `sqlapp-core-h2` | 2.x と 2.x の分割以前 | モジュールレベルのH2テスト | 1.x リーダーは保存されます。現在の実エンジン バージョンの証拠はここには記録されません。 | 
- | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | モジュール/プロセス内テスト。 JDBC 依存関係 2.7.4 | 現在のドライバーよりも古いバージョン ブランチは互換性コードのままです。 HSQLDB 1.x はサポートされていません。リゾルバーは明示的なエラーで拒否します。 | 
+ | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | モジュール/プロセス内テスト。 JDBC 依存関係 2.7.4 | 現在のドライバーよりも古いバージョン ブランチは互換性コードのままです。 HSQLDB 1.x はサポートされていません。リゾルバーは明示的なエラーで拒否します。 TransformのVIEW／TABLE／INCREMENTALは2.7以降が対象で、2.7.4のプロセス内実行で検証しています。DDLは非トランザクションで、行とリネージはモデルごとに公開します。[Transformガイド](../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。 |
 | HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | なし。サーバーやJDBCドライバーを使わず、Version 10のマニュアルから作成 | JDBCドライバーはライセンスを持つHiRDB環境から用意する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
  | インフォミックス | `sqlapp-core-informix` | 汎用 Informix リゾルバー | Informix 開発者データベース 14.10.FC9W1DE イメージ | 古いサーバー バージョンの境界は、個別のDialectクラスとして表現されません。 | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess 5.3.0 を介した汎用アクセス/MDB リゾルバー | Access 2000/2010 データベースの作成とメタデータのテストが文書化されています | 提供されたサンプルの日本語インデックス照合は、現在の Jackcess パスでは読み取り専用です。 |
