@@ -44,7 +44,9 @@ public interface MigrationModelExecutor {
 
 	/**
 	 * Transaction details known before commit, or null when the engine records
-	 * none. Called by the caller just before it commits.
+	 * none. Called by a transactional caller right after {@link #beginRun}, before
+	 * the first model is built, so the details are also available when a later
+	 * model fails or the commit acknowledgement is lost.
 	 */
 	default MigrationModelTransactionEvidence transactionEvidence(Connection connection) throws SQLException {
 		return null;
