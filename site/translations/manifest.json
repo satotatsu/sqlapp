@@ -128,7 +128,7 @@
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
   "docs/development/ddl-rehearsal-design.md": "32993ae50d16bb32d79cbc0bb5bf1bf5cea91dd74e3eb0c6a39820f58579815c",
   "docs/development/ddl-risk-diagnostics-design.md": "8fecdaa5b99614314890e0435bda44e683acbbd1f6ccb50c4a06be6c50a2125c",
-  "docs/development/sqlapp-transform-spec.md": "5d3617e916c816381c978be4d4dcfc34de55b2d15e0214a8c8d5c046485bd6c1",
+  "docs/development/sqlapp-transform-spec.md": "a2244a74baebfac52ca0febfa64c4546e6489566697599af93a399de85d921e5",
   "docs/development/ai-guide.md": "664ff095b91de2860e1c691d20a54116f7c41175c106e64bc8c679dd88783e12",
   "docs/development/design-principles.md": "86186e1073bb077acd8e3f609af231a512ec4a4bbf8de87987d0e2ff310c902a",
   "docs/development/oracle-dialect-parity-history.md": "2ea03d9405f2443845c6357e45e6fb20aa73912d3ed8b81c79a4e2a4a1cb5b0f",
