@@ -64,6 +64,39 @@ public interface MigrationModelExecutor {
 	}
 
 	/**
+	 * Starts a run that also builds tree steps. The engine takes every lock for the
+	 * model outputs and the tables the steps write, in one order, and checks the
+	 * steps' tables before any change. The default accepts no steps.
+	 *
+	 * @param steps the selected tree steps; their writes join the run's locks
+	 */
+	default void beginRun(Connection connection, java.util.List<MigrationModel> models,
+			java.util.List<com.sqlapp.data.schemas.migration.MigrationTreeStep> steps,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		if (!steps.isEmpty()) {
+			throw new IllegalArgumentException("This model engine does not run tree steps (delivery 2) yet");
+		}
+		beginRun(connection, models, settings);
+	}
+
+	/** The work of a tree step on the run transaction. */
+	@FunctionalInterface
+	interface TreeStepWork {
+		com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult run() throws SQLException;
+	}
+
+	/**
+	 * Builds a tree step inside the run transaction after {@link #beginRun}: for
+	 * {@code REPLACE}, deletes the rows of its written tables, then runs the work.
+	 * A failure leaves the step's changes undone where the engine can, and the
+	 * caller rolls back the run.
+	 */
+	default com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(Connection connection,
+			com.sqlapp.data.schemas.migration.MigrationTreeStep step, TreeStepWork work) throws SQLException {
+		throw new UnsupportedOperationException("This model engine does not run tree steps (delivery 2) yet");
+	}
+
+	/**
 	 * Transaction details known before commit, or null when the engine records
 	 * none. Called by a transactional caller right after {@link #beginRun}, before
 	 * the first model is built, so the details are also available when a later

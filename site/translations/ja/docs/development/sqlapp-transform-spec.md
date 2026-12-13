@@ -2,7 +2,7 @@
 
 [開発一覧](README.md) · [既存モデルのガイド](../gradle-plugin/migration-models.md)
 
-Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階・第3段階は提案中。
+Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階は2026-12-13にPostgreSQL向けに実装済み（Java）。そのYAML・パイプライン・Gradleの形式と第3段階は提案中。
 機能名は合意済みです。要件は目標動作であり、実装済みを意味しません。現在の実装の受け入れ判定は、
 承認済みの1aと、それに適用される共通要件・受け入れ条件だけを対象とし、提案中の段階は含めません。
 初回は既存モデルをPostgreSQLへ拡張し、後続段階は明確に分けます。本仕様では古い設計メモより本仕様を優先しますが、
@@ -330,7 +330,8 @@ PostgreSQLは13以降で`pg_xact_status(xid8)`、10から12で`txid_status(bigin
 
 ## 第2段階：階層変換 {#delivery-2-hierarchical-transformations}
 
-Status: 提案中。第1a段階の受け入れ判定の対象外。
+Status: Javaで組み合わせる経路は2026-12-13にPostgreSQL向けに実装済み。YAML・パイプライン・
+Gradleの形式は提案中。
 
 JdbcTreeDataSessionを、SQLモデルと並ぶDB共通の実行ステップとして統合します。
 宣言したモデル／ソースを入力とし、宣言した対象テーブルへ書き込みます。既存の階層解決、
@@ -356,7 +357,7 @@ TreeセッションとモデルRunnerの最終コミットもこの経路では�
 
 ### 第2段階の設計（提案、2026-12-13） {#delivery-2-design-proposal-2026-12-13}
 
-Status: レビュー用の提案。未実装。
+Status: 2026-12-13にレビュー済み、PostgreSQL向けに実装済み。
 
 範囲：JdbcTreeDataSessionのステップとSQLモデルを1つのトランザクションで実行する
 Javaの合成経路です。第2段階では、YAMLのノード、Gradleのプロパティ、パイプラインの
@@ -426,8 +427,159 @@ Aurora PostgreSQL、AlloyDB、HSQLDB、H2、ClickHouse、MySQL系はツリース
 **結果。** 各ステップは状態、経過時間、ツリー実行の証跡（操作、ルートバッチ、影響件数）を
 行の値を含めずに実行結果へ加えます。失敗はモデルの失敗と同様に伏せ字化します。
 
+**実装。** `MigrationTreeStep`と`MigrationTransformPlan`（core）がステップと混在した順序を
+持ち、`MigrationModelRunner.run(connection, MigrationTransformPlan, ...)`がノードを構築します。
+ExecutorのSPIには`beginRun(..., steps, ...)`と`buildTreeStep`を追加し、実装しているのは
+`PostgresMigrationModelExecutor`自身だけです。レビュー項目に加えて、`REPLACE`は書き込み先の
+行セキュリティと継承の子も拒否します（削除しても空にならないため）。また、ステップの下流にある
+増分モデルは、リネージがJavaのロジックを扱えないため計画で拒否します。部分選択は
+`MigrationTransformPlan.selectWithDownstream`です。`modifiedOnly`と状態ファイルはYAMLの
+コマンドのもので、Javaの経路にはまだ適用されません。
+
 **延期。** ステップの出力テーブルに対するデータテスト、宣言的なYAML形式、パイプラインと
-Gradleへの統合、コピーセッションの借用経路、チェックポイント付きの部分コミット方式。
+Gradleへの統合（[次の節](#tree-steps-yaml-pipeline-and-gradle)で提案）、コピーセッションの
+借用経路、チェックポイント付きの部分コミット方式。
+
+### YAML・パイプライン・Gradleの形式（提案、2026-12-13） {#tree-steps-yaml-pipeline-and-gradle}
+
+Status: 提案中、レビュー待ち。この節の内容はまだ実装していません。
+
+範囲：ツリーステップをモデルYAML、`executeMigrationModels`、`runMigrationPipeline`から
+使えるようにし、データテストも付けられるようにします。業務ロジックはJavaのままです。
+YAMLはそれを名前で指定し、何を読み、何に書くかを宣言するだけです。ツリーステップは
+第2段階と同じくPostgreSQL専用です。
+
+**YAML形式。** `models`と`sources`の横に、最上位の`steps`リストを追加します。
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        notNull: [order_id, amount]
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+- `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
+  クラスを指定します。実行ごとに、ステップ1つにつき1つのインスタンスを作ります。
+- `version`、`writes`、`replacement`は、Javaと同じく必須で、既定値はありません。
+  `replacement`は`replace`か`append`です。
+- `writes`の各項目はスキーマ付き（`schema.table`）で書きます。テーブルは既存のものなので、
+  接続の既定スキーマから推測するのは安全ではないためです。
+- `reads`はJavaと同じく、モデルとソースの名前です。ステップが書き込むテーブルをソースとして
+  読むモデルやステップは、そのステップの後に実行されます。
+- `parameters`は省略できます。ワークは新しい`context.parameters()`で値を受け取り、
+  値はフィンガープリントに含まれます。
+
+**テーブル。** YAMLのステップでは列を宣言しません。Runnerは、`beginRun`がロックを取った後に、
+書き込み先のテーブルをsqlappのメタデータリーダーでエンジンから読みます。これにより、
+検査・メタデータ・書き込みが同じテーブルを見ます。ツリーはエンジンの外部キーで決まります。
+ワークは新しい`context.table("mart.orders")`でテーブルを受け取ります。これは`writes`にある
+名前しか受け付けません。Java APIでは、`MigrationTreeStep.tables`を省略可能にします。
+空のときは同じ方法でテーブルを読みます。テーブルは実行前に存在している必要があります。
+ステップはスキーマオブジェクトを作成も変更もしません。
+
+**データテスト。** ステップの`dataTests`は、モデルのデータテストと同じ規則
+（`notNull`、`unique`、`acceptedValues`、`relationships`、`expression`、
+`rowCount`、`sql`）と同じ`severity`を使います。
+
+- `table`には、そのステップの`writes`のどれかを指定します。ステップが2つ以上のテーブルに
+  書き込むときは必須です。
+- `relationships.to`には、モデル、ソース、または同じステップが書き込むテーブルを指定できます。
+- テストはモデルのデータテストと一緒に、コミット前に実行します。`error`のテストが失敗すると、
+  ステップの行も含めて実行全体をロールバックします。
+
+ステップの単体テストは延期します。Javaのロジックは、プロジェクト自身のJUnitテストで
+確かめてください。
+
+**クラスパス。** `executeMigrationModels`と`runMigrationPipeline`に`stepClasspath`
+プロパティを追加します。Gradleでは`ConfigurableFileCollection`、コマンドでは
+`List<File>`です。
+
+- クラスは、sqlapp自身のクラスローダーを親とする子クラスローダーで読み込みます。
+  そのため、ワークとsqlappはsqlappの型を共有します。
+- sqlappのクラス（`com/sqlapp/`）を含む項目は拒否します。APIの2つ目のコピーは安全に
+  使えないためです。
+- 各クラスは、どの接続よりも前に、初期化せずに読み込んで（`Class.forName(name, false,
+  loader)`）検査します。パイプラインのレビューモードでも同じです。検査するのは、`Work`を
+  実装しているか、抽象クラスでないか、引数なしのpublicコンストラクタがあるかです。
+  レビューでは、static初期化子もコンストラクタも実行しません。インスタンスを作るのは、
+  実行がステップを構築するときだけです。
+- クラスローダーは実行後に閉じます。
+
+ステップのクラスが見つからないとき、またはクラスがsqlapp自身のクラスパスになく
+`stepClasspath`もない`steps`リストのときは、ステップ名とクラス名を示して失敗します。
+
+**フィンガープリント・状態・`modifiedOnly`。** ステップの定義フィンガープリントは、
+名前、クラス、バージョン、reads、writes、replacement、parameters、データテストを含みます。
+さらに、ステップのクラスパスのダイジェストも含みます。これは各項目について、順番に、
+各ファイルの相対パスとバイト列に対するSHA-256です。
+
+- sqlappは、変更がどのクラスに影響するかを判別できません。そのため、クラスパスが少しでも
+  変わると、すべてのステップを変更ありとします。ステップのクラスパスの範囲では保守的な判定です。
+- ダイジェストの対象は`stepClasspath`だけです。sqlapp自身のクラスパスにあるワークのクラスや、
+  そこにあってワークが使うライブラリは対象外です。そのロジックを変えたときは`version`を
+  変えてください。変えないと、`modifiedOnly`とパイプラインの再開は、そのステップを
+  変更なしとして扱います。
+- `version`は引き続き必須です。どのロジックが実行されたかを、状態ファイルとレポートに
+  残すためです。`version`だけを変えても、そのステップは変更ありになります。
+- 状態ファイル（`stateFile`）はステップもノードとして記録します。`modifiedOnly`は、
+  `MigrationTransformPlan.selectWithDownstream`と同じく、変更されたステップとモデル、
+  およびその下流すべてを選びます。
+- 選ばれた`append`のステップは、もう一度追記します。`modifiedOnly`は、選ばれた
+  `append`のステップごとに警告をログに出します。
+- 既存のスイッチは、ステップでも同じ意味を持ちます。`testOnly`ではステップを実行しません。
+  `modifiedOnly`でもデータテストはすべて実行します。`dataTestsEnabled = false`は
+  ステップのデータテストも止めます。
+
+ステップのクラスパスは、プロジェクト自身のクラスと、ワークに必要なライブラリだけに
+してください。クラスパスが大きいと、ダイジェストの計算に時間がかかります。
+
+**コマンドとレポート。** 各ステップはモデルと同じようにログに出ます。例：
+
+```text
+Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches
+```
+
+失敗はモデルの失敗と同じように秘匿化します。PostgreSQL以外のエンジンは、第2段階と同じく、
+ステップを含む設定を変更前に拒否します。
+
+**パイプライン。** パイプラインのフィンガープリントは、ステップ、そのデータテスト、
+クラスパスのダイジェストを含みます。そのため、変更には新しい承認が必要です。各ステップは、
+定義が承認されたものから変わっていないかを改めて確かめます。
+
+- ステップがあるとき、パイプラインはLOADの前に、エンジンがステップを受け付けるかを
+  確かめます。ロードしてからMODELSで止まることがないようにするためです。
+- MODELSは、ステップとモデルを1つのトランザクションで構築します。DATA_TESTSは、
+  ステップのデータテストをモデルのデータテストと一緒に報告します。
+- コミット応答の喪失は1bと同じく解決します。コミット結果不明ファイルはステップも
+  ノードとして記録します。コミット済みの実行は引き継ぎ、中止された実行はもう一度実行します。
+- 再開でMODELSを引き継ぐのは、ステップの定義とクラスパスのダイジェストが変わって
+  いないときだけです。
+- PUBLISHはステップのテーブルもコピーできます。公開ジョブの`tables`に列挙してください。
+  実行の契約マッピングが扱うのは、列を宣言したモデルだけです。ステップのテーブルの列は、
+  エンジン上のテーブルの列のとおりです。
+
+**延期。** ステップの単体テスト。実行トランザクション内でSchema XMLからテーブルを作る
+ステップ。Javaを使わない宣言的なステップ（例：ルートSQLと列マッピング）。コピーセッションの
+借用経路。PostgreSQL以外のエンジン。
 
 ## 第3段階：モダナイゼーション検証と来歴 {#delivery-3-modernization-verification-and-provenance}
 
