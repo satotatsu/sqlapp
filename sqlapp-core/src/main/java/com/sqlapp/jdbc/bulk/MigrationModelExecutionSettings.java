@@ -9,19 +9,18 @@ import java.util.Objects;
  * an engine that cannot honour a non-default setting rejects it before any
  * model is changed instead of ignoring it.
  *
- * @param replacement how a compatible existing table is refilled when it is
- *                    rebuilt from all rows
+ * @param replacement      how a compatible existing table is refilled when it
+ *                         is rebuilt from all rows
  * @param lockTimeout      longest wait for one lock inside the run transaction,
  *                         or null for the engine default
  * @param rebuildStructure drop and recreate an output whose kind or structure
- *                         changed, together with the selected managed views that
- *                         depend on it; objects sqlapp does not recreate (indexes,
- *                         grants, comments and so on) are lost. Off by default:
- *                         such a change is then rejected before any output
- *                         changes
+ *                         changed, together with the selected managed views
+ *                         that depend on it; objects sqlapp does not recreate
+ *                         (indexes, grants, comments and so on) are lost. Off
+ *                         by default: such a change is then rejected before any
+ *                         output changes
  */
-public record MigrationModelExecutionSettings(Replacement replacement, Duration lockTimeout,
-		boolean rebuildStructure) {
+public record MigrationModelExecutionSettings(Replacement replacement, Duration lockTimeout, boolean rebuildStructure) {
 
 	/** The engine's safe replacement and default lock timeout. */
 	public static final MigrationModelExecutionSettings DEFAULT = new MigrationModelExecutionSettings(Replacement.AUTO,

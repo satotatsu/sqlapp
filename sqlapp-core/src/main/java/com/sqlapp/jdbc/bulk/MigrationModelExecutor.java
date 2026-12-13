@@ -32,7 +32,8 @@ public interface MigrationModelExecutor {
 	default void validateStorage(java.util.List<MigrationModel> models) {
 		for (var model : models)
 			if (!supportsStorage(model.storage()))
-				throw new IllegalArgumentException("This Transform engine does not support storage " + model.storage() + " for model " + model.name());
+				throw new IllegalArgumentException("This Transform engine does not support storage " + model.storage()
+						+ " for model " + model.name());
 	}
 
 	/**
@@ -71,7 +72,8 @@ public interface MigrationModelExecutor {
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (!settings.isDefault()) {
 			throw new IllegalArgumentException(
-					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: " + settings);
+					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: "
+							+ settings);
 		}
 	}
 
@@ -108,8 +110,8 @@ public interface MigrationModelExecutor {
 		throw new UnsupportedOperationException("This model engine does not run tree steps (delivery 2) yet");
 
 	/**
-	 * Restores session state after a confirmed commit or rollback. Never called
-	 * on a connection with an uncertain transaction outcome. Direct callers must
+	 * Restores session state after a confirmed commit or rollback. Never called on
+	 * a connection with an uncertain transaction outcome. Direct callers must
 	 * follow the same rule before restoring auto-commit or reusing the connection.
 	 */
 	default void endRun(Connection connection) throws SQLException {
@@ -131,8 +133,8 @@ public interface MigrationModelExecutor {
 	 *
 	 * @return {@code committed}, {@code aborted} or {@code in progress}, or null
 	 *         when the server no longer keeps the status
-	 * @throws UnsupportedOperationException when the engine offers no lookup or
-	 *                                       the evidence names no transaction
+	 * @throws UnsupportedOperationException when the engine offers no lookup or the
+	 *                                       evidence names no transaction
 	 */
 	default String transactionStatus(Connection connection, MigrationModelTransactionEvidence evidence)
 			throws SQLException {

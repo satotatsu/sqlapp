@@ -48,7 +48,8 @@ public final class MigrationTransformPlan {
 	private final Map<String, List<String>> dependencies;
 	private final String fingerprint;
 
-	private MigrationTransformPlan(MigrationModelPlan models, List<Node> nodes, Map<String, List<String>> dependencies) {
+	private MigrationTransformPlan(MigrationModelPlan models, List<Node> nodes,
+			Map<String, List<String>> dependencies) {
 		this.models = models;
 		this.nodes = List.copyOf(nodes);
 		this.dependencies = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(dependencies));
@@ -87,9 +88,8 @@ public final class MigrationTransformPlan {
 			for (MigrationTreeStep.TableName table : step.writes()) {
 				for (var other : writers.entrySet()) {
 					if (sameTable(other.getKey(), table) && other.getValue() != step)
-						throw new IllegalArgumentException(
-								"Table " + table + " is written by steps " + other.getValue().name() + " and "
-										+ step.name() + "; a table has one writer");
+						throw new IllegalArgumentException("Table " + table + " is written by steps "
+								+ other.getValue().name() + " and " + step.name() + "; a table has one writer");
 				}
 				writers.put(tableKey(table), step);
 				for (MigrationModel model : models.models()) {
@@ -124,8 +124,8 @@ public final class MigrationTransformPlan {
 							+ ", which is neither a model nor a source of the plan");
 				}
 				if (writer == step)
-					throw new IllegalArgumentException("Step " + step.name() + " reads source " + read
-							+ ", which is a table it writes itself");
+					throw new IllegalArgumentException(
+							"Step " + step.name() + " reads source " + read + ", which is a table it writes itself");
 				if (resolved != null && !upstream.contains(resolved))
 					upstream.add(resolved);
 			}
@@ -138,8 +138,7 @@ public final class MigrationTransformPlan {
 		// The lineage of an incremental model does not cover the Java logic of a step.
 		Set<String> belowSteps = new LinkedHashSet<>();
 		for (Node node : ordered) {
-			if (node instanceof StepNode
-					|| dependencies.get(node.name()).stream().anyMatch(belowSteps::contains))
+			if (node instanceof StepNode || dependencies.get(node.name()).stream().anyMatch(belowSteps::contains))
 				belowSteps.add(node.name());
 			if (node instanceof ModelNode model && model.model().isIncremental() && belowSteps.contains(node.name()))
 				throw new IllegalArgumentException("Incremental model " + node.name()
@@ -206,8 +205,8 @@ public final class MigrationTransformPlan {
 				}
 			}
 			if (!progressed)
-				throw new IllegalArgumentException("Circular dependency between models and steps: "
-						+ cycle(remaining, dependencies));
+				throw new IllegalArgumentException(
+						"Circular dependency between models and steps: " + cycle(remaining, dependencies));
 		}
 		return ordered;
 	}

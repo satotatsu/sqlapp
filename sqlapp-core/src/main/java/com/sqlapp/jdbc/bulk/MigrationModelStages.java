@@ -22,10 +22,13 @@ public final class MigrationModelStages {
 	private MigrationModelStages() {
 	}
 
-	/** SQL expressions for engines without standard null-safe comparisons or lengths. */
-	public record SqlExpressions(BiFunction<Column, String, String> cast,
-			BiFunction<String, String, String> different, Function<String, String> octetLength,
-			Function<String, String> temporalText, BiFunction<Column, String, String> exceedsLength) {
+	/**
+	 * SQL expressions for engines without standard null-safe comparisons or
+	 * lengths.
+	 */
+	public record SqlExpressions(BiFunction<Column, String, String> cast, BiFunction<String, String, String> different,
+			Function<String, String> octetLength, Function<String, String> temporalText,
+			BiFunction<Column, String, String> exceedsLength) {
 		public SqlExpressions {
 			java.util.Objects.requireNonNull(cast);
 			java.util.Objects.requireNonNull(different);
@@ -78,9 +81,10 @@ public final class MigrationModelStages {
 		validateConversions(connection, model, source, desired, stage, supported, quote, textComparison,
 				new SqlExpressions((column, expression) -> "CAST(" + expression + " AS " + type.apply(column) + ")",
 						(left, right) -> left + " IS DISTINCT FROM " + right,
-						expression -> "OCTET_LENGTH(" + expression + ")", expression -> "CAST(" + expression + " AS VARCHAR)",
-						(column, expression) -> (column.getDataType().isBinary() ? "OCTET_LENGTH" : "CHAR_LENGTH")
-								+ "(" + expression + ")>" + column.getLength()));
+						expression -> "OCTET_LENGTH(" + expression + ")",
+						expression -> "CAST(" + expression + " AS VARCHAR)",
+						(column, expression) -> (column.getDataType().isBinary() ? "OCTET_LENGTH" : "CHAR_LENGTH") + "("
+								+ expression + ")>" + column.getLength()));
 	}
 
 	public static void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
@@ -104,14 +108,17 @@ public final class MigrationModelStages {
 			// Casting back to fixed BINARY can restore zero padding that was lost.
 			// Compare actual variable-width bytes as well, before that padding occurs.
 			if (original.getDataType().isBinary()) {
-				var bytes = new Column(original.getName()).setDataType(DataType.VARBINARY).setLength(original.getLength());
+				var bytes = new Column(original.getName()).setDataType(DataType.VARBINARY)
+						.setLength(original.getLength());
 				comparison = sql.different().apply(sql.cast().apply(bytes, converted), sql.cast().apply(bytes, name));
 			}
 			if (column.getDataType().isBinary())
-				comparison += " OR " + sql.different().apply(sql.octetLength().apply(converted), sql.octetLength().apply(name));
+				comparison += " OR "
+						+ sql.different().apply(sql.octetLength().apply(converted), sql.octetLength().apply(name));
 			if (original.getDataType() == DataType.TIME_WITH_TIMEZONE
 					|| original.getDataType() == DataType.TIMESTAMP_WITH_TIMEZONE)
-				comparison += " OR " + sql.different().apply(sql.temporalText().apply(back), sql.temporalText().apply(name));
+				comparison += " OR "
+						+ sql.different().apply(sql.temporalText().apply(back), sql.temporalText().apply(name));
 			if (column.getLength() != null && (column.getDataType().isCharacter() || column.getDataType().isBinary()))
 				comparison += " OR " + sql.exceedsLength().apply(column, name);
 			rules.add("SUM(CASE WHEN " + name + " IS NOT NULL AND (" + comparison + ") THEN 1 ELSE 0 END)");

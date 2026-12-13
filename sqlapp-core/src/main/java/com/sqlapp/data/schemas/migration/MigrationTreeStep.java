@@ -9,9 +9,10 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
 
 /**
- * A hierarchical transformation step of a model run: a {@link JdbcTreeDataSession}
- * that reads declared models and sources and writes declared, existing tables,
- * inside the run transaction (sqlapp Transform delivery 2). Java only.
+ * A hierarchical transformation step of a model run: a
+ * {@link JdbcTreeDataSession} that reads declared models and sources and writes
+ * declared, existing tables, inside the run transaction (sqlapp Transform
+ * delivery 2). Java only.
  *
  * @param name        unique among the models, sources and steps of the plan
  * @param version     changed by the caller whenever the Java logic changes; it
@@ -76,8 +77,8 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 	public MigrationTreeStep {
 		MigrationModel.requireName("Step name", name);
 		if (version == null || version.isBlank()) {
-			throw new IllegalArgumentException("Step " + name
-					+ " needs a version; change it whenever the step's Java logic changes");
+			throw new IllegalArgumentException(
+					"Step " + name + " needs a version; change it whenever the step's Java logic changes");
 		}
 		reads = List.copyOf(Objects.requireNonNull(reads, "reads"));
 		writes = List.copyOf(Objects.requireNonNull(writes, "writes"));
@@ -85,9 +86,9 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 			throw new IllegalArgumentException("Step " + name + " must declare the tables it writes");
 		}
 		if (replacement == null) {
-			throw new IllegalArgumentException("Step " + name
-					+ " needs an explicit replacement: REPLACE deletes every row of " + writes
-					+ " before the step, APPEND keeps them");
+			throw new IllegalArgumentException(
+					"Step " + name + " needs an explicit replacement: REPLACE deletes every row of " + writes
+							+ " before the step, APPEND keeps them");
 		}
 		tables = List.copyOf(Objects.requireNonNull(tables, "tables"));
 		if (tables.isEmpty()) {
@@ -96,7 +97,9 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 		Objects.requireNonNull(work, "work");
 	}
 
-	/** Definition text for fingerprints; the Java work is represented by version. */
+	/**
+	 * Definition text for fingerprints; the Java work is represented by version.
+	 */
 	public String definition() {
 		return "step=" + name + "\nversion=" + version + "\nreads=" + reads + "\nwrites=" + writes + "\nreplacement="
 				+ replacement;

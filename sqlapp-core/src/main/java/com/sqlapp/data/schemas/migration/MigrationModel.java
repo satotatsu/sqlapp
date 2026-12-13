@@ -33,7 +33,9 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 		Map<String, Object> parameters, List<MigrationModelColumn> columns, List<String> primaryKey, Storage storage) {
 
 	/** Optional physical layout of a table output; support is engine-specific. */
-	public enum Storage { DEFAULT, ROWSTORE, COLUMNSTORE }
+	public enum Storage {
+		DEFAULT, ROWSTORE, COLUMNSTORE
+	}
 
 	/**
 	 * Template parameter that is true while an incremental model adds rows to its
