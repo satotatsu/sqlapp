@@ -902,6 +902,11 @@ executeMigrationModels {
 - コマンドは各ステップをモデルと同じようにログに出します。例：
   `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`。
 
+パラメータのフィンガープリントは、入れ子のMapやリスト内でも数値と文字列を区別し、Mapの
+キーの並び順だけの変更は無視します。以前のツリーステップのフィンガープリント形式から
+更新すると、パラメータを持つステップは`modifiedOnly`で一度再選択されます。
+再実行する前に`append`のステップを確認してください。
+
 `runMigrationPipeline`では、フィンガープリントがステップと`stepClasspath`のダイジェストを
 含みます。ステップがあるときはLOADの前にエンジンを確かめるので、ツリーステップを実行できない
 エンジンでは、ロードする前に止まります。MODELSはステップとモデルを1つのトランザクションで構築し、

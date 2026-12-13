@@ -121,7 +121,33 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 	 */
 	public String definition() {
 		return "step=" + name + "\nversion=" + version + "\nreads=" + reads + "\nwrites=" + writes + "\nreplacement="
-				+ replacement + (parameters.isEmpty() ? "" : "\nparameters=" + new java.util.TreeMap<>(parameters))
+				+ replacement + (parameters.isEmpty() ? "" : "\nparameters=" + parameterDefinition(parameters))
 				+ (logic == null ? "" : "\nlogic=" + logic);
+	}
+
+	/** Stable, typed JSON: map order is irrelevant; scalar types and list order are not. */
+	private static String parameterDefinition(final Map<String, Object> values) {
+		return ParameterJson.CONVERTER.getObjectMapper().writeValueAsString(parameterValue(values));
+	}
+
+	private static Object parameterValue(final Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof Map<?, ?> map) {
+			final Map<String, Object> sorted = new java.util.TreeMap<>();
+			map.forEach((key, item) -> sorted.put(
+					ParameterJson.CONVERTER.getObjectMapper().writeValueAsString(parameterValue(key)),
+					parameterValue(item)));
+			return List.of("map", sorted);
+		}
+		if (value instanceof List<?> list) {
+			return List.of("list", list.stream().map(MigrationTreeStep::parameterValue).toList());
+		}
+		return java.util.Arrays.asList(value.getClass().getName(), value);
+	}
+
+	private static final class ParameterJson {
+		private static final com.sqlapp.util.JsonConverter CONVERTER = new com.sqlapp.util.JsonConverter();
 	}
 }

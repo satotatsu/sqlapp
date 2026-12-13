@@ -1256,6 +1256,11 @@ executeMigrationModels {
 - The command logs each step like a model, for example
   `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`.
 
+Parameter fingerprints distinguish numbers from strings, including inside nested
+maps and lists; map key order alone is ignored. After upgrading from the earlier
+tree-step fingerprint format, a parameterized step is selected once more by
+`modifiedOnly`. Check `append` steps before replaying them.
+
 In `runMigrationPipeline`, the fingerprint covers the steps and the
 `stepClasspath` digest. With steps, the engine is checked before LOAD, so a run
 on an engine without tree steps stops before loading. MODELS builds the steps

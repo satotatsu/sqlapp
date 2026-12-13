@@ -113,6 +113,19 @@ class MigrationStepYamlTest {
 	}
 
 	@Test
+	void yamlParameterTypeChangesSelectTheStepAndDownstream() throws Exception {
+		Path classes = compiled("ExplodeTyped", "sqlapp.test.unused.typed");
+		try (var stepClasses = new MigrationStepClasses(StepClassCompiler.classpath(classes))) {
+			String yaml = STEP.formatted("example.ExplodeTyped");
+			var first = resolve(yaml, stepClasses).transform();
+			var changed = resolve(yaml.replace("factor: 2", "factor: \"2\""), stepClasses).transform();
+			assertNotEquals(first.fingerprint(), changed.fingerprint());
+			assertEquals(java.util.Set.of("explode", "summary"),
+					changed.modifiedAndDownstream(first.nodeManifest()));
+		}
+	}
+
+	@Test
 	void plansWithoutStepsKeepTheModelFingerprint() throws Exception {
 		var resolved = resolve("""
 				models:

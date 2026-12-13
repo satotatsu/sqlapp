@@ -21,6 +21,19 @@ public interface MigrationModelExecutor {
 
 	/** Validates the selected build before any model is changed. */
 	default void validateModels(Connection connection, java.util.List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
+	}
+
+	/** Explicit layout requests must never be ignored by an unsupported engine. */
+	default boolean supportsStorage(MigrationModel.Storage storage) {
+		return storage == MigrationModel.Storage.DEFAULT;
+	}
+
+	default void validateStorage(java.util.List<MigrationModel> models) {
+		for (var model : models)
+			if (!supportsStorage(model.storage()))
+				throw new IllegalArgumentException("This Transform engine does not support storage " + model.storage()
+						+ " for model " + model.name());
 	}
 
 	/**
@@ -102,6 +115,14 @@ public interface MigrationModelExecutor {
 	default com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(Connection connection,
 			com.sqlapp.data.schemas.migration.MigrationTreeStep step, TreeStepWork work) throws SQLException {
 		throw new UnsupportedOperationException("This model engine does not run tree steps (delivery 2) yet");
+	}
+
+	/**
+	 * Restores session state after a confirmed commit or rollback. Never called on
+	 * a connection with an uncertain transaction outcome. Direct callers must
+	 * follow the same rule before restoring auto-commit or reusing the connection.
+	 */
+	default void endRun(Connection connection) throws SQLException {
 	}
 
 	/**
