@@ -30,7 +30,10 @@ import java.util.regex.Pattern;
  * @see MigrationModelReferences
  */
 public record MigrationModel(String name, String schemaName, String sql, Materialization materialization,
-		Map<String, Object> parameters, List<MigrationModelColumn> columns, List<String> primaryKey) {
+		Map<String, Object> parameters, List<MigrationModelColumn> columns, List<String> primaryKey, Storage storage) {
+
+	/** Optional physical layout of a table output; support is engine-specific. */
+	public enum Storage { DEFAULT, ROWSTORE, COLUMNSTORE }
 
 	/**
 	 * Template parameter that is true while an incremental model adds rows to its
@@ -53,6 +56,9 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 			throw new IllegalArgumentException("Model sql is required: " + name);
 		}
 		materialization = materialization == null ? Materialization.VIEW : materialization;
+		storage = storage == null ? Storage.DEFAULT : storage;
+		if (materialization == Materialization.VIEW && storage != Storage.DEFAULT)
+			throw new IllegalArgumentException("Storage requires materialization TABLE or INCREMENTAL: " + name);
 		parameters = parameters == null ? Map.of() : java.util.Collections.unmodifiableMap(new TreeMap<>(parameters));
 		columns = columns == null ? List.of() : List.copyOf(columns);
 		primaryKey = primaryKey == null ? List.of() : List.copyOf(primaryKey);
@@ -96,6 +102,11 @@ public record MigrationModel(String name, String schemaName, String sql, Materia
 			keyed.set(index, keyed.get(index).withNotNull());
 		}
 		columns = List.copyOf(keyed);
+	}
+
+	public MigrationModel(String name, String schemaName, String sql, Materialization materialization,
+			Map<String, Object> parameters, List<MigrationModelColumn> columns, List<String> primaryKey) {
+		this(name, schemaName, sql, materialization, parameters, columns, primaryKey, Storage.DEFAULT);
 	}
 
 	public MigrationModel(final String name, final String schemaName, final String sql,

@@ -38,6 +38,8 @@ public class MigrationModelConfiguration {
 		private String query;
 		/** {@code view} (default) or {@code table}. */
 		private String materialized;
+		/** Optional physical table layout; currently supported by SQL Server. */
+		private String storage;
 		private Map<String, Object> parameters = new LinkedHashMap<>();
 		/**
 		 * Optional output columns, in order. Requires {@code materialized: table}.

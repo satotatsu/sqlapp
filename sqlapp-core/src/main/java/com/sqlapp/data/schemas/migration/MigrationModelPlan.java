@@ -387,6 +387,8 @@ public final class MigrationModelPlan {
 		value.append("schema=").append(model.schemaName()).append('\n');
 		value.append("materialization=").append(model.materialization()).append('\n');
 		value.append("parameters=").append(model.parameters()).append('\n');
+		if (model.storage() != MigrationModel.Storage.DEFAULT)
+			value.append("storage=").append(model.storage()).append('\n');
 		for (final MigrationModelColumn column : model.columns()) {
 			value.append("column=").append(column.name()).append(' ').append(column.typeText())
 					.append(column.notNull() ? " NOT NULL" : "").append('\n');

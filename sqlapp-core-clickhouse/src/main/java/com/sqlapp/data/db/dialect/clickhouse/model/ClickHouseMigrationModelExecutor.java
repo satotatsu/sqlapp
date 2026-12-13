@@ -95,6 +95,7 @@ public final class ClickHouseMigrationModelExecutor extends AbstractMigrationMod
 
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		if (!connection.getAutoCommit())
 			throw new IllegalArgumentException("ClickHouse models require auto-commit");
 		Map<String, String> databases = new LinkedHashMap<>();

@@ -15,11 +15,24 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 
 /**
- * Stage Schema metadata and lossless cast checks shared by H2 and HSQLDB.
- * Engines own type rendering, quoting and exact character comparisons.
+ * Stage Schema metadata and lossless cast checks shared by model engines.
+ * Engines own type rendering, quoting and exact comparison/length semantics.
  */
 public final class MigrationModelStages {
 	private MigrationModelStages() {
+	}
+
+	/** SQL expressions for engines without standard null-safe comparisons or lengths. */
+	public record SqlExpressions(BiFunction<Column, String, String> cast,
+			BiFunction<String, String, String> different, Function<String, String> octetLength,
+			Function<String, String> temporalText, BiFunction<Column, String, String> exceedsLength) {
+		public SqlExpressions {
+			java.util.Objects.requireNonNull(cast);
+			java.util.Objects.requireNonNull(different);
+			java.util.Objects.requireNonNull(octetLength);
+			java.util.Objects.requireNonNull(temporalText);
+			java.util.Objects.requireNonNull(exceedsLength);
+		}
 	}
 
 	public static Table read(Connection connection, Dialect dialect, String relation) throws SQLException {
@@ -62,6 +75,17 @@ public final class MigrationModelStages {
 	public static void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
 			String stage, Set<DataType> supported, Function<Column, String> type, Function<String, String> quote,
 			BiFunction<String, String, String> textComparison) throws SQLException {
+		validateConversions(connection, model, source, desired, stage, supported, quote, textComparison,
+				new SqlExpressions((column, expression) -> "CAST(" + expression + " AS " + type.apply(column) + ")",
+						(left, right) -> left + " IS DISTINCT FROM " + right,
+						expression -> "OCTET_LENGTH(" + expression + ")", expression -> "CAST(" + expression + " AS VARCHAR)",
+						(column, expression) -> (column.getDataType().isBinary() ? "OCTET_LENGTH" : "CHAR_LENGTH")
+								+ "(" + expression + ")>" + column.getLength()));
+	}
+
+	public static void validateConversions(Connection connection, MigrationModel model, Table source, Table desired,
+			String stage, Set<DataType> supported, Function<String, String> quote,
+			BiFunction<String, String, String> textComparison, SqlExpressions sql) throws SQLException {
 		List<String> rules = new ArrayList<>();
 		for (var column : desired.getColumns()) {
 			Column original = find(source, column.getName());
@@ -72,28 +96,24 @@ public final class MigrationModelStages {
 			if (!supported.contains(original.getDataType()))
 				throw new IllegalArgumentException(
 						"Unsupported model source conversion type: " + original.getDataType());
-			String name = quote.apply(original.getName()),
-					back = "CAST(CAST(" + name + " AS " + type.apply(column) + ") AS " + type.apply(original) + ")";
-			String comparison = back + " IS DISTINCT FROM " + name;
+			String name = quote.apply(original.getName()), converted = sql.cast().apply(column, name),
+					back = sql.cast().apply(original, converted);
+			String comparison = sql.different().apply(back, name);
 			if (original.getDataType().isCharacter())
 				comparison = textComparison.apply(back, name);
 			// Casting back to fixed BINARY can restore zero padding that was lost.
 			// Compare actual variable-width bytes as well, before that padding occurs.
 			if (original.getDataType().isBinary()) {
-				String bytes = type.apply(
-						new Column(original.getName()).setDataType(DataType.VARBINARY).setLength(original.getLength()));
-				comparison = "CAST(CAST(" + name + " AS " + type.apply(column) + ") AS " + bytes
-						+ ") IS DISTINCT FROM CAST(" + name + " AS " + bytes + ")";
+				var bytes = new Column(original.getName()).setDataType(DataType.VARBINARY).setLength(original.getLength());
+				comparison = sql.different().apply(sql.cast().apply(bytes, converted), sql.cast().apply(bytes, name));
 			}
 			if (column.getDataType().isBinary())
-				comparison += " OR OCTET_LENGTH(CAST(" + name + " AS " + type.apply(column)
-						+ ")) IS DISTINCT FROM OCTET_LENGTH(" + name + ")";
+				comparison += " OR " + sql.different().apply(sql.octetLength().apply(converted), sql.octetLength().apply(name));
 			if (original.getDataType() == DataType.TIME_WITH_TIMEZONE
 					|| original.getDataType() == DataType.TIMESTAMP_WITH_TIMEZONE)
-				comparison += " OR CAST(" + back + " AS VARCHAR) IS DISTINCT FROM CAST(" + name + " AS VARCHAR)";
+				comparison += " OR " + sql.different().apply(sql.temporalText().apply(back), sql.temporalText().apply(name));
 			if (column.getLength() != null && (column.getDataType().isCharacter() || column.getDataType().isBinary()))
-				comparison += " OR " + (column.getDataType().isBinary() ? "OCTET_LENGTH" : "CHAR_LENGTH") + "(" + name
-						+ ")>" + column.getLength();
+				comparison += " OR " + sql.exceedsLength().apply(column, name);
 			rules.add("SUM(CASE WHEN " + name + " IS NOT NULL AND (" + comparison + ") THEN 1 ELSE 0 END)");
 		}
 		try (var statement = connection.createStatement();
