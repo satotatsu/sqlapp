@@ -11,9 +11,32 @@ VIEW/TABLE/INCREMENTAL models with independent publication of each model; see
 builds; see [PostgreSQL models](#postgresql-models). Model SQL uses the selected
 engine's syntax.
 
-This is the transformation step of a migration: load or expose the raw data,
-build models from it, then load the resulting tables into the target with the
-existing transfer or bulk-migration tasks.
+## Staged Migration {#staged-migration}
+
+Schema Modernization with Staged Migration moves data from an existing schema
+to a new one through a work database, in three stages:
+
+1. **Load**: copy or expose the source (legacy) data in the work database.
+2. **Transform**: build the new schema's tables from it with migration models,
+   and check them with unit and data tests.
+3. **Publish**: load the tested tables into the target with the existing
+   transfer or bulk-migration tasks.
+
+```mermaid
+flowchart LR
+    S[("Source schema<br/>(legacy)")]
+    subgraph W["Work database"]
+        R["Loaded source tables"] -->|"Transform:<br/>models, unit and data tests"| N["New schema tables"]
+    end
+    T[("Target schema<br/>(new)")]
+    S -->|Load| R
+    N -->|Publish| T
+```
+
+Transform is the stage this page describes; it can also run on its own.
+[`runMigrationPipeline`](#one-job-runmigrationpipeline) runs all three stages as
+one job, and [End-to-end with the transfer task](#end-to-end-with-the-transfer-task)
+shows the same flow as separate tasks.
 
 ## `executeMigrationModels`
 
@@ -638,8 +661,9 @@ the selected tables is rejected.
 
 ## One job: `runMigrationPipeline`
 
-`runMigrationPipeline` runs the three steps as one job: the load transfer,
-the unit tests and model builds, and the publish transfer. A pipeline file
+`runMigrationPipeline` runs the three [Staged Migration](#staged-migration)
+stages as one job: the load transfer, the unit tests and model builds
+(Transform), and the publish transfer. A pipeline file
 names the three definitions; paths are relative to it:
 
 ```yaml

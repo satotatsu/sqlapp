@@ -130,6 +130,7 @@ needs no database connection.
 |---|---|---|
 | Port parent/child business processing to Java | Record-oriented loops with grouped child reads, buffered writes, and execution results | [Hierarchical processing](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
 | Evaluate an Access replacement before loading data | Offline assessment, reviewed target mappings, and DDL verification for supported Oracle/SQL Server targets | [Migration assessment](docs/gradle-plugin/database-migration-assessment.md) |
+| Modernize a legacy schema | **Schema Modernization with Staged Migration**: load the source into a work database, build and test the new schema there with Transform models, then publish it to the target | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
 | Extract and reshape legacy data | Normalization planning, PL/I import, extraction contracts, and hierarchy loading | [Legacy workflows](docs/gradle-plugin/normalization-and-legacy-migration.md) |
 | Generate large relational test datasets | Excel rule templates, SQL/file lookups, and JDBC batch insertion | [Test-data generator](docs/data/test-data-generation.md) |
 | Exchange data files | Import/export and format conversion | [Data task guide](docs/gradle-plugin/custom-tasks-and-migrations.md) |

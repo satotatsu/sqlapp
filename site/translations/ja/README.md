@@ -121,6 +121,7 @@ Schema XMLファイルがすでにあれば、[HTMLだけを生成する手順](
 |---|---|---|
 | 親子関係のある業務処理をJavaに移す | レコード単位のループ、子レコードのまとめ読み、バッファ付きの書き込み、実行結果 | [階層データの処理](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
 | データを移す前に、Accessからの移行を評価する | オフラインの評価、確認済みの移行先マッピング、対応するOracle/SQL Server向けのDDL検証 | [移行の評価](docs/gradle-plugin/database-migration-assessment.md) |
+| レガシーなスキーマをモダナイズする | **Schema Modernization with Staged Migration**：移行元を作業用DBへ取り込み、Transformのモデルで新しいスキーマを構築・テストしてから、移行先へ公開します | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
 | レガシーデータを取り出し、形を整える | 正規化の計画、PL/Iの取り込み、抽出の取り決め、階層データの投入 | [レガシー移行の手順](docs/gradle-plugin/normalization-and-legacy-migration.md) |
 | 大量のリレーショナルなテストデータを作る | Excelのルールテンプレート、SQLやファイルからのルックアップ、JDBCのバッチ挿入 | [テストデータ生成](docs/data/test-data-generation.md) |
 | データファイルをやり取りする | インポート・エクスポートと形式変換 | [データタスクのガイド](docs/gradle-plugin/custom-tasks-and-migrations.md) |
