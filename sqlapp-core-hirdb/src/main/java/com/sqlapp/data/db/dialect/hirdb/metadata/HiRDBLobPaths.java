@@ -27,16 +27,22 @@ final class HiRDBLobPaths {
 
 	final Map<List<String>, List<Attribute>> attributes = new HashMap<>();
 	final Map<List<String>, List<String>> parents = new HashMap<>();
+	final Map<List<String>, Integer> counts = new HashMap<>();
+	final Set<List<String>> largeBinary = new HashSet<>();
+	private final Map<List<String>, List<String>> cache = new HashMap<>();
 
 	List<String> paths(List<String> type) {
 		return paths(type, new HashSet<>());
 	}
 
 	private List<String> paths(List<String> type, Set<List<String>> active) {
+		if (cache.containsKey(type))
+			return cache.get(type);
 		if (!active.add(type))
 			throw new IllegalStateException("Cyclic HiRDB type graph: " + type);
 		var declared = attributes.get(type);
-		if (declared == null)
+		if (declared == null || !counts.containsKey(type) || declared.size() != counts.get(type)
+				|| largeBinary.contains(type))
 			throw new IllegalStateException("Missing HiRDB type graph: " + type);
 		List<String> result = new ArrayList<>();
 		if (parents.containsKey(type))
@@ -49,6 +55,7 @@ final class HiRDBLobPaths {
 					result.add(a.name() + ".." + path);
 		}
 		active.remove(type);
+		cache.put(type, List.copyOf(result));
 		return result;
 	}
 }

@@ -89,6 +89,7 @@ public class HiRDBTableReader extends TableReader {
 			}
 		});
 		var partitioned = new java.util.HashMap<List<String>, Table>();
+		var matrices = new java.util.IdentityHashMap<Table, HiRDBMatrixLayout>();
 		for (Table table : result)
 			if (table.getSpecifics().containsKey("hirdb.DCOLUMN_NAME"))
 				partitioned.put(List.of(table.getSchemaName(), table.getName()), table);
@@ -101,7 +102,22 @@ public class HiRDBTableReader extends TableReader {
 									.get(List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME")));
 							if (table == null)
 								return;
-							boolean hash = "H".equals(getString(rs, "DIV_TYPE"));
+							if (rs.getInt("N_DIV_DIMENSION") == 2) {
+								if (!"P".equals(getString(rs, "DIV_TYPE")) || getString(rs, "DCVALUES_TYPE") != null
+										|| getString(rs, "DCVALUES2_TYPE") != null)
+									throw new SQLException("Unsupported HiRDB matrix layout");
+								var matrix = matrices.computeIfAbsent(table, t -> new HiRDBMatrixLayout());
+								if (rs.getInt("DIV_NO") != matrix.cells.size() + 1)
+									throw new SQLException("Missing HiRDB matrix cell ordinal");
+								String first = getString(rs, "DCVALUES"), second = getString(rs, "DCVALUES2");
+								matrix.cells.add(new HiRDBMatrixLayout.Cell(first == null ? null : first.strip(),
+										second == null ? null : second.strip(), getString(rs, "RDAREA_NAME")));
+								return;
+							}
+							boolean hash = "H".equals(getString(rs, "DIV_TYPE"))
+									|| "F".equals(getString(rs, "DIV_TYPE"));
+							if ("F".equals(getString(rs, "DIV_TYPE")))
+								table.getSpecifics().put("hirdb.FIX_HASH", "Y");
 							if (hash && (!"HASH1".equals(getString(rs, "HASH_NAME")) || rs.getInt("KEY_COUNT") < 1
 									|| getString(rs, "DCVALUES") != null))
 								throw new SQLException("Unsupported HiRDB hash layout: " + table.getName());
@@ -132,6 +148,25 @@ public class HiRDBTableReader extends TableReader {
 									.setHighValueInclusive(true));
 						}
 					});
+		if (!matrices.isEmpty()) {
+			execute(connection, getSqlNodeCache().getString("matrix-keys.sql"), context,
+					new HiRDBResultSetNextHandler() {
+						@Override
+						public void handleResultSetNext(ExResultSet rs) throws SQLException {
+							var t = partitioned
+									.get(List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME")));
+							var m = matrices.get(t);
+							if (m == null)
+								return;
+							int number = rs.getInt("KEY_NO");
+							if (rs.getObject("HASH_KEY_NO") != null
+									|| m.keys.putIfAbsent(number, new HiRDBMatrixLayout.Key(getString(rs, "KEY_NAME"),
+											rs.getInt("N_DIVISION"))) != null)
+								throw new SQLException("Unsupported HiRDB matrix keys");
+						}
+					});
+			matrices.forEach((t, m) -> m.apply(t));
+		}
 		if (partitioned.values().stream().anyMatch(t -> t.getSpecifics().containsKey("hirdb.PARTITION_KEY_COUNT"))) {
 			for (var t : partitioned.values())
 				if (t.getSpecifics().containsKey("hirdb.PARTITION_KEY_COUNT"))
