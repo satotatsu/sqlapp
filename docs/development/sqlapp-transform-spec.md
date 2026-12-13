@@ -434,10 +434,14 @@ coordinator is added.
   resolves each name to the executor's relation, as `/*$ref*/` does for SQL;
 - `writes`: the tables it writes, as schema-qualified table names. The tables
   must already exist; a step does not create or alter schema objects;
-- `replacement`: `REPLACE` (default) deletes the rows of every written table in
-  the run transaction before the work, children first by foreign key, so that a
-  rerun gives the same result; `APPEND` keeps existing rows, and the work's
-  table operation modes (insert, upsert and so on) decide what happens;
+- `replacement`: required, with no default, because the written tables already
+  exist and declaring them must not by itself allow deleting their rows.
+  `REPLACE` deletes every row of every written table in the run transaction
+  before the work, children first by foreign key. It replaces the whole content
+  so that rows do not accumulate across runs; it does not make generated values
+  (identity, sequence, UUID or time values) the same on a rerun. `APPEND` keeps
+  existing rows, and the work's table operation modes (insert, upsert and so on)
+  decide what happens;
 - `version`: a string that the caller changes when the Java logic changes. It
   stands in for the SQL text in fingerprints, lineage and `modifiedOnly`,
   because sqlapp cannot fingerprint Java code;
@@ -451,13 +455,22 @@ coordinator is added.
   model output or a table that a selected model writes; a step writing a source
   table that the plan also reads without depending on that step; cycles across
   models and steps.
+- With `REPLACE`, the delete must not reach outside the written tables. The plan
+  rejects, before any change: a foreign key from a table outside `writes` that
+  references a written table (whatever its ON DELETE action); a trigger on a
+  written table, other than internal constraint triggers, because it can change
+  undeclared tables; a rule on a written table; and a foreign key cycle among the
+  written tables, which delivery 2 does not support.
 - `modifiedOnly` and partial selection treat steps like models: a selected
   step's downstream models and steps are selected too, and a step is never
   selected implicitly upstream.
 
 **Engines.** Only an executor that supports transactions accepts tree steps.
-PostgreSQL also takes its transaction advisory lock for every written table
-and runs each step inside a savepoint, like a model. Other engines that report
+On PostgreSQL, `beginRun` takes the transaction advisory locks for the union of
+the model outputs and the tables written by steps, with the same key rule
+(resolved schema and relation name) and in the same sorted order, before any
+change. A step never takes a lock later, so two runs cannot lock in opposite
+orders. Each step runs inside a savepoint, like a model. Other engines that report
 transaction support are enabled only after a test on that engine; YugabyteDB,
 CockroachDB, Aurora PostgreSQL, AlloyDB, HSQLDB, H2, ClickHouse and the MySQL
 family reject tree steps until then.
