@@ -77,6 +77,20 @@ JSON レポート（`artifactType: sqlapp.ddl-rehearsal-report`、`formatVersion
 `normalizedSchemaFile` を指定すると、移行後に読み戻したスキーマを Schema XML として
 書き出します。変更後のスキーマを、データベース自身がどう表記するかがわかります。
 
+## 確認したデータベース {#verified-databases}
+
+| データベース | バージョン | 補足 |
+|---|---|---|
+| PostgreSQL | 16 | |
+| MySQL | 8.0、8.4、9.7 | スキーマはデータベースです。リハーサルは Schema XML にあるデータベースを作成・削除するので、ユーザーにはそれらに対する `CREATE` と `DROP` の権限が必要です |
+| MariaDB | 10.11、11.8 | MySQL と同じ |
+| HSQLDB | インメモリ | 自動テストで使用 |
+
+実データベースでのテストは、接続先を設定したときだけ実行されます。
+`SQLAPP_TEST_POSTGRES_REHEARSAL_URL`、`SQLAPP_TEST_MYSQL_REHEARSAL_URL`、
+`SQLAPP_TEST_MARIADB_REHEARSAL_URL` と、それぞれの `_USER`、`_PASSWORD` です。
+その他のデータベースはまだ確認していません。
+
 ## オプション {#options}
 
 | プロパティ | 既定値 | 意味 |
