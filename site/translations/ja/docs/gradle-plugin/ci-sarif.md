@@ -46,7 +46,7 @@ diagnoseDdlRisk {
 | 結果 | 各 finding。レベルは実効の重大度から `error`、`warning`、`note` |
 | 位置 | 変更後の Schema XML（`diagnoseDdlRisk`）または期待する Schema XML（`checkSchemaDrift`）の、そのオブジェクトの行。オブジェクトがファイルにないときはそのテーブルまたはスキーマの行 |
 | 論理的な位置 | オブジェクトの修飾名と種類 |
-| 抑止 | ポリシーで抑止した finding は、理由付きで受け入れ済みとして示す |
+| 抑止 | ポリシーで抑止した finding は受け入れたリスクなので含めない。JSON と Markdown のレポートには載る |
 | 判定不能 | 判定できなかったルールは `INDETERMINATE` の印を付けた結果にする。ポリシーが判定不能で失敗する設定なら `error`、そうでなければ `note` |
 | 実行 | ポリシーが通ったか、その理由、設定の診断 |
 
@@ -77,8 +77,10 @@ code scanning を使うには GitHub Advanced Security が必要です。
 ワークフロー `.github/workflows/diagnostics-sarif.yml` は、`docs/examples/diagnostics-ci`
 にある架空のスキーマ変更（`before.xml`、`after.xml` と、ずれのあるスナップショット
 `actual.xml`）に対して両方の検査を実行します。両方のレポートを公式の SARIF 2.1.0
-スキーマで検証し、code scanning にアップロードします。例のポリシーは何も失敗させず、
-削除する列の1つを理由付きで受け入れるので、その finding は却下済みとして表示されます。
+スキーマで検証し、code scanning にアップロードします。例のポリシーは、
+削除する列の1つを理由付きで受け入れるのでその finding はアラートにならず、ドリフトの
+ルールを `WARNING` に下げるので、例を変更するプルリクエストの code scanning の
+チェックは失敗しません。
 ローカルでは次のように実行します。
 
 ```bash

@@ -1,4 +1,5 @@
-# Example policy: report everything, fail nothing, and accept one known risk.
+# Example policy: report everything, fail nothing, and accept one known risk;
+# an accepted risk is not written to the SARIF report.
 failOnSeverity: NONE
 suppressions:
   - id: drop-fax-number

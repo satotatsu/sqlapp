@@ -1,2 +1,7 @@
-# Example policy: report every difference without failing the build.
+# Example policy: report every difference without failing the build. The rules
+# that are errors by default are lowered to warnings, so that the code scanning
+# check of a pull request that changes this example does not fail.
 failOnSeverity: NONE
+ruleSeverities:
+  DRIFT001: WARNING
+  DRIFT003: WARNING
