@@ -34,7 +34,13 @@ public record JdbcTreeDataExecutionResult(boolean successful, List<OperationResu
 	}
 
 	public enum TransactionOutcome {
-		NOT_REQUIRED, COMMITTED, ROLLED_BACK, UNKNOWN
+		NOT_REQUIRED, COMMITTED, ROLLED_BACK, UNKNOWN,
+		/**
+		 * The work ran on a transaction that the caller owns and that is still open;
+		 * the caller commits or rolls it back. See
+		 * {@link JdbcTreeDataSession#executeInTransaction}.
+		 */
+		PENDING
 	}
 
 	public enum Phase {

@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
 
-Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 and delivery 3 proposed.
+Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 implemented on 2026-12-13 for PostgreSQL; delivery 3 proposed.
 The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
 Only the approved 1a scope and its applicable shared requirements and acceptance
 criteria gate the current implementation; proposed deliveries do not.
@@ -407,7 +407,7 @@ or a restart. Use persistent staging when those properties are required.
 
 ### Delivery 2 design (proposal, 2026-12-13)
 
-Status: proposal for review; not implemented.
+Status: reviewed and implemented on 2026-12-13 for PostgreSQL.
 
 Scope: a Java composition path that runs JdbcTreeDataSession steps and SQL
 models in one transaction. No YAML node, Gradle property or pipeline step is
@@ -487,6 +487,19 @@ family reject tree steps until then.
 **Results.** Each step adds a result to the run with its status, elapsed time
 and the tree execution evidence (operations, root batches, affected counts),
 without row values. A failure is redacted like a model failure.
+
+**Implementation.** `MigrationTreeStep` and `MigrationTransformPlan` (core) hold
+the steps and the mixed order;
+`MigrationModelRunner.run(connection, MigrationTransformPlan, ...)` builds the
+nodes; the executor SPI gained
+`beginRun(..., steps, ...)` and `buildTreeStep`, which only
+`PostgresMigrationModelExecutor` itself implements. Beyond the review items,
+`REPLACE` also refuses row security and inheritance children on the written
+tables, since a delete would then not empty them, and the plan rejects an
+incremental model downstream of a step, because its lineage cannot cover the
+Java logic. Partial selection is `MigrationTransformPlan.selectWithDownstream`;
+`modifiedOnly` and the state file belong to the YAML commands and do not apply
+to the Java path yet.
 
 **Deferred.** Data tests on step output tables, a declarative YAML form,
 pipeline and Gradle integration, borrowed copy sessions, and checkpointed

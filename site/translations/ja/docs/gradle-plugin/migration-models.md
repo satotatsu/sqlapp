@@ -786,6 +786,42 @@ NULLは、サーバーがもう状態を保持していないことを意味し�
 安全確認は維持します。公開は別の転送トランザクションであり、分散トランザクションでは
 ありません。
 
+### ツリーステップ（Java） {#tree-steps}
+
+実行では、SQLモデルの間に階層変換のツリーステップ（`MigrationTreeStep`）も1つのトランザクションで構築できます。利用できるのはJava APIだけです。ステップは
+[`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction)
+で実行トランザクション上の`JdbcTreeDataSession`を実行するので、その行はモデルとともにコミットまたはロールバックされます。
+
+```java
+var step = new MigrationTreeStep("explode", "1", List.of("input"),
+        List.of(TableName.of("mart", "orders"), TableName.of("mart", "order_lines")),
+        Replacement.REPLACE, List.of(orders, lines),
+        (session, context) -> {
+            // read context.relation("input"), write rows with session.newRow(...)
+        });
+var plan = MigrationTransformPlan.of(models, List.of(step));
+MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT);
+```
+
+- `reads`はステップが読むモデルとソースの名前で、`context.relation(name)`で解決します。
+  ステップが書くテーブルをソースとして読むモデルやステップは、そのステップの後に実行します。
+- `writes`は既存のテーブルの名前です。ステップはスキーマオブジェクトを作りません。テーブルの
+  書き手は1つだけで、2つのステップ、またはステップとモデルが同じテーブルに書くことはできません。
+- `replacement`は必須です。`REPLACE`はステップの前に、書き込み先の全行を子から順に削除します。
+  他のテーブルからの外部キー参照、トリガー、ルール、行セキュリティ、継承の子、外部キーの循環が
+  あれば、変更前に拒否します。内容を置き換えるので行は累積しませんが、生成される値
+  （IDENTITY、シーケンス、UUID、時刻）は再実行で変わります。`APPEND`は既存の行を残します。
+- `version`は計画のフィンガープリントでJavaのロジックの代わりになります。ロジックを変えたら
+  変更してください。ステップの下流にある増分モデルは、リネージがJavaのロジックを扱えないため
+  拒否します。
+- 書き込み先は、変更前にモデルの出力と同じ順序でadvisory lockに加わります。各ステップは
+  セーブポイント内で実行します。
+- `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
+
+ツリーステップはPostgreSQLでのみ動作します。YugabyteDB、CockroachDB、Aurora PostgreSQL、
+AlloyDBを含む他のエンジンは、ステップを含む計画を変更前に拒否します。YAML、Gradle、
+パイプラインの形式はまだありません。
+
 ### 実PostgreSQLでのテスト {#real-postgresql-tests}
 
 実PostgreSQLのテストは、`SQLAPP_TEST_POSTGRES_MODELS_URL`、

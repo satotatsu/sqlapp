@@ -1130,6 +1130,48 @@ catalog and what they lose when the engine `dataSource` is set. Existing LOAD, v
 identity, resume, reporting and transfer safety checks are retained.
 Publication is a separate transfer transaction, not a distributed transaction.
 
+### Tree steps (Java) {#tree-steps}
+
+A run can also build hierarchical tree steps (`MigrationTreeStep`) between SQL
+models, in one transaction, through the Java API only. A step runs a
+`JdbcTreeDataSession` on the run transaction with
+[`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction),
+so its rows commit or roll back with the models.
+
+```java
+var step = new MigrationTreeStep("explode", "1", List.of("input"),
+        List.of(TableName.of("mart", "orders"), TableName.of("mart", "order_lines")),
+        Replacement.REPLACE, List.of(orders, lines),
+        (session, context) -> {
+            // read context.relation("input"), write rows with session.newRow(...)
+        });
+var plan = MigrationTransformPlan.of(models, List.of(step));
+MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT);
+```
+
+- `reads` names the models and sources the step reads; `context.relation(name)`
+  resolves them. A model or step that reads a source whose table the step writes
+  runs after the step.
+- `writes` names existing tables; a step does not create schema objects. A table
+  has one writer: two steps, or a step and a model, cannot write the same table.
+- `replacement` is required. `REPLACE` deletes every row of the written tables
+  before the step, children first. It is refused before any change when a
+  foreign key from another table references them, or when they have triggers,
+  rules, row security, inheritance children or a foreign key cycle. It replaces
+  the content, so rows do not accumulate, but generated values (identity,
+  sequence, UUID, time) differ on a rerun. `APPEND` keeps existing rows.
+- `version` stands in for the Java logic in the plan fingerprint; change it when
+  the logic changes. An incremental model downstream of a step is rejected,
+  because its lineage cannot cover the Java logic.
+- The written tables join the run's advisory locks with the model outputs, in
+  one order, before any change. Each step runs in a savepoint.
+- `MigrationTransformPlan.selectWithDownstream` selects steps or models and
+  everything downstream of them.
+
+Tree steps run on PostgreSQL only. Other engines, including YugabyteDB,
+CockroachDB, Aurora PostgreSQL and AlloyDB, reject a plan with steps before any
+change. There is no YAML, Gradle or pipeline form yet.
+
 ### Real-PostgreSQL tests {#real-postgresql-tests}
 
 Real-PostgreSQL tests opt in via `SQLAPP_TEST_POSTGRES_MODELS_URL`,

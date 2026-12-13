@@ -677,4 +677,17 @@ class PostgresMigrationModelIntegrationTest {
 		assertTrue(assertThrows(IllegalArgumentException.class,
 				() -> derived.beginRun(connection, List.of(a2), REBUILD)).getMessage().contains("not supported"));
 	}
+
+	@Test
+	void derivedProductsRejectTreeSteps() throws Exception {
+		var derived = new PostgresMigrationModelExecutor(
+				com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL100) {
+		};
+		var step = new MigrationTreeStep("step", "1", List.of(), List.of(MigrationTreeStep.TableName.of(schema, "t")),
+				MigrationTreeStep.Replacement.APPEND, List.of(new com.sqlapp.data.schemas.Table("t")), (s, c) -> {
+				});
+		var failure = assertThrows(IllegalArgumentException.class, () -> derived.beginRun(connection, List.of(),
+				List.of(step), MigrationModelExecutionSettings.DEFAULT));
+		assertTrue(failure.getMessage().contains("Tree steps"), failure.getMessage());
+	}
 }
