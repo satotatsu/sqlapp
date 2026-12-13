@@ -35,6 +35,22 @@ final class HiRDBColumnSupport {
 		return "Y".equals(value);
 	}
 
+	private static java.util.Map<String, java.util.List<String>> attributePartitions(Column column) {
+		String prefix = "hirdb.LOB_ATTRIBUTE_PARTITION.";
+		var paths = new java.util.TreeSet<String>();
+		for (String key : column.getSpecifics().keySet())
+			if (key.startsWith(prefix)) {
+				int end = key.lastIndexOf('.');
+				if (end <= prefix.length())
+					throw new IllegalArgumentException("Invalid HiRDB partitioned LOB attribute key: " + key);
+				paths.add(key.substring(prefix.length(), end));
+			}
+		var result = new java.util.TreeMap<String, java.util.List<String>>();
+		for (String path : paths)
+			result.put(path, HiRDBPlacementSupport.areas(column.getSpecifics(), prefix + path + "."));
+		return result;
+	}
+
 	static void validate(Column column) {
 		var type = column.getDataType();
 		var values = column.getSpecifics();
@@ -55,10 +71,13 @@ final class HiRDBColumnSupport {
 		}
 		String area = values.get("hirdb.LOB_RDAREA"), recovery = values.get("hirdb.RECOVERY_TYPE");
 		var partitions = HiRDBPlacementSupport.areas(values, "hirdb.LOB_PARTITION.");
+		if (type == DataType.BLOB && column.getTable() != null && column.getTable().getPartitioning() != null
+				&& partitions.isEmpty())
+			throw new IllegalArgumentException("Use hirdb.LOB_PARTITION for a partitioned BLOB column");
 		if (!partitions.isEmpty()) {
 			if (type != DataType.BLOB || area != null || column.getTable() == null
 					|| column.getTable().getPartitioning() == null
-					|| partitions.size() != column.getTable().getPartitioning().getPartitions().size())
+					|| partitions.size() != HiRDBPlacementSupport.count(column.getTable()))
 				throw new IllegalArgumentException(
 						"HiRDB divided BLOB requires one explicit LOB RD area per table partition");
 			if (new java.util.HashSet<>(partitions).size() != partitions.size())
@@ -69,9 +88,24 @@ final class HiRDBColumnSupport {
 			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
 				attributes.put(key.substring("hirdb.LOB_ATTRIBUTE.".length()), value);
 		});
-		if (!attributes.isEmpty()) {
+		var dividedAttributes = attributePartitions(column);
+		for (var attribute : dividedAttributes.entrySet()) {
+			String path = attribute.getKey();
+			var areas = attribute.getValue();
+			if (path.isBlank() || java.util.Arrays.stream(path.split("\\.\\.", -1)).anyMatch(String::isBlank)
+					|| attributes.containsKey(path))
+				throw new IllegalArgumentException("Invalid or conflicting HiRDB LOB attribute path");
+			if (column.getTable() == null || column.getTable().getPartitioning() == null
+					|| areas.size() != HiRDBPlacementSupport.count(column.getTable())
+					|| new java.util.HashSet<>(areas).size() != areas.size())
+				throw new IllegalArgumentException(
+						"HiRDB divided UDT LOB requires one distinct LOB area per table cell");
+		}
+		if (!attributes.isEmpty() || !dividedAttributes.isEmpty()) {
 			if (type != DataType.STRUCT && type != DataType.OTHER || area != null || column.getArrayDimension() != 0)
 				throw new IllegalArgumentException("HiRDB LOB attribute allocation requires a scalar UDT column");
+			if (column.getTable() != null && column.getTable().getPartitioning() != null && !attributes.isEmpty())
+				throw new IllegalArgumentException("Use LOB_ATTRIBUTE_PARTITION for partitioned UDT LOB storage");
 			attributes.forEach((name, value) -> {
 				if (name.isBlank() || java.util.Arrays.stream(name.split("\\.\\.", -1)).anyMatch(String::isBlank)
 						|| value == null || value.isBlank())
@@ -119,8 +153,10 @@ final class HiRDBColumnSupport {
 			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
 				attributes.put(key.substring("hirdb.LOB_ATTRIBUTE.".length()), value);
 		});
+		var dividedAttributes = attributePartitions(column);
 		var partitions = HiRDBPlacementSupport.areas(values, "hirdb.LOB_PARTITION.");
-		if (values.get("hirdb.LOB_RDAREA") != null || !attributes.isEmpty() || !partitions.isEmpty()) {
+		if (values.get("hirdb.LOB_RDAREA") != null || !attributes.isEmpty() || !partitions.isEmpty()
+				|| !dividedAttributes.isEmpty()) {
 			String recovery = values.get("hirdb.RECOVERY_TYPE");
 			if (recovery != null)
 				builder._add(" RECOVERY ")._add(switch (recovery) {
@@ -129,21 +165,27 @@ final class HiRDBColumnSupport {
 				default -> "NO";
 				});
 			if (!partitions.isEmpty())
-				HiRDBPlacementSupport.append(partitions, builder);
-			else if (attributes.isEmpty())
+				HiRDBPlacementSupport.append(partitions, column.getTable(), builder);
+			else if (attributes.isEmpty() && dividedAttributes.isEmpty())
 				builder._add(" IN ").name(values.get("hirdb.LOB_RDAREA"));
 			else {
 				builder._add(" ALLOCATE(");
 				int i = 0;
-				for (var attribute : attributes.entrySet()) {
+				var paths = new java.util.TreeSet<String>();
+				paths.addAll(attributes.keySet());
+				paths.addAll(dividedAttributes.keySet());
+				for (String path : paths) {
 					builder.comma(i++ > 0);
 					int level = 0;
-					for (String component : attribute.getKey().split("\\.\\.")) {
+					for (String component : path.split("\\.\\.")) {
 						if (level++ > 0)
 							builder._add("..");
 						builder.name(component);
 					}
-					builder._add(" IN ").name(attribute.getValue());
+					if (dividedAttributes.containsKey(path))
+						HiRDBPlacementSupport.append(dividedAttributes.get(path), column.getTable(), builder);
+					else
+						builder._add(" IN ").name(attributes.get(path));
 				}
 				builder._add(")");
 			}

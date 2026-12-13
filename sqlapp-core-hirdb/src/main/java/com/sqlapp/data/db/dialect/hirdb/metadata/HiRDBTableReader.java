@@ -103,10 +103,12 @@ public class HiRDBTableReader extends TableReader {
 							if (table == null)
 								return;
 							if (rs.getInt("N_DIV_DIMENSION") == 2) {
-								if (!"P".equals(getString(rs, "DIV_TYPE")) || getString(rs, "DCVALUES_TYPE") != null
+								if ((!"P".equals(getString(rs, "DIV_TYPE")) && !"M".equals(getString(rs, "DIV_TYPE")))
+										|| getString(rs, "DCVALUES_TYPE") != null
 										|| getString(rs, "DCVALUES2_TYPE") != null)
 									throw new SQLException("Unsupported HiRDB matrix layout");
 								var matrix = matrices.computeIfAbsent(table, t -> new HiRDBMatrixLayout());
+								matrix.mixed = "M".equals(getString(rs, "DIV_TYPE"));
 								if (rs.getInt("DIV_NO") != matrix.cells.size() + 1)
 									throw new SQLException("Missing HiRDB matrix cell ordinal");
 								String first = getString(rs, "DCVALUES"), second = getString(rs, "DCVALUES2");
@@ -159,9 +161,24 @@ public class HiRDBTableReader extends TableReader {
 							if (m == null)
 								return;
 							int number = rs.getInt("KEY_NO");
-							if (rs.getObject("HASH_KEY_NO") != null
-									|| m.keys.putIfAbsent(number, new HiRDBMatrixLayout.Key(getString(rs, "KEY_NAME"),
-											rs.getInt("N_DIVISION"))) != null)
+							var key = new HiRDBMatrixLayout.Key(getString(rs, "KEY_NAME"), rs.getInt("N_DIVISION"));
+							if (rs.getObject("HASH_KEY_NO") != null) {
+								int ordinal = rs.getInt("HASH_KEY_NO"), keyCount = rs.getInt("DIM_KEY_COUNT");
+								String mode = getString(rs, "DIM_DIV_TYPE"), function = getString(rs, "DIM_HASH_NAME");
+								if (keyCount < 1 || keyCount > 15 || m.hashKeyCount != 0 && m.hashKeyCount != keyCount
+										|| !m.mixed || number != 2 || ordinal != m.hashKeys.size() + 1
+										|| !("H".equals(mode) || "F".equals(mode)) || !"HASH1".equals(function)
+										|| m.keys.containsKey(2) && m.keys.get(2).divisions() != key.divisions())
+									throw new SQLException("Invalid HiRDB matrix hash keys");
+								if (m.hashFunction != null
+										&& (!m.hashFunction.equals(function) || m.fixedHash != "F".equals(mode)))
+									throw new SQLException("Inconsistent HiRDB matrix hash definition");
+								m.hashKeyCount = keyCount;
+								m.hashFunction = function;
+								m.fixedHash = "F".equals(mode);
+								m.hashKeys.put(ordinal, key.name());
+								m.keys.putIfAbsent(number, key);
+							} else if (m.mixed && number != 1 || m.keys.putIfAbsent(number, key) != null)
 								throw new SQLException("Unsupported HiRDB matrix keys");
 						}
 					});

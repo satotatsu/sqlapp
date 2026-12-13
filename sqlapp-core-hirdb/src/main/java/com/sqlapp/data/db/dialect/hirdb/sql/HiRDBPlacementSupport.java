@@ -43,6 +43,35 @@ final class HiRDBPlacementSupport {
 		return new ArrayList<>(sorted.values());
 	}
 
+	static int count(com.sqlapp.data.schemas.Table table) {
+		if (table == null || table.getPartitioning() == null)
+			return 1;
+		var p = table.getPartitioning();
+		if (p.getSubPartitioningType() == null)
+			return p.getPartitions().size();
+		return p.getPartitions().stream().mapToInt(v -> v.getSubPartitions().size()).sum();
+	}
+
+	static void append(List<String> areas, com.sqlapp.data.schemas.Table table, AbstractSqlBuilder<?> b) {
+		if (table == null || table.getPartitioning() == null
+				|| table.getPartitioning().getSubPartitioningType() == null) {
+			append(areas, b);
+			return;
+		}
+		if (areas.size() != count(table))
+			throw new IllegalArgumentException("HiRDB matrix placement count differs from table");
+		b._add(" IN (");
+		int n = 0, r = 0;
+		for (var row : table.getPartitioning().getPartitions()) {
+			b.comma(r++ > 0)._add("(");
+			int c = 0;
+			for (var cell : row.getSubPartitions())
+				b.comma(c++ > 0).name(areas.get(n++));
+			b._add(")");
+		}
+		b._add(")");
+	}
+
 	static void append(List<String> areas, AbstractSqlBuilder<?> b) {
 		b._add(" IN (");
 		int n = 0;

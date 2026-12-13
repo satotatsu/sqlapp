@@ -33,6 +33,67 @@ import com.sqlapp.data.schemas.*;
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
 	@Test
+	void partitionedNestedUdtLobRecreatesAndPreservesBoundaryBytes() throws Exception {
+		Assumptions.assumeTrue(System.getenv("HIRDB_PARTITION_LOB_RDAREA") != null);
+		String area = required("HIRDB_PARTITION_LOB_RDAREA");
+		assertEquals("SQLAPP_HIRDB_LOB2", area);
+		try (var f = new Fixture()) {
+			var inner = new Type("SQLAPP_HIRDB_PART_IN").setSchemaName(f.schema);
+			inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var blob = new TypeColumn("B").setDataType(DataType.BLOB).setLength(1024);
+			blob.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+			inner.getColumns().add(blob);
+			var outer = new Type("SQLAPP_HIRDB_PART_OUT").setSchemaName(f.schema);
+			outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var a = new TypeColumn("A").setDataType(DataType.OTHER);
+			a.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", inner.getName(),
+					"hirdb.ENCAPSULATION_LEVEL", "PUBLIC"));
+			outer.getColumns().add(a);
+			f.create(f.sql(inner, SqlType.CREATE), f.sql(inner, SqlType.DROP));
+			f.create(f.sql(outer, SqlType.CREATE), f.sql(outer, SqlType.DROP));
+			var t = f.table("PART_UDT");
+			var layout = new Partitioning(PartitioningType.Range);
+			layout.getPartitioningColumns().add("ID");
+			layout.getPartitions().add(
+					new Partition("P1").setTableSpaceName("RDDATA10").setHighValue("100").setHighValueInclusive(true));
+			layout.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11").setHighValue("MAXVALUE"));
+			t.setPartitioning(layout);
+			var v = new Column("V").setDataType(DataType.STRUCT).setDataTypeName(outer.getName());
+			v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", outer.getName(),
+					"hirdb.LOB_ATTRIBUTE_PARTITION.A..B.1", "RLOB1", "hirdb.LOB_ATTRIBUTE_PARTITION.A..B.2", area));
+			t.getColumns().add(v);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var loaded = reader.getAllFull(f.connection).getFirst();
+			assertEquals(area, loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.2"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			for (int id : new int[] { 99, 100, 101 }) {
+				f.execute("INSERT INTO " + f.name("PART_UDT") + " VALUES (" + id + "," + f.name("PART_OUT") + "())");
+				f.execute("UPDATE " + f.name("PART_UDT") + " SET V..A=" + f.name("PART_IN") + "() WHERE ID=" + id);
+				try (var st = f.connection
+						.prepareStatement("UPDATE " + f.name("PART_UDT") + " SET V..A..B=? WHERE ID=?")) {
+					st.setBytes(1, new byte[] { 0, (byte) id, -1 });
+					st.setInt(2, id);
+					assertEquals(1, st.executeUpdate());
+				}
+			}
+			f.connection.commit();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID,V..A..B FROM " + f.name("PART_UDT") + " ORDER BY ID")) {
+				for (int id : new int[] { 99, 100, 101 }) {
+					assertTrue(rs.next());
+					assertEquals(id, rs.getInt(1));
+					assertArrayEquals(new byte[] { 0, (byte) id, -1 }, rs.getBytes(2));
+				}
+				assertFalse(rs.next());
+			}
+		}
+	}
+
+	@Test
 	void dividedBlobAndRangePrimaryKeyRecreateWithBoundaryBytes() throws Exception {
 		Assumptions.assumeTrue(System.getenv("HIRDB_PARTITION_LOB_RDAREA") != null);
 		String area = required("HIRDB_PARTITION_LOB_RDAREA");

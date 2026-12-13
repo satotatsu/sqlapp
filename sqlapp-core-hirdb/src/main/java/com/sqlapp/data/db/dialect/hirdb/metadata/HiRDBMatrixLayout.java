@@ -29,6 +29,11 @@ final class HiRDBMatrixLayout {
 	record Key(String name, int divisions) {
 	}
 
+	boolean mixed;
+	int hashKeyCount;
+	String hashFunction;
+	boolean fixedHash;
+	final Map<Integer, String> hashKeys = new TreeMap<>();
 	final List<Cell> cells = new ArrayList<>();
 	final Map<Integer, Key> keys = new HashMap<>();
 
@@ -38,9 +43,18 @@ final class HiRDBMatrixLayout {
 		if (keys.size() != 2 || one == null || two == null || one.divisions() < 2 || two.divisions() < 2
 				|| (long) one.divisions() * two.divisions() != cells.size())
 			throw new IllegalStateException("Incomplete HiRDB matrix key/cell metadata: " + table.getName());
-		var layout = new Partitioning(PartitioningType.Range).setSubPartitioningType(PartitioningType.Range);
+		if (mixed && (!"HASH1".equals(hashFunction) || hashKeys.isEmpty() || hashKeys.size() != hashKeyCount))
+			throw new IllegalStateException("Missing HiRDB mixed-matrix hash metadata");
+		var layout = new Partitioning(PartitioningType.Range)
+				.setSubPartitioningType(mixed ? PartitioningType.Hash : PartitioningType.Range);
 		layout.getPartitioningColumns().add(one.name());
-		layout.getSubPartitioningColumns().add(two.name());
+		if (mixed) {
+			hashKeys.values().forEach(layout.getSubPartitioningColumns()::add);
+			table.getSpecifics().put("hirdb.SUB_HASH_NAME", hashFunction);
+			if (fixedHash)
+				table.getSpecifics().put("hirdb.SUB_FIX_HASH", "Y");
+		} else
+			layout.getSubPartitioningColumns().add(two.name());
 		for (int r = 0; r < one.divisions(); r++) {
 			var first = cells.get(r * two.divisions()).first();
 			if ((r == one.divisions() - 1) != (first == null))
@@ -50,10 +64,13 @@ final class HiRDBMatrixLayout {
 			for (int c = 0; c < two.divisions(); c++) {
 				var cell = cells.get(r * two.divisions() + c);
 				if (!Objects.equals(first, cell.first()) || !Objects.equals(cell.second(), cells.get(c).second())
-						|| cell.area() == null || (c == two.divisions() - 1) != (cell.second() == null))
+						|| cell.area() == null
+						|| (mixed ? cell.second() != null : (c == two.divisions() - 1) != (cell.second() == null)))
 					throw new IllegalStateException("Inconsistent HiRDB matrix cell metadata");
-				row.getSubPartitions().add(new SubPartition("S" + (c + 1)).setTableSpaceName(cell.area())
-						.setHighValue(cell.second() == null ? "MAXVALUE" : cell.second()).setHighValueInclusive(true));
+				row.getSubPartitions()
+						.add(new SubPartition("S" + (c + 1)).setTableSpaceName(cell.area())
+								.setHighValue(mixed ? null : cell.second() == null ? "MAXVALUE" : cell.second())
+								.setHighValueInclusive(true));
 			}
 			layout.getPartitions().add(row);
 		}

@@ -20,4 +20,4 @@ AND c.TABLE_NAME IN /*tableName*/('%')
 /*if isNotEmpty(columnName) */
 AND c.COLUMN_NAME IN /*columnName*/('%')
 /*end*/
-ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.COLUMN_NAME, d.DIV_NO
+ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.COLUMN_NAME, d.DIV_NO,d.LOB_NO,d.N_LEVEL
