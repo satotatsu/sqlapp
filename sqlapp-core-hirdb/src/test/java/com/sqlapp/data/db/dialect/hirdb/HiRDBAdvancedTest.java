@@ -28,6 +28,85 @@ import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.*;
 
 class HiRDBAdvancedTest {
+	@Test
+	void dividedIndexMetadataUsesOneAdditionalQueryForTheWholeSet() {
+		var calls = new AtomicInteger();
+		var queries = new ArrayList<String>();
+		var connection = FakeJdbc.connection(calls, queries, sql -> {
+			var rows = new ArrayList<Map<String, Object>>();
+			for (String table : List.of("T", "U")) {
+				if (sql.contains("SQL_DIV_INDEX")) {
+					for (int n = 1; n <= 2; n++)
+						rows.add(row("TABLE_SCHEMA", "APP", "TABLE_NAME", table, "INDEX_NAME", "IX_" + table, "DIV_NO",
+								n, "RDAREA_NAME", n == 1 ? "A" : "B"));
+				} else
+					rows.add(row("TABLE_SCHEMA", "APP", "TABLE_NAME", table, "INDEX_NAME", "IX_" + table,
+							"DCOLUMN_NAME", "ID", "COLUMN_NAME", "ID", "ASC_DESC", "A"));
+			}
+			return rows;
+		});
+		var reader = new com.sqlapp.data.db.dialect.hirdb.metadata.HiRDBIndexReader(dialect);
+		reader.setReaderOptions(new com.sqlapp.data.db.metadata.ReaderOptions());
+		var indexes = reader.getAll(connection);
+		assertEquals(2, calls.get());
+		assertEquals(2, indexes.size());
+		assertEquals("B", indexes.getLast().getPartitioning().getPartitions().getLast().getTableSpaceName());
+	}
+
+	@Test
+	void hashPartitionsRejectBoundsAndIncompleteIndexPlacement() {
+		var table = range();
+		var layout = table.getPartitioning();
+		layout.setPartitioningType(PartitioningType.Hash);
+		var r = dialect.createSqlFactoryRegistry();
+		assertThrows(IllegalArgumentException.class, () -> r.createSql(table, SqlType.CREATE));
+		for (var part : layout.getPartitions())
+			part.setHighValue((String) null);
+		assertTrue(r.createSql(table, SqlType.CREATE).getFirst().getSqlText().contains("HASH HASH1 BY ID"));
+		var index = new Index("IX");
+		index.getColumns().add("ID");
+		table.getIndexes().add(index);
+		assertThrows(IllegalArgumentException.class, () -> r.createSql(index, SqlType.CREATE));
+	}
+
+	@Test
+	void accountFactoriesRequireSecretsAndRejectDelegation() {
+		var r = dialect.createSqlFactoryRegistry();
+		var u = new User("TEST");
+		assertThrows(IllegalArgumentException.class, () -> r.createSql(u, SqlType.CREATE));
+		u.setPassword("Abc123");
+		assertEquals("GRANT CONNECT TO TEST IDENTIFIED BY \"Abc123\"",
+				r.createSql(u, SqlType.CREATE).getFirst().getSqlText());
+		assertEquals("REVOKE CONNECT FROM TEST", r.createSql(u, SqlType.DROP).getFirst().getSqlText());
+		var p = new UserPrivilege().setGranteeName("TEST").setPrivilege("DBA");
+		assertEquals("GRANT DBA TO TEST", r.createSql(p, SqlType.GRANT).getFirst().getSqlText());
+		p.setAdmin(true);
+		assertThrows(UnsupportedOperationException.class, () -> r.createSql(p, SqlType.GRANT));
+	}
+
+	@Test
+	void userMetadataIsBatchedAndSchemaOwnershipIsNotAnExplicitGrant() {
+		var calls = new AtomicInteger();
+		var c = FakeJdbc.connection(calls, new ArrayList<>(),
+				sql -> List.of(row("USER_ID", "APP", "DBA_PRIVILEGE", "Y", "SCHEMA_PRIVILEGE", "S")));
+		var reader = dialect.getCatalogReader().getUserPrivilegeReader();
+		assertEquals(List.of("CONNECT", "DBA"), reader.getAll(c).stream().map(UserPrivilege::getPrivilege).toList());
+		assertEquals(1, calls.get());
+	}
+
+	@Test
+	void inheritedTypeMetadataRetainsParent() {
+		var value = attribute(1);
+		value.put("N_ATTR", 1);
+		value.put("SOURCE_SCHEMA", "APP");
+		value.put("SOURCE_NAME", "PARENT");
+		var type = dialect.getCatalogReader().getSchemaReader().getTypeReader()
+				.getAll(FakeJdbc.connection(new AtomicInteger(), new ArrayList<>(), sql -> List.of(value))).getFirst();
+		assertEquals("PARENT", type.getSpecifics().get("hirdb.SOURCE_NAME"));
+		assertTrue(dialect.createSqlFactoryRegistry().createSql(type, SqlType.CREATE).getFirst().getSqlText()
+				.contains("UNDER APP.PARENT"));
+	}
+
 	private final HiRDB dialect = (HiRDB) DialectHolder.defaultDialect;
 
 	private Table range() {

@@ -17,8 +17,15 @@
  * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 package com.sqlapp.data.db.dialect.hirdb.sql;
+
 /** Native account privilege revocation. */
 public class HiRDBUserRevokeFactory extends HiRDBUserGrantFactory {
- /** Creates the factory. */ public HiRDBUserRevokeFactory() {}
- @Override protected boolean revoke(){return true;}
+	/** Creates the factory. */
+	public HiRDBUserRevokeFactory() {
+	}
+
+	@Override
+	protected boolean revoke() {
+		return true;
+	}
 }

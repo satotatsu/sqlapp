@@ -17,6 +17,7 @@
  * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 package com.sqlapp.data.db.dialect.hirdb.metadata;
+
 import java.sql.*;
 import java.util.*;
 import com.sqlapp.data.db.dialect.Dialect;
@@ -24,20 +25,35 @@ import com.sqlapp.data.db.metadata.UserPrivilegeReader;
 import com.sqlapp.data.parameter.ParametersContext;
 import com.sqlapp.data.schemas.*;
 import com.sqlapp.jdbc.ExResultSet;
+
 /** Reads CONNECT, DBA and explicit SCHEMA rights in one catalog query. */
 public class HiRDBUserPrivilegeReader extends UserPrivilegeReader {
- /** @param dialect owning dialect */
- public HiRDBUserPrivilegeReader(Dialect dialect) {super(dialect);}
- @Override protected List<UserPrivilege> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
-  List<UserPrivilege> result=new ArrayList<>();
-  execute(connection,getSqlNodeCache().getString("users.sql"),context,new HiRDBResultSetNextHandler(){
-   @Override public void handleResultSetNext(ExResultSet rs) throws SQLException {
-    String dba=getString(rs,"DBA_PRIVILEGE"), schema=getString(rs,"SCHEMA_PRIVILEGE");
-    if(!Set.of("Y","N").contains(dba)||!Set.of("Y","N","S").contains(schema))throw new SQLException("Unknown HiRDB user privilege flags");
-    for(String right:List.of("CONNECT","DBA","SCHEMA"))
-     if(right.equals("CONNECT")||right.equals("DBA")&&"Y".equals(dba)||right.equals("SCHEMA")&&"Y".equals(schema))
-      result.add(new UserPrivilege().setGranteeName(getString(rs,"USER_ID")).setPrivilege(right).setState(PrivilegeState.Grant));
-   }
-  }); return result;
- }
+	/**
+	 * Creates the reader.
+	 * 
+	 * @param dialect owning dialect
+	 */
+	public HiRDBUserPrivilegeReader(Dialect dialect) {
+		super(dialect);
+	}
+
+	@Override
+	protected List<UserPrivilege> doGetAll(Connection connection, ParametersContext context,
+			ProductVersionInfo version) {
+		List<UserPrivilege> result = new ArrayList<>();
+		execute(connection, getSqlNodeCache().getString("users.sql"), context, new HiRDBResultSetNextHandler() {
+			@Override
+			public void handleResultSetNext(ExResultSet rs) throws SQLException {
+				String dba = getString(rs, "DBA_PRIVILEGE"), schema = getString(rs, "SCHEMA_PRIVILEGE");
+				if (!Set.of("Y", "N").contains(dba) || !Set.of("Y", "N", "S").contains(schema))
+					throw new SQLException("Unknown HiRDB user privilege flags");
+				for (String right : List.of("CONNECT", "DBA", "SCHEMA"))
+					if (right.equals("CONNECT") || right.equals("DBA") && "Y".equals(dba)
+							|| right.equals("SCHEMA") && "Y".equals(schema))
+						result.add(new UserPrivilege().setGranteeName(getString(rs, "USER_ID")).setPrivilege(right)
+								.setState(PrivilegeState.Grant));
+			}
+		});
+		return result;
+	}
 }

@@ -31,8 +31,27 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 
 	@Override
 	public void addCreateObject(Index index, AbstractSqlBuilder<?> builder) {
-		if (index.getTable() != null && index.getTable().getPartitioning() != null)
-			throw new UnsupportedOperationException("HiRDB partitioned-index layouts are not implemented");
+		var layout = index.getPartitioning();
+		boolean divided = index.getTable() != null && index.getTable().getPartitioning() != null;
+		if (divided && layout == null)
+			throw new IllegalArgumentException("HiRDB divided index requires explicit partition RD areas");
+		if (layout != null) {
+			if (index.getIndexType() != null || index.getTableSpaceName() != null
+					|| layout.getPartitioningType() != null || !layout.getPartitioningColumns().isEmpty()
+					|| layout.getExpression() != null || layout.getSubPartitioningType() != null
+					|| !layout.getSubPartitioningColumns().isEmpty() || layout.getPartitionScheme() != null
+					|| layout.getPartitions().size() < 2)
+				throw new UnsupportedOperationException(
+						"HiRDB divided B-tree index layout must contain only ordered RD areas");
+			if (divided && layout.getPartitions().size() != index.getTable().getPartitioning().getPartitions().size())
+				throw new IllegalArgumentException("HiRDB index/table partition counts differ");
+			for (var part : layout.getPartitions())
+				if (part.getTableSpaceName() == null || part.getTableSpaceName().isBlank()
+						|| part.getHighValue() != null || part.getLowValue() != null
+						|| !part.getSubPartitions().isEmpty() || part.isCompression()
+						|| part.getCompressionType() != null || part.getIndexTableSpaceName() != null)
+					throw new IllegalArgumentException("HiRDB index partition requires only an RD area");
+		}
 		HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
 		if (index.getIndexType() != null && (index.getSpecifics().containsKey("hirdb.FREE_AREA")
 				|| index.getSpecifics().containsKey("hirdb.SPLIT_OPT")))
@@ -88,6 +107,13 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		super.addCreateObject(index, builder);
 		if (index.getTableSpaceName() != null)
 			builder._add(" IN ").name(index.getTableSpaceName());
+		if (layout != null) {
+			builder._add(" IN (");
+			int ordinal = 0;
+			for (var part : layout.getPartitions())
+				builder.comma(ordinal++ > 0)._add("(").name(part.getTableSpaceName())._add(")");
+			builder._add(")");
+		}
 		HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
 		if ("Y".equals(exceptValues)) {
 			builder._add(" EXCEPT VALUES (");

@@ -54,6 +54,12 @@ public class HiRDBObjectPrivilegeReader extends ObjectPrivilegeReader {
 		execute(connection, getSqlNodeCache().getString("privileges.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
+				String area = getString(rs, "RDAREA_NAME");
+				if (area != null) {
+					result.add(new ObjectPrivilege().setObjectName(area).setGranteeName(getString(rs, "GRANTEE"))
+							.setPrivilege("RDAREA").setHierachy(false).setState(PrivilegeState.Grant));
+					return;
+				}
 				String schema = getString(rs, "TABLE_SCHEMA");
 				if (getReaderOptions().isExcludeSystemObjects() && "MASTER".equals(schema))
 					return;

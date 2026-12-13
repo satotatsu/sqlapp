@@ -147,7 +147,7 @@ policy:
 - 隔離した開発用 DB で期待側と実際側を正規化し、文字列だけの差分を判定済みの結果にする。
 - 対象種類の追加: ルーチン、トリガー、シノニム、権限。
 - `MigrationSchemaDriftAssessor` から一致検査も実行できるオプション。
-- 他の診断と合わせた CI・SARIF 出力。
+- 他の診断と合わせた CI・SARIF 出力（実装済み：[SARIF レポート](sarif-report-design.md)）。
 
 ## 8. 受け入れ基準 {#8-acceptance-criteria}
 

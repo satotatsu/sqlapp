@@ -165,6 +165,7 @@ beforeSchemaFile: schema/before.xml
 afterSchemaFile: schema/after.xml
 reportFile: reports/ddl-risk.json
 markdownReportFile: reports/ddl-risk.md
+sarifReportFile: reports/ddl-risk.sarif   # for CI, see SARIF reports for CI
 databaseProduct: PostgreSQL   # only when the Schema XML does not record it
 databaseVersion: "16"
 columnRenameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
@@ -180,6 +181,12 @@ liveData:                       # opt-in, needs the task's dataSource
 
 同じ設定を設定ファイルとタスクのプロパティの両方で指定するとエラーです。設定は
 合成しません。
+
+## CI 向けの SARIF {#sarif-for-ci}
+
+`sarifReportFile` を設定すると、GitHub code scanning などの CI がプルリクエストに
+表示できる SARIF 2.1.0 のレポートを書きます。[CI 向けの SARIF レポート](ci-sarif.md) を
+参照してください。
 
 ## 失敗と JSON レポート {#failures-and-the-json-report}
 
