@@ -1132,6 +1132,18 @@ other output writers and schema changes. See the
 [HSQLDB Transform guide](../../sqlapp-core-hsql/README.md#sqlapp-transform) for
 supported scalar types, parameter handling, ownership and failure recovery.
 
+## SQLite execution {#sqlite-execution}
+
+SQLite 3.37+ supports VIEW, TABLE and INCREMENTAL models in main through the same
+commands and tasks. AUTO uses DELETE. The Runner owns one transaction covering
+DDL, rows, ownership, lineage and data tests, and takes the database writer lock
+before evaluating models. Undeclared outputs use STRICT ANY to preserve native
+storage classes. Declared scalar types are checked before publication; exact
+decimal and temporal declarations require supported explicit projections.
+TRUNCATE, custom lock timeouts and attached-database outputs are rejected.
+See the [SQLite Transform guide](../../sqlapp-core-sqlite/README.md#sqlapp-transform)
+for type, ownership, parameter, concurrency and rollback details.
+
 ## Distributed PostgreSQL-compatible engines {#distributed-postgresql-compatible-engines}
 
 YugabyteDB (PG15 YSQL) and CockroachDB 24.3+ support VIEW, TABLE and INCREMENTAL

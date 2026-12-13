@@ -790,6 +790,15 @@ DDLは非トランザクション操作です。各モデルの行と増分リ�
 他の出力ライターやスキーマ変更との調整は呼び出し側で行います。
 対応するスカラー型、パラメーター処理、所有権、失敗時の復旧は[HSQLDB Transformガイド](../../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。
 
+## SQLiteでの実行 {#sqlite-execution}
+
+SQLite 3.37以降では、同じコマンドとタスクからmainにVIEW、TABLE、INCREMENTALモデルを作成できます。
+AUTOはDELETEを使います。RunnerはDDL、行、所有権、リネージ、データテストを含む1つのトランザクションを所有し、
+モデルの評価前にDBの書き込みロックを取得します。型を宣言しない出力はSTRICT ANYとし、ネイティブのストレージクラスを保持します。
+宣言したスカラー型は公開前に検証し、正確な小数や時刻の宣言には対応する型への明示的な射影が必要です。
+TRUNCATE、独自のロック待機時間、アタッチ済みDBへの出力は拒否します。
+型、所有権、パラメーター、同時実行、ロールバックの詳細は[SQLite Transformガイド](../../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。
+
 ## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}
 
 YugabyteDB（PG15 YSQL）とCockroachDB 24.3以降では、同じコマンドからVIEW、TABLE、
