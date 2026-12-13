@@ -33,6 +33,44 @@ import com.sqlapp.data.schemas.*;
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
 	@Test
+	void compositeHashAndDividedPrimaryKeyRecreateAndEnforceUniqueness() throws Exception {
+		try(var f=new Fixture()) {
+			var t=f.table("MULTI_HASH");t.getColumns().add(new Column("V").setDataType(DataType.INT).setNotNull(true));
+			var p=new Partitioning(PartitioningType.Hash);p.getPartitioningColumns().add("ID");p.getPartitioningColumns().add("V");
+			p.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));p.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11"));t.setPartitioning(p);
+			var key=new UniqueConstraint("PK").setPrimaryKey(true);key.getColumns().add("ID");key.getColumns().add("V");key.getSpecifics().putAll(Map.of("hirdb.RDAREA_PARTITION.1","RDDATA10","hirdb.RDAREA_PARTITION.2","SIUSER11"));t.getConstraints().add(key);
+			f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
+			var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());
+			var actual=reader.getAllFull(f.connection).getFirst();
+			assertEquals(List.of("ID","V"),actual.getPartitioning().getPartitioningColumns().stream().map(ReferenceColumn::getName).toList());
+			assertEquals("SIUSER11",actual.getConstraints().getPrimaryKeyConstraint().getSpecifics().get("hirdb.RDAREA_PARTITION.2"));
+			f.execute(f.sql(t,SqlType.DROP));f.execute(f.sql(actual,SqlType.CREATE));
+			f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,2)");f.connection.commit();
+			assertThrows(SQLException.class,()->f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,2)"));f.connection.rollback();
+			f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,3)");assertEquals(2,f.scalar("SELECT COUNT(*) FROM "+f.name("MULTI_HASH")));
+		}
+	}
+
+	@Test
+	void nestedLobAttributePathsRecreateAndPreserveBytes() throws Exception {
+		try(var f=new Fixture()) {
+			var inner=new Type("SQLAPP_HIRDB_NEST_IN").setSchemaName(f.schema);inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");
+			var blob=new TypeColumn("B").setDataType(DataType.BLOB).setLength(1024);blob.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL","PUBLIC");inner.getColumns().add(blob);
+			var outer=new Type("SQLAPP_HIRDB_NEST_OUT").setSchemaName(f.schema);outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");
+			var a=new TypeColumn("A").setDataType(DataType.OTHER);a.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",inner.getName(),"hirdb.ENCAPSULATION_LEVEL","PUBLIC"));outer.getColumns().add(a);
+			f.create(f.sql(inner,SqlType.CREATE),f.sql(inner,SqlType.DROP));f.create(f.sql(outer,SqlType.CREATE),f.sql(outer,SqlType.DROP));
+			var t=f.table("NEST_LOB");var v=new Column("V").setDataType(DataType.STRUCT).setDataTypeName(outer.getName());v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",outer.getName(),"hirdb.LOB_ATTRIBUTE.A..B","RLOB1"));t.getColumns().add(v);
+			f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
+			var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());var loaded=reader.getAllFull(f.connection).getFirst();
+			assertEquals("RLOB1",loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE.A..B"));
+			f.execute(f.sql(t,SqlType.DROP));f.execute(f.sql(loaded,SqlType.CREATE));
+			f.execute("INSERT INTO "+f.name("NEST_LOB")+" VALUES (1,"+f.name("NEST_OUT")+"())");
+			f.execute("UPDATE "+f.name("NEST_LOB")+" SET V..A="+f.name("NEST_IN")+"() WHERE ID=1");
+			byte[] bytes={0,7,-1};try(var st=f.connection.prepareStatement("UPDATE "+f.name("NEST_LOB")+" SET V..A..B=? WHERE ID=1")){st.setBytes(1,bytes);assertEquals(1,st.executeUpdate());}
+			try(var st=f.connection.createStatement();var rs=st.executeQuery("SELECT V..A..B FROM "+f.name("NEST_LOB"))){assertTrue(rs.next());assertArrayEquals(bytes,rs.getBytes(1));}
+		}
+	}
+	@Test
 	void rangeAndHashPartitionedIndexesRecreate() throws Exception {
 		try (var f = new Fixture()) {
 			for (var kind : List.of(PartitioningType.Range, PartitioningType.Hash)) {
