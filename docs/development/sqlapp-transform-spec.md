@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
 
-Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 implemented on 2026-12-13 for PostgreSQL; delivery 3 proposed.
+Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 implemented on 2026-12-13 for PostgreSQL (Java); its YAML, pipeline and Gradle form and delivery 3 proposed.
 The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
 Only the approved 1a scope and its applicable shared requirements and acceptance
 criteria gate the current implementation; proposed deliveries do not.
@@ -377,7 +377,8 @@ for PostgreSQL support. Do not weaken the existing tools' recovery guarantees.
 
 ## Delivery 2: hierarchical transformations
 
-Status: proposed; outside delivery 1a acceptance.
+Status: Java composition path implemented on 2026-12-13 for PostgreSQL; YAML,
+pipeline and Gradle form proposed.
 
 Integrate JdbcTreeDataSession as a database-independent execution step alongside
 SQL models. It consumes declared model/source inputs and writes declared target
@@ -502,8 +503,146 @@ Java logic. Partial selection is `MigrationTransformPlan.selectWithDownstream`;
 to the Java path yet.
 
 **Deferred.** Data tests on step output tables, a declarative YAML form,
-pipeline and Gradle integration, borrowed copy sessions, and checkpointed
-partial-commit mode.
+pipeline and Gradle integration (proposed in
+[the next section](#tree-steps-yaml-pipeline-and-gradle)), borrowed copy
+sessions, and checkpointed partial-commit mode.
+
+### YAML, pipeline and Gradle form (proposal, 2026-12-13) {#tree-steps-yaml-pipeline-and-gradle}
+
+Status: proposal; awaiting review. Nothing in this section is implemented.
+
+Scope: tree steps become usable from the model YAML, from `executeMigrationModels`
+and from `runMigrationPipeline`, and they can have data tests. The business logic stays
+Java: the YAML only names it and declares what it reads and writes. Tree steps
+stay PostgreSQL only, as in delivery 2.
+
+**YAML form.** A new top-level `steps` list sits beside `models` and `sources`:
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        notNull: [order_id, amount]
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+- `class` names a class that implements `MigrationTreeStep.Work` and has a
+  public no-argument constructor. A run creates one instance per step.
+- `version`, `writes` and `replacement` are required, as in Java, with no
+  default. `replacement` is `replace` or `append`.
+- `writes` entries must be schema-qualified (`schema.table`). The tables already
+  exist, so the connection's default schema is not a safe guess.
+- `reads` names models and sources, as in Java. A model or step that reads a
+  source whose table a step writes runs after that step.
+- `parameters` is optional. The work receives the values through a new
+  `context.parameters()`, and they are part of the fingerprint.
+
+**Tables.** A YAML step does not declare columns. The Runner reads the written
+tables from the engine with sqlapp's metadata reader, after `beginRun` has
+taken the locks, so the checks, the metadata and the writes see the same
+tables. The engine's foreign keys define the tree. The work gets the tables
+through a new `context.table("mart.orders")`, which accepts only names in
+`writes`. In the Java API, `MigrationTreeStep.tables` becomes optional. When it
+is empty, the tables are read in the same way. The tables must still exist
+before the run: a step does not create or alter schema objects.
+
+**Data tests.** A step's `dataTests` use the rules of model data tests
+(`notNull`, `unique`, `acceptedValues`, `relationships`, `expression`,
+`rowCount`, `sql`) and the same `severity`.
+
+- `table` names one of the step's `writes`. It is required when the step writes
+  more than one table.
+- `relationships.to` may name a model, a source, or a table that the same step
+  writes.
+- The tests run with the model data tests, before the commit. A failing `error`
+  test rolls the whole run back, including the step's rows.
+
+Unit tests of steps are deferred. Test the Java logic with the project's own
+JUnit tests.
+
+**Class path.** `executeMigrationModels` and `runMigrationPipeline` get a
+`stepClasspath` property: a `ConfigurableFileCollection` in Gradle and a
+`List<File>` on the command.
+
+- The classes are loaded by a child class loader whose parent is sqlapp's own,
+  so the work and sqlapp share the sqlapp types.
+- An entry that contains sqlapp classes (`com/sqlapp/`) is rejected, because a
+  second copy of the API could not be used safely.
+- Each class is loaded and checked (it implements `Work` and has the
+  constructor) before any connection, also in pipeline review mode.
+- The loader is closed after the run.
+
+A step class that is not found, or a `steps` list without `stepClasspath`
+while the class is not on sqlapp's own class path, fails with the step name and
+the class name.
+
+**Fingerprint, state and `modifiedOnly`.** A step's definition fingerprint
+covers its name, class, version, reads, writes, replacement, parameters and
+data tests. It also covers a digest of the step class path: SHA-256 over each
+entry, in order, with each file's relative path and bytes.
+
+- sqlapp cannot tell which class a change affects, so any change of the class
+  path marks every step as modified. This is conservative: it never misses a
+  change.
+- `version` stays required, so the state file and the report say which logic
+  ran. Changing only `version` also marks the step as modified.
+- The state file (`stateFile`) records steps as nodes. `modifiedOnly` selects
+  modified steps and models and everything downstream of them, as
+  `MigrationTransformPlan.selectWithDownstream` does.
+- A selected `append` step appends again. `modifiedOnly` logs a warning for each
+  selected `append` step.
+
+Keep the step class path to the project's own classes and the libraries the
+work needs; a large class path makes the digest slow to compute.
+
+**Command and report.** Each step is logged like a model, for example:
+
+```text
+Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches
+```
+
+Failures are redacted like model failures. Engines other than PostgreSQL reject
+a configuration with steps before any change, as in delivery 2.
+
+**Pipeline.** The pipeline fingerprint covers the steps, their data tests and the
+class path digest, so a change needs a new approval. Each step checks again that
+its definition is still the approved one.
+
+- With steps, the pipeline checks that the engine accepts them before LOAD, so
+  a run does not load and then stop at MODELS.
+- MODELS builds the steps with the models in one transaction. DATA_TESTS
+  reports the step data tests with the model data tests.
+- A lost commit acknowledgement is resolved as in 1b. The uncertain-commit file
+  lists steps as nodes; a committed run is carried over, an aborted one runs
+  again.
+- A resume carries MODELS over only when the step definitions and the class
+  path digest are unchanged.
+- PUBLISH can copy step tables. List them in the publish job's `tables`. The
+  contract mapping of the run covers only models with declared columns. A step
+  table has the columns that its engine table has.
+
+**Deferred.** Unit tests of steps; a step that creates its tables from a Schema
+XML in the run transaction; declarative steps without Java (for example a root
+SQL with column mappings); borrowed copy sessions; engines other than
+PostgreSQL.
 
 ## Delivery 3: modernization verification and provenance
 
