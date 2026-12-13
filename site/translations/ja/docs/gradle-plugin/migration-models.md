@@ -4,7 +4,26 @@
 
 移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。**DuckDB** はトランザクション内の構築とCSV／Parquetの直接読み取りに対応します。**ClickHouse 24.8以降** はモデルごとに独立して公開するVIEW／TABLE／INCREMENTALモデルに対応します。[ClickHouseモデル](#clickhouse-models)を参照してください。**PostgreSQL 10以降** はトランザクション内で構築できます。[PostgreSQLモデル](#postgresql-models)を参照してください。モデルSQLは選択したエンジンの構文を使います。
 
-これは移行の変換ステップです。生データをロードまたは公開し、そこからモデルを構築して、結果として得られたテーブルを既存の転送タスクまたはバルク移行タスクを使用してターゲットにロードします。
+## Staged Migration {#staged-migration}
+
+Schema Modernization with Staged Migration（段階移行によるスキーマのモダナイゼーション）は、作業用DBを経由して、既存のスキーマから新しいスキーマへデータを移します。次の3段階で進めます。
+
+1. **Load**：移行元（レガシー）のデータを作業用DBへコピーするか、参照できるようにします。
+2. **Transform**：移行モデルで新しいスキーマのテーブルを構築し、単体テストとデータテストで確認します。
+3. **Publish**：テスト済みのテーブルを、既存の転送タスクまたはバルク移行タスクで移行先へロードします。
+
+```mermaid
+flowchart LR
+    S[("Source schema<br/>(legacy)")]
+    subgraph W["Work database"]
+        R["Loaded source tables"] -->|"Transform:<br/>models, unit and data tests"| N["New schema tables"]
+    end
+    T[("Target schema<br/>(new)")]
+    S -->|Load| R
+    N -->|Publish| T
+```
+
+このページで説明するのはTransformの段階で、単独でも実行できます。[`runMigrationPipeline`](#one-job-runmigrationpipeline)は3段階を1つのジョブとして実行します。[転送タスクのエンドツーエンド](#end-to-end-with-the-transfer-task)では、同じ流れを個別のタスクで示します。
 
 ## `executeMigrationModels` {#executemigrationmodels}
 
@@ -448,7 +467,7 @@ mappingFile: ../build/migration/model-types.yaml
 
 ## 1 つのジョブ: `runMigrationPipeline` {#one-job-runmigrationpipeline}
 
-`runMigrationPipeline` は、負荷転送、単体テストとモデルのビルド、パブリッシュ転送の 3 つのステップを 1 つのジョブとして実行します。パイプライン ファイルは 3 つの定義に名前を付けます。パスはそれに対する相対パスです。
+`runMigrationPipeline` は、[Staged Migration](#staged-migration)の3段階、つまりロード転送、単体テストとモデルのビルド（Transform）、公開転送を1つのジョブとして実行します。パイプライン ファイルは 3 つの定義に名前を付けます。パスはそれに対する相対パスです。
 
 ```yaml
 # migration/pipeline.yaml
@@ -825,6 +844,15 @@ DDLは非トランザクション操作です。各モデルの行と増分リ�
 書き込み可能な自動コミット接続、既存のスキーマ、大文字小文字を区別する既定の照合順序を使ってください。
 他の出力ライターやスキーマ変更との調整は呼び出し側で行います。
 対応するスカラー型、パラメーター処理、所有権、失敗時の復旧は[HSQLDB Transformガイド](../../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。
+
+## SQLiteでの実行 {#sqlite-execution}
+
+SQLite 3.37以降では、同じコマンドとタスクからmainにVIEW、TABLE、INCREMENTALモデルを作成できます。
+AUTOはDELETEを使います。RunnerはDDL、行、所有権、リネージ、データテストを含む1つのトランザクションを所有し、
+モデルの評価前にDBの書き込みロックを取得します。型を宣言しない出力はSTRICT ANYとし、ネイティブのストレージクラスを保持します。
+宣言したスカラー型は公開前に検証し、正確な小数や時刻の宣言には対応する型への明示的な射影が必要です。
+TRUNCATE、独自のロック待機時間、アタッチ済みDBへの出力は拒否します。
+型、所有権、パラメーター、同時実行、ロールバックの詳細は[SQLite Transformガイド](../../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。
 
 ## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}
 

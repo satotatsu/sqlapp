@@ -208,6 +208,20 @@ public class HiRDB extends Dialect {
 				.setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
 	}
 
+	/**
+	 * Creates an RD-area privilege using the canonical object privilege model.
+	 * 
+	 * @param area    native RD-area name
+	 * @param grantee user or PUBLIC
+	 * @return privilege model for GRANT or REVOKE
+	 */
+	public com.sqlapp.data.schemas.ObjectPrivilege createRdAreaPrivilege(String area, String grantee) {
+		if (area == null || area.isBlank() || grantee == null || grantee.isBlank())
+			throw new IllegalArgumentException("HiRDB RD-area privilege requires area and grantee");
+		return new com.sqlapp.data.schemas.ObjectPrivilege().setObjectName(area).setGranteeName(grantee)
+				.setPrivilege("RDAREA").setHierachy(false).setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
+	}
+
 	@Override
 	public String getSimpleName() {
 		return "hirdb";

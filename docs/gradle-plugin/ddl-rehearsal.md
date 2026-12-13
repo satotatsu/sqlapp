@@ -82,6 +82,20 @@ failing statement and the comparison.
 Set `normalizedSchemaFile` to write the schema read back after the migration as
 Schema XML: this is how the database itself spells the schema after the change.
 
+## Verified databases
+
+| Database | Versions | Notes |
+|---|---|---|
+| PostgreSQL | 16 | |
+| MySQL | 8.0, 8.4, 9.7 | A schema is a database: the rehearsal creates and drops the databases named in the Schema XML, so the user needs `CREATE` and `DROP` on them |
+| MariaDB | 10.11, 11.8 | As for MySQL |
+| HSQLDB | in-memory | Used by the automated tests |
+
+The real-database tests run only when their connection is set:
+`SQLAPP_TEST_POSTGRES_REHEARSAL_URL`, `SQLAPP_TEST_MYSQL_REHEARSAL_URL` or
+`SQLAPP_TEST_MARIADB_REHEARSAL_URL`, each with `_USER` and `_PASSWORD`. Other
+databases are not verified yet.
+
 ## Options
 
 | Property | Default | Meaning |

@@ -14,6 +14,13 @@ sqlapp Transformは、sqlappの宣言型データ変換機能です。利用者�
 定義し、共通エンジンが依存関係の解決、出力検証、構築、結果の提供を行います。
 ジョブごとに別の変換プログラムを作らずに、移行・連携・モダナイゼーションへ利用します。
 
+Transformは、sqlappの**Staged Migration**（段階移行）の中間段階です。Staged Migrationは、
+作業用スキーマを経由して既存のスキーマから新しいスキーマへデータを移す流れです。Loadが移行元を
+作業用スキーマへ取り込み、Transformがそこで新しいスキーマを構築・テストし、Publishが結果を
+移行先へロードします（RunMigrationPipelineCommandが3段階をまとめて実行します）。利用者向けの紹介では
+機能全体を**Schema Modernization with Staged Migration**と呼び、仕様書や技術的な説明では、
+流れをStaged Migration、この段階をTransformと呼びます。Transformは単独でも実行できます。
+
 通常はモデル設定一つとエンジンのDataSource一つで使用します。入力の取り込みと
 出力の公開は任意の周辺ワークフローです。階層ロード、来歴、照合は拡張であり、
 通常利用に必須の設定にはしません。

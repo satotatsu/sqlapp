@@ -153,17 +153,13 @@ class SarifReportTest {
 
 		final JsonNode run = read(dir.resolve("reports/drift.sarif")).get("runs").get(0);
 		assertEquals("sqlapp/schema-drift/", run.get("automationDetails").get("id").asString());
-		int suppressed = 0;
 		int indeterminate = 0;
 		for (final JsonNode result : run.get("results")) {
 			assertEquals("expected.xml", result.get("locations").get(0).get("physicalLocation")
 					.get("artifactLocation").get("uri").asString());
-			if (result.get("suppressions") != null) {
-				suppressed++;
-				assertEquals("accepted", result.get("suppressions").get(0).get("status").asString());
-				assertEquals("Removed by the next release",
-						result.get("suppressions").get(0).get("justification").asString());
-			}
+			// The suppressed finding is an accepted risk and not an alert.
+			assertFalse(result.get("message").get("text").asString().contains("legacy_code"),
+					result.toString());
 			if ("INDETERMINATE".equals(result.get("properties").get("outcome").asString())) {
 				indeterminate++;
 				// The policy fails on indeterminate outcomes, so the alert is an error.
@@ -173,7 +169,7 @@ class SarifReportTest {
 						.get("physicalLocation").get("region").get("startLine").asInt());
 			}
 		}
-		assertTrue(suppressed >= 1, run.get("results").toString());
+		assertEquals(1, run.get("properties").get("summary").get("suppressedFindings").asInt());
 		assertEquals(1, indeterminate, run.get("results").toString());
 	}
 

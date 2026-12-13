@@ -100,6 +100,10 @@
 - モデルのSQLは、確認のためにそのまま実行できる状態を保ちます。参照の省略形
   (`/*$ref*/`と`/*$source*/`のプレースホルダー)を推奨し、明示形`/*$ref('name')*/`も
   引き続き使えます。(2026-12)
+- 呼び名：利用者向けの紹介では、機能全体を「Schema Modernization with Staged Migration」と
+  呼びます。仕様書や技術的な説明では、作業用スキーマを経由するLoad・Transform・Publishの流れを
+  Staged Migrationと呼び、モデルを構築する段階の名前はTransformのままにします。クラス、API、
+  Gradleタスクの名前は変えません。(2026-12)
 - [sqlapp Transform仕様](sqlapp-transform-spec.md)を参照してください。
 - PostgreSQL Transformは小さな1a Executorを先に提供し、構造再構築と復旧連携を1bへ分けます。
   新しい外部復旧基盤より、DB固有のロックとトランザクション状態を優先します。レビュー指摘は

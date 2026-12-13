@@ -18,6 +18,15 @@ resolves dependencies, validates outputs, executes builds and exposes results.
 It supports migration, integration and modernization without requiring a
 different transformation program for each job.
 
+Transform is the middle stage of **Staged Migration**, sqlapp's flow for moving
+data from an existing schema to a new one through a work schema: Load copies the
+source into the work schema, Transform builds and tests the new schema there, and
+Publish loads the result into the target (RunMigrationPipelineCommand runs all
+three). User-facing introductions call the overall capability **Schema
+Modernization with Staged Migration**; specifications and technical text use
+Staged Migration for the flow and Transform for this stage. Transform can also
+run on its own.
+
 The common path is one model configuration and one engine DataSource. Loading
 inputs and publishing outputs are optional surrounding workflows. Hierarchical
 loading, provenance and reconciliation are extensions, not mandatory settings.

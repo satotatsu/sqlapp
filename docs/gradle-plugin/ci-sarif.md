@@ -47,7 +47,7 @@ A file outside that directory is written as an absolute `file:` URI.
 | Result | Each finding, with level `error`, `warning` or `note` from its effective severity |
 | Location | The after Schema XML (`diagnoseDdlRisk`) or the expected Schema XML (`checkSchemaDrift`), at the line of the object, or of its table or schema when the object is not in the file |
 | Logical location | The qualified name and type of the object |
-| Suppression | A finding suppressed by the policy is marked as accepted, with the reason |
+| Suppression | A finding suppressed by the policy is left out, since it is an accepted risk; the JSON and Markdown reports still list it |
 | Indeterminate | A rule that could not decide is a result marked `INDETERMINATE`, at level `error` when the policy fails on indeterminate outcomes and `note` otherwise |
 | Invocation | Whether the policy passed, its reasons and the configuration diagnostics |
 
@@ -73,6 +73,22 @@ shown on the pull request:
 
 The job needs the `security-events: write` permission. Code scanning on a private
 repository requires GitHub Advanced Security.
+
+## Example in this repository
+
+The workflow `.github/workflows/diagnostics-sarif.yml` runs both checks on the
+fictional schema change in `docs/examples/diagnostics-ci` (`before.xml`, `after.xml`
+and the drifted snapshot `actual.xml`). It validates both reports against the
+official SARIF 2.1.0 schema and uploads them to code scanning. The example policies
+accept one dropped column with a reason, so it is not an alert, and lower the drift
+rules to `WARNING`, so that the code scanning check of a pull request that changes
+the example does not fail. Run it locally with:
+
+```bash
+./gradlew --init-script docs/examples/diagnostics-ci/diagnostics.init.gradle exampleDiagnosticsSarif
+```
+
+The reports are written to `build/reports/diagnostics`.
 
 See the [SARIF report design](../development/sarif-report-design.md) for the full
 mapping.

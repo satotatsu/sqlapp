@@ -122,6 +122,9 @@ outcomes (section 7 of the drift design).
   failure, `keepObjects`, product mismatch.
 - PostgreSQL in the cloud environment (local service) for one end-to-end case,
   including the normalized schema file. No external or production database.
+- MySQL and MariaDB in the cloud environment (local service and Docker): foreign keys,
+  indexes, changed, dropped and added columns, unique and check constraints, added
+  and dropped tables, a declared column rename and a failing statement.
 
 ## 9. Decisions
 
@@ -153,6 +156,17 @@ Approved by the maintainer on 2026-12-12:
   (`PostgresDdlRehearsalIntegrationTest`, enabled by
   `SQLAPP_TEST_POSTGRES_REHEARSAL_URL`). No external or production database.
 - Found while testing on PostgreSQL: SQL generated from a Schema model whose product
-  version does not resolve to the PostgreSQL dialect fails in
-  `PostgresAlterTableFactory`; the rehearsal avoids this by generating with the
-  connected dialect.
+  version does not resolve to the PostgreSQL dialect failed in
+  `PostgresAlterTableFactory`. Fixed on 2026-12-12: a missing minor version resolves
+  to the product, and the registry keeps its dialect.
+
+## 11. Verification on MySQL and MariaDB (2026-12-13)
+
+- `MySqlDdlRehearsalIntegrationTest` and `MariadbDdlRehearsalIntegrationTest`
+  (enabled by `SQLAPP_TEST_MYSQL_REHEARSAL_URL` and
+  `SQLAPP_TEST_MARIADB_REHEARSAL_URL`) passed on MySQL 8.0.46, 8.4.13 and 9.7.4 and on
+  MariaDB 10.11.14 and 11.8.10. A schema is a database there; the rehearsal creates and
+  drops the databases named in the Schema XML.
+- Found: `DbObjectDifferenceCollection.toMap` failed with a NullPointerException for an
+  added object (it read the name of the missing original), which broke the MySQL diff
+  SQL as soon as a table gained an index or constraint. Fixed in core.

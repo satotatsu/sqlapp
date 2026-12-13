@@ -447,7 +447,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 				map.put(nameProperty.getName(), obj);
 			}
 			if (target instanceof NameProperty) {
-				NameProperty<?> nameProperty = (NameProperty<?>) original;
+				NameProperty<?> nameProperty = (NameProperty<?>) target;
 				map.put(nameProperty.getName(), obj);
 			}
 		});

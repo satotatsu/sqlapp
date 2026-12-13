@@ -1,0 +1,9 @@
+SELECT TABLE_SCHEMA,TABLE_NAME,KEY_NO,KEY_NAME,N_DIVISION,HASH_KEY_NO FROM MASTER.SQL_PARTKEY
+WHERE 1=1
+/*if isNotEmpty(schemaName) */
+AND TABLE_SCHEMA IN /*schemaName*/('%')
+/*end*/
+/*if isNotEmpty(tableName) */
+AND TABLE_NAME IN /*tableName*/('%')
+/*end*/
+ORDER BY TABLE_SCHEMA,TABLE_NAME,KEY_NO,HASH_KEY_NO

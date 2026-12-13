@@ -114,6 +114,9 @@ true（既定は false）のとき、レポートを書いた後でタスクを�
   作成と削除、失敗後の後片付け、`keepObjects`、製品の不一致。
 - クラウド環境の PostgreSQL（ローカルのサービス）で、正規化したスキーマファイルを含む
   一連の流れを1件。外部 DB や本番 DB は使いません。
+- クラウド環境の MySQL と MariaDB（ローカルのサービスと Docker）：外部キー、インデックス、
+  列の変更・削除・追加、一意制約とチェック制約、テーブルの追加と削除、宣言した列名の変更、
+  失敗する文。
 
 ## 9. 決定事項 {#9-decisions}
 
@@ -142,5 +145,15 @@ true（既定は false）のとき、レポートを書いた後でタスクを�
   環境の PostgreSQL 16（`PostgresDdlRehearsalIntegrationTest`。
   `SQLAPP_TEST_POSTGRES_REHEARSAL_URL` で有効になる）。外部 DB や本番 DB は使っていない。
 - PostgreSQL での確認中に見つかったこと：製品バージョンが PostgreSQL の Dialect に解決されない
-  Schema モデルから生成した SQL は `PostgresAlterTableFactory` で失敗する。リハーサルは
-  接続先の Dialect で生成することでこれを避けている。
+  Schema モデルから生成した SQL が `PostgresAlterTableFactory` で失敗していた。2026-12-12 に
+  修正済み：マイナーバージョンがなくても製品に解決し、レジストリは自分の Dialect を保つ。
+
+## 11. MySQL と MariaDB での確認 (2026-12-13) {#11-verification-on-mysql-and-mariadb-2026-12-13}
+
+- `MySqlDdlRehearsalIntegrationTest` と `MariadbDdlRehearsalIntegrationTest`
+  （`SQLAPP_TEST_MYSQL_REHEARSAL_URL` と `SQLAPP_TEST_MARIADB_REHEARSAL_URL` で有効になる）が、
+  MySQL 8.0.46、8.4.13、9.7.4 と MariaDB 10.11.14、11.8.10 で成功した。これらではスキーマは
+  データベースであり、リハーサルは Schema XML にあるデータベースを作成・削除する。
+- 見つかったこと：`DbObjectDifferenceCollection.toMap` が追加されたオブジェクトに対して
+  NullPointerException で失敗していた（存在しない変更前の名前を読んでいた）。そのため、
+  テーブルにインデックスや制約が増えるとすぐに MySQL の差分 SQL が失敗した。core で修正した。

@@ -63,6 +63,9 @@ final class HiRDBPartitionSupport {
 		}
 		var column = table.getColumns().get(layout.getPartitioningColumns().getFirst().getName());
 		boolean hash = layout.getPartitioningType() == PartitioningType.Hash;
+		if (table.getSpecifics().containsKey("hirdb.FIX_HASH")
+				&& (!hash || !java.util.Set.of("Y", "N").contains(table.getSpecifics().get("hirdb.FIX_HASH"))))
+			throw new IllegalArgumentException("hirdb.FIX_HASH requires a hash layout and Y/N");
 		if (hash && !"HASH1".equals(table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1")))
 			throw new UnsupportedOperationException("HiRDB HASH generation currently supports HASH1");
 		String previousArea = null;
@@ -128,7 +131,9 @@ final class HiRDBPartitionSupport {
 			return;
 		}
 		boolean hash = layout.getPartitioningType() == PartitioningType.Hash;
-		builder._add(hash ? " HASH HASH1 BY " : " PARTITIONED BY ");
+		builder._add(hash
+				? "Y".equals(table.getSpecifics().get("hirdb.FIX_HASH")) ? " FIX HASH HASH1 BY " : " HASH HASH1 BY "
+				: " PARTITIONED BY ");
 		for (int i = 0; i < layout.getPartitioningColumns().size(); i++)
 			builder.comma(i > 0).name(layout.getPartitioningColumns().get(i).getName());
 		builder._add(" IN (");

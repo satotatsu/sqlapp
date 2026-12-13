@@ -162,7 +162,7 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 									column.setDataType(com.sqlapp.data.db.datatype.DataType.STRUCT)
 											.setDataTypeName(name).setLength((Long) null).setScale((Integer) null);
 									column.getSpecifics().put("hirdb.UDT_LOB_COUNT", lobCount.toString());
-									if (rs.getInt("UDT_ADT_COUNT") > 0)
+									if (rs.getInt("UDT_ADT_COUNT") > 0 || getString(rs, "UDT_PARENT_NAME") != null)
 										nested.add(column);
 									column.getSpecifics().put("hirdb.UDT_OWNER", owner);
 									column.getSpecifics().put("hirdb.UDT_NAME", name);
@@ -189,6 +189,9 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 							public void handleResultSetNext(ExResultSet rs) throws SQLException {
 								var type = List.of(getString(rs, "TYPE_SCHEMA"), getString(rs, "TYPE_NAME"));
 								var attributes = graph.attributes.computeIfAbsent(type, k -> new ArrayList<>());
+								graph.counts.put(type, rs.getInt("N_ATTR"));
+								if (rs.getInt("N_LARGE_BINARY_ATTR") > 0)
+									graph.largeBinary.add(type);
 								if (getString(rs, "SOURCE_NAME") != null)
 									graph.parents.put(type,
 											List.of(getString(rs, "SOURCE_SCHEMA"), getString(rs, "SOURCE_NAME")));

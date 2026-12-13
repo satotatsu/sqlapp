@@ -33,43 +33,158 @@ import com.sqlapp.data.schemas.*;
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
 	@Test
+	void dividedBlobAndRangePrimaryKeyRecreateWithBoundaryBytes() throws Exception {
+		Assumptions.assumeTrue(System.getenv("HIRDB_PARTITION_LOB_RDAREA") != null);
+		String area = required("HIRDB_PARTITION_LOB_RDAREA");
+		assertEquals("SQLAPP_HIRDB_LOB2", area);
+		try (var f = new Fixture()) {
+			var t = f.table("DIV_LOB");
+			var layout = new Partitioning(PartitioningType.Range);
+			layout.getPartitioningColumns().add("ID");
+			layout.getPartitions().add(
+					new Partition("P1").setTableSpaceName("RDDATA10").setHighValue("100").setHighValueInclusive(true));
+			layout.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11").setHighValue("MAXVALUE"));
+			t.setPartitioning(layout);
+			var b = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+			b.getSpecifics().putAll(Map.of("hirdb.LOB_PARTITION.1", "RLOB1", "hirdb.LOB_PARTITION.2", area));
+			t.getColumns().add(b);
+			var key = new UniqueConstraint("PK").setPrimaryKey(true);
+			key.getColumns().add("ID");
+			key.getSpecifics()
+					.putAll(Map.of("hirdb.RDAREA_PARTITION.1", "RDDATA10", "hirdb.RDAREA_PARTITION.2", "SIUSER11"));
+			t.getConstraints().add(key);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(area, actual.getColumns().get("B").getSpecifics().get("hirdb.LOB_PARTITION.2"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			for (int id : new int[] { 99, 100, 101 })
+				try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("DIV_LOB") + " VALUES (?,?)")) {
+					st.setInt(1, id);
+					st.setBytes(2, new byte[] { (byte) id, 0, -1 });
+					assertEquals(1, st.executeUpdate());
+				}
+			f.connection.commit();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID,B FROM " + f.name("DIV_LOB") + " ORDER BY ID")) {
+				for (int id : new int[] { 99, 100, 101 }) {
+					assertTrue(rs.next());
+					assertEquals(id, rs.getInt(1));
+					assertArrayEquals(new byte[] { (byte) id, 0, -1 }, rs.getBytes(2));
+				}
+				assertFalse(rs.next());
+			}
+			assertThrows(SQLException.class,
+					() -> f.execute("INSERT INTO " + f.name("DIV_LOB") + " (ID) VALUES (100)"));
+		}
+	}
+
+	@Test
+	void privateRdAreaPrivilegesGrantReadAndRevoke() throws Exception {
+		Assumptions.assumeTrue(System.getenv("HIRDB_PRIVATE_RDAREA") != null);
+		String area = required("HIRDB_PRIVATE_RDAREA");
+		assertEquals("SQLAPP_HIRDB_LOB2", area);
+		try (var f = new Fixture()) {
+			var user = new User("SQLAPPHIRDBRD").setPassword("SQLAPP" + java.util.UUID.randomUUID().toString()
+					.replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_USERS WHERE USER_ID='SQLAPPHIRDBRD'"));
+			f.create(f.sql(user, SqlType.CREATE), f.sql(user, SqlType.DROP));
+			var areaRight = f.dialect.createRdAreaPrivilege(area, user.getName());
+			f.execute(f.sql(areaRight, SqlType.GRANT));
+			var areaReader = f.dialect.getCatalogReader().getObjectPrivilegeReader();
+			assertTrue(areaReader.getAll(f.connection).stream().anyMatch(v -> "RDAREA".equals(v.getPrivilege())
+					&& area.equals(v.getObjectName()) && user.getName().equals(v.getGranteeName())));
+			f.execute(f.sql(areaRight, SqlType.REVOKE));
+			assertFalse(areaReader.getAll(f.connection).stream().anyMatch(v -> "RDAREA".equals(v.getPrivilege())
+					&& area.equals(v.getObjectName()) && user.getName().equals(v.getGranteeName())));
+		}
+	}
+
+	@Test
 	void compositeHashAndDividedPrimaryKeyRecreateAndEnforceUniqueness() throws Exception {
-		try(var f=new Fixture()) {
-			var t=f.table("MULTI_HASH");t.getColumns().add(new Column("V").setDataType(DataType.INT).setNotNull(true));
-			var p=new Partitioning(PartitioningType.Hash);p.getPartitioningColumns().add("ID");p.getPartitioningColumns().add("V");
-			p.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));p.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11"));t.setPartitioning(p);
-			var key=new UniqueConstraint("PK").setPrimaryKey(true);key.getColumns().add("ID");key.getColumns().add("V");key.getSpecifics().putAll(Map.of("hirdb.RDAREA_PARTITION.1","RDDATA10","hirdb.RDAREA_PARTITION.2","SIUSER11"));t.getConstraints().add(key);
-			f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
-			var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());
-			var actual=reader.getAllFull(f.connection).getFirst();
-			assertEquals(List.of("ID","V"),actual.getPartitioning().getPartitioningColumns().stream().map(ReferenceColumn::getName).toList());
-			assertEquals("SIUSER11",actual.getConstraints().getPrimaryKeyConstraint().getSpecifics().get("hirdb.RDAREA_PARTITION.2"));
-			f.execute(f.sql(t,SqlType.DROP));f.execute(f.sql(actual,SqlType.CREATE));
-			f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,2)");f.connection.commit();
-			assertThrows(SQLException.class,()->f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,2)"));f.connection.rollback();
-			f.execute("INSERT INTO "+f.name("MULTI_HASH")+" VALUES (1,3)");assertEquals(2,f.scalar("SELECT COUNT(*) FROM "+f.name("MULTI_HASH")));
+		try (var f = new Fixture()) {
+			var t = f.table("MULTI_HASH");
+			t.getSpecifics().put("hirdb.FIX_HASH", "Y");
+			t.getColumns().add(new Column("V").setDataType(DataType.INT).setNotNull(true));
+			var p = new Partitioning(PartitioningType.Hash);
+			p.getPartitioningColumns().add("ID");
+			p.getPartitioningColumns().add("V");
+			p.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));
+			p.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11"));
+			t.setPartitioning(p);
+			var key = new UniqueConstraint("PK").setPrimaryKey(true);
+			key.getColumns().add("ID");
+			key.getColumns().add("V");
+			key.getSpecifics()
+					.putAll(Map.of("hirdb.RDAREA_PARTITION.1", "RDDATA10", "hirdb.RDAREA_PARTITION.2", "SIUSER11"));
+			t.getConstraints().add(key);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(List.of("ID", "V"),
+					actual.getPartitioning().getPartitioningColumns().stream().map(ReferenceColumn::getName).toList());
+			assertEquals("SIUSER11",
+					actual.getConstraints().getPrimaryKeyConstraint().getSpecifics().get("hirdb.RDAREA_PARTITION.2"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("MULTI_HASH") + " VALUES (1,2)");
+			f.connection.commit();
+			assertThrows(SQLException.class, () -> f.execute("INSERT INTO " + f.name("MULTI_HASH") + " VALUES (1,2)"));
+			f.connection.rollback();
+			f.execute("INSERT INTO " + f.name("MULTI_HASH") + " VALUES (1,3)");
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("MULTI_HASH")));
 		}
 	}
 
 	@Test
 	void nestedLobAttributePathsRecreateAndPreserveBytes() throws Exception {
-		try(var f=new Fixture()) {
-			var inner=new Type("SQLAPP_HIRDB_NEST_IN").setSchemaName(f.schema);inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");
-			var blob=new TypeColumn("B").setDataType(DataType.BLOB).setLength(1024);blob.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL","PUBLIC");inner.getColumns().add(blob);
-			var outer=new Type("SQLAPP_HIRDB_NEST_OUT").setSchemaName(f.schema);outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");
-			var a=new TypeColumn("A").setDataType(DataType.OTHER);a.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",inner.getName(),"hirdb.ENCAPSULATION_LEVEL","PUBLIC"));outer.getColumns().add(a);
-			f.create(f.sql(inner,SqlType.CREATE),f.sql(inner,SqlType.DROP));f.create(f.sql(outer,SqlType.CREATE),f.sql(outer,SqlType.DROP));
-			var t=f.table("NEST_LOB");var v=new Column("V").setDataType(DataType.STRUCT).setDataTypeName(outer.getName());v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",outer.getName(),"hirdb.LOB_ATTRIBUTE.A..B","RLOB1"));t.getColumns().add(v);
-			f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
-			var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());var loaded=reader.getAllFull(f.connection).getFirst();
-			assertEquals("RLOB1",loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE.A..B"));
-			f.execute(f.sql(t,SqlType.DROP));f.execute(f.sql(loaded,SqlType.CREATE));
-			f.execute("INSERT INTO "+f.name("NEST_LOB")+" VALUES (1,"+f.name("NEST_OUT")+"())");
-			f.execute("UPDATE "+f.name("NEST_LOB")+" SET V..A="+f.name("NEST_IN")+"() WHERE ID=1");
-			byte[] bytes={0,7,-1};try(var st=f.connection.prepareStatement("UPDATE "+f.name("NEST_LOB")+" SET V..A..B=? WHERE ID=1")){st.setBytes(1,bytes);assertEquals(1,st.executeUpdate());}
-			try(var st=f.connection.createStatement();var rs=st.executeQuery("SELECT V..A..B FROM "+f.name("NEST_LOB"))){assertTrue(rs.next());assertArrayEquals(bytes,rs.getBytes(1));}
+		try (var f = new Fixture()) {
+			var inner = new Type("SQLAPP_HIRDB_NEST_IN").setSchemaName(f.schema);
+			inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var blob = new TypeColumn("B").setDataType(DataType.BLOB).setLength(1024);
+			blob.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+			inner.getColumns().add(blob);
+			var outer = new Type("SQLAPP_HIRDB_NEST_OUT").setSchemaName(f.schema);
+			outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var a = new TypeColumn("A").setDataType(DataType.OTHER);
+			a.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", inner.getName(),
+					"hirdb.ENCAPSULATION_LEVEL", "PUBLIC"));
+			outer.getColumns().add(a);
+			f.create(f.sql(inner, SqlType.CREATE), f.sql(inner, SqlType.DROP));
+			f.create(f.sql(outer, SqlType.CREATE), f.sql(outer, SqlType.DROP));
+			var t = f.table("NEST_LOB");
+			var v = new Column("V").setDataType(DataType.STRUCT).setDataTypeName(outer.getName());
+			v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", outer.getName(),
+					"hirdb.LOB_ATTRIBUTE.A..B", "RLOB1"));
+			t.getColumns().add(v);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var loaded = reader.getAllFull(f.connection).getFirst();
+			assertEquals("RLOB1", loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE.A..B"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("NEST_LOB") + " VALUES (1," + f.name("NEST_OUT") + "())");
+			f.execute("UPDATE " + f.name("NEST_LOB") + " SET V..A=" + f.name("NEST_IN") + "() WHERE ID=1");
+			byte[] bytes = { 0, 7, -1 };
+			try (var st = f.connection.prepareStatement("UPDATE " + f.name("NEST_LOB") + " SET V..A..B=? WHERE ID=1")) {
+				st.setBytes(1, bytes);
+				assertEquals(1, st.executeUpdate());
+			}
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT V..A..B FROM " + f.name("NEST_LOB"))) {
+				assertTrue(rs.next());
+				assertArrayEquals(bytes, rs.getBytes(1));
+			}
 		}
 	}
+
 	@Test
 	void rangeAndHashPartitionedIndexesRecreate() throws Exception {
 		try (var f = new Fixture()) {
