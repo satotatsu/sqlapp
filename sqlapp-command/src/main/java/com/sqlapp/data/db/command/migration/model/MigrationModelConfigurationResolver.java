@@ -248,7 +248,16 @@ public final class MigrationModelConfigurationResolver {
 			sql = value.getQuery();
 		}
 		return new MigrationModel(value.getName(), value.getSchema(), stripStatementEnd(sql), materialization(value),
-				value.getParameters(), columns(value), value.getPrimaryKey());
+				value.getParameters(), columns(value), value.getPrimaryKey(), storage(value));
+	}
+
+	private static MigrationModel.Storage storage(MigrationModelConfiguration.Model value) {
+		if (value.getStorage() == null || value.getStorage().isBlank()) return MigrationModel.Storage.DEFAULT;
+		try { return MigrationModel.Storage.valueOf(value.getStorage().strip().toUpperCase(java.util.Locale.ROOT)); }
+		catch (IllegalArgumentException invalid) {
+			throw new IllegalArgumentException("Unknown storage for model " + value.getName() + ": " + value.getStorage()
+					+ ". Use rowstore or columnstore, or omit storage for the engine default.", invalid);
+		}
 	}
 
 	/**

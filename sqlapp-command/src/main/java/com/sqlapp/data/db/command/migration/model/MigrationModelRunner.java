@@ -339,6 +339,7 @@ public final class MigrationModelRunner {
 		} finally {
 			if (transactional && ended) {
 				try {
+					executor.endRun(connection);
 					connection.setAutoCommit(autoCommit);
 				} catch (SQLException | RuntimeException restore) {
 					if (thrown != null) {

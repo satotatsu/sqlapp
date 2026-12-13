@@ -95,8 +95,6 @@ final class HiRDBMatrixSupport {
 				axis(table, p.getSubPartitioningColumns().getFirst().getName(), row.getSubPartitions());
 		}
 		axis(table, p.getPartitioningColumns().getFirst().getName(), p.getPartitions());
-		if (!table.getIndexes().isEmpty())
-			throw new UnsupportedOperationException("HiRDB matrix standalone index layout is not implemented");
 
 	}
 

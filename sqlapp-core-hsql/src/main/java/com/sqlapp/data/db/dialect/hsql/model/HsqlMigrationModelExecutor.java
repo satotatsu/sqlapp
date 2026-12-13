@@ -70,6 +70,7 @@ public final class HsqlMigrationModelExecutor extends AbstractMigrationModelExec
 
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		validatedConnection = null;
 		validatedModels.clear();
 		fingerprints.clear();

@@ -70,8 +70,7 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 				var evidence = JdbcTreeDataExecutionFailure.result(failure).orElseThrow();
 				assertEquals(TransactionOutcome.PENDING, evidence.remainingTransaction());
 			}
-			assertFalse(calls.stream().anyMatch(c -> c.startsWith("rollback") || c.equals("commit")),
-					calls.toString());
+			assertFalse(calls.stream().anyMatch(c -> c.startsWith("rollback") || c.equals("commit")), calls.toString());
 			raw.rollback();
 		}
 	}
@@ -119,8 +118,7 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 				assertTrue(failure.getMessage().contains("periodically"), failure.getMessage());
 				assertEquals(Long.MAX_VALUE, session.getCommitEveryRootBatches());
 			}
-			assertFalse(calls.stream().anyMatch(c -> c.equals("commit") || c.startsWith("rollback")),
-					calls.toString());
+			assertFalse(calls.stream().anyMatch(c -> c.equals("commit") || c.startsWith("rollback")), calls.toString());
 			raw.rollback();
 			raw.setAutoCommit(true);
 			try (var session = new JdbcTreeDataSession(raw, table)) {

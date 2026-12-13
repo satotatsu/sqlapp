@@ -75,9 +75,13 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 				&& !"Y".equals(table.getSpecifics().get("hirdb.SUB_FIX_HASH")))
 			throw new UnsupportedOperationException(
 					"HiRDB matrix PRIMARY KEY requires FIX HASH for the hash dimension");
-		if (divided && (areas.size() != HiRDBPlacementSupport.count(table) || key.getIndexType() != null))
+		if (divided && (areas.size() != HiRDBPlacementSupport.count(table)
+				|| key.getIndexType() != null && key.getIndexType() != IndexType.Clustered))
 			throw new IllegalArgumentException(
 					"HiRDB divided primary key requires one explicit B-tree RD area per table partition");
+		if (divided && table.getPartitioning().getSubPartitioningType() != null
+				&& key.getIndexType() == IndexType.Clustered && key.getColumns().size() < 2)
+			throw new IllegalArgumentException("HiRDB matrix PRIMARY CLUSTER KEY requires multiple columns");
 		if (!divided && !areas.isEmpty())
 			throw new IllegalArgumentException("HiRDB divided primary key requires a partitioned table");
 		String area = key.getSpecifics().get("hirdb.RDAREA_NAME");

@@ -30,28 +30,21 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 	}
 
 	@Override
+	public java.util.List<com.sqlapp.data.db.sql.SqlOperation> createSql(Index index) {
+		if (index.getTable() != null)
+			return super.createSql(index);
+		if (index.getTableName() == null || index.getTableName().isBlank())
+			throw new IllegalArgumentException("HiRDB index creation requires its table identity");
+		var copy = index.clone();
+		var table = new com.sqlapp.data.schemas.Table(index.getTableName()).setSchemaName(index.getSchemaName());
+		table.getIndexes().add(copy);
+		return super.createSql(copy);
+	}
+
+	@Override
 	public void addCreateObject(Index index, AbstractSqlBuilder<?> builder) {
-		var layout = index.getPartitioning();
-		boolean divided = index.getTable() != null && index.getTable().getPartitioning() != null;
-		if (divided && layout == null)
-			throw new IllegalArgumentException("HiRDB divided index requires explicit partition RD areas");
-		if (layout != null) {
-			if (index.getIndexType() != null || index.getTableSpaceName() != null
-					|| layout.getPartitioningType() != null || !layout.getPartitioningColumns().isEmpty()
-					|| layout.getExpression() != null || layout.getSubPartitioningType() != null
-					|| !layout.getSubPartitioningColumns().isEmpty() || layout.getPartitionScheme() != null
-					|| layout.getPartitions().size() < 2)
-				throw new UnsupportedOperationException(
-						"HiRDB divided B-tree index layout must contain only ordered RD areas");
-			if (divided && layout.getPartitions().size() != index.getTable().getPartitioning().getPartitions().size())
-				throw new IllegalArgumentException("HiRDB index/table partition counts differ");
-			for (var part : layout.getPartitions())
-				if (part.getTableSpaceName() == null || part.getTableSpaceName().isBlank()
-						|| part.getHighValue() != null || part.getLowValue() != null
-						|| !part.getSubPartitions().isEmpty() || part.isCompression()
-						|| part.getCompressionType() != null || part.getIndexTableSpaceName() != null)
-					throw new IllegalArgumentException("HiRDB index partition requires only an RD area");
-		}
+		HiRDBIndexPlacementSupport.validate(index, index.getTable());
+
 		HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
 		if (index.getIndexType() != null && (index.getSpecifics().containsKey("hirdb.FREE_AREA")
 				|| index.getSpecifics().containsKey("hirdb.SPLIT_OPT")))
@@ -80,6 +73,8 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 			}
 		}
 		if (index.getIndexType() == IndexType.Xml) {
+			if (index.getTable() != null && HiRDBPhysicalSupport.fixed(index.getTable()))
+				throw new UnsupportedOperationException("HiRDB plugin indexes cannot target FIX tables");
 			if (getOptions().isCreateIfNotExists() || index.isUnique() || index.getWhere() != null
 					|| !index.getIncludes().isEmpty() || index.getColumns().size() != 1
 					|| index.getColumns().getFirst().getOrder() == com.sqlapp.data.schemas.Order.Desc)
@@ -89,12 +84,13 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 			String type = index.getSpecifics().getOrDefault("hirdb.INDEX_TYPE_NAME", "IXXML");
 			if (!"MASTER".equals(owner) || !"IXXML".equals(type))
 				throw new UnsupportedOperationException("HiRDB XML index type must be MASTER.IXXML");
-			if (index.getTableSpaceName() == null)
+			if (index.getTableSpaceName() == null && index.getPartitioning() == null)
 				throw new IllegalArgumentException("Set the IXXML index tableSpaceName to its LOB RD area");
 			builder._add("CREATE INDEX ").name(index, getOptions().isDecorateSchemaName())._add(" USING TYPE ")
 					.name(owner)._add(".").name(type)._add(" ON ")
 					.name(index.getTable(), getOptions().isDecorateSchemaName())._add(" (")
-					.name(index.getColumns().getFirst().getName())._add(") IN ").name(index.getTableSpaceName());
+					.name(index.getColumns().getFirst().getName())._add(")");
+			HiRDBIndexPlacementSupport.append(index, builder);
 			String options = index.getSpecifics().get("hirdb.PLUGIN_DESCRIPTION");
 			if (options != null)
 				builder._add(" PLUGIN '")._add(options.replace("'", "''"))._add("'");
@@ -105,15 +101,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		if (index.getColumns().isEmpty())
 			throw new IllegalArgumentException("HiRDB index requires columns");
 		super.addCreateObject(index, builder);
-		if (index.getTableSpaceName() != null)
-			builder._add(" IN ").name(index.getTableSpaceName());
-		if (layout != null) {
-			builder._add(" IN (");
-			int ordinal = 0;
-			for (var part : layout.getPartitions())
-				builder.comma(ordinal++ > 0)._add("(").name(part.getTableSpaceName())._add(")");
-			builder._add(")");
-		}
+		HiRDBIndexPlacementSupport.append(index, builder);
 		HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
 		if ("Y".equals(exceptValues)) {
 			builder._add(" EXCEPT VALUES (");

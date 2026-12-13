@@ -54,6 +54,7 @@ public final class CockroachMigrationModelExecutor extends PostgresMigrationMode
 
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		for (var model : models)
 			if (VIEW_STATE.equals(dialect.unQuote(model.name())))
 				throw new IllegalArgumentException("Reserved CockroachDB Transform relation: " + VIEW_STATE);

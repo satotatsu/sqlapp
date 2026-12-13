@@ -155,6 +155,10 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			if ("Y".equals(index.getSpecifics().get("hirdb.EXCEPT_VALUES")))
 				throw new UnsupportedOperationException("HiRDB cluster-key NULL exclusion is not implemented");
 			HiRDBPhysicalSupport.validateIndex(index.getSpecifics());
+			HiRDBIndexPlacementSupport.validate(index, table);
+			if (table.getPartitioning() != null && table.getPartitioning().getSubPartitioningType() != null
+					&& index.getColumns().size() < 2)
+				throw new IllegalArgumentException("HiRDB matrix CLUSTER KEY requires multiple columns");
 			if (index.getColumns().isEmpty() || index.getWhere() != null || !index.getIncludes().isEmpty())
 				throw new IllegalArgumentException(
 						"HiRDB CLUSTER KEY requires plain key columns without INCLUDE/WHERE");
@@ -169,8 +173,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 					builder._add(" DESC");
 			}
 			builder._add(")");
-			if (index.getTableSpaceName() != null)
-				builder._add(" IN ").name(index.getTableSpaceName());
+			HiRDBIndexPlacementSupport.append(index, builder);
 			HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
 		}
 	}

@@ -465,6 +465,7 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	/** One catalog query for the selected set; read-only. */
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		if (models.isEmpty())
 			return;
 		validateExecutionConnection(connection);

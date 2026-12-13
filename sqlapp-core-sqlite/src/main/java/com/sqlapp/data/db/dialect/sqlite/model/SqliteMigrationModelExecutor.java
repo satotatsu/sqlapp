@@ -65,6 +65,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		preflight(connection, models);
 	}
 

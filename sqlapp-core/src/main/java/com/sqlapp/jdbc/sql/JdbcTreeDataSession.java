@@ -844,15 +844,14 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	 * released and the failure is rethrown with that evidence; the caller must roll
 	 * back. Periodic commits, restart modes other than
 	 * {@link JdbcTreeDataRestart#none()} and checkpoints need commits of their own,
-	 * so they are rejected before any SQL runs, and setting one from the work
-	 * fails at the setter call.
+	 * so they are rejected before any SQL runs, and setting one from the work fails
+	 * at the setter call.
 	 *
 	 * @param work session configuration and row processing
 	 * @return execution evidence; nothing in it is committed yet
 	 * @throws SQLException if execution fails
 	 */
-	public JdbcTreeDataExecutionResult executeInTransaction(SQLConsumer<JdbcTreeDataSession> work)
-			throws SQLException {
+	public JdbcTreeDataExecutionResult executeInTransaction(SQLConsumer<JdbcTreeDataSession> work) throws SQLException {
 		if (executing) {
 			throw new IllegalStateException("JdbcTreeDataSession is already executing.");
 		}

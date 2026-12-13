@@ -69,6 +69,8 @@ public class HiRDBTableReader extends TableReader {
 					if (value != null)
 						table.getSpecifics().put("hirdb." + field, value.toString().trim());
 				}
+				if (table.getTableType() != Table.TableType.Temporary)
+					table.getSpecifics().putIfAbsent("hirdb.ENQ_RESOURCE_SIZE", "R");
 				String compression = getString(rs, "COMPRESS_TYPE");
 				if (compression != null) {
 					if (!"SD".equals(compression))
