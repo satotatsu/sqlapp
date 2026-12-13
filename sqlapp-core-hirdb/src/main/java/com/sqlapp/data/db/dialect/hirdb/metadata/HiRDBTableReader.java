@@ -102,7 +102,7 @@ public class HiRDBTableReader extends TableReader {
 							if (table == null)
 								return;
 							boolean hash = "H".equals(getString(rs, "DIV_TYPE"));
-							if (hash && (!"HASH1".equals(getString(rs, "HASH_NAME")) || rs.getInt("KEY_COUNT") != 1
+							if (hash && (!"HASH1".equals(getString(rs, "HASH_NAME")) || rs.getInt("KEY_COUNT") < 1
 									|| getString(rs, "DCVALUES") != null))
 								throw new SQLException("Unsupported HiRDB hash layout: " + table.getName());
 							if ((!hash && !"P".equals(getString(rs, "DIV_TYPE"))) || getString(rs, "DCVALUES2") != null
@@ -117,6 +117,9 @@ public class HiRDBTableReader extends TableReader {
 								table.setPartitioning(layout);
 								if (hash)
 									table.getSpecifics().put("hirdb.HASH_NAME", getString(rs, "HASH_NAME"));
+								if (hash && rs.getInt("KEY_COUNT") > 1)
+									table.getSpecifics().put("hirdb.PARTITION_KEY_COUNT",
+											Integer.toString(rs.getInt("KEY_COUNT")));
 							}
 							var parts = table.getPartitioning().getPartitions();
 							int number = rs.getInt("DIV_NO");
@@ -129,6 +132,29 @@ public class HiRDBTableReader extends TableReader {
 									.setHighValueInclusive(true));
 						}
 					});
+		if (partitioned.values().stream().anyMatch(t -> t.getSpecifics().containsKey("hirdb.PARTITION_KEY_COUNT"))) {
+			for (var t : partitioned.values())
+				if (t.getSpecifics().containsKey("hirdb.PARTITION_KEY_COUNT"))
+					t.getPartitioning().getPartitioningColumns().clear();
+			execute(connection, getSqlNodeCache().getString("partition-keys.sql"), context,
+					new HiRDBResultSetNextHandler() {
+						@Override
+						public void handleResultSetNext(ExResultSet rs) throws SQLException {
+							var t = partitioned
+									.get(List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME")));
+							if (t == null || !t.getSpecifics().containsKey("hirdb.PARTITION_KEY_COUNT"))
+								return;
+							if (rs.getInt("DIVCOL_ORDER") != t.getPartitioning().getPartitioningColumns().size() + 1)
+								throw new SQLException("Missing HiRDB partition key ordinal");
+							t.getPartitioning().getPartitioningColumns().add(getString(rs, "COLUMN_NAME"));
+						}
+					});
+			for (var t : partitioned.values()) {
+				String count = t.getSpecifics().remove("hirdb.PARTITION_KEY_COUNT");
+				if (count != null && Integer.parseInt(count) != t.getPartitioning().getPartitioningColumns().size())
+					throw new IllegalStateException("Incomplete HiRDB hash keys");
+			}
+		}
 		for (Table table : partitioned.values())
 			if (table.getPartitioning() == null
 					|| table.getPartitioning().getPartitioningType() == com.sqlapp.data.schemas.PartitioningType.Range

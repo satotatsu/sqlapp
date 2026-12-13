@@ -40,6 +40,26 @@ public class HiRDBGrantFactory extends SimpleSqlFactory<ObjectPrivilege, Abstrac
 
 	@Override
 	public List<SqlOperation> createSql(ObjectPrivilege privilege) {
+		if ("RDAREA".equals(privilege.getPrivilege())) {
+			if (privilege.getObjectName() == null || privilege.getObjectName().isBlank()
+					|| privilege.getGranteeName() == null || privilege.getGranteeName().isBlank())
+				throw new IllegalArgumentException("RD-area privilege requires area and grantee");
+			if (privilege.getSchemaName() != null || privilege.isGrantable() || privilege.isHierachy()
+					|| privilege.getSpecificName() != null
+					|| privilege.getState() != null && privilege.getState() != PrivilegeState.Grant)
+				throw new UnsupportedOperationException(
+						"HiRDB RD-area rights have no schema, delegation, hierarchy or deny");
+			var b = createSqlBuilder();
+			b._add(revoke() ? "REVOKE RDAREA " : "GRANT RDAREA ").name(privilege.getObjectName())
+					._add(revoke() ? " FROM " : " TO ");
+			if ("PUBLIC".equals(privilege.getGranteeName()))
+				b._add("PUBLIC");
+			else
+				b.name(privilege.getGranteeName());
+			List<SqlOperation> result = new ArrayList<>();
+			addSql(result, b, revoke() ? SqlType.REVOKE : SqlType.GRANT, privilege);
+			return result;
+		}
 		if (privilege.getSchemaName() == null || privilege.getObjectName() == null || privilege.getGranteeName() == null
 				|| privilege.getPrivilege() == null || privilege.getSchemaName().isBlank()
 				|| privilege.getObjectName().isBlank() || privilege.getGranteeName().isBlank())

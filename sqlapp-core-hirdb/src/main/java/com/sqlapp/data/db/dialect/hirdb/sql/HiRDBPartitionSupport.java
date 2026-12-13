@@ -33,24 +33,35 @@ final class HiRDBPartitionSupport {
 				throw new UnsupportedOperationException("HiRDB partition metadata is incomplete");
 			return;
 		}
-		if (!table.getConstraints().getUniqueConstraints().isEmpty())
-			throw new UnsupportedOperationException("HiRDB partitioned-index layouts are not implemented");
+
+		if (layout.getSubPartitioningType() != null) {
+			HiRDBMatrixSupport.validate(table);
+			return;
+		}
+
 		if (table.getTableType() == Table.TableType.Temporary || table.getSpecifics().containsKey("hirdb.SHARED")
 				|| table.getTableSpaceName() != null
 				|| (layout.getPartitioningType() != PartitioningType.Range
 						&& layout.getPartitioningType() != PartitioningType.Hash)
-				|| layout.getPartitioningColumns().size() != 1 || layout.getExpression() != null
-				|| layout.getSubPartitioningType() != null || !layout.getSubPartitioningColumns().isEmpty()
-				|| layout.getSubPartitionSize() != null || layout.getPartitionScheme() != null
-				|| layout.getPartitions().size() < 2 || layout.getPartitions().size() > 4096)
+				|| layout.getPartitioningColumns().isEmpty() || layout.getPartitioningColumns().size() > 16
+				|| layout.getPartitioningType() == PartitioningType.Range && layout.getPartitioningColumns().size() != 1
+				|| layout.getExpression() != null || layout.getSubPartitioningType() != null
+				|| !layout.getSubPartitioningColumns().isEmpty() || layout.getSubPartitionSize() != null
+				|| layout.getPartitionScheme() != null || layout.getPartitions().size() < 2
+				|| layout.getPartitions().size() > 4096)
 			throw new UnsupportedOperationException(
 					"HiRDB supports single-column permanent RANGE partitioning in this factory");
+		var names = new java.util.HashSet<String>();
+		for (var reference : layout.getPartitioningColumns()) {
+			var key = table.getColumns().get(reference.getName());
+			if (!names.add(reference.getName()) || key == null || !key.isNotNull() || key.getArrayDimension() != 0
+					|| !java.util.Set.of(com.sqlapp.data.db.datatype.DataType.INT,
+							com.sqlapp.data.db.datatype.DataType.SMALLINT, com.sqlapp.data.db.datatype.DataType.DECIMAL,
+							com.sqlapp.data.db.datatype.DataType.NUMERIC).contains(key.getDataType()))
+				throw new IllegalArgumentException(
+						"HiRDB partition keys require distinct known NOT NULL numeric scalar columns");
+		}
 		var column = table.getColumns().get(layout.getPartitioningColumns().getFirst().getName());
-		if (column == null || !column.isNotNull() || column.getArrayDimension() != 0 || !java.util.Set
-				.of(com.sqlapp.data.db.datatype.DataType.INT, com.sqlapp.data.db.datatype.DataType.SMALLINT,
-						com.sqlapp.data.db.datatype.DataType.DECIMAL, com.sqlapp.data.db.datatype.DataType.NUMERIC)
-				.contains(column.getDataType()))
-			throw new IllegalArgumentException("HiRDB partition key requires a known NOT NULL scalar column");
 		boolean hash = layout.getPartitioningType() == PartitioningType.Hash;
 		if (hash && !"HASH1".equals(table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1")))
 			throw new UnsupportedOperationException("HiRDB HASH generation currently supports HASH1");
@@ -105,18 +116,22 @@ final class HiRDBPartitionSupport {
 				previous = boundary;
 			}
 		}
-		for (var columnValue : table.getColumns())
-			if (columnValue.getDataType() == com.sqlapp.data.db.datatype.DataType.BLOB)
-				throw new UnsupportedOperationException("Partitioned HiRDB LOB placement is not implemented");
+
 	}
 
 	static void append(Table table, AbstractSqlBuilder<?> builder) {
 		var layout = table.getPartitioning();
 		if (layout == null)
 			return;
+		if (layout.getSubPartitioningType() != null) {
+			HiRDBMatrixSupport.append(table, builder);
+			return;
+		}
 		boolean hash = layout.getPartitioningType() == PartitioningType.Hash;
-		builder._add(hash ? " HASH HASH1 BY " : " PARTITIONED BY ")
-				.name(layout.getPartitioningColumns().getFirst().getName())._add(" IN (");
+		builder._add(hash ? " HASH HASH1 BY " : " PARTITIONED BY ");
+		for (int i = 0; i < layout.getPartitioningColumns().size(); i++)
+			builder.comma(i > 0).name(layout.getPartitioningColumns().get(i).getName());
+		builder._add(" IN (");
 		for (int i = 0; i < layout.getPartitions().size(); i++) {
 			var part = layout.getPartitions().get(i);
 			builder.comma(i > 0);

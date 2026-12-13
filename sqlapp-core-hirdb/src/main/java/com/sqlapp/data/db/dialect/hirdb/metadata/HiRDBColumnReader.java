@@ -36,6 +36,9 @@ import com.sqlapp.jdbc.ExResultSet;
  * types and array bounds. Never queries per column.
  */
 public class HiRDBColumnReader extends JdbcColumnReader {
+	private record LobAllocation(Column column, String component, int level, String area) {
+	}
+
 	/**
 	 * Creates this HiRDB component.
 	 * 
@@ -54,6 +57,8 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 			DatabaseMetaData metadata = connection.getMetaData();
 			List<Column> result = new ArrayList<>();
 			List<Column> generated = new ArrayList<>();
+			var allocations = new ArrayList<LobAllocation>();
+			var nested = new java.util.HashSet<Column>();
 			// Generic JdbcColumnReader uses only the first member of a table selection.
 			// Broaden multi-value patterns and filter the returned set in memory instead.
 			try (ExResultSet rs = new ExResultSet(metadata.getColumns(null, pattern(metadata, schemas),
@@ -117,20 +122,24 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								String area = getString(rs, "LOB_RDAREA");
 								String component = getString(rs, "LOB_COMPONENT_NAME");
 								if (component != null) {
-									if (rs.getInt("LOB_N_LEVEL") != 0 || rs.getInt("LOB_DIV_NO") != 1 || area == null
-											|| column.getSpecifics().putIfAbsent("hirdb.LOB_ATTRIBUTE." + component,
-													area) != null)
+									if (rs.getInt("LOB_DIV_NO") != 1 || area == null)
 										throw new SQLException(
-												"Nested or partitioned HiRDB UDT LOB allocation is not implemented: "
-														+ key);
+												"Partitioned HiRDB UDT LOB storage is not implemented: " + key);
+									allocations
+											.add(new LobAllocation(column, component, rs.getInt("LOB_N_LEVEL"), area));
 									area = null;
 								}
 								if (area != null) {
-									if (rs.getInt("LOB_DIV_NO") != 1
-											|| column.getSpecifics().containsKey("hirdb.LOB_RDAREA"))
-										throw new SQLException(
-												"Partitioned HiRDB LOB placement is not implemented: " + key);
-									column.getSpecifics().put("hirdb.LOB_RDAREA", area);
+									int ordinal = rs.getInt("LOB_DIV_NO"), count = rs.getInt("PARTITION_COUNT");
+									String prefix = count > 1 ? "hirdb.LOB_PARTITION." : "hirdb.LOB_RDAREA";
+									String name = prefix + (count > 1 ? ordinal : "");
+									long actual = column.getSpecifics().keySet().stream()
+											.filter(k -> k.startsWith(prefix)).count();
+									if (ordinal != actual + 1 || ordinal > Math.max(count, 1)
+											|| column.getSpecifics().putIfAbsent(name, area) != null)
+										throw new SQLException("Incomplete HiRDB BLOB placement: " + key);
+									if (count > 1)
+										column.getSpecifics().put("hirdb.LOB_PARTITION_COUNT", Integer.toString(count));
 								}
 								Object maxValue = rs.getObject("MAX_ELM");
 								if (maxValue != null) {
@@ -146,14 +155,15 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (owner != null && !"MASTER".equals(owner) && name != null
 										&& rs.getString("PLUGIN_DESCRIPTION") == null) {
 									Object lobCount = rs.getObject("UDT_LOB_COUNT");
-									if (lobCount == null || rs.getInt("UDT_ADT_COUNT") > 0
-											|| rs.getInt("UDT_LARGE_BINARY_COUNT") > 0)
+									if (lobCount == null || rs.getInt("UDT_LARGE_BINARY_COUNT") > 0)
 										throw new SQLException(
 												"Nested, large-binary or unresolved HiRDB UDT columns are not implemented: "
 														+ key);
 									column.setDataType(com.sqlapp.data.db.datatype.DataType.STRUCT)
 											.setDataTypeName(name).setLength((Long) null).setScale((Integer) null);
 									column.getSpecifics().put("hirdb.UDT_LOB_COUNT", lobCount.toString());
+									if (rs.getInt("UDT_ADT_COUNT") > 0)
+										nested.add(column);
 									column.getSpecifics().put("hirdb.UDT_OWNER", owner);
 									column.getSpecifics().put("hirdb.UDT_NAME", name);
 									unresolved.remove(key);
@@ -171,9 +181,58 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 				if (!unresolved.isEmpty())
 					throw new SQLException("Unresolved HiRDB column types: " + unresolved.keySet());
 			}
+			var graph = new HiRDBLobPaths();
+			if (!nested.isEmpty())
+				execute(connection, getSqlNodeCache().getString("lob-type-paths.sql"), context,
+						new HiRDBResultSetNextHandler() {
+							@Override
+							public void handleResultSetNext(ExResultSet rs) throws SQLException {
+								var type = List.of(getString(rs, "TYPE_SCHEMA"), getString(rs, "TYPE_NAME"));
+								var attributes = graph.attributes.computeIfAbsent(type, k -> new ArrayList<>());
+								if (getString(rs, "SOURCE_NAME") != null)
+									graph.parents.put(type,
+											List.of(getString(rs, "SOURCE_SCHEMA"), getString(rs, "SOURCE_NAME")));
+								if (getString(rs, "OBJECT_NAME") != null) {
+									if (rs.getInt("ORDINAL_POSITION") != attributes.size() + 1)
+										throw new SQLException("Missing HiRDB type attribute ordinal");
+									String udt = getString(rs, "UDT_NAME");
+									attributes.add(new HiRDBLobPaths.Attribute(getString(rs, "OBJECT_NAME"),
+											getString(rs, "DATA_TYPE"),
+											udt == null ? null : List.of(getString(rs, "UDT_OWNER"), udt)));
+								}
+							}
+						});
+			for (var allocation : allocations) {
+				String path = allocation.component();
+				if (nested.contains(allocation.column())) {
+					var paths = graph.paths(List.of(allocation.column().getSpecifics().get("hirdb.UDT_OWNER"),
+							allocation.column().getSpecifics().get("hirdb.UDT_NAME")));
+					var matches = paths.stream().filter(v -> {
+						var names = v.split("\\.\\.");
+						return names.length == allocation.level() + 1
+								&& names[names.length - 1].equals(allocation.component());
+					}).toList();
+					if (matches.size() != 1)
+						throw new SQLException("Ambiguous or missing HiRDB LOB attribute path: "
+								+ allocation.column().getName() + "/" + allocation.component());
+					path = matches.getFirst();
+				} else if (allocation.level() != 0)
+					throw new SQLException("Unexpected HiRDB LOB attribute depth");
+				if (allocation.column().getSpecifics().putIfAbsent("hirdb.LOB_ATTRIBUTE." + path,
+						allocation.area()) != null)
+					throw new SQLException("Duplicate HiRDB LOB allocation");
+			}
 			for (Column column : result) {
+				String partitionCount = column.getSpecifics().remove("hirdb.LOB_PARTITION_COUNT");
+				if (partitionCount != null && Long.parseLong(partitionCount) != column.getSpecifics().keySet().stream()
+						.filter(k -> k.startsWith("hirdb.LOB_PARTITION.")).count())
+					throw new SQLException("Missing HiRDB BLOB partition placement");
 				String count = column.getSpecifics().remove("hirdb.UDT_LOB_COUNT");
-				if (count != null && Integer.parseInt(count) != column.getSpecifics().keySet().stream()
+				int expected = nested.contains(column)
+						? graph.paths(List.of(column.getSpecifics().get("hirdb.UDT_OWNER"),
+								column.getSpecifics().get("hirdb.UDT_NAME"))).size()
+						: count == null ? 0 : Integer.parseInt(count);
+				if (count != null && expected != column.getSpecifics().keySet().stream()
 						.filter(k -> k.startsWith("hirdb.LOB_ATTRIBUTE.")).count())
 					throw new SQLException("Incomplete HiRDB UDT LOB allocation: " + column.getName());
 			}

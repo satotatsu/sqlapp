@@ -54,6 +54,16 @@ final class HiRDBColumnSupport {
 				throw new IllegalArgumentException("HiRDB SUPPRESS would be ineffective for this column length");
 		}
 		String area = values.get("hirdb.LOB_RDAREA"), recovery = values.get("hirdb.RECOVERY_TYPE");
+		var partitions = HiRDBPlacementSupport.areas(values, "hirdb.LOB_PARTITION.");
+		if (!partitions.isEmpty()) {
+			if (type != DataType.BLOB || area != null || column.getTable() == null
+					|| column.getTable().getPartitioning() == null
+					|| partitions.size() != column.getTable().getPartitioning().getPartitions().size())
+				throw new IllegalArgumentException(
+						"HiRDB divided BLOB requires one explicit LOB RD area per table partition");
+			if (new java.util.HashSet<>(partitions).size() != partitions.size())
+				throw new IllegalArgumentException("HiRDB divided LOB RD areas must be distinct");
+		}
 		var attributes = new java.util.TreeMap<String, String>();
 		values.forEach((key, value) -> {
 			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
@@ -63,13 +73,14 @@ final class HiRDBColumnSupport {
 			if (type != DataType.STRUCT && type != DataType.OTHER || area != null || column.getArrayDimension() != 0)
 				throw new IllegalArgumentException("HiRDB LOB attribute allocation requires a scalar UDT column");
 			attributes.forEach((name, value) -> {
-				if (name.isBlank() || value == null || value.isBlank())
+				if (name.isBlank() || java.util.Arrays.stream(name.split("\\.\\.", -1)).anyMatch(String::isBlank)
+						|| value == null || value.isBlank())
 					throw new IllegalArgumentException("LOB attribute allocation requires attribute and RD area names");
 			});
 			if (recovery != null && !Set.of("A", "P", "N").contains(recovery))
 				throw new IllegalArgumentException("hirdb.RECOVERY_TYPE must be A, P or N");
 		} else if (type == DataType.BLOB) {
-			if (area == null || area.isBlank())
+			if (partitions.isEmpty() && (area == null || area.isBlank()))
 				throw new IllegalArgumentException("Set hirdb.LOB_RDAREA for a HiRDB BLOB column");
 			if (recovery != null && !Set.of("A", "P", "N").contains(recovery))
 				throw new IllegalArgumentException("hirdb.RECOVERY_TYPE must be A, P or N");
@@ -108,7 +119,8 @@ final class HiRDBColumnSupport {
 			if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
 				attributes.put(key.substring("hirdb.LOB_ATTRIBUTE.".length()), value);
 		});
-		if (values.get("hirdb.LOB_RDAREA") != null || !attributes.isEmpty()) {
+		var partitions = HiRDBPlacementSupport.areas(values, "hirdb.LOB_PARTITION.");
+		if (values.get("hirdb.LOB_RDAREA") != null || !attributes.isEmpty() || !partitions.isEmpty()) {
 			String recovery = values.get("hirdb.RECOVERY_TYPE");
 			if (recovery != null)
 				builder._add(" RECOVERY ")._add(switch (recovery) {
@@ -116,13 +128,23 @@ final class HiRDBColumnSupport {
 				case "P" -> "PARTIAL";
 				default -> "NO";
 				});
-			if (attributes.isEmpty())
+			if (!partitions.isEmpty())
+				HiRDBPlacementSupport.append(partitions, builder);
+			else if (attributes.isEmpty())
 				builder._add(" IN ").name(values.get("hirdb.LOB_RDAREA"));
 			else {
 				builder._add(" ALLOCATE(");
 				int i = 0;
-				for (var attribute : attributes.entrySet())
-					builder.comma(i++ > 0).name(attribute.getKey())._add(" IN ").name(attribute.getValue());
+				for (var attribute : attributes.entrySet()) {
+					builder.comma(i++ > 0);
+					int level = 0;
+					for (String component : attribute.getKey().split("\\.\\.")) {
+						if (level++ > 0)
+							builder._add("..");
+						builder.name(component);
+					}
+					builder._add(" IN ").name(attribute.getValue());
+				}
 				builder._add(")");
 			}
 		}
