@@ -272,7 +272,7 @@ class HiRDBMetadataTest {
 						"N_CHECK", 1, "FIX_TABLE", "N", "DCOLUMN_NAME", null, "SHARED", null));
 		var includeChecks = new java.util.concurrent.atomic.AtomicBoolean(true);
 		var base = FakeJdbc.connection(calls, queries, sql -> {
-			if (sql.contains("MASTER.SQL_TABLES"))
+			if (sql.contains("MASTER.SQL_TABLES") && !sql.contains("MASTER.SQL_INDEXES"))
 				return data;
 			if (sql.contains("MASTER.SQL_INDEXES"))
 				return List.of(index("A", "T", "PK_T", "C", "Y", "A"), index("A", "U", "IX_U", "C", null, "A"));

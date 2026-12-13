@@ -33,6 +33,44 @@ import com.sqlapp.data.schemas.*;
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
 	@Test
+	void rangeAndHashPartitionedIndexesRecreate() throws Exception {
+		try (var f = new Fixture()) {
+			for (var kind : List.of(PartitioningType.Range, PartitioningType.Hash)) {
+				var table = f.table("DIV_" + kind.name().toUpperCase(java.util.Locale.ROOT));
+				var layout = new Partitioning(kind);
+				layout.getPartitioningColumns().add("ID");
+				layout.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10")
+						.setHighValue(kind == PartitioningType.Range ? "100" : null).setHighValueInclusive(true));
+				layout.getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11")
+						.setHighValue(kind == PartitioningType.Range ? "MAXVALUE" : null));
+				table.setPartitioning(layout);
+				f.create(f.sql(table, SqlType.CREATE), f.sql(table, SqlType.DROP));
+				var index = new Index("SQLAPP_HIRDB_DIV_IX_" + kind.name().toUpperCase(java.util.Locale.ROOT));
+				index.getColumns().add("ID");
+				index.setPartitioning(new Partitioning());
+				index.getPartitioning().getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));
+				index.getPartitioning().getPartitions().add(new Partition("P2").setTableSpaceName("SIUSER11"));
+				table.getIndexes().add(index);
+				f.execute(f.sql(index, SqlType.CREATE));
+				var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+				reader.setSchemaName(f.schema);
+				reader.setObjectName(table.getName());
+				var actual = reader.getAllFull(f.connection).getFirst();
+				assertEquals(kind, actual.getPartitioning().getPartitioningType());
+				var loaded = actual.getIndexes().getFirst();
+				assertEquals(List.of("RDDATA10", "SIUSER11"),
+						loaded.getPartitioning().getPartitions().stream().map(Partition::getTableSpaceName).toList());
+				f.execute(f.sql(loaded, SqlType.DROP));
+				f.execute(f.sql(loaded, SqlType.CREATE));
+				for (int value : new int[] { 99, 100, 101, 999 })
+					f.execute("INSERT INTO " + f.schema + "." + table.getName() + " VALUES (" + value + ")");
+				assertEquals(4, f.scalar("SELECT COUNT(*) FROM " + f.schema + "." + table.getName()));
+				f.connection.rollback();
+			}
+		}
+	}
+
+	@Test
 	void inheritedAndLobAttributeTypesRecreateAndStoreBytes() throws Exception {
 		try (var f = new Fixture()) {
 			var parent = new Type("SQLAPP_HIRDB_PARENT_T").setSchemaName(f.schema);
@@ -88,11 +126,11 @@ class HiRDBObjectsIntegrationTest {
 	@Test
 	void dedicatedUserRightsAndTableAccessAreEnforced() throws Exception {
 		try (var f = new Fixture()) {
-			var user = new User("SQLAPP_HIRDB_AUTH")
-					.setPassword("Sqlapp" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12));
-			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_USERS WHERE USER_ID='SQLAPP_HIRDB_AUTH'"));
+			var user = new User("SQLAPPHIRDBAUTH").setPassword("SQLAPP" + java.util.UUID.randomUUID().toString()
+					.replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_USERS WHERE USER_ID='SQLAPPHIRDBAUTH'"));
 			f.create(f.sql(user, SqlType.CREATE), f.sql(user, SqlType.DROP));
-			f.cleanup.push("REVOKE DBA FROM SQLAPP_HIRDB_AUTH");
+			f.cleanup.push("REVOKE DBA FROM SQLAPPHIRDBAUTH");
 			for (String right : List.of("SCHEMA", "DBA")) {
 				var grant = new UserPrivilege().setGranteeName(user.getName()).setPrivilege(right)
 						.setState(PrivilegeState.Grant);

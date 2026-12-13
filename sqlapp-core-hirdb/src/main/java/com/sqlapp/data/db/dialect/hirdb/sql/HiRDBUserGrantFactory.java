@@ -17,20 +17,42 @@
  * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 package com.sqlapp.data.db.dialect.hirdb.sql;
+
 import java.util.*;
 import com.sqlapp.data.db.sql.*;
 import com.sqlapp.data.schemas.*;
 import com.sqlapp.util.AbstractSqlBuilder;
+
 /** Native account rights, without delegation options. */
 public class HiRDBUserGrantFactory extends SimpleSqlFactory<UserPrivilege, AbstractSqlBuilder<?>> {
- /** Creates the factory. */ public HiRDBUserGrantFactory() {}
- /** @return whether this operation revokes rights */ protected boolean revoke(){return false;}
- @Override public List<SqlOperation> createSql(UserPrivilege value) {
-  if(value.getGranteeName()==null||value.getGranteeName().isBlank())throw new IllegalArgumentException("HiRDB user privilege requires a grantee");
-  if(value.getPrivilege()==null||!Set.of("DBA","SCHEMA","CONNECT").contains(value.getPrivilege())||value.isAdmin()||value.isGrantable()||value.getState()!=null&&value.getState()!=PrivilegeState.Grant)
-   throw new UnsupportedOperationException("HiRDB supports DBA/SCHEMA/CONNECT without delegation or deny");
-  if(!revoke()&&"CONNECT".equals(value.getPrivilege()))throw new IllegalArgumentException("Use User CREATE with an explicit password to grant CONNECT");
-  var b=createSqlBuilder(); b._add(revoke()?"REVOKE ":"GRANT ")._add(value.getPrivilege())._add(revoke()?" FROM ":" TO ").name(value.getGranteeName());
-  List<SqlOperation> result=new ArrayList<>(); addSql(result,b,revoke()?SqlType.REVOKE:SqlType.GRANT,value);return result;
- }
+	/** Creates the factory. */
+	public HiRDBUserGrantFactory() {
+	}
+
+	/**
+	 * Selects the native operation.
+	 * 
+	 * @return whether this operation revokes rights
+	 */
+	protected boolean revoke() {
+		return false;
+	}
+
+	@Override
+	public List<SqlOperation> createSql(UserPrivilege value) {
+		if (value.getGranteeName() == null || value.getGranteeName().isBlank())
+			throw new IllegalArgumentException("HiRDB user privilege requires a grantee");
+		if (value.getPrivilege() == null || !Set.of("DBA", "SCHEMA", "CONNECT").contains(value.getPrivilege())
+				|| value.isAdmin() || value.isGrantable()
+				|| value.getState() != null && value.getState() != PrivilegeState.Grant)
+			throw new UnsupportedOperationException("HiRDB supports DBA/SCHEMA/CONNECT without delegation or deny");
+		if (!revoke() && "CONNECT".equals(value.getPrivilege()))
+			throw new IllegalArgumentException("Use User CREATE with an explicit password to grant CONNECT");
+		var b = createSqlBuilder();
+		b._add(revoke() ? "REVOKE " : "GRANT ")._add(value.getPrivilege())._add(revoke() ? " FROM " : " TO ")
+				.name(value.getGranteeName());
+		List<SqlOperation> result = new ArrayList<>();
+		addSql(result, b, revoke() ? SqlType.REVOKE : SqlType.GRANT, value);
+		return result;
+	}
 }
