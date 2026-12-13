@@ -15,6 +15,7 @@ sqlappは共通Schemaモデルで、スキーマの調査、変更確認、検�
 | DB構造を理解・共有する | Schema XML、HTMLリファレンス、クリック可能なSVG ER図、DDL。[ガイド](docs/schema/html-documentation.md) |
 | スキーマ変更を確認・管理する | 差分SQL、バージョン管理されたSQL移行。[ガイド](docs/gradle-plugin/versioned-migrations.md) |
 | 関連するデータを移行する | 依存順の転送、明示設定による再開、行数・ハッシュ検証、修復計画。[ガイド](docs/migration/README.md) |
+| レガシーなスキーマをモダナイズする | Schema Modernization with Staged Migration：作業用DBでTransformのモデルにより新しいスキーマを構築・テストしてから移行先へ公開。[ガイド](docs/gradle-plugin/migration-models.md#staged-migration) |
 | データを加工・受け渡しする | Import/Export、形式変換、DuckDBのSQLモデルとテスト。[ガイド](docs/gradle-plugin/migration-models.md) |
 | テストデータを生成する | Excelルール、ルックアップ、JDBCバッチ挿入。[ガイド](docs/data/test-data-generation.md) |
 | GradleでDB操作を自動化する | コマンドを実行するタスク。[タスクリファレンス](docs/gradle-plugin/task-reference.md) |
