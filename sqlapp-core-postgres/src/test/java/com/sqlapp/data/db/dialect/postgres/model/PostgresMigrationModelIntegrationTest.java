@@ -199,11 +199,11 @@ class PostgresMigrationModelIntegrationTest {
 		var executor = begin(view);
 		var incompatible = assertThrows(IllegalArgumentException.class,
 				() -> executor.materialize(connection, view, "SELECT 'x'::text AS id"));
-		assertTrue(incompatible.getMessage().contains("not supported yet"));
+		assertTrue(incompatible.getMessage().contains("rebuildStructure"), incompatible.getMessage());
 		assertEquals(1, scalar("SELECT id FROM " + relation()));
 		var table = table();
-		assertTrue(assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage()
-				.contains("changing the kind"));
+		var kind = assertThrows(IllegalArgumentException.class, () -> begin(table)).getMessage();
+		assertTrue(kind.contains("builds a table") && kind.contains("rebuildStructure"), kind);
 		sql("DROP VIEW " + relation());
 
 		begin(table).materialize(connection, table, "SELECT 1 AS id");
@@ -491,5 +491,190 @@ class PostgresMigrationModelIntegrationTest {
 		assertTrue(failure.getMessage().contains("foreign key"), failure.getMessage());
 		connection.rollback();
 		assertEquals(1, scalar("SELECT id FROM " + schema + ".\"Order\""));
+	}
+
+	// ------------------------------------------------------------ structural rebuild
+
+	static final MigrationModelExecutionSettings REBUILD = new MigrationModelExecutionSettings(Replacement.AUTO, null,
+			true);
+
+	MigrationModel named(String name, MigrationModel.Materialization kind, MigrationModelColumn... columns) {
+		return new MigrationModel(name, schema, "SELECT 1", kind, Map.of(), List.of(columns),
+				columns.length == 0 ? List.of() : List.of(columns[0].name()));
+	}
+
+	static MigrationModelColumn column(String name) {
+		return new MigrationModelColumn(name, DataType.INT, null, null, true);
+	}
+
+	/** Reviews and begins a run with structural rebuilds, as the Runner does. */
+	PostgresMigrationModelExecutor rebuild(List<String> review, MigrationModel... models) throws SQLException {
+		var executor = (PostgresMigrationModelExecutor) MigrationModelExecutorResolver.resolve(connection);
+		review.addAll(executor.reviewModels(connection, List.of(models), REBUILD));
+		executor.beginRun(connection, List.of(models), REBUILD);
+		return executor;
+	}
+
+	/** TABLE a -> VIEW v -> TABLE b, with a VIEW w on b, built in plan order. */
+	void buildChain(PostgresMigrationModelExecutor executor, MigrationModel a, MigrationModel v, MigrationModel b,
+			MigrationModel w, String aSql) throws SQLException {
+		executor.materialize(connection, a, aSql);
+		executor.materialize(connection, v, "SELECT * FROM " + schema + ".a");
+		executor.materialize(connection, b, "SELECT id FROM " + schema + ".v");
+		executor.materialize(connection, w, "SELECT id FROM " + schema + ".b");
+	}
+
+	@Test
+	void rebuildsAChangedTableAndRecreatesDependentViewsInPlanOrder() throws Exception {
+		var a = named("a", MigrationModel.Materialization.TABLE, column("id"));
+		var v = named("v", MigrationModel.Materialization.VIEW);
+		var b = named("b", MigrationModel.Materialization.TABLE);
+		var w = named("w", MigrationModel.Materialization.VIEW);
+		buildChain(begin(a, v, b, w), a, v, b, w, "SELECT 1 AS id");
+		sql("CREATE VIEW " + schema + ".v2 AS SELECT id FROM " + schema + ".v");
+		sql("COMMENT ON VIEW " + schema + ".v2 IS 'sqlapp-transform:1 model=v2 schema=" + schema + " relation=v2'");
+		sql("CREATE INDEX a_extra ON " + schema + ".a (id)");
+		sql("GRANT SELECT ON " + schema + ".v TO PUBLIC");
+		commit();
+		Object bOid = scalar("SELECT '" + schema + ".b'::regclass::oid");
+
+		// Without the option the changed declaration is refused before any change.
+		var a2 = named("a", MigrationModel.Materialization.TABLE, column("id"), column("extra"));
+		var v2 = named("v2", MigrationModel.Materialization.VIEW);
+		var refused = assertThrows(IllegalArgumentException.class, () -> begin(a2, v, b, w, v2));
+		assertTrue(refused.getMessage().contains("rebuildStructure"), refused.getMessage());
+		connection.rollback();
+
+		// A managed dependent view outside the selection refuses the rebuild.
+		var outside = assertThrows(IllegalArgumentException.class, () -> rebuild(new ArrayList<>(), a2, v, b, w));
+		assertTrue(outside.getMessage().contains("v2") && outside.getMessage().contains("not selected"),
+				outside.getMessage());
+		connection.rollback();
+		assertEquals(1L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='a_extra'"));
+
+		List<String> review = new ArrayList<>();
+		var executor = rebuild(review, a2, v, v2, b, w);
+		assertEquals(1, review.size(), review.toString());
+		// Deepest first: v2 reads v.
+		assertTrue(review.get(0).contains("recreates views [\"" + schema + "\".\"v2\", \"" + schema + "\".\"v\"]"),
+				review.get(0));
+		assertTrue(review.get(0).contains("a_extra") && review.get(0).contains("privileges on " + schema + ".v"),
+				review.get(0));
+		executor.materialize(connection, a2, "SELECT 2 AS id, 3 AS extra");
+		assertTrue(executor.buildNote(a2).startsWith("rebuilt "), executor.buildNote(a2));
+		assertTrue(executor.buildNote(a2).contains("a_extra"), executor.buildNote(a2));
+		// The views are gone until their turn in the plan.
+		assertNull(scalar("SELECT to_regclass('" + schema + ".v')"));
+		executor.materialize(connection, v, "SELECT * FROM " + schema + ".a");
+		executor.materialize(connection, v2, "SELECT id FROM " + schema + ".v");
+		executor.materialize(connection, b, "SELECT id FROM " + schema + ".v");
+		executor.materialize(connection, w, "SELECT id FROM " + schema + ".b");
+		commit();
+		assertEquals(3, scalar("SELECT extra FROM " + schema + ".v"));
+		assertEquals(2, scalar("SELECT id FROM " + schema + ".v2"));
+		assertEquals(2, scalar("SELECT id FROM " + schema + ".w"));
+		// b is a table that reads v by data, not by catalog dependency: kept, rows replaced.
+		assertEquals(bOid, scalar("SELECT '" + schema + ".b'::regclass::oid"));
+		assertEquals(0L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='a_extra'"));
+		assertEquals(false, scalar("SELECT has_table_privilege('public', '" + schema + ".v', 'SELECT')"));
+		assertTrue(((String) scalar("SELECT obj_description('" + schema + ".v2'::regclass, 'pg_class')"))
+				.startsWith("sqlapp-transform:1 model=v2"));
+		assertEquals(List.of("id", "extra"),
+				List.of((String[]) ((java.sql.Array) scalar("SELECT array_agg(attname::text ORDER BY attnum) FROM"
+						+ " pg_attribute WHERE attrelid='" + schema + ".a'::regclass AND attnum>0")).getArray()));
+		noStage();
+	}
+
+	@Test
+	void rebuildsKindChangesAndIncompatibleViewsAndRollsBackWithTheRun() throws Exception {
+		var t = named("t", MigrationModel.Materialization.VIEW);
+		var u = named("u", MigrationModel.Materialization.VIEW);
+		var executor = begin(t, u);
+		executor.materialize(connection, t, "SELECT 1 AS id");
+		executor.materialize(connection, u, "SELECT id FROM " + schema + ".t");
+		commit();
+
+		// Incompatible replacement of t, found while building it.
+		var refused = begin(t, u);
+		assertTrue(assertThrows(IllegalArgumentException.class,
+				() -> refused.materialize(connection, t, "SELECT 'x'::text AS id")).getMessage()
+				.contains("rebuildStructure"));
+		connection.rollback();
+		executor = rebuild(new ArrayList<>(), t, u);
+		executor.materialize(connection, t, "SELECT 'x'::text AS id");
+		executor.materialize(connection, u, "SELECT id FROM " + schema + ".t");
+		commit();
+		assertEquals("x", scalar("SELECT id FROM " + schema + ".u"));
+
+		// VIEW t becomes a TABLE; u is recreated on it. A later failure rolls all back.
+		var table = named("t", MigrationModel.Materialization.TABLE);
+		List<String> review = new ArrayList<>();
+		executor = rebuild(review, table, u);
+		assertEquals(1, review.size(), review.toString());
+		executor.materialize(connection, table, "SELECT 'y'::text AS id");
+		var failing = executor;
+		assertThrows(SQLException.class, () -> failing.materialize(connection, u, "SELECT missing FROM " + schema + ".t"));
+		connection.rollback();
+		assertEquals("v", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".t'::regclass"));
+		assertEquals("x", scalar("SELECT id FROM " + schema + ".u"));
+
+		executor = rebuild(new ArrayList<>(), table, u);
+		executor.materialize(connection, table, "SELECT 'y'::text AS id");
+		executor.materialize(connection, u, "SELECT id FROM " + schema + ".t");
+		commit();
+		assertEquals("r", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".t'::regclass"));
+		assertEquals("y", scalar("SELECT id FROM " + schema + ".u"));
+
+		// And back: TABLE t becomes a VIEW; undeclared table columns change too.
+		executor = rebuild(new ArrayList<>(), t, u);
+		executor.materialize(connection, t, "SELECT 'z'::text AS id");
+		executor.materialize(connection, u, "SELECT id FROM " + schema + ".t");
+		commit();
+		assertEquals("v", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".t'::regclass"));
+		var plain = named("p", MigrationModel.Materialization.TABLE);
+		begin(plain).materialize(connection, plain, "SELECT 1 AS id");
+		commit();
+		var undeclared = begin(plain);
+		assertTrue(assertThrows(IllegalArgumentException.class,
+				() -> undeclared.materialize(connection, plain, "SELECT 1 AS id, 2 AS extra")).getMessage()
+				.contains("rebuildStructure"));
+		connection.rollback();
+		executor = rebuild(new ArrayList<>(), plain);
+		executor.materialize(connection, plain, "SELECT 1 AS id, 2 AS extra");
+		assertTrue(executor.buildNote(plain).startsWith("rebuilt "), executor.buildNote(plain));
+		commit();
+		assertEquals(2, scalar("SELECT extra FROM " + schema + ".p"));
+		noStage();
+	}
+
+	@Test
+	void rebuildRefusesDependentsItDoesNotManage() throws Exception {
+		var a = named("a", MigrationModel.Materialization.TABLE, column("id"));
+		begin(a).materialize(connection, a, "SELECT 1 AS id");
+		commit();
+		var a2 = named("a", MigrationModel.Materialization.TABLE, column("id"), column("extra"));
+		for (String dependent : List.of("CREATE VIEW %s.plain AS SELECT id FROM %s.a",
+				"CREATE MATERIALIZED VIEW %s.mat AS SELECT id FROM %s.a",
+				"CREATE FUNCTION %s.f(x %s.a) RETURNS int LANGUAGE sql AS 'SELECT 1'",
+				"CREATE TABLE %s.typed (x %s.a)")) {
+			sql(dependent.formatted(schema, schema));
+			commit();
+			var failure = assertThrows(IllegalArgumentException.class, () -> rebuild(new ArrayList<>(), a2));
+			assertTrue(failure.getMessage().contains("refused"), failure.getMessage());
+			connection.rollback();
+			assertEquals(1L, scalar("SELECT count(*) FROM pg_attribute WHERE attrelid='" + schema
+					+ ".a'::regclass AND attnum>0 AND NOT attisdropped"));
+			String drop = dependent.startsWith("CREATE VIEW") ? "DROP VIEW %s.plain"
+					: dependent.startsWith("CREATE MAT") ? "DROP MATERIALIZED VIEW %s.mat"
+							: dependent.startsWith("CREATE FUNCTION") ? "DROP FUNCTION %s.f" : "DROP TABLE %s.typed";
+			sql(drop.formatted(schema));
+			commit();
+		}
+		// Products built on this executor have not verified rebuilds.
+		var derived = new PostgresMigrationModelExecutor(
+				com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL100) {
+		};
+		assertTrue(assertThrows(IllegalArgumentException.class,
+				() -> derived.beginRun(connection, List.of(a2), REBUILD)).getMessage().contains("not supported"));
 	}
 }

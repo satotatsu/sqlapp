@@ -365,4 +365,221 @@ class PostgresMigrationModelsIntegrationTest {
 		assertEquals(1L, scalar("SELECT count(*) FROM " + schema + ".raw"));
 		assertNull(scalar("SELECT to_regclass('" + schema + ".caller_view')"));
 	}
+
+	/** The database, whose first commit fails after or instead of committing. */
+	javax.sql.DataSource losingFirstCommit(boolean commitThenFail) {
+		var pending = new java.util.concurrent.atomic.AtomicBoolean(true);
+		return (javax.sql.DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { javax.sql.DataSource.class }, (proxy, method, args) -> {
+					Object value;
+					try {
+						value = method.invoke(database, args);
+					} catch (java.lang.reflect.InvocationTargetException e) {
+						throw e.getCause();
+					}
+					if (!method.getName().equals("getConnection"))
+						return value;
+					var real = (java.sql.Connection) value;
+					return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+							new Class<?>[] { java.sql.Connection.class }, (p2, m2, a2) -> {
+								if (m2.getName().equals("commit") && pending.getAndSet(false)) {
+									if (commitThenFail)
+										real.commit();
+									throw new java.sql.SQLException("acknowledgement lost", "08006");
+								}
+								try {
+									return m2.invoke(real, a2);
+								} catch (java.lang.reflect.InvocationTargetException e) {
+									throw e.getCause();
+								}
+							});
+				});
+	}
+
+	@Test
+	void resumeLooksUpALostModelsCommit() throws Exception {
+		Files.writeString(directory.resolve("models.yaml"), yaml("value", 1));
+		Files.writeString(directory.resolve("publish.yaml"), """
+				formatVersion: 1
+				source: work
+				target: dst
+				sourceSchema: %s
+				tables: [fact]
+				schemaMode: CREATE_MISSING
+				targetPreparation: STAGED_REPLACE
+				""".formatted(schema));
+		Files.writeString(directory.resolve("pipeline.yaml"), """
+				formatVersion: 1
+				models: models.yaml
+				publish: publish.yaml
+				""");
+		for (boolean committed : List.of(true, false)) {
+			var target = new JDBCDataSource();
+			target.setUrl("jdbc:hsqldb:mem:pgmodels_" + UUID.randomUUID());
+			target.setUser("SA");
+			target.setPassword("");
+			String fingerprint = pipeline(target, null).validateInputs().fingerprint();
+			var lost = pipeline(target, fingerprint);
+			lost.setDataSource(losingFirstCommit(committed));
+			assertThrows(CommandException.class, lost::run);
+			var lostReport = new JsonConverter().fromJsonString(Files.readString(lost.getReportFile()),
+					MigrationPipelineReport.class);
+			assertEquals(MigrationPipelineReport.Status.FAILED,
+					lostReport.step(MigrationPipelineReport.Step.MODELS).status());
+			var record = lost.getReportFile().resolveSibling("models-uncertain-commit.json");
+			assertTrue(Files.isRegularFile(record));
+			assertEquals(committed ? 1L : 0L,
+					scalar("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '" + schema + "' AND tablename = 'fact'"));
+
+			var resume = pipeline(target, fingerprint);
+			resume.setResumeRun(lostReport.runId());
+			resume.run();
+			var resumed = new JsonConverter().fromJsonString(Files.readString(resume.getReportFile()),
+					MigrationPipelineReport.class);
+			assertEquals(MigrationPipelineReport.Status.SUCCEEDED, resumed.status());
+			var models = resumed.step(MigrationPipelineReport.Step.MODELS);
+			if (committed) {
+				assertEquals(lostReport.runId(), models.carriedFrom());
+				assertTrue(models.detail().contains("commit confirmed"), models.detail());
+				assertEquals(lostReport.runId(), resumed.step(MigrationPipelineReport.Step.DATA_TESTS).carriedFrom());
+			} else {
+				assertNull(models.carriedFrom());
+			}
+			try (var c = target.getConnection();
+					var st = c.createStatement();
+					var rows = st.executeQuery("SELECT \"value\" FROM \"fact\"")) {
+				assertTrue(rows.next());
+				assertEquals(10, rows.getInt(1));
+			}
+			sql("DROP TABLE IF EXISTS " + schema + ".fact");
+		}
+	}
+
+	@Test
+	void resumeRefusesAnUnconfirmedModelsCommit() throws Exception {
+		Files.writeString(directory.resolve("models.yaml"), yaml("value", 1));
+		Files.writeString(directory.resolve("publish.yaml"), """
+				formatVersion: 1
+				source: work
+				target: dst
+				sourceSchema: %s
+				tables: [fact]
+				schemaMode: CREATE_MISSING
+				targetPreparation: STAGED_REPLACE
+				""".formatted(schema));
+		Files.writeString(directory.resolve("pipeline.yaml"), """
+				formatVersion: 1
+				models: models.yaml
+				publish: publish.yaml
+				""");
+		var target = new JDBCDataSource();
+		target.setUrl("jdbc:hsqldb:mem:pgmodels_" + UUID.randomUUID());
+		target.setUser("SA");
+		target.setPassword("");
+		String fingerprint = pipeline(target, null).validateInputs().fingerprint();
+		var lost = pipeline(target, fingerprint);
+		lost.setDataSource(losingFirstCommit(false));
+		assertThrows(CommandException.class, lost::run);
+		var record = lost.getReportFile().resolveSibling("models-uncertain-commit.json");
+		// A transaction ID the server has not assigned yet cannot be confirmed.
+		Files.writeString(record, Files.readString(record).replaceAll("\"transactionId\"\\s*:\\s*\"\\d+\"",
+				"\"transactionId\":\"999999999999\""));
+		var lostReport = new JsonConverter().fromJsonString(Files.readString(lost.getReportFile()),
+				MigrationPipelineReport.class);
+		var resume = pipeline(target, fingerprint);
+		resume.setResumeRun(lostReport.runId());
+		var failure = assertThrows(IllegalArgumentException.class, resume::run);
+		assertTrue(failure.getMessage().contains("pg_xact_status"), failure.getMessage());
+	}
+
+	@Test
+	void runnerRebuildsChangedStructuresInPlanOrder() throws Exception {
+		try (var connection = database.getConnection()) {
+			assertTrue(MigrationModelRunner.run(connection, mixedPlan()).isSuccess());
+		}
+		// a returns one more column (found while building it) and b becomes a table.
+		var changed = MigrationModelPlan.of(List.of(
+				new MigrationModel("a", schema, "SELECT id, value, 1 AS extra FROM " + schema + ".raw",
+						MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("b", schema, "SELECT id, value * 3 AS doubled FROM /*$ref*/a",
+						MigrationModel.Materialization.TABLE, Map.of()),
+				new MigrationModel("c", schema, "SELECT sum(doubled) AS total FROM /*$ref*/b",
+						MigrationModel.Materialization.TABLE, Map.of())),
+				List.of());
+		try (var connection = database.getConnection()) {
+			var refused = assertThrows(IllegalArgumentException.class,
+					() -> MigrationModelRunner.run(connection, changed));
+			assertTrue(refused.getMessage().contains("rebuildStructure"), refused.getMessage());
+			var rebuild = new com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(
+					com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement.AUTO, null, true);
+			var result = MigrationModelRunner.run(connection, changed, changed.models(),
+					new MigrationModelRunner.Options(false, List.of(), rebuild, null));
+			assertTrue(result.isSuccess());
+			assertTrue(result.models().get(0).message().startsWith("rebuilt "), result.models().get(0).message());
+			assertTrue(connection.getAutoCommit());
+		}
+		assertEquals("r", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".b'::regclass"));
+		assertEquals(1, scalar("SELECT extra FROM " + schema + ".a"));
+		assertEquals("30", scalar("SELECT total FROM " + schema + ".c").toString());
+	}
+
+	@Test
+	void commandAndPipelineReviewRebuildsBeforeTheRun() throws Exception {
+		String models = """
+				models:
+				  - name: fact
+				    schema: %s
+				    materialized: table
+				    columns:
+				      - {name: id, type: INT}
+				%s    primaryKey: [id]
+				    query: SELECT id%s FROM %s.raw
+				  - name: facts
+				    schema: %s
+				    materialized: view
+				    query: SELECT * FROM /*$ref*/fact
+				""";
+		var first = command(models.formatted(schema, "", "", schema, schema));
+		first.run();
+		sql("CREATE INDEX fact_extra ON " + schema + ".fact (id)");
+		String changed = models.formatted(schema, "      - {name: value, type: INT}\n", ", value", schema, schema);
+		assertThrows(RuntimeException.class, () -> command(changed).run());
+		assertEquals(1L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+
+		Files.writeString(directory.resolve("publish.yaml"), """
+				formatVersion: 1
+				source: work
+				target: dst
+				sourceSchema: %s
+				tables: [fact]
+				schemaMode: CREATE_MISSING
+				targetPreparation: STAGED_REPLACE
+				""".formatted(schema));
+		Files.writeString(directory.resolve("pipeline.yaml"), """
+				formatVersion: 1
+				models: models.yaml
+				publish: publish.yaml
+				""");
+		var target = new JDBCDataSource();
+		target.setUrl("jdbc:hsqldb:mem:pgrebuild_" + UUID.randomUUID());
+		target.setUser("SA");
+		target.setPassword("");
+		var plain = pipeline(target, null);
+		var review = pipeline(target, null);
+		review.setRebuildStructure(true);
+		assertNotEquals(plain.validateInputs().fingerprint(), review.validateInputs().fingerprint());
+		review.run();
+		assertEquals(1, review.getModelRebuildReview().size(), review.getModelRebuildReview().toString());
+		assertTrue(review.getModelRebuildReview().get(0).contains("fact_extra"));
+		assertEquals(1L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+
+		var rebuild = command(changed);
+		rebuild.setRebuildStructure(true);
+		rebuild.run();
+		assertEquals(1, rebuild.getRebuildReview().size());
+		assertTrue(rebuild.getRebuildReview().get(0).contains("\"facts\""), rebuild.getRebuildReview().get(0));
+		assertTrue(rebuild.getResult().models().get(0).message().contains("fact_extra"));
+		assertEquals(10, scalar("SELECT value FROM " + schema + ".facts"));
+		assertEquals(0L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='fact_extra'"));
+	}
 }
