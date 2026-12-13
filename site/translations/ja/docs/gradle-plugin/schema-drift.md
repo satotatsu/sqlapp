@@ -114,12 +114,19 @@ expectedSchemaFile: schema/expected.xml
 actualSchemaFile: build/actual.xml   # omit to read the task's data source
 reportFile: reports/schema-drift.json
 markdownReportFile: reports/schema-drift.md
+sarifReportFile: reports/schema-drift.sarif   # for CI, see SARIF reports for CI
 policy:
   failOnSeverity: ERROR
 ```
 
 タスクのプロパティの代わりに `configFile` だけを設定します。両方で指定した設定はエラーです。
 接続設定はこのファイルからは読まず、常にタスクの `dataSource` から取ります。
+
+## CI 向けの SARIF {#sarif-for-ci}
+
+`sarifReportFile` を設定すると、GitHub code scanning などの CI がプルリクエストに
+表示できる SARIF 2.1.0 のレポートを書きます。[CI 向けの SARIF レポート](ci-sarif.md) を
+参照してください。
 
 ## 失敗と JSON レポート {#failures-and-the-json-report}
 

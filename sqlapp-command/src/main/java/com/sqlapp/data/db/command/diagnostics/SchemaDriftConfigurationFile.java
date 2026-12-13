@@ -19,6 +19,7 @@ import tools.jackson.databind.JsonNode;
  * actualSchemaFile: build/actual.xml   # omit to read the database of the command's data source
  * reportFile: reports/schema-drift.json
  * markdownReportFile: reports/schema-drift.md
+ * sarifReportFile: reports/schema-drift.sarif
  * databaseProduct: PostgreSQL          # only when an input does not record it
  * databaseVersion: "16"
  * policy:
@@ -39,7 +40,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class SchemaDriftConfigurationFile {
 	private static final Set<String> ROOT_KEYS = Set.of("expectedSchemaFile", "actualSchemaFile", "reportFile",
-			"markdownReportFile", "databaseProduct", "databaseVersion", "policy", "inputNotes");
+			"markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion", "policy", "inputNotes");
 
 	private static final String WHAT = "Schema drift configuration";
 
@@ -48,7 +49,7 @@ public final class SchemaDriftConfigurationFile {
 
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File expectedSchemaFile, File actualSchemaFile, File reportFile,
-			File markdownReportFile, String databaseProduct, String databaseVersion, DiagnosticPolicy policy,
+			File markdownReportFile, File sarifReportFile, String databaseProduct, String databaseVersion, DiagnosticPolicy policy,
 			List<String> inputNotes) {
 		public Configuration {
 			inputNotes = List.copyOf(inputNotes);
@@ -68,6 +69,7 @@ public final class SchemaDriftConfigurationFile {
 		final File actual = DdlRiskConfigurationFile.path(root, "actualSchemaFile", base, false, errors);
 		final File report = DdlRiskConfigurationFile.path(root, "reportFile", base, false, errors);
 		final File markdown = DdlRiskConfigurationFile.path(root, "markdownReportFile", base, false, errors);
+		final File sarif = DdlRiskConfigurationFile.path(root, "sarifReportFile", base, false, errors);
 		final String product = DdlRiskConfigurationFile.scalar(root, "databaseProduct", "", errors);
 		final String version = DdlRiskConfigurationFile.scalar(root, "databaseVersion", "", errors);
 		DiagnosticPolicy policy = DiagnosticPolicy.DEFAULT;
@@ -77,6 +79,6 @@ public final class SchemaDriftConfigurationFile {
 		}
 		final List<String> notes = DdlRiskConfigurationFile.texts(root, "inputNotes", errors);
 		DdlRiskConfigurationFile.fail(errors, file, WHAT);
-		return new Configuration(expected, actual, report, markdown, product, version, policy, notes);
+		return new Configuration(expected, actual, report, markdown, sarif, product, version, policy, notes);
 	}
 }

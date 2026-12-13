@@ -3,10 +3,13 @@ package com.sqlapp.gradle.plugins;
 
 import org.gradle.api.Action;
 import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
@@ -43,6 +46,7 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		implements OptionalDataSourceTaskProperty {
 
 	public DiagnoseDdlRiskTask() {
+		getSarifBaseDirectory().convention(getProject().getRootProject().getLayout().getProjectDirectory());
 		// The database is not a tracked input: with a data source the task always runs.
 		getOutputs().upToDateWhen(task -> !((DiagnoseDdlRiskTask) task).getDataSource().isConfigured());
 	}
@@ -84,6 +88,25 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getMarkdownReportFile();
+
+	/** SARIF 2.1.0 report for CI such as GitHub code scanning. */
+	@OutputFile
+	@Optional
+	public abstract RegularFileProperty getSarifReportFile();
+
+	/**
+	 * Directory that the SARIF artifact paths are relative to; the root project
+	 * directory by default, usually the repository root.
+	 */
+	@Internal
+	public abstract DirectoryProperty getSarifBaseDirectory();
+
+	/** The SARIF base directory as a tracked value, since it changes the report. */
+	@Input
+	@Optional
+	public Provider<String> getSarifBasePath() {
+		return getSarifBaseDirectory().map(directory -> directory.getAsFile().getAbsolutePath());
+	}
 
 	/** Database product, needed only when the Schema XML does not record it. */
 	@Input
@@ -164,6 +187,12 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		}
 		if (getMarkdownReportFile().isPresent()) {
 			command.setMarkdownReportFile(getMarkdownReportFile().get().getAsFile());
+		}
+		if (getSarifReportFile().isPresent()) {
+			command.setSarifReportFile(getSarifReportFile().get().getAsFile());
+		}
+		if (getSarifBaseDirectory().isPresent()) {
+			command.setSarifBaseDirectory(getSarifBaseDirectory().get().getAsFile());
 		}
 		if (getDatabaseProduct().isPresent()) {
 			command.setDatabaseProduct(getDatabaseProduct().get());
