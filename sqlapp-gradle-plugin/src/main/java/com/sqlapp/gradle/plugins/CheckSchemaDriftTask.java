@@ -2,10 +2,13 @@
 package com.sqlapp.gradle.plugins;
 
 import org.gradle.api.Action;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
@@ -40,6 +43,10 @@ import com.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 @DisableCachingByDefault(because = "Reports are review evidence and the task fails on policy results")
 public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDriftCommand>
 		implements OptionalDataSourceTaskProperty {
+
+	public CheckSchemaDriftTask() {
+		getSarifBaseDirectory().convention(getProject().getRootProject().getLayout().getProjectDirectory());
+	}
 
 	public void call(final Action<CheckSchemaDriftTask> action) {
 		action.execute(this);
@@ -78,6 +85,25 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 	@OutputFile
 	@Optional
 	public abstract RegularFileProperty getMarkdownReportFile();
+
+	/** SARIF 2.1.0 report for CI such as GitHub code scanning. */
+	@OutputFile
+	@Optional
+	public abstract RegularFileProperty getSarifReportFile();
+
+	/**
+	 * Directory that the SARIF artifact paths are relative to; the root project
+	 * directory by default, usually the repository root.
+	 */
+	@Internal
+	public abstract DirectoryProperty getSarifBaseDirectory();
+
+	/** The SARIF base directory as a tracked value, since it changes the report. */
+	@Input
+	@Optional
+	public Provider<String> getSarifBasePath() {
+		return getSarifBaseDirectory().map(directory -> directory.getAsFile().getAbsolutePath());
+	}
 
 	/** Database product, needed only when an input does not record it. */
 	@Input
@@ -123,6 +149,12 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 		}
 		if (getMarkdownReportFile().isPresent()) {
 			command.setMarkdownReportFile(getMarkdownReportFile().get().getAsFile());
+		}
+		if (getSarifReportFile().isPresent()) {
+			command.setSarifReportFile(getSarifReportFile().get().getAsFile());
+		}
+		if (getSarifBaseDirectory().isPresent()) {
+			command.setSarifBaseDirectory(getSarifBaseDirectory().get().getAsFile());
 		}
 		if (getDatabaseProduct().isPresent()) {
 			command.setDatabaseProduct(getDatabaseProduct().get());

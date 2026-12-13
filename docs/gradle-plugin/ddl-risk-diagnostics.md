@@ -170,6 +170,7 @@ beforeSchemaFile: schema/before.xml
 afterSchemaFile: schema/after.xml
 reportFile: reports/ddl-risk.json
 markdownReportFile: reports/ddl-risk.md
+sarifReportFile: reports/ddl-risk.sarif   # for CI, see SARIF reports for CI
 databaseProduct: PostgreSQL   # only when the Schema XML does not record it
 databaseVersion: "16"
 columnRenameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
@@ -185,6 +186,11 @@ liveData:                       # opt-in, needs the task's dataSource
 
 A setting given in both the configuration file and a task property is an error;
 settings are not merged.
+
+## SARIF for CI
+
+`sarifReportFile` writes a SARIF 2.1.0 report that CI systems such as GitHub code
+scanning show on the pull request. See [SARIF reports for CI](ci-sarif.md).
 
 ## Failures and the JSON report
 

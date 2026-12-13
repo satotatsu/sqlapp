@@ -280,7 +280,8 @@ XML と設定の矛盾はエラー。欠落時のエラーには不足項目と�
 
 初版の出力は JSON、Markdown と簡潔な console summary。
 全形式で範囲外・判定不能・抑止済み件数と「安全保証ではない」を表示する。
-Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は後続。
+Markdown は識別子等を escape する。SARIF 出力は [SARIF レポート](sarif-report-design.md) で
+定める。PR 投稿、自動承認は後続。
 
 ## 10. 後続の機能境界 {#10-boundaries-of-later-features}
 
@@ -290,6 +291,7 @@ Markdown は識別子等を escape する。SARIF、PR 投稿、自動承認は�
 2. DB 全体または明示範囲の厳密なドリフト一致検査。既存互換性検査を置換しない。
 3. NULL/重複/最大長/変換可能性等の実データ検査。接続は明示指定、既定で実行しない。
 4. 参照データの宣言的差分、CI/SARIF の adapter、既存 plan/report の追加 adapter。
+   SARIF 出力は [SARIF レポート](sarif-report-design.md) で実装済み。
 5. CHECK 制約・外部キー追加のデータ依存ルール。初版では未対応ルールによる
    範囲外として明示し、既存行に違反がないと推論しない。
 6. Swing から同じ高レベル API を利用する診断表示。初版の実装には含めない。

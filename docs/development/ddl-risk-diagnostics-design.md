@@ -351,8 +351,9 @@ complete.
 The first release outputs JSON, Markdown and a short console summary.
 Every format shows the numbers of out-of-scope, indeterminate and suppressed results,
 and that this is not a safety guarantee.
-Markdown escapes identifiers and similar text. SARIF, posting to pull requests and
-automatic approval come later.
+Markdown escapes identifiers and similar text. SARIF output is specified in
+[SARIF reports](sarif-report-design.md); posting to pull requests and automatic
+approval come later.
 
 ## 10. Boundaries of later features
 
@@ -364,7 +365,8 @@ automatic approval come later.
 3. Live-data checks such as NULLs, duplicates, maximum length and convertibility (see section 14).
    The connection is given explicitly, and nothing runs by default.
 4. Declarative diffs of reference data, CI/SARIF adapters, and more adapters for
-   existing plans and reports.
+   existing plans and reports. SARIF output is implemented in
+   [SARIF reports](sarif-report-design.md).
 5. Data-dependent rules for adding CHECK constraints and foreign keys. In the first
    release they are stated as out of scope because the rules are not supported, and
    no conclusion is drawn that existing rows do not violate them.

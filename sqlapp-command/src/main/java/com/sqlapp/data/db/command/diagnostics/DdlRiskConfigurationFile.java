@@ -33,6 +33,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * afterSchemaFile: schema/after.xml
  * reportFile: reports/ddl-risk.json
  * markdownReportFile: reports/ddl-risk.md
+ * sarifReportFile: reports/ddl-risk.sarif
  * databaseProduct: PostgreSQL      # only when the Schema XML does not record it
  * databaseVersion: "16"
  * columnRenameDetection: NONE     # NONE (default), INFER or EXPLICIT, as used for generateDiffSql
@@ -61,8 +62,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 public final class DdlRiskConfigurationFile {
 	private static final Set<String> ROOT_KEYS = Set.of("beforeSchemaFile", "afterSchemaFile", "reportFile",
-			"markdownReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection", "columnRenamesFile",
-			"policy", "sqlFiles", "inputNotes", "liveData");
+			"markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion", "columnRenameDetection",
+			"columnRenamesFile", "policy", "sqlFiles", "inputNotes", "liveData");
 	private static final Set<String> POLICY_KEYS = Set.of("failOnSeverity", "failOnIndeterminate", "ruleSeverities",
 			"suppressions", "failOnLiveDataFailure");
 	private static final Set<String> LIVE_DATA_KEYS = Set.of("enabled", "queryTimeoutSeconds");
@@ -76,6 +77,7 @@ public final class DdlRiskConfigurationFile {
 
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File beforeSchemaFile, File afterSchemaFile, File reportFile, File markdownReportFile,
+			File sarifReportFile,
 			String databaseProduct, String databaseVersion, ColumnRenameDetection columnRenameDetection,
 			File columnRenamesFile, DiagnosticPolicy policy, boolean policySet, List<File> sqlFiles,
 			List<String> inputNotes, LiveDataSettings liveData) {
@@ -115,6 +117,7 @@ public final class DdlRiskConfigurationFile {
 		final File after = path(root, "afterSchemaFile", base, true, errors);
 		final File report = path(root, "reportFile", base, false, errors);
 		final File markdown = path(root, "markdownReportFile", base, false, errors);
+		final File sarif = path(root, "sarifReportFile", base, false, errors);
 		final String product = scalar(root, "databaseProduct", "", errors);
 		final String version = scalar(root, "databaseVersion", "", errors);
 		ColumnRenameDetection renames = ColumnRenameDetection.NONE;
@@ -139,7 +142,7 @@ public final class DdlRiskConfigurationFile {
 		final List<String> notes = texts(root, "inputNotes", errors);
 		final LiveDataSettings liveData = liveData(root.get("liveData"), errors);
 		fail(errors, file);
-		return new Configuration(before, after, report, markdown, product, version, renames, renamesFile,
+		return new Configuration(before, after, report, markdown, sarif, product, version, renames, renamesFile,
 				policy.policy(), policyNode != null && !policyNode.isNull(), sqlFiles, notes, liveData);
 	}
 

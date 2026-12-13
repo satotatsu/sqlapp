@@ -68,6 +68,14 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	private File reportFile;
 	/** Markdown report to write, or {@code null}. */
 	private File markdownReportFile;
+	/** SARIF 2.1.0 report to write for CI, or {@code null}. */
+	private File sarifReportFile;
+	/**
+	 * Directory that the SARIF artifact paths are relative to, usually the
+	 * repository root; the working directory when not set. May be used with
+	 * configFile.
+	 */
+	private File sarifBaseDirectory;
 	/** Database product, needed only when an input does not record it. */
 	private String databaseProduct;
 	/** Database version, needed only when an input does not record it. */
@@ -114,6 +122,10 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 			if (settings.markdown() != null) {
 				DiagnoseDdlRiskCommand.write(settings.markdown(), SchemaDriftReport.toMarkdown(checked));
 			}
+			if (settings.sarif() != null) {
+				DiagnoseDdlRiskCommand.write(settings.sarif(), SarifReport.toSarif(checked, settings.expected(),
+						DiagnoseDdlRiskCommand.sarifBase(sarifBaseDirectory)));
+			}
 			info(SchemaDriftReport.toText(checked));
 			result = checked;
 		} catch (final DiagnosticConfigurationException e) {
@@ -151,7 +163,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 
 	// ------------------------------------------------------------------ settings
 
-	private record Settings(File expected, File actual, File report, File markdown, String product, String version,
+	private record Settings(File expected, File actual, File report, File markdown, File sarif, String product, String version,
 			DiagnosticPolicy policy, List<String> inputNotes, File config, File policyFile) {
 	}
 
@@ -175,6 +187,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 		addIfSet(duplicates, "policyFile", policyFile);
 		addIfSet(duplicates, "reportFile", reportFile);
 		addIfSet(duplicates, "markdownReportFile", markdownReportFile);
+		addIfSet(duplicates, "sarifReportFile", sarifReportFile);
 		addIfSet(duplicates, "databaseProduct", databaseProduct);
 		addIfSet(duplicates, "databaseVersion", databaseVersion);
 		addIfSet(duplicates, "failOnSeverity", failOnSeverity);
@@ -185,7 +198,8 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 		}
 		final SchemaDriftConfigurationFile.Configuration configuration = SchemaDriftConfigurationFile.read(configFile);
 		return new Settings(configuration.expectedSchemaFile(), configuration.actualSchemaFile(),
-				configuration.reportFile(), configuration.markdownReportFile(), configuration.databaseProduct(),
+				configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
+				configuration.databaseProduct(),
 				configuration.databaseVersion(), configuration.policy(), configuration.inputNotes(),
 				configFile.getAbsoluteFile(), null);
 	}
@@ -219,7 +233,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 					policy.ruleSeverities(), policy.suppressions());
 		}
 		return new Settings(expectedSchemaFile.getAbsoluteFile(), absolute(actualSchemaFile), absolute(reportFile),
-				absolute(markdownReportFile), databaseProduct, databaseVersion, policy, List.of(), null,
+				absolute(markdownReportFile), absolute(sarifReportFile), databaseProduct, databaseVersion, policy, List.of(), null,
 				absolute(policyFile));
 	}
 
@@ -241,17 +255,8 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 				inputs.add(normalize(file));
 			}
 		}
-		if (settings.report() != null && inputs.contains(normalize(settings.report()))) {
-			throw new DiagnosticConfigurationException("reportFile must not be an input file: " + settings.report());
-		}
-		if (settings.markdown() != null && inputs.contains(normalize(settings.markdown()))) {
-			throw new DiagnosticConfigurationException(
-					"markdownReportFile must not be an input file: " + settings.markdown());
-		}
-		if (settings.report() != null && settings.markdown() != null
-				&& normalize(settings.report()).equals(normalize(settings.markdown()))) {
-			throw new DiagnosticConfigurationException("reportFile and markdownReportFile must differ.");
-		}
+		DiagnoseDdlRiskCommand.checkOutputFiles(inputs,
+				DiagnoseDdlRiskCommand.outputs(settings.report(), settings.markdown(), settings.sarif()));
 	}
 
 	private static boolean conflictsWithInputs(final File report, final Settings settings) {
@@ -259,7 +264,7 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 			return false;
 		}
 		try {
-			checkOutputs(new Settings(settings.expected(), settings.actual(), report, null, null, null, null,
+			checkOutputs(new Settings(settings.expected(), settings.actual(), report, null, null, null, null, null,
 					List.of(), settings.config(), settings.policyFile()));
 			return false;
 		} catch (final DiagnosticConfigurationException e) {
