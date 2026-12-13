@@ -17,6 +17,7 @@
  * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 package com.sqlapp.data.db.dialect.hirdb;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static com.sqlapp.data.db.dialect.hirdb.FakeJdbc.row;
 import java.util.*;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.*;
+
 class HiRDBMixedPartitionTest {
 	@Test
 	void matrixPrimaryKeyAndLobPlacementsRecreateFromBatchedCatalogRows() {
@@ -83,7 +85,9 @@ class HiRDBMixedPartitionTest {
 		columnRows.removeLast();
 		assertThrows(RuntimeException.class, () -> reader.getAll(connection));
 	}
+
 	final HiRDB dialect = (HiRDB) DialectHolder.defaultDialect;
+
 	private Table matrix(boolean hash) {
 		var t = new Table("T");
 		for (String key : List.of("X", "Y", "Z"))
@@ -104,6 +108,7 @@ class HiRDBMixedPartitionTest {
 		t.setPartitioning(p);
 		return t;
 	}
+
 	private void payload(Table t) {
 		var pk = new UniqueConstraint("PK").setPrimaryKey(true);
 		for (String name : List.of("X", "Y", "Z"))
@@ -120,10 +125,12 @@ class HiRDBMixedPartitionTest {
 		t.getColumns().add(blob);
 		t.getColumns().add(udt);
 	}
+
 	private String sql(Table t) {
 		return dialect.createSqlFactoryRegistry().createSql(t, SqlType.CREATE).getFirst().getSqlText()
 				.replaceAll("\\s+", "");
 	}
+
 	@Test
 	void mixedMatrixEmitsCompositeFixedHashAndCorrespondingPkLobShapes() {
 		var t = matrix(true);
@@ -135,6 +142,7 @@ class HiRDBMixedPartitionTest {
 		assertTrue(ddl.contains("BLOB(1024)IN((L1,L2),(L3,L4))"), ddl);
 		assertTrue(ddl.contains("ALLOCATE(A..BIN((U1,U2),(U3,U4)))"), ddl);
 	}
+
 	@Test
 	void rangeMatrixUsesTheSameCellPlacementWithoutHashOptions() {
 		var t = matrix(false);
@@ -143,6 +151,7 @@ class HiRDBMixedPartitionTest {
 		assertTrue(ddl.contains("MULTIDIM(X((100)),Y((10)))"), ddl);
 		assertTrue(ddl.contains("IN((L1,L2),(L3,L4))"), ddl);
 	}
+
 	@Test
 	void flexibleHashPkAndIncompleteAttributePlacementFailBeforeSql() {
 		var single = new Table("H");
@@ -164,6 +173,7 @@ class HiRDBMixedPartitionTest {
 		t.getColumns().get("V").getSpecifics().remove("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.4");
 		assertThrows(IllegalArgumentException.class, () -> sql(t));
 	}
+
 	@Test
 	void mixedMetadataReadsCompositeHashInOneBatchedKeyQuery() {
 		var calls = new AtomicInteger();

@@ -41,9 +41,8 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 
 	/**
 	 * Creates this HiRDB component.
-	 * 
-	 * @param dialect
-	 *            owning dialect
+	 *
+	 * @param dialect owning dialect
 	 */
 	public HiRDBColumnReader(Dialect dialect) {
 		super(dialect);
@@ -121,25 +120,18 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (getString(rs, "LOB_LENGTH") != null)
 									column.setLength(byteSize(rs, "LOB_LENGTH", "LOB_LENGTH_TYPE"));
 								String area = getString(rs, "LOB_RDAREA");
-								String component = getString(rs, "LOB_C
-								on ent != nul l)  {
-			
-									_NO"),
-			 	 							count = Math.max(
-											rs.ge t Int("PARTITION_COUNT"), 1);
-									 if 
-									a  == null)  
- 		 							 	 throw  n ew S QL Excep
-										tion("Invalid HiRDB UDT LOB allocation: " + key);
-								 	 alloc
-									omponent, rs.getInt("LOB_N_LEVEL"),
-				 							ord inal, count, area));
-			
-																	ar ea = n ull;
-	
-													 	 		}
-
-												int ordinal = rs.getInt("LOB_DIV_NO"), count = rs.getInt("PARTITION_COUNT");
+								String component = getString(rs, "LOB_COMPONENT_NAME");
+								if (component != null) {
+									int ordinal = rs.getInt("LOB_DIV_NO"),
+											count = Math.max(rs.getInt("PARTITION_COUNT"), 1);
+									if (ordinal < 1 || ordinal > count || area == null)
+										throw new SQLException("Invalid HiRDB UDT LOB allocation: " + key);
+									allocations.add(new LobAllocation(column, component, rs.getInt("LOB_N_LEVEL"),
+											ordinal, count, area));
+									area = null;
+								}
+								if (area != null) {
+									int ordinal = rs.getInt("LOB_DIV_NO"), count = rs.getInt("PARTITION_COUNT");
 									String prefix = count > 1 ? "hirdb.LOB_PARTITION." : "hirdb.LOB_RDAREA";
 									String name = prefix + (count > 1 ? ordinal : "");
 									long actual = column.getSpecifics().keySet().stream()
@@ -230,56 +222,37 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 					path = matches.getFirst();
 				} else if (allocation.level() != 0)
 					throw new SQLException("Unexpected HiRDB LOB attribute depth");
-				String prefix = allocation.coun
-				hirdb.LOB_ATT R IBUTE_PARTITION."  +   p ath + "."
-						: "hirdb.LOB_AT T RIBU T E."
-						  + path;
-				var value s  = al
-				getSpecifi c s();
-				long seen = allocation.co
-				 values.k e ySet().stream().fi l t e r(k -> k.startsWith(prefix)).coun t( )
-						: values.containsKey
-						( prefix) ? 1 : 0;
-				if ( a l l oc
-				 s een + 1
-						|| val ue s.pu t I
-						fA bsent(prefix + (allocatio n .count() > 1 ? allo c a t ion.ordinal() : ""),  
-			
-													allocation.ar ea ()) !
-					= null)
-					throw new SQLException("Duplicate or missing HiRDB UDT LOB partit
-						 if (allocation.coun t ()
-					 > 1)
-					values.put("hirdb.UDT_LOB_PARTI T ION_C OUNT." + path, Integer.toString(allocation.count()));
+				String prefix = allocation.count() > 1 ? "hirdb.LOB_ATTRIBUTE_PARTITION." + path + "."
+						: "hirdb.LOB_ATTRIBUTE." + path;
+				var values = allocation.column().getSpecifics();
+				long seen = allocation.count() > 1 ? values.keySet().stream().filter(k -> k.startsWith(prefix)).count()
+						: values.containsKey(prefix) ? 1 : 0;
+				if (allocation.ordinal() != seen + 1
+						|| values.putIfAbsent(prefix + (allocation.count() > 1 ? allocation.ordinal() : ""),
+								allocation.area()) != null)
+					throw new SQLException("Duplicate or missing HiRDB UDT LOB partition ordinal");
+				if (allocation.count() > 1)
+					values.put("hirdb.UDT_LOB_PARTITION_COUNT." + path, Integer.toString(allocation.count()));
 			}
 			for (Column column : result) {
 				String partitionCount = column.getSpecifics().remove("hirdb.LOB_PARTITION_COUNT");
 				if (partitionCount != null && Long.parseLong(partitionCount) != column.getSpecifics().keySet().stream()
 						.filter(k -> k.startsWith("hirdb.LOB_PARTITION.")).count())
-					throw new SQLException("Missing HiRDB BLOB partiti
-							var allocatedPa t hs = new java.util.HashSet<Strin
-				rin g key : new   java.util.ArrayList<>(column.getSpecifics().keySet())) {
-		
-					"h irdb.LOB_ATTRIBUTE."))
-						allocatedP
-						aths.add(key.substring("hirdb.LOB_ATTRIBUTE.".length()));
-					els
-					hirdb.U DT_LOB_PARTITION_COUNT.")) {
-						String path = ke
-						_PARTITION_ C OUNT.".length());
-						int total = Integer.parseInt(col
-						umn.getSp e cifics().remove(key));
-						if (total != column.ge
-						am ()
-		 		 				.filter(k -> k.startsWith("hirdb.LO
-								B_ATTRIBU TE _PARTITION." + path + ".")).count())
-							 t hrow   new SQLExcepti
-							on("Incomplete HiRDB UDT LOB partition layout");
-						allocatedPat
-							}
-				String count = co
-					m
-				_COUNT");
+					throw new SQLException("Missing HiRDB BLOB partition placement");
+				var allocatedPaths = new java.util.HashSet<String>();
+				for (String key : new java.util.ArrayList<>(column.getSpecifics().keySet())) {
+					if (key.startsWith("hirdb.LOB_ATTRIBUTE."))
+						allocatedPaths.add(key.substring("hirdb.LOB_ATTRIBUTE.".length()));
+					else if (key.startsWith("hirdb.UDT_LOB_PARTITION_COUNT.")) {
+						String path = key.substring("hirdb.UDT_LOB_PARTITION_COUNT.".length());
+						int total = Integer.parseInt(column.getSpecifics().remove(key));
+						if (total != column.getSpecifics().keySet().stream()
+								.filter(k -> k.startsWith("hirdb.LOB_ATTRIBUTE_PARTITION." + path + ".")).count())
+							throw new SQLException("Incomplete HiRDB UDT LOB partition layout");
+						allocatedPaths.add(path);
+					}
+				}
+				String count = column.getSpecifics().remove("hirdb.UDT_LOB_COUNT");
 				int expected = nested.contains(column)
 						? graph.paths(List.of(column.getSpecifics().get("hirdb.UDT_OWNER"),
 								column.getSpecifics().get("hirdb.UDT_NAME"))).size()
@@ -317,10 +290,10 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 			long value = Long.parseLong(rs.getString(field).strip());
 			String unit = rs.getString(unitField);
 			long factor = unit == null || unit.isBlank() ? 1 : switch (unit.strip()) {
-				case "K" -> 1024L;
-				case "M" -> 1048576L;
-				case "G" -> 1073741824L;
-				default -> throw new SQLException("Unknown HiRDB size unit: " + unit);
+			case "K" -> 1024L;
+			case "M" -> 1048576L;
+			case "G" -> 1073741824L;
+			default -> throw new SQLException("Unknown HiRDB size unit: " + unit);
 			};
 			long bytes = Math.multiplyExact(value, factor);
 			if (bytes < 1 || bytes > 2147483648L)

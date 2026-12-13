@@ -49,6 +49,8 @@ public class HiRDBIndexReader extends IndexReader {
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		Map<List<String>, Index> result = new LinkedHashMap<>();
 		var partitioned = new java.util.HashSet<Index>();
+		var shapes = new java.util.IdentityHashMap<Index, int[]>();
+		var counts = new java.util.IdentityHashMap<Index, Integer>();
 		Map<Index, Integer> excludedColumnCounts = new java.util.IdentityHashMap<>();
 		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
@@ -114,6 +116,18 @@ public class HiRDBIndexReader extends IndexReader {
 									getString(rs, "INDEX_NAME")));
 							if (index == null || !partitioned.contains(index))
 								return;
+							int count = rs.getInt("PARTITION_COUNT");
+							if (count > 0)
+								counts.put(index, count);
+							if (rs.getInt("N_DIV_DIMENSION") == 2) {
+								int width = rs.getInt("MATRIX_WIDTH");
+								if (width < 2 || width != rs.getInt("MIN_MATRIX_WIDTH") || count < 4
+										|| count % width != 0)
+									throw new SQLException("Incomplete HiRDB matrix index shape");
+								var previous = shapes.putIfAbsent(index, new int[] { count / width, width });
+								if (previous != null && (previous[0] != count / width || previous[1] != width))
+									throw new SQLException("Inconsistent HiRDB matrix index shape");
+							}
 							if (index.getPartitioning() == null)
 								index.setPartitioning(new com.sqlapp.data.schemas.Partitioning());
 							var parts = index.getPartitioning().getPartitions();
@@ -127,6 +141,24 @@ public class HiRDBIndexReader extends IndexReader {
 		for (var index : partitioned)
 			if (index.getPartitioning() == null || index.getPartitioning().getPartitions().size() < 2)
 				throw new IllegalStateException("Missing HiRDB index partition rows: " + index.getName());
+		for (var index : partitioned) {
+			var parts = index.getPartitioning().getPartitions();
+			if (counts.containsKey(index) && parts.size() != counts.get(index))
+				throw new IllegalStateException("Incomplete HiRDB index placement count: " + index.getName());
+			if (shapes.containsKey(index)) {
+				var shape = shapes.get(index);
+				var old = new ArrayList<>(parts);
+				parts.clear();
+				int n = 0;
+				for (int row = 1; row <= shape[0]; row++) {
+					var part = new com.sqlapp.data.schemas.Partition("P" + row);
+					for (int cell = 1; cell <= shape[1]; cell++)
+						part.getSubPartitions().add(new com.sqlapp.data.schemas.SubPartition("S" + cell)
+								.setTableSpaceName(old.get(n++).getTableSpaceName()));
+					parts.add(part);
+				}
+			}
+		}
 		for (Index index : result.values()) {
 			Integer count = excludedColumnCounts.get(index);
 			if (count != null && count != index.getColumns().size())

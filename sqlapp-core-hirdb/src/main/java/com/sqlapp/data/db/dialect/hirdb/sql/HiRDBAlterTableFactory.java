@@ -51,9 +51,58 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 						&& target.getTableType() == Table.TableType.Temporary))
 			throw new UnsupportedOperationException("HiRDB temporary-table ALTER is not implemented");
 		for (String property : difference.toDifference().getChangedProperties(getDialect()).keySet())
-			if (!Set.of("name", "remarks", "columns", "indexes", "constraints").contains(property))
+			if (!Set.of("name", "remarks", "columns", "indexes", "constraints", "specifics", "hirdb.ENQ_RESOURCE_SIZE")
+					.contains(property))
 				throw new UnsupportedOperationException("HiRDB table change is not implemented: " + property);
-		return super.createDiffSql(difference);
+		var original = (Table) difference.getOriginal();
+		var target = (Table) difference.getTarget();
+		for (var oldColumn : original.getColumns()) {
+			var column = target.getColumns().get(oldColumn.getName());
+			if (column != null)
+				validateNativeColumnChanges(oldColumn, column);
+		}
+
+		var before = new java.util.HashMap<>(original.getSpecifics());
+		var after = new java.util.HashMap<>(target.getSpecifics());
+		String oldLock = before.remove("hirdb.ENQ_RESOURCE_SIZE"), lock = after.remove("hirdb.ENQ_RESOURCE_SIZE");
+		if (!before.equals(after))
+			throw new UnsupportedOperationException("HiRDB ALTER table specifics only changes ENQ_RESOURCE_SIZE");
+		boolean lockChange = !java.util.Objects.equals(oldLock, lock);
+		if (lockChange && (lock == null || !Set.of("P", "R").contains(lock)))
+			throw new IllegalArgumentException("HiRDB ALTER lock requires explicit P or R");
+		var result = super.createDiffSql(difference);
+		if (lockChange) {
+			var builder = createSqlBuilder();
+			builder._add("ALTER TABLE ").name(target, getOptions().isDecorateSchemaName())
+					._add("P".equals(lock) ? " CHANGE LOCK PAGE" : " CHANGE LOCK ROW");
+			add(result, createOperation(builder.toString(), SqlType.ALTER, original, target));
+		}
+		return result;
+	}
+
+	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange) {
+	}
+
+	private NativeColumnChanges validateNativeColumnChanges(Column oldColumn, Column column) {
+		var before = new java.util.HashMap<>(oldColumn.getSpecifics());
+		var after = new java.util.HashMap<>(column.getSpecifics());
+		String oldRecovery = before.remove("hirdb.RECOVERY_TYPE"), recovery = after.remove("hirdb.RECOVERY_TYPE"),
+				oldDefault = before.remove("hirdb.DEFAULT_COLUMN"),
+				nativeDefault = after.remove("hirdb.DEFAULT_COLUMN");
+		if (!before.equals(after))
+			throw new UnsupportedOperationException(
+					"HiRDB ALTER column specifics only supports RECOVERY_TYPE and enabling DEFAULT_COLUMN");
+		boolean recoveryChange = !java.util.Objects.equals(oldRecovery, recovery),
+				nativeDefaultChange = !java.util.Objects.equals(oldDefault, nativeDefault);
+		if (recoveryChange && (column.getDataType() != com.sqlapp.data.db.datatype.DataType.BLOB || recovery == null
+				|| !Set.of("A", "P", "N").contains(recovery)))
+			throw new UnsupportedOperationException("HiRDB ALTER RECOVERY requires BLOB and explicit A/P/N");
+		if (nativeDefaultChange
+				&& (!"Y".equals(nativeDefault) || "Y".equals(oldDefault) || column.getDefaultValue() != null
+						|| !java.util.Objects.equals(oldColumn.getDefaultValue(), column.getDefaultValue())))
+			throw new UnsupportedOperationException(
+					"HiRDB ALTER WITH DEFAULT only enables a native default without a DEFAULT clause");
+		return new NativeColumnChanges(recovery, recoveryChange, nativeDefaultChange);
 	}
 
 	@Override
@@ -105,10 +154,14 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 			DbObjectDifference diff, List<SqlOperation> result) {
 		var changed = diff.toDifference().getChangedProperties(getDialect());
 		for (String property : changed.keySet())
-			if (!Set.of("name", "remarks", "length", "defaultValue", "arrayDimensionUpperBound").contains(property))
+			if (!Set.of("name", "remarks", "length", "defaultValue", "arrayDimensionUpperBound", "specifics",
+					"hirdb.RECOVERY_TYPE", "hirdb.DEFAULT_COLUMN").contains(property))
 				throw new UnsupportedOperationException("HiRDB column change is not implemented: " + property);
+		var nativeChanges = validateNativeColumnChanges(oldColumn, column);
+		String recovery = nativeChanges.recovery();
+		boolean recoveryChange = nativeChanges.recoveryChange(), nativeDefaultChange = nativeChanges.defaultChange();
 		if (!changed.containsKey("length") && !changed.containsKey("defaultValue")
-				&& !changed.containsKey("arrayDimensionUpperBound"))
+				&& !changed.containsKey("arrayDimensionUpperBound") && !recoveryChange && !nativeDefaultChange)
 			return;
 		HiRDBSqlSupport.validateColumn(column);
 		if (changed.containsKey("arrayDimensionUpperBound")
@@ -134,6 +187,14 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		}
 		if (changed.containsKey("arrayDimensionUpperBound") && !changed.containsKey("length"))
 			b._add(" ARRAY[")._add(Integer.toString(column.getArrayDimensionUpperBound()))._add("]");
+		if (recoveryChange)
+			b._add(" RECOVERY ")._add(switch (recovery) {
+			case "A" -> "ALL";
+			case "P" -> "PARTIAL";
+			default -> "NO";
+			});
+		if (nativeDefaultChange)
+			b._add(" WITH DEFAULT");
 		if (changed.containsKey("defaultValue")) {
 			if (column.getDefaultValue() == null)
 				b._add(" DROP DEFAULT");
