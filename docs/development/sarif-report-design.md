@@ -50,7 +50,7 @@ One SARIF run per report.
 
 ### 3.1 Findings
 
-Every finding becomes a result.
+Every unsuppressed finding becomes a result.
 
 - `ruleId`, `ruleIndex`.
 - `level` from the effective severity: ERROR to `error`, WARNING to `warning`, INFO to
@@ -59,9 +59,10 @@ Every finding becomes a result.
 - `partialFingerprints["sqlappTarget/v1"]`: SHA-256 of the rule id and the target
   (catalog, schema, type, parent, name). It stays the same when unrelated lines of the
   file move, so code scanning keeps the alert open instead of reopening it.
-- `suppressions`: a suppressed finding gets one `external` suppression with status
-  `accepted` and the policy reason as justification. Code scanning shows it as
-  dismissed instead of open.
+- A finding suppressed by the policy is not a result. It is an accepted risk, not an
+  alert, and GitHub code scanning opens an alert even for a result that carries an
+  accepted SARIF `suppressions` entry (verified on this repository). The JSON and
+  Markdown reports list it, and the run summary counts it in `suppressedFindings`.
 - `properties`: finding id, change or item id, evidence, default severity and the
   live-data verification status.
 
@@ -102,7 +103,7 @@ The URI is relative to `SRCROOT` when the file is under `sarifBaseDirectory`, wi
 
 ## 5. Tests
 
-- The level, suppression, fingerprint and indeterminate mappings.
+- The level, fingerprint and indeterminate mappings; suppressed findings left out.
 - The locator: table, column, constraint, missing object falling back to its table,
   unknown object to line 1.
 - Relative and absolute URIs.

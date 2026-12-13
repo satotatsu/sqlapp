@@ -1,0 +1,82 @@
+name: Diagnostics SARIF
+
+# Runs the DDL risk diagnostics and the schema drift match check on the fictional
+# example in docs/examples/diagnostics-ci, validates the SARIF reports against the
+# official SARIF 2.1.0 schema and uploads them to GitHub code scanning.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'sqlapp-core/**'
+      - 'sqlapp-command/**'
+      - 'sqlapp-core-postgres/**'
+      - 'docs/examples/diagnostics-ci/**'
+      - '.github/workflows/diagnostics-sarif.yml'
+  pull_request:
+    paths:
+      - 'sqlapp-core/**'
+      - 'sqlapp-command/**'
+      - 'sqlapp-core-postgres/**'
+      - 'docs/examples/diagnostics-ci/**'
+      - '.github/workflows/diagnostics-sarif.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sarif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Diagnose the example schema change and drift
+        run: bash ./gradlew --init-script docs/examples/diagnostics-ci/diagnostics.init.gradle exampleDiagnosticsSarif --console=plain
+      - name: Validate against the SARIF 2.1.0 schema
+        run: |
+          python3 -m pip install --quiet jsonschema
+          curl -fsSL -o "$RUNNER_TEMP/sarif-schema-2.1.0.json" \
+            https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json
+          python3 - "$RUNNER_TEMP/sarif-schema-2.1.0.json" build/reports/diagnostics/*.sarif <<'EOF'
+          import json, sys
+          import jsonschema
+          schema = json.load(open(sys.argv[1], encoding="utf-8"))
+          failed = False
+          for path in sys.argv[2:]:
+              report = json.load(open(path, encoding="utf-8"))
+              errors = list(jsonschema.Draft4Validator(schema).iter_errors(report))
+              for error in errors:
+                  print(f"{path}: {list(error.path)}: {error.message}")
+              results = report["runs"][0]["results"]
+              if not results:
+                  print(f"{path}: the example must produce results")
+                  failed = True
+              print(f"{path}: {len(results)} results, {len(errors)} schema errors")
+              failed = failed or bool(errors)
+          sys.exit(1 if failed else 0)
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostics-reports
+          path: build/reports/diagnostics/
+          if-no-files-found: ignore
+      # Fork pull requests get a read-only token and cannot upload.
+      - name: Upload DDL risk SARIF
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/reports/diagnostics/ddl-risk.sarif
+      - name: Upload schema drift SARIF
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/reports/diagnostics/schema-drift.sarif
