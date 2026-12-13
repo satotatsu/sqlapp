@@ -111,9 +111,9 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 	static final int UNBOUNDED_DECIMAL_SCALE = 19;
 
 	/**
-	 * A decimal without a declared precision, such as PostgreSQL {@code numeric}
-	 * or Oracle {@code NUMBER}. Bulk copy rejects precision 0 and rounds values to
-	 * the scale it is given.
+	 * A decimal without a declared precision, such as PostgreSQL {@code numeric} or
+	 * Oracle {@code NUMBER}. Bulk copy rejects precision 0 and rounds values to the
+	 * scale it is given.
 	 */
 	private static boolean unboundedDecimal(final Column column) {
 		return column.getDataType() == DataType.DECIMAL || column.getDataType() == DataType.NUMERIC;
