@@ -49,7 +49,7 @@ SARIF レポートは同じ結果の表示であり、独自の fingerprint を�
 
 ### 3.1 finding {#31-findings}
 
-各 finding を1つの結果にする。
+抑止されていない各 finding を1つの結果にする。
 
 - `ruleId`、`ruleIndex`。
 - `level` は実効の重大度から：ERROR は `error`、WARNING は `warning`、INFO は `note`。
@@ -57,9 +57,10 @@ SARIF レポートは同じ結果の表示であり、独自の fingerprint を�
 - `partialFingerprints["sqlappTarget/v1"]`：ルール ID と対象（catalog、schema、type、
   parent、name）の SHA-256。ファイルの無関係な行が動いても変わらないので、code
   scanning はアラートを再オープンせず、開いたままにする。
-- `suppressions`：抑止した finding には、状態 `accepted` でポリシーの理由を
-  justification とする `external` の抑止を1つ付ける。code scanning はそれを未対応では
-  なく却下済みとして示す。
+- ポリシーで抑止した finding は結果にしない。受け入れたリスクでありアラートではない。
+  また GitHub code scanning は、受け入れ済みの SARIF の `suppressions` を持つ結果にも
+  アラートを開く（このリポジトリで確認済み）。JSON と Markdown のレポートには載り、
+  run の要約では `suppressedFindings` に数える。
 - `properties`：finding の ID、変更または項目の ID、根拠、既定の重大度、実データ検証の状態。
 
 ### 3.2 判定不能 {#32-indeterminate-outcomes}
@@ -98,7 +99,7 @@ URI は、ファイルが `sarifBaseDirectory` の下にあれば `SRCROOT` か�
 
 ## 5. テスト {#5-tests}
 
-- レベル、抑止、fingerprint、判定不能の対応。
+- レベル、fingerprint、判定不能の対応。抑止した finding を含めないこと。
 - 位置の特定：テーブル、列、制約、テーブルに戻る存在しないオブジェクト、1行目になる
   不明なオブジェクト。
 - 相対と絶対の URI。

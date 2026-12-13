@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<catalog name="shop" productName="PostgreSQL" productMajorVersion="16" productMinorVersion="0">
+	<schemas>
+		<schema name="sales">
+			<tables>
+				<table name="customer">
+					<columns>
+						<column name="customer_id" dataType="BIGINT" notNull="true"/>
+						<column name="customer_name" dataType="VARCHAR" length="200" notNull="true"/>
+						<column name="email" dataType="VARCHAR" length="320"/>
+						<column name="fax_number" dataType="VARCHAR" length="30"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="pk_customer">
+							<columns>
+								<column name="customer_id"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+				<table name="sales_order">
+					<columns>
+						<column name="order_id" dataType="BIGINT" notNull="true"/>
+						<column name="customer_id" dataType="BIGINT" notNull="true"/>
+						<column name="note" dataType="VARCHAR" length="1000"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="pk_sales_order">
+							<columns>
+								<column name="order_id"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+			</tables>
+		</schema>
+	</schemas>
+</catalog>

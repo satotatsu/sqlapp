@@ -136,6 +136,12 @@ public final class SarifReport {
 		final Map<String, Object> artifact = artifactLocation(schemaFile, baseDirectory);
 		final List<Object> results = new ArrayList<>();
 		for (final DiagnosticFinding finding : findings) {
+			if (finding.isSuppressed()) {
+				// An accepted risk is not an alert. GitHub code scanning opens an alert even
+				// for a result with an accepted SARIF suppression, so it is left out; the
+				// JSON and Markdown reports and the run summary keep it.
+				continue;
+			}
 			final Map<String, Object> item = new LinkedHashMap<>();
 			item.put("ruleId", finding.ruleId());
 			putIndex(item, ruleIndexes, finding.ruleId());
@@ -143,15 +149,6 @@ public final class SarifReport {
 			item.put("message", Map.of("text", message(finding.target(), finding.reason(), finding.action())));
 			item.put("locations", List.of(location(finding.target(), locator, artifact)));
 			item.put("partialFingerprints", Map.of(FINGERPRINT_KEY, fingerprint(finding.ruleId(), finding.target())));
-			if (finding.isSuppressed()) {
-				final Map<String, Object> suppression = new LinkedHashMap<>();
-				suppression.put("kind", "external");
-				suppression.put("status", "accepted");
-				suppression.put("justification",
-						finding.suppression().reason() == null ? finding.suppression().id()
-								: finding.suppression().reason());
-				item.put("suppressions", List.of(suppression));
-			}
 			final Map<String, Object> properties = new LinkedHashMap<>();
 			properties.put("outcome", RuleOutcome.RISK_DETECTED.name());
 			properties.put("findingId", finding.id());
