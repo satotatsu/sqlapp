@@ -396,6 +396,80 @@ Checkpointed partial-commit mode is advanced and must expose durable progress;
 it cannot claim whole-run rollback. TEMP inputs cannot survive a new connection
 or a restart. Use persistent staging when those properties are required.
 
+### Delivery 2 design (proposal, 2026-12-13)
+
+Status: proposal for review; not implemented.
+
+Scope: a Java composition path that runs JdbcTreeDataSession steps and SQL
+models in one transaction. No YAML node, Gradle property or pipeline step is
+added in delivery 2.
+
+**Coordinator.** `MigrationModelRunner` stays the only owner of the
+connection's transaction. A run takes a mixed plan of SQL models and tree steps,
+builds them in dependency order, runs the data tests and commits once. It
+already owns auto-commit, the final commit or rollback, the commit evidence and
+the uncertain-commit handling of 1b; tree steps reuse all of it. No second
+coordinator is added.
+
+**Borrowed transaction in JdbcTreeDataSession.** A new entry point, for example
+`executeInTransaction(work)`, runs the work on a transaction the caller owns:
+
+- It requires auto-commit off and never commits, rolls back, closes the
+  connection or changes auto-commit or isolation.
+- It flushes every pending batch before it returns, so later SQL sees the rows.
+- It rejects periodic commits (`setCommitEveryRootBatches`), restart modes
+  other than `none()` and checkpoints before any SQL runs, instead of silently
+  ignoring them.
+- Its result reports the remaining transaction as `PENDING`, a new
+  `TransactionOutcome` value. On failure it releases session resources and
+  rethrows with the same evidence; the owner rolls back. The Runner reports a
+  step as committed or rolled back only after its own outcome is known.
+- The standalone `execute(work)` keeps its committing behavior.
+  `JdbcTreeDataCopySession` gets no borrowed path in delivery 2.
+
+**Step declaration.** A tree step is a plan node with:
+
+- a unique name, sharing the namespace of models and sources;
+- `reads`: the models and sources it reads, by name. Inside the work, a context
+  resolves each name to the executor's relation, as `/*$ref*/` does for SQL;
+- `writes`: the tables it writes, as schema-qualified table names. The tables
+  must already exist; a step does not create or alter schema objects;
+- `replacement`: `REPLACE` (default) deletes the rows of every written table in
+  the run transaction before the work, children first by foreign key, so that a
+  rerun gives the same result; `APPEND` keeps existing rows, and the work's
+  table operation modes (insert, upsert and so on) decide what happens;
+- `version`: a string that the caller changes when the Java logic changes. It
+  stands in for the SQL text in fingerprints, lineage and `modifiedOnly`,
+  because sqlapp cannot fingerprint Java code;
+- the work, which receives a `JdbcTreeDataSession` on the run connection.
+
+**Plan rules.** The plan resolves read and write sets before any change:
+
+- A model or step that reads a source whose table is a step's written table
+  depends on that step. A step that reads a model or source depends on it.
+- Rejected before any change: a table written by two steps; a step writing a
+  model output or a table that a selected model writes; a step writing a source
+  table that the plan also reads without depending on that step; cycles across
+  models and steps.
+- `modifiedOnly` and partial selection treat steps like models: a selected
+  step's downstream models and steps are selected too, and a step is never
+  selected implicitly upstream.
+
+**Engines.** Only an executor that supports transactions accepts tree steps.
+PostgreSQL also takes its transaction advisory lock for every written table
+and runs each step inside a savepoint, like a model. Other engines that report
+transaction support are enabled only after a test on that engine; YugabyteDB,
+CockroachDB, Aurora PostgreSQL, AlloyDB, HSQLDB, H2, ClickHouse and the MySQL
+family reject tree steps until then.
+
+**Results.** Each step adds a result to the run with its status, elapsed time
+and the tree execution evidence (operations, root batches, affected counts),
+without row values. A failure is redacted like a model failure.
+
+**Deferred.** Data tests on step output tables, a declarative YAML form,
+pipeline and Gradle integration, borrowed copy sessions, and checkpointed
+partial-commit mode.
+
 ## Delivery 3: modernization verification and provenance
 
 Status: proposed; outside delivery 1a acceptance.
