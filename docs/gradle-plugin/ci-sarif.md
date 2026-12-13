@@ -74,5 +74,20 @@ shown on the pull request:
 The job needs the `security-events: write` permission. Code scanning on a private
 repository requires GitHub Advanced Security.
 
+## Example in this repository
+
+The workflow `.github/workflows/diagnostics-sarif.yml` runs both checks on the
+fictional schema change in `docs/examples/diagnostics-ci` (`before.xml`, `after.xml`
+and the drifted snapshot `actual.xml`). It validates both reports against the
+official SARIF 2.1.0 schema and uploads them to code scanning. The example policies
+fail nothing and accept one dropped column with a reason, so it is shown as
+dismissed. Run it locally with:
+
+```bash
+./gradlew --init-script docs/examples/diagnostics-ci/diagnostics.init.gradle exampleDiagnosticsSarif
+```
+
+The reports are written to `build/reports/diagnostics`.
+
 See the [SARIF report design](../development/sarif-report-design.md) for the full
 mapping.

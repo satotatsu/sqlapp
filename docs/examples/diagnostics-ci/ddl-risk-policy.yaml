@@ -1,0 +1,7 @@
+# Example policy: report everything, fail nothing, and accept one known risk.
+failOnSeverity: NONE
+suppressions:
+  - id: drop-fax-number
+    ruleId: DDL002
+    target: {catalog: shop, schema: sales, type: COLUMN, parent: customer, name: fax_number}
+    reason: Fax numbers are no longer collected; the data was archived.

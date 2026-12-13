@@ -143,7 +143,7 @@
   "sqlapp-elk-svg/README.md": "30aab503d42c7cb75f03114015f56fc45458da773c6bdf374cfa63774b6d784e",
   "docs/releases/README.md": "6fbe2b7c3fc6f74b0eab9f6453eb8389dc98b573b38c1df5d757e6b9dfb8b30c",
   "docs/releases/1.0.0.md": "719623081f5af5989471380f24ac242de376f9af0af7543dde959ef52b43ccf4",
-  "docs/gradle-plugin/ci-sarif.md": "b13ae95df3a35f0e29281a4b513022b894dbe1bf985928f237e477eaab4f2323",
+  "docs/gradle-plugin/ci-sarif.md": "27c5b71245561c9b266298bdeea5c7fb84b65910c1ce8db3b67147d769c14fbb",
   "docs/gradle-plugin/ddl-rehearsal.md": "30ba9b337f5ae17d36006b0b51ccc43628af55feb902cc8c0fd7048450714024",
   "docs/gradle-plugin/ddl-risk-diagnostics.md": "7f44d646184b70b5219801493cfbad957f4bf71604137c1c25f81daccfcca98e",
   "docs/development/column-rename-declaration-design.md": "8ae0f275234e6c412836d30464c60f1fd80d0bad24b22556a9b12c5a8d68ff82",

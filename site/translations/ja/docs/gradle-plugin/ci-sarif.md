@@ -72,5 +72,20 @@ diagnoseDdlRisk {
 ジョブには `security-events: write` の権限が必要です。プライベートリポジトリで
 code scanning を使うには GitHub Advanced Security が必要です。
 
+## このリポジトリでの例 {#example-in-this-repository}
+
+ワークフロー `.github/workflows/diagnostics-sarif.yml` は、`docs/examples/diagnostics-ci`
+にある架空のスキーマ変更（`before.xml`、`after.xml` と、ずれのあるスナップショット
+`actual.xml`）に対して両方の検査を実行します。両方のレポートを公式の SARIF 2.1.0
+スキーマで検証し、code scanning にアップロードします。例のポリシーは何も失敗させず、
+削除する列の1つを理由付きで受け入れるので、その finding は却下済みとして表示されます。
+ローカルでは次のように実行します。
+
+```bash
+./gradlew --init-script docs/examples/diagnostics-ci/diagnostics.init.gradle exampleDiagnosticsSarif
+```
+
+レポートは `build/reports/diagnostics` に書かれます。
+
 対応の全体は [SARIF レポートの設計](../development/sarif-report-design.md) を
 参照してください。

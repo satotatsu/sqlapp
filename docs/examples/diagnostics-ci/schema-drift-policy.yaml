@@ -1,0 +1,2 @@
+# Example policy: report every difference without failing the build.
+failOnSeverity: NONE
