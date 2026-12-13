@@ -586,8 +586,11 @@ JUnit tests.
   so the work and sqlapp share the sqlapp types.
 - An entry that contains sqlapp classes (`com/sqlapp/`) is rejected, because a
   second copy of the API could not be used safely.
-- Each class is loaded and checked (it implements `Work` and has the
-  constructor) before any connection, also in pipeline review mode.
+- Each class is loaded without initialization (`Class.forName(name, false,
+  loader)`) and checked before any connection, also in pipeline review mode:
+  it implements `Work`, is not abstract, and has a public no-argument
+  constructor. Review never runs static initializers or constructors. The
+  instance is created only when a run builds the step.
 - The loader is closed after the run.
 
 A step class that is not found, or a `steps` list without `stepClasspath`
@@ -600,8 +603,12 @@ data tests. It also covers a digest of the step class path: SHA-256 over each
 entry, in order, with each file's relative path and bytes.
 
 - sqlapp cannot tell which class a change affects, so any change of the class
-  path marks every step as modified. This is conservative: it never misses a
-  change.
+  path marks every step as modified. This is conservative within the step
+  class path.
+- Only `stepClasspath` is digested. A work class on sqlapp's own class path,
+  and libraries there that the work uses, are not: when that logic changes,
+  change `version`. Otherwise `modifiedOnly` and a pipeline resume treat the
+  step as unchanged.
 - `version` stays required, so the state file and the report say which logic
   ran. Changing only `version` also marks the step as modified.
 - The state file (`stateFile`) records steps as nodes. `modifiedOnly` selects
@@ -609,6 +616,9 @@ entry, in order, with each file's relative path and bytes.
   `MigrationTransformPlan.selectWithDownstream` does.
 - A selected `append` step appends again. `modifiedOnly` logs a warning for each
   selected `append` step.
+- The existing switches keep their meaning for steps: `testOnly` runs no step,
+  every data test runs also with `modifiedOnly`, and `dataTestsEnabled = false`
+  also turns off step data tests.
 
 Keep the step class path to the project's own classes and the libraries the
 work needs; a large class path makes the digest slow to compute.
