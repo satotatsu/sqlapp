@@ -822,6 +822,66 @@ public class JdbcTreeDataSession implements AutoCloseable {
 				executionTracker.commits == 0 ? TransactionOutcome.NOT_REQUIRED : TransactionOutcome.COMMITTED);
 	}
 
+	/**
+	 * Runs row processing on a transaction that the caller owns, for example a
+	 * model run that commits once after every step. Pending rows are flushed before
+	 * this method returns, so later SQL on the connection sees them. It never
+	 * commits, rolls back, closes the connection or changes its auto-commit or
+	 * isolation; the result reports the transaction as
+	 * {@link TransactionOutcome#PENDING}. On failure, session resources are
+	 * released and the failure is rethrown with that evidence; the caller must roll
+	 * back. Periodic commits, restart modes other than
+	 * {@link JdbcTreeDataRestart#none()} and checkpoints need commits of their own,
+	 * so they are rejected before any SQL runs.
+	 *
+	 * @param work session configuration and row processing
+	 * @return execution evidence; nothing in it is committed yet
+	 * @throws SQLException if execution fails
+	 */
+	public JdbcTreeDataExecutionResult executeInTransaction(SQLConsumer<JdbcTreeDataSession> work)
+			throws SQLException {
+		if (executing) {
+			throw new IllegalStateException("JdbcTreeDataSession is already executing.");
+		}
+		if (connection.getAutoCommit()) {
+			throw new IllegalStateException(
+					"JdbcTreeDataSession.executeInTransaction requires the caller's transaction (autoCommit=false).");
+		}
+		requireNoOwnCommits();
+		executionTracker = new JdbcTreeDataExecutionTracker();
+		boolean previous = externallyManagedCommits;
+		externallyManagedCommits = true;
+		executing = true;
+		try (this) {
+			try {
+				work.accept(this);
+				// Work may change the settings; nothing it set may commit.
+				requireNoOwnCommits();
+				finishExecution();
+				executionTracker.context = new FailureContext(Phase.CLEANUP, null, null);
+			} finally {
+				executing = false;
+				externallyManagedCommits = previous;
+			}
+		} catch (SQLException | RuntimeException | Error failure) {
+			failure.addSuppressed(
+					new JdbcTreeDataExecutionFailure(executionTracker.snapshot(false, TransactionOutcome.PENDING)));
+			throw failure;
+		}
+		return executionTracker.snapshot(true, TransactionOutcome.PENDING);
+	}
+
+	private void requireNoOwnCommits() {
+		if (getCommitEveryRootBatches() != Long.MAX_VALUE) {
+			throw new IllegalStateException("A session on the caller's transaction cannot commit periodically;"
+					+ " remove setCommitEveryRootBatches.");
+		}
+		if (restart != JdbcTreeDataRestart.none()) {
+			throw new IllegalStateException("A session on the caller's transaction cannot restart or checkpoint;"
+					+ " use JdbcTreeDataRestart.none().");
+		}
+	}
+
 	public static enum TableOperationMode {
 		NONE {
 			@Override

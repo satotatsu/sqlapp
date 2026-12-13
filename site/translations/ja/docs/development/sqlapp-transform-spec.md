@@ -2,7 +2,7 @@
 
 [開発一覧](README.md) · [既存モデルのガイド](../gradle-plugin/migration-models.md)
 
-Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階・第3段階は提案中。
+Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階は2026-12-13にPostgreSQL向けに実装済み。第3段階は提案中。
 機能名は合意済みです。要件は目標動作であり、実装済みを意味しません。現在の実装の受け入れ判定は、
 承認済みの1aと、それに適用される共通要件・受け入れ条件だけを対象とし、提案中の段階は含めません。
 初回は既存モデルをPostgreSQLへ拡張し、後続段階は明確に分けます。本仕様では古い設計メモより本仕様を優先しますが、
@@ -349,7 +349,7 @@ TreeセッションとモデルRunnerの最終コミットもこの経路では�
 
 ### 第2段階の設計（提案、2026-12-13） {#delivery-2-design-proposal-2026-12-13}
 
-Status: レビュー用の提案。未実装。
+Status: 2026-12-13にレビュー済み、PostgreSQL向けに実装済み。
 
 範囲：JdbcTreeDataSessionのステップとSQLモデルを1つのトランザクションで実行する
 Javaの合成経路です。第2段階では、YAMLのノード、Gradleのプロパティ、パイプラインの
@@ -418,6 +418,15 @@ Aurora PostgreSQL、AlloyDB、HSQLDB、H2、ClickHouse、MySQL系はツリース
 
 **結果。** 各ステップは状態、経過時間、ツリー実行の証跡（操作、ルートバッチ、影響件数）を
 行の値を含めずに実行結果へ加えます。失敗はモデルの失敗と同様に伏せ字化します。
+
+**実装。** `MigrationTreeStep`と`MigrationTransformPlan`（core）がステップと混在した順序を
+持ち、`MigrationModelRunner.run(connection, MigrationTransformPlan, ...)`がノードを構築します。
+ExecutorのSPIには`beginRun(..., steps, ...)`と`buildTreeStep`を追加し、実装しているのは
+`PostgresMigrationModelExecutor`自身だけです。レビュー項目に加えて、`REPLACE`は書き込み先の
+行セキュリティと継承の子も拒否します（削除しても空にならないため）。また、ステップの下流にある
+増分モデルは、リネージがJavaのロジックを扱えないため計画で拒否します。部分選択は
+`MigrationTransformPlan.selectWithDownstream`です。`modifiedOnly`と状態ファイルはYAMLの
+コマンドのもので、Javaの経路にはまだ適用されません。
 
 **延期。** ステップの出力テーブルに対するデータテスト、宣言的なYAML形式、パイプラインと
 Gradleへの統合、コピーセッションの借用経路、チェックポイント付きの部分コミット方式。

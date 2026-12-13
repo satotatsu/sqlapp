@@ -216,6 +216,19 @@ boundaries for its source and target, processing the final source batch before
 completing the target. Both connections must have auto-commit disabled. Separate
 source and target connections do not provide an atomic distributed transaction.
 
+### Running on the caller's transaction {#running-on-the-callers-transaction}
+
+`executeInTransaction(work)` runs the same work on a transaction that the caller
+owns, for example a model run that commits once after every step. Auto-commit
+must be disabled. Pending rows are flushed before it returns, so later SQL on
+the connection sees them, but it never commits, rolls back, closes the
+connection or changes auto-commit or isolation. The result reports the
+remaining transaction as `PENDING`. On failure it releases session resources
+and rethrows with that evidence; the caller must roll back. Periodic commits,
+restart modes other than `JdbcTreeDataRestart.none()` and checkpoints need
+commits of their own, so they are rejected before any SQL runs, also when the
+work sets them. Copy sessions have no such entry point yet.
+
 ## Periodic commits and restart
 
 A root SELECT is free-form SQL: it may join, group or compute its columns, so the

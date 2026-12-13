@@ -21,6 +21,9 @@ import com.sqlapp.data.schemas.migration.MigrationModelReferences;
 import com.sqlapp.data.schemas.migration.MigrationModelReferences.Kind;
 import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
 import com.sqlapp.data.schemas.migration.MigrationTransformationTest;
+import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
+import com.sqlapp.data.schemas.migration.MigrationTreeStep;
+import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
@@ -46,8 +49,22 @@ public final class MigrationModelRunner {
 		ROLLED_BACK
 	}
 
+	/**
+	 * @param materialization the model's materialization, or null for a tree step
+	 * @param tree            the tree execution evidence of a step (operations,
+	 *                        root batches and counts, no row values), or null
+	 */
 	public record ModelResult(String name, MigrationModel.Materialization materialization, Status status,
-			long elapsedMillis, String message) {
+			long elapsedMillis, String message, com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult tree) {
+		public ModelResult(String name, MigrationModel.Materialization materialization, Status status,
+				long elapsedMillis, String message) {
+			this(name, materialization, status, elapsedMillis, message, null);
+		}
+
+		/** Whether this is the result of a tree step. */
+		public boolean isTreeStep() {
+			return materialization == null;
+		}
 	}
 
 	/**
@@ -152,7 +169,35 @@ public final class MigrationModelRunner {
 	public static Result run(final Connection connection, final MigrationModelPlan plan,
 			final List<MigrationModel> selected, final Options options) throws SQLException {
 		Objects.requireNonNull(plan, "plan");
+		return run(connection, MigrationTransformPlan.of(plan),
+				selected.stream().<MigrationTransformPlan.Node>map(MigrationTransformPlan.ModelNode::new).toList(),
+				options);
+	}
+
+	/** Builds every model and tree step of the plan. */
+	public static Result run(final Connection connection, final MigrationTransformPlan plan, final Options options)
+			throws SQLException {
+		return run(connection, plan, plan.nodes(), options);
+	}
+
+	/**
+	 * Builds the selected models and tree steps in dependency order inside one
+	 * transaction, as {@link #run(Connection, MigrationModelPlan, List, Options)}
+	 * does for models. A tree step runs its {@link JdbcTreeDataSession} on the run
+	 * transaction ({@link JdbcTreeDataSession#executeInTransaction}); its rows
+	 * commit or roll back with the models. Tree steps need an engine with
+	 * transactions that supports them; others reject the run before any change.
+	 */
+	public static Result run(final Connection connection, final MigrationTransformPlan transform,
+			final List<MigrationTransformPlan.Node> nodes, final Options options) throws SQLException {
+		Objects.requireNonNull(transform, "plan");
 		Objects.requireNonNull(options, "options");
+		final MigrationModelPlan plan = transform.models();
+		final List<MigrationModel> selected = nodes.stream()
+				.filter(MigrationTransformPlan.ModelNode.class::isInstance)
+				.map(node -> ((MigrationTransformPlan.ModelNode) node).model()).toList();
+		final List<MigrationTreeStep> steps = nodes.stream().filter(MigrationTransformPlan.StepNode.class::isInstance)
+				.map(node -> ((MigrationTransformPlan.StepNode) node).step()).toList();
 		final MigrationModelExecutor executor = MigrationModelExecutorResolver.resolve(connection);
 		final boolean autoCommit = connection.getAutoCommit();
 		final boolean transactional = executor.supportsTransactions();
@@ -162,6 +207,10 @@ public final class MigrationModelRunner {
 							+ " a transaction the caller has open. Commit or roll back that transaction and enable"
 							+ " auto-commit first."
 					: "This model executor requires auto-commit; model publications cannot be rolled back.");
+		}
+		if (!steps.isEmpty() && !transactional) {
+			throw new IllegalArgumentException(
+					"Tree steps run inside the model transaction; this engine publishes each model on its own.");
 		}
 		final String runId = UUID.randomUUID().toString();
 		final String attemptId = UUID.randomUUID().toString();
@@ -187,18 +236,37 @@ public final class MigrationModelRunner {
 			connection.setAutoCommit(false);
 		try {
 			if (transactional) {
-				executor.beginRun(connection, selected, options.settings());
+				executor.beginRun(connection, selected, steps, options.settings());
 				evidence = executor.transactionEvidence(connection);
 			}
 			String failed = null;
-			for (final MigrationModel model : selected) {
+			for (final MigrationTransformPlan.Node node : nodes) {
+				final MigrationModel.Materialization kind = node instanceof MigrationTransformPlan.ModelNode m
+						? m.model().materialization()
+						: null;
 				if (failed != null) {
-					results.add(new ModelResult(model.name(), model.materialization(), Status.SKIPPED, 0,
-							"Not built: model " + failed + (transactional ? " failed and the run is rolled back."
+					results.add(new ModelResult(node.name(), kind, Status.SKIPPED, 0,
+							"Not built: " + failed + (transactional ? " failed and the run is rolled back."
 									: " failed; earlier publications remain.")));
 					continue;
 				}
 				final long started = System.nanoTime();
+				if (node instanceof MigrationTransformPlan.StepNode stepNode) {
+					try {
+						final var tree = buildStep(connection, plan, executor, stepNode.step());
+						results.add(new ModelResult(node.name(), null, Status.SUCCESS, elapsedMillis(started),
+								"tree step " + stepNode.step().replacement() + ": " + tree.operations().size()
+										+ " operations, " + tree.completedRootBatches() + " root batches",
+								tree));
+					} catch (SQLException | RuntimeException failure) {
+						failed = "step " + node.name();
+						results.add(new ModelResult(node.name(), null, Status.FAILED, elapsedMillis(started),
+								com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(failure, executor),
+								com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure.result(failure).orElse(null)));
+					}
+					continue;
+				}
+				final MigrationModel model = ((MigrationTransformPlan.ModelNode) node).model();
 				try {
 					final String built = build(connection, plan, executor, model, options.fullRefresh());
 					final String rebuilt = executor.buildNote(model);
@@ -206,7 +274,7 @@ public final class MigrationModelRunner {
 					results.add(new ModelResult(model.name(), model.materialization(), Status.SUCCESS,
 							elapsedMillis(started), note));
 				} catch (SQLException | RuntimeException failure) {
-					failed = model.name();
+					failed = "model " + model.name();
 					results.add(new ModelResult(model.name(), model.materialization(), Status.FAILED,
 							elapsedMillis(started),
 							com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(failure, executor)));
@@ -215,7 +283,7 @@ public final class MigrationModelRunner {
 			if (failed == null && !options.dataTests().isEmpty()) {
 				dataTests = MigrationModelDataTests.run(connection, plan, plan.models(), options.dataTests());
 			}
-			final String reason = failed != null ? "model " + failed + " failed"
+			final String reason = failed != null ? failed + " failed"
 					: dataTests != null && !dataTests.isSuccess() ? "data tests failed" : null;
 			if (reason == null) {
 				if (transactional) {
@@ -337,6 +405,42 @@ public final class MigrationModelRunner {
 		} catch (SQLException | RuntimeException rollback) {
 			failure.addSuppressed(rollback);
 		}
+	}
+
+	/**
+	 * Runs a tree step on the run transaction: the session is built from the
+	 * step's tables and runs in borrowed mode, so it never commits.
+	 */
+	private static com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildStep(final Connection connection,
+			final MigrationModelPlan plan, final MigrationModelExecutor executor, final MigrationTreeStep step)
+			throws SQLException {
+		final var dialect = com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection);
+		for (final var table : step.tables()) {
+			if (table.getDialect() == null) {
+				table.setDialect(dialect);
+			}
+		}
+		final MigrationTreeStep.Context context = new MigrationTreeStep.Context() {
+			@Override
+			public String relation(final String name) {
+				final String read = step.reads().stream().filter(r -> r.equalsIgnoreCase(name)).findFirst()
+						.orElseThrow(() -> new IllegalArgumentException(
+								"Step " + step.name() + " reads " + name + " without declaring it in reads"));
+				return plan.models().stream().anyMatch(m -> m.name().equalsIgnoreCase(read))
+						? executor.relation(plan.model(read))
+						: executor.sourceRelation(plan.source(read));
+			}
+
+			@Override
+			public Connection connection() {
+				return connection;
+			}
+		};
+		return executor.buildTreeStep(connection, step, () -> {
+			try (var session = new JdbcTreeDataSession(connection, step.tables())) {
+				return session.executeInTransaction(active -> step.work().run(active, context));
+			}
+		});
 	}
 
 	/** Builds one model; returns a note for an incremental model. */

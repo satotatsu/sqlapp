@@ -27,6 +27,7 @@ import com.sqlapp.data.db.datatype.DbDataType;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelColumn;
+import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.jdbc.bulk.AbstractMigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
@@ -136,6 +137,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	private final Map<String, MigrationModel> selected = new HashMap<>();
 	/** Relation expressions of the models built so far in this run. */
 	private final java.util.Set<String> built = new HashSet<>();
+	/** Written tables of each tree step, in delete order (children first). */
+	private final Map<String, List<String>> stepTables = new HashMap<>();
 	/** Notes of the builds that changed more than rows. */
 	private final Map<String, String> notes = new HashMap<>();
 
@@ -260,6 +263,22 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	@Override
 	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
 			throws SQLException {
+		beginRun(connection, models, List.of(), settings);
+	}
+
+	/**
+	 * Whether tree steps are supported. Only PostgreSQL itself is verified; a
+	 * product built on this executor must verify it before it overrides this.
+	 */
+	protected boolean supportsTreeSteps() {
+		return getClass() == PostgresMigrationModelExecutor.class;
+	}
+
+	@Override
+	public void beginRun(Connection connection, List<MigrationModel> models, List<MigrationTreeStep> steps,
+			MigrationModelExecutionSettings settings) throws SQLException {
+		if (!steps.isEmpty() && !supportsTreeSteps())
+			throw new IllegalArgumentException("Tree steps are not supported on " + dialect.getProductName() + " yet");
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("PostgreSQL model execution requires a Runner-owned transaction");
 		int major = connection.getMetaData().getDatabaseMajorVersion();
@@ -302,6 +321,18 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			keys.add(key);
 			names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, model.name()));
 		}
+		// The tables written by tree steps join the same locks, in the same order.
+		for (MigrationTreeStep step : steps) {
+			for (MigrationTreeStep.TableName table : step.writes()) {
+				String schema = table.schemaName() == null ? currentSchema : dialect.unQuote(table.schemaName());
+				if (schema == null)
+					throw new IllegalArgumentException("Step " + step.name() + " writes " + table
+							+ " without a schema and the connection has no current schema");
+				int key = lockKey(schema, dialect.unQuote(table.tableName()));
+				keys.add(key);
+				names.computeIfAbsent(key, k -> new ArrayList<>()).add(qualified(schema, table.tableName()));
+			}
+		}
 		for (int key : keys) {
 			try {
 				lockOutput(connection, key);
@@ -319,6 +350,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		validateModels(connection, models);
 		for (String relation : knownRebuilds.keySet())
 			rebuildPlan(connection, relation, false).requireAllowed();
+		stepTables.clear();
+		for (MigrationTreeStep step : steps)
+			stepTables.put(step.name(), checkStepTables(connection, step, models));
 		runConnection = connection;
 	}
 
@@ -786,6 +820,152 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 		if (savepoint != null)
 			connection.releaseSavepoint(savepoint);
+	}
+
+	// ---------------------------------------------------------------- tree steps
+
+	/**
+	 * Checks the tables a step writes, under the run's locks and before any
+	 * change: each must be an existing plain table that no selected model writes.
+	 * For {@code REPLACE}, deleting their rows must not reach any other table: no
+	 * foreign key from outside the written tables references them, they have no
+	 * triggers, rules or row security, and their foreign keys form no cycle.
+	 *
+	 * @return the written tables as relation expressions, children first
+	 */
+	private List<String> checkStepTables(Connection connection, MigrationTreeStep step, List<MigrationModel> models)
+			throws SQLException {
+		Map<Long, String> tables = new LinkedHashMap<>();
+		List<String> problems = new ArrayList<>();
+		for (MigrationTreeStep.TableName table : step.writes()) {
+			String schema = table.schemaName() == null ? currentSchema : dialect.unQuote(table.schemaName());
+			String relation = qualified(schema, table.tableName());
+			try (PreparedStatement statement = connection.prepareStatement(
+					"SELECT c.oid::int8, c.relkind::text FROM pg_catalog.pg_class c WHERE c.oid = pg_catalog.to_regclass(?)")) {
+				statement.setString(1, relation);
+				try (var rows = statement.executeQuery()) {
+					if (!rows.next()) {
+						problems.add(relation + " does not exist; a tree step writes only existing tables");
+						continue;
+					}
+					if (!"r".equals(rows.getString(2))) {
+						problems.add(relation + " is not a plain table (relkind " + rows.getString(2) + ")");
+						continue;
+					}
+					tables.put(rows.getLong(1), relation);
+				}
+			}
+			for (MigrationModel model : models) {
+				String modelSchema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
+				if (modelSchema.equals(schema) && dialect.unQuote(model.name()).equals(dialect.unQuote(table.tableName())))
+					problems.add(relation + " is the output of model " + model.name() + "; a table has one writer");
+			}
+		}
+		List<String> order = new ArrayList<>(tables.values());
+		if (step.replacement() == MigrationTreeStep.Replacement.REPLACE && problems.isEmpty())
+			order = replacementOrder(connection, tables, problems);
+		if (!problems.isEmpty())
+			throw new IllegalArgumentException("Tree step " + step.name() + " cannot run; nothing was changed:"
+					+ problems.stream().map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
+		return order;
+	}
+
+	/**
+	 * What would let deleting every row of the tables reach other tables, and the
+	 * order that deletes children first.
+	 */
+	private List<String> replacementOrder(Connection connection, Map<Long, String> tables, List<String> problems)
+			throws SQLException {
+		String array = tables.keySet().stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}"));
+		try (PreparedStatement statement = connection.prepareStatement("""
+				SELECT 'foreign key ' || k.conname || ' of ' || k.conrelid::regclass::text || ' references '
+				    || k.confrelid::regclass::text || ', which is not written by the step'
+				FROM pg_catalog.pg_constraint k
+				WHERE k.contype = 'f' AND k.confrelid = ANY(?::oid[]) AND NOT k.conrelid = ANY(?::oid[])
+				UNION ALL SELECT 'trigger ' || t.tgname || ' on ' || t.tgrelid::regclass::text
+				FROM pg_catalog.pg_trigger t WHERE t.tgrelid = ANY(?::oid[]) AND NOT t.tgisinternal
+				UNION ALL SELECT 'rule ' || r.rulename || ' on ' || r.ev_class::regclass::text
+				FROM pg_catalog.pg_rewrite r WHERE r.ev_class = ANY(?::oid[])
+				UNION ALL SELECT 'row security on ' || c.oid::regclass::text
+				FROM pg_catalog.pg_class c WHERE c.oid = ANY(?::oid[]) AND c.relrowsecurity
+				UNION ALL SELECT 'inheritance children of ' || h.inhparent::regclass::text
+				FROM pg_catalog.pg_inherits h WHERE h.inhparent = ANY(?::oid[])
+				ORDER BY 1
+				""")) {
+			for (int i = 1; i <= 6; i++)
+				statement.setString(i, array);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next())
+					problems.add(rows.getString(1) + "; REPLACE deletes only the written tables, so it is refused");
+			}
+		}
+		// Foreign keys among the written tables: child -> parents.
+		Map<Long, java.util.Set<Long>> parents = new LinkedHashMap<>();
+		tables.keySet().forEach(oid -> parents.put(oid, new java.util.LinkedHashSet<>()));
+		try (PreparedStatement statement = connection.prepareStatement("""
+				SELECT k.conrelid::int8, k.confrelid::int8 FROM pg_catalog.pg_constraint k
+				WHERE k.contype = 'f' AND k.conrelid = ANY(?::oid[]) AND k.confrelid = ANY(?::oid[])
+				AND k.conrelid <> k.confrelid
+				""")) {
+			statement.setString(1, array);
+			statement.setString(2, array);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next())
+					parents.get(rows.getLong(1)).add(rows.getLong(2));
+			}
+		}
+		// Children first: a table goes once no remaining table references it.
+		List<String> order = new ArrayList<>();
+		java.util.Set<Long> remaining = new java.util.LinkedHashSet<>(tables.keySet());
+		while (!remaining.isEmpty()) {
+			Long next = remaining.stream().filter(candidate -> remaining.stream()
+					.noneMatch(other -> !other.equals(candidate) && parents.get(other).contains(candidate)))
+					.findFirst().orElse(null);
+			if (next == null) {
+				problems.add("the foreign keys among " + remaining.stream().map(tables::get).toList()
+						+ " form a cycle, which REPLACE does not support yet");
+				break;
+			}
+			order.add(tables.get(next));
+			remaining.remove(next);
+		}
+		return order;
+	}
+
+	@Override
+	public com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(Connection connection, MigrationTreeStep step,
+			TreeStepWork work) throws SQLException {
+		requireRun(connection);
+		List<String> order = stepTables.get(step.name());
+		if (order == null)
+			throw new IllegalStateException("Tree step " + step.name() + " was not checked by beginRun");
+		var result = new ArrayList<com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult>(1);
+		atomic(connection, () -> {
+			if (step.replacement() == MigrationTreeStep.Replacement.REPLACE) {
+				// Locks keep sqlapp runs apart, not DDL: check again just before deleting.
+				List<String> problems = new ArrayList<>();
+				Map<Long, String> tables = new LinkedHashMap<>();
+				for (String relation : order) {
+					try (PreparedStatement statement = connection
+							.prepareStatement("SELECT pg_catalog.to_regclass(?)::oid::int8")) {
+						statement.setString(1, relation);
+						try (var rows = statement.executeQuery()) {
+							rows.next();
+							tables.put(rows.getLong(1), relation);
+						}
+					}
+				}
+				replacementOrder(connection, tables, problems);
+				if (!problems.isEmpty())
+					throw new IllegalArgumentException("Tree step " + step.name()
+							+ " cannot replace its tables any more; the run is rolled back:" + problems.stream()
+									.map(p -> System.lineSeparator() + "  " + p).collect(Collectors.joining()));
+				for (String relation : order)
+					execute(connection, "DELETE FROM ONLY " + relation, Map.of());
+			}
+			result.add(work.run());
+		});
+		return result.getFirst();
 	}
 
 	// ---------------------------------------------------------------- rebuild
