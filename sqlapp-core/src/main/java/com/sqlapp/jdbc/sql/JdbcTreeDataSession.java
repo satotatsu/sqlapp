@@ -169,7 +169,11 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	 * @param restart restart policy; {@link JdbcTreeDataRestart#none()} by default
 	 */
 	public void setRestart(JdbcTreeDataRestart restart) {
-		this.restart = java.util.Objects.requireNonNull(restart, "restart");
+		java.util.Objects.requireNonNull(restart, "restart");
+		if (borrowedTransaction && restart != JdbcTreeDataRestart.none()) {
+			throw new IllegalStateException(RESTART_REJECTED);
+		}
+		this.restart = restart;
 	}
 
 	public JdbcTreeDataRestart getRestart() {
@@ -235,6 +239,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	 * @param rootBatchCount root batch count
 	 */
 	public void setCommitEveryRootBatches(long rootBatchCount) {
+		if (borrowedTransaction && rootBatchCount != Long.MAX_VALUE) {
+			throw new IllegalStateException(PERIODIC_COMMIT_REJECTED);
+		}
 		commitCountHandler.setCommitSize(rootBatchCount);
 	}
 
@@ -569,6 +576,11 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	private boolean rootFinish = true;
 	private boolean executing;
 	boolean externallyManagedCommits;
+	/**
+	 * True while {@link #executeInTransaction} runs: settings that need commits of
+	 * this session are rejected when they are set, before they can affect SQL.
+	 */
+	private boolean borrowedTransaction;
 
 	void recordSharedCommit() {
 		executionTracker.committed();
@@ -832,7 +844,8 @@ public class JdbcTreeDataSession implements AutoCloseable {
 	 * released and the failure is rethrown with that evidence; the caller must roll
 	 * back. Periodic commits, restart modes other than
 	 * {@link JdbcTreeDataRestart#none()} and checkpoints need commits of their own,
-	 * so they are rejected before any SQL runs.
+	 * so they are rejected before any SQL runs, and setting one from the work
+	 * fails at the setter call.
 	 *
 	 * @param work session configuration and row processing
 	 * @return execution evidence; nothing in it is committed yet
@@ -851,16 +864,16 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		executionTracker = new JdbcTreeDataExecutionTracker();
 		boolean previous = externallyManagedCommits;
 		externallyManagedCommits = true;
+		borrowedTransaction = true;
 		executing = true;
 		try (this) {
 			try {
 				work.accept(this);
-				// Work may change the settings; nothing it set may commit.
-				requireNoOwnCommits();
 				finishExecution();
 				executionTracker.context = new FailureContext(Phase.CLEANUP, null, null);
 			} finally {
 				executing = false;
+				borrowedTransaction = false;
 				externallyManagedCommits = previous;
 			}
 		} catch (SQLException | RuntimeException | Error failure) {
@@ -871,14 +884,17 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		return executionTracker.snapshot(true, TransactionOutcome.PENDING);
 	}
 
+	private static final String PERIODIC_COMMIT_REJECTED = "A session on the caller's transaction cannot commit"
+			+ " periodically; remove setCommitEveryRootBatches.";
+	private static final String RESTART_REJECTED = "A session on the caller's transaction cannot restart or"
+			+ " checkpoint; use JdbcTreeDataRestart.none().";
+
 	private void requireNoOwnCommits() {
 		if (getCommitEveryRootBatches() != Long.MAX_VALUE) {
-			throw new IllegalStateException("A session on the caller's transaction cannot commit periodically;"
-					+ " remove setCommitEveryRootBatches.");
+			throw new IllegalStateException(PERIODIC_COMMIT_REJECTED);
 		}
 		if (restart != JdbcTreeDataRestart.none()) {
-			throw new IllegalStateException("A session on the caller's transaction cannot restart or checkpoint;"
-					+ " use JdbcTreeDataRestart.none().");
+			throw new IllegalStateException(RESTART_REJECTED);
 		}
 	}
 

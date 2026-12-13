@@ -24,6 +24,7 @@ import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.data.schemas.migration.MigrationTreeStep.Replacement;
 import com.sqlapp.data.schemas.migration.MigrationTreeStep.TableName;
+import com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.TransactionOutcome;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -156,6 +157,27 @@ class PostgresMigrationTreeStepIntegrationTest {
 		assertEquals(MigrationModelRunner.Status.SKIPPED, result.models().get(2).status());
 		assertEquals("20", scalar("SELECT total FROM " + schema + ".orders WHERE id = 1").toString());
 		assertEquals("60", scalar("SELECT amount FROM " + schema + ".summary").toString());
+	}
+
+	@Test
+	void rolledBackStepKeepsItsTreeEvidence() throws Exception {
+		var models = MigrationModelPlan.of(List.of(
+				new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw",
+						MigrationModel.Materialization.VIEW, Map.of()),
+				new MigrationModel("summary", schema, "SELECT missing_column FROM /*$source('lines')*/x",
+						MigrationModel.Materialization.TABLE, Map.of())),
+				List.of(MigrationModelSource.table("lines", schema, "order_lines")));
+		var result = run(MigrationTransformPlan.of(models, List.of(step(Replacement.REPLACE, -1))));
+		assertFalse(result.isSuccess());
+		var step = result.models().get(1);
+		assertEquals("explode", step.name());
+		assertEquals(MigrationModelRunner.Status.ROLLED_BACK, step.status());
+		assertNotNull(step.tree(), "the step's evidence must survive the rollback");
+		assertTrue(step.tree().successful());
+		assertEquals(TransactionOutcome.PENDING, step.tree().remainingTransaction());
+		assertFalse(step.tree().operations().isEmpty());
+		assertEquals(MigrationModelRunner.Status.FAILED, result.models().get(2).status());
+		assertEquals(0L, scalar("SELECT count(*) FROM " + schema + ".orders"));
 	}
 
 	@Test

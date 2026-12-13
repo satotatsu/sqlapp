@@ -52,7 +52,11 @@ public final class MigrationModelRunner {
 	/**
 	 * @param materialization the model's materialization, or null for a tree step
 	 * @param tree            the tree execution evidence of a step (operations,
-	 *                        root batches and counts, no row values), or null
+	 *                        root batches and counts, no row values), or null.
+	 *                        It is kept when the run rolls back. The session
+	 *                        never owns the run transaction, so its outcome is
+	 *                        {@code PENDING}; {@link #status()} and
+	 *                        {@link Result} say whether the run committed.
 	 */
 	public record ModelResult(String name, MigrationModel.Materialization materialization, Status status,
 			long elapsedMillis, String message, com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult tree) {
@@ -307,8 +311,9 @@ public final class MigrationModelRunner {
 				for (int i = 0; i < results.size(); i++) {
 					final ModelResult built = results.get(i);
 					if (built.status() == Status.SUCCESS) {
+						// A step keeps its tree evidence: what ran before the rollback.
 						results.set(i, new ModelResult(built.name(), built.materialization(), Status.ROLLED_BACK,
-								built.elapsedMillis(), "Rolled back: " + reason + "."));
+								built.elapsedMillis(), "Rolled back: " + reason + ".", built.tree()));
 					}
 				}
 			}

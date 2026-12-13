@@ -92,18 +92,52 @@ class JdbcTreeDataSessionBorrowedTransactionTest {
 					fail("work must not run");
 				}));
 			}
-			try (var session = new JdbcTreeDataSession(raw, table)) {
+			// Set from the work: the setter fails before the setting can reach SQL.
+			List<String> calls = new ArrayList<>();
+			var recorded = recording(raw, calls);
+			for (var restart : List.of(JdbcTreeDataRestart.selfExcluding(),
+					JdbcTreeDataRestart.checkpoint("job", List.of("ID"), untouchedStore()))) {
+				try (var session = new JdbcTreeDataSession(recorded, table)) {
+					var failure = assertThrows(IllegalStateException.class,
+							() -> session.executeInTransaction(active -> {
+								active.setRestart(restart);
+								fail("setRestart must fail");
+							}));
+					assertTrue(failure.getMessage().contains("restart"), failure.getMessage());
+					assertEquals(JdbcTreeDataRestart.none(), session.getRestart());
+				}
+			}
+			try (var session = new JdbcTreeDataSession(recorded, table)) {
+				session.setRootBatchSize(1);
 				var failure = assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+					var row = active.newRow(table);
+					row.put("ID", 1);
+					row.insert();
 					active.setCommitEveryRootBatches(1);
+					fail("setCommitEveryRootBatches must fail");
 				}));
 				assertTrue(failure.getMessage().contains("periodically"), failure.getMessage());
+				assertEquals(Long.MAX_VALUE, session.getCommitEveryRootBatches());
 			}
+			assertFalse(calls.stream().anyMatch(c -> c.equals("commit") || c.startsWith("rollback")),
+					calls.toString());
+			raw.rollback();
 			raw.setAutoCommit(true);
 			try (var session = new JdbcTreeDataSession(raw, table)) {
 				assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
 				}));
 			}
 		}
+	}
+
+	/** A checkpoint store that fails if the session ever uses it. */
+	private static com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore untouchedStore() {
+		return (com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore) Proxy.newProxyInstance(
+				JdbcTreeDataSessionBorrowedTransactionTest.class.getClassLoader(),
+				new Class<?>[] { com.sqlapp.jdbc.bulk.TransactionalBulkMigrationCheckpointStore.class },
+				(proxy, method, args) -> {
+					throw new AssertionError("checkpoint store used: " + method.getName());
+				});
 	}
 
 	private static Connection recording(Connection real, List<String> calls) {
