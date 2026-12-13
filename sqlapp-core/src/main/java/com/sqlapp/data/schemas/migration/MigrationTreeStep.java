@@ -3,6 +3,7 @@ package com.sqlapp.data.schemas.migration;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import com.sqlapp.data.schemas.Table;
@@ -26,7 +27,15 @@ import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
  *                    run transaction and must not commit
  */
 public record MigrationTreeStep(String name, String version, List<String> reads, List<TableName> writes,
-		Replacement replacement, List<Table> tables, Work work) {
+		Replacement replacement, List<Table> tables, Work work, Map<String, Object> parameters, String logic) {
+
+	/**
+	 * A step without parameters whose logic is described by version alone.
+	 */
+	public MigrationTreeStep(String name, String version, List<String> reads, List<TableName> writes,
+			Replacement replacement, List<Table> tables, Work work) {
+		this(name, version, reads, writes, replacement, tables, work, Map.of(), null);
+	}
 
 	/** What happens to existing rows of the written tables. */
 	public enum Replacement {
@@ -66,6 +75,15 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 
 		/** The run connection; the work must not commit, roll back or close it. */
 		java.sql.Connection connection();
+
+		/**
+		 * Table of a declared write, such as {@code mart.orders}; an unqualified name
+		 * must match one written table.
+		 */
+		Table table(String name);
+
+		/** The step's parameters, unmodifiable. */
+		Map<String, Object> parameters();
 	}
 
 	@FunctionalInterface
@@ -89,16 +107,21 @@ public record MigrationTreeStep(String name, String version, List<String> reads,
 					+ " needs an explicit replacement: REPLACE deletes every row of " + writes
 					+ " before the step, APPEND keeps them");
 		}
+		// Empty: the run reads the written tables from the engine after its locks.
 		tables = List.copyOf(Objects.requireNonNull(tables, "tables"));
-		if (tables.isEmpty()) {
-			throw new IllegalArgumentException("Step " + name + " needs the tables of its session");
-		}
 		Objects.requireNonNull(work, "work");
+		parameters = parameters == null ? Map.of()
+				: java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(parameters));
+		logic = logic == null || logic.isBlank() ? null : logic;
 	}
 
-	/** Definition text for fingerprints; the Java work is represented by version. */
+	/**
+	 * Definition text for fingerprints. The Java work is represented by version
+	 * and, when set, by logic (for example its class and class path digest).
+	 */
 	public String definition() {
 		return "step=" + name + "\nversion=" + version + "\nreads=" + reads + "\nwrites=" + writes + "\nreplacement="
-				+ replacement;
+				+ replacement + (parameters.isEmpty() ? "" : "\nparameters=" + new java.util.TreeMap<>(parameters))
+				+ (logic == null ? "" : "\nlogic=" + logic);
 	}
 }

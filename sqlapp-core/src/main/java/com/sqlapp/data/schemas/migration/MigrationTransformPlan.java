@@ -58,7 +58,9 @@ public final class MigrationTransformPlan {
 				all.append(step.step().definition()).append('\n').append(dependencies.get(step.name())).append('\n');
 			}
 		}
-		this.fingerprint = sha256(all.toString());
+		// Without steps the plan is the model plan, with its fingerprint.
+		this.fingerprint = nodes.stream().anyMatch(StepNode.class::isInstance) ? sha256(all.toString())
+				: models.fingerprint();
 	}
 
 	/** A plan without steps. */
@@ -256,6 +258,27 @@ public final class MigrationTransformPlan {
 	/** Fingerprint of the model plan and of every step definition. */
 	public String fingerprint() {
 		return fingerprint;
+	}
+
+	/**
+	 * State artifact for selective execution. A model node keeps its model-plan
+	 * fingerprint; a step node changes when its definition (version, reads,
+	 * writes, replacement, parameters, logic) changes. Dependencies include steps.
+	 */
+	public MigrationNodeManifest nodeManifest() {
+		Map<String, MigrationNodeManifest.Node> modelNodes = models.nodeManifest().nodes();
+		Map<String, MigrationNodeManifest.Node> result = new LinkedHashMap<>();
+		for (Node node : nodes) {
+			String fingerprint = node instanceof StepNode step ? sha256(step.step().definition())
+					: modelNodes.get(node.name()).fingerprint();
+			result.put(node.name(), new MigrationNodeManifest.Node(node.name(), fingerprint, dependencies.get(node.name())));
+		}
+		return new MigrationNodeManifest(MigrationNodeManifest.CURRENT_VERSION, fingerprint, result);
+	}
+
+	/** Names of added or modified models and steps and of everything downstream. */
+	public Set<String> modifiedAndDownstream(MigrationNodeManifest previous) {
+		return MigrationNodeStateSelector.modifiedAndDownstream(previous, nodeManifest()).selected();
 	}
 
 	/**

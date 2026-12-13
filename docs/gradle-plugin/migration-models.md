@@ -1133,7 +1133,7 @@ Publication is a separate transfer transaction, not a distributed transaction.
 ### Tree steps (Java) {#tree-steps}
 
 A run can also build hierarchical tree steps (`MigrationTreeStep`) between SQL
-models, in one transaction, through the Java API only. A step runs a
+models, in one transaction, through the Java API. A step runs a
 `JdbcTreeDataSession` on the run transaction with
 [`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction),
 so its rows commit or roll back with the models.
@@ -1170,7 +1170,99 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
 
 Tree steps run on PostgreSQL only. Other engines, including YugabyteDB,
 CockroachDB, Aurora PostgreSQL and AlloyDB, reject a plan with steps before any
-change. There is no YAML, Gradle or pipeline form yet.
+change. The model YAML, `executeMigrationModels` and `runMigrationPipeline` can
+declare steps too; see [Tree steps in YAML](#tree-steps-in-yaml).
+
+### Tree steps in YAML {#tree-steps-in-yaml}
+
+The model YAML can declare tree steps in a `steps` list. The work stays a Java
+class, compiled by your build; the YAML names it and declares what it reads and
+writes:
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+      - table: mart.orders
+        rowCount: { min: 1 }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+```java
+public class ExplodeOrders implements MigrationTreeStep.Work {
+    @Override
+    public void run(JdbcTreeDataSession session, MigrationTreeStep.Context context) throws SQLException {
+        var orders = context.table("orders");           // a table of writes
+        var lines = context.table("order_lines");
+        var minimum = (Number) context.parameters().get("minimumTotal");
+        // read context.relation("input") on context.connection(), write rows with session.newRow(...)
+    }
+}
+```
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
+}
+```
+
+- `class` names a public class that implements `MigrationTreeStep.Work` and has
+  a public no-argument constructor. `version`, `writes` and `replacement`
+  (`replace` or `append`) are required. Each `writes` entry is
+  `schema.table`.
+- A step declares no columns. The run reads the written tables from the engine
+  after it has taken its locks, and the engine's foreign keys define the tree.
+  The tables must exist before the run. `context.table(name)` returns one of
+  them and `context.parameters()` the `parameters`.
+- A step's `dataTests` use the rules of model [data tests](#data-tests). `table`
+  names the tested table and is required when the step writes more than one.
+  `relationships.to` may also name a table the same step writes. A failing
+  `error` test rolls back the whole run, the step's rows included.
+- `stepClasspath` (on `executeMigrationModels` and `runMigrationPipeline`)
+  lists the directories and jar files of the step classes. They are loaded by a
+  child class loader of sqlapp's, so they must not contain sqlapp classes.
+  Classes are checked without initialization, also in a pipeline review; an
+  instance is created only when the run builds the step. Without
+  `stepClasspath`, the class must be on sqlapp's own class path.
+- The step fingerprint covers the step definition and a digest of every file of
+  `stepClasspath`, so any change there rebuilds every step with `modifiedOnly`
+  and needs a new pipeline approval. Logic on sqlapp's own class path is not
+  covered: change `version` when it changes. Keep `stepClasspath` to the
+  project's step classes and the libraries they need.
+- The state file and `modifiedOnly` cover steps: a changed step runs again with
+  everything downstream of it. An `append` step that runs again appends again;
+  `modifiedOnly` logs a warning for it. `testOnly` runs no step, every data test
+  runs also with `modifiedOnly`, and `dataTestsEnabled = false` also turns off
+  step data tests.
+- The command logs each step like a model, for example
+  `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`.
+
+In `runMigrationPipeline`, the fingerprint covers the steps and the
+`stepClasspath` digest. With steps, the engine is checked before LOAD, so a run
+on an engine without tree steps stops before loading. MODELS builds the steps
+with the models in one transaction, and a resume carries MODELS over only when
+the steps and the digest are unchanged. To publish a step's tables, list them
+in the publish job's `tables`; the run's contract mapping covers only models
+with declared columns.
 
 ### Real-PostgreSQL tests {#real-postgresql-tests}
 

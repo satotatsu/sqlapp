@@ -788,7 +788,7 @@ NULLは、サーバーがもう状態を保持していないことを意味し�
 
 ### ツリーステップ（Java） {#tree-steps}
 
-実行では、SQLモデルの間に階層変換のツリーステップ（`MigrationTreeStep`）も1つのトランザクションで構築できます。利用できるのはJava APIだけです。ステップは
+実行では、SQLモデルの間に階層変換のツリーステップ（`MigrationTreeStep`）も1つのトランザクションで構築できます。Java APIでの使い方を示します。ステップは
 [`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction)
 で実行トランザクション上の`JdbcTreeDataSession`を実行するので、その行はモデルとともにコミットまたはロールバックされます。
 
@@ -819,8 +819,95 @@ MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT)
 - `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
 
 ツリーステップはPostgreSQLでのみ動作します。YugabyteDB、CockroachDB、Aurora PostgreSQL、
-AlloyDBを含む他のエンジンは、ステップを含む計画を変更前に拒否します。YAML、Gradle、
-パイプラインの形式はまだありません。
+AlloyDBを含む他のエンジンは、ステップを含む計画を変更前に拒否します。モデルYAML、
+`executeMigrationModels`、`runMigrationPipeline`でもステップを宣言できます。
+[YAMLのツリーステップ](#tree-steps-in-yaml)を参照してください。
+
+### YAMLのツリーステップ {#tree-steps-in-yaml}
+
+モデルYAMLでは、`steps`リストでツリーステップを宣言できます。ワークはJavaクラスのままで、
+ビルドでコンパイルします。YAMLはそれを名前で指定し、何を読み、何に書くかを宣言します。
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+      - table: mart.orders
+        rowCount: { min: 1 }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+```java
+public class ExplodeOrders implements MigrationTreeStep.Work {
+    @Override
+    public void run(JdbcTreeDataSession session, MigrationTreeStep.Context context) throws SQLException {
+        var orders = context.table("orders");           // a table of writes
+        var lines = context.table("order_lines");
+        var minimum = (Number) context.parameters().get("minimumTotal");
+        // read context.relation("input") on context.connection(), write rows with session.newRow(...)
+    }
+}
+```
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
+}
+```
+
+- `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
+  publicクラスを指定します。`version`、`writes`、`replacement`（`replace`か`append`）は
+  必須です。`writes`の各項目は`schema.table`で書きます。
+- ステップは列を宣言しません。実行はロックを取った後に書き込み先のテーブルをエンジンから読み、
+  ツリーはエンジンの外部キーで決まります。テーブルは実行前に存在している必要があります。
+  `context.table(name)`はそのテーブルを返し、`context.parameters()`は`parameters`を返します。
+- ステップの`dataTests`は、モデルの[データテスト](#data-tests)と同じ規則です。`table`は
+  検査するテーブルで、ステップが2つ以上のテーブルに書くときは必須です。`relationships.to`には、
+  同じステップが書くテーブルも指定できます。`error`のテストが失敗すると、ステップの行も含めて
+  実行全体をロールバックします。
+- `stepClasspath`（`executeMigrationModels`と`runMigrationPipeline`）には、ステップの
+  クラスのディレクトリとjarファイルを指定します。sqlappのクラスローダーを親とする子クラスローダーで
+  読み込むので、sqlappのクラスを含めてはいけません。クラスは初期化せずに検査し、パイプラインの
+  レビューでも同じです。インスタンスを作るのは、実行がステップを構築するときだけです。
+  `stepClasspath`がないときは、クラスがsqlapp自身のクラスパスにある必要があります。
+- ステップのフィンガープリントは、ステップの定義と`stepClasspath`の全ファイルのダイジェストを
+  含みます。そのため、そこが少しでも変わると、`modifiedOnly`ではすべてのステップを再構築し、
+  パイプラインでは新しい承認が必要です。sqlapp自身のクラスパスにあるロジックは対象外なので、
+  それを変えたときは`version`を変えてください。`stepClasspath`は、プロジェクトのステップの
+  クラスと、それが必要とするライブラリだけにしてください。
+- 状態ファイルと`modifiedOnly`はステップも扱います。変更されたステップは、その下流すべてと
+  ともにもう一度実行します。もう一度実行する`append`のステップは、もう一度追記します。
+  `modifiedOnly`はその警告をログに出します。`testOnly`ではステップを実行しません。
+  `modifiedOnly`でもデータテストはすべて実行します。`dataTestsEnabled = false`は
+  ステップのデータテストも止めます。
+- コマンドは各ステップをモデルと同じようにログに出します。例：
+  `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`。
+
+`runMigrationPipeline`では、フィンガープリントがステップと`stepClasspath`のダイジェストを
+含みます。ステップがあるときはLOADの前にエンジンを確かめるので、ツリーステップを実行できない
+エンジンでは、ロードする前に止まります。MODELSはステップとモデルを1つのトランザクションで構築し、
+再開でMODELSを引き継ぐのは、ステップとダイジェストが変わっていないときだけです。ステップの
+テーブルを公開するには、公開ジョブの`tables`に列挙してください。実行の契約マッピングが扱うのは、
+列を宣言したモデルだけです。
 
 ### 実PostgreSQLでのテスト {#real-postgresql-tests}
 

@@ -18,6 +18,7 @@ import com.sqlapp.data.db.command.migration.model.MigrationModelDataTest.Kind;
 import com.sqlapp.data.db.command.migration.model.MigrationModelDataTest.Severity;
 import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.data.schemas.migration.MigrationModelPlan;
+import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver;
 
@@ -76,6 +77,16 @@ public final class MigrationModelDataTests {
 	/** Runs the tests of the given models, in model order. */
 	public static Results run(final Connection connection, final MigrationModelPlan plan,
 			final Collection<MigrationModel> models, final List<MigrationModelDataTest> tests) throws SQLException {
+		return run(connection, plan, models, List.of(), tests);
+	}
+
+	/**
+	 * Runs the tests of the given models, in model order, then those of the given
+	 * tree steps, in step order.
+	 */
+	public static Results run(final Connection connection, final MigrationModelPlan plan,
+			final Collection<MigrationModel> models, final Collection<MigrationTreeStep> steps,
+			final List<MigrationModelDataTest> tests) throws SQLException {
 		final MigrationModelExecutor executor = MigrationModelExecutorResolver.resolve(connection);
 		final Set<String> selected = models.stream().map(model -> model.name().toLowerCase(Locale.ROOT))
 				.collect(Collectors.toSet());
@@ -98,35 +109,80 @@ public final class MigrationModelDataTests {
 				results.add(result);
 			}
 		}
+		for (final MigrationTreeStep step : steps) {
+			for (final MigrationModelDataTest test : tests) {
+				if (!test.isStepTest() || !test.model().equalsIgnoreCase(step.name())) {
+					continue;
+				}
+				if (aborted) {
+					results.add(new Result(test.id(), step.name(), test.kind(), test.severity(), Status.NOT_RUN, 0, 0,
+							"not run after a failed test query"));
+					continue;
+				}
+				final Result result = run(connection, plan, executor, step, test);
+				aborted = result.status() == Status.ERROR;
+				results.add(result);
+			}
+		}
 		return new Results(results);
+	}
+
+	private static Result run(final Connection connection, final MigrationModelPlan plan,
+			final MigrationModelExecutor executor, final MigrationTreeStep step, final MigrationModelDataTest test) {
+		final long started = System.nanoTime();
+		try {
+			final String relation = tableRelation(executor, step, test.table());
+			// $ref and $source in a SQL test resolve as in a model of the default schema.
+			final MigrationModel owner = new MigrationModel(step.name(), null, "SELECT 1",
+					MigrationModel.Materialization.VIEW, step.parameters());
+			return count(connection, test, step.name(), query(plan, executor, owner, relation,
+					to -> to.contains(".") ? tableRelation(executor, step, to) : reference(plan, executor, to), test),
+					started);
+		} catch (SQLException | RuntimeException e) {
+			return new Result(test.id(), step.name(), test.kind(), test.severity(), Status.ERROR, 0,
+					(System.nanoTime() - started) / 1_000_000L, errorMessage(e, executor));
+		}
+	}
+
+	/** Relation of a table written by the step, by its {@code schema.table}. */
+	private static String tableRelation(final MigrationModelExecutor executor, final MigrationTreeStep step,
+			final String name) {
+		final var write = step.writes().stream().filter(candidate -> candidate.toString().equalsIgnoreCase(name))
+				.findFirst().orElseThrow(() -> new IllegalArgumentException(
+						"Step " + step.name() + " does not write " + name));
+		return (write.schemaName() == null ? "" : executor.identifier(write.schemaName()) + ".")
+				+ executor.identifier(write.tableName());
 	}
 
 	private static Result run(final Connection connection, final MigrationModelPlan plan,
 			final MigrationModelExecutor executor, final MigrationModel model, final MigrationModelDataTest test) {
 		final long started = System.nanoTime();
 		try {
-			final String sql = query(plan, executor, model, test);
-			final long count;
-			try (var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
-				resultSet.next();
-				count = resultSet.getLong(1);
-			}
-			final long elapsed = (System.nanoTime() - started) / 1_000_000L;
-			if (test.kind() == Kind.ROW_COUNT) {
-				final boolean ok = (test.min() == null || count >= test.min())
-						&& (test.max() == null || count <= test.max());
-				return new Result(test.id(), model.name(), test.kind(), test.severity(),
-						ok ? Status.PASS : failed(test), count, elapsed,
-						ok ? null : "row count " + count + " is outside " + range(test));
-			}
-			return new Result(test.id(), model.name(), test.kind(), test.severity(),
-					count == 0 ? Status.PASS : failed(test), count, elapsed,
-					count == 0 ? null : count + (test.kind() == Kind.UNIQUE ? " duplicated keys" : " failing rows"));
+			return count(connection, test, model.name(), query(plan, executor, model, test), started);
 		} catch (SQLException | RuntimeException e) {
 			// The caller owns the transaction and rolls it back.
 			return new Result(test.id(), model.name(), test.kind(), test.severity(), Status.ERROR, 0,
 					(System.nanoTime() - started) / 1_000_000L, errorMessage(e, executor));
 		}
+	}
+
+	private static Result count(final Connection connection, final MigrationModelDataTest test, final String owner,
+			final String sql, final long started) throws SQLException {
+		final long count;
+		try (var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
+			resultSet.next();
+			count = resultSet.getLong(1);
+		}
+		final long elapsed = (System.nanoTime() - started) / 1_000_000L;
+		if (test.kind() == Kind.ROW_COUNT) {
+			final boolean ok = (test.min() == null || count >= test.min())
+					&& (test.max() == null || count <= test.max());
+			return new Result(test.id(), owner, test.kind(), test.severity(), ok ? Status.PASS : failed(test),
+					count, elapsed, ok ? null : "row count " + count + " is outside " + range(test));
+		}
+		return new Result(test.id(), owner, test.kind(), test.severity(), count == 0 ? Status.PASS : failed(test),
+				count, elapsed,
+				count == 0 ? null : count + (test.kind() == Kind.UNIQUE ? " duplicated keys" : " failing rows"));
 	}
 
 	/**
@@ -149,7 +205,12 @@ public final class MigrationModelDataTests {
 	/** Counting query of the test: failing rows, or all rows for ROW_COUNT. */
 	static String query(final MigrationModelPlan plan, final MigrationModelExecutor executor,
 			final MigrationModel model, final MigrationModelDataTest test) {
-		final String relation = executor.relation(model);
+		return query(plan, executor, model, executor.relation(model), to -> reference(plan, executor, to), test);
+	}
+
+	private static String query(final MigrationModelPlan plan, final MigrationModelExecutor executor,
+			final MigrationModel model, final String relation,
+			final java.util.function.Function<String, String> references, final MigrationModelDataTest test) {
 		final String failing = switch (test.kind()) {
 		case NOT_NULL -> "SELECT * FROM " + relation + " WHERE " + test.columns().stream()
 				.map(column -> executor.identifier(column) + " IS NULL").collect(Collectors.joining(" OR "));
@@ -169,7 +230,7 @@ public final class MigrationModelDataTests {
 					+ ")";
 		}
 		case RELATIONSHIPS -> {
-			final String parent = reference(plan, executor, test.to());
+			final String parent = references.apply(test.to());
 			final List<String> on = new ArrayList<>();
 			for (int i = 0; i < test.columns().size(); i++) {
 				on.add("parent_rows." + executor.identifier(test.fields().get(i)) + " = child_rows."

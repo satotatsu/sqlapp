@@ -79,6 +79,14 @@ public interface MigrationModelExecutor {
 		beginRun(connection, models, settings);
 	}
 
+	/**
+	 * Whether this engine runs tree steps. A pipeline checks it before loading, so
+	 * a run with steps on another engine stops before any change.
+	 */
+	default boolean supportsTreeSteps() {
+		return false;
+	}
+
 	/** The work of a tree step on the run transaction. */
 	@FunctionalInterface
 	interface TreeStepWork {

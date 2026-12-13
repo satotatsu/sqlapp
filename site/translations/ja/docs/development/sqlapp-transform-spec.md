@@ -2,7 +2,7 @@
 
 [開発一覧](README.md) · [既存モデルのガイド](../gradle-plugin/migration-models.md)
 
-Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階は2026-12-13にPostgreSQL向けに実装済み（Java）。そのYAML・パイプライン・Gradleの形式と第3段階は提案中。
+Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階とそのYAML・パイプライン・Gradleの形式は2026-12-13にPostgreSQL向けに実装済み。第3段階は提案中。
 機能名は合意済みです。要件は目標動作であり、実装済みを意味しません。現在の実装の受け入れ判定は、
 承認済みの1aと、それに適用される共通要件・受け入れ条件だけを対象とし、提案中の段階は含めません。
 初回は既存モデルをPostgreSQLへ拡張し、後続段階は明確に分けます。本仕様では古い設計メモより本仕様を優先しますが、
@@ -330,8 +330,8 @@ PostgreSQLは13以降で`pg_xact_status(xid8)`、10から12で`txid_status(bigin
 
 ## 第2段階：階層変換 {#delivery-2-hierarchical-transformations}
 
-Status: Javaで組み合わせる経路は2026-12-13にPostgreSQL向けに実装済み。YAML・パイプライン・
-Gradleの形式は提案中。
+Status: Javaで組み合わせる経路と、YAML・パイプライン・Gradleの形式は、2026-12-13に
+PostgreSQL向けに実装済み。
 
 JdbcTreeDataSessionを、SQLモデルと並ぶDB共通の実行ステップとして統合します。
 宣言したモデル／ソースを入力とし、宣言した対象テーブルへ書き込みます。既存の階層解決、
@@ -442,7 +442,14 @@ Gradleへの統合（[次の節](#tree-steps-yaml-pipeline-and-gradle)で提案�
 
 ### YAML・パイプライン・Gradleの形式（提案、2026-12-13） {#tree-steps-yaml-pipeline-and-gradle}
 
-Status: 提案中、レビュー待ち。この節の内容はまだ実装していません。
+Status: 2026-12-13にレビュー済み、PostgreSQL向けに実装済み。
+
+**実装。** `MigrationStepClasses`（コマンド）がステップのクラスパスを読み込み、ダイジェストを
+計算します。`MigrationModelConfigurationResolver`はステップを含む変換計画を返します。
+`MigrationTransformPlan.nodeManifest()`と`modifiedAndDownstream`はステップも扱います。
+ExecutorのSPIには`supportsTreeSteps()`を追加し、パイプラインはLOADの前にこれを確かめます。
+ステップのない計画はモデル計画のフィンガープリントをそのまま使うので、既存の承認と状態ファイルは
+引き続き有効です。ガイドは[YAMLのツリーステップ](../gradle-plugin/migration-models.md#tree-steps-in-yaml)です。
 
 範囲：ツリーステップをモデルYAML、`executeMigrationModels`、`runMigrationPipeline`から
 使えるようにし、データテストも付けられるようにします。業務ロジックはJavaのままです。

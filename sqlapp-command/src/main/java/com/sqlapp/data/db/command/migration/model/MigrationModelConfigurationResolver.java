@@ -22,30 +22,49 @@ import com.sqlapp.data.schemas.migration.MigrationModelPlan;
 import com.sqlapp.data.schemas.migration.MigrationModelReferences;
 import com.sqlapp.data.schemas.migration.MigrationModelSource;
 import com.sqlapp.data.schemas.migration.MigrationModelUnitTest;
+import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
+import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.exceptions.CommandException;
 import com.sqlapp.util.YamlConverter;
 
 /** Reads model YAML and its SQL files into a validated plan. */
 public final class MigrationModelConfigurationResolver {
 
+	private final MigrationStepClasses stepClasses;
+
+	/** A resolver whose step classes come from sqlapp's own class path. */
+	public MigrationModelConfigurationResolver() {
+		this(new MigrationStepClasses(List.of()));
+	}
+
 	/**
+	 * @param stepClasses loader of step work classes; the caller closes it after
+	 *                    the run
+	 */
+	public MigrationModelConfigurationResolver(final MigrationStepClasses stepClasses) {
+		this.stepClasses = java.util.Objects.requireNonNull(stepClasses, "stepClasses");
+	}
+
+	/**
+	 * @param transform        the models with the tree steps
 	 * @param strictReferences whether the YAML turns reads without references into
 	 *                         errors
 	 */
 	public record Resolution(MigrationModelPlan plan, List<MigrationModelUnitTest> unitTests,
-			List<MigrationModelDataTest> dataTests, boolean strictReferences) {
+			List<MigrationModelDataTest> dataTests, boolean strictReferences, MigrationTransformPlan transform) {
 		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests) {
 			this(plan, unitTests, List.of());
 		}
 
 		public Resolution(final MigrationModelPlan plan, final List<MigrationModelUnitTest> unitTests,
 				final List<MigrationModelDataTest> dataTests) {
-			this(plan, unitTests, dataTests, false);
+			this(plan, unitTests, dataTests, false, MigrationTransformPlan.of(plan));
 		}
 
 		public Resolution {
 			unitTests = List.copyOf(unitTests);
 			dataTests = List.copyOf(dataTests);
+			java.util.Objects.requireNonNull(transform, "transform");
 		}
 	}
 
@@ -93,7 +112,11 @@ public final class MigrationModelConfigurationResolver {
 			final Map<String, Boolean> dataTestIds = new LinkedHashMap<>();
 			for (final var model : value.getModels()) {
 				for (final var test : nullToEmpty(model.getDataTests())) {
-					final MigrationModelDataTest dataTest = dataTest(plan, plan.model(model.getName()), test);
+					if (test != null && test.getTable() != null) {
+						throw new IllegalArgumentException("Data test of model " + model.getName()
+								+ " sets table, which only a step's test uses.");
+					}
+					final MigrationModelDataTest dataTest = dataTest(plan, plan.model(model.getName()), test, null);
 					if (dataTestIds.put(dataTest.id().toLowerCase(Locale.ROOT), Boolean.TRUE) != null) {
 						throw new IllegalArgumentException(
 								"Duplicate data test name: " + dataTest.id() + ". Give the tests distinct names.");
@@ -101,10 +124,104 @@ public final class MigrationModelConfigurationResolver {
 					dataTests.add(dataTest);
 				}
 			}
-			return new Resolution(plan, unitTests, dataTests, value.isStrictReferences());
+			final List<MigrationTreeStep> steps = new ArrayList<>();
+			for (final var step : nullToEmpty(value.getSteps())) {
+				final List<MigrationModelDataTest> stepTests = new ArrayList<>();
+				final MigrationTreeStep declared = step(step, List.of());
+				for (final var test : nullToEmpty(step.getDataTests())) {
+					final MigrationModelDataTest dataTest = stepDataTest(plan, declared, test);
+					if (dataTestIds.put(dataTest.id().toLowerCase(Locale.ROOT), Boolean.TRUE) != null) {
+						throw new IllegalArgumentException(
+								"Duplicate data test name: " + dataTest.id() + ". Give the tests distinct names.");
+					}
+					stepTests.add(dataTest);
+				}
+				dataTests.addAll(stepTests);
+				steps.add(step(step, stepTests));
+			}
+			final MigrationTransformPlan transform = MigrationTransformPlan.of(plan, steps);
+			return new Resolution(plan, unitTests, dataTests, value.isStrictReferences(), transform);
 		} catch (IllegalArgumentException e) {
 			throw new CommandException("Invalid migration model configuration: " + e.getMessage(), e);
 		}
+	}
+
+	/**
+	 * A YAML step. Its class is loaded and checked without initialization; the
+	 * logic text covers the class, the step class path digest and the data tests.
+	 */
+	private MigrationTreeStep step(final MigrationModelConfiguration.Step value,
+			final List<MigrationModelDataTest> tests) {
+		if (value == null || value.getName() == null || value.getName().isBlank()) {
+			throw new IllegalArgumentException("Each step needs a name.");
+		}
+		final String name = value.getName();
+		final List<MigrationTreeStep.TableName> writes = new ArrayList<>();
+		for (final String write : nullToEmpty(value.getWrites())) {
+			final String[] parts = write == null ? new String[0] : write.split("\\.", -1);
+			if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+				throw new IllegalArgumentException("Step " + name + " writes " + write
+						+ ": name each written table as schema.table, because the tables already exist.");
+			}
+			writes.add(MigrationTreeStep.TableName.of(parts[0], parts[1]));
+		}
+		final MigrationTreeStep.Replacement replacement;
+		if (value.getReplacement() == null || value.getReplacement().isBlank()) {
+			replacement = null; // rejected by MigrationTreeStep with the explanation
+		} else {
+			try {
+				replacement = MigrationTreeStep.Replacement
+						.valueOf(value.getReplacement().trim().toUpperCase(Locale.ROOT));
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException("Unsupported replacement of step " + name + ": "
+						+ value.getReplacement() + ". Use replace or append.");
+			}
+		}
+		final var type = stepClasses.load(name, value.getClassName());
+		final StringBuilder logic = new StringBuilder("class=").append(type.getName());
+		if (stepClasses.digest() != null) {
+			logic.append("\nclasspath=").append(stepClasses.digest());
+		}
+		for (final MigrationModelDataTest test : tests) {
+			logic.append("\ndataTest=").append(test);
+		}
+		return new MigrationTreeStep(name, value.getVersion(), nullToEmpty(value.getReads()), writes, replacement,
+				List.of(), stepClasses.work(name, type), value.getParameters(), logic.toString());
+	}
+
+	private static MigrationModelDataTest stepDataTest(final MigrationModelPlan plan, final MigrationTreeStep step,
+			final MigrationModelConfiguration.DataTest value) {
+		if (value == null) {
+			throw new IllegalArgumentException("Empty data test in step " + step.name() + ".");
+		}
+		final String table;
+		if (value.getTable() == null || value.getTable().isBlank()) {
+			if (step.writes().size() != 1) {
+				throw new IllegalArgumentException("Each data test of step " + step.name()
+						+ " needs table: one of " + step.writes() + (value.getName() == null ? "." : ": " + value.getName()));
+			}
+			table = step.writes().getFirst().toString();
+		} else {
+			table = written(step, value.getTable(), "Data test of step " + step.name() + " tests");
+		}
+		final MigrationModel owner = new MigrationModel(step.name(), null, "SELECT 1", MigrationModel.Materialization.VIEW,
+				Map.of());
+		final MigrationModelDataTest test = dataTest(plan, owner, value, step);
+		// A default name names the table too, so tests of two tables do not clash.
+		final String id = value.getName() != null && !value.getName().isBlank() ? test.id()
+				: step.name() + "." + table + test.id().substring(step.name().length());
+		return new MigrationModelDataTest(id, step.name(), test.kind(), test.columns(), test.values(),
+				test.to() != null && test.to().contains(".") ? written(step, test.to(), "Data test " + test.id()
+						+ " references") : test.to(),
+				test.fields(), test.expression(), test.min(), test.max(), test.sql(), test.severity(), table);
+	}
+
+	/** The written table of the step that the name denotes, as schema.table. */
+	private static String written(final MigrationTreeStep step, final String name, final String what) {
+		return step.writes().stream().map(MigrationTreeStep.TableName::toString)
+				.filter(write -> write.equalsIgnoreCase(name.trim())).findFirst()
+				.orElseThrow(() -> new IllegalArgumentException(
+						what + " " + name + ", which is not one of its writes " + step.writes()));
 	}
 
 	private static MigrationModel model(final File configurationFile, final MigrationModelConfiguration.Model value) {
@@ -236,8 +353,12 @@ public final class MigrationModelConfigurationResolver {
 				value.isIncremental());
 	}
 
+	/**
+	 * @param step for a step's test, the step: relationships may reference its
+	 *             written tables; otherwise null
+	 */
 	private static MigrationModelDataTest dataTest(final MigrationModelPlan plan, final MigrationModel model,
-			final MigrationModelConfiguration.DataTest value) {
+			final MigrationModelConfiguration.DataTest value, final MigrationTreeStep step) {
 		if (value == null) {
 			throw new IllegalArgumentException("Empty data test in model " + model.name() + ".");
 		}
@@ -288,7 +409,7 @@ public final class MigrationModelConfigurationResolver {
 			columns = oneOrMany(model, "column", relationships.getColumn(), relationships.getColumns());
 			fields = oneOrMany(model, "field", relationships.getField(), relationships.getFields());
 			to = relationships.getTo();
-			if (to != null
+			if (to != null && !(step != null && to.contains("."))
 					&& plan.models().stream()
 							.noneMatch(candidate -> candidate.name().equalsIgnoreCase(relationships.getTo()))
 					&& plan.sources().values().stream()
