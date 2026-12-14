@@ -13,6 +13,8 @@ import com.sqlapp.data.db.command.AbstractDataSourceCommand;
 import com.sqlapp.data.db.command.migration.verification.MigrationNodeManifestIO;
 import com.sqlapp.data.db.command.migration.verification.MigrationTransformationTestResult;
 import com.sqlapp.data.schemas.migration.MigrationModel;
+import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
+import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.exceptions.CommandException;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings;
 
@@ -92,6 +94,14 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 	 */
 	private boolean rebuildStructure;
 
+	/**
+	 * Directories and jar files with the Java work classes of the YAML
+	 * {@code steps}, loaded by a child class loader of sqlapp's. Only these entries
+	 * are covered by the step fingerprints: change a step's version when logic on
+	 * sqlapp's own class path changes. Entries must not contain sqlapp classes.
+	 */
+	private List<File> stepClasspath = List.of();
+
 	/** Structural rebuilds reviewed before the last run; empty when none. */
 	@lombok.Setter(lombok.AccessLevel.NONE)
 	private List<String> rebuildReview = List.of();
@@ -130,8 +140,22 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		if (testOnly && !unitTestsEnabled) {
 			throw new CommandException("testOnly requires unitTestsEnabled.");
 		}
-		final var resolved = new MigrationModelConfigurationResolver().resolve(configurationFile);
+		try (var stepClasses = stepClasses()) {
+			run(new MigrationModelConfigurationResolver(stepClasses).resolve(configurationFile));
+		}
+	}
+
+	private MigrationStepClasses stepClasses() {
+		try {
+			return new MigrationStepClasses(stepClasspath);
+		} catch (IllegalArgumentException | java.io.UncheckedIOException e) {
+			throw new CommandException("Invalid stepClasspath: " + e.getMessage(), e);
+		}
+	}
+
+	private void run(final MigrationModelConfigurationResolver.Resolution resolved) {
 		final var plan = resolved.plan();
+		final var transform = resolved.transform();
 		warnings = plan.warnings();
 		if (!warnings.isEmpty() && (strictReferences || resolved.strictReferences())) {
 			throw new CommandException("Model SQL reads relations without references (strictReferences):"
@@ -140,20 +164,30 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 		for (final String warning : warnings) {
 			info("WARNING: ", warning);
 		}
-		final List<MigrationModel> selected;
+		final List<MigrationTransformPlan.Node> selected;
 		if (modifiedOnly && !testOnly) {
 			if (stateFile == null || !stateFile.isFile()) {
 				throw new CommandException("modifiedOnly requires an existing stateFile"
 						+ (stateFile == null ? "." : ": " + stateFile.getAbsolutePath())
 						+ " Run once without modifiedOnly to create it.");
 			}
-			final Set<String> names = plan
+			final Set<String> names = transform
 					.modifiedAndDownstream(new MigrationNodeManifestIO().read(stateFile.toPath()));
-			selected = plan.select(names);
-			info("Modified and downstream migration models: ", selected.stream().map(MigrationModel::name).toList());
+			selected = transform.nodes().stream().filter(node -> names.contains(node.name())).toList();
+			info("Modified and downstream migration models: ",
+					selected.stream().map(MigrationTransformPlan.Node::name).toList());
+			for (final var node : selected) {
+				if (node instanceof MigrationTransformPlan.StepNode step
+						&& step.step().replacement() == MigrationTreeStep.Replacement.APPEND) {
+					warn("Migration step " + step.name() + " appends: building it again adds its rows again.");
+				}
+			}
 		} else {
-			selected = plan.models();
+			selected = transform.nodes();
 		}
+		final List<MigrationModel> selectedModels = selected.stream()
+				.filter(MigrationTransformPlan.ModelNode.class::isInstance)
+				.map(node -> ((MigrationTransformPlan.ModelNode) node).model()).toList();
 		executeNoTranAndClose(getDataSource(), connection -> {
 			if (unitTestsEnabled) {
 				try {
@@ -179,7 +213,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			// when its model was not rebuilt. The executor declares transaction support.
 			final var settings = new MigrationModelExecutionSettings(replacement, lockTimeout, rebuildStructure);
 			if (rebuildStructure) {
-				rebuildReview = MigrationModelRunner.review(connection, selected, settings);
+				rebuildReview = MigrationModelRunner.review(connection, selectedModels, settings);
 				info("Migration model structural rebuilds: ", rebuildReview.isEmpty() ? "none known before the run"
 						: rebuildReview.size());
 				for (final String line : rebuildReview) {
@@ -187,7 +221,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 				}
 			}
 			try {
-				result = MigrationModelRunner.run(connection, plan, selected,
+				result = MigrationModelRunner.run(connection, transform, selected,
 						new MigrationModelRunner.Options(fullRefresh,
 								dataTestsEnabled ? resolved.dataTests() : List.of(), settings, this::beforeCommit));
 			} catch (final MigrationModelTransactionException e) {
@@ -205,8 +239,12 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			}
 			dataTestResults = dataTestsEnabled ? result.dataTests() : null;
 			for (final var model : result.models()) {
-				info("Migration model ", model.name(), " [", model.materialization(), "] ", model.status(), " ",
-						model.elapsedMillis(), "ms", model.message() == null ? "" : " " + model.message());
+				final Object kind = model.isTreeStep()
+						? ((MigrationTransformPlan.StepNode) transform.node(model.name())).step().replacement()
+						: model.materialization();
+				info(model.isTreeStep() ? "Migration step " : "Migration model ", model.name(), " [", kind, "] ",
+						model.status(), " ", model.elapsedMillis(), "ms",
+						model.message() == null ? "" : " " + model.message());
 			}
 			if (dataTestResults != null) {
 				for (final var test : dataTestResults.tests()) {
@@ -244,7 +282,7 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			info("Migration model target mapping: ", targetMappingFile.getAbsolutePath());
 		}
 		if (!testOnly && stateFile != null && result != null && result.isSuccess()) {
-			new MigrationNodeManifestIO().write(stateFile.toPath(), plan.nodeManifest());
+			new MigrationNodeManifestIO().write(stateFile.toPath(), transform.nodeManifest());
 			info("Migration model state: ", stateFile.getAbsolutePath());
 		}
 	}

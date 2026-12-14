@@ -270,7 +270,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 * Whether tree steps are supported. Only PostgreSQL itself is verified; a
 	 * product built on this executor must verify it before it overrides this.
 	 */
-	protected boolean supportsTreeSteps() {
+	@Override
+	public boolean supportsTreeSteps() {
 		return getClass() == PostgresMigrationModelExecutor.class;
 	}
 

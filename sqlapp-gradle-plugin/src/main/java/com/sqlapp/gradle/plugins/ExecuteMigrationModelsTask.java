@@ -87,6 +87,15 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	public abstract Property<String> getLockTimeout();
 
 	/**
+	 * Directories and jar files with the Java work classes of the model YAML
+	 * {@code steps}, for example {@code sourceSets.migration.output}. Their
+	 * content is part of the step fingerprints; logic elsewhere on the class path
+	 * needs a new step version when it changes. Must not contain sqlapp classes.
+	 */
+	@org.gradle.api.tasks.Classpath
+	public abstract org.gradle.api.file.ConfigurableFileCollection getStepClasspath();
+
+	/**
 	 * Drop and recreate a model output whose kind or structure changed, together
 	 * with the selected sqlapp-managed views that depend on it, inside the run
 	 * transaction (PostgreSQL only). Indexes, grants, comments and other objects
@@ -119,6 +128,7 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setStrictReferences(getStrictReferences().get());
 		command.setRebuildStructure(getRebuildStructure().get());
+		command.setStepClasspath(java.util.List.copyOf(getStepClasspath().getFiles()));
 	}
 
 	@Override

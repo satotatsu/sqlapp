@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Existing model guide](../gradle-plugin/migration-models.md)
 
-Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 implemented on 2026-12-13 for PostgreSQL (Java); its YAML, pipeline and Gradle form and delivery 3 proposed.
+Status: deliveries 1a and 1b implemented on 2026-12-12; delivery 2 and its YAML, pipeline and Gradle form implemented on 2026-12-13 for PostgreSQL; delivery 3 proposed.
 The feature name is agreed. Requirements describe target behavior, not a claim of implementation.
 Only the approved 1a scope and its applicable shared requirements and acceptance
 criteria gate the current implementation; proposed deliveries do not.
@@ -377,8 +377,8 @@ for PostgreSQL support. Do not weaken the existing tools' recovery guarantees.
 
 ## Delivery 2: hierarchical transformations
 
-Status: Java composition path implemented on 2026-12-13 for PostgreSQL; YAML,
-pipeline and Gradle form proposed.
+Status: Java composition path and YAML, pipeline and Gradle form implemented on
+2026-12-13 for PostgreSQL.
 
 Integrate JdbcTreeDataSession as a database-independent execution step alongside
 SQL models. It consumes declared model/source inputs and writes declared target
@@ -509,7 +509,15 @@ sessions, and checkpointed partial-commit mode.
 
 ### YAML, pipeline and Gradle form (proposal, 2026-12-13) {#tree-steps-yaml-pipeline-and-gradle}
 
-Status: proposal; awaiting review. Nothing in this section is implemented.
+Status: reviewed and implemented on 2026-12-13 for PostgreSQL.
+
+**Implementation.** `MigrationStepClasses` (command) loads and digests the step
+class path; `MigrationModelConfigurationResolver` returns the transform plan with
+the steps; `MigrationTransformPlan.nodeManifest()` and `modifiedAndDownstream`
+cover steps; the executor SPI gained `supportsTreeSteps()`, which the pipeline
+checks before LOAD. A plan without steps keeps the model plan's fingerprint, so
+existing approvals and state files stay valid. The guide is
+[Tree steps in YAML](../gradle-plugin/migration-models.md#tree-steps-in-yaml).
 
 Scope: tree steps become usable from the model YAML, from `executeMigrationModels`
 and from `runMigrationPipeline`, and they can have data tests. The business logic stays

@@ -8,7 +8,9 @@ package com.sqlapp.data.db.command.migration.model;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -285,7 +287,8 @@ public final class MigrationModelRunner {
 				}
 			}
 			if (failed == null && !options.dataTests().isEmpty()) {
-				dataTests = MigrationModelDataTests.run(connection, plan, plan.models(), options.dataTests());
+				dataTests = MigrationModelDataTests.run(connection, plan, plan.models(), transform.steps(),
+						options.dataTests());
 			}
 			final String reason = failed != null ? failed + " failed"
 					: dataTests != null && !dataTests.isSuccess() ? "data tests failed" : null;
@@ -421,7 +424,10 @@ public final class MigrationModelRunner {
 			final MigrationModelPlan plan, final MigrationModelExecutor executor, final MigrationTreeStep step)
 			throws SQLException {
 		final var dialect = com.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection);
-		for (final var table : step.tables()) {
+		// Without declared tables, read the written ones now: beginRun holds the locks.
+		final List<com.sqlapp.data.schemas.Table> tables = step.tables().isEmpty() ? readTables(connection, step)
+				: step.tables();
+		for (final var table : tables) {
 			if (table.getDialect() == null) {
 				table.setDialect(dialect);
 			}
@@ -441,12 +447,70 @@ public final class MigrationModelRunner {
 			public Connection connection() {
 				return connection;
 			}
+
+			@Override
+			public com.sqlapp.data.schemas.Table table(final String name) {
+				final List<com.sqlapp.data.schemas.Table> matches = new ArrayList<>();
+				for (int i = 0; i < step.writes().size(); i++) {
+					final var write = step.writes().get(i);
+					final boolean same = name.contains(".") ? write.toString().equalsIgnoreCase(name)
+							: write.tableName().equalsIgnoreCase(name);
+					if (same) {
+						matches.add(tableOf(tables, write));
+					}
+				}
+				if (matches.size() != 1) {
+					throw new IllegalArgumentException("Step " + step.name() + (matches.isEmpty()
+							? " does not declare " + name + " in writes"
+							: " writes more than one table named " + name + "; qualify it with the schema"));
+				}
+				return matches.getFirst();
+			}
+
+			@Override
+			public Map<String, Object> parameters() {
+				return step.parameters();
+			}
 		};
 		return executor.buildTreeStep(connection, step, () -> {
-			try (var session = new JdbcTreeDataSession(connection, step.tables())) {
+			try (var session = new JdbcTreeDataSession(connection, tables)) {
 				return session.executeInTransaction(active -> step.work().run(active, context));
 			}
 		});
+	}
+
+	/** Reads the written tables of a step from the engine, grouped by schema. */
+	private static List<com.sqlapp.data.schemas.Table> readTables(final Connection connection,
+			final MigrationTreeStep step) throws SQLException {
+		final Map<String, List<String>> bySchema = new LinkedHashMap<>();
+		final String current = connection.getSchema();
+		for (final var write : step.writes()) {
+			bySchema.computeIfAbsent(write.schemaName() == null ? current : write.schemaName(), k -> new ArrayList<>())
+					.add(write.tableName());
+		}
+		final List<com.sqlapp.data.schemas.Table> tables = new ArrayList<>();
+		for (final var entry : bySchema.entrySet()) {
+			final var schema = com.sqlapp.data.schemas.SchemaUtils
+					.getSchema(connection, entry.getKey(), entry.getValue().toArray(String[]::new)).orElse(null);
+			for (final String name : entry.getValue()) {
+				final var table = schema == null ? null : schema.getTables().get(name);
+				if (table == null) {
+					throw new IllegalArgumentException(
+							"Step " + step.name() + " writes " + entry.getKey() + "." + name + ", which does not exist");
+				}
+				tables.add(table);
+			}
+		}
+		return tables;
+	}
+
+	private static com.sqlapp.data.schemas.Table tableOf(final List<com.sqlapp.data.schemas.Table> tables,
+			final MigrationTreeStep.TableName write) {
+		return tables.stream()
+				.filter(table -> table.getName().equalsIgnoreCase(write.tableName()) && (write.schemaName() == null
+						|| table.getSchemaName() == null || table.getSchemaName().equalsIgnoreCase(write.schemaName())))
+				.findFirst().orElseThrow(() -> new IllegalArgumentException(
+						"The step's tables do not contain the written table " + write));
 	}
 
 	/** Builds one model; returns a note for an incremental model. */

@@ -124,6 +124,12 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * from the catalog and what they lose are listed.
 	 */
 	private boolean rebuildStructure;
+	/**
+	 * Class path of the Java work of tree steps in the model YAML; see
+	 * {@link ExecuteMigrationModelsCommand#setStepClasspath}. Its digest is part of
+	 * the configuration fingerprint.
+	 */
+	private List<java.io.File> stepClasspath = List.of();
 	/** Rebuild review lines of the last review; see {@link #rebuildStructure}. */
 	@Setter(AccessLevel.NONE)
 	private List<String> modelRebuildReview = List.of();
@@ -211,7 +217,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalArgumentException("The publish job must not set mappingFile: the pipeline passes the"
 					+ " declared columns of the run as the mapping.");
 		}
-		final var models = new MigrationModelConfigurationResolver().resolve(pipeline.models().toFile());
+		final var models = resolveModels(pipeline.models());
 		final String modelsFingerprint = modelsFingerprint(pipeline.models(), models);
 		final String text = String.join("\n", "pipeline " + pipeline.fingerprint(),
 				"load " + (loads.isEmpty() ? "-"
@@ -237,9 +243,27 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 
 	private static String modelsFingerprint(final Path file,
 			final MigrationModelConfigurationResolver.Resolution models) throws IOException {
+		// The transform fingerprint covers the models and every step, with its class
+		// path digest.
 		return "sha256:" + MessageDigests.SHA256.checksumAsString(
-				(MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n" + models.plan().fingerprint())
-						.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+				(MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n"
+						+ models.transform().fingerprint()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Resolves the model YAML with its step classes. The classes are only loaded
+	 * and checked here, never initialized; the MODELS step loads them again.
+	 */
+	private MigrationModelConfigurationResolver.Resolution resolveModels(final Path file) {
+		final com.sqlapp.data.db.command.migration.model.MigrationStepClasses classes;
+		try {
+			classes = new com.sqlapp.data.db.command.migration.model.MigrationStepClasses(stepClasspath);
+		} catch (java.io.UncheckedIOException e) {
+			throw new IllegalArgumentException("Invalid stepClasspath: " + e.getMessage(), e);
+		}
+		try (classes) {
+			return new MigrationModelConfigurationResolver(classes).resolve(file.toFile());
+		}
 	}
 
 	@Override
@@ -297,6 +321,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		final String engineIdentity;
 		try (var connection = getDataSource().getConnection()) {
 			final var executor = com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			if (!inputs.models().transform().steps().isEmpty() && !executor.supportsTreeSteps()) {
+				throw new IllegalArgumentException("The model YAML has tree steps, which this engine does not run;"
+						+ " use a PostgreSQL engine.");
+			}
 			if (!executor.supportsTransactions()) {
 				executor.validateModels(connection, inputs.models().plan().models());
 				for (var load : inputs.loads())
@@ -743,6 +771,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		command.setReplacement(replacement);
 		command.setLockTimeout(lockTimeout);
 		command.setRebuildStructure(rebuildStructure);
+		command.setStepClasspath(stepClasspath);
 		try {
 			command.run();
 		} catch (final RuntimeException e) {
@@ -914,7 +943,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	private void requireUnchanged(final Inputs inputs) throws IOException {
-		final var models = new MigrationModelConfigurationResolver().resolve(inputs.pipeline().models().toFile());
+		final var models = resolveModels(inputs.pipeline().models());
 		if (!modelsFingerprint(inputs.pipeline().models(), models).equals(inputs.modelsFingerprint())) {
 			throw new IllegalStateException("Model definitions changed during the run. Review the pipeline again.");
 		}

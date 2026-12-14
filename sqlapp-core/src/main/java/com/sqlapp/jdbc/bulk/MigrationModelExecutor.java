@@ -72,8 +72,7 @@ public interface MigrationModelExecutor {
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (!settings.isDefault()) {
 			throw new IllegalArgumentException(
-					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: "
-							+ settings);
+					"This model engine does not support the replacement mode, lock timeout or structural rebuild settings: " + settings);
 		}
 	}
 
@@ -93,6 +92,14 @@ public interface MigrationModelExecutor {
 		beginRun(connection, models, settings);
 	}
 
+	/**
+	 * Whether this engine runs tree steps. A pipeline checks it before loading, so
+	 * a run with steps on another engine stops before any change.
+	 */
+	default boolean supportsTreeSteps() {
+		return false;
+	}
+
 	/** The work of a tree step on the run transaction. */
 	@FunctionalInterface
 	interface TreeStepWork {
@@ -108,6 +115,7 @@ public interface MigrationModelExecutor {
 	default com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildTreeStep(Connection connection,
 			com.sqlapp.data.schemas.migration.MigrationTreeStep step, TreeStepWork work) throws SQLException {
 		throw new UnsupportedOperationException("This model engine does not run tree steps (delivery 2) yet");
+	}
 
 	/**
 	 * Restores session state after a confirmed commit or rollback. Never called on
@@ -133,8 +141,8 @@ public interface MigrationModelExecutor {
 	 *
 	 * @return {@code committed}, {@code aborted} or {@code in progress}, or null
 	 *         when the server no longer keeps the status
-	 * @throws UnsupportedOperationException when the engine offers no lookup or the
-	 *                                       evidence names no transaction
+	 * @throws UnsupportedOperationException when the engine offers no lookup or
+	 *                                       the evidence names no transaction
 	 */
 	default String transactionStatus(Connection connection, MigrationModelTransactionEvidence evidence)
 			throws SQLException {
