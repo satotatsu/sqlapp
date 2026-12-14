@@ -7,7 +7,6 @@ import org.gradle.api.tasks.compile.GroovyCompile
 plugins {
 	// Apply the java Plugin to add support for Java.
 	id('com.sqlapp.java-base-conventions')
-	id('groovy')
 	id("io.freefair.lombok")
 }
 
