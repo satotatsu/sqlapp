@@ -77,10 +77,9 @@ public final class DdlRiskConfigurationFile {
 
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File beforeSchemaFile, File afterSchemaFile, File reportFile, File markdownReportFile,
-			File sarifReportFile,
-			String databaseProduct, String databaseVersion, ColumnRenameDetection columnRenameDetection,
-			File columnRenamesFile, DiagnosticPolicy policy, boolean policySet, List<File> sqlFiles,
-			List<String> inputNotes, LiveDataSettings liveData) {
+			File sarifReportFile, String databaseProduct, String databaseVersion,
+			ColumnRenameDetection columnRenameDetection, File columnRenamesFile, DiagnosticPolicy policy,
+			boolean policySet, List<File> sqlFiles, List<String> inputNotes, LiveDataSettings liveData) {
 		public Configuration {
 			sqlFiles = List.copyOf(sqlFiles);
 			inputNotes = List.copyOf(inputNotes);
@@ -221,8 +220,8 @@ public final class DdlRiskConfigurationFile {
 
 	static void fail(final List<String> errors, final File file, final String what) {
 		if (!errors.isEmpty()) {
-			throw new DiagnosticConfigurationException(what + " has errors: " + file
-					+ System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", errors));
+			throw new DiagnosticConfigurationException(what + " has errors: " + file + System.lineSeparator() + "  "
+					+ String.join(System.lineSeparator() + "  ", errors));
 		}
 	}
 
@@ -400,8 +399,7 @@ public final class DdlRiskConfigurationFile {
 		return file.isAbsolute() || base == null ? file.getAbsoluteFile() : new File(base, value).getAbsoluteFile();
 	}
 
-	static void unknownKeys(final JsonNode node, final Set<String> keys, final String path,
-			final List<String> errors) {
+	static void unknownKeys(final JsonNode node, final Set<String> keys, final String path, final List<String> errors) {
 		for (final Iterator<String> names = node.propertyNames().iterator(); names.hasNext();) {
 			final String name = names.next();
 			if (!keys.contains(name)) {

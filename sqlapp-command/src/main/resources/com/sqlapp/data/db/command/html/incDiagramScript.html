@@ -1,0 +1,66 @@
+<template id="diagram-controls">
+<div class="diagram-controls" role="group" aria-label="@{escape(getMessage('Relationships'))}">
+    <button type="button" data-diagram-action="fit">@{escape(getMessage('DiagramFit'))}</button>
+    <button type="button" data-diagram-action="actual">100%</button>
+    <button type="button" data-diagram-action="out" aria-label="@{escape(getMessage('DiagramZoomOut'))}">−</button>
+    <button type="button" data-diagram-action="in" aria-label="@{escape(getMessage('DiagramZoomIn'))}">+</button>
+    <output class="diagram-scale" aria-live="polite"></output>
+    <a class="diagram-open" target="_blank" rel="noopener">@{escape(getMessage('DiagramOpen'))}</a>
+    <a class="diagram-download" download>SVG</a>
+</div>
+</template>
+<script>
+(function () {
+    var template = document.getElementById('diagram-controls');
+    document.querySelectorAll('.diagram-frame').forEach(function (frame) {
+        // Use generated dimensions, without accessing the iframe document (file:// safe).
+        var width = parseFloat(frame.style.width);
+        var height = parseFloat(frame.style.height);
+        if (!(width > 0 && height > 0)) { return; }
+        var controls = template.content.firstElementChild.cloneNode(true);
+        var viewport = document.createElement('div');
+        viewport.className = 'diagram-viewport';
+        viewport.tabIndex = 0;
+        viewport.setAttribute('role', 'region');
+        viewport.setAttribute('aria-label', frame.title);
+        var canvas = document.createElement('div');
+        canvas.className = 'diagram-canvas';
+        frame.before(controls, viewport);
+        viewport.appendChild(canvas);
+        canvas.appendChild(frame);
+        controls.querySelector('.diagram-open').href = frame.src;
+        controls.querySelector('.diagram-download').href = frame.src;
+        var scale = 1;
+        var fitting = true;
+        var output = controls.querySelector('output');
+        function render(next, centered) {
+            var centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / scale;
+            var centerY = (viewport.scrollTop + viewport.clientHeight / 2) / scale;
+            scale = next;
+            canvas.style.width = (width * scale) + 'px';
+            canvas.style.height = (height * scale) + 'px';
+            frame.style.transform = 'scale(' + scale + ')';
+            output.textContent = Math.round(scale * 100) + '%';
+            controls.querySelector('[data-diagram-action="out"]').disabled = scale <= 0.05;
+            controls.querySelector('[data-diagram-action="in"]').disabled = scale >= 4;
+            viewport.scrollLeft = centered ? 0 : centerX * scale - viewport.clientWidth / 2;
+            viewport.scrollTop = centered ? 0 : centerY * scale - viewport.clientHeight / 2;
+        }
+        function fit() {
+            if (!viewport.clientWidth || !viewport.clientHeight) { return; }
+            render(Math.min(1, viewport.clientWidth / width, viewport.clientHeight / height), true);
+        }
+        controls.addEventListener('click', function (event) {
+            var action = event.target.getAttribute('data-diagram-action');
+            if (!action) { return; }
+            fitting = action === 'fit';
+            if (fitting) { fit(); }
+            else { render(action === 'actual' ? 1 : Math.max(0.05, Math.min(4,
+                scale * (action === 'in' ? 1.25 : 0.8))), false); }
+        });
+        // Also runs when a previously hidden relationship/viewpoint tab becomes visible.
+        new ResizeObserver(function () { if (fitting) { fit(); } }).observe(viewport);
+        fit();
+    });
+})();
+</script>

@@ -49,8 +49,8 @@ public final class SchemaDriftConfigurationFile {
 
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File expectedSchemaFile, File actualSchemaFile, File reportFile,
-			File markdownReportFile, File sarifReportFile, String databaseProduct, String databaseVersion, DiagnosticPolicy policy,
-			List<String> inputNotes) {
+			File markdownReportFile, File sarifReportFile, String databaseProduct, String databaseVersion,
+			DiagnosticPolicy policy, List<String> inputNotes) {
 		public Configuration {
 			inputNotes = List.copyOf(inputNotes);
 		}

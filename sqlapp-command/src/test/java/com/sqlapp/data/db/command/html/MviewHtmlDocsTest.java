@@ -30,8 +30,7 @@ class MviewHtmlDocsTest {
 		assertFalse(detail.contains("<Reporting & Owners>"), detail);
 		assertTrue(detail.contains("class=\"object-metadata\""), detail);
 		assertTrue(detail.contains("../schemas/reports.html"), detail);
-		String header = detail.substring(detail.indexOf("<header class=\"object-hero\">"),
-				detail.indexOf("</header>"));
+		String header = detail.substring(detail.indexOf("<header class=\"object-hero\">"), detail.indexOf("</header>"));
 		assertFalse(header.contains("</dd>"), header);
 	}
 
@@ -50,10 +49,9 @@ class MviewHtmlDocsTest {
 		command.setOutputDirectory(directory);
 		command.setMultiThread(false);
 		command.run();
-		String detail = Files.readString(directory.toPath()
-				.resolve("tables/" + HtmlUtils.objectFullPath(table) + ".html"));
-		String header = detail.substring(detail.indexOf("<header class=\"object-hero\">"),
-				detail.indexOf("</header>"));
+		String detail = Files
+				.readString(directory.toPath().resolve("tables/" + HtmlUtils.objectFullPath(table) + ".html"));
+		String header = detail.substring(detail.indexOf("<header class=\"object-hero\">"), detail.indexOf("</header>"));
 		assertTrue(header.contains("<h1>Order &lt;Detail&gt;</h1>"), header);
 		assertTrue(header.contains("class=\"object-display-name\">ORDER_DETAILS</div>"), header);
 		assertTrue(header.contains("Details &amp; prices"), header);

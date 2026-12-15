@@ -27,8 +27,8 @@ import java.util.Objects;
  * @param sql        failing-rows query of SQL; it may use $ref and $source
  * @param severity   ERROR fails the run, WARN only reports
  * @param table      for a tree step's test, the tested table of its writes
- *                   ({@code schema.table}); {@code model} is then the step name.
- *                   Null for a model's test
+ *                   ({@code schema.table}); {@code model} is then the step
+ *                   name. Null for a model's test
  */
 public record MigrationModelDataTest(String id, String model, Kind kind, List<String> columns, List<Object> values,
 		String to, List<String> fields, String expression, Long min, Long max, String sql, Severity severity,
@@ -44,6 +44,7 @@ public record MigrationModelDataTest(String id, String model, Kind kind, List<St
 	public boolean isStepTest() {
 		return table != null;
 	}
+
 	public enum Kind {
 		NOT_NULL, UNIQUE, ACCEPTED_VALUES, RELATIONSHIPS, EXPRESSION, ROW_COUNT, SQL
 	}

@@ -197,22 +197,23 @@ public final class MigrationModelConfigurationResolver {
 		final String table;
 		if (value.getTable() == null || value.getTable().isBlank()) {
 			if (step.writes().size() != 1) {
-				throw new IllegalArgumentException("Each data test of step " + step.name()
-						+ " needs table: one of " + step.writes() + (value.getName() == null ? "." : ": " + value.getName()));
+				throw new IllegalArgumentException("Each data test of step " + step.name() + " needs table: one of "
+						+ step.writes() + (value.getName() == null ? "." : ": " + value.getName()));
 			}
 			table = step.writes().getFirst().toString();
 		} else {
 			table = written(step, value.getTable(), "Data test of step " + step.name() + " tests");
 		}
-		final MigrationModel owner = new MigrationModel(step.name(), null, "SELECT 1", MigrationModel.Materialization.VIEW,
-				Map.of());
+		final MigrationModel owner = new MigrationModel(step.name(), null, "SELECT 1",
+				MigrationModel.Materialization.VIEW, Map.of());
 		final MigrationModelDataTest test = dataTest(plan, owner, value, step);
 		// A default name names the table too, so tests of two tables do not clash.
 		final String id = value.getName() != null && !value.getName().isBlank() ? test.id()
 				: step.name() + "." + table + test.id().substring(step.name().length());
 		return new MigrationModelDataTest(id, step.name(), test.kind(), test.columns(), test.values(),
-				test.to() != null && test.to().contains(".") ? written(step, test.to(), "Data test " + test.id()
-						+ " references") : test.to(),
+				test.to() != null && test.to().contains(".")
+						? written(step, test.to(), "Data test " + test.id() + " references")
+						: test.to(),
 				test.fields(), test.expression(), test.min(), test.max(), test.sql(), test.severity(), table);
 	}
 
@@ -252,11 +253,14 @@ public final class MigrationModelConfigurationResolver {
 	}
 
 	private static MigrationModel.Storage storage(MigrationModelConfiguration.Model value) {
-		if (value.getStorage() == null || value.getStorage().isBlank()) return MigrationModel.Storage.DEFAULT;
-		try { return MigrationModel.Storage.valueOf(value.getStorage().strip().toUpperCase(java.util.Locale.ROOT)); }
-		catch (IllegalArgumentException invalid) {
-			throw new IllegalArgumentException("Unknown storage for model " + value.getName() + ": " + value.getStorage()
-					+ ". Use rowstore or columnstore, or omit storage for the engine default.", invalid);
+		if (value.getStorage() == null || value.getStorage().isBlank())
+			return MigrationModel.Storage.DEFAULT;
+		try {
+			return MigrationModel.Storage.valueOf(value.getStorage().strip().toUpperCase(java.util.Locale.ROOT));
+		} catch (IllegalArgumentException invalid) {
+			throw new IllegalArgumentException("Unknown storage for model " + value.getName() + ": "
+					+ value.getStorage() + ". Use rowstore or columnstore, or omit storage for the engine default.",
+					invalid);
 		}
 	}
 

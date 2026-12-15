@@ -17,7 +17,9 @@ import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 import com.sqlapp.exceptions.CommandException;
 
-/** YAML steps without a database: resolution, class loading and fingerprints. */
+/**
+ * YAML steps without a database: resolution, class loading and fingerprints.
+ */
 class MigrationStepYamlTest {
 	@TempDir
 	Path directory;
@@ -54,8 +56,7 @@ class MigrationStepYamlTest {
 				StepClassCompiler.explode("example", name, property));
 	}
 
-	MigrationModelConfigurationResolver.Resolution resolve(String yaml, MigrationStepClasses classes)
-			throws Exception {
+	MigrationModelConfigurationResolver.Resolution resolve(String yaml, MigrationStepClasses classes) throws Exception {
 		Files.writeString(directory.resolve("models.yaml"), yaml);
 		return new MigrationModelConfigurationResolver(classes).resolve(directory.resolve("models.yaml").toFile());
 	}
@@ -120,8 +121,7 @@ class MigrationStepYamlTest {
 			var first = resolve(yaml, stepClasses).transform();
 			var changed = resolve(yaml.replace("factor: 2", "factor: \"2\""), stepClasses).transform();
 			assertNotEquals(first.fingerprint(), changed.fingerprint());
-			assertEquals(java.util.Set.of("explode", "summary"),
-					changed.modifiedAndDownstream(first.nodeManifest()));
+			assertEquals(java.util.Set.of("explode", "summary"), changed.modifiedAndDownstream(first.nodeManifest()));
 		}
 	}
 
@@ -142,10 +142,12 @@ class MigrationStepYamlTest {
 		Path classes = compiled("ExplodeC", "sqlapp.test.unused.c");
 		try (var stepClasses = new MigrationStepClasses(StepClassCompiler.classpath(classes))) {
 			String yaml = STEP.formatted("example.ExplodeC");
-			assertRejected(yaml.replace("writes: [mart.orders, mart.order_lines]", "writes: [orders, mart.order_lines]"),
+			assertRejected(
+					yaml.replace("writes: [mart.orders, mart.order_lines]", "writes: [orders, mart.order_lines]"),
 					stepClasses, "schema.table");
 			assertRejected(yaml.replace("    replacement: replace\n", ""), stepClasses, "explicit replacement");
-			assertRejected(yaml.replace("replacement: replace", "replacement: merge"), stepClasses, "replace or append");
+			assertRejected(yaml.replace("replacement: replace", "replacement: merge"), stepClasses,
+					"replace or append");
 			assertRejected(yaml.replace("    version: \"1\"\n", ""), stepClasses, "needs a version");
 			assertRejected(yaml.replace("example.ExplodeC", "example.Missing"), stepClasses,
 					"class example.Missing is not found on stepClasspath");

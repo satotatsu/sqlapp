@@ -94,8 +94,8 @@ class PostgresMigrationTreeStepIntegrationTest {
 				List.of(TableName.of(schema, "orders"), TableName.of(schema, "order_lines")), replacement, tables,
 				(session, context) -> {
 					try (var statement = context.connection().createStatement();
-							var rows = statement
-									.executeQuery("SELECT id, value FROM " + context.relation("input") + " ORDER BY id")) {
+							var rows = statement.executeQuery(
+									"SELECT id, value FROM " + context.relation("input") + " ORDER BY id")) {
 						while (rows.next()) {
 							int id = rows.getInt(1), value = rows.getInt(2);
 							if (id == failAt)
@@ -117,11 +117,11 @@ class PostgresMigrationTreeStepIntegrationTest {
 	}
 
 	MigrationTransformPlan plan(MigrationTreeStep step) {
-		var models = MigrationModelPlan.of(List.of(
-				new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw",
+		var models = MigrationModelPlan.of(
+				List.of(new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw",
 						MigrationModel.Materialization.VIEW, Map.of()),
-				new MigrationModel("summary", schema, "SELECT sum(amount) AS amount FROM /*$source('lines')*/x",
-						MigrationModel.Materialization.TABLE, Map.of())),
+						new MigrationModel("summary", schema, "SELECT sum(amount) AS amount FROM /*$source('lines')*/x",
+								MigrationModel.Materialization.TABLE, Map.of())),
 				List.of(MigrationModelSource.table("lines", schema, "order_lines")));
 		return MigrationTransformPlan.of(models, List.of(step));
 	}
@@ -161,11 +161,11 @@ class PostgresMigrationTreeStepIntegrationTest {
 
 	@Test
 	void rolledBackStepKeepsItsTreeEvidence() throws Exception {
-		var models = MigrationModelPlan.of(List.of(
-				new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw",
+		var models = MigrationModelPlan.of(
+				List.of(new MigrationModel("input", schema, "SELECT id, value FROM " + schema + ".raw",
 						MigrationModel.Materialization.VIEW, Map.of()),
-				new MigrationModel("summary", schema, "SELECT missing_column FROM /*$source('lines')*/x",
-						MigrationModel.Materialization.TABLE, Map.of())),
+						new MigrationModel("summary", schema, "SELECT missing_column FROM /*$source('lines')*/x",
+								MigrationModel.Materialization.TABLE, Map.of())),
 				List.of(MigrationModelSource.table("lines", schema, "order_lines")));
 		var result = run(MigrationTransformPlan.of(models, List.of(step(Replacement.REPLACE, -1))));
 		assertFalse(result.isSuccess());
@@ -222,14 +222,14 @@ class PostgresMigrationTreeStepIntegrationTest {
 			var quick = new MigrationModelExecutionSettings(MigrationModelExecutionSettings.Replacement.AUTO,
 					Duration.ofMillis(200));
 			try (var connection = database.getConnection()) {
-				var failure = assertThrows(IllegalStateException.class, () -> MigrationModelRunner.run(connection,
-						plan, new MigrationModelRunner.Options(false, List.of(), quick, null)));
+				var failure = assertThrows(IllegalStateException.class, () -> MigrationModelRunner.run(connection, plan,
+						new MigrationModelRunner.Options(false, List.of(), quick, null)));
 				assertTrue(failure.getMessage().contains("order_lines"), failure.getMessage());
 			}
 			holder.rollback();
 		}
-		assertEquals(0L, scalar("SELECT count(*) FROM pg_class WHERE relname = 'summary' AND relnamespace = '"
-				+ schema + "'::regnamespace"));
+		assertEquals(0L, scalar("SELECT count(*) FROM pg_class WHERE relname = 'summary' AND relnamespace = '" + schema
+				+ "'::regnamespace"));
 	}
 
 	@Test
@@ -244,13 +244,11 @@ class PostgresMigrationTreeStepIntegrationTest {
 				Replacement.APPEND, step.tables(), (s, c) -> {
 				});
 		assertThrows(IllegalArgumentException.class, () -> MigrationTransformPlan.of(models, List.of(intoModel)));
-		assertThrows(IllegalArgumentException.class,
-				() -> new MigrationTreeStep("x", "1", List.of(), List.of(TableName.of(schema, "orders")), null,
-						step.tables(), (s, c) -> {
-						}));
+		assertThrows(IllegalArgumentException.class, () -> new MigrationTreeStep("x", "1", List.of(),
+				List.of(TableName.of(schema, "orders")), null, step.tables(), (s, c) -> {
+				}));
 		var selected = plan(step).selectWithDownstream(Set.of("explode"));
-		assertEquals(List.of("explode", "summary"),
-				selected.stream().map(MigrationTransformPlan.Node::name).toList());
+		assertEquals(List.of("explode", "summary"), selected.stream().map(MigrationTransformPlan.Node::name).toList());
 	}
 
 	static int lockKey(String schema, String name) throws Exception {

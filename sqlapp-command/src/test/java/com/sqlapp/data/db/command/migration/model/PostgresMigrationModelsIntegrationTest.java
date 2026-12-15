@@ -428,8 +428,8 @@ class PostgresMigrationModelsIntegrationTest {
 					lostReport.step(MigrationPipelineReport.Step.MODELS).status());
 			var record = lost.getReportFile().resolveSibling("models-uncertain-commit.json");
 			assertTrue(Files.isRegularFile(record));
-			assertEquals(committed ? 1L : 0L,
-					scalar("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '" + schema + "' AND tablename = 'fact'"));
+			assertEquals(committed ? 1L : 0L, scalar("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '"
+					+ schema + "' AND tablename = 'fact'"));
 
 			var resume = pipeline(target, fingerprint);
 			resume.setResumeRun(lostReport.runId());

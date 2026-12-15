@@ -52,9 +52,9 @@ import lombok.Setter;
  * {@link #getReportFile()}.
  * </p>
  * <p>
- * Live-data checks are opt-in: set a {@link #getDataSource() dataSource} for the
- * database before the change and enable them with {@code liveData.enabled} in
- * the configuration file or {@link #getLiveDataEnabled() liveDataEnabled}. A
+ * Live-data checks are opt-in: set a {@link #getDataSource() dataSource} for
+ * the database before the change and enable them with {@code liveData.enabled}
+ * in the configuration file or {@link #getLiveDataEnabled() liveDataEnabled}. A
  * data source without that setting is a configuration error, so a connection is
  * never used by accident.
  * </p>
@@ -107,8 +107,8 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	 */
 	private Boolean failOnIndeterminate;
 	/**
-	 * Fails on an unsuppressed finding whose live-data check failed (default
-	 * true); conflicts with the same policy setting.
+	 * Fails on an unsuppressed finding whose live-data check failed (default true);
+	 * conflicts with the same policy setting.
 	 */
 	private Boolean failOnLiveDataFailure;
 	/** Runs the live-data checks with the data source; conflicts with liveData. */
@@ -140,8 +140,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			final DdlRiskOptions options = DdlRiskOptions.defaults().withPolicy(settings.policy())
 					.withDatabase(settings.product(), settings.version()).withEqualsHandler(equalsHandler)
 					.withSqlFiles(settings.sqlFiles().stream().map(File::getPath).toList())
-					.withInputNotes(settings.inputNotes())
-					.withLiveData(liveDataOptions(settings));
+					.withInputNotes(settings.inputNotes()).withLiveData(liveDataOptions(settings));
 			final DdlRiskResult diagnosed = DdlRiskAnalyzer.analyze(before, after, options);
 			stage = "report";
 			if (settings.report() != null) {
@@ -151,7 +150,8 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 				write(settings.markdown(), DdlRiskReport.toMarkdown(diagnosed));
 			}
 			if (settings.sarif() != null) {
-				write(settings.sarif(), SarifReport.toSarif(diagnosed, settings.after(), sarifBase(sarifBaseDirectory)));
+				write(settings.sarif(),
+						SarifReport.toSarif(diagnosed, settings.after(), sarifBase(sarifBaseDirectory)));
 			}
 			info(DdlRiskReport.toText(diagnosed));
 			result = diagnosed;
@@ -217,9 +217,10 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 
 	// ------------------------------------------------------------------ settings
 
-	private record Settings(File before, File after, File report, File markdown, File sarif, String product, String version,
-			ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy, List<File> sqlFiles,
-			List<String> inputNotes, File config, File policyFile, DdlRiskConfigurationFile.LiveDataSettings liveData) {
+	private record Settings(File before, File after, File report, File markdown, File sarif, String product,
+			String version, ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy,
+			List<File> sqlFiles, List<String> inputNotes, File config, File policyFile,
+			DdlRiskConfigurationFile.LiveDataSettings liveData) {
 	}
 
 	private static EqualsHandler renameHandler(final Settings settings) {
@@ -261,10 +262,10 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			final DdlRiskConfigurationFile.Configuration configuration = DdlRiskConfigurationFile.read(configFile);
 			return new Settings(configuration.beforeSchemaFile(), configuration.afterSchemaFile(),
 					configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
-					configuration.databaseProduct(),
-					configuration.databaseVersion(), configuration.columnRenameDetection(),
-					configuration.columnRenamesFile(), configuration.policy(), configuration.sqlFiles(),
-					configuration.inputNotes(), configFile.getAbsoluteFile(), null, configuration.liveData());
+					configuration.databaseProduct(), configuration.databaseVersion(),
+					configuration.columnRenameDetection(), configuration.columnRenamesFile(), configuration.policy(),
+					configuration.sqlFiles(), configuration.inputNotes(), configFile.getAbsoluteFile(), null,
+					configuration.liveData());
 		}
 		if (beforeSchemaFile == null || afterSchemaFile == null) {
 			throw new DiagnosticConfigurationException("Set configFile, or both beforeSchemaFile and afterSchemaFile.");

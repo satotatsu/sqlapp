@@ -89,7 +89,8 @@ class HsqlMigrationModelsTest {
 
 	@Test
 	void runnerBuildsAndRebuildsViewDependencies() throws Exception {
-		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-views;shutdown=true", "SA", "")) {
+		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-views;shutdown=true", "SA",
+				"")) {
 			var plan = MigrationModelPlan.of(
 					List.of(new MigrationModel("base", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW),
 							new MigrationModel("child", "SELECT id FROM /*$ref*/base", Materialization.VIEW)),
@@ -110,11 +111,13 @@ class HsqlMigrationModelsTest {
 
 	@Test
 	void laterFailureRetainsEarlierPublicationAndSkipsRemainingModels() throws Exception {
-		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-failure;shutdown=true", "SA", "")) {
-			var plan = MigrationModelPlan
-					.of(List.of(new MigrationModel("first", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW),
+		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-failure;shutdown=true", "SA",
+				"")) {
+			var plan = MigrationModelPlan.of(
+					List.of(new MigrationModel("first", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW),
 							new MigrationModel("bad", "SELECT * FROM missing_input", Materialization.VIEW),
-							new MigrationModel("last", "SELECT 3 AS id FROM (VALUES(0))", Materialization.VIEW)), List.of());
+							new MigrationModel("last", "SELECT 3 AS id FROM (VALUES(0))", Materialization.VIEW)),
+					List.of());
 			var result = MigrationModelRunner.run(connection, plan);
 			assertFalse(result.isSuccess());
 			assertFalse(result.transactional());
@@ -134,9 +137,11 @@ class HsqlMigrationModelsTest {
 
 	@Test
 	void failedDataTestDoesNotClaimRollbackOfPublishedView() throws Exception {
-		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-data-test;shutdown=true", "SA", "")) {
-			var plan = MigrationModelPlan
-					.of(List.of(new MigrationModel("output", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW)), List.of());
+		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-data-test;shutdown=true", "SA",
+				"")) {
+			var plan = MigrationModelPlan.of(
+					List.of(new MigrationModel("output", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW)),
+					List.of());
 			var test = new MigrationModelDataTest("positive", "output", MigrationModelDataTest.Kind.EXPRESSION,
 					List.of(), List.of(), null, List.of(), "id > 1", null, null, null,
 					MigrationModelDataTest.Severity.ERROR);
@@ -151,11 +156,13 @@ class HsqlMigrationModelsTest {
 
 	@Test
 	void unsupportedConfigurationRejectsWholeSelectionBeforePublication() throws Exception {
-		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-unsupported;shutdown=true", "SA", "")) {
-			var plan = MigrationModelPlan.of(
-					List.of(new MigrationModel("first", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW), new MigrationModel(
-							"param", null, "SELECT 2 AS id FROM (VALUES(0))", Materialization.VIEW, java.util.Map.of("n", 1))),
-					List.of());
+		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:runner-hsql-unsupported;shutdown=true", "SA",
+				"")) {
+			var plan = MigrationModelPlan
+					.of(List.of(new MigrationModel("first", "SELECT 1 AS id FROM (VALUES(0))", Materialization.VIEW),
+							new MigrationModel("param", null, "SELECT 2 AS id FROM (VALUES(0))", Materialization.VIEW,
+									java.util.Map.of("n", 1))),
+							List.of());
 			assertThrows(IllegalArgumentException.class, () -> MigrationModelRunner.run(connection, plan));
 			try (var statement = connection.createStatement()) {
 				assertThrows(java.sql.SQLException.class, () -> statement.executeQuery("SELECT * FROM \"first\""));

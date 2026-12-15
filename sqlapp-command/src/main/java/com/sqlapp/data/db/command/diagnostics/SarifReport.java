@@ -74,9 +74,9 @@ public final class SarifReport {
 		summary.put("findings", result.summary().findings());
 		summary.put("suppressedFindings", result.summary().suppressedFindings());
 		summary.put("indeterminate", count(result.evaluations(), RuleOutcome.INDETERMINATE));
-		return DdlRiskReport.write(run("sqlapp/ddl-risk/", result.rulesetId(), result.rulesetVersion(),
-				result.rules(), result.evaluations(), result.findings(), targets, result.policy(),
-				result.policyResult(), result.configurationDiagnostics(), summary, afterSchema, baseDirectory));
+		return DdlRiskReport.write(run("sqlapp/ddl-risk/", result.rulesetId(), result.rulesetVersion(), result.rules(),
+				result.evaluations(), result.findings(), targets, result.policy(), result.policyResult(),
+				result.configurationDiagnostics(), summary, afterSchema, baseDirectory));
 	}
 
 	/**
@@ -84,8 +84,7 @@ public final class SarifReport {
 	 * @param expectedSchema expected Schema XML, which results point to
 	 * @param baseDirectory  directory that artifact paths are relative to
 	 */
-	public static String toSarif(final SchemaDriftResult result, final File expectedSchema,
-			final File baseDirectory) {
+	public static String toSarif(final SchemaDriftResult result, final File expectedSchema, final File baseDirectory) {
 		final Map<String, DiagnosticTarget> targets = new LinkedHashMap<>();
 		for (final SchemaDriftItem item : result.items()) {
 			targets.put(item.itemId(), item.target());
@@ -169,9 +168,8 @@ public final class SarifReport {
 			item.put("ruleId", evaluation.ruleId());
 			putIndex(item, ruleIndexes, evaluation.ruleId());
 			item.put("level", policy.failOnIndeterminate() ? "error" : "note");
-			item.put("message", Map.of("text", message(target,
-					"Could not decide: " + (evaluation.note() == null ? "the rule needs information that is missing."
-							: evaluation.note()),
+			item.put("message", Map.of("text", message(target, "Could not decide: "
+					+ (evaluation.note() == null ? "the rule needs information that is missing." : evaluation.note()),
 					null)));
 			item.put("locations", List.of(location(target, locator, artifact)));
 			item.put("partialFingerprints", Map.of(FINGERPRINT_KEY, fingerprint(evaluation.ruleId(), target)));
@@ -357,12 +355,12 @@ public final class SarifReport {
 								table = name;
 								nodes.add(new Node("TABLE", catalog, schema, null, name, line));
 							} else if (childOfTable && name != null) {
-								nodes.add(new Node("column".equals(element) ? "COLUMN" : "TABLE_CHILD", catalog,
-										schema, table, name, line));
+								nodes.add(new Node("column".equals(element) ? "COLUMN" : "TABLE_CHILD", catalog, schema,
+										table, name, line));
 							} else if (parent != null && name != null && parent[0].endsWith("s")
 									&& !"columns".equals(parent[0]) && table == null) {
-								nodes.add(new Node(element.toUpperCase(Locale.ROOT), catalog, schema, null, name,
-										line));
+								nodes.add(
+										new Node(element.toUpperCase(Locale.ROOT), catalog, schema, null, name, line));
 							}
 							stack.push(new String[] { element, name });
 						} else if (event == XMLStreamConstants.END_ELEMENT) {

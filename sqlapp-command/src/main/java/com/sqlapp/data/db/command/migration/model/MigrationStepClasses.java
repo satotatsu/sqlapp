@@ -57,8 +57,8 @@ public final class MigrationStepClasses implements AutoCloseable {
 		final MessageDigest sha256 = sha256();
 		for (final File entry : this.classpath) {
 			if (entry == null || !entry.exists()) {
-				throw new IllegalArgumentException("stepClasspath entry does not exist: "
-						+ (entry == null ? null : entry.getAbsolutePath()));
+				throw new IllegalArgumentException(
+						"stepClasspath entry does not exist: " + (entry == null ? null : entry.getAbsolutePath()));
 			}
 			try {
 				urls.add(entry.toURI().toURL());

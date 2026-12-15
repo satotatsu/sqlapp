@@ -62,7 +62,8 @@ class RehearseDdlCommandTest {
 	}
 
 	private long userTables() throws SQLException {
-		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+		try (Connection connection = dataSource.getConnection();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE "
 						+ "TABLE_SCHEMA NOT IN ('INFORMATION_SCHEMA', 'SYSTEM_LOBS')")) {
 			rs.next();
@@ -108,7 +109,8 @@ class RehearseDdlCommandTest {
 		command.run();
 		assertEquals(DdlRehearsalResult.Status.PASSED, command.getResult().status());
 		final String json = Files.readString(command.getReportFile().toPath(), StandardCharsets.UTF_8);
-		final Map<String, Object> map = tools.jackson.databind.json.JsonMapper.builder().build().readValue(json, Map.class);
+		final Map<String, Object> map = tools.jackson.databind.json.JsonMapper.builder().build().readValue(json,
+				Map.class);
 		assertEquals(DdlRehearsalReport.ARTIFACT_TYPE, map.get("artifactType"));
 		assertEquals("PASSED", map.get("status"));
 		assertEquals("REHEARSAL", map.get("evidence"));

@@ -373,6 +373,24 @@ public class GenerateHtmlDocsCommandTest {
 	}
 
 	private void assertMermaidDownloads(Path output) throws IOException {
+		// Verify the common viewer on overview, viewpoint, schema and table pages.
+		var frames = java.util.regex.Pattern.compile("<iframe[^>]*class=\"diagram-frame\"[^>]*>");
+		try (var paths = Files.walk(output)) {
+			for (Path html : paths.filter(path -> path.toString().endsWith(".html")).toList()) {
+				String content = Files.readString(html);
+				var matcher = frames.matcher(content);
+				if (!matcher.find()) {
+					continue;
+				}
+				assertTrue(content.contains("id=\"diagram-controls\""), html.toString());
+				assertTrue(content.contains("data-diagram-action=\"fit\""), html.toString());
+				assertTrue(content.contains("class=\"diagram-open\" target=\"_blank\" rel=\"noopener\""));
+				assertTrue(content.contains("class=\"diagram-download\" download"));
+				do {
+					assertTrue(matcher.group().matches(".*title=\"[^\"]+\".*"), html.toString());
+				} while (matcher.find());
+			}
+		}
 		try (var paths = Files.walk(output.resolve("diagrams"))) {
 			for (Path svg : paths.filter(path -> path.toString().endsWith(".svg")).toList()) {
 				Path mmd = svg.resolveSibling(svg.getFileName().toString().replaceFirst("\\.svg$", ".mmd"));

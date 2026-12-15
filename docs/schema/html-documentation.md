@@ -138,6 +138,13 @@ because pages, styles, scripts and diagrams use relative links.
 
 ## Scope and limitations
 
+Relationship diagrams on catalog, viewpoint, schema and table pages open fitted
+to a scrollable viewport. Use **Fit to view**, **100%**, or the **− / +** buttons
+to change scale; at larger scales, scroll to inspect the diagram. Fitted diagrams
+adjust when the window or active tab changes. The toolbar also opens the original
+SVG in a new tab or downloads it; Mermaid downloads remain available separately.
+These controls work with local `file://` pages without an additional library.
+
 - The generated HTML is a read-only representation; edit Schema XML, dictionary,
   logical-relation or viewpoint inputs and regenerate it to make changes.
 - Mermaid preserves schema relationships and identifiers but does not reproduce

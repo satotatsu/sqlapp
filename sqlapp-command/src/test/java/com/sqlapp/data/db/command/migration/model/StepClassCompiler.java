@@ -16,7 +16,9 @@ final class StepClassCompiler {
 	private StepClassCompiler() {
 	}
 
-	/** Source of a work that explodes each input row into an order and two lines. */
+	/**
+	 * Source of a work that explodes each input row into an order and two lines.
+	 */
 	static String explode(String packageName, String className, String initializedProperty) {
 		return """
 				package %s;

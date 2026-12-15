@@ -245,8 +245,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			final MigrationModelConfigurationResolver.Resolution models) throws IOException {
 		// The transform fingerprint covers the models and every step, with its class
 		// path digest.
-		return "sha256:" + MessageDigests.SHA256.checksumAsString(
-				(MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n"
+		return "sha256:" + MessageDigests.SHA256
+				.checksumAsString((MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n"
 						+ models.transform().fingerprint()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
 	}
 
@@ -322,8 +322,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		try (var connection = getDataSource().getConnection()) {
 			final var executor = com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
 			if (!inputs.models().transform().steps().isEmpty() && !executor.supportsTreeSteps()) {
-				throw new IllegalArgumentException("The model YAML has tree steps, which this engine does not run;"
-						+ " use a PostgreSQL engine.");
+				throw new IllegalArgumentException(
+						"The model YAML has tree steps, which this engine does not run;" + " use a PostgreSQL engine.");
 			}
 			if (!executor.supportsTransactions()) {
 				executor.validateModels(connection, inputs.models().plan().models());
@@ -483,8 +483,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			modelRebuildReview = MigrationModelRunner.review(connection, inputs.models().plan().models(),
 					new com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(replacement, lockTimeout, true));
 		} catch (java.sql.SQLException e) {
-			throw new CommandException("Model rebuild review failed (" + e.getClass().getName() + ", SQLSTATE "
-					+ e.getSQLState() + ").", e);
+			throw new CommandException(
+					"Model rebuild review failed (" + e.getClass().getName() + ", SQLSTATE " + e.getSQLState() + ").",
+					e);
 		}
 		info("Migration pipeline structural rebuilds known before the run: ", modelRebuildReview.size());
 		for (final String line : modelRebuildReview) {
@@ -818,9 +819,9 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	/**
-	 * What a resumed run needs to look up a MODELS commit whose acknowledgement
-	 * was lost. It is written only for a commit sent after every model was built
-	 * and every ERROR data test passed.
+	 * What a resumed run needs to look up a MODELS commit whose acknowledgement was
+	 * lost. It is written only for a commit sent after every model was built and
+	 * every ERROR data test passed.
 	 *
 	 * @param runId             model run ID
 	 * @param attemptId         transaction attempt ID
@@ -893,8 +894,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		} catch (java.sql.SQLException | RuntimeException e) {
 			throw new IllegalArgumentException("The outcome of the MODELS commit of run " + earlier.runId()
 					+ " cannot be looked up (" + e.getClass().getSimpleName()
-					+ (e instanceof java.sql.SQLException sql ? ", SQLSTATE " + sql.getSQLState() : "") + "). " + manual,
-					e);
+					+ (e instanceof java.sql.SQLException sql ? ", SQLSTATE " + sql.getSQLState() : "") + "). "
+					+ manual, e);
 		}
 		if ("aborted".equals(status)) {
 			info("Migration pipeline: the MODELS transaction ", commit.transactionId(), " of run ", earlier.runId(),
@@ -903,7 +904,8 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		}
 		if (!"committed".equals(status)) {
 			throw new IllegalArgumentException("The MODELS commit of run " + earlier.runId() + " is "
-					+ (status == null ? "no longer known to the server" : status) + ", so it cannot be resumed. " + manual);
+					+ (status == null ? "no longer known to the server" : status) + ", so it cannot be resumed. "
+					+ manual);
 		}
 		final String note = "commit confirmed after the acknowledgement was lost (transaction " + commit.transactionId()
 				+ "); outputs are not checked for later external changes";

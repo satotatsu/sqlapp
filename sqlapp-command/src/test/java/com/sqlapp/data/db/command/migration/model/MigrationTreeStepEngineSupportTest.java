@@ -19,15 +19,16 @@ import com.sqlapp.data.schemas.migration.MigrationModelPlan;
 import com.sqlapp.data.schemas.migration.MigrationTransformPlan;
 import com.sqlapp.data.schemas.migration.MigrationTreeStep;
 
-/** Engines without verified tree-step support reject a run before any change. */
+/**
+ * Engines without verified tree-step support reject a run before any change.
+ */
 class MigrationTreeStepEngineSupportTest {
 
 	MigrationTransformPlan plan() {
 		var table = new Table("target");
 		table.getColumns().add(new Column("id").setDataType(DataType.INT));
-		var models = MigrationModelPlan.of(
-				List.of(new MigrationModel("first", null, "SELECT 1 AS id", MigrationModel.Materialization.TABLE,
-						Map.of())),
+		var models = MigrationModelPlan.of(List.of(
+				new MigrationModel("first", null, "SELECT 1 AS id", MigrationModel.Materialization.TABLE, Map.of())),
 				List.of());
 		var step = new MigrationTreeStep("step", "1", List.of("first"),
 				List.of(MigrationTreeStep.TableName.of(null, "target")), MigrationTreeStep.Replacement.APPEND,
@@ -42,8 +43,8 @@ class MigrationTreeStepEngineSupportTest {
 					() -> MigrationModelRunner.run(duckdb, plan(), MigrationModelRunner.Options.DEFAULT));
 			assertTrue(failure.getMessage().contains("tree steps"), failure.getMessage());
 			assertTrue(duckdb.getAutoCommit());
-			try (var rows = duckdb.createStatement().executeQuery(
-					"SELECT count(*) FROM information_schema.tables WHERE table_name = 'first'")) {
+			try (var rows = duckdb.createStatement()
+					.executeQuery("SELECT count(*) FROM information_schema.tables WHERE table_name = 'first'")) {
 				rows.next();
 				assertEquals(0, rows.getInt(1));
 			}

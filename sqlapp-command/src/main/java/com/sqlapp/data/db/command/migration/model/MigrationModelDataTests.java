@@ -148,8 +148,8 @@ public final class MigrationModelDataTests {
 	private static String tableRelation(final MigrationModelExecutor executor, final MigrationTreeStep step,
 			final String name) {
 		final var write = step.writes().stream().filter(candidate -> candidate.toString().equalsIgnoreCase(name))
-				.findFirst().orElseThrow(() -> new IllegalArgumentException(
-						"Step " + step.name() + " does not write " + name));
+				.findFirst()
+				.orElseThrow(() -> new IllegalArgumentException("Step " + step.name() + " does not write " + name));
 		return (write.schemaName() == null ? "" : executor.identifier(write.schemaName()) + ".")
 				+ executor.identifier(write.tableName());
 	}
@@ -177,8 +177,8 @@ public final class MigrationModelDataTests {
 		if (test.kind() == Kind.ROW_COUNT) {
 			final boolean ok = (test.min() == null || count >= test.min())
 					&& (test.max() == null || count <= test.max());
-			return new Result(test.id(), owner, test.kind(), test.severity(), ok ? Status.PASS : failed(test),
-					count, elapsed, ok ? null : "row count " + count + " is outside " + range(test));
+			return new Result(test.id(), owner, test.kind(), test.severity(), ok ? Status.PASS : failed(test), count,
+					elapsed, ok ? null : "row count " + count + " is outside " + range(test));
 		}
 		return new Result(test.id(), owner, test.kind(), test.severity(), count == 0 ? Status.PASS : failed(test),
 				count, elapsed,

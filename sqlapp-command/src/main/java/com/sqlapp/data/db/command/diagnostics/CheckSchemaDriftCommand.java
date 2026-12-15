@@ -82,7 +82,9 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	private String databaseVersion;
 	/** INFO, WARNING, ERROR or NONE; conflicts with the same policy setting. */
 	private String failOnSeverity;
-	/** Fails on an indeterminate outcome; conflicts with the same policy setting. */
+	/**
+	 * Fails on an indeterminate outcome; conflicts with the same policy setting.
+	 */
 	private Boolean failOnIndeterminate;
 
 	/** Result of the last completed run, or {@code null}. */
@@ -107,9 +109,9 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 			} else {
 				final Instant readAt = Instant.now();
 				actual = readDatabase(expected);
-				inputs = new SchemaDriftReport.Inputs(inputs.expectedSchemaFile(), inputs.expectedSha256(), null,
-						null, inputs.configurationFile(), inputs.configurationSha256(),
-						SchemaDriftReport.SOURCE_DATABASE, readAt.toString());
+				inputs = new SchemaDriftReport.Inputs(inputs.expectedSchemaFile(), inputs.expectedSha256(), null, null,
+						inputs.configurationFile(), inputs.configurationSha256(), SchemaDriftReport.SOURCE_DATABASE,
+						readAt.toString());
 			}
 			stage = "check";
 			final SchemaDriftOptions options = SchemaDriftOptions.defaults().withPolicy(settings.policy())
@@ -163,8 +165,8 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 
 	// ------------------------------------------------------------------ settings
 
-	private record Settings(File expected, File actual, File report, File markdown, File sarif, String product, String version,
-			DiagnosticPolicy policy, List<String> inputNotes, File config, File policyFile) {
+	private record Settings(File expected, File actual, File report, File markdown, File sarif, String product,
+			String version, DiagnosticPolicy policy, List<String> inputNotes, File config, File policyFile) {
 	}
 
 	private Settings settings() {
@@ -199,9 +201,8 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 		final SchemaDriftConfigurationFile.Configuration configuration = SchemaDriftConfigurationFile.read(configFile);
 		return new Settings(configuration.expectedSchemaFile(), configuration.actualSchemaFile(),
 				configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
-				configuration.databaseProduct(),
-				configuration.databaseVersion(), configuration.policy(), configuration.inputNotes(),
-				configFile.getAbsoluteFile(), null);
+				configuration.databaseProduct(), configuration.databaseVersion(), configuration.policy(),
+				configuration.inputNotes(), configFile.getAbsoluteFile(), null);
 	}
 
 	private Settings fromProperties() {
@@ -233,8 +234,8 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 					policy.ruleSeverities(), policy.suppressions());
 		}
 		return new Settings(expectedSchemaFile.getAbsoluteFile(), absolute(actualSchemaFile), absolute(reportFile),
-				absolute(markdownReportFile), absolute(sarifReportFile), databaseProduct, databaseVersion, policy, List.of(), null,
-				absolute(policyFile));
+				absolute(markdownReportFile), absolute(sarifReportFile), databaseProduct, databaseVersion, policy,
+				List.of(), null, absolute(policyFile));
 	}
 
 	private static void addIfSet(final List<String> names, final String name, final Object value) {
@@ -314,9 +315,9 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 	 */
 	private DbCommonObject<?> readDatabase(final DbCommonObject<?> expected) {
 		if (!(expected instanceof Catalog || expected instanceof Schema)) {
-			throw new DiagnosticConfigurationException("Reading the actual database needs an expected Catalog or "
-					+ "Schema XML; the expected input is a " + expected.getClass().getSimpleName()
-					+ ". Use actualSchemaFile for it.");
+			throw new DiagnosticConfigurationException(
+					"Reading the actual database needs an expected Catalog or " + "Schema XML; the expected input is a "
+							+ expected.getClass().getSimpleName() + ". Use actualSchemaFile for it.");
 		}
 		final DbCommonObject<?>[] holder = new DbCommonObject<?>[1];
 		executeNoTranAndClose(getDataSource(), connection -> {
@@ -356,7 +357,9 @@ public class CheckSchemaDriftCommand extends AbstractDataSourceCommand {
 		return holder[0];
 	}
 
-	/** Reads one schema, or returns {@code null} when the database does not have it. */
+	/**
+	 * Reads one schema, or returns {@code null} when the database does not have it.
+	 */
 	private static Schema readSchema(final Connection connection, final Dialect dialect, final String catalogName,
 			final String schemaName) throws SQLException {
 		final SchemaReader reader = dialect.getCatalogReader().getSchemaReader();

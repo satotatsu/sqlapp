@@ -54,11 +54,11 @@ public final class MigrationModelRunner {
 	/**
 	 * @param materialization the model's materialization, or null for a tree step
 	 * @param tree            the tree execution evidence of a step (operations,
-	 *                        root batches and counts, no row values), or null.
-	 *                        It is kept when the run rolls back. The session
-	 *                        never owns the run transaction, so its outcome is
-	 *                        {@code PENDING}; {@link #status()} and
-	 *                        {@link Result} say whether the run committed.
+	 *                        root batches and counts, no row values), or null. It
+	 *                        is kept when the run rolls back. The session never
+	 *                        owns the run transaction, so its outcome is
+	 *                        {@code PENDING}; {@link #status()} and {@link Result}
+	 *                        say whether the run committed.
 	 */
 	public record ModelResult(String name, MigrationModel.Materialization materialization, Status status,
 			long elapsedMillis, String message, com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult tree) {
@@ -199,8 +199,7 @@ public final class MigrationModelRunner {
 		Objects.requireNonNull(transform, "plan");
 		Objects.requireNonNull(options, "options");
 		final MigrationModelPlan plan = transform.models();
-		final List<MigrationModel> selected = nodes.stream()
-				.filter(MigrationTransformPlan.ModelNode.class::isInstance)
+		final List<MigrationModel> selected = nodes.stream().filter(MigrationTransformPlan.ModelNode.class::isInstance)
 				.map(node -> ((MigrationTransformPlan.ModelNode) node).model()).toList();
 		final List<MigrationTreeStep> steps = nodes.stream().filter(MigrationTransformPlan.StepNode.class::isInstance)
 				.map(node -> ((MigrationTransformPlan.StepNode) node).step()).toList();
@@ -260,10 +259,11 @@ public final class MigrationModelRunner {
 				if (node instanceof MigrationTransformPlan.StepNode stepNode) {
 					try {
 						final var tree = buildStep(connection, plan, executor, stepNode.step());
-						results.add(new ModelResult(node.name(), null, Status.SUCCESS, elapsedMillis(started),
-								"tree step " + stepNode.step().replacement() + ": " + tree.operations().size()
-										+ " operations, " + tree.completedRootBatches() + " root batches",
-								tree));
+						results.add(
+								new ModelResult(node.name(), null, Status.SUCCESS, elapsedMillis(started),
+										"tree step " + stepNode.step().replacement() + ": " + tree.operations().size()
+												+ " operations, " + tree.completedRootBatches() + " root batches",
+										tree));
 					} catch (SQLException | RuntimeException failure) {
 						failed = "step " + node.name();
 						results.add(new ModelResult(node.name(), null, Status.FAILED, elapsedMillis(started),
@@ -374,7 +374,8 @@ public final class MigrationModelRunner {
 	 * values. Suppressed failures are copied the same way.
 	 */
 	static SQLException redacted(final Throwable failure, final MigrationModelExecutor executor) {
-		final Exception exception = failure instanceof Exception e ? e : new RuntimeException(failure.getClass().getName());
+		final Exception exception = failure instanceof Exception e ? e
+				: new RuntimeException(failure.getClass().getName());
 		final SQLException sql = failure instanceof SQLException e ? e : null;
 		final SQLException copy = new SQLException(
 				com.sqlapp.jdbc.bulk.MigrationModelFailures.describe(exception, executor),
@@ -417,8 +418,8 @@ public final class MigrationModelRunner {
 	}
 
 	/**
-	 * Runs a tree step on the run transaction: the session is built from the
-	 * step's tables and runs in borrowed mode, so it never commits.
+	 * Runs a tree step on the run transaction: the session is built from the step's
+	 * tables and runs in borrowed mode, so it never commits.
 	 */
 	private static com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult buildStep(final Connection connection,
 			final MigrationModelPlan plan, final MigrationModelExecutor executor, final MigrationTreeStep step)
@@ -460,9 +461,9 @@ public final class MigrationModelRunner {
 					}
 				}
 				if (matches.size() != 1) {
-					throw new IllegalArgumentException("Step " + step.name() + (matches.isEmpty()
-							? " does not declare " + name + " in writes"
-							: " writes more than one table named " + name + "; qualify it with the schema"));
+					throw new IllegalArgumentException(
+							"Step " + step.name() + (matches.isEmpty() ? " does not declare " + name + " in writes"
+									: " writes more than one table named " + name + "; qualify it with the schema"));
 				}
 				return matches.getFirst();
 			}
@@ -495,8 +496,8 @@ public final class MigrationModelRunner {
 			for (final String name : entry.getValue()) {
 				final var table = schema == null ? null : schema.getTables().get(name);
 				if (table == null) {
-					throw new IllegalArgumentException(
-							"Step " + step.name() + " writes " + entry.getKey() + "." + name + ", which does not exist");
+					throw new IllegalArgumentException("Step " + step.name() + " writes " + entry.getKey() + "." + name
+							+ ", which does not exist");
 				}
 				tables.add(table);
 			}

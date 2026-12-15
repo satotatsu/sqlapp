@@ -35,11 +35,10 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Rehearses a migration on an empty, disposable database: creates the schema
- * of {@link #getBeforeSchemaFile() beforeSchemaFile}, runs the generated diff
- * SQL (or {@link #getSqlFiles() sqlFiles}), reads the database back, compares
- * it with {@link #getAfterSchemaFile() afterSchemaFile} and drops what it
- * created.
+ * Rehearses a migration on an empty, disposable database: creates the schema of
+ * {@link #getBeforeSchemaFile() beforeSchemaFile}, runs the generated diff SQL
+ * (or {@link #getSqlFiles() sqlFiles}), reads the database back, compares it
+ * with {@link #getAfterSchemaFile() afterSchemaFile} and drops what it created.
  * <p>
  * The {@link #getDataSource() data source} is used only with
  * {@link #isRehearsalEnabled() rehearsalEnabled}; every schema of the inputs
@@ -150,8 +149,8 @@ public class RehearseDdlCommand extends AbstractDataSourceCommand {
 				outputs.add(file.getAbsoluteFile());
 			}
 		}
-		final List<File> all = new ArrayList<>(List.of(beforeSchemaFile.getAbsoluteFile(),
-				afterSchemaFile.getAbsoluteFile()));
+		final List<File> all = new ArrayList<>(
+				List.of(beforeSchemaFile.getAbsoluteFile(), afterSchemaFile.getAbsoluteFile()));
 		sqlFiles.forEach(file -> all.add(file.getAbsoluteFile()));
 		if (policyFile != null) {
 			all.add(policyFile.getAbsoluteFile());
@@ -203,8 +202,8 @@ public class RehearseDdlCommand extends AbstractDataSourceCommand {
 		return result;
 	}
 
-	private DdlRehearsalCommandException failure(final FailureKind kind, final String stage,
-			final RuntimeException e, final DdlRehearsalReport.Inputs inputs, final Instant generatedAt) {
+	private DdlRehearsalCommandException failure(final FailureKind kind, final String stage, final RuntimeException e,
+			final DdlRehearsalReport.Inputs inputs, final Instant generatedAt) {
 		final DdlRehearsalCommandException failure = new DdlRehearsalCommandException(kind,
 				"DDL rehearsal failed (" + kind + ", " + stage + "): " + e.getMessage(), null, e);
 		if (reportFile != null && kind != FailureKind.IO_ERROR && !"configuration".equals(stage)) {

@@ -165,8 +165,8 @@ class CheckSchemaDriftCommandTest {
 		assertEquals(FailureKind.CONFIGURATION_ERROR,
 				assertThrows(SchemaDriftCommandException.class, both::run).getFailureKind());
 
-		final File config = write("bad.yaml", "expectedSchemaFile: expected.xml\nactualSchemaFile: expected.xml\n"
-				+ "url: jdbc:hsqldb:mem:x\n");
+		final File config = write("bad.yaml",
+				"expectedSchemaFile: expected.xml\nactualSchemaFile: expected.xml\n" + "url: jdbc:hsqldb:mem:x\n");
 		final CheckSchemaDriftCommand unknown = new CheckSchemaDriftCommand();
 		unknown.setConfigFile(config);
 		final SchemaDriftCommandException e = assertThrows(SchemaDriftCommandException.class, unknown::run);
@@ -246,8 +246,8 @@ class CheckSchemaDriftCommandTest {
 		assertNotNull(inputs.get("actualReadAt"));
 		assertFalse(Files.readString(dir.resolve("same.json")).contains("jdbc:"));
 
-		execute(dataSource, "ALTER TABLE CUSTOMER ADD COLUMN NOTE VARCHAR(10)", "ALTER TABLE CUSTOMER ALTER COLUMN "
-				+ "NAME SET DATA TYPE VARCHAR(50)");
+		execute(dataSource, "ALTER TABLE CUSTOMER ADD COLUMN NOTE VARCHAR(10)",
+				"ALTER TABLE CUSTOMER ALTER COLUMN " + "NAME SET DATA TYPE VARCHAR(50)");
 		final CheckSchemaDriftCommand live = new CheckSchemaDriftCommand();
 		live.setExpectedSchemaFile(expected);
 		live.setDataSource(dataSource);

@@ -15,7 +15,7 @@
 			<div id="Compact" data-default="true">
 				<div class="diagram-container">
 					<p><a href="../diagrams/@{relations.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
-					<iframe class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}.@{_diagramExtension}" style="@{relations.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}.@{_diagramExtension}" style="@{relations.iframeStyle}"></iframe>
 				</div>
 			</div>
 			@end{}
@@ -23,7 +23,7 @@
 			<div id="LogicalCompact">
 				<div class="diagram-container">
 					<p><a href="../diagrams/@{relations_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
-					<iframe class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}_logical.@{_diagramExtension}" style="@{relations_logical.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="../diagrams/@{objectFullPath(obj)}_logical.@{_diagramExtension}" style="@{relations_logical.iframeStyle}"></iframe>
 				</div>
 			</div>
 			@end{}

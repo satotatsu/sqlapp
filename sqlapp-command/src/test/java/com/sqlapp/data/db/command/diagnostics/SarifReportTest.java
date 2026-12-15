@@ -104,8 +104,8 @@ class SarifReportTest {
 
 		JsonNode drop = null;
 		for (final JsonNode result : run.get("results")) {
-			final String name = result.get("locations").get(0).get("logicalLocations").get(0)
-					.get("fullyQualifiedName").asString();
+			final String name = result.get("locations").get(0).get("logicalLocations").get(0).get("fullyQualifiedName")
+					.asString();
 			if (name.endsWith("customer.legacy_code") && "error".equals(result.get("level").asString())) {
 				drop = result;
 			}
@@ -155,18 +155,17 @@ class SarifReportTest {
 		assertEquals("sqlapp/schema-drift/", run.get("automationDetails").get("id").asString());
 		int indeterminate = 0;
 		for (final JsonNode result : run.get("results")) {
-			assertEquals("expected.xml", result.get("locations").get(0).get("physicalLocation")
-					.get("artifactLocation").get("uri").asString());
+			assertEquals("expected.xml", result.get("locations").get(0).get("physicalLocation").get("artifactLocation")
+					.get("uri").asString());
 			// The suppressed finding is an accepted risk and not an alert.
-			assertFalse(result.get("message").get("text").asString().contains("legacy_code"),
-					result.toString());
+			assertFalse(result.get("message").get("text").asString().contains("legacy_code"), result.toString());
 			if ("INDETERMINATE".equals(result.get("properties").get("outcome").asString())) {
 				indeterminate++;
 				// The policy fails on indeterminate outcomes, so the alert is an error.
 				assertEquals("error", result.get("level").asString());
 				assertTrue(result.get("message").get("text").asString().contains("Could not decide"));
-				assertEquals(lineOf(expected, "<column name=\"status\""), result.get("locations").get(0)
-						.get("physicalLocation").get("region").get("startLine").asInt());
+				assertEquals(lineOf(expected, "<column name=\"status\""),
+						result.get("locations").get(0).get("physicalLocation").get("region").get("startLine").asInt());
 			}
 		}
 		assertEquals(1, run.get("properties").get("summary").get("suppressedFindings").asInt());
@@ -199,8 +198,8 @@ class SarifReportTest {
 		final DiagnoseDdlRiskCommand withConfig = new DiagnoseDdlRiskCommand();
 		withConfig.setConfigFile(write("ddl.yaml", "beforeSchemaFile: before.xml\nafterSchemaFile: after.xml\n"));
 		withConfig.setSarifReportFile(dir.resolve("x.sarif").toFile());
-		assertTrue(assertThrows(DdlRiskCommandException.class, withConfig::run).getMessage()
-				.contains("sarifReportFile"));
+		assertTrue(
+				assertThrows(DdlRiskCommandException.class, withConfig::run).getMessage().contains("sarifReportFile"));
 	}
 
 	@Test

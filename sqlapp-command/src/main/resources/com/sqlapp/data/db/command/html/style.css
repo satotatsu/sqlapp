@@ -418,3 +418,12 @@ details.columnFilter,
         min-width: 160px;
     }
 }
+/* Relationship diagrams retain their original dimensions inside a bounded viewport. */
+.diagram-container { min-width: 0; max-width: 100%; }
+.diagram-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.diagram-controls button, .diagram-controls a { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--primary); font: inherit; cursor: pointer; }
+.diagram-controls button:disabled { opacity: .45; cursor: default; }
+.diagram-scale { min-width: 4em; text-align: center; }
+.diagram-viewport { width: 100%; height: 65vh; min-height: 240px; overflow: auto; border: 1px solid var(--border); background: var(--surface); }
+.diagram-canvas { position: relative; overflow: hidden; }
+.diagram-canvas > .diagram-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; max-width: none; }

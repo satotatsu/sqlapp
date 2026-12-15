@@ -86,11 +86,11 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 
 	/**
 	 * Drop and recreate an output whose kind or structure changed, together with
-	 * the selected sqlapp-managed views that depend on it. Objects that sqlapp
-	 * does not recreate, such as indexes, grants and comments, are lost; they are
-	 * logged before the run (see {@link #getRebuildReview()}) and in the model
-	 * results. Off by default: such a change then fails before any output
-	 * changes. PostgreSQL only.
+	 * the selected sqlapp-managed views that depend on it. Objects that sqlapp does
+	 * not recreate, such as indexes, grants and comments, are lost; they are logged
+	 * before the run (see {@link #getRebuildReview()}) and in the model results.
+	 * Off by default: such a change then fails before any output changes.
+	 * PostgreSQL only.
 	 */
 	private boolean rebuildStructure;
 
@@ -214,8 +214,8 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 			final var settings = new MigrationModelExecutionSettings(replacement, lockTimeout, rebuildStructure);
 			if (rebuildStructure) {
 				rebuildReview = MigrationModelRunner.review(connection, selectedModels, settings);
-				info("Migration model structural rebuilds: ", rebuildReview.isEmpty() ? "none known before the run"
-						: rebuildReview.size());
+				info("Migration model structural rebuilds: ",
+						rebuildReview.isEmpty() ? "none known before the run" : rebuildReview.size());
 				for (final String line : rebuildReview) {
 					warn("Migration model " + line);
 				}
@@ -225,8 +225,8 @@ public class ExecuteMigrationModelsCommand extends AbstractDataSourceCommand {
 						new MigrationModelRunner.Options(fullRefresh,
 								dataTestsEnabled ? resolved.dataTests() : List.of(), settings, this::beforeCommit));
 			} catch (final MigrationModelTransactionException e) {
-				if (e.outcome() == MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN
-						&& commitAttempt != null && commitAttempt.attemptId().equals(e.attemptId())) {
+				if (e.outcome() == MigrationModelTransactionException.Outcome.COMMIT_UNCERTAIN && commitAttempt != null
+						&& commitAttempt.attemptId().equals(e.attemptId())) {
 					uncertainCommit = commitAttempt;
 				}
 				if (e.result() == null) {

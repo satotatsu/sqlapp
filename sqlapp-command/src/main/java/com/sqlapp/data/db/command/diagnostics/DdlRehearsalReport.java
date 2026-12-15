@@ -108,16 +108,16 @@ public final class DdlRehearsalReport {
 	public static String toMarkdown(final DdlRehearsalResult result) {
 		final StringBuilder md = new StringBuilder();
 		md.append("# DDL rehearsal\n\n");
-		md.append("- Status: **").append(result.status()).append("**").append(result.policyPassed() ? "" : " (policy failed)")
-				.append("\n");
+		md.append("- Status: **").append(result.status()).append("**")
+				.append(result.policyPassed() ? "" : " (policy failed)").append("\n");
 		md.append("- Reason: ").append(result.reason()).append("\n");
 		md.append("- Database: ").append(result.database().productName()).append(" ")
 				.append(result.database().productVersion()).append("\n");
 		for (final String warning : result.database().warnings()) {
 			md.append("- Warning: ").append(warning).append("\n");
 		}
-		md.append("- Statements: ").append(result.statements().size()).append(" (setup ")
-				.append(result.setup().size()).append(")\n");
+		md.append("- Statements: ").append(result.statements().size()).append(" (setup ").append(result.setup().size())
+				.append(")\n");
 		md.append("- Cleanup: ").append(result.cleanup())
 				.append(result.cleanupMessage() != null ? " - " + result.cleanupMessage() : "").append("\n\n");
 		md.append("> ").append(NOTICE).append("\n\n");

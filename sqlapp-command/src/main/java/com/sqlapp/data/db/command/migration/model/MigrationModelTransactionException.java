@@ -32,9 +32,10 @@ public class MigrationModelTransactionException extends SQLException {
 		 */
 		ROLLBACK_UNCONFIRMED,
 		/**
-		 * The run committed or rolled back as {@link MigrationModelTransactionException#result()}
-		 * shows, but auto-commit could not be restored afterwards. The outcome is
-		 * known; the connection must be discarded.
+		 * The run committed or rolled back as
+		 * {@link MigrationModelTransactionException#result()} shows, but auto-commit
+		 * could not be restored afterwards. The outcome is known; the connection must
+		 * be discarded.
 		 */
 		CONNECTION_RESTORE_FAILED
 	}
