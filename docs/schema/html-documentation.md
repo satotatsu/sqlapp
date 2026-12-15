@@ -31,6 +31,10 @@ Schema model or supplied dictionary files.
 
 ## Table details
 
+Detail headers group the object type and title together, with the physical name
+below when a display name exists. Schema and owner information appear alongside
+the title on wide screens and wrap below it on narrow screens.
+
 Each table has a detail page. Its **Base** tab contains the table and column
 definition together with available keys, constraints, indexes, statements and
 database-specific metadata. Additional tabs appear only when their data exists,

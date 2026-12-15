@@ -1,27 +1,33 @@
 <header class="object-hero">
-	<div class="object-hero-head">
-		<span class="object-type">@{_title}</span>
+	<div class="object-summary">
+		<div class="object-hero-head">
+			<span class="object-type">@{_title}</span>
+			@if{isEmpty(obj.displayName)}
+			<h1>@{escape(obj.name)}</h1>
+			@end{}
+			@if{isNotEmpty(obj.displayName)}
+			<h1>@{escape(obj.displayName)}</h1>
+			@end{}
+		</div>
+		@if{isNotEmpty(obj.displayName)}
+		<div class="object-display-name">@{escape(obj.name)}</div>
+		@end{}
+		@if{isNotEmpty(obj.displayRemarks)}
+		<div class="object-description">@{escape(obj.displayRemarks)}</div>
+		@end{}
 	</div>
-	@if{isEmpty(obj.displayName)}
-	<h1>@{escape(obj.name)}</h1>
-	@end{}
-	@if{isNotEmpty(obj.displayName)}
-	<h1>@{escape(obj.displayName)}</h1>
-	<div class="object-display-name">@{escape(obj.name)}</div>
-	@end{}
-	@if{isNotEmpty(obj.displayRemarks)}
-	<div class="object-description">@{escape(obj.displayRemarks)}</div>
-	@end{}
-	@if{obj instanceof com.sqlapp.data.schemas.properties.SchemaNameGetter && isNotEmpty(obj.schemaName)}
-	<div class="object-meta">
-	<span class="object-meta-label">@{getMessage("SchemaName")}</span>
-	<a class="schema-badge" href="../schemas/@{obj.schemaName}.html">@{coalesce(obj.?schema.?displayName, obj.schemaName)}</a></dd>
+	<div class="object-metadata">
+		@if{obj instanceof com.sqlapp.data.schemas.properties.SchemaNameGetter && isNotEmpty(obj.schemaName)}
+		<div class="object-meta">
+			<span class="object-meta-label">@{getMessage("SchemaName")}</span>
+			<a class="schema-badge" href="../schemas/@{obj.schemaName}.html">@{escape(coalesce(obj.?schema.?displayName, obj.schemaName))}</a>
+		</div>
+		@end{}
+		@if{obj instanceof com.sqlapp.data.schemas.Mview && isNotEmpty(obj.ownerName)}
+		<div class="object-meta">
+			<span class="object-meta-label">@{getMessage("OwnerName")}</span>
+			<span>@{escape(obj.ownerName)}</span>
+		</div>
+		@end{}
 	</div>
-	@end{}
-	@if{obj instanceof com.sqlapp.data.schemas.Mview && isNotEmpty(obj.ownerName)}
-	<div class="object-meta">
-	<span class="object-meta-label">@{getMessage("OwnerName")}</span>
-	<span>@{escape(obj.ownerName)}</span>
-	</div>
-	@end{}
 </header>
