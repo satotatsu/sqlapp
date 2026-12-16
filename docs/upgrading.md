@@ -8,6 +8,13 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## TOML root values
+
+Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing
+invalid TOML. When calling `TomlConverter.toJsonString`, place lists under a named
+key, for example `Map.of("items", rows)`. The command row-export format already
+uses object roots and requires no configuration change.
+
 ## Apache POI 6
 
 `sqlapp-core` and `sqlapp-command` now expose Apache POI 6.0.1 instead of 5.5.1.

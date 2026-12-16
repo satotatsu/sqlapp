@@ -8,9 +8,9 @@ apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 dependencies {
 	// Direct dependencies also carry security floors to Maven consumers, where
 	// a dependency's dependencyManagement is not inherited by the application.
-	implementation('io.netty:netty-all:4.1.142.Final')
-	implementation('io.netty:netty-handler:4.1.142.Final')
-	implementation('io.netty:netty-transport-native-epoll:4.1.142.Final')
+	implementation('io.netty:netty-all:4.2.22.Final')
+	implementation('io.netty:netty-handler:4.2.22.Final')
+	implementation('io.netty:netty-transport-native-epoll:4.2.22.Final')
 	['core', 'databind'].each { name ->
 		implementation("com.fasterxml.jackson.core:jackson-${name}:2.21.10")
 	}
@@ -39,19 +39,20 @@ dependencies {
 
 	// Hadoop still requests older libraries. Publish these BOM alignments
 	// so consumers receive the fixes too (see docs/development/dependency-security.md).
-	implementation(platform('io.netty:netty-bom:4.1.142.Final'))
-	implementation(platform('com.fasterxml.jackson:jackson-bom:2.21.10'))
+	implementation(platform("io.netty:netty-bom:4.2.22.Final"))
+	implementation(platform("tools.jackson:jackson-bom:3.3.1"))
 	// These are already required by Hadoop/Parquet; keep explicit security floors.
 	implementation('com.google.guava:guava:33.8.0-jre')
 	implementation('org.apache.commons:commons-configuration2:2.15.1')
 	implementation('com.nimbusds:nimbus-jose-jwt:10.11.1')
-	implementation('org.apache.zookeeper:zookeeper:3.8.8') {
+	implementation('org.apache.zookeeper:zookeeper:3.9.7') {
 		// sqlapp uses Log4j; do not introduce ZooKeeper's optional logging backend.
 		exclude group: 'ch.qos.logback'
 	}
-	implementation('org.apache.zookeeper:zookeeper-jute:3.8.8')
+	implementation('org.apache.zookeeper:zookeeper-jute:3.9.7')
 	implementation('org.bouncycastle:bcprov-jdk18on:1.87')
 	implementation('org.xerial.snappy:snappy-java:1.1.10.12')
+	// Parquet 1.17 uses the legacy package; aircompressor-v3 cannot replace it.
 	implementation('io.airlift:aircompressor:2.0.3')
 	// Keep the Kerby family aligned with the ASN.1 security fix.
 	['kerb-core', 'kerb-util', 'kerb-crypto', 'kerby-pkix', 'kerby-asn1',
@@ -81,7 +82,7 @@ dependencies {
 	[
 		'core',
 		'databind'
-	].each { name -> api "tools.jackson.core:jackson-${name}:3.1.10" }
+	].each { name -> api "tools.jackson.core:jackson-${name}:3.3.1" }
 	//api("com.fasterxml.jackson.core:jackson-annotations:3.0-rc5")
 	//api("tools.jackson.module:jackson-module-jaxb-annotations:3.1.3")
 	
@@ -90,7 +91,7 @@ dependencies {
 		'yaml',
 		'toml',
 		'csv'
-	].each { name -> api "tools.jackson.dataformat:jackson-dataformat-${name}:3.1.10" }
+	].each { name -> api "tools.jackson.dataformat:jackson-dataformat-${name}:3.3.1" }
 	
 	//DIFF
 	//api 'com.googlecode.java-diff-utils:diffutils:1.3.0'

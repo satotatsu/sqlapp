@@ -5,6 +5,13 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## TOMLのルート値 {#toml-root-values}
+
+Jackson 3.3 は、TOML出力時のルート配列を、無効なTOMLとして出力する代わりに拒否します。
+`TomlConverter.toJsonString` を呼び出す場合は、`Map.of("items", rows)` のように、
+リストを名前付きキーの下に配置してください。コマンドの行エクスポート形式は既に
+オブジェクトをルートに使うため、設定変更は不要です。
+
 ## Apache POI 6 {#apache-poi-6}
 
 `sqlapp-core` と `sqlapp-command` が公開する Apache POI を 5.5.1 から 6.0.1 へ更新しました。
