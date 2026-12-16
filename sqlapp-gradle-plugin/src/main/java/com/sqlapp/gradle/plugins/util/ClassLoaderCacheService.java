@@ -30,8 +30,7 @@ import com.sqlapp.data.db.dialect.DialectResolver;
  * daemon releases their jar files (Windows file locks) and a later build picks
  * up rebuilt jars.
  */
-public abstract class ClassLoaderCacheService
-		implements BuildService<BuildServiceParameters.None>, AutoCloseable {
+public abstract class ClassLoaderCacheService implements BuildService<BuildServiceParameters.None>, AutoCloseable {
 
 	public static final String NAME = "sqlappClassLoaderCache";
 
@@ -53,9 +52,9 @@ public abstract class ClassLoaderCacheService
 	}
 
 	/**
-	 * Returns the class loader for the classpath, creating it on first use in
-	 * this build. A file whose size or modification time changed gets a new
-	 * class loader.
+	 * Returns the class loader for the classpath, creating it on first use in this
+	 * build. A file whose size or modification time changed gets a new class
+	 * loader.
 	 *
 	 * @param files runtime classpath in classpath order
 	 * @return the class loader

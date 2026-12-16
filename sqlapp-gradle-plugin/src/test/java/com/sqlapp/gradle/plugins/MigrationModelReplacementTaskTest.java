@@ -9,7 +9,8 @@ import com.sqlapp.data.db.command.migration.pipeline.RunMigrationPipelineCommand
 import com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement;
 
 class MigrationModelReplacementTaskTest {
-	@Test void modelAndPipelineDefaultsAndOverridesReachCommands() {
+	@Test
+	void modelAndPipelineDefaultsAndOverridesReachCommands() {
 		var project = ProjectBuilder.builder().build();
 		var models = project.getTasks().create("models", ExecuteMigrationModelsTask.class);
 		var pipeline = project.getTasks().create("pipeline", RunMigrationPipelineTask.class);

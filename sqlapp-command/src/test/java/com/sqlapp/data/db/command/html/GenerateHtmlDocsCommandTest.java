@@ -58,6 +58,62 @@ public class GenerateHtmlDocsCommandTest {
 	// protected File testProjectDir = new File("./");
 
 	@Test
+	void generatesOfflineAssetsAndRedistributionNoticesForBothHighlighters() throws Exception {
+		for (HighlightMethod method : HighlightMethod.values()) {
+			Catalog catalog = new Catalog("DB");
+			Schema schema = new Schema("PUBLIC");
+			Table table = new Table("ORDERS");
+			table.getColumns().add(new Column("ID").setDataType(DataType.BIGINT));
+			schema.getTables().add(table);
+			catalog.getSchemas().add(schema);
+			Path output = testProjectDir.toPath().resolve(method.name());
+			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
+			command.setCatalog(catalog);
+			command.setOutputDirectory(output.toFile());
+			command.setMultiThread(false);
+			command.getRenderOptions().setHighlightMethod(method);
+			command.run();
+			assertTrue(Files.isRegularFile(output.resolve("assets/NOTICE.txt")));
+			assertTrue(Files.isRegularFile(output.resolve("assets/SOURCES.sha256")));
+			for (String line : Files.readAllLines(output.resolve("assets/SOURCES.sha256"))) {
+				if (line.isBlank() || line.startsWith("#")) {
+					continue;
+				}
+				String[] parts = line.split("  ", 2);
+				byte[] bytes = Files.readAllBytes(output.resolve("assets").resolve(parts[1]));
+				String digest = java.util.HexFormat.of()
+						.formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+				assertEquals(parts[0], digest, parts[1]);
+			}
+			for (HighlightMethod licensed : HighlightMethod.values()) {
+				String path = licensed.getCommonPath() + licensed.getVersion() + "/LICENSE";
+				try (var bundled = getClass().getResourceAsStream(path)) {
+					assertTrue(
+							java.util.Arrays.equals(bundled.readAllBytes(), Files.readAllBytes(output.resolve(path))),
+							path);
+				}
+			}
+			var references = java.util.regex.Pattern.compile("<(?:script|link)\\b[^>]*(?:src|href)=\"([^\"]+)\"");
+			try (var pages = Files.walk(output)) {
+				for (Path page : pages.filter(path -> path.toString().endsWith(".html")).toList()) {
+					String html = Files.readString(page);
+					assertFalse(html.contains("jquery"), page.toString());
+					assertTrue(html.contains("assets/NOTICE.txt"), page.toString());
+					var matcher = references.matcher(html);
+					int count = 0;
+					while (matcher.find()) {
+						String path = matcher.group(1);
+						assertFalse(path.startsWith("//") || path.contains(":"), path);
+						assertTrue(Files.isRegularFile(page.getParent().resolve(path)), page + " -> " + path);
+						count++;
+					}
+					assertEquals(method.getJs().length + method.getCss().length, count, page.toString());
+				}
+			}
+		}
+	}
+
+	@Test
 	void encodesMermaidDownloadFileNames() {
 		RelationImageHolder holder = new RelationImageHolder(new File("diagram.svg"), "", "");
 		holder.setMermaidFile(new File("図 & 100%+#.mmd"));
@@ -231,7 +287,6 @@ public class GenerateHtmlDocsCommandTest {
 			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
 			command.setCatalog(catalog);
 			command.setOutputDirectory(output.toFile());
-			command.getRenderOptions().setWithJquery(false);
 			command.setMultiThread(false);
 			command.run();
 

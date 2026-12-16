@@ -24,33 +24,63 @@ public abstract class VerifyBulkMigrationJobRepairEvidenceTask
 		action.execute(this);
 	}
 
-	@InputDirectory @Optional @PathSensitive(PathSensitivity.RELATIVE)
+	@InputDirectory
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract DirectoryProperty getRepairReportDirectory();
-	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getRepairExecutionReportFile();
-	@InputFile @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getApprovedRepairPlanFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxEvidenceFileSizeBytes();
-	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getPostRepairVerificationReportFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedRepairExecutionReportFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedPostRepairVerificationReportFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedMigrationPlanFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedRepairPlanFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedConfigurationFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxEvidenceAgeSeconds();
 
 	@Override
@@ -63,8 +93,7 @@ public abstract class VerifyBulkMigrationJobRepairEvidenceTask
 		}
 		command.setApprovedRepairPlanFile(getApprovedRepairPlanFile().get().getAsFile());
 		if (getExpectedApprovedRepairPlanFileFingerprint().isPresent()) {
-			command.setExpectedApprovedRepairPlanFileFingerprint(
-					getExpectedApprovedRepairPlanFileFingerprint().get());
+			command.setExpectedApprovedRepairPlanFileFingerprint(getExpectedApprovedRepairPlanFileFingerprint().get());
 		}
 		if (getMaxApprovedRepairPlanAgeSeconds().isPresent()) {
 			command.setMaxApprovedRepairPlanAgeSeconds(getMaxApprovedRepairPlanAgeSeconds().get());

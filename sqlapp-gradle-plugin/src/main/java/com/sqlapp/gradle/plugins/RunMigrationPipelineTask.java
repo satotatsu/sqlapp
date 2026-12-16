@@ -20,8 +20,8 @@ import com.sqlapp.gradle.plugins.extension.DataSourceExtension;
 
 /**
  * Loads the engine, builds the models and publishes them to the target as one
- * job. {@code dataSource} is the engine. Without {@code allowExecution} the task
- * only reports the fingerprint to approve.
+ * job. {@code dataSource} is the engine. Without {@code allowExecution} the
+ * task only reports the fingerprint to approve.
  */
 @DisableCachingByDefault(because = "Inspects live databases and may execute transfers and model builds")
 public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrationPipelineCommand> {
@@ -75,9 +75,9 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 
 	/**
 	 * Directories and jar files with the Java work classes of the model YAML
-	 * {@code steps}, for example {@code sourceSets.migration.output}. Their
-	 * content is part of the step fingerprints; logic elsewhere on the class path
-	 * needs a new step version when it changes. Must not contain sqlapp classes.
+	 * {@code steps}, for example {@code sourceSets.migration.output}. Their content
+	 * is part of the step fingerprints; logic elsewhere on the class path needs a
+	 * new step version when it changes. Must not contain sqlapp classes.
 	 */
 	@org.gradle.api.tasks.Classpath
 	public abstract org.gradle.api.file.ConfigurableFileCollection getStepClasspath();
@@ -179,8 +179,8 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 			}
 		} catch (final RuntimeException failure) {
 			// Only the failure type: the message may contain connection details.
-			throw new IllegalArgumentException("Unable to configure the source or target connection ("
-					+ failure.getClass().getName() + ").");
+			throw new IllegalArgumentException(
+					"Unable to configure the source or target connection (" + failure.getClass().getName() + ").");
 		}
 	}
 

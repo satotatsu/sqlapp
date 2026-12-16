@@ -157,8 +157,7 @@ public abstract class ExecuteBulkMigrationJobTask extends AbstractDbTask<Execute
 			command.setMaxTargetValidationAgeSeconds(getMaxTargetValidationAgeSeconds().get());
 		}
 		if (getMaxTargetValidationReportFileSizeBytes().isPresent()) {
-			command.setMaxTargetValidationReportFileSizeBytes(
-					getMaxTargetValidationReportFileSizeBytes().get());
+			command.setMaxTargetValidationReportFileSizeBytes(getMaxTargetValidationReportFileSizeBytes().get());
 		}
 		if (getTargetEnvironmentId().isPresent()) {
 			command.setTargetEnvironmentId(getTargetEnvironmentId().get());

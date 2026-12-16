@@ -115,12 +115,17 @@ public abstract class CheckSchemaDriftTask extends AbstractDbTask<CheckSchemaDri
 	@Optional
 	public abstract Property<String> getDatabaseVersion();
 
-	/** INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it. */
+	/**
+	 * INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getFailOnSeverity();
 
-	/** Fails on an indeterminate outcome; false when neither this nor the policy sets it. */
+	/**
+	 * Fails on an indeterminate outcome; false when neither this nor the policy
+	 * sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<Boolean> getFailOnIndeterminate();

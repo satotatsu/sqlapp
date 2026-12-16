@@ -144,10 +144,20 @@ the existing Compact, LogicalCompact, Full and LogicalFull URL fragments still
 open their corresponding modes. **Legend and display modes** explains column
 icons, line endpoints, solid/dashed relationships and exactly what Compact omits.
 
-Tabs, diagram controls and basic table search run without CDN access. Tabs support
-arrow keys, Home/End and Enter/Space, and nested diagram links reveal their parent
-tabs. Optional column filters, table sorting and syntax highlighting still use
-the configured CDN libraries. Keep network access for these optional enhancements.
+All generated controls work without CDN access: tabs, diagrams, table search,
+column visibility, sorting and syntax highlighting. Tabs support arrow keys,
+Home/End and Enter/Space, and nested diagram links reveal their parent tabs.
+Column checkboxes preserve the configured initial visibility. Sort a column by
+clicking its heading button or using Enter/Space; click again to reverse order.
+Numeric columns compare decimal values without rounding large integers; other
+columns use natural text order. Empty values remain last. Tables marked
+`data-sortable="false"` or containing spanning body cells retain their row order.
+
+Prism and highlight.js are bundled, with their original versions and licenses,
+under `assets/`. Generation and browsing do not download dependencies. Each page
+links to `assets/NOTICE.txt`; full license texts and `assets/SOURCES.sha256` record
+redistribution terms, source URLs and checksums. Distribute the entire output
+directory, including these notices and assets, when sharing the documentation.
 
 Relationship diagrams on catalog, viewpoint, schema and table pages open fitted
 to a scrollable viewport. Use **Fit to view**, **100%**, or the **− / +** buttons

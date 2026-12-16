@@ -444,3 +444,8 @@ details.columnFilter,
 .diagram-legend dt { font-weight: 600; }
 .diagram-legend dd { margin: 0; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.column-filter-content label { display: inline-block; margin: 4px 12px 4px 0; white-space: nowrap; }
+.table-sort-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; text-align: inherit; cursor: pointer; }
+th[aria-sort="ascending"] .table-sort-button::after { content: " ▲"; }
+th[aria-sort="descending"] .table-sort-button::after { content: " ▼"; }
+.asset-notice { color: var(--muted); font-size: 12px; margin-top: 16px; }

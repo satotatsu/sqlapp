@@ -5,6 +5,10 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## オフラインHTMLのアセット {#offline-html-assets}
+
+生成HTMLは、表の操作に標準JavaScriptを使い、構文強調ライブラリを同梱します。Javaの `RenderOptions` とGradleの `RenderOptionExtension` の設定から `cdnScheme` と `withJquery` を削除してください。これらのプロパティとアクセサーは削除されました。代わりの設定は不要です。`HighlightMethod.getJs()`、`getCss()`、`getCommonPath()` はCDNのURLではなくローカルの `assets/` パスを返します。独自テンプレートではページからの相対パスを使ってください（詳細ページは `../`）。公開・コピーの際は、生成された `assets/` ディレクトリと、その中の `NOTICE.txt`、両方の `LICENSE`、`SOURCES.sha256` を保持してください。
+
 ## Transformの置換方式の既定値 {#transform-replacement-defaults}
 
 `MigrationModelExecutionSettings.DEFAULT`、モデルのコマンド、Gradleタスクの既定値を、

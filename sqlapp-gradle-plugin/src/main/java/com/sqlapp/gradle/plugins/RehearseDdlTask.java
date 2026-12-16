@@ -19,9 +19,9 @@ import com.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
 
 /**
  * Rehearses a migration on an empty, disposable database: creates the schema
- * before the change, runs the generated diff SQL (or {@code sqlFiles}), compares
- * the result with the schema after the change and drops what it created. A
- * failed rehearsal fails the build after the reports are written.
+ * before the change, runs the generated diff SQL (or {@code sqlFiles}),
+ * compares the result with the schema after the change and drops what it
+ * created. A failed rehearsal fails the build after the reports are written.
  *
  * <pre>
  * rehearseDdl {
@@ -60,7 +60,10 @@ public abstract class RehearseDdlTask extends AbstractDbTask<RehearseDdlCommand>
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getAfterSchemaFile();
 
-	/** Hand-written migration files rehearsed instead of the generated diff, in order. */
+	/**
+	 * Hand-written migration files rehearsed instead of the generated diff, in
+	 * order.
+	 */
 	@InputFiles
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
@@ -76,7 +79,9 @@ public abstract class RehearseDdlTask extends AbstractDbTask<RehearseDdlCommand>
 	@Optional
 	public abstract Property<Boolean> getKeepObjects();
 
-	/** Fails when the schema before the change cannot be created; false by default. */
+	/**
+	 * Fails when the schema before the change cannot be created; false by default.
+	 */
 	@Input
 	@Optional
 	public abstract Property<Boolean> getFailOnIndeterminate();

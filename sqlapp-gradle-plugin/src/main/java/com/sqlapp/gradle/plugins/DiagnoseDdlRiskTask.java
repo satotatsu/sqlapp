@@ -33,7 +33,8 @@ import com.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
  * }
  * </pre>
  *
- * Alternatively set only {@code configFile}; a setting given both ways is an error.
+ * Alternatively set only {@code configFile}; a setting given both ways is an
+ * error.
  * <p>
  * Live-data checks are opt-in: configure {@code dataSource} for the database
  * before the change and set {@code liveDataEnabled = true} (or
@@ -118,23 +119,33 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@Optional
 	public abstract Property<String> getDatabaseVersion();
 
-	/** NONE (default), INFER or EXPLICIT; use the same value as the SQL generation. */
+	/**
+	 * NONE (default), INFER or EXPLICIT; use the same value as the SQL generation.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getColumnRenameDetection();
 
-	/** Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL generation. */
+	/**
+	 * Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
+	 * generation.
+	 */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getColumnRenamesFile();
 
-	/** INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it. */
+	/**
+	 * INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getFailOnSeverity();
 
-	/** Fails on an in-scope indeterminate outcome; false when neither this nor the policy sets it. */
+	/**
+	 * Fails on an in-scope indeterminate outcome; false when neither this nor the
+	 * policy sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<Boolean> getFailOnIndeterminate();

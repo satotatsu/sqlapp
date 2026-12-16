@@ -63,8 +63,7 @@ class BulkMigrationFacadeIntegrationTest {
 	}
 
 	@Test
-	void retainsCommittedResultWhenPostExecutionVerificationReportingFails()
-			throws Exception {
+	void retainsCommittedResultWhenPostExecutionVerificationReportingFails() throws Exception {
 		final DataSource source = sqlite(directory.resolve("post-failure-source.db"));
 		final DataSource target = sqlite(directory.resolve("post-failure-target.db"));
 		try (var connection = source.getConnection(); var statement = connection.createStatement()) {
@@ -77,22 +76,19 @@ class BulkMigrationFacadeIntegrationTest {
 		final Path invalidReport = directory.resolve("post-failure/report-directory");
 		final Path operational = directory.resolve("post-failure/operation.json");
 		Files.createDirectories(invalidReport);
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).verificationReport(invalidReport)
-				.operationalReport(operational).build();
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.verificationReport(invalidReport).operationalReport(operational).build();
 
-		final var failure = org.junit.jupiter.api.Assertions.assertThrows(
-				BulkMigrationPostExecutionException.class, migration::run);
+		final var failure = org.junit.jupiter.api.Assertions.assertThrows(BulkMigrationPostExecutionException.class,
+				migration::run);
 
 		assertEquals(1, failure.getMigrationResult().getProcessedRows());
 		assertTrue(failure.getCause() instanceof CommandException);
-		final var operationalReport = new BulkMigrationOperationalReportIO()
-				.read(operational);
-		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_FAILED,
-				operationalReport.execution().event());
-		assertEquals(BulkMigrationPostExecutionException.class.getName(),
-				operationalReport.execution().failureType());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
+		final var operationalReport = new BulkMigrationOperationalReportIO().read(operational);
+		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_FAILED, operationalReport.execution().event());
+		assertEquals(BulkMigrationPostExecutionException.class.getName(), operationalReport.execution().failureType());
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT COUNT(*) FROM ITEMS")) {
 			rows.next();
 			assertEquals(1, rows.getInt(1));
@@ -114,24 +110,20 @@ class BulkMigrationFacadeIntegrationTest {
 			statement.execute("CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, TXT TEXT)");
 			statement.execute("INSERT INTO ITEMS VALUES (1, 'old')");
 		}
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").resume(true)
-				.tableOption("ITEMS", BulkMigrationTableOption.builder()
-						.migrationId("items-copy").chunkSize(1).build())
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").resume(true)
+				.tableOption("ITEMS", BulkMigrationTableOption.builder().migrationId("items-copy").chunkSize(1).build())
 				.jobListener(new BulkMigrationJobListener() {
 					@Override
 					public void onTaskStarted(String taskId, int taskIndex, int taskCount) {
 						events.add("task:" + taskId);
 					}
-				})
-				.chunkListener(new ChunkedBulkMigrationListener() {
+				}).chunkListener(new ChunkedBulkMigrationListener() {
 					@Override
 					public void onChunkCompleted(ChunkedBulkMigrationProgress progress) {
 						events.add("chunk:" + progress.getChunkIndex());
 					}
-				})
-				.fingerprints("source-v1", "target-v1")
-				.verificationReport(verificationReport)
+				}).fingerprints("source-v1", "target-v1").verificationReport(verificationReport)
 				.repairPlanOnMismatch(unexpectedRepairPlan).build();
 
 		final var outcome = migration.run();
@@ -148,14 +140,13 @@ class BulkMigrationFacadeIntegrationTest {
 		assertFalse(Files.exists(unexpectedRepairPlan));
 		assertEquals("DEFAULT", report.isolation());
 		assertEquals(List.of("task:ITEMS", "chunk:0", "chunk:1"), events);
-		assertEquals(BulkMigrationJobTaskState.COMPLETE,
-				migration.status().getTasks().get(0).getState());
-		assertEquals("items-copy", migration.status().getTasks().get(0)
-				.getCheckpoint().getMigrationId());
+		assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
+		assertEquals("items-copy", migration.status().getTasks().get(0).getCheckpoint().getMigrationId());
 		final var resumed = migration.execute();
 		assertEquals(0, resumed.getProcessedRows());
 		assertEquals(1, resumed.getAlreadyCompleteTasks());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT ID, TXT FROM ITEMS ORDER BY ID")) {
 			rows.next();
 			assertEquals(1, rows.getInt(1));
@@ -167,8 +158,7 @@ class BulkMigrationFacadeIntegrationTest {
 	}
 
 	@Test
-	void resumesFromFileCheckpointsWithoutCreatingATargetCheckpointTable()
-			throws Exception {
+	void resumesFromFileCheckpointsWithoutCreatingATargetCheckpointTable() throws Exception {
 		final DataSource source = sqlite(directory.resolve("file-source.db"));
 		final DataSource target = sqlite(directory.resolve("file-target.db"));
 		try (var connection = source.getConnection(); var statement = connection.createStatement()) {
@@ -179,40 +169,31 @@ class BulkMigrationFacadeIntegrationTest {
 			statement.execute("CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, TXT TEXT)");
 		}
 		final Path checkpoints = directory.resolve("checkpoints");
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").resume(true).chunkSize(1)
-				.fingerprints("source-v1", "target-v1")
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").resume(true).chunkSize(1).fingerprints("source-v1", "target-v1")
 				.fileCheckpoints(checkpoints).build();
 
 		final Path dryRunReport = directory.resolve("file-dry-run.json");
 		final var plan = migration.dryRun(dryRunReport);
-		assertEquals(List.of("ITEMS"),
-				plan.tasks().stream().map(task -> task.taskId()).toList());
+		assertEquals(List.of("ITEMS"), plan.tasks().stream().map(task -> task.taskId()).toList());
 		assertFalse(Files.exists(checkpoints));
-		assertEquals(BulkMigrationJobTaskState.NOT_STARTED,
-				migration.status().getTasks().get(0).getState());
-		assertEquals(BulkMigrationResumeReadiness.RESUMABLE,
-				migration.resumeReadiness());
+		assertEquals(BulkMigrationJobTaskState.NOT_STARTED, migration.status().getTasks().get(0).getState());
+		assertEquals(BulkMigrationResumeReadiness.RESUMABLE, migration.resumeReadiness());
 		assertFalse(Files.exists(checkpoints));
 		assertEquals(2, migration.execute().getProcessedRows());
 		try (var files = Files.list(checkpoints)) {
 			assertEquals(1, files.count());
 		}
-		assertEquals(BulkMigrationJobTaskState.COMPLETE,
-				migration.status().getTasks().get(0).getState());
+		assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
 		assertEquals(1, migration.execute().getAlreadyCompleteTasks());
 		assertThrows(IllegalArgumentException.class,
 				() -> migration.resetCheckpointsWithFingerprint("wrong-fingerprint"));
-		assertEquals(BulkMigrationJobTaskState.COMPLETE,
-				migration.status().getTasks().get(0).getState());
-		final BulkMigration changedPlan = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").resume(true).chunkSize(2)
-				.fingerprints("source-v1", "target-v1")
+		assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
+		final BulkMigration changedPlan = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").resume(true).chunkSize(2).fingerprints("source-v1", "target-v1")
 				.fileCheckpoints(checkpoints).build();
-		assertThrows(IllegalArgumentException.class,
-				() -> changedPlan.resetCheckpoints(dryRunReport));
-		assertEquals(BulkMigrationJobTaskState.COMPLETE,
-				migration.status().getTasks().get(0).getState());
+		assertThrows(IllegalArgumentException.class, () -> changedPlan.resetCheckpoints(dryRunReport));
+		assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
 		final String reportFingerprint = "sha256:"
 				+ com.sqlapp.util.MessageDigests.SHA256.checksumAsString(dryRunReport.toFile());
 		assertThrows(IllegalArgumentException.class,
@@ -220,16 +201,18 @@ class BulkMigrationFacadeIntegrationTest {
 		final var reset = migration.resetCheckpoints(dryRunReport, reportFingerprint, 1_000_000L);
 		assertEquals(reportFingerprint, migration.getApprovedOperationalReportFingerprint());
 		assertEquals(List.of("ITEMS"), reset.getResetTaskIds());
-		assertEquals(BulkMigrationJobTaskState.NOT_STARTED,
-				migration.status().getTasks().get(0).getState());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
+		assertEquals(BulkMigrationJobTaskState.NOT_STARTED, migration.status().getTasks().get(0).getState());
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT COUNT(*) FROM ITEMS")) {
 			rows.next();
 			assertEquals(2, rows.getInt(1));
 		}
 		assertEquals(2, migration.execute().getProcessedRows());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
-				var rows = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SQLAPP_BULK_MIGRATION_CHECKPOINT'")) {
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
+				var rows = statement.executeQuery(
+						"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SQLAPP_BULK_MIGRATION_CHECKPOINT'")) {
 			rows.next();
 			assertEquals(0, rows.getInt(1));
 		}
@@ -248,10 +231,8 @@ class BulkMigrationFacadeIntegrationTest {
 		}
 		final Path leases = directory.resolve("leases");
 		final Path reportFile = directory.resolve("reports/operation.json");
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").fileLease("integration-worker", leases)
-				.operationalReport(reportFile)
-				.build();
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").fileLease("integration-worker", leases).operationalReport(reportFile).build();
 
 		assertEquals(1, migration.execute().getProcessedRows());
 		assertTrue(Files.isDirectory(leases));
@@ -259,31 +240,23 @@ class BulkMigrationFacadeIntegrationTest {
 			assertTrue(files.anyMatch(path -> path.getFileName().toString().endsWith(".lock")));
 		}
 		final var report = new BulkMigrationOperationalReportIO().read(reportFile);
-		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_COMPLETED,
-				report.execution().event());
+		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_COMPLETED, report.execution().event());
 		assertEquals(1, report.processedRows());
 		assertEquals(1, report.completedTasks());
 		final var approvedReport = migration.dryRun();
 		final String approvedFingerprint = approvedReport.planFingerprint();
-		final var competingManager = new BulkMigrationJobLeaseManager(
-				new FileBulkMigrationJobLeaseStore(leases), "competing-worker",
-				Duration.ofMinutes(5));
-		try (var ignored = competingManager.acquire(approvedReport.jobId(),
-				approvedFingerprint)) {
-			assertEquals(BulkMigrationResumeReadiness.POSSIBLY_RUNNING,
-					migration.resumeReadiness());
+		final var competingManager = new BulkMigrationJobLeaseManager(new FileBulkMigrationJobLeaseStore(leases),
+				"competing-worker", Duration.ofMinutes(5));
+		try (var ignored = competingManager.acquire(approvedReport.jobId(), approvedFingerprint)) {
+			assertEquals(BulkMigrationResumeReadiness.POSSIBLY_RUNNING, migration.resumeReadiness());
 			assertThrows(BulkMigrationJobLeaseUnavailableException.class,
 					() -> migration.resetCheckpointsWithFingerprint(approvedFingerprint));
-			assertEquals(BulkMigrationJobTaskState.COMPLETE,
-					migration.status().getTasks().get(0).getState());
+			assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
 		}
-		assertEquals(BulkMigrationResumeReadiness.COMPLETE,
-				migration.resumeReadiness());
+		assertEquals(BulkMigrationResumeReadiness.COMPLETE, migration.resumeReadiness());
 		assertEquals(List.of("ITEMS"),
-				migration.resetCheckpointsWithFingerprint(approvedFingerprint)
-						.getResetTaskIds());
-		assertEquals(BulkMigrationJobTaskState.NOT_STARTED,
-				migration.status().getTasks().get(0).getState());
+				migration.resetCheckpointsWithFingerprint(approvedFingerprint).getResetTaskIds());
+		assertEquals(BulkMigrationJobTaskState.NOT_STARTED, migration.status().getTasks().get(0).getState());
 	}
 
 	@Test
@@ -297,10 +270,11 @@ class BulkMigrationFacadeIntegrationTest {
 		try (var connection = target.getConnection(); var statement = connection.createStatement()) {
 			statement.execute("CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, TXT TEXT)");
 		}
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").databaseLease("integration-worker").build();
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").databaseLease("integration-worker").build();
 		assertEquals(BulkMigrationResumeReadiness.RESUMABLE, migration.resumeReadiness());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT COUNT(*) FROM sqlite_master "
 						+ "WHERE type = 'table' AND name = 'SQLAPP_BULK_JOB_LEASE'")) {
 			assertTrue(rows.next());
@@ -311,23 +285,20 @@ class BulkMigrationFacadeIntegrationTest {
 		final var report = migration.dryRun();
 		final String fingerprint = report.planFingerprint();
 		try (var connection = target.getConnection()) {
-			final var manager = new BulkMigrationJobLeaseManager(
-					new JdbcBulkMigrationJobLeaseStore(connection), "competing-worker",
-					Duration.ofMinutes(5));
+			final var manager = new BulkMigrationJobLeaseManager(new JdbcBulkMigrationJobLeaseStore(connection),
+					"competing-worker", Duration.ofMinutes(5));
 			try (var lease = manager.acquire(report.jobId(), fingerprint)) {
-				assertEquals(BulkMigrationResumeReadiness.POSSIBLY_RUNNING,
-						migration.resumeReadiness());
+				assertEquals(BulkMigrationResumeReadiness.POSSIBLY_RUNNING, migration.resumeReadiness());
 				assertThrows(BulkMigrationJobLeaseUnavailableException.class,
 						() -> migration.resetCheckpointsWithFingerprint(fingerprint));
-				assertEquals(BulkMigrationJobTaskState.COMPLETE,
-						migration.status().getTasks().get(0).getState());
+				assertEquals(BulkMigrationJobTaskState.COMPLETE, migration.status().getTasks().get(0).getState());
 			}
 		}
 		assertEquals(BulkMigrationResumeReadiness.COMPLETE, migration.resumeReadiness());
-		assertEquals(List.of("ITEMS"),
-				migration.resetCheckpointsWithFingerprint(fingerprint).getResetTaskIds());
+		assertEquals(List.of("ITEMS"), migration.resetCheckpointsWithFingerprint(fingerprint).getResetTaskIds());
 		assertEquals(BulkMigrationResumeReadiness.RESUMABLE, migration.resumeReadiness());
-		try (var connection = target.getConnection(); var statement = connection.createStatement();
+		try (var connection = target.getConnection();
+				var statement = connection.createStatement();
 				var rows = statement.executeQuery("SELECT COUNT(*) FROM ITEMS")) {
 			assertTrue(rows.next());
 			assertEquals(1, rows.getInt(1));
@@ -339,8 +310,7 @@ class BulkMigrationFacadeIntegrationTest {
 		final DataSource source = sqlite(directory.resolve("mismatch-source.db"));
 		final DataSource target = sqlite(directory.resolve("mismatch-target.db"));
 		for (final DataSource dataSource : List.of(source, target)) {
-			try (var connection = dataSource.getConnection();
-					var statement = connection.createStatement()) {
+			try (var connection = dataSource.getConnection(); var statement = connection.createStatement()) {
 				statement.execute("CREATE TABLE ITEMS (ID INTEGER NOT NULL PRIMARY KEY, TXT TEXT)");
 			}
 		}
@@ -353,23 +323,19 @@ class BulkMigrationFacadeIntegrationTest {
 		final Path operational = directory.resolve("mismatch/operation.json");
 		final Path verification = directory.resolve("mismatch/verification.json");
 		final Path repairPlan = directory.resolve("mismatch/repair.json");
-		final BulkMigration migration = BulkMigration.builder().source(source).target(target)
-				.schema(schema()).tables("ITEMS").operationalReport(operational)
-				.verificationReport(verification).repairPlanOnMismatch(repairPlan).build();
+		final BulkMigration migration = BulkMigration.builder().source(source).target(target).schema(schema())
+				.tables("ITEMS").operationalReport(operational).verificationReport(verification)
+				.repairPlanOnMismatch(repairPlan).build();
 
-		final var mismatch = org.junit.jupiter.api.Assertions.assertThrows(
-				BulkMigrationVerificationMismatchException.class,
-				migration::run);
+		final var mismatch = org.junit.jupiter.api.Assertions
+				.assertThrows(BulkMigrationVerificationMismatchException.class, migration::run);
 		assertTrue(mismatch.hasMigrationResult());
 		assertEquals(1, mismatch.getMigrationResult().getProcessedRows());
-		final var repair = new BulkMigrationJobRepairPlanReportIO()
-				.read(repairPlan);
+		final var repair = new BulkMigrationJobRepairPlanReportIO().read(repairPlan);
 		assertEquals(1, repair.estimatedReplayRows());
 		assertEquals(1, repair.mismatchChunks());
-		final var operationalReport = new BulkMigrationOperationalReportIO()
-				.read(operational);
-		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_FAILED,
-				operationalReport.execution().event());
+		final var operationalReport = new BulkMigrationOperationalReportIO().read(operational);
+		assertEquals(BulkMigrationOperationalReport.ExecutionEvent.JOB_FAILED, operationalReport.execution().event());
 		assertEquals(BulkMigrationVerificationMismatchException.class.getName(),
 				operationalReport.execution().failureType());
 		assertFalse(new BulkMigrationVerificationReportIO().read(verification).match());
@@ -380,12 +346,10 @@ class BulkMigrationFacadeIntegrationTest {
 
 		final Path invalidRepairTarget = directory.resolve("mismatch/repair-directory");
 		Files.createDirectories(invalidRepairTarget);
-		final BulkMigration invalidReportMigration = BulkMigration.builder().source(source)
-				.target(target).schema(schema()).tables("ITEMS")
-				.repairPlanOnMismatch(invalidRepairTarget).build();
-		final var reportFailure = org.junit.jupiter.api.Assertions.assertThrows(
-				BulkMigrationVerificationMismatchException.class,
-				invalidReportMigration::run);
+		final BulkMigration invalidReportMigration = BulkMigration.builder().source(source).target(target)
+				.schema(schema()).tables("ITEMS").repairPlanOnMismatch(invalidRepairTarget).build();
+		final var reportFailure = org.junit.jupiter.api.Assertions
+				.assertThrows(BulkMigrationVerificationMismatchException.class, invalidReportMigration::run);
 		assertTrue(reportFailure.hasMigrationResult());
 		assertEquals(1, reportFailure.getMigrationResult().getProcessedRows());
 		assertEquals(1, reportFailure.getSuppressed().length);
@@ -403,10 +367,8 @@ class BulkMigrationFacadeIntegrationTest {
 	}
 
 	private static DataSource sqlite(final Path file) throws Exception {
-		final Object value = Class.forName("org.sqlite.SQLiteDataSource")
-				.getConstructor().newInstance();
-		value.getClass().getMethod("setUrl", String.class)
-				.invoke(value, "jdbc:sqlite:" + file.toAbsolutePath());
+		final Object value = Class.forName("org.sqlite.SQLiteDataSource").getConstructor().newInstance();
+		value.getClass().getMethod("setUrl", String.class).invoke(value, "jdbc:sqlite:" + file.toAbsolutePath());
 		return (DataSource) value;
 	}
 }

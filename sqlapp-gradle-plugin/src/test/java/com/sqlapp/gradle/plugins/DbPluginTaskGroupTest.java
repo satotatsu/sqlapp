@@ -16,8 +16,8 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every task registered by {@code com.sqlapp.db} appears in {@code gradle tasks}
- * under an sqlapp group with a description.
+ * Every task registered by {@code com.sqlapp.db} appears in
+ * {@code gradle tasks} under an sqlapp group with a description.
  */
 class DbPluginTaskGroupTest {
 
@@ -40,8 +40,8 @@ class DbPluginTaskGroupTest {
 
 	@Test
 	void tasksAreGroupedByPurpose() {
-		final Map<String, List<String>> byGroup = new TreeMap<>(sqlappTasks().stream()
-				.collect(Collectors.groupingBy(Task::getGroup, Collectors.mapping(Task::getName, Collectors.toList()))));
+		final Map<String, List<String>> byGroup = new TreeMap<>(sqlappTasks().stream().collect(
+				Collectors.groupingBy(Task::getGroup, Collectors.mapping(Task::getName, Collectors.toList()))));
 		assertEquals(9, byGroup.size(), byGroup.toString());
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION_MODEL).contains("executeMigrationModels"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION_MODEL).contains("runMigrationPipeline"));

@@ -37,14 +37,16 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getConfigurationFile();
 
-	/** Read as the baseline of modifiedOnly and rewritten after a complete build. */
+	/**
+	 * Read as the baseline of modifiedOnly and rewritten after a complete build.
+	 */
 	@Internal
 	public abstract RegularFileProperty getStateFile();
 
 	/**
-	 * Transfer name mapping with the declared column types of table models,
-	 * written after a complete build. Use it as {@code mappingFile} of the
-	 * transfer from the engine to the target.
+	 * Transfer name mapping with the declared column types of table models, written
+	 * after a complete build. Use it as {@code mappingFile} of the transfer from
+	 * the engine to the target.
 	 */
 	@OutputFile
 	@Optional
@@ -88,9 +90,9 @@ public abstract class ExecuteMigrationModelsTask extends AbstractDbTask<ExecuteM
 
 	/**
 	 * Directories and jar files with the Java work classes of the model YAML
-	 * {@code steps}, for example {@code sourceSets.migration.output}. Their
-	 * content is part of the step fingerprints; logic elsewhere on the class path
-	 * needs a new step version when it changes. Must not contain sqlapp classes.
+	 * {@code steps}, for example {@code sourceSets.migration.output}. Their content
+	 * is part of the step fingerprints; logic elsewhere on the class path needs a
+	 * new step version when it changes. Must not contain sqlapp classes.
 	 */
 	@org.gradle.api.tasks.Classpath
 	public abstract org.gradle.api.file.ConfigurableFileCollection getStepClasspath();

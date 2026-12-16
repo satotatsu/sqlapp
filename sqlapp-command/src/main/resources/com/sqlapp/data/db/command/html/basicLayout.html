@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+@code{_assetPrefix="";}
 	<!-- include(incHeader.html) -->
 </head>
 <body>
@@ -24,12 +25,12 @@
 </div>
 <!-- include(incNavigationScript.html) -->
 <!-- include(incDiagramScript.html) -->
-@if{renderOptions.withJquery}
-<script src="@{renderOptions.cdnScheme}//code.jquery.com/jquery-3.6.0.min.js"></script>
+@foreach{highlightJsPath : renderOptions.highlightJs}
+<script src="@{_assetPrefix}@{highlightJsPath}"></script>
 @end{}
-<script src="@{renderOptions.cdnScheme}//cdnjs.cloudflare.com/ajax/libs/jquery.tablesorter/2.32.0/js/jquery.tablesorter.min.js"></script>
-<link rel="stylesheet" href="@{renderOptions.cdnScheme}//cdnjs.cloudflare.com/ajax/libs/jquery.tablesorter/2.32.0/css/theme.blue.min.css"/>
 <!-- include(incScript.html) -->
+<script>if (typeof hljs !== 'undefined') { @{renderOptions.loadInitScript()} }</script>
 
+<p class="asset-notice"><a href="@{_assetPrefix}assets/NOTICE.txt">@{escape(getMessage('ThirdPartyLicenses'))}</a></p>
 </body>
 </html>

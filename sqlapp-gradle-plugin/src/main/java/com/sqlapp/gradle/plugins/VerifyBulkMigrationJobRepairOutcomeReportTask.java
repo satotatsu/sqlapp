@@ -17,34 +17,84 @@ import org.gradle.api.tasks.PathSensitivity;
 
 import com.sqlapp.data.db.command.migration.bulk.VerifyBulkMigrationJobRepairOutcomeReportCommand;
 
-/** Revalidates a saved repair outcome report and all selected source evidence. */
+/**
+ * Revalidates a saved repair outcome report and all selected source evidence.
+ */
 @DisableCachingByDefault(because = "Command execution has not been validated for build caching")
 public abstract class VerifyBulkMigrationJobRepairOutcomeReportTask
 		extends AbstractTask<VerifyBulkMigrationJobRepairOutcomeReportCommand> {
-	public void call(final Action<VerifyBulkMigrationJobRepairOutcomeReportTask> action) { action.execute(this); }
+	public void call(final Action<VerifyBulkMigrationJobRepairOutcomeReportTask> action) {
+		action.execute(this);
+	}
 
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getOutcomeReportFile();
-	@InputDirectory @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputDirectory
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract DirectoryProperty getRepairReportDirectory();
-	@InputFile @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getApprovedRepairPlanFile();
-	@Input @Optional public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
-	@Input @Optional public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
-	@Input @Optional public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
-	@Input @Optional public abstract Property<Long> getMaxEvidenceFileSizeBytes();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxEvidenceFileSizeBytes();
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getRepairExecutionReportFile();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getRepairFailureReportFile();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getPostRepairVerificationReportFile();
-	@Input @Optional public abstract Property<String> getExpectedOutcomeReportFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedStatus();
-	@Input @Optional public abstract Property<String> getExpectedMigrationPlanFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedRepairPlanFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedConfigurationFingerprint();
-	@Input @Optional public abstract Property<Long> getMaxEvidenceAgeSeconds();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedOutcomeReportFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedStatus();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedMigrationPlanFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedRepairPlanFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedConfigurationFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxEvidenceAgeSeconds();
 
 	@Override
 	protected void beforeRun(final VerifyBulkMigrationJobRepairOutcomeReportCommand command) {
@@ -72,11 +122,15 @@ public abstract class VerifyBulkMigrationJobRepairOutcomeReportTask
 
 	private static void setFile(final RegularFileProperty property,
 			final java.util.function.Consumer<java.io.File> setter) {
-		if (property.isPresent()) { setter.accept(property.get().getAsFile()); }
+		if (property.isPresent()) {
+			setter.accept(property.get().getAsFile());
+		}
 	}
 
 	private static <T> void set(final Property<T> property, final java.util.function.Consumer<T> setter) {
-		if (property.isPresent()) { setter.accept(property.get()); }
+		if (property.isPresent()) {
+			setter.accept(property.get());
+		}
 	}
 
 	@Override

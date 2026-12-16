@@ -48,12 +48,18 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 	@Optional
 	public abstract RegularFileProperty getOutputFile();
 
-	/** Time to plan for, as an ISO-8601 instant such as 2026-12-05T00:00:00Z; the current time when not set. */
+	/**
+	 * Time to plan for, as an ISO-8601 instant such as 2026-12-05T00:00:00Z; the
+	 * current time when not set.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getBaseTime();
 
-	/** Fails when a policy is UNSUPPORTED or VALIDATION_FAILED; {@code true} by default. */
+	/**
+	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED; {@code true} by
+	 * default.
+	 */
 	@Input
 	public abstract Property<Boolean> getFailOnProblems();
 

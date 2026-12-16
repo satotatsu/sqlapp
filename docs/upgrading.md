@@ -8,7 +8,19 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Offline HTML assets
+
+Generated HTML now uses native JavaScript for table controls and bundled syntax
+highlighters. Remove `cdnScheme` and `withJquery` from Java `RenderOptions` and
+Gradle `RenderOptionExtension` configuration; those properties and their accessors
+have been removed. No replacement settings are required. `HighlightMethod.getJs()`,
+`getCss()` and `getCommonPath()` now return local `assets/` paths instead of CDN
+URLs. Custom templates must use page-relative asset paths (`../` for detail pages).
+Keep the generated `assets/` directory, including `NOTICE.txt`, both `LICENSE`
+files and `SOURCES.sha256`, when publishing or copying the documentation.
+
 ## Transform replacement defaults
+
 
 `MigrationModelExecutionSettings.DEFAULT`, model commands and Gradle tasks now
 use `Replacement.AUTO` instead of an explicit `TRUNCATE`. PostgreSQL, Aurora

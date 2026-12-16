@@ -23,8 +23,8 @@ public final class CreatedDataSources {
 	}
 
 	/**
-	 * Opens a scope on the current thread. Every data source registered until
-	 * the returned scope is closed is closed with it.
+	 * Opens a scope on the current thread. Every data source registered until the
+	 * returned scope is closed is closed with it.
 	 *
 	 * @return the scope
 	 */

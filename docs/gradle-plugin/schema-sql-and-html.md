@@ -241,6 +241,8 @@ tasks.named('generateHtmlDocs') {
 ```
 
 Run `./gradlew generateHtmlDocs`, then inspect the HTML output directory.
+The output includes local `assets/` for syntax highlighting and third-party
+license notices; table controls and browsing require no CDN connection.
 This task consumes saved metadata and can run independently of the database.
 See [HTML database documentation](../schema/html-documentation.md) for the generated
 site's pages, table details, ER navigation and output layout.

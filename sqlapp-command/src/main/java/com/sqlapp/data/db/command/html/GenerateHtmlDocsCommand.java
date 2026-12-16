@@ -208,6 +208,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		setProperties(catalog);
 		Menu rootMenu = createMenu(catalog);
 		ParametersContext context = new ParametersContext();
+		HtmlAssets.copyTo(getOutputDirectory().toPath());
 		createCommon(context, rootMenu);
 		List<Future<?>> futures = CommonUtils.list();
 		for (MenuDefinition menuDefinition : MenuDefinition.values()) {
