@@ -145,6 +145,19 @@ adjust when the window or active tab changes. The toolbar also opens the origina
 SVG in a new tab or downloads it; Mermaid downloads remain available separately.
 These controls work with local `file://` pages without an additional library.
 
+**Drag to pan** is enabled by default. Move the diagram by dragging with the primary pointer
+button, including over tables inside the diagram. Disable it again or press
+Escape to restore normal text selection. A click without dragging still follows
+table links; completing a drag does not open a link. Scrollbars remain available.
+
+Search by physical or logical table name (including catalog/schema names), then
+choose a result or press Enter to move to the first match at 100% scale. Selection
+highlights the table, its direct neighbors and connecting relationships; unrelated
+objects fade. **Clear selection** restores the full diagram. Table links still
+open their detail pages. Search and selection apply independently to each diagram.
+The generated HTML embeds the SVG for local interaction, increasing page size;
+the original SVG and Mermaid files remain separate download artifacts.
+
 - The generated HTML is a read-only representation; edit Schema XML, dictionary,
   logical-relation or viewpoint inputs and regenerate it to make changes.
 - Mermaid preserves schema relationships and identifiers but does not reproduce

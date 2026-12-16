@@ -19,6 +19,7 @@
 			<div id="Compact" class="diagram-panel">
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_small.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(_summary_relations_small.content)}</template>
 					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small.@{_diagramExtension}" style="@{_summary_relations_small.iframeStyle}"></iframe>
 				</div>
 			</div>
@@ -27,6 +28,7 @@
 			<div id="LogicalCompact" class="diagram-panel">
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_small_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(_summary_relations_small_logical.content)}</template>
 					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small_logical.@{_diagramExtension}" style="@{_summary_relations_small_logical.iframeStyle}"></iframe>
 				</div>
 			</div>
@@ -34,6 +36,7 @@
 			<div id="Full" class="diagram-panel">
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_large.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(_summary_relations_large.content)}</template>
 					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" src="diagrams/_summary_relations_large.@{_diagramExtension}" style="@{_summary_relations_large.iframeStyle}"></iframe>
 				</div>
 			</div>
@@ -41,6 +44,7 @@
 			<div id="LogicalFull" class="diagram-panel">
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_large_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
+					<template class="diagram-source">@{escape(_summary_relations_large_logical.content)}</template>
 					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_large_logical.@{_diagramExtension}" style="@{_summary_relations_large_logical.iframeStyle}"></iframe>
 				</div>
 			</div>

@@ -384,6 +384,9 @@ public class GenerateHtmlDocsCommandTest {
 				}
 				assertTrue(content.contains("id=\"diagram-controls\""), html.toString());
 				assertTrue(content.contains("data-diagram-action=\"fit\""), html.toString());
+				assertTrue(content.contains("<template class=\"diagram-source\">&lt;svg"), html.toString());
+				assertTrue(content.contains("class=\"diagram-search\" hidden"), html.toString());
+				assertTrue(content.contains("data-table-key="), html.toString());
 				assertTrue(content.contains("class=\"diagram-open\" target=\"_blank\" rel=\"noopener\""));
 				assertTrue(content.contains("class=\"diagram-download\" download"));
 				do {

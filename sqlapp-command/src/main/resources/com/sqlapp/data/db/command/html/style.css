@@ -427,3 +427,10 @@ details.columnFilter,
 .diagram-viewport { width: 100%; height: 65vh; min-height: 240px; overflow: auto; border: 1px solid var(--border); background: var(--surface); }
 .diagram-canvas { position: relative; overflow: hidden; }
 .diagram-canvas > .diagram-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; max-width: none; }
+.diagram-search:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+.diagram-search input, .diagram-search select { max-width: 100%; padding: 6px; font: inherit; }
+.diagram-search input { width: 280px; }
+.diagram-search select { width: 420px; }
+.diagram-viewport.diagram-panning { cursor: grab; user-select: none; touch-action: none; }
+.diagram-viewport.diagram-dragging { cursor: grabbing; }
+.diagram-controls button[aria-pressed="true"] { background: var(--primary); color: white; }

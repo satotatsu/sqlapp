@@ -377,9 +377,10 @@ class TableSvgCreatorTest {
 	}
 
 	private double tableY(String svg, String tableName) {
-		Matcher matcher = Pattern.compile(
-				"<g transform='translate\\([^,]+, ([0-9.]+)\\)'>(?:(?!</g>).)*?<div[^>]*>" + tableName + "</div>",
-				Pattern.DOTALL).matcher(svg);
+		Matcher matcher = Pattern
+				.compile("<g\\b[^>]*transform='translate\\([^,]+, ([0-9.]+)\\)'[^>]*>(?:(?!</g>).)*?<div[^>]*>"
+						+ Pattern.quote(tableName) + "</div>", Pattern.DOTALL)
+				.matcher(svg);
 		assertTrue(matcher.find());
 		return Double.parseDouble(matcher.group(1));
 	}

@@ -9,17 +9,23 @@ const template = readFileSync(resolve(__dirname,
     '../../main/resources/com/sqlapp/data/db/command/html/incDiagramScript.html'), 'utf8');
 const script = template.match(/<script>([\s\S]*)<\/script>/)[1];
 
-function viewer(width = 1000, height = 500, visible = true) {
+function viewer(width = 1000, height = 500, visible = true, svg) {
     const elements = {};
     const controls = {
-        querySelector(selector) { return elements[selector] ||= {}; },
-        addEventListener(type, listener) { this.click = listener; }
+        querySelector(selector) { return elements[selector] ||= { setAttribute() {} }; },
+        addEventListener(type, listener) { this[type] = listener; }
     };
     const frame = {
         style: { width: width + 'px', height: height + 'px' },
         title: 'Relationships', src: 'file:///example/diagrams/orders.svg',
         before() {}
     };
+    if (svg) {
+        frame.previousElementSibling = { matches() { return true; }, content: { textContent: '<svg/>' }, remove() {} };
+        frame.addEventListener = (type, listener) => { frame.load = listener; };
+        frame.contentDocument = { querySelector() { return svg; }, documentElement: pointerTarget() };
+        elements['.diagram-search'] = searchElement();
+    }
     const nodes = [];
     let resized;
     runInNewContext(script, {
@@ -32,7 +38,7 @@ function viewer(width = 1000, height = 500, visible = true) {
                 const node = {
                     style: {}, clientWidth: visible ? 500 : 0,
                     clientHeight: visible ? 300 : 0, scrollLeft: 0, scrollTop: 0,
-                    appendChild() {}, setAttribute() {}
+                    appendChild() {}, setAttribute() {}, ...pointerTarget()
                 };
                 nodes.push(node);
                 return node;
@@ -41,17 +47,193 @@ function viewer(width = 1000, height = 500, visible = true) {
         ResizeObserver: class {
             constructor(callback) { resized = callback; }
             observe() {}
-        }
+        }, URL
     });
+    if (svg) frame.load();
     return {
-        frame, nodes, elements, resize: () => resized(),
+        frame, nodes, elements, controls, resize: () => resized(),
         action(action) { controls.click({ target: {
             getAttribute() { return action; }
         } }); }
     };
 }
 
-test('fits the whole diagram and keeps original SVG links without iframe access', () => {
+function pointerTarget() {
+    const classes = new Set();
+    const captures = new Set();
+    return {
+        listeners: {},
+        classList: { toggle(name, enabled) { enabled ? classes.add(name) : classes.delete(name); },
+            add(name) { classes.add(name); }, remove(name) { classes.delete(name); },
+            contains(name) { return classes.has(name); } },
+        addEventListener(type, listener) { this.listeners[type] = listener; },
+        setPointerCapture(id) { captures.add(id); },
+        hasPointerCapture(id) { return captures.has(id); },
+        releasePointerCapture(id) { captures.delete(id); }
+    };
+}
+
+function pointer(type, x, y, extra = {}) {
+    return { type, screenX: x, screenY: y, pointerId: 1, isPrimary: true, button: 0, buttons: 1,
+        detail: 1, prevented: false, stopped: false,
+        preventDefault() { this.prevented = true; },
+        stopImmediatePropagation() { this.stopped = true; }, ...extra };
+}
+
+test('pans inside a scaled iframe, suppresses drag clicks, and releases capture', () => {
+    const f = searchFixture();
+    const v = viewer(2000, 1200, true, f.svg);
+    const target = v.frame.contentDocument.documentElement;
+    assert.equal(target.classList.contains('diagram-panning'), true);
+    const down = pointer('pointerdown', 200, 200);
+    target.listeners.pointerdown(down);
+    assert.equal(down.prevented, true);
+    target.listeners.pointermove(pointer('pointermove', 198, 200));
+    assert.equal(target.hasPointerCapture(1), false);
+    target.listeners.pointermove(pointer('pointermove', 100, 150));
+    assert.equal(v.nodes[0].scrollLeft, 100);
+    assert.equal(v.nodes[0].scrollTop, 50);
+    assert.equal(target.hasPointerCapture(1), true);
+    // Scrolling uses screen distance, independently of iframe zoom and local coordinates.
+    target.listeners.pointermove(pointer('pointermove', 90, 140, { clientX: 999 }));
+    assert.equal(v.nodes[0].scrollLeft, 110);
+    target.listeners.pointerup(pointer('pointerup', 90, 140));
+    assert.equal(target.hasPointerCapture(1), false);
+    const click = pointer('click', 90, 140);
+    target.listeners.click(click);
+    assert.equal(click.prevented, true);
+    assert.equal(click.stopped, true);
+    target.listeners.keydown({ key: 'Escape' });
+    assert.equal(target.classList.contains('diagram-panning'), false);
+    v.action('pan');
+    v.controls.keydown({ key: 'Escape' });
+    assert.equal(target.classList.contains('diagram-panning'), false);
+});
+
+test('normal clicks, secondary buttons and inactive mode preserve link and text behavior', () => {
+    const v = viewer();
+    const target = v.nodes[0];
+    v.action('pan');
+    const down = pointer('pointerdown', 100, 100);
+    target.listeners.pointerdown(down);
+    assert.equal(down.prevented, false);
+    v.action('pan');
+    target.listeners.pointerdown(pointer('pointerdown', 100, 100, { button: 2 }));
+    target.listeners.pointermove(pointer('pointermove', 50, 50));
+    assert.equal(target.scrollLeft, 0);
+    target.listeners.pointerdown(pointer('pointerdown', 100, 100));
+    target.listeners.pointerup(pointer('pointerup', 100, 100));
+    const click = pointer('click', 100, 100);
+    target.listeners.click(click);
+    assert.equal(click.prevented, false);
+    target.listeners.pointerdown(pointer('pointerdown', 100, 100));
+    target.listeners.pointermove(pointer('pointermove', 50, 50));
+    target.listeners.pointercancel(pointer('pointercancel', 50, 50));
+    assert.equal(target.hasPointerCapture(1), false);
+    target.listeners.pointermove(pointer('pointermove', 20, 20));
+    assert.equal(target.scrollLeft, 50);
+    const keyboardClick = pointer('click', 0, 0, { detail: 0 });
+    target.listeners.click(keyboardClick);
+    assert.equal(keyboardClick.prevented, false);
+});
+
+function searchElement() {
+    return {
+        children: [], style: {}, value: '', textContent: 'Select a table', listeners: {},
+        querySelector(selector) { return (this.elements ||= {})[selector] ||= searchElement(); },
+        addEventListener(type, listener) { this.listeners[type] = listener; },
+        replaceChildren() { this.children = []; this.value = ''; },
+        appendChild(child) { this.children.push(child); },
+        get options() { return this.children; },
+        set selectedIndex(index) { this.value = this.children[index].value; },
+        focus() {}
+    };
+}
+
+function searchFixture() {
+    const tables = ['CUSTOMERS', 'ORDERS', 'UNRELATED'].map((name, index) => ({
+        dataset: { tableKey: 'key' + index, catalogName: 'DB', schemaName: 'PUBLIC',
+            tableName: name, logicalName: index === 1 ? '受注<&>' : '' },
+        style: {}, border: { style: {} }, querySelector() { return this.border; },
+        getBoundingClientRect() { return { left: 900, top: 500, width: 100, height: 100 }; }
+    }));
+    const relations = [
+        { dataset: { source: 'key0', target: 'key1' }, style: {} },
+        { dataset: { source: 'key2', target: 'key2' }, style: {} }
+    ];
+    const link = { href: '../tables/orders.html', setAttribute(key, value) { this[key] = value; },
+        getAttribute(key) { return this[key]; } };
+    const svg = { querySelectorAll(selector) {
+        return selector === '[data-table-key]' ? tables : selector === 'a[href]' ? [link] : relations;
+    } };
+    return { tables, relations, link, svg };
+}
+
+test('searches physical and logical names, moves to a result, and clears highlighting', () => {
+    const f = searchFixture();
+    const v = viewer(2000, 1200, true, f.svg);
+    const search = v.elements['.diagram-search'];
+    const input = search.querySelector('input');
+    const select = search.querySelector('select');
+    assert.match(v.frame.srcdoc, /<svg\/>/);
+    assert.equal(f.link.href, 'file:///example/tables/orders.html');
+    assert.equal(search.hidden, false);
+    assert.equal(select.options.length, 4);
+    input.value = '受注';
+    input.listeners.input();
+    assert.equal(select.options.length, 2);
+    assert.match(select.options[1].textContent, /受注<&>/);
+    input.listeners.keydown({ key: 'Enter' });
+    assert.equal(v.frame.style.transform, 'scale(1)');
+    assert.equal(v.nodes[0].scrollLeft, 700);
+    assert.equal(f.tables[1].border.style.stroke, '#0969da');
+    assert.equal(f.tables[0].style.opacity, '');
+    assert.equal(f.tables[2].style.opacity, '0.2');
+    assert.equal(f.relations[0].style.opacity, '');
+    assert.equal(f.relations[1].style.opacity, '0.12');
+    search.querySelector('.diagram-clear').listeners.click();
+    assert.equal(select.options.length, 4);
+    assert.equal(f.tables[2].style.opacity, '');
+    assert.equal(f.tables[1].border.style.stroke, '');
+    input.value = '  public.ordERS  ';
+    input.listeners.input();
+    assert.equal(select.options.length, 2);
+    input.value = 'missing';
+    input.listeners.input();
+    assert.equal(select.disabled, true);
+    assert.equal(search.querySelector('.diagram-matches').textContent, '0 / 3');
+    input.listeners.keydown({ key: 'Enter' });
+});
+
+test('keeps same-named tables distinct and highlights only direct relationships', () => {
+    const f = searchFixture();
+    f.tables[2].dataset.tableName = 'ORDERS';
+    f.tables[2].dataset.schemaName = 'OTHER';
+    f.relations[1].dataset = { source: 'key1', target: 'key2' };
+    const v = viewer(2000, 1200, true, f.svg);
+    const search = v.elements['.diagram-search'];
+    const input = search.querySelector('input');
+    const select = search.querySelector('select');
+    input.value = 'orders';
+    input.listeners.input();
+    assert.equal(select.options.length, 3);
+    assert.notEqual(select.options[1].value, select.options[2].value);
+    assert.match(select.options[1].textContent, /PUBLIC/);
+    assert.match(select.options[2].textContent, /OTHER/);
+    input.value = '';
+    input.listeners.input();
+    select.value = 'key0';
+    select.listeners.change();
+    assert.equal(f.tables[1].style.opacity, '');
+    assert.equal(f.tables[2].style.opacity, '0.2');
+    assert.equal(f.relations[1].style.opacity, '0.12');
+    select.value = 'key2';
+    select.listeners.change();
+    assert.equal(f.tables[2].border.style.stroke, '#0969da');
+    assert.equal(f.tables[0].style.opacity, '0.2');
+});
+
+test('fits the whole diagram and preserves external SVG fallback links', () => {
     const v = viewer();
     assert.equal(v.frame.style.transform, 'scale(0.5)');
     assert.equal(v.nodes[1].style.width, '500px');
