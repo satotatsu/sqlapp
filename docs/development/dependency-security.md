@@ -67,6 +67,12 @@ dependencies and shaded classes inside third-party JARs were not separately
 audited. Consumer applications can override these versions and should scan
 their own resolved graph.
 
+After the POI 6.0.1 update, both runtime graphs were scanned again: core had
+147 components and command had 155, with zero OSV matches in either graph.
+POI's transitive XMLBeans resolved to 5.4.1, Commons IO to 2.22.0, Commons Codec
+to 1.23.0 and Commons Collections to 4.6.0. All four POI artifacts, including
+`poi-ooxml-lite`, resolved to 6.0.1.
+
 The focused Parquet / JSON / YAML tests passed (18 tests):
 
 ```powershell
@@ -99,3 +105,28 @@ The generated POM was inspected for direct security versions and exclusions.
 A Maven CLI consumer build, the full command/plugin suites and external database
 tests were not run. Generated build artifacts are not committed. This internal
 review note has no Japanese translation.
+
+## POI 6 follow-up validation
+
+The focused Excel suite passed 22 tests. The full core suite was then rerun:
+2,630 tests, zero failures/errors, one skip. Command file reading/conversion,
+dictionary and generator tests completed with 158 tests, zero failures/errors
+and three skips (`GeneratorBulkInsertServerTest`, requiring an external server).
+Production and test Java sources compiled without POI API adaptations.
+
+```powershell
+.\gradlew.bat -g .gradle :sqlapp-core:test --tests '*Excel*'
+.\gradlew.bat -g .gradle :sqlapp-core:test :sqlapp-command:test `
+  --tests '*TableFileReaderTest' --tests '*ImportFileReadingTest' `
+  --tests '*ConvertDataCommandTest' --tests '*UpdateDictionariesCommandTest' `
+  --tests '*Generator*'
+```
+
+The English/Japanese upgrade notes were updated and their semantic parity was
+reviewed before refreshing only the upgrade page's source hash. The translation
+check reported one missing translation (this review note) and zero stale/invalid
+translations. `npm --prefix site test` passed five tests and failed the existing
+`demo-tabs.test.mjs` test: it expects jQuery hash-navigation code in
+`basicDetailLayout.html`, whereas the current template no longer contains that
+code. Those files were not changed for the POI update. The full command/plugin
+suites, site production build and external database tests were not run.
