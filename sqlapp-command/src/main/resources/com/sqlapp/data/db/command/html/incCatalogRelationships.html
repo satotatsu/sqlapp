@@ -1,16 +1,16 @@
 <div class="panel panel-default">
-	<div class="menu-tabs tab-block">
+	<div class="menu-tabs tab-block" data-diagram-modes>
 		<div class="tabs">
 			<ul class="nav">
 				@if{_summary_relations_small!=null}
-				<li><a href="#Compact">@{getMessage("Compact")}</a></li>
+				<li><a href="#Compact" data-name-mode="physical" data-detail-mode="compact">@{getMessage("Compact")}</a></li>
 				@end{}
 				@if{_summary_relations_small_logical!=null}
-				<li><a href="#LogicalCompact">@{getMessage("Logical Compact")}</a></li>
+				<li><a href="#LogicalCompact" data-name-mode="logical" data-detail-mode="compact">@{getMessage("Logical Compact")}</a></li>
 				@end{}
-				<li class="active default"><a href="#Full">@{getMessage("Full")}</a></li>
+				<li class="active default"><a href="#Full" data-name-mode="physical" data-detail-mode="full">@{getMessage("Full")}</a></li>
 				@if{_summary_relations_large_logical!=null}
-				<li><a href="#LogicalFull">@{getMessage("LogicalFull")}</a></li>
+				<li><a href="#LogicalFull" data-name-mode="logical" data-detail-mode="full">@{getMessage("LogicalFull")}</a></li>
 				@end{}
 			</ul>
 		</div>
@@ -20,7 +20,7 @@
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_small.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
 					<template class="diagram-source">@{escape(_summary_relations_small.content)}</template>
-					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small.@{_diagramExtension}" style="@{_summary_relations_small.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramPhysical'))} / @{escape(getMessage('DiagramCompact'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small.@{_diagramExtension}" style="@{_summary_relations_small.iframeStyle}"></iframe>
 				</div>
 			</div>
 		@end{}
@@ -29,7 +29,7 @@
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_small_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
 					<template class="diagram-source">@{escape(_summary_relations_small_logical.content)}</template>
-					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small_logical.@{_diagramExtension}" style="@{_summary_relations_small_logical.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramLogical'))} / @{escape(getMessage('DiagramCompact'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_small_logical.@{_diagramExtension}" style="@{_summary_relations_small_logical.iframeStyle}"></iframe>
 				</div>
 			</div>
 		@end{}
@@ -37,7 +37,7 @@
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_large.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
 					<template class="diagram-source">@{escape(_summary_relations_large.content)}</template>
-					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" src="diagrams/_summary_relations_large.@{_diagramExtension}" style="@{_summary_relations_large.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramPhysical'))} / @{escape(getMessage('DiagramDetailed'))}" class="diagram-frame" src="diagrams/_summary_relations_large.@{_diagramExtension}" style="@{_summary_relations_large.iframeStyle}"></iframe>
 				</div>
 			</div>
 		@if{_summary_relations_large_logical!=null}
@@ -45,7 +45,7 @@
 				<div class="diagram-container">
 					<p><a href="diagrams/@{_summary_relations_large_logical.mermaidFileUrl}" download>Mermaid (.mmd)</a></p>
 					<template class="diagram-source">@{escape(_summary_relations_large_logical.content)}</template>
-					<iframe title="@{escape(getMessage('Relationships'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_large_logical.@{_diagramExtension}" style="@{_summary_relations_large_logical.iframeStyle}"></iframe>
+					<iframe title="@{escape(getMessage('Relationships'))}: @{escape(getMessage('DiagramLogical'))} / @{escape(getMessage('DiagramDetailed'))}" class="diagram-frame" loading="lazy" src="diagrams/_summary_relations_large_logical.@{_diagramExtension}" style="@{_summary_relations_large_logical.iframeStyle}"></iframe>
 				</div>
 			</div>
 		@end{}

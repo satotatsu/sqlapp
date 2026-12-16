@@ -1,0 +1,154 @@
+<template id="diagram-mode-controls">
+<div class="diagram-mode-controls">
+    <label>@{escape(getMessage('DiagramNames'))}
+        <select data-mode-axis="name">
+            <option value="physical">@{escape(getMessage('DiagramPhysical'))}</option>
+            <option value="logical">@{escape(getMessage('DiagramLogical'))}</option>
+        </select>
+    </label>
+    <label>@{escape(getMessage('DiagramColumns'))}
+        <select data-mode-axis="detail">
+            <option value="compact">@{escape(getMessage('DiagramCompact'))}</option>
+            <option value="full">@{escape(getMessage('DiagramDetailed'))}</option>
+        </select>
+    </label>
+</div>
+</template>
+<script>
+(function () {
+    var groups = [];
+    var sequence = 0;
+    document.querySelectorAll('.tabs').forEach(function (tabs) {
+        var nav = tabs.querySelector(':scope > .nav');
+        var content = tabs.nextElementSibling;
+        if (!content || !content.classList.contains('tab-content')) {
+            content = tabs.querySelector(':scope > .tab-content');
+        }
+        if (!nav || !content) { return; }
+        var entries = Array.from(nav.querySelectorAll(':scope > li > a')).map(function (link) {
+            var href = link.getAttribute('href');
+            var panel = href && href.startsWith('#') && Array.from(content.children).find(function (child) {
+                return child.id === href.substring(1);
+            });
+            return panel ? { link: link, panel: panel } : null;
+        }).filter(Boolean);
+        // Navigation to other pages remains ordinary links, rather than ARIA tabs.
+        if (!entries.length) { return; }
+        var group = { entries: entries, content: content };
+        var modes = tabs.parentElement.hasAttribute('data-diagram-modes');
+        if (!modes) { nav.setAttribute('role', 'tablist'); }
+        entries.forEach(function (entry) {
+            entry.link.id = 'doc-tab-' + (++sequence);
+            entry.link.parentElement.setAttribute('role', 'presentation');
+            entry.link.setAttribute('role', 'tab');
+            entry.link.setAttribute('aria-controls', entry.panel.id);
+            entry.panel.setAttribute('role', modes ? 'region' : 'tabpanel');
+            entry.panel.setAttribute('aria-labelledby', entry.link.id);
+            entry.panel.tabIndex = 0;
+            entry.link.addEventListener('click', function (event) {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) { return; }
+                event.preventDefault();
+                activate(group, entry);
+                location.hash = entry.panel.id;
+            });
+            entry.link.addEventListener('keydown', function (event) {
+                var index = entries.indexOf(entry);
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { index = (index + 1) % entries.length; }
+                else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { index = (index + entries.length - 1) % entries.length; }
+                else if (event.key === 'Home') { index = 0; }
+                else if (event.key === 'End') { index = entries.length - 1; }
+                else if (event.key === ' ' || event.key === 'Enter') { /* Activate the focused tab. */ }
+                else { return; }
+                event.preventDefault();
+                activate(group, entries[index]);
+                entries[index].link.focus();
+                location.hash = entries[index].panel.id;
+            });
+        });
+        group.defaultEntry = entries.find(function (entry) {
+            return entry.link.parentElement.classList.contains('default');
+        }) || entries[0];
+        if (modes) {
+            group.controls = document.getElementById('diagram-mode-controls').content.firstElementChild.cloneNode(true);
+            tabs.before(group.controls);
+            group.axes = Array.from(group.controls.querySelectorAll('select'));
+            group.axes.forEach(function (select) {
+                select.addEventListener('change', function () {
+                    var axis = select.dataset.modeAxis;
+                    var other = group.axes.find(function (candidate) { return candidate !== select; });
+                    var entry = entries.find(function (candidate) {
+                        return candidate.link.dataset[axis + 'Mode'] === select.value
+                            && candidate.link.dataset[other.dataset.modeAxis + 'Mode'] === other.value;
+                    });
+                    if (!entry) { return; }
+                    activate(group, entry);
+                    location.hash = entry.panel.id;
+                });
+            });
+            nav.hidden = true;
+        }
+        groups.push(group);
+        selectEntry(group, group.defaultEntry);
+    });
+    function selectEntry(group, chosen) {
+        group.selected = chosen;
+        group.entries.forEach(function (entry) {
+            var active = entry === chosen;
+            entry.link.parentElement.classList.toggle('active', active);
+            entry.link.setAttribute('aria-selected', String(active));
+            entry.link.tabIndex = active ? 0 : -1;
+            entry.panel.hidden = !active;
+        });
+        if (group.axes) {
+            group.axes.forEach(function (select) {
+                var axis = select.dataset.modeAxis;
+                var other = axis === 'name' ? 'detail' : 'name';
+                select.value = chosen.link.dataset[axis + 'Mode'];
+                Array.from(select.options).forEach(function (option) {
+                    option.disabled = !group.entries.some(function (entry) {
+                        return entry.link.dataset[axis + 'Mode'] === option.value
+                            && entry.link.dataset[other + 'Mode'] === chosen.link.dataset[other + 'Mode'];
+                    });
+                });
+                select.disabled = Array.from(select.options).filter(function (option) { return !option.disabled; }).length < 2;
+            });
+        }
+    }
+    function activate(group, entry) {
+        // Reveal ancestors for nested relationship and viewpoint links, without resetting siblings.
+        groups.forEach(function (parent) {
+            if (parent === group) { return; }
+            var ancestor = parent.entries.find(function (candidate) { return candidate.panel.contains(group.content); });
+            if (ancestor) { selectEntry(parent, ancestor); }
+        });
+        selectEntry(group, entry);
+    }
+    function fromHash() {
+        var id;
+        try { id = decodeURIComponent(location.hash.substring(1)); }
+        catch (error) { return; } // An invalid URL fragment must not break the page.
+        if (!id) {
+            groups.forEach(function (group) { selectEntry(group, group.defaultEntry); });
+            return;
+        }
+        groups.forEach(function (group) {
+            var entry = group.entries.find(function (candidate) { return candidate.panel.id === id; });
+            if (entry) { activate(group, entry); }
+        });
+    }
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+    // Basic list filtering also remains available when optional CDN scripts are unavailable.
+    document.querySelectorAll('input.searchableArea').forEach(function (input) {
+        var body = input.closest('.body');
+        var table = body && body.querySelector('table');
+        if (!table) { return; }
+        input.addEventListener('input', function () {
+            var keyword = input.value.toLocaleLowerCase();
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                row.hidden = !row.textContent.toLocaleLowerCase().includes(keyword);
+            });
+        });
+    });
+})();
+</script>

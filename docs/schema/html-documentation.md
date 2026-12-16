@@ -138,6 +138,17 @@ because pages, styles, scripts and diagrams use relative links.
 
 ## Scope and limitations
 
+On diagrams with multiple modes, choose **Names: Physical / Logical** and
+**Columns: Compact / Detailed** independently. Unavailable choices are disabled;
+the existing Compact, LogicalCompact, Full and LogicalFull URL fragments still
+open their corresponding modes. **Legend and display modes** explains column
+icons, line endpoints, solid/dashed relationships and exactly what Compact omits.
+
+Tabs, diagram controls and basic table search run without CDN access. Tabs support
+arrow keys, Home/End and Enter/Space, and nested diagram links reveal their parent
+tabs. Optional column filters, table sorting and syntax highlighting still use
+the configured CDN libraries. Keep network access for these optional enhancements.
+
 Relationship diagrams on catalog, viewpoint, schema and table pages open fitted
 to a scrollable viewport. Use **Fit to view**, **100%**, or the **− / +** buttons
 to change scale; at larger scales, scroll to inspect the diagram. Fitted diagrams

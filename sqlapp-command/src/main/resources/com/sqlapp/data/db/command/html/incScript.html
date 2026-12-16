@@ -89,7 +89,9 @@ function tableWithColumnFilter(columnFilter) {
     }
 }
 
+if (typeof jQuery !== 'undefined') {
 $(".columnFilter, .column-filter").each(function () {
     tableWithColumnFilter($(this));
 });
+}
 </script>

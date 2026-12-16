@@ -231,11 +231,19 @@ public class GenerateHtmlDocsCommandTest {
 			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
 			command.setCatalog(catalog);
 			command.setOutputDirectory(output.toFile());
+			command.getRenderOptions().setWithJquery(false);
 			command.setMultiThread(false);
 			command.run();
 
 			String html = Files.readString(output.resolve("relationships.html"));
 			assertTrue(html.contains("href=\"#Compact\""));
+			assertTrue(html.contains("data-diagram-modes"));
+			assertTrue(html.contains("data-name-mode=\"physical\" data-detail-mode=\"compact\""));
+			assertTrue(html.contains("data-mode-axis=\"name\""));
+			assertTrue(html.contains("data-mode-axis=\"detail\""));
+			assertTrue(html.contains("document.querySelectorAll('.tabs')"));
+			assertFalse(html.contains("//code.jquery.com/"));
+			assertFalse(html.contains("function activateTabs("));
 			assertEquals(logical, html.contains("href=\"#LogicalCompact\""));
 			assertEquals(logical, html.contains("href=\"#LogicalFull\""));
 			for (String suffix : logical ? java.util.List.of("", "_logical") : java.util.List.of("")) {
@@ -386,6 +394,9 @@ public class GenerateHtmlDocsCommandTest {
 				assertTrue(content.contains("data-diagram-action=\"fit\""), html.toString());
 				assertTrue(content.contains("<template class=\"diagram-source\">&lt;svg"), html.toString());
 				assertTrue(content.contains("class=\"diagram-search\" hidden"), html.toString());
+				assertTrue(content.contains("class=\"diagram-legend\""), html.toString());
+				assertTrue(content.contains("<dt>NN</dt>"), html.toString());
+				assertTrue(content.contains("aria-controls"), html.toString());
 				assertTrue(content.contains("data-table-key="), html.toString());
 				assertTrue(content.contains("class=\"diagram-open\" target=\"_blank\" rel=\"noopener\""));
 				assertTrue(content.contains("class=\"diagram-download\" download"));

@@ -385,6 +385,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 	}
 
 	protected StyleRenderer createCommon(ParametersContext context, Menu rootMenu) {
+		context.put("renderOptions", createRenderOption());
 		String text = styleRenderer.render(context);
 		context.put("style", text);
 		context.put("createdAt", new Date());

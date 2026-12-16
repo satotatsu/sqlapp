@@ -15,6 +15,21 @@
         <output class="diagram-matches" aria-live="polite"></output>
         <span class="diagram-select-label" hidden>@{escape(getMessage('DiagramSelect'))}</span>
     </div>
+    <details class="diagram-legend">
+        <summary>@{escape(getMessage('DiagramLegend'))}</summary>
+        <dl>
+            <dt>🔑 PK</dt><dd>@{escape(getMessage('DiagramLegendPK'))}</dd>
+            <dt>⭐ UK</dt><dd>@{escape(getMessage('DiagramLegendUK'))}</dd>
+            <dt>🔗 FK</dt><dd>@{escape(getMessage('DiagramLegendFK'))}</dd>
+            <dt>🔍 / 🧮</dt><dd>@{escape(getMessage('DiagramLegendOther'))}</dd>
+            <dt>NN</dt><dd>@{escape(getMessage('DiagramLegendNN'))}</dd>
+            <dt>|| / &lt;</dt><dd>@{escape(getMessage('DiagramLegendEnds'))}</dd>
+            <dt>— / ┄</dt><dd>@{escape(getMessage('DiagramLegendLines'))}</dd>
+            <dt>△</dt><dd>@{escape(getMessage('DiagramLegendInheritance'))}</dd>
+        </dl>
+        <p>@{escape(getMessage('DiagramCompactHelp'))}</p>
+        <p>@{escape(getMessage('DiagramDetailedHelp'))}</p>
+    </details>
 </div>
 </template>
 <script>
