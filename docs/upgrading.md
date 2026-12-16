@@ -8,6 +8,15 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Apache POI 6
+
+`sqlapp-core` and `sqlapp-command` now expose Apache POI 6.0.1 instead of 5.5.1.
+POI 6 removes deprecated APIs and requires Java 17 or later; sqlapp already
+requires Java 25. Recompile integrations that use POI types exposed by sqlapp
+and update calls to removed POI APIs. sqlapp's Excel formula reader continues
+to evaluate formulas rather than relying on cached cell values. There is no
+sqlapp configuration or Schema XML change.
+
 ## Offline HTML assets
 
 Generated HTML now uses native JavaScript for table controls and bundled syntax

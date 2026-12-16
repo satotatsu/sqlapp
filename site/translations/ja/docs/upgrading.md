@@ -5,6 +5,14 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## Apache POI 6 {#apache-poi-6}
+
+`sqlapp-core` と `sqlapp-command` が公開する Apache POI を 5.5.1 から 6.0.1 へ更新しました。
+POI 6 は非推奨 API を削除し、Java 17 以降を必要とします。sqlapp は既に Java 25 を必要としています。
+sqlapp が公開する POI の型を使う連携コードは再コンパイルし、削除された POI API の呼び出しを修正してください。
+sqlapp の Excel 数式読み取りは、セルのキャッシュ値に依存せず、引き続き数式を評価します。
+sqlapp の設定や Schema XML の変更はありません。
+
 ## オフラインHTMLのアセット {#offline-html-assets}
 
 生成HTMLは、表の操作に標準JavaScriptを使い、構文強調ライブラリを同梱します。Javaの `RenderOptions` とGradleの `RenderOptionExtension` の設定から `cdnScheme` と `withJquery` を削除してください。これらのプロパティとアクセサーは削除されました。代わりの設定は不要です。`HighlightMethod.getJs()`、`getCss()`、`getCommonPath()` はCDNのURLではなくローカルの `assets/` パスを返します。独自テンプレートではページからの相対パスを使ってください（詳細ページは `../`）。公開・コピーの際は、生成された `assets/` ディレクトリと、その中の `NOTICE.txt`、両方の `LICENSE`、`SOURCES.sha256` を保持してください。

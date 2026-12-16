@@ -122,7 +122,7 @@
   "docs/schema/html-documentation.md": "0abbae62a5521476c4a1561bea76ad616e48c65e6490e62dfa1b3a8a643e36b8",
   "docs/schema/jdbc-metadata.md": "646b618792396bd2ccf66b47e9ed321702c5bc9b33bb84655e3413eaac5a6daa",
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
-  "docs/upgrading.md": "5b0d7b783684a17bb10fa221281a1661aabe98d84de66558cd129d0b72543e70",
+  "docs/upgrading.md": "dd7d0e3117743e1cca1e832a4b5cbcafafad677b61f36970dd964eb0bcd03360",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
   "docs/gradle-plugin/partition-maintenance.md": "8dfedf0ec2cbcd70b3be717481f747840970ec54a9b5aefa437e98e38fff9a9c",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
