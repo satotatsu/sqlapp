@@ -13,6 +13,13 @@ aims to remove repeated SQL, column-to-parameter wiring and composite-key WHERE
 conditions. Register Schema and Java mappings once; reuse them for generated
 operations instead of maintaining a separate statement for each routine write.
 
+**A simple API with database-aware execution.** Dialect capabilities let shared
+executors select supported batching, key retrieval and sequence strategies while
+application code stays the same. This is a differentiation goal alongside CRUD
+convenience: improve shared execution once, then make those improvements available
+through the same client API. Existing strategies and new integration work are
+separated in [Dialect-based performance optimization](#dialect-based-performance-optimization).
+
 This specification turns the SQL-first persistence discussion into a reusable
 runtime facade and a connected development workflow. Existing implementation
 below means source code and tests were located, not that tests were executed for
@@ -54,6 +61,7 @@ controls are optional. The name is sqlapp-jdbc; promotional wording such as
 | Comment SQL, conditions, loops and bindings | [SqlParser](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlParser.java), [template guide](../data/jdbc-sql.md), [parser tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/SqlParserTest.java) | Concise text/resource entry points, validation and diagnostics; no second parser |
 | SQL resources and includes | [SqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlRegistry.java), [ClassPathSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/ClassPathSqlRegistry.java), [FileSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/FileSqlRegistry.java) | Explicit resource selection and client-scoped cache configuration |
 | Query and statement execution | [JdbcQueryHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcQueryHandler.java), [JdbcHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcHandler.java) | Typed result mapping, cardinality contracts and resource ownership; new stream cursor lifecycle adapter, because existing callbacks close results before returning |
+| Reusable queries and result counts | Existing template evaluation, bindings and scalar JDBC reads | New reusable query definition, count API and structural COUNT conversion with dialect hooks; explicit COUNT text/resource override. Reuse execution plumbing without assuming general COUNT conversion already exists. |
 | Fixed and dynamic JDBC batches | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java), [batch guide](../data/jdbc-sql.md), [safety tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | Object inputs and detailed results; retain fixed/dynamic evaluation rules |
 | Dialect DML and DDL generation | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlFactoryRegistry.java), [SqlType](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlType.java) | Mapping-driven operation selection; validate actual factory/version support |
 | Hierarchical read/write, ordering and keys | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java), [tree guide](../data/jdbc-tree-data-session.md), [H2 tests](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | Java object-to-row adapter and returned object/key associations; no duplicate tree executor |
@@ -69,6 +77,62 @@ as inserts. It is not a ready-made arbitrary object graph mapper. Its current
 model is one rooted table tree with one selected parent relationship per child
 table. Generated keys and sequences use dialect-dependent strategies; JDBC
 batching is not guaranteed for every key-generation combination.
+
+## Dialect-based performance optimization
+
+The facade composes existing Schema-based SQL factories and executors. Strategy
+selection considers the resolved database product/version, driver capabilities,
+operation, SQL shape, key requirements and configured batch size. Dialect support
+is capability information, not proof of the fastest execution on every workload.
+Do not duplicate strategy branches in sqlapp-jdbc or put vendor SQL in the facade.
+
+### Existing optimization and new integration
+
+| Optimization | Existing implementation and scope | New work for sqlapp-jdbc |
+|---|---|---|
+| Fixed-shape statement reuse and dynamic batching | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java) and [batch safety tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java): fixed SQL reuses evaluated shape; explicitly dynamic batches flush on SQL changes without reordering inputs. This is shared execution, not itself a vendor-specific optimization. | Route Java object batches to the appropriate existing path; retain column selection, input order and error attribution. |
+| Generated-key-aware insertion | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java) selects JDBC batching, dialect-specific batch key capture or multi-row INSERT with a returned result set when the capability and operation permit. [Dialect hooks](../../sqlapp-core/src/main/java/com/sqlapp/data/db/dialect/Dialect.java) declare support. | Connect single-object/batch/tree adapters to applicable shared execution; expose generated values and chosen strategy. A plain template batch handler does not automatically inherit the tree session's key strategy selection. |
+| Sequence preallocation and multi-row insertion | The tree session uses [SequenceGenerator](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SequenceGenerator.java) to obtain needed values together when the column/sequence association and dialect support it, then uses the multi-row insert path. [HSQLDB tests](../../sqlapp-core-hsql/src/test/java/com/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java) cover sequence behavior and its version boundary. | Preserve sequence metadata in Java bindings and reuse allocation/key propagation. Reject missing required metadata and unsupported combinations; do not assume every identity column permits preallocation. |
+| Safe execution-size splitting | The tree session applies dialect limits for generated-key batch size and statement parameter count in the relevant insert paths; an unsupported key mapping or a row exceeding the parameter limit fails. | Carry mapped column counts and effective limits through each operation; test its actual executor path rather than claim all batch APIs already share those limits. Surface split reasons and resulting sizes. |
+| Grouped tree execution | Existing tree processing groups child reads for root batches, orders writes by dependencies and propagates parent keys. [H2 tests](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) assert batch key propagation and prepared-statement reuse. | Adapt declared object trees without per-parent child queries or a second executor; preserve the existing rooted-tree restrictions and transaction contract. |
+
+These are source/test references, not new benchmark results or test passes.
+Existing native UPSERT SQL generation and fetch controls are also reused, but
+neither SQL syntax support nor a fetch-size hint alone establishes a throughput
+improvement. The streaming section identifies driver configuration still needed.
+
+### Selection, diagnostics and acceptance
+
+Use the existing supported strategy by default; batch size and explicit column/key
+mapping remain optional user controls rather than mandatory planner configuration.
+Do not add a universal cost-based optimizer or runtime benchmark/autotuning step
+to the initial product. If a new shared capability is actually needed for the
+object-batch path, add the smallest reusable hook/executor change in core with
+vendor behavior in its dialect. Driver properties such as batch rewriting require
+explicit integration and verification; do not assume the client enables them.
+Native bulk-load protocols are not silently substituted for ordinary CRUD.
+
+New execution diagnostics must expose the selected strategy, selection reason,
+resolved dialect/version, effective batch/chunk size, applicable limits and any
+documented reduced-batching path. Keep unavailable driver information explicit.
+Report actual statement executions and known affected counts in results; preparation
+can report only decisions known before execution. Preserve the existing detailed
+tree result as underlying evidence; unified selection reasons/counters across all
+new APIs are additional work, not an already implemented reporting feature.
+
+Optimization must retain key/input correspondence, order guarantees, defaults/null
+semantics, failure visibility and transaction boundaries. A dialect limit may
+require smaller batches, including size one; report it. Never weaken atomicity,
+guess generated keys, silently emulate UPSERT or change commits for performance.
+User-written SQL is not automatically rewritten into a different business query.
+
+Stages 2 and 3 must test selected strategies, statement reuse, sequence-query and
+batch-execution counts, limit boundaries and generated-key mapping on representative
+object batches/trees. Compare against expected structural counts before optional
+timing benchmarks; record workload, schema/indexes, driver/server versions, batch
+size and transaction conditions for any performance claim. External-engine runs
+still require authorization. Throughput depends on those conditions: no promise
+of universally fastest SQL or a fixed speedup is made.
 
 ## Modules and dependencies
 
@@ -99,7 +163,7 @@ metadata import is an explicit setup/build step.
 ```java
 // Proposed API; not implemented.
 var jdbc = SqlappJdbcClient.builder(dataSource).build();
-var employees = jdbc.sql("""
+var query = jdbc.sql("""
     SELECT employee_id, employee_name
     FROM employee
     WHERE 1 = 1
@@ -109,8 +173,9 @@ var employees = jdbc.sql("""
     ORDER BY employee_id
     """)
     .param("departmentId", departmentId)
-    .query(EmployeeSummary.class)
-    .list();
+    .query(EmployeeSummary.class);
+var employees = query.list();
+long count = query.count();
 
 // Proposed API; close even after findFirst(), limit() or a consumer exception.
 try (var rows = jdbc.sqlResource("employee/search.sql")
@@ -174,6 +239,117 @@ Cache only reusable metadata/templates, never request values or live statements.
    diagnostics without executing SQL. Values are redacted by default. Preparation
    does not claim server syntax/type validation and does not consume input streams.
    Stream parameters require execution-time binding or an explicit reusable supplier.
+
+## Reusable query definitions and counts
+
+The query step freezes a reusable definition containing SQL/resource identity,
+parameter bindings, result type, fetch options and optional explicit count SQL.
+List, count and stream create fresh execution state on every call; none consumes
+the definition, caches rows/counts or changes later calls. Count does not invoke
+the DTO mapper or depend on fetching its projection. A list call never implicitly
+executes count, and count never retrieves the full result or calls Stream.count.
+Sequential reuse within one execution context is supported; concurrent use remains
+outside the initial contract. Close an open stream before another call on the
+same borrowed connection.
+
+Snapshot parameter names and ordinary scalar values when the definition is built;
+later changes to the builder or source parameter map do not alter it. Mutable
+values/collections must be copied under the supported binding contract or supplied
+as explicitly documented execution-time suppliers. A consumed InputStream/Reader
+is not replayable: require a fresh supplier for repeated execution. Evaluate each
+template once per terminal call using that call's local context. Supplier values,
+volatile SQL functions and database contents may differ between calls. List and
+count are separate statements; consistent results require an explicit transaction
+and database isolation/snapshot semantics that provide the required consistency.
+The facade does not change isolation or open a hidden transaction spanning calls.
+
+### Count semantics and explicit SQL
+
+Count returns a nonnegative Java long representing the number of rows in the
+evaluated search result. DISTINCT counts distinct result rows; GROUP BY/HAVING
+counts result groups; joins and UNION/UNION ALL retain their duplicate semantics.
+An aggregate query returning one row has a count of one, even when its aggregate
+value is zero. An empty search returns zero. Preserve explicit LIMIT, OFFSET, TOP
+and FETCH clauses, including their binds: count describes the SQL as written,
+not an inferred unpaged total. The initial API adds no separate implicit paging
+layer. For an unpaged total, use an unpaged definition or explicit count SQL.
+
+An optional explicit override returns a new definition and takes precedence over
+automatic conversion. It is a complete count query, not an inner search to wrap:
+
+```java
+// Proposed API; the caller supplies count semantics explicitly.
+var countedQuery = query.countSql("""
+    SELECT COUNT(*)
+    FROM employee
+    WHERE 1 = 1
+    /*if departmentId != null*/
+      AND department_id = /*departmentId*/0
+    /*end*/
+    """);
+var employees = countedQuery.list();
+long count = countedQuery.count();
+
+var resourceCountedQuery = query.countSqlResource("employee/search-count.sql");
+long resourceCount = resourceCountedQuery.count();
+```
+
+Both overrides use the same registered template engine, resource registry and
+frozen named bindings as the data query. Unused shared parameters are allowed;
+missing parameters fail. Evaluate only the count template for an explicit count
+call; do not execute/evaluate the data query as a preliminary step. List and stream
+keep the original search SQL. The caller is responsible for filter/cardinality
+equivalence, or for documenting an intentionally different unpaged count. The
+library does not claim to prove arbitrary SQL equivalence.
+
+Require exactly one row and one non-null integral count column within long range;
+reject negative, fractional, overflow, zero-row or multi-row count results. Use
+exact count validation without changing the general converter policy. Apply the
+same connection ownership, exception translation and resource cleanup as other
+non-streaming reads; no count result leaves JDBC resources open.
+
+### Dialect-aware COUNT conversion
+
+Automatic conversion is new development. Reuse existing template evaluation and
+bind metadata, then structurally analyze the evaluated single read query. The
+existing comment-template parser is not evidence of a complete SQL grammar or
+an existing general COUNT rewriter. Put the smallest reusable structural converter
+and its result/unsupported diagnostics in core; vendor syntax and version rules
+belong in the owning dialect. sqlapp-jdbc orchestrates these components. No new
+parser dependency is selected by this specification.
+
+The baseline transformation wraps the search in a derived table and applies an
+outer count. It preserves projection, DISTINCT, grouping, HAVING and set operations
+instead of blindly replacing the select list with COUNT. Remove only an outer
+ORDER BY proven irrelevant to cardinality; retain ordering needed by row limiting,
+window expressions and ordered aggregates. Account for parentheses, comments,
+quoted identifiers and dialect string literals; never strip clauses with regexes.
+Remove only a recognized final statement terminator. Rebuild ordered bindings for
+the transformed SQL, excluding removed order-only binds and retaining all others.
+
+| Dialect family | Proposed conversion responsibility |
+|---|---|
+| PostgreSQL, MySQL, H2 and HSQLDB | Emit a supported derived-table alias and outer COUNT(*); preserve supported row limiting and set-operation boundaries. Qualify capability by product/version and SQL form, not product name alone. |
+| Oracle | Emit a version-compatible inline-view wrapper, alias and numeric count result; preserve row-limiting/ROWNUM semantics. Use an explicit override when a structure cannot be preserved safely. |
+| SQL Server | Use COUNT_BIG(*) for a long-sized count. Handle derived-table restrictions on ORDER BY; preserve TOP and OFFSET/FETCH-dependent ordering. Lift a supported CTE to a legal statement position rather than wrapping it blindly; otherwise require explicit SQL. See [COUNT_BIG](https://learn.microsoft.com/en-us/sql/t-sql/functions/count-big-transact-sql) and [ORDER BY restrictions](https://learn.microsoft.com/en-us/sql/t-sql/queries/select-order-by-clause-transact-sql?view=sql-server-ver17). |
+| Other dialects | Add tested support for the wrapper/count type or return an unsupported-conversion diagnostic. The explicit count override remains available. |
+
+Start with ordinary single SELECTs, removable outer ordering and structurally
+supported DISTINCT, GROUP BY/HAVING and set-operation queries. CTEs, nested paging,
+duplicate/unnamed derived columns, locking clauses, hints, output clauses and other
+vendor syntax need explicit capability tests before automatic support. Preserve
+cardinality or refuse conversion; never silently remove a limit, lock or hint.
+Reject multi-statement and known side-effecting inputs rather than deriving a
+count from them; arbitrary user-defined functions are not certified side-effect free.
+
+On unsupported conversion, fail before executing count SQL with the query identity,
+resolved dialect/version, unsupported structure and instructions for countSql or
+countSqlResource. Never fall back to materializing rows, estimating counts or
+retrying a failed server statement with a different semantic query. Server errors
+from either converted or explicit SQL remain visible. Add prepareCount to the
+query definition so callers can inspect converted/explicit SQL, ordered binds,
+conversion strategy and diagnostics without running the query; values remain
+redacted by default.
 
 ## Streaming reads
 
@@ -382,7 +558,7 @@ evidence that Java entity generation already exists.
 
 | Stage | Deliverable | Acceptance evidence required |
 |---|---|---|
-| 1 | SQL facade, DTO mapping, list/stream reads, preparation and resource lookup | Existing parser regressions; records/POJOs, aliases/collisions, nulls/conversions, cardinality and diagnostics; lazy advancement without full materialization; empty/EOF, short circuit, consumer/mapping/JDBC failures, repeated close and partial-open cleanup; standalone read-transaction and borrowed-connection ownership; driver prerequisites and selected mode |
+| 1 | SQL facade, reusable query definitions, list/count/stream reads, automatic/explicit COUNT SQL, preparation and resource lookup | Existing parser regressions; records/POJOs, aliases/collisions, nulls/conversions, cardinality and diagnostics; lazy advancement without full materialization; empty/EOF, short circuit, consumer/mapping/JDBC failures, repeated close and partial-open cleanup; standalone read-transaction and borrowed-connection ownership; driver prerequisites and selected mode; COUNT acceptance below |
 | 2 | Schema-backed CRUD, UPSERT (merge/batchMerge), composite keys, batches and Spring integration | Generated SQL and H2/HSQLDB execution; UPSERT insert/update branches, composite primary and explicit unique match keys, and generated values; null/default distinction; fixed/dynamic shape; rollback and pending status; connection lifecycle; Spring stream consumption/close inside the active transaction, missing transaction errors and rollback rules; unsupported UPSERT versions/strategies fail without SELECT-then-INSERT fallback |
 | 3 | Java insert-tree adapter | Parent/key propagation including composite keys, object identity association, bounded-root buffering, query/batch counts, late failure rollback, immutable inputs and rejected graph cases |
 | 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
@@ -397,6 +573,17 @@ They are starting points, not substitutes for new sqlapp-jdbc-specific tests.
 External database tests require an explicitly authorized target and credentials;
 record product/version, driver and tested operations separately. Existing dialect
 support does not automatically certify the new facade.
+
+Stage 1 COUNT tests must cover list-count-list/count-first reuse without mutation,
+parameter snapshots, null/non-null template branches and exact transformed bind
+order; explicit text/resource precedence and missing parameters; zero rows,
+DISTINCT, grouped results/HAVING, joins, UNION versus UNION ALL and scalar aggregates;
+ordering, row limits and comments/literals containing SQL keywords; exact long
+validation including counts above int range; unsupported structures and explicit
+override recovery; and connection/resource cleanup without full-result reads.
+Assert SQL Server COUNT_BIG and legal CTE/order handling, Oracle wrapper syntax,
+and H2/HSQLDB execution. External-database equivalence tests remain authorized,
+opt-in work; record unverified dialect/query forms separately.
 
 Streaming acceptance additionally needs opt-in Oracle, PostgreSQL, SQL Server and
 MySQL driver tests for the documented fetch/transaction modes, early close and

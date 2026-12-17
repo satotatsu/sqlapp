@@ -154,5 +154,5 @@
   "docs/development/schema-drift-match-check-design.md": "89a44c45acfe642d189c9d970514c9bf6a5574681ab40b6dc34ac66835091f2e",
   "docs/gradle-plugin/schema-drift.md": "0fe1ff197af2cb0a1b0d683a5cf84437571eacf86c5d894b9848eeb2e60b9d0c",
   "sqlapp-core-sqlite/README.md": "ee096de6159b84467b3550de64bc108c1209e9566a986c13486c1bf2a3e717c4",
-  "docs/development/sqlapp-jdbc-spec.md": "92689a867a831a038a692c6f7c30047f0abd4a4b10d030fc4e3d4353dbf93a79"
+  "docs/development/sqlapp-jdbc-spec.md": "fe7e9aa89b61feada8678d8297e9d3afeaab5e3dad50cec2851d18ee149e7321"
 }

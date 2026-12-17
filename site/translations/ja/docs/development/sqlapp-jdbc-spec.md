@@ -11,6 +11,11 @@ Spring JDBCやMyBatisでこれらを手書きしているアプリケーショ�
 複合主キーのWHERE条件を省けることがsqlapp-jdbcの導入メリットです。
 SchemaとJavaマッピングを一度登録すれば生成操作で再利用でき、定型書き込みごとにSQLを保守する手間を減らせます。
 
+**APIはシンプルに、実行はDBに合わせて最適化。** Dialectの対応能力に基づき、共通実行器がバッチ、
+キー取得、シーケンスの対応方式を選び、アプリケーションコードは同じ形で利用できます。
+CRUDの便利さに加え、共通実行処理を一度改善すれば同じクライアントAPIを通じて改善を届けられる点を差別化要因とします。
+既存方式と新規の接続作業は、[Dialectによる性能最適化](#dialect-based-performance-optimization)で分けて説明します。
+
 SQLファーストな永続化の検討を、既存機能を再利用する実行時ファサードと開発ワークフローの仕様にまとめます。
 以下の「既存実装」はソースとテストを確認したという意味です。この仕様作成時にテストを実行した、
 すべてのDBがその機能に対応する、という意味ではありません。提案API例のクラスは現時点では存在しません。
@@ -46,6 +51,7 @@ Mapperインターフェース、アノテーション処理、独自クエリDS
 | コメントSQL、条件、ループ、バインド | [SqlParser](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlParser.java)、[テンプレートガイド](../data/jdbc-sql.md)、[パーサーテスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/SqlParserTest.java) | テキストとリソースの簡潔な入口、検証と診断。別のパーサーは作らない |
 | SQLリソースとインクルード | [SqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlRegistry.java)、[ClassPathSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/ClassPathSqlRegistry.java)、[FileSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/FileSqlRegistry.java) | 明示的なリソース選択、クライアント単位のキャッシュ設定 |
 | 検索とステートメント実行 | [JdbcQueryHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcQueryHandler.java)、[JdbcHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcHandler.java) | 型付き結果マッピング、結果件数の契約、リソース所有権。既存コールバックは返却前に結果を閉じるため、Stream用カーソル寿命アダプターを新規追加 |
+| 検索定義の再利用と結果件数 | 既存のテンプレート評価、バインド、JDBCスカラー取得 | 再利用可能な検索定義、count API、Dialectフック付き構造的COUNT変換、明示的なCOUNTテキスト・リソース指定を新規追加。汎用COUNT変換が既に存在するとはみなさず、実行基盤を再利用します。 |
 | 固定SQLと動的SQLのJDBCバッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)、[バッチガイド](../data/jdbc-sql.md)、[安全性テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | オブジェクト入力と詳細結果。固定・動的SQLの評価規則を維持する |
 | DialectによるDML・DDL生成 | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlFactoryRegistry.java)、[SqlType](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlType.java) | マッピングに基づく操作選択、実際のファクトリーとバージョンの対応確認 |
 | 階層読み書き、順序制御、キー | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java)、[階層処理ガイド](../data/jdbc-tree-data-session.md)、[H2テスト](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | JavaオブジェクトとRowのアダプター、結果オブジェクトとキーの対応。実行器は複製しない |
@@ -59,6 +65,50 @@ Mapperインターフェース、アノテーション処理、独自クエリDS
 既存の階層処理は挿入だけでなく明示的な更新・削除も備えますが、任意のオブジェクトグラフのマッパーではありません。
 現在は、子テーブルごとに親関係を一つ選んだ、単一ルートのテーブルツリーを扱います。
 生成キーとシーケンスの実行方式はDialect依存であり、すべてのキー生成方式でJDBCバッチを保証するものではありません。
+
+## Dialectによる性能最適化 {#dialect-based-performance-optimization}
+
+ファサードは既存のSchemaベースSQLファクトリーと実行器を組み合わせます。
+方式選択では、解決済みのDB製品・バージョン、ドライバーの対応能力、操作、SQL形状、キー要件、バッチサイズを考慮します。
+Dialectの対応情報は機能の対応能力であり、すべての負荷で最速であることの証明ではありません。
+sqlapp-jdbcに方式の分岐を複製したり、ファサードへDB固有SQLを置いたりしません。
+
+### 既存の最適化と新規の接続作業 {#existing-optimization-and-new-integration}
+
+| 最適化 | 既存実装と適用範囲 | sqlapp-jdbcで新規対応する部分 |
+|---|---|---|
+| 固定形状ステートメント再利用と動的バッチ | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java)と[バッチ安全性テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java)。固定SQLは評価済み形状を再利用し、明示的な動的バッチは入力順を変えずSQL変更時に実行します。これは共通実行処理であり、それ自体がDB固有の最適化ではありません。 | Javaオブジェクトのバッチを適切な既存経路へ接続し、列選択・入力順・エラー対応付けを維持します。 |
+| 生成キーを考慮した挿入 | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java)は、機能と操作が許す場合にJDBCバッチ、Dialect固有のバッチキー回収、結果セットを返す複数行INSERTを選択します。[Dialectフック](../../sqlapp-core/src/main/java/com/sqlapp/data/db/dialect/Dialect.java)が対応能力を宣言します。 | 単一・バッチ・階層オブジェクトのアダプターを適用可能な共通実行へ接続し、生成値と選択方式を公開します。単純なテンプレート用バッチハンドラーが階層セッションのキー方式選択を自動的に継承するわけではありません。 |
+| シーケンス事前割り当てと複数行挿入 | 階層セッションは列とシーケンスの関連・Dialectが対応する場合に[SequenceGenerator](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SequenceGenerator.java)で必要値をまとめて取得し、複数行挿入経路を使います。[HSQLDBテスト](../../sqlapp-core-hsql/src/test/java/com/sqlapp/data/db/dialect/hsql/HsqlJdbcTreeDataSessionTest.java)にシーケンス動作とバージョン境界の検証があります。 | Javaバインディングにシーケンス情報を保持し、割り当て・キー伝播を再利用します。必須情報不足や非対応の組み合わせを拒否し、すべてのidentity列で事前割り当て可能とは仮定しません。 |
+| 安全な実行単位の分割 | 階層セッションは該当する挿入経路で、Dialectの生成キーバッチ上限とステートメントのパラメータ数上限を適用します。非対応のキー対応付けや、1行で上限を超える場合は失敗します。 | マッピング列数と実効上限を各操作へ引き継ぎ、すべてのバッチAPIが既に共通対応しているとはせず、実際の実行経路を検証します。分割理由と実際のサイズを公開します。 |
+| 階層処理のまとめ実行 | 既存階層処理はルートのバッチ単位で子をまとめて読み、依存順で書き込み、親キーを伝播します。[H2テスト](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java)はバッチキー伝播とPreparedStatement再利用を検証します。 | 宣言されたオブジェクトツリーを、親ごとの子SELECTや別実行器を追加せず接続し、既存の単一ルートツリー制約・トランザクション契約を維持します。 |
+
+これらはソース・テストへの参照であり、新しいベンチマーク結果やテスト成功の報告ではありません。
+既存のネイティブUPSERT SQL生成とfetch制御も再利用しますが、SQL構文への対応やfetch-sizeヒントだけでは
+スループット改善を立証できません。必要なドライバー設定はストリーミングの節でも区別します。
+
+### 方式選択・診断・受け入れ {#selection-diagnostics-and-acceptance}
+
+標準では既存の対応方式を使います。バッチサイズや明示的な列・キー指定は任意の利用者設定とし、
+内部プランナーの設定を必須にしません。当初の製品に汎用コストベース最適化器や実行時ベンチマーク・自動調整を追加しません。
+オブジェクトバッチ経路で本当に新しい共通機能が必要な場合は、coreへ最小限の再利用可能なフック・実行器変更を追加し、
+DB固有動作はDialectに置きます。バッチ書き換えなどのドライバープロパティは明示的な連携・検証を必要とし、
+クライアントが自動的に有効化するとは仮定しません。通常のCRUDをネイティブのバルクロードへ黙って置き換えません。
+
+新しい実行診断では、選択方式、選択理由、解決済みDialect・バージョン、実効バッチ・分割サイズ、適用上限、
+文書化されたバッチ縮小経路を公開します。取得できないドライバー情報は不明と明示します。
+結果では実際のステートメント実行回数と既知の影響件数を報告し、実行準備では実行前に分かる判断だけを報告します。
+既存の詳細な階層実行結果を根拠として保持しますが、全新規APIを通じた選択理由・カウンターの統一は追加作業であり、
+既に実装済みのレポート機能とはみなしません。
+
+最適化でも、キーと入力の対応、順序保証、デフォルト・nullの意味、失敗の可視性、トランザクション境界を維持します。
+Dialectの制限でサイズ1を含む小さなバッチが必要なら報告します。性能のために原子性を弱めたり、生成キーを推測したり、
+UPSERTを黙って代替したり、コミットを変更したりしません。利用者が記述したSQLを別の業務クエリへ自動変換しません。
+
+段階2・3では代表的なオブジェクトバッチ・階層について、選択方式、ステートメント再利用、シーケンスクエリ・バッチ実行回数、
+上限境界、生成キー対応を検証します。任意の時間計測より先に期待する構造上の回数と比較します。
+性能を主張する場合は、負荷、スキーマ・索引、ドライバー・サーバーバージョン、バッチサイズ、トランザクション条件を記録します。
+外部DB実行には引き続き許可が必要です。スループットはこれらの条件に依存し、常に最速のSQLや一定倍率の高速化は保証しません。
 
 ## モジュールと依存関係 {#modules-and-dependencies}
 
@@ -86,7 +136,7 @@ sqlapp-jdbcとしては操作・ドライバー・生成キー方式ごとの追
 ```java
 // Proposed API; not implemented.
 var jdbc = SqlappJdbcClient.builder(dataSource).build();
-var employees = jdbc.sql("""
+var query = jdbc.sql("""
     SELECT employee_id, employee_name
     FROM employee
     WHERE 1 = 1
@@ -96,8 +146,9 @@ var employees = jdbc.sql("""
     ORDER BY employee_id
     """)
     .param("departmentId", departmentId)
-    .query(EmployeeSummary.class)
-    .list();
+    .query(EmployeeSummary.class);
+var employees = query.list();
+long count = query.count();
 
 // Proposed API; close even after findFirst(), limit() or a consumer exception.
 try (var rows = jdbc.sqlResource("employee/search.sql")
@@ -139,6 +190,92 @@ var prepared = mapped.sqlResource("employee/search.sql")
 6. 対象のrecordコンポーネント・マッピング済みプロパティには、カスタム指定で明示的に除外しない限り対応列が必要です。余分な列は無視できます。SQL NULLからプリミティブ型への変換はゼロ・falseにせず失敗させます。許容された小数切り捨てを含む既存の変換方針を再利用し、全体の変換規則を厳格化しません。
 7. リストは0件なら空リスト、Optional相当は0〜1件、単一結果は厳密に1件とします。後二者は複数件なら失敗します。リスト取得は返却前にJDBCリソースを閉じます。ストリーミングは初期機能とし、以下のカーソル寿命・トランザクション契約に従います。
 8. 実行準備ではSQLを実行せず、評価済みSQL、順序付きバインド名・型、マッピング診断を取得できます。値は標準で伏せます。サーバー側の構文・型検証は保証せず、入力ストリームも消費しません。ストリーム値は実行時にバインドするか、明示的な再生成用supplierを必要とします。
+
+## 検索定義の再利用と件数取得 {#reusable-query-definitions-and-counts}
+
+queryの段階で、SQL・リソース識別子、パラメータバインド、結果型、fetch設定、任意の明示COUNT SQLを含む
+再利用可能な定義を確定します。list・count・streamは呼び出すたびに新しい実行状態を作り、定義を消費せず、
+行や件数をキャッシュせず、後続呼び出しを変更しません。countはDTOマッパーを呼ばず、DTO射影の取得に依存しません。
+listからcountを暗黙実行せず、countで全件取得やStream.countを実行しません。
+一つの実行コンテキスト内での順次再利用に対応し、並行利用は当初の契約外です。
+同じ借用接続で次を呼ぶ前に、開いたStreamをcloseします。
+
+定義作成時にパラメータ名と通常のスカラー値をスナップショット化し、後からビルダーや入力Mapを変更しても反映しません。
+可変値・コレクションは対応するバインド契約に従いコピーするか、明示的に文書化した実行時supplierで提供します。
+消費済みInputStream・Readerは再利用できないため、繰り返し実行には新しい値を返すsupplierを要求します。
+終端呼び出しごとにローカルコンテキストでテンプレートを一度評価します。supplier値、非決定的なSQL関数、DB内容は呼び出し間で変わり得ます。
+listとcountは別ステートメントであり、結果の整合には必要な一貫性を提供する明示トランザクションとDBの分離・スナップショット特性が必要です。
+ファサードは分離レベルを変更せず、呼び出しをまたぐ隠れたトランザクションも作りません。
+
+### COUNTの意味と明示SQL {#count-semantics-and-explicit-sql}
+
+countは、評価済み検索結果の行数を非負のJava longとして返します。
+DISTINCTは重複排除後の行、GROUP BY・HAVINGは結果グループを数え、JOINとUNION・UNION ALLの重複の意味を保持します。
+集約値が0でも1行を返す集約クエリのcountは1であり、空の検索結果は0です。
+明示的なLIMIT・OFFSET・TOP・FETCHとバインドを保持します。countは記述されたSQLの件数であり、
+推測したページング前の総件数ではありません。当初のAPIは別の暗黙ページング層を追加しません。
+ページング前の総件数には、ページングなしの検索定義か、明示的なCOUNT SQLを使います。
+
+任意の明示指定は新しい定義を返し、自動変換より優先します。ラップ対象の内部検索ではなく、完成したCOUNTクエリを指定します。
+
+```java
+// Proposed API; the caller supplies count semantics explicitly.
+var countedQuery = query.countSql("""
+    SELECT COUNT(*)
+    FROM employee
+    WHERE 1 = 1
+    /*if departmentId != null*/
+      AND department_id = /*departmentId*/0
+    /*end*/
+    """);
+var employees = countedQuery.list();
+long count = countedQuery.count();
+
+var resourceCountedQuery = query.countSqlResource("employee/search-count.sql");
+long resourceCount = resourceCountedQuery.count();
+```
+
+両方とも検索側と同じ登録済みテンプレートエンジン、リソースレジストリー、確定済み名前付きバインドを使います。
+共通パラメータの未使用は許容し、必須パラメータ不足は失敗します。明示countではCOUNTテンプレートだけを評価し、
+準備のために元検索を実行・評価しません。listとstreamは元の検索SQLを保持します。
+フィルター・結果件数の等価性、または意図的にページング前を数える違いの文書化は呼び出し元の責任とし、
+ライブラリは任意SQLの等価性の証明を保証しません。
+
+COUNT結果は厳密に1行・1列の非null整数でlong範囲内とし、負数、小数、範囲外、0行、複数行を拒否します。
+一般の変換方針を変更せず、件数の厳密な検証を行います。他の非ストリーミング読み取りと同じ接続所有権、
+例外変換、後処理を適用し、COUNT結果に開いたJDBC資源を残しません。
+
+### Dialect別COUNT変換 {#dialect-aware-count-conversion}
+
+自動変換は新規開発です。既存のテンプレート評価・バインド情報を再利用した後、評価済みの単一読み取りクエリを構造解析します。
+既存のコメントテンプレートパーサーが完全なSQL文法や汎用COUNT変換器を提供するとはみなしません。
+最小限の再利用可能な構造変換器と変換結果・非対応診断はcoreへ置き、DB固有構文・バージョン規則は各Dialectへ置きます。
+sqlapp-jdbcはそれらを組み合わせます。本仕様で新しいパーサー依存は選定しません。
+
+基本変換は検索を派生テーブルで囲み、外側で件数を数えます。SELECTリストを単純にCOUNTへ置換せず、
+射影、DISTINCT、グループ化、HAVING、集合演算を保持します。
+件数に無関係と証明できる外側のORDER BYだけを除去し、行制限、ウィンドウ式、順序付き集約に必要な順序は維持します。
+括弧、コメント、引用識別子、Dialect別文字列リテラルを考慮し、正規表現で句を削除しません。
+認識できた末尾の文終端記号だけを除去します。変換SQLのバインド順を再構築し、除去した並び替え専用バインドを除き、他は保持します。
+
+| Dialect系統 | 提案する変換責務 |
+|---|---|
+| PostgreSQL・MySQL・H2・HSQLDB | 対応する派生テーブル別名と外側のCOUNT(*)を生成し、対応する行制限・集合演算境界を保持します。製品名だけでなく製品・バージョン・SQL形式で対応を区別します。 |
+| Oracle | バージョンに適合するインラインビューのラップ、別名、数値COUNT結果を生成し、行制限・ROWNUMの意味を保持します。構造を安全に維持できなければ明示指定を要求します。 |
+| SQL Server | long相当の件数にCOUNT_BIG(*)を使います。派生テーブルのORDER BY制約を処理し、TOP・OFFSET/FETCHに必要な順序は保持します。対応するCTEは単純に囲まず、合法な文位置へ移動し、非対応なら明示SQLを要求します。[COUNT_BIG](https://learn.microsoft.com/en-us/sql/t-sql/functions/count-big-transact-sql)と[ORDER BY制約](https://learn.microsoft.com/en-us/sql/t-sql/queries/select-order-by-clause-transact-sql?view=sql-server-ver17)を参照。 |
+| その他のDialect | ラップ・COUNT型へのテスト済み対応を追加するか、非対応変換の診断を返します。明示COUNT指定は利用できます。 |
+
+通常の単一SELECT、除去可能な外側の並び替え、構造的に対応できるDISTINCT・GROUP BY/HAVING・集合演算から開始します。
+CTE、入れ子ページング、派生列の重複名・名前なし列、ロック句、ヒント、出力句などのDB固有構文は、
+明示的な対応テストを追加するまで自動対応しません。件数を維持できなければ変換を拒否し、制限・ロック・ヒントを黙って除去しません。
+複数文・副作用があると分かる入力はCOUNTを導出せず拒否します。任意のユーザー定義関数に副作用がないことは保証しません。
+
+非対応時はCOUNT SQLを実行する前に、検索識別子、解決済みDialect・バージョン、非対応構造、
+countSql・countSqlResourceの指定方法を含むエラーを返します。
+全行実体化、推定件数、サーバーで失敗した文を意味の異なるクエリで再試行する代替はしません。
+変換後・明示SQLのどちらでもサーバーエラーを隠しません。
+検索定義にprepareCountを追加し、実行せずに変換後・明示SQL、順序付きバインド、変換方式、診断を確認できるようにします。
+値は標準で伏せます。
 
 ## ストリーミング読み取り {#streaming-reads}
 
@@ -303,7 +440,7 @@ HTML、ER図、テストデータ生成は解決済みSchemaを消費します�
 
 | 段階 | 成果物 | 必要な受け入れ証跡 |
 |---|---|---|
-| 1 | SQLファサード、DTOマッピング、list・stream読み取り、実行準備、リソース解決 | 既存パーサー回帰、record・POJO、別名・衝突、null・変換、件数契約、診断、全件実体化しない遅延走査、0件・EOF、短絡終了、利用側・マッピング・JDBC例外、重複close、部分的なオープン失敗の解放、単独読み取りトランザクション・借用接続の所有権、ドライバー必須条件と選択方式 |
+| 1 | SQLファサード、再利用可能な検索定義、DTOマッピング、list・count・stream読み取り、自動・明示COUNT SQL、実行準備、リソース解決 | 既存パーサー回帰、record・POJO、別名・衝突、null・変換、件数契約、診断、全件実体化しない遅延走査、0件・EOF、短絡終了、利用側・マッピング・JDBC例外、重複close、部分的なオープン失敗の解放、単独読み取りトランザクション・借用接続の所有権、ドライバー必須条件と選択方式、以下のCOUNT受け入れ条件 |
 | 2 | SchemaベースCRUD、UPSERT（merge/batchMerge）、複合キー、バッチ、Spring連携 | 生成SQLとH2・HSQLDB実行、UPSERTの挿入・更新分岐、複合主キー・明示的な一意照合キー、生成値、省略・nullの区別、固定・動的形状、rollbackと未コミット状態、接続寿命、Springの有効なトランザクション内でのStream消費・close、トランザクション不足エラーとrollback規則、非対応のUPSERTバージョン・方式ではSELECT後INSERTに代替せず失敗 |
 | 3 | Java階層挿入アダプター | 複合キーを含む親キー伝播、入力とキーの対応、ルートバッファー上限、クエリ・バッチ数、後半失敗のrollback、入力不変性、非対応グラフ拒否 |
 | 4 | Javaスキーマ宣言と開発ツール連携 | 管理範囲・削除・リネーム、補足情報の矛盾、成果物の決定性、既存移行検証器、HTML・ER生成、再現可能なテストデータ連携 |
@@ -317,6 +454,14 @@ HTML、ER図、テストデータ生成は解決済みSchemaを消費します�
 これらはsqlapp-jdbc専用の新規テストの代わりにはなりません。
 外部DBテストには明示的に許可された接続先と認証情報が必要です。
 製品・バージョン、ドライバー、検証した操作を分けて記録し、既存Dialect対応を新ファサードの検証済みとはみなしません。
+
+段階1のCOUNTテストには、list-count-list・count先行の非破壊再利用、パラメータスナップショット、
+null・非nullのテンプレート分岐、変換後の正しいバインド順、明示テキスト・リソース優先とパラメータ不足を含めます。
+0件、DISTINCT、グループ結果・HAVING、JOIN、UNIONとUNION ALL、スカラー集約、
+並び替え、行制限、SQLキーワードを含むコメント・リテラル、intを超える件数を含む厳密なlong検証、
+非対応構造と明示指定による解決、全件読み取りを行わない接続・リソース解放を検証します。
+SQL ServerのCOUNT_BIGと合法なCTE・並び替え処理、Oracleのラップ構文、H2・HSQLDBでの実行を確認します。
+外部DBでの等価性テストは許可に基づく任意実行とし、未検証のDialect・SQL形式を分けて記録します。
 
 ストリーミングの受け入れには、Oracle、PostgreSQL、SQL Server、MySQLの任意実行ドライバーテストも必要です。
 文書化したfetch・トランザクション方式、途中close、クライアント側の全件実体化を避けた大量結果取得を検証します。
