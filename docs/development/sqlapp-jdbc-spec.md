@@ -1,0 +1,421 @@
+# sqlapp-jdbc specification
+
+[Development index](README.md) · [Design principles](design-principles.md)
+
+Status: proposed; not approved or implemented as a product. Updated: 2026-12-17.
+
+**Write SQL freely. Automate routine CRUD.**
+
+Keep business-specific queries as ordinary SQL, while requesting routine INSERT,
+UPDATE, DELETE and UPSERT through object operations. For applications that
+currently handwrite these operations with Spring JDBC or MyBatis, sqlapp-jdbc
+aims to remove repeated SQL, column-to-parameter wiring and composite-key WHERE
+conditions. Register Schema and Java mappings once; reuse them for generated
+operations instead of maintaining a separate statement for each routine write.
+
+This specification turns the SQL-first persistence discussion into a reusable
+runtime facade and a connected development workflow. Existing implementation
+below means source code and tests were located, not that tests were executed for
+this specification or that every database supports the capability. The proposed
+API examples are illustrative and do not describe currently available classes.
+
+## Purpose
+
+| Application task | What becomes easier with sqlapp-jdbc |
+|---|---|
+| Business-specific searches and bulk SQL | Keep SQL and database-specific expressions directly readable; use comment conditions, parameter binding and DTO mapping through one client. |
+| Routine object writes | Insert, update and delete generate SQL from Schema and Java mappings; merge performs UPSERT using the supported dialect strategy. Composite-key predicates and bind ordering are derived from the same metadata. |
+| Repeated writes and parent/child inserts | Batch operations and insertTree delegate batching, dependency ordering and generated-key propagation to existing executors, reducing application-side JDBC orchestration. |
+
+This is a proposed convenience layer for those workflows, not a claim that every
+Spring JDBC or MyBatis application uses XML or lacks extension libraries. Explicit
+mappings and operation support are still required; business-specific SQL and
+update column selection remain under application control. Adding a mapped column
+can change generated SQL without editing every routine statement, but applying
+the corresponding database schema change is a separate reviewed workflow.
+
+sqlapp-jdbc lets applications write ordinary SQL, map results to Java objects,
+and explicitly request CRUD, batch and hierarchical writes. The same canonical
+Schema model connects execution to DDL generation, migration, test data, HTML
+documentation and ER diagrams. AI and humans write business logic and SQL;
+shared deterministic components handle database mechanics.
+
+The common case needs one client, SQL, parameters and a result class. Mapper
+interfaces, annotation processing, a query DSL, persistence contexts, dirty
+checking and lazy loading are not required. Advanced mappings and execution
+controls are optional. The name is sqlapp-jdbc; promotional wording such as
+“Kill MyBatis. Keep SQL.” does not define compatibility or feature requirements.
+
+## Existing implementation and reuse boundary
+
+| Capability | Existing evidence | What sqlapp-jdbc must add |
+|---|---|---|
+| Canonical metadata and XML | [Schema model](../schema/model.md), [Table](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Table.java), [Row](../../sqlapp-core/src/main/java/com/sqlapp/data/schemas/Row.java) | Object bindings to the existing model; no parallel schema model |
+| Comment SQL, conditions, loops and bindings | [SqlParser](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlParser.java), [template guide](../data/jdbc-sql.md), [parser tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/SqlParserTest.java) | Concise text/resource entry points, validation and diagnostics; no second parser |
+| SQL resources and includes | [SqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/SqlRegistry.java), [ClassPathSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/ClassPathSqlRegistry.java), [FileSqlRegistry](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/FileSqlRegistry.java) | Explicit resource selection and client-scoped cache configuration |
+| Query and statement execution | [JdbcQueryHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcQueryHandler.java), [JdbcHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcHandler.java) | Typed result mapping, cardinality contracts and resource ownership; new stream cursor lifecycle adapter, because existing callbacks close results before returning |
+| Fixed and dynamic JDBC batches | [JdbcBatchUpdateHandler](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateHandler.java), [batch guide](../data/jdbc-sql.md), [safety tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcBatchUpdateSafetyTest.java) | Object inputs and detailed results; retain fixed/dynamic evaluation rules |
+| Dialect DML and DDL generation | [SqlFactoryRegistry](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlFactoryRegistry.java), [SqlType](../../sqlapp-core/src/main/java/com/sqlapp/data/db/sql/SqlType.java) | Mapping-driven operation selection; validate actual factory/version support |
+| Hierarchical read/write, ordering and keys | [JdbcTreeDataSession](../../sqlapp-core/src/main/java/com/sqlapp/jdbc/sql/JdbcTreeDataSession.java), [tree guide](../data/jdbc-tree-data-session.md), [H2 tests](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/H2JdbcTreeDataSessionTest.java) | Java object-to-row adapter and returned object/key associations; no duplicate tree executor |
+| Participation in caller transactions | [executeInTransaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java), [transaction contract](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction) | Client connection policy and Spring adapter; preserve pending transaction status |
+| Value conversion and property access | [Converters](../../sqlapp-core/src/main/java/com/sqlapp/data/converter/Converters.java), [SimpleBeanWrapper](../../sqlapp-core/src/main/java/com/sqlapp/util/SimpleBeanWrapper.java) | ResultSet/constructor/property mapping contract; property access alone is not a complete record mapper |
+| Metadata export and schema diff | [ExportSchemaXmlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/ExportSchemaXmlCommand.java), [GenerateDiffSqlCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/GenerateDiffSqlCommand.java), [task guide](../gradle-plugin/schema-sql-and-html.md) | Java mapping-to-Schema generation, ownership scope and workflow wiring |
+| Migration history and reviewed plans | [MigrationPlanCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/schema/MigrationPlanCommand.java), [versioned migration guide](../gradle-plugin/versioned-migrations.md) | Consume generated, reviewed artifacts through existing migration commands |
+| Test data generation | [GenerateDataConfigAndInsertCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/generator/GenerateDataConfigAndInsertCommand.java), [reproducibility guide](../data/generator-reproducibility.md) | Feed resolved Schema into existing tooling; business-valid fixtures still need rules |
+| HTML and ER diagrams | [GenerateHtmlDocsCommand](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/html/GenerateHtmlDocsCommand.java), [HTML guide](../schema/html-documentation.md), [ELK renderer module](../../sqlapp-elk-svg/README.md) | Feed the same resolved Schema into existing commands/rendering |
+
+Existing tree processing includes explicit update and delete operations as well
+as inserts. It is not a ready-made arbitrary object graph mapper. Its current
+model is one rooted table tree with one selected parent relationship per child
+table. Generated keys and sequences use dialect-dependent strategies; JDBC
+batching is not guaranteed for every key-generation combination.
+
+## Modules and dependencies
+
+| Module | Responsibility | Dependency rule |
+|---|---|---|
+| sqlapp-jdbc (new) | Client, Java mappings, result mapping, CRUD/batch/tree adapters and execution reports | Depends on sqlapp-core; no mandatory Spring, command or renderer dependency |
+| sqlapp-jdbc-spring (new) | Spring-managed connection acquisition/release, transaction participation and exception translation | Depends on sqlapp-jdbc and Spring JDBC; does not fork SQL generation or execution semantics |
+| sqlapp-jdbc-spring-boot-starter (new) | Optional client auto-configuration and mapping registration | Depends on Spring integration and the selected Boot auto-configuration facilities |
+| sqlapp-command (existing) | Mapping-to-Schema command integration and artifact/file workflows | May depend on sqlapp-jdbc for mapping compilation; sqlapp-jdbc never depends on command |
+| sqlapp-gradle-plugin (existing) | Exposes mapping inputs and invokes commands | No mapping, diff or execution algorithms in task classes |
+| sqlapp-core and dialect modules (existing) | Shared schema, conversion, SQL templates, factories and executors | Shared fixes remain here; vendor behavior stays in its dialect |
+| sqlapp-elk-svg (existing) | ER layout/rendering | Remains a documentation dependency, not a runtime client dependency |
+
+The new core dependency reuses existing execution rather than copying it. The
+optional dependency from command to sqlapp-jdbc permits build-time use of the same mapping
+compiler. No new standalone template engine or mandatory mapper module is
+needed initially. Select dialect modules explicitly, as today. Supported database
+versions follow the [compatibility matrix](../compatibility.md); sqlapp-jdbc support
+must additionally be verified per operation, driver and generated-key strategy.
+
+## High-level API
+
+All class and method names in this block are proposals. No implicit metadata
+SELECT or DDL occurs at client creation. Object operations need registered Schema
+and mappings; SQL queries to DTOs do not need a complete Schema snapshot. A live
+metadata import is an explicit setup/build step.
+
+```java
+// Proposed API; not implemented.
+var jdbc = SqlappJdbcClient.builder(dataSource).build();
+var employees = jdbc.sql("""
+    SELECT employee_id, employee_name
+    FROM employee
+    WHERE 1 = 1
+    /*if departmentId != null*/
+      AND department_id = /*departmentId*/0
+    /*end*/
+    ORDER BY employee_id
+    """)
+    .param("departmentId", departmentId)
+    .query(EmployeeSummary.class)
+    .list();
+
+// Proposed API; close even after findFirst(), limit() or a consumer exception.
+try (var rows = jdbc.sqlResource("employee/search.sql")
+        .param("departmentId", departmentId)
+        .fetchSize(500)
+        .query(EmployeeSummary.class)
+        .stream()) {
+    rows.forEach(this::process);
+}
+
+var mapped = SqlappJdbcClient.builder(dataSource)
+    .schema(catalog)
+    .register(Employee.class)
+    .register(Order.class)
+    .register(OrderLine.class)
+    .build();
+var inserted = mapped.insert(employee);
+var batch = mapped.batchInsert(employeesToInsert);
+var upserted = mapped.merge(employee); // UPSERT
+var upsertBatch = mapped.batchMerge(employeesToUpsert); // Batch UPSERT
+var tree = mapped.insertTree(order);
+var prepared = mapped.sqlResource("employee/search.sql")
+    .param("departmentId", departmentId)
+    .prepare();
+```
+
+The client is reusable across threads after configuration. Statement builders,
+parameters, evaluated templates, results with open cursors and underlying mutable
+handlers are execution-local and must not be shared concurrently. Mapping/cache
+keys include Java type, Schema identity/fingerprint, dialect/version and options.
+Cache only reusable metadata/templates, never request values or live statements.
+
+## SQL and result mapping contract
+
+1. Retain existing comment syntax. Do not add the discussion's percent-prefixed
+   directives or named-colon binding as a second default syntax. Text blocks and
+   explicitly selected SQL resources use the same parser and evaluator.
+2. Scalar user values use JDBC binds. Identifier/SQL replacement is an explicit
+   advanced operation for trusted structure; it is never inferred from a value.
+   Existing expression/directive capabilities are not a sandbox for untrusted SQL.
+3. Missing required parameters, malformed directives and unsupported mappings
+   produce actionable errors with resource identity and source location where
+   available. Verify existing parser behavior and add missing diagnostics in core
+   rather than silently changing legacy evaluation through the facade.
+4. Map column labels to record components or POJO properties by exact name first,
+   then unambiguous snake_case-to-camelCase convention. Explicit mappings win.
+   Duplicate labels or convention collisions fail; use SQL aliases to resolve them.
+5. Construct records through their canonical constructor; support POJOs with a
+   supported constructor/property path. Cache reflection metadata and offer a
+   custom mapper escape hatch. Do not require compiler-generated metamodels.
+6. Every target record component/mapped property must have a result column unless
+   explicitly excluded by a custom mapping. Extra columns may be ignored. SQL NULL
+   to a Java primitive fails rather than silently becoming zero or false. Reuse
+   the agreed converter policy, including permitted numeric truncation; sqlapp-jdbc
+   does not introduce a global stricter converter policy.
+7. List returns an empty list for no rows. Optional permits zero or one row; single
+   requires exactly one. Excess rows fail for both cardinality-limited forms.
+   Lists close JDBC resources before returning. Streaming is an initial feature
+   with the cursor lifetime and transaction contract below.
+8. Preparation exposes evaluated SQL, ordered bind names/types and mapping
+   diagnostics without executing SQL. Values are redacted by default. Preparation
+   does not claim server syntax/type validation and does not consume input streams.
+   Stream parameters require execution-time binding or an explicit reusable supplier.
+
+## Streaming reads
+
+Stream returns a sequential, ordered Java Stream using the same DTO mapper as
+list. Opening the stream acquires the connection, prepares and executes one
+query; row advancement and mapping are lazy. Empty results produce an empty
+stream. Do not build an intermediate list, count all rows first or repeatedly
+issue pagination queries. Initial streaming is for single read queries, not DML
+RETURNING, stored-procedure result sequences or implicit object-tree loading.
+
+Use a forward-only, read-only ResultSet. The proposed fetchSize option defaults
+to 500 for streaming and accepts positive row counts; it is a driver fetch hint,
+not a limit, byte bound or commit interval. Negative driver sentinels belong to
+an explicit vendor mode, not the ordinary fetchSize option. A stream does not
+support parallel traversal, cross-thread use or cursor splitting. Client/mapper
+buffers do not grow with total row count; driver buffers, large individual values,
+server-side sorting/materialization and caller operations such as sorted or
+collect can still consume significant memory.
+
+### Database retrieval conditions
+
+These are documented driver conditions, not recorded sqlapp-jdbc integration-test
+passes. Apply settings before execution; diagnose missing known prerequisites
+instead of silently choosing all-row buffering. Do not rewrite a shared DataSource
+or JDBC URL. Driver/version-specific configuration stays in its owning dialect
+or integration adapter and is exposed in the selected-strategy diagnostics.
+
+| Database/driver | Required retrieval setup and limits |
+|---|---|
+| Oracle JDBC | Forward-only result plus positive fetch size uses cursor fetches. Avoid scrollable results, which cache rows on the client. See [Oracle Result Set](https://docs.oracle.com/en/database/oracle/oracle-database/26/jjdbc/resultset.html). |
+| PostgreSQL pgJDBC | Disable auto-commit, use a forward-only ResultSet, a positive fetch size and one SQL statement. Keep the transaction open through consumption; default fetch size zero collects all rows. See [pgJDBC cursor fetching](https://jdbc.postgresql.org/documentation/query/). |
+| Microsoft SQL Server JDBC | Use forward-only/read-only results and adaptive response buffering; full buffering is unsuitable. Adaptive buffering does not require a server cursor, and fetch size is not a universal packet/memory bound. Avoid another statement on the same connection while consuming, as remaining results can be buffered. Closing early may read and discard remaining packets and take time. See [adaptive buffering](https://learn.microsoft.com/en-us/sql/connect/jdbc/using-adaptive-buffering?view=sql-server-ver17). |
+| MySQL Connector/J | Prefer cursor fetch with useCursorFetch=true and positive fetch size; the driver enables server-prepared statements for that mode. An explicit vendor alternative is forward-only/read-only with Integer.MIN_VALUE as the driver's fetch-size sentinel for row-by-row retrieval. In that alternative, finish or close the result before another query on the same connection. Default behavior buffers the full result. See [cursor properties](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-performance-extensions.html) and [streaming implementation notes](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-implementation-notes.html). |
+| Other supported dialects/drivers | Reuse existing fetch controls where applicable, but record and test the actual retrieval mode before claiming bounded driver buffering. Java-level lazy mapping alone does not certify database streaming. |
+
+MySQL is included in the initial streaming scope when its connection is correctly
+configured. Validate known settings through supported driver facilities without
+introducing metadata SELECTs per query. If required settings cannot be established,
+fail with the needed configuration; do not silently fall back. Report an unverified
+driver mode honestly rather than promising a universal memory bound.
+
+### Close and transaction ownership
+
+Always use try-with-resources. A terminal operation does not invoke Java Stream
+close; findFirst, limit, a downstream exception or abandoning traversal does not
+guarantee exhaustion. Explicit close is idempotent and attempts to release the
+ResultSet, Statement, evaluated bind resources and the owned connection lease,
+even if an earlier cleanup step fails. EOF and driver/mapping failure also release
+cursor resources automatically; explicit close remains required for all paths.
+Opening/prepare/execute failure releases partially acquired resources before
+throwing. Preserve the primary failure and attach cleanup failures as suppressed;
+surface close failures when no earlier failure exists. Wrap JDBC read failures in
+the sqlapp-jdbc unchecked exception contract (Spring translation in its adapter),
+retaining SQL cause and diagnostics. Close is not a promise of immediate server
+cancellation and has no successful-business-processing implication.
+
+| Entry path | Stream lifetime and transaction contract |
+|---|---|
+| Standalone DataSource client | Own a dedicated connection and read-query transaction with auto-commit disabled for the cursor lifetime. On EOF, close or read/mapping failure, close cursor resources, end this read-only scope with rollback and release the connection, restoring changed settings for pool reuse. Never commit application writes on stream close. This API is for reads; transactional side effects require an explicit caller transaction. |
+| Explicit caller connection | Borrow the connection and existing transaction until the stream closes. Require auto-commit disabled when the selected driver mode needs it; fail before query execution if absent. Never commit, roll back, close the connection or change its transaction settings. Closing only releases stream resources; the caller determines transaction completion, including rollback after failure. |
+| Spring-managed connection | Require an active transaction spanning stream creation, traversal and close. Participate in Spring connection acquisition/release without physical close of its transaction-bound connection and without internal commit/rollback or transaction-setting changes. Consume and close inside the transactional method; never return a live stream beyond its transaction boundary. A translated read failure must escape to the transaction boundary, or the caller must mark rollback-only if it is caught. |
+
+Do not interleave another query/write on the stream's connection through the
+initial API. Use a separate connection for independent work, or explicitly manage
+a later driver-specific supported mode. Closing a borrowed stream does not commit
+or roll back other work. Do not keep streams/cursors in client caches. Column LOB
+streams must be consumed within their row/cursor lifetime; detached LOB lifetime
+and reactive/nonblocking APIs are outside this initial contract.
+
+## Java mappings and generated operations
+
+Query DTOs need no persistence annotations. Persistence mappings resolve Java
+properties to canonical tables/columns, through conventions with optional
+annotations or a programmatic override. These are proposed contracts, not existing
+annotations. For example, a table mapping, column override, key marker, generated
+value marker and relationship declaration cover the initial needs. Annotation and
+programmatic forms compile to one binding model and one validator.
+
+Use the fully resolved catalog/schema/table identity. A short name is accepted
+only if unique. Respect quoted names and dialect case rules. Existing Schema
+primary/foreign keys are authoritative; redundant Java declarations must agree.
+Composite keys are ordered column tuples from Schema, not concatenated strings
+or a mandatory special key class. Query projections remain separate from complete
+persistence mappings. Do not infer Java relationships merely from matching names.
+
+Insert includes mapped insertable columns and excludes database-generated values
+unless explicitly permitted by the selected dialect. An insert value omitted for
+a database default differs from explicit SQL NULL; provide an optional column
+selection/default marker rather than treating every null as omission. Update
+writes selected non-key, writable columns, including explicit nulls, and matches
+all primary-key columns. Delete matches all primary-key columns. Missing/null key
+components or an empty generated predicate fail before DML. Primary-key mutation
+is outside the initial convenience API. Raw SQL remains available for explicit
+set-based updates/deletes.
+
+UPSERT is exposed as merge and batchMerge for single-object and batch operations.
+Merge and insert-if-absent reuse the selected dialect factory and report the
+match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
+emulation or weaker concurrency guarantee. An explicitly configured non-primary
+match key must resolve to a supported unique constraint. Optimistic locking is
+deferred until version predicates, batch conflict reporting and dialect behavior
+have a common tested contract; ordinary updates do not claim lost-update detection.
+
+Return generated values in the operation result, associated with input ordinal
+and resolved column identity. The initial contract does not mutate caller objects,
+including mutable POJOs. Records receive generated keys through results; a rebuilt
+object convenience can be added later. Unknown/ambiguous driver key order must
+fail or use a documented supported strategy before dependent children execute.
+
+## Batching and hierarchical persistence
+
+Fixed templates reuse the existing fixed-shape path. Dynamic templates explicitly
+select per-row evaluation and flush when SQL shape changes or a size limit is
+reached, retaining input order. Do not regroup nonconsecutive SQL shapes, silently
+discard rows or replace batches with individual writes without reporting the
+selected strategy. Batch size never implies a commit interval.
+
+Tree insertion compiles a declared Java relationship tree to existing tables,
+rows and the tree session. Require one selected parent relationship for each
+child table; reject cycles, multiple candidate parents and unsupported repeated
+table paths before DML. Explicit relationships disambiguate multiple foreign keys
+and ordered composite key correspondence. Do not interpret a null or absent child
+collection as a request to delete persisted children. Shared object instances or
+duplicate explicit keys are rejected initially rather than inserted twice.
+
+Propagate generated parent keys in execution-local rows before child execution;
+return their associations without modifying the input graph. Inserts run parent
+first; explicitly requested deletes use the existing child-first behavior. The
+first object adapter supports insert trees only. Existing row-based updates and
+deletes remain usable through the advanced path. Object tree merge, reconciliation,
+orphan removal and tree deletion convenience are deferred, with no implied support
+for arbitrary Hibernate-style graphs.
+
+Root batch size bounds root buffering, not total descendant memory. Report this
+limit and dialect/driver batch splits. Performance acceptance checks query counts,
+statement reuse and batching on representative trees; no universal speedup or
+“all generated keys are batched” claim is permitted.
+
+## Transactions, errors and observable results
+
+| Entry path | Transaction owner | Required behavior |
+|---|---|---|
+| Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection |
+| Explicit caller connection | Caller | Require auto-commit disabled for writes; never commit, rollback, close or change transaction settings; caller must roll back on failure |
+| Spring-managed operation | Spring | Use Spring connection lifecycle and existing tree transaction participation; no internal commits; require an active transaction for writes or report how to supply one |
+
+Standalone tree work can use the existing transaction-owning entry point. Caller
+and Spring trees must use the existing transaction-participating entry point.
+Periodic commits/restarts/checkpoints are advanced job functionality, excluded
+from the initial sqlapp-jdbc convenience API. Never activate them inside a borrowed
+transaction. Spring exceptions must participate in its normal rollback rules and
+retain the original SQL exception and detailed evidence.
+
+Write results expose operation identity, input ordinals, table identity, selected
+strategy, affected counts, generated values and transaction outcome. JDBC unknown
+counts remain unknown; executed does not mean committed. Caller-managed results
+stay pending when the method returns. Preserve existing tree execution reports
+and suppressed failure evidence instead of replacing them with a success boolean.
+When exact per-input attribution is unavailable, report the known batch/range and
+uncertainty; do not invent row identities. Commit uncertainty remains explicit.
+No automatic retry of non-idempotent work is enabled.
+
+## Schema development workflow
+
+There are two explicit starting modes, both producing the same Schema model:
+
+| Starting mode | Canonical inputs | Required addition |
+|---|---|---|
+| Existing database/Schema XML | Imported Schema plus Java runtime bindings | Validate bindings without turning a partial Java mapping into the desired database schema |
+| Java declaration | Java schema declarations plus optional supplemental Schema XML | Compile an explicit managed scope to Schema, resolving SQL types and required DDL details |
+
+A query DTO or ordinary runtime binding is not automatically a complete DDL
+declaration. Java String/BigDecimal types alone cannot safely determine length,
+precision, scale, defaults, identity strategy or vendor options. Require missing
+DDL information with a targeted diagnostic; reuse Schema types and dialect
+resolution rather than guessing. Initial Java declarations cover tables, columns,
+primary/unique/foreign keys and indexes. Vendor objects, partitioning and triggers
+remain expressible through supplemental Schema. Conflicting overlapping
+declarations fail; supplementation fills omitted metadata, not silent overrides.
+
+Schema comparison requires an explicit baseline and desired managed scope.
+For a partial declaration, clone the baseline and overlay declared objects while
+preserving unowned objects/columns/constraints. Ownership must persist separately
+from the current Java class list, so class removal does not silently lose scope.
+Removal requires an explicit drop declaration or an explicitly complete managed
+scope. Rename detection follows the existing default of no inference and supports
+existing explicit rename declarations. Removing a Java property alone never
+authorizes dropping its database column.
+
+The workflow is: resolve mappings/declarations, validate the candidate Schema,
+generate Schema XML and diff/DDL artifacts, review diagnostics, then invoke the
+existing versioned migration path explicitly. Never run startup ALTER. Retain
+baseline/candidate/configuration fingerprints, resolved identities, dialect/version,
+ownership scope and SQL in reproducible artifacts. Drift checking and reviewed-plan
+execution reuse existing validators; new mapping/ownership metadata needs an
+adapter and must not bypass them. No guarantee of transactional or lossless DDL is
+added when the database or migration cannot provide it.
+
+HTML, ER diagrams and test-data tooling consume the resolved Schema. Test data
+must expose existing seed/time/rule inputs; constraints alone cannot encode
+business-valid scenarios. Schema-to-Java source generation needs a separate
+template/naming/overwrite contract and is deferred; metadata export is not
+evidence that Java entity generation already exists.
+
+## Delivery and acceptance
+
+| Stage | Deliverable | Acceptance evidence required |
+|---|---|---|
+| 1 | SQL facade, DTO mapping, list/stream reads, preparation and resource lookup | Existing parser regressions; records/POJOs, aliases/collisions, nulls/conversions, cardinality and diagnostics; lazy advancement without full materialization; empty/EOF, short circuit, consumer/mapping/JDBC failures, repeated close and partial-open cleanup; standalone read-transaction and borrowed-connection ownership; driver prerequisites and selected mode |
+| 2 | Schema-backed CRUD, UPSERT (merge/batchMerge), composite keys, batches and Spring integration | Generated SQL and H2/HSQLDB execution; UPSERT insert/update branches, composite primary and explicit unique match keys, and generated values; null/default distinction; fixed/dynamic shape; rollback and pending status; connection lifecycle; Spring stream consumption/close inside the active transaction, missing transaction errors and rollback rules; unsupported UPSERT versions/strategies fail without SELECT-then-INSERT fallback |
+| 3 | Java insert-tree adapter | Parent/key propagation including composite keys, object identity association, bounded-root buffering, query/batch counts, late failure rollback, immutable inputs and rejected graph cases |
+| 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
+| 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL or network metadata discovery |
+
+No stage is implemented by adding this document. Start with changed test classes,
+then affected modules and direct dependents using Java 25 and the Gradle Wrapper.
+Existing evidence anchors include [SQL evaluation tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java),
+[borrowed transaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)
+and [order processing example](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java).
+They are starting points, not substitutes for new sqlapp-jdbc-specific tests.
+External database tests require an explicitly authorized target and credentials;
+record product/version, driver and tested operations separately. Existing dialect
+support does not automatically certify the new facade.
+
+Streaming acceptance additionally needs opt-in Oracle, PostgreSQL, SQL Server and
+MySQL driver tests for the documented fetch/transaction modes, early close and
+large-result retrieval without client-wide materialization. Test SQL Server early
+close latency/draining and MySQL's configured cursor mode separately; do not infer
+their behavior from H2/HSQLDB or mocked ResultSets. Record unexecuted engine tests
+as pending evidence rather than removing streaming from the initial API scope.
+
+## Compatibility and decisions still to finalize
+
+This proposal changes no current API, XML format, dependency or database. New
+facades should preserve existing semantics by composition; required shared fixes
+must update affected callers/tests and report incompatible changes under the
+pre-1.0 policy. Do not rewrite Schema XML to carry application-only mappings.
+
+Before implementation, finalize public type/package and annotation names, the
+programmatic binding representation, Java schema ownership artifact format,
+result/exception types and supported Spring/Boot version ranges. These are bounded
+API choices; a new query DSL, state tracker or migration executor is not required.
+Full SQL static validation, exhaustive dynamic-branch verification, arbitrary
+object graphs, optimistic locking and reverse Java generation remain
+explicit follow-up work rather than initial product promises.

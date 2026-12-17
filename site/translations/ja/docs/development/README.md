@@ -13,6 +13,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) | 
  | コピーされた HTML および SVG ナビゲーションを確認します | [生成されたチェック例](build-and-test.md#check-the-saved-gradle-html-example) | 
  | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
+| SQLファーストな永続化の再利用と提案APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
 | sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |

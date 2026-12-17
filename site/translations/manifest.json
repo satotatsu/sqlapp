@@ -71,7 +71,7 @@
   "docs/development/oracle-assessment-verification.md": "7d0182d1167b7ba95f28f4a0d65ef169c966b17ec9f437b6c1a70ba23df89727",
   "docs/development/postgresql-schema-objects.md": "2d18e4a72192b75ba353505a1198e477f6a1410afa97f0bf2f940a8c3252cc6b",
   "docs/development/rdb-transfer-workflow.md": "54150c6f7edc2493f71a642d6c4c9dc90112b6ac668cff4bf245403ede975992",
-  "docs/development/README.md": "ffa4339a5b00596bbbdb17b98113970f15754343dcb96a5990bf06618bb225f5",
+  "docs/development/README.md": "d8de05140f6fa3878b1f8c28c7e0d7761abe72fea7302cdf69c5fd03ef246e82",
   "docs/development/roadmap.md": "27bd40909cebf9eac43bca2bf10f5b679259a515b4ed2529f2211395acac562b",
   "docs/development/saphana-dialect.md": "048715d091febccd90436dd9ecc2ebfe9f535e9b131fb496894de028e0061a02",
   "docs/development/sql-generation-review.md": "53160b673bcb3a6c708c060231e3b1d1793982214691532d0289894c660d8fdc",
@@ -153,5 +153,6 @@
   "docs/development/sarif-report-design.md": "0462bfc06c112b6302e87772bb01f7509dcf4acf78bc05dafd518dc1242acd6e",
   "docs/development/schema-drift-match-check-design.md": "89a44c45acfe642d189c9d970514c9bf6a5574681ab40b6dc34ac66835091f2e",
   "docs/gradle-plugin/schema-drift.md": "0fe1ff197af2cb0a1b0d683a5cf84437571eacf86c5d894b9848eeb2e60b9d0c",
-  "sqlapp-core-sqlite/README.md": "ee096de6159b84467b3550de64bc108c1209e9566a986c13486c1bf2a3e717c4"
+  "sqlapp-core-sqlite/README.md": "ee096de6159b84467b3550de64bc108c1209e9566a986c13486c1bf2a3e717c4",
+  "docs/development/sqlapp-jdbc-spec.md": "92689a867a831a038a692c6f7c30047f0abd4a4b10d030fc4e3d4353dbf93a79"
 }
