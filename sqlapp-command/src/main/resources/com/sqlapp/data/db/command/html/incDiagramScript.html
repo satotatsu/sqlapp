@@ -62,6 +62,8 @@
                 svg.querySelectorAll('a[href]').forEach(function (link) {
                     link.setAttribute('href', new URL(link.getAttribute('href'), frame.src).href);
                     link.setAttribute('rel', 'noopener');
+                    link.setAttribute('target', '_top');
+                    link.addEventListener('click', saveView);
                 });
                 initializeSearch(svg);
                 bindPan(frame.contentDocument.documentElement);
@@ -80,6 +82,33 @@
         var drag = null;
         var suppressClick = false;
         var panTargets = [];
+        var savedView = typeof history !== 'undefined' && history.state
+            && history.state.sqlappDiagramViews && history.state.sqlappDiagramViews[frame.src];
+        if (!savedView || !Number.isFinite(savedView.scale) || savedView.scale <= 0 || savedView.scale > 4
+                || !Number.isFinite(savedView.left) || !Number.isFinite(savedView.top)) { savedView = null; }
+        var pendingRestore = !!savedView;
+        var searchText = '';
+        var selectedKey = '';
+        function saveView() {
+            if (typeof history === 'undefined' || !viewport.clientWidth || !viewport.clientHeight) { return; }
+            var state = Object.assign({}, history.state);
+            state.sqlappDiagramViews = Object.assign({}, state.sqlappDiagramViews);
+            state.sqlappDiagramViews[frame.src] = { scale: scale, fitting: fitting,
+                left: viewport.scrollLeft, top: viewport.scrollTop, panEnabled: panEnabled,
+                search: searchText, selected: selectedKey };
+            try { history.replaceState(state, ''); }
+            catch (error) { console.warn('Could not preserve the ER view in browser history.', error); }
+        }
+        function restoreView() {
+            if (!pendingRestore || !viewport.clientWidth || !viewport.clientHeight) { return; }
+            fitting = savedView.fitting === true;
+            panState(savedView.panEnabled !== false);
+            if (fitting) { fit(); } else { render(savedView.scale, true); }
+            viewport.scrollLeft = Math.max(0, savedView.left);
+            viewport.scrollTop = Math.max(0, savedView.top);
+            pendingRestore = false;
+        }
+        window.addEventListener('pagehide', saveView);
         function panState(enabled) {
             panEnabled = enabled;
             finishDrag();
@@ -192,6 +221,7 @@
                 });
             }
             function choose() {
+                selectedKey = select.value;
                 var table = byKey.get(select.value);
                 highlight(select.value);
                 if (!table) { return; }
@@ -202,6 +232,8 @@
                 viewport.scrollTop = (box.top + box.height / 2) * scale - viewport.clientHeight / 2;
             }
             function filter() {
+                searchText = input.value;
+                selectedKey = '';
                 var keyword = input.value.trim().toLocaleLowerCase();
                 var matches = tables.filter(function (table) {
                     return label(table).toLocaleLowerCase().includes(keyword);
@@ -235,7 +267,13 @@
                 input.focus();
             });
             search.hidden = false;
+            if (savedView && typeof savedView.search === 'string') { input.value = savedView.search; }
             filter();
+            if (savedView && byKey.has(savedView.selected)) {
+                select.value = savedView.selected;
+                selectedKey = select.value;
+                highlight(selectedKey);
+            }
         }
         controls.addEventListener('click', function (event) {
             var action = event.target.getAttribute('data-diagram-action');
@@ -247,8 +285,11 @@
                 scale * (action === 'in' ? 1.25 : 0.8))), false); }
         });
         // Also runs when a previously hidden relationship/viewpoint tab becomes visible.
-        new ResizeObserver(function () { if (fitting) { fit(); } }).observe(viewport);
-        fit();
+        new ResizeObserver(function () {
+            if (pendingRestore) { restoreView(); }
+            else if (fitting) { fit(); }
+        }).observe(viewport);
+        if (pendingRestore) { restoreView(); } else { fit(); }
     });
 })();
 </script>

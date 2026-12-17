@@ -174,8 +174,11 @@ table links; completing a drag does not open a link. Scrollbars remain available
 Search by physical or logical table name (including catalog/schema names), then
 choose a result or press Enter to move to the first match at 100% scale. Selection
 highlights the table, its direct neighbors and connecting relationships; unrelated
-objects fade. **Clear selection** restores the full diagram. Table links still
-open their detail pages. Search and selection apply independently to each diagram.
+objects fade. **Clear selection** restores the full diagram. Embedded table links
+open their detail pages in the same browser tab, rather than inside the diagram.
+Browser Back returns to the ER page and restores its scale, position, search,
+selection and drag mode from that history entry. The active diagram mode remains
+in the URL fragment. Search and selection apply independently to each diagram.
 The generated HTML embeds the SVG for local interaction, increasing page size;
 the original SVG and Mermaid files remain separate download artifacts.
 

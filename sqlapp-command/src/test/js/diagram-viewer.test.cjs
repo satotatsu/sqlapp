@@ -9,7 +9,7 @@ const template = readFileSync(resolve(__dirname,
     '../../main/resources/com/sqlapp/data/db/command/html/incDiagramScript.html'), 'utf8');
 const script = template.match(/<script>([\s\S]*)<\/script>/)[1];
 
-function viewer(width = 1000, height = 500, visible = true, svg) {
+function viewer(width = 1000, height = 500, visible = true, svg, initialState = null) {
     const elements = {};
     const controls = {
         querySelector(selector) { return elements[selector] ||= { setAttribute() {} }; },
@@ -27,6 +27,8 @@ function viewer(width = 1000, height = 500, visible = true, svg) {
         elements['.diagram-search'] = searchElement();
     }
     const nodes = [];
+    const navigation = { state: initialState, replaceState(state) { this.state = state; } };
+    const lifecycle = {};
     let resized;
     runInNewContext(script, {
         document: {
@@ -47,11 +49,11 @@ function viewer(width = 1000, height = 500, visible = true, svg) {
         ResizeObserver: class {
             constructor(callback) { resized = callback; }
             observe() {}
-        }, URL
+        }, URL, history: navigation, window: { addEventListener(type, listener) { lifecycle[type] = listener; } }
     });
     if (svg) frame.load();
     return {
-        frame, nodes, elements, controls, resize: () => resized(),
+        frame, nodes, elements, controls, history: navigation, lifecycle, resize: () => resized(),
         action(action) { controls.click({ target: {
             getAttribute() { return action; }
         } }); }
@@ -161,13 +163,55 @@ function searchFixture() {
         { dataset: { source: 'key0', target: 'key1' }, style: {} },
         { dataset: { source: 'key2', target: 'key2' }, style: {} }
     ];
-    const link = { href: '../tables/orders.html', setAttribute(key, value) { this[key] = value; },
+    const link = { href: '../tables/orders.html', listeners: {},
+        addEventListener(type, listener) { this.listeners[type] = listener; },
+        setAttribute(key, value) { this[key] = value; },
         getAttribute(key) { return this[key]; } };
     const svg = { querySelectorAll(selector) {
         return selector === '[data-table-key]' ? tables : selector === 'a[href]' ? [link] : relations;
     } };
     return { tables, relations, link, svg };
 }
+
+test('embedded table links navigate the top-level page and restore the ER history entry', () => {
+    const f = searchFixture();
+    const v = viewer(2000, 1200, true, f.svg, { unrelated: 'retained' });
+    assert.equal(f.link.target, '_top');
+    assert.equal(f.link.href, 'file:///example/tables/orders.html');
+    const input = v.elements['.diagram-search'].querySelector('input');
+    input.value = '受注'; input.listeners.input();
+    input.listeners.keydown({ key: 'Enter' });
+    v.action('in'); v.action('pan');
+    v.nodes[0].scrollLeft = 550; v.nodes[0].scrollTop = 330;
+    f.link.listeners.click();
+    assert.equal(v.history.state.unrelated, 'retained');
+    const restoredFixture = searchFixture();
+    const restored = viewer(2000, 1200, true, restoredFixture.svg, v.history.state);
+    assert.equal(restored.frame.style.transform, 'scale(1.25)');
+    assert.equal(restored.nodes[0].scrollLeft, 550);
+    assert.equal(restored.nodes[0].scrollTop, 330);
+    assert.equal(restored.elements['.diagram-search'].querySelector('input').value, '受注');
+    assert.equal(restored.elements['.diagram-search'].querySelector('select').value, 'key1');
+    assert.equal(restoredFixture.tables[1].border.style.stroke, '#0969da');
+    assert.equal(restored.frame.contentDocument.documentElement.classList.contains('diagram-panning'), false);
+});
+
+test('restoration waits for hidden diagrams to become visible and pagehide retains state', () => {
+    const state = { sqlappDiagramViews: { 'file:///example/diagrams/orders.svg': {
+        scale: 2, fitting: false, left: 300, top: 100, panEnabled: true, search: '', selected: ''
+    } } };
+    const v = viewer(2000, 1200, false, searchFixture().svg, state);
+    assert.equal(v.frame.style.transform, undefined);
+    v.nodes[0].clientWidth = 500; v.nodes[0].clientHeight = 300;
+    v.resize();
+    assert.equal(v.frame.style.transform, 'scale(2)');
+    assert.equal(v.nodes[0].scrollLeft, 300);
+    v.nodes[0].scrollLeft = 400;
+    v.lifecycle.pagehide();
+    assert.equal(v.history.state.sqlappDiagramViews[v.frame.src].left, 400);
+    v.resize();
+    assert.equal(v.nodes[0].scrollLeft, 400);
+});
 
 test('searches physical and logical names, moves to a result, and clears highlighting', () => {
     const f = searchFixture();
