@@ -86,12 +86,34 @@ body {
    ========================================================= */
 
 .object-hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px 24px;
 	background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
 	border: 1px solid var(--border);
 	border-radius: 14px;
-	padding: 20px 24px;
-	margin-bottom: 20px;
+	padding: 16px 20px;
+	margin-bottom: 16px;
 	box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+
+.object-summary {
+	flex: 1 1 320px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.object-metadata {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	max-width: 100%;
+}
+
+.object-metadata:not(:has(.object-meta)) {
+	display: none;
 }
 
 .object-hero-head {
@@ -102,8 +124,8 @@ body {
 }
 
 .object-hero h1 {
-    margin: 6px 0 4px;
-    font-size: 32px;
+    margin: 0;
+    font-size: 28px;
     line-height: 1.2;
 }
 
@@ -117,25 +139,15 @@ body {
 	letter-spacing: .04em;
 }
 
-.schema-badge {
-	background: #fff;
-	border: 1px solid var(--border);
-	color: var(--text);
-	text-decoration: none;
-	padding: 6px 12px;
-	border-radius: 999px;
-	font-weight: 600;
-}
-
 .object-display-name {
-    margin: 0;
+    margin: 4px 0 0;
     color: var(--muted);
     font-size: 17px;
     font-family: Consolas, "Courier New", monospace;
 }
 
 .object-description {
-    margin-top: 14px;
+    margin-top: 8px;
     color: #6b7280;
     font-size: 14px;
     line-height: 1.7;
@@ -146,7 +158,9 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 18px;
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .object-meta-label {
@@ -167,6 +181,21 @@ body {
 
 .schema-badge:hover {
     background: #dceeff;
+}
+
+@media (max-width: 640px) {
+    .object-hero {
+        padding: 12px 16px;
+        gap: 10px;
+    }
+
+    .object-metadata {
+        flex-basis: 100%;
+    }
+
+    .object-hero h1 {
+        font-size: 24px;
+    }
 }
 
 /* =========================================================
@@ -389,3 +418,34 @@ details.columnFilter,
         min-width: 160px;
     }
 }
+/* Relationship diagrams retain their original dimensions inside a bounded viewport. */
+.diagram-container { min-width: 0; max-width: 100%; }
+.diagram-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.diagram-controls button, .diagram-controls a { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--primary); font: inherit; cursor: pointer; }
+.diagram-controls button:disabled { opacity: .45; cursor: default; }
+.diagram-scale { min-width: 4em; text-align: center; }
+.diagram-viewport { width: 100%; height: 65vh; min-height: 240px; overflow: auto; border: 1px solid var(--border); background: var(--surface); }
+.diagram-canvas { position: relative; overflow: hidden; }
+.diagram-canvas > .diagram-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; max-width: none; }
+.diagram-search:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+.diagram-search input, .diagram-search select { max-width: 100%; padding: 6px; font: inherit; }
+.diagram-search input { width: 280px; }
+.diagram-search select { width: 420px; }
+.diagram-viewport.diagram-panning { cursor: grab; user-select: none; touch-action: none; }
+.diagram-viewport.diagram-dragging { cursor: grabbing; }
+.diagram-controls button[aria-pressed="true"] { background: var(--primary); color: white; }
+[hidden] { display: none !important; }
+.diagram-mode-controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.diagram-mode-controls label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.diagram-mode-controls select { padding: 7px; font: inherit; border: 1px solid var(--border); border-radius: 6px; }
+.diagram-legend { flex-basis: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.diagram-legend summary { cursor: pointer; font-weight: 600; }
+.diagram-legend dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
+.diagram-legend dt { font-weight: 600; }
+.diagram-legend dd { margin: 0; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.column-filter-content label { display: inline-block; margin: 4px 12px 4px 0; white-space: nowrap; }
+.table-sort-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; text-align: inherit; cursor: pointer; }
+th[aria-sort="ascending"] .table-sort-button::after { content: " ▲"; }
+th[aria-sort="descending"] .table-sort-button::after { content: " ▼"; }
+.asset-notice { color: var(--muted); font-size: 12px; margin-top: 16px; }

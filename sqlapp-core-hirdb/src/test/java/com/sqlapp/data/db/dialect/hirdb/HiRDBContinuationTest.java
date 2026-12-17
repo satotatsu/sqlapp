@@ -342,9 +342,12 @@ class HiRDBContinuationTest {
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
 	}
 
-	@Test void blobFunctionSignatureDoesNotRequireColumnStorage() {
-		var function=new Function("F"); function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
-		assertTrue(dialect.createSqlFactoryRegistry().createSql(function,SqlType.DROP).getFirst().getSqlText().contains("BLOB(1024)"));
+	@Test
+	void blobFunctionSignatureDoesNotRequireColumnStorage() {
+		var function = new Function("F");
+		function.getArguments().add(new NamedArgument("X").setDataType(DataType.BLOB).setLength(1024));
+		assertTrue(dialect.createSqlFactoryRegistry().createSql(function, SqlType.DROP).getFirst().getSqlText()
+				.contains("BLOB(1024)"));
 	}
 
 	private Map<String, Object> parameter(int number, String mode) {

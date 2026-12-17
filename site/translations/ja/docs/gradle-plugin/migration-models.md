@@ -4,7 +4,26 @@
 
 移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。**DuckDB** はトランザクション内の構築とCSV／Parquetの直接読み取りに対応します。**ClickHouse 24.8以降** はモデルごとに独立して公開するVIEW／TABLE／INCREMENTALモデルに対応します。[ClickHouseモデル](#clickhouse-models)を参照してください。**PostgreSQL 10以降** はトランザクション内で構築できます。[PostgreSQLモデル](#postgresql-models)を参照してください。モデルSQLは選択したエンジンの構文を使います。
 
-これは移行の変換ステップです。生データをロードまたは公開し、そこからモデルを構築して、結果として得られたテーブルを既存の転送タスクまたはバルク移行タスクを使用してターゲットにロードします。
+## Staged Migration {#staged-migration}
+
+Schema Modernization with Staged Migration（段階移行によるスキーマのモダナイゼーション）は、作業用DBを経由して、既存のスキーマから新しいスキーマへデータを移します。次の3段階で進めます。
+
+1. **Load**：移行元（レガシー）のデータを作業用DBへコピーするか、参照できるようにします。
+2. **Transform**：移行モデルで新しいスキーマのテーブルを構築し、単体テストとデータテストで確認します。
+3. **Publish**：テスト済みのテーブルを、既存の転送タスクまたはバルク移行タスクで移行先へロードします。
+
+```mermaid
+flowchart LR
+    S[("Source schema<br/>(legacy)")]
+    subgraph W["Work database"]
+        R["Loaded source tables"] -->|"Transform:<br/>models, unit and data tests"| N["New schema tables"]
+    end
+    T[("Target schema<br/>(new)")]
+    S -->|Load| R
+    N -->|Publish| T
+```
+
+このページで説明するのはTransformの段階で、単独でも実行できます。[`runMigrationPipeline`](#one-job-runmigrationpipeline)は3段階を1つのジョブとして実行します。[転送タスクのエンドツーエンド](#end-to-end-with-the-transfer-task)では、同じ流れを個別のタスクで示します。
 
 ## `executeMigrationModels` {#executemigrationmodels}
 
@@ -448,7 +467,7 @@ mappingFile: ../build/migration/model-types.yaml
 
 ## 1 つのジョブ: `runMigrationPipeline` {#one-job-runmigrationpipeline}
 
-`runMigrationPipeline` は、負荷転送、単体テストとモデルのビルド、パブリッシュ転送の 3 つのステップを 1 つのジョブとして実行します。パイプライン ファイルは 3 つの定義に名前を付けます。パスはそれに対する相対パスです。
+`runMigrationPipeline` は、[Staged Migration](#staged-migration)の3段階、つまりロード転送、単体テストとモデルのビルド（Transform）、公開転送を1つのジョブとして実行します。パイプライン ファイルは 3 つの定義に名前を付けます。パスはそれに対する相対パスです。
 
 ```yaml
 # migration/pipeline.yaml
@@ -556,7 +575,7 @@ runMigrationPipeline {
 再開は独自のディレクトリとレポートを持つ新しい実行となり、`resumedFrom` に失敗した実行を記録します。その実行で成功し、定義が現在も変わっていない先頭から連続するステップを引き継ぎ、それ以外を実行します。
 
 - **LOAD** は成功済みでロードジョブが変わっていなければ引き継ぎます。複数のロードジョブでは、先頭から連続して成功し、変更のないジョブをそれぞれ `carriedFrom` 付きで引き継ぎ、それ以外を再実行します。全ジョブを引き継いだ場合はLOAD全体を引き継ぎます。ジョブの照合にはファイル名と `load` 内の位置を使用します。
-- **MODELS** と **DATA_TESTS** は、LOADを引き継いだ場合（またはロードジョブがない場合）に、MODELSが成功済みでモデル定義が変わらず、必要なデータテストがすべて成功した場合（または設定されていない場合）に引き継ぎます。検証済みの出力とテストをまとめて引き継ぎます。
+- **MODELS** と **DATA_TESTS** は、LOADを引き継いだ場合（またはロードジョブがない場合）に、MODELSが成功済みでモデル定義が変わらず、必要なデータテストがすべて成功した場合（または設定されていない場合）に引き継ぎます。検証済みの出力とテストをまとめて引き継ぎます。MODELSがコミット応答の喪失だけで失敗した場合は、代わりにそのトランザクションの結果を照会します。[トランザクションとコミット応答の喪失](#transactions-and-lost-commits)を参照してください。
 - **PUBLISH** は必ず実行します。失敗したパブリッシュで保持したステージングテーブルを前述の方法で解放します。失敗したステージングロードジョブ（`STAGED_REPLACE` または `INCREMENTAL`）のステージも、そのジョブを再実行する前に解放します。
 
 変更したステップは新しい定義で再実行し、それ以後のステップも、その出力を読むため再実行します。MODELSで失敗した実行のモデルを修正して再開すると、ロード済みの行を保持してモデルを再構築します。引き継いだステップは実際に実行した回のレポートを保持し、`carriedFrom` にその実行を記録します。再開した実行をさらに再開することもできます。
@@ -615,12 +634,16 @@ SELECTの別名は宣言した列名と完全に一致させてください。
 権限、コメント、追加の制約、テーブルを読むビューはそのまま残ります。VIEWモデルは
 `CREATE OR REPLACE VIEW`を使います。何も削除せず、CASCADEも使いません。
 
-次の場合は、出力を変更する前に拒否します。現時点では手作業での変更が必要です。
+次の構造変更は、`rebuildStructure`を指定しない限り、出力を変更する前に拒否します
+（[構造再構築](#structural-rebuild)を参照）。
 
 - 列または主キーが宣言と異なるテーブル（列を宣言しないTABLEモデルでは、クエリが返す列と
   異なるテーブル）。`fullRefresh`でも同じです
 - 列の名前・型・順序が変わるビュー
 - ビューとテーブルの間で種類が変わるモデル
+
+次の場合は常に、出力を変更する前に拒否します。手作業での変更が必要です。
+
 - 外部キーから参照されるテーブル（自己参照を含む）、またはトリガー、ルール、行セキュリティや
   ポリシー、継承やパーティション、IDENTITY列や生成列、所有されたシーケンス（serial）を持つテーブル
 
@@ -658,6 +681,48 @@ executeMigrationModels {
 sqlappの実行どうしを調整するだけで、他のプログラムによる書き込みは止めず、入力の一貫した
 スナップショットも保証しません。
 
+### 構造再構築 {#structural-rebuild}
+
+`rebuildStructure`を指定すると、種類や構造が変わった出力を実行がDROPして再作成できます。
+既定では無効で、対応しているのはPostgreSQLだけです。
+
+```groovy
+executeMigrationModels {
+    rebuildStructure = true     // drops and recreates changed outputs; review the log first
+}
+```
+
+再構築はモデルのトランザクション内で行うので、マーカーやリネージを含め、実行の他の変更と
+ともにコミットまたはロールバックされます。
+
+1. 最初の変更より前に、出力に直接または他のビュー経由で依存するビューを集めます。
+   いずれも、この実行で選択されたモデルのsqlapp管理ビューで、まだ構築されていない
+   ものでなければなりません。それ以外の依存オブジェクトがあれば再構築を拒否します。
+   管理外や未選択のビュー、マテリアライズドビュー、関数、行型を使うテーブル列などです。
+   CASCADEは使わず、選択範囲も広げません。
+2. 実行がそのモデルに達すると、依存ビューを深いものから順にDROPし、続いて出力をDROPして
+   作り直します。
+3. 以降のモデルは通常どおり計画順に構築します。DROPしたビューは自分の順番が来たときに
+   再作成されるので、`TABLE -> VIEW -> TABLE`の連鎖も扱えます。依存ビューが計画で出力より
+   後になるよう、`/*$ref*/`で参照を宣言してください。
+
+再構築では、sqlappが再作成しないものが失われます。索引、宣言した主キー以外の制約、権限、
+列コメント、ストレージオプション、DROPしたビューのトリガー、実行ユーザー以外の所有者です。
+コマンドは実行前に分かっている再構築を、再作成するビューと失われるものとともにログに
+出します。例:
+
+```text
+[WARN] Migration model rebuild "mart"."fact" (its columns or primary key differ from the declaration of model fact); recreates views ["mart"."fact_summary"]; loses [index mart.fact_extra, privileges on mart.fact_summary {app=arwdDxt/app,report=r/app}]
+```
+
+再構築した各モデルの結果にも同じ内容が入ります。置換が非互換と分かるビューや、列を宣言
+しないTABLEモデルでクエリの返す列が変わった場合は、構築するまで判明しないため、失われる
+ものはモデルの結果にだけ示されます。必要なもの（権限や索引など）は実行後に作り直すか、
+後続のマイグレーションで管理してください。
+
+再構築が必要な増分モデルには`fullRefresh`も必要です。YugabyteDB、CockroachDB、
+Aurora PostgreSQL、AlloyDBは、検証されるまで`rebuildStructure`を拒否します。
+
 ### 権限 {#privileges}
 
 出力の作成、変更されたリネージの記録、ビューの置換には、出力の所有者の権限が必要です。
@@ -693,15 +758,161 @@ Migration model run 4f1c... attempt 9b2e... committing transaction 123456789 (xi
 NULLは、サーバーがもう状態を保持していないことを意味します。その場合は出力を調べてください。
 接続・権限・クエリの失敗は`aborted`ではありません。ID だけではサーバーを特定できないので、
 同じプライマリ・同じデータベースに照会してください。コミットが確認できても、その後に出力が
-変更されていないことまでは示しません。自動照会とパイプライン再開との連携は第1b段階で
-予定しています。
+変更されていないことまでは示しません。
+
+`runMigrationPipeline`はこの照会を自動で行います。全モデルの構築と必要な全データテストの
+成功後にコミット応答が失われてMODELS段階が失敗した場合、実行ディレクトリに
+`models-uncertain-commit.json`が残ります。実行ID・試行ID、トランザクションIDとその型、
+サーバーバージョンを含みます。`resumeRun`でその実行を再開すると、通常の確認（最新の実行、
+定義の一致、接続先の一致）の後、新しい接続でトランザクションを照会します。
+
+| 状態 | 再開時の動作 |
+|---|---|
+| `committed` | 成功した段階と同様に、MODELSとDATA_TESTSを引き継ぐ |
+| `aborted` | MODELSを再構築する |
+| `in progress`、NULL、照会の失敗 | 手動で実行するクエリを示して拒否する |
+
+`committed`が証明するのは過去のトランザクションが確定したことであり、現在の出力内容では
+ありません。他の引き継ぎと同様に、その後出力が変更されていないことを前提とし、確認は
+しません。
 
 ### パイプライン {#pipeline}
 
-`runMigrationPipeline`は同じExecutorを使い、同じ`replacement`と`lockTimeout`を
-受け付けます。既存のLOAD、検証済みのPUBLISH、接続先の同一性、再開、レポート、転送の
+`runMigrationPipeline`は同じExecutorを使い、同じ`replacement`、`lockTimeout`、
+`rebuildStructure`を受け付けます。`rebuildStructure`は構成フィンガープリントに含まれるので、
+フィンガープリントの承認が再構築の承認になります。`allowExecution`なしのレビューでは、
+エンジンの`dataSource`があれば、カタログから分かる再構築と失われるものを一覧表示します。
+既存のLOAD、検証済みのPUBLISH、接続先の同一性、再開、レポート、転送の
 安全確認は維持します。公開は別の転送トランザクションであり、分散トランザクションでは
 ありません。
+
+### ツリーステップ（Java） {#tree-steps}
+
+実行では、SQLモデルの間に階層変換のツリーステップ（`MigrationTreeStep`）も1つのトランザクションで構築できます。Java APIでの使い方を示します。ステップは
+[`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction)
+で実行トランザクション上の`JdbcTreeDataSession`を実行するので、その行はモデルとともにコミットまたはロールバックされます。
+
+```java
+var step = new MigrationTreeStep("explode", "1", List.of("input"),
+        List.of(TableName.of("mart", "orders"), TableName.of("mart", "order_lines")),
+        Replacement.REPLACE, List.of(orders, lines),
+        (session, context) -> {
+            // read context.relation("input"), write rows with session.newRow(...)
+        });
+var plan = MigrationTransformPlan.of(models, List.of(step));
+MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT);
+```
+
+- `reads`はステップが読むモデルとソースの名前で、`context.relation(name)`で解決します。
+  ステップが書くテーブルをソースとして読むモデルやステップは、そのステップの後に実行します。
+- `writes`は既存のテーブルの名前です。ステップはスキーマオブジェクトを作りません。テーブルの
+  書き手は1つだけで、2つのステップ、またはステップとモデルが同じテーブルに書くことはできません。
+- `replacement`は必須です。`REPLACE`はステップの前に、書き込み先の全行を子から順に削除します。
+  他のテーブルからの外部キー参照、トリガー、ルール、行セキュリティ、継承の子、外部キーの循環が
+  あれば、変更前に拒否します。内容を置き換えるので行は累積しませんが、生成される値
+  （IDENTITY、シーケンス、UUID、時刻）は再実行で変わります。`APPEND`は既存の行を残します。
+- `version`は計画のフィンガープリントでJavaのロジックの代わりになります。ロジックを変えたら
+  変更してください。ステップの下流にある増分モデルは、リネージがJavaのロジックを扱えないため
+  拒否します。
+- 書き込み先は、変更前にモデルの出力と同じ順序でadvisory lockに加わります。各ステップは
+  セーブポイント内で実行します。
+- `MigrationTransformPlan.selectWithDownstream`は、ステップやモデルとその下流をすべて選択します。
+
+ツリーステップはPostgreSQLでのみ動作します。YugabyteDB、CockroachDB、Aurora PostgreSQL、
+AlloyDBを含む他のエンジンは、ステップを含む計画を変更前に拒否します。モデルYAML、
+`executeMigrationModels`、`runMigrationPipeline`でもステップを宣言できます。
+[YAMLのツリーステップ](#tree-steps-in-yaml)を参照してください。
+
+### YAMLのツリーステップ {#tree-steps-in-yaml}
+
+モデルYAMLでは、`steps`リストでツリーステップを宣言できます。ワークはJavaクラスのままで、
+ビルドでコンパイルします。YAMLはそれを名前で指定し、何を読み、何に書くかを宣言します。
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+      - table: mart.orders
+        rowCount: { min: 1 }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+```java
+public class ExplodeOrders implements MigrationTreeStep.Work {
+    @Override
+    public void run(JdbcTreeDataSession session, MigrationTreeStep.Context context) throws SQLException {
+        var orders = context.table("orders");           // a table of writes
+        var lines = context.table("order_lines");
+        var minimum = (Number) context.parameters().get("minimumTotal");
+        // read context.relation("input") on context.connection(), write rows with session.newRow(...)
+    }
+}
+```
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
+}
+```
+
+- `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
+  publicクラスを指定します。`version`、`writes`、`replacement`（`replace`か`append`）は
+  必須です。`writes`の各項目は`schema.table`で書きます。
+- ステップは列を宣言しません。実行はロックを取った後に書き込み先のテーブルをエンジンから読み、
+  ツリーはエンジンの外部キーで決まります。テーブルは実行前に存在している必要があります。
+  `context.table(name)`はそのテーブルを返し、`context.parameters()`は`parameters`を返します。
+- ステップの`dataTests`は、モデルの[データテスト](#data-tests)と同じ規則です。`table`は
+  検査するテーブルで、ステップが2つ以上のテーブルに書くときは必須です。`relationships.to`には、
+  同じステップが書くテーブルも指定できます。`error`のテストが失敗すると、ステップの行も含めて
+  実行全体をロールバックします。
+- `stepClasspath`（`executeMigrationModels`と`runMigrationPipeline`）には、ステップの
+  クラスのディレクトリとjarファイルを指定します。sqlappのクラスローダーを親とする子クラスローダーで
+  読み込むので、sqlappのクラスを含めてはいけません。クラスは初期化せずに検査し、パイプラインの
+  レビューでも同じです。インスタンスを作るのは、実行がステップを構築するときだけです。
+  `stepClasspath`がないときは、クラスがsqlapp自身のクラスパスにある必要があります。
+- ステップのフィンガープリントは、ステップの定義と`stepClasspath`の全ファイルのダイジェストを
+  含みます。そのため、そこが少しでも変わると、`modifiedOnly`ではすべてのステップを再構築し、
+  パイプラインでは新しい承認が必要です。sqlapp自身のクラスパスにあるロジックは対象外なので、
+  それを変えたときは`version`を変えてください。`stepClasspath`は、プロジェクトのステップの
+  クラスと、それが必要とするライブラリだけにしてください。
+- 状態ファイルと`modifiedOnly`はステップも扱います。変更されたステップは、その下流すべてと
+  ともにもう一度実行します。もう一度実行する`append`のステップは、もう一度追記します。
+  `modifiedOnly`はその警告をログに出します。`testOnly`ではステップを実行しません。
+  `modifiedOnly`でもデータテストはすべて実行します。`dataTestsEnabled = false`は
+  ステップのデータテストも止めます。
+- コマンドは各ステップをモデルと同じようにログに出します。例：
+  `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`。
+
+パラメータのフィンガープリントは、入れ子のMapやリスト内でも数値と文字列を区別し、Mapの
+キーの並び順だけの変更は無視します。以前のツリーステップのフィンガープリント形式から
+更新すると、パラメータを持つステップは`modifiedOnly`で一度再選択されます。
+再実行する前に`append`のステップを確認してください。
+
+`runMigrationPipeline`では、フィンガープリントがステップと`stepClasspath`のダイジェストを
+含みます。ステップがあるときはLOADの前にエンジンを確かめるので、ツリーステップを実行できない
+エンジンでは、ロードする前に止まります。MODELSはステップとモデルを1つのトランザクションで構築し、
+再開でMODELSを引き継ぐのは、ステップとダイジェストが変わっていないときだけです。ステップの
+テーブルを公開するには、公開ジョブの`tables`に列挙してください。実行の契約マッピングが扱うのは、
+列を宣言したモデルだけです。
 
 ### 実PostgreSQLでのテスト {#real-postgresql-tests}
 
@@ -717,12 +928,30 @@ Gradle Wrapper。各サーバーで、Executorの単体テスト8件、Executor�
 コマンド／パイプラインの統合テスト6件が、スキップなしで成功しました。第1a段階では他の
 メジャーバージョンは実行していません。
 
+## HSQLDBでの実行 {#hsqldb-execution}
+
+HSQLDB 2.7以降では、同じコマンドとGradleタスクからVIEW、TABLE、INCREMENTALモデルを実行できます。
+既定のAUTOはDELETEを使い、明示的なTRUNCATEと独自のロック待機時間は拒否します。
+DDLは非トランザクション操作です。各モデルの行と増分リネージはまとめて公開しますが、後続モデルやデータテストの失敗後も、先行する公開結果は残ります。
+書き込み可能な自動コミット接続、既存のスキーマ、大文字小文字を区別する既定の照合順序を使ってください。
+他の出力ライターやスキーマ変更との調整は呼び出し側で行います。
+対応するスカラー型、パラメーター処理、所有権、失敗時の復旧は[HSQLDB Transformガイド](../../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。
+
+## SQLiteでの実行 {#sqlite-execution}
+
+SQLite 3.37以降では、同じコマンドとタスクからmainにVIEW、TABLE、INCREMENTALモデルを作成できます。
+AUTOはDELETEを使います。RunnerはDDL、行、所有権、リネージ、データテストを含む1つのトランザクションを所有し、
+モデルの評価前にDBの書き込みロックを取得します。型を宣言しない出力はSTRICT ANYとし、ネイティブのストレージクラスを保持します。
+宣言したスカラー型は公開前に検証し、正確な小数や時刻の宣言には対応する型への明示的な射影が必要です。
+TRUNCATE、独自のロック待機時間、アタッチ済みDBへの出力は拒否します。
+型、所有権、パラメーター、同時実行、ロールバックの詳細は[SQLite Transformガイド](../../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。
+
 ## 分散PostgreSQL互換エンジン {#distributed-postgresql-compatible-engines}
 
 YugabyteDB（PG15 YSQL）とCockroachDB 24.3以降では、同じコマンドからVIEW、TABLE、
 INCREMENTALモデルを実行できます。`replacement`を省略すると（`AUTO`）、DELETEを使い、
 明示的なTRUNCATEは拒否します。データテストを含むモデル実行全体をまとめてコミットまたは
-ロールバックします。スキーマの再構築には対応していません。
+ロールバックします。構造再構築（`rebuildStructure`）には対応していません。
 
 YSQLでは、サーバーでtransactional DDLとadvisory lockを明示的に有効にする必要があります。
 sqlappは機能フラグを変更せず、利用できるか確認します。advisory try-lockで、出力への

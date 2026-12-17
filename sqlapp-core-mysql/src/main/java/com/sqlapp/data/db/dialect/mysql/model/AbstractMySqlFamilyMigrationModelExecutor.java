@@ -105,6 +105,7 @@ public abstract class AbstractMySqlFamilyMigrationModelExecutor extends Abstract
 
 	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
+		validateStorage(models);
 		validatedConnection = null; validatedModels.clear(); outputs.clear(); fingerprints.clear();
 		if (!connection.getAutoCommit()) throw new IllegalArgumentException(dialect.getProductName() + " models require auto-commit; DDL cannot be rolled back");
 		database = connection.getCatalog();

@@ -1,0 +1,9 @@
+SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,DIVCOL_ORDER FROM MASTER.SQL_COLUMNS
+WHERE HASH_KEY='Y'
+/*if isNotEmpty(schemaName) */
+AND TABLE_SCHEMA IN /*schemaName*/('%')
+/*end*/
+/*if isNotEmpty(tableName) */
+AND TABLE_NAME IN /*tableName*/('%')
+/*end*/
+ORDER BY TABLE_SCHEMA,TABLE_NAME,DIVCOL_ORDER

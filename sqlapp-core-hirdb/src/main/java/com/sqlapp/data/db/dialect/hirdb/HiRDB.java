@@ -39,6 +39,9 @@ public class HiRDB extends Dialect {
 	/**
 	 * Encoding of binary SQL_CHECKS source; deliberately has no inferred default.
 	 */
+	public static final String XML_JDBC_CHARSET_OPTION = "hirdb.xmlJdbcCharset";
+	/** Maximum encoded XML VARCHAR transport length. */
+	public static final String XML_JDBC_LIMIT_OPTION = "hirdb.xmlJdbcMaxBytes";
 	public static final String METADATA_CHARSET_OPTION = "hirdb.metadataCharset";
 	/** Placement matching PDCNSTRNTNAME / pd_constraint_name. */
 	public static final String CONSTRAINT_NAME_POSITION_OPTION = "hirdb.constraintNamePosition";
@@ -55,6 +58,8 @@ public class HiRDB extends Dialect {
 
 	/** Canonical charset name retained with serialized dialect settings. */
 	private final String metadataCharsetName;
+	private final String xmlJdbcCharsetName;
+	private final int xmlJdbcMaxBytes;
 	/** Named-constraint placement retained with serialized dialect settings. */
 	private final ConstraintNamePosition constraintNamePosition;
 
@@ -64,13 +69,17 @@ public class HiRDB extends Dialect {
 	 * @param nextVersionDialectSupplier next dialect version
 	 */
 	protected HiRDB(Supplier<Dialect> nextVersionDialectSupplier) {
-		this(nextVersionDialectSupplier, null, ConstraintNamePosition.LEADING);
+		this(nextVersionDialectSupplier, null, ConstraintNamePosition.LEADING, null, 32000);
 	}
 
 	private HiRDB(Supplier<Dialect> nextVersionDialectSupplier, String metadataCharsetName,
-			ConstraintNamePosition constraintNamePosition) {
+			ConstraintNamePosition constraintNamePosition, String xmlJdbcCharsetName, int xmlJdbcMaxBytes) {
 		super(nextVersionDialectSupplier);
 		this.metadataCharsetName = metadataCharsetName;
+		this.xmlJdbcCharsetName = xmlJdbcCharsetName;
+		this.xmlJdbcMaxBytes = xmlJdbcMaxBytes;
+		getDbDataTypes().getDbType(com.sqlapp.data.db.datatype.DataType.SQLXML)
+				.setJdbcTypeHandler(new HiRDBXmlJdbcTypeHandler(xmlJdbcCharsetName, xmlJdbcMaxBytes));
 		this.constraintNamePosition = constraintNamePosition;
 	}
 
@@ -84,6 +93,8 @@ public class HiRDB extends Dialect {
 		if (options == null || options.isEmpty())
 			return this;
 		String charset = metadataCharsetName;
+		String xmlCharset = xmlJdbcCharsetName;
+		int xmlLimit = xmlJdbcMaxBytes;
 		ConstraintNamePosition position = constraintNamePosition;
 		for (var entry : options.entrySet()) {
 			String value = entry.getValue();
@@ -95,6 +106,19 @@ public class HiRDB extends Dialect {
 				} catch (IllegalArgumentException ex) {
 					throw new IllegalArgumentException("Invalid " + METADATA_CHARSET_OPTION + ": " + value, ex);
 				}
+			} else if (XML_JDBC_CHARSET_OPTION.equals(entry.getKey())) {
+				xmlCharset = Charset.forName(value.strip()).name();
+				if (!java.util.Arrays.equals("<?xml".getBytes(Charset.forName(xmlCharset)),
+						"<?xml".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
+					throw new IllegalArgumentException("HiRDB XML JDBC charset must be ASCII compatible");
+			} else if (XML_JDBC_LIMIT_OPTION.equals(entry.getKey())) {
+				try {
+					xmlLimit = Integer.parseInt(value);
+				} catch (NumberFormatException ex) {
+					throw new IllegalArgumentException("Invalid XML JDBC byte limit", ex);
+				}
+				if (xmlLimit < 1 || xmlLimit > 32000)
+					throw new IllegalArgumentException("HiRDB XML JDBC byte limit must be 1..32000");
 			} else if (CONSTRAINT_NAME_POSITION_OPTION.equals(entry.getKey())) {
 				try {
 					position = ConstraintNamePosition.valueOf(value.strip().toUpperCase(java.util.Locale.ROOT));
@@ -105,7 +129,7 @@ public class HiRDB extends Dialect {
 			} else
 				throw new IllegalArgumentException("Unsupported HiRDB option: " + entry.getKey());
 		}
-		return new HiRDB(() -> null, charset, position);
+		return new HiRDB(() -> null, charset, position, xmlCharset, xmlLimit);
 	}
 
 	/**
@@ -170,6 +194,7 @@ public class HiRDB extends Dialect {
 		getDbDataTypes().addSqlXml("XML", t -> {
 			t.addColumnTypeMatcher("MASTER\\.XML");
 			t.setCreateFormat("MASTER.XML");
+			t.setJdbcTypeHandler(new HiRDBXmlJdbcTypeHandler(null, 32000));
 		});
 		getDbDataTypes().addIntervalYearToDay(t -> {
 			t.setCreateFormat("INTERVAL YEAR TO DAY");
@@ -185,11 +210,51 @@ public class HiRDB extends Dialect {
 			var converter = new com.sqlapp.data.converter.StandardIntervalConverter(t.getDataType());
 			t.setConverter(converter).setFormatter(converter);
 		});
+		for (var type : java.util.List.of(com.sqlapp.data.db.datatype.DataType.INT,
+				com.sqlapp.data.db.datatype.DataType.SMALLINT, com.sqlapp.data.db.datatype.DataType.DECIMAL,
+				com.sqlapp.data.db.datatype.DataType.NUMERIC, com.sqlapp.data.db.datatype.DataType.CHAR,
+				com.sqlapp.data.db.datatype.DataType.VARCHAR)) {
+			var dbType = getDbDataTypes().getDbType(type);
+			if (dbType != null && !(dbType.getJdbcTypeHandler() instanceof HiRDBArrayJdbcTypeHandler))
+				dbType.setJdbcTypeHandler(new HiRDBArrayJdbcTypeHandler(dbType.getJdbcTypeHandler(),
+						type.getJdbcType().getVendorTypeNumber()));
+		}
+
 	}
 
 	@Override
 	public String getProductName() {
 		return "HiRDB";
+	}
+
+	/**
+	 * Creates a table privilege with options supported by HiRDB's GRANT/REVOKE.
+	 * 
+	 * @param schema    table owner
+	 * @param table     table name
+	 * @param grantee   user or PUBLIC
+	 * @param privilege SELECT, INSERT, UPDATE, DELETE or ALL
+	 * @return canonical privilege model for the SQL factory
+	 */
+	public com.sqlapp.data.schemas.ObjectPrivilege createTablePrivilege(String schema, String table, String grantee,
+			String privilege) {
+		return new com.sqlapp.data.schemas.ObjectPrivilege().setSchemaName(schema).setObjectName(table)
+				.setGranteeName(grantee).setPrivilege(privilege).setHierachy(false)
+				.setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
+	}
+
+	/**
+	 * Creates an RD-area privilege using the canonical object privilege model.
+	 * 
+	 * @param area    native RD-area name
+	 * @param grantee user or PUBLIC
+	 * @return privilege model for GRANT or REVOKE
+	 */
+	public com.sqlapp.data.schemas.ObjectPrivilege createRdAreaPrivilege(String area, String grantee) {
+		if (area == null || area.isBlank() || grantee == null || grantee.isBlank())
+			throw new IllegalArgumentException("HiRDB RD-area privilege requires area and grantee");
+		return new com.sqlapp.data.schemas.ObjectPrivilege().setObjectName(area).setGranteeName(grantee)
+				.setPrivilege("RDAREA").setHierachy(false).setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
 	}
 
 	@Override
@@ -295,6 +360,12 @@ public class HiRDB extends Dialect {
 
 	@Override
 	public String getSqlValueDefinition(com.sqlapp.data.schemas.Column column, Object value) {
+		if (value != null
+				&& (column.getDataType() == com.sqlapp.data.db.datatype.DataType.OTHER
+						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.STRUCT)
+				&& column.getSpecifics().containsKey("hirdb.UDT_NAME"))
+			throw new UnsupportedOperationException(
+					"HiRDB UDT values require explicit native constructors; JDBC value transfer is not implemented");
 		if (value != null && column.getArrayDimension() > 0) {
 			int bound = column.getArrayDimensionUpperBound();
 			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1 || bound < 2

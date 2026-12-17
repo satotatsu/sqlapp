@@ -19,7 +19,6 @@
 
 package com.sqlapp.gradle.plugins.extension;
 
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -85,8 +84,8 @@ public abstract class DataSourceExtension {
 	/** Whether enough intent exists to create an optional task DataSource. */
 	@Internal
 	public boolean isConfigured() {
-		return getJdbcUrl().isPresent() || getDataSourceClassName().isPresent()
-				|| getDriverClassName().isPresent() || !getProperties().isEmpty();
+		return getJdbcUrl().isPresent() || getDataSourceClassName().isPresent() || getDriverClassName().isPresent()
+				|| !getProperties().isEmpty();
 	}
 
 	public HikariConfig toConfig() {
@@ -131,8 +130,8 @@ public abstract class DataSourceExtension {
 	public abstract Property<String> getUsername();
 
 	/**
-	 * JDBC Password. Internal so that it is not recorded in task history or
-	 * build scans; database tasks are never UP-TO-DATE anyway.
+	 * JDBC Password. Internal so that it is not recorded in task history or build
+	 * scans; database tasks are never UP-TO-DATE anyway.
 	 */
 	@Internal
 	public abstract Property<String> getPassword();
@@ -281,8 +280,9 @@ public abstract class DataSourceExtension {
 	private void setConfig(final HikariConfig config) {
 		if (!getProperties().isEmpty()) {
 			// Shared with the desktop application: same formats, merge order and errors.
-			final var unknown = DataSourceConfigFiles.applyTo(config, DataSourceConfigFiles
-					.read(getProperties().getFiles().stream().map(java.io.File::toPath).toList()), System::getenv);
+			final var unknown = DataSourceConfigFiles.applyTo(config,
+					DataSourceConfigFiles.read(getProperties().getFiles().stream().map(java.io.File::toPath).toList()),
+					System::getenv);
 			if (!unknown.isEmpty())
 				org.gradle.api.logging.Logging.getLogger(DataSourceExtension.class).warn(
 						"Ignored unknown data source setting(s): {}. Use HikariCP names such as jdbcUrl, username or passwordEnv.",
@@ -292,7 +292,8 @@ public abstract class DataSourceExtension {
 			final String variable = getPasswordEnv().get();
 			final String value = System.getenv(variable);
 			if (value == null)
-				throw new IllegalArgumentException("Environment variable " + variable + " named by passwordEnv is not set.");
+				throw new IllegalArgumentException(
+						"Environment variable " + variable + " named by passwordEnv is not set.");
 			config.setPassword(value);
 		}
 		if (getJdbcUrl().isPresent()) {

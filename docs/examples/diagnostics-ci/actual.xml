@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<catalog name="shop" productName="PostgreSQL" productMajorVersion="16" productMinorVersion="0">
+	<schemas>
+		<schema name="sales">
+			<tables>
+				<table name="customer">
+					<columns>
+						<column name="customer_id" dataType="BIGINT" notNull="true"/>
+						<column name="customer_name" dataType="VARCHAR" length="100" notNull="true"/>
+						<column name="email" dataType="VARCHAR" length="320" notNull="true"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="pk_customer">
+							<columns>
+								<column name="customer_id"/>
+							</columns>
+						</primaryKeyConstraint>
+					</constraints>
+				</table>
+				<table name="sales_order">
+					<columns>
+						<column name="order_id" dataType="BIGINT" notNull="true"/>
+						<column name="customer_id" dataType="BIGINT" notNull="true"/>
+						<column name="note" dataType="VARCHAR" length="500"/>
+						<column name="legacy_flag" dataType="CHAR" length="1"/>
+					</columns>
+					<constraints>
+						<primaryKeyConstraint name="pk_sales_order">
+							<columns>
+								<column name="order_id"/>
+							</columns>
+						</primaryKeyConstraint>
+						<foreignKeyConstraint name="fk_sales_order_customer">
+							<columns>
+								<column name="customer_id"/>
+							</columns>
+							<relatedTable name="customer" schemaName="sales">
+								<columns>
+									<column name="customer_id"/>
+								</columns>
+							</relatedTable>
+						</foreignKeyConstraint>
+					</constraints>
+				</table>
+			</tables>
+		</schema>
+	</schemas>
+</catalog>

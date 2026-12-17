@@ -39,11 +39,6 @@ public interface RenderOptionExtension {
 		cons.execute(this);
 	}
 
-	/** CDN Scheme */
-	@Input
-	@Optional
-	Property<String> getCdnScheme();
-
 	/** CSS Table class */
 	@Input
 	@Optional
@@ -69,11 +64,6 @@ public interface RenderOptionExtension {
 	@Optional
 	Property<String> getCssFrameworkPath();
 
-	/** WithJquery */
-	@Input
-	@Optional
-	Property<Boolean> getWithJquery();
-
 	/** WithRows */
 	@Input
 	@Optional
@@ -86,9 +76,6 @@ public interface RenderOptionExtension {
 
 	@Internal
 	public default void setRenderOption(RenderOptions obj) {
-		if (getCdnScheme().isPresent()) {
-			obj.setCdnScheme(getCdnScheme().get());
-		}
 		if (getTableClass().isPresent()) {
 			obj.setTableClass(getTableClass().get());
 		}
@@ -100,9 +87,6 @@ public interface RenderOptionExtension {
 		}
 		if (getCheckIconValue().isPresent()) {
 			obj.setCheckIconValue(getCheckIconValue().get());
-		}
-		if (getWithJquery().isPresent()) {
-			obj.setWithJquery(getWithJquery().get());
 		}
 		if (getWithRows().isPresent()) {
 			obj.setWithRows(getWithRows().get());

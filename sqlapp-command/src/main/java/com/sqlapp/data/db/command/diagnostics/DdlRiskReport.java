@@ -243,8 +243,8 @@ public final class DdlRiskReport {
 		return map;
 	}
 
-	static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind,
-			final String stage, final String message) {
+	static Map<String, Object> execution(final ExecutionStatus status, final FailureKind kind, final String stage,
+			final String message) {
 		final Map<String, Object> map = new LinkedHashMap<>();
 		map.put("status", status.name());
 		map.put("failureKind", kind == null ? null : kind.name());
@@ -667,8 +667,8 @@ public final class DdlRiskReport {
 		} else {
 			md.append("- Connected: ").append(escape(conditions.productName())).append(' ')
 					.append(escape(conditions.productVersion())).append(nl);
-			md.append("- Checked at: ").append(escape(conditions.checkedAt())).append(" (a snapshot; later writes "
-					+ "are not covered)").append(nl);
+			md.append("- Checked at: ").append(escape(conditions.checkedAt()))
+					.append(" (a snapshot; later writes " + "are not covered)").append(nl);
 			md.append("- Isolation: ").append(escape(conditions.isolationLevel())).append(", read-only accepted: ")
 					.append(conditions.readOnlyAccepted()).append(nl);
 			for (final String warning : conditions.warnings()) {

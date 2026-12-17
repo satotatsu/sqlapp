@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+@code{_assetPrefix="";}
 	<!-- include(incHeader.html) -->
 </head>
 <body>
@@ -22,142 +23,14 @@
 	</div>
 	</div>
 </div>
-@if{renderOptions.withJquery}
-<script src="@{renderOptions.cdnScheme}//code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- include(incNavigationScript.html) -->
+<!-- include(incDiagramScript.html) -->
+@foreach{highlightJsPath : renderOptions.highlightJs}
+<script src="@{_assetPrefix}@{highlightJsPath}"></script>
 @end{}
-<script src="@{renderOptions.cdnScheme}//cdnjs.cloudflare.com/ajax/libs/jquery.tablesorter/2.32.0/js/jquery.tablesorter.min.js"></script>
-<link rel="stylesheet" href="@{renderOptions.cdnScheme}//cdnjs.cloudflare.com/ajax/libs/jquery.tablesorter/2.32.0/css/theme.blue.min.css"/>
 <!-- include(incScript.html) -->
-<script>
-function tableWithSearchArea(searchArea) {
-    // 一番近い body から table を探す
-    var table = searchArea.closest(".body").find("table").first();
+<script>if (typeof hljs !== 'undefined') { @{renderOptions.loadInitScript()} }</script>
 
-    if (table.length === 0) {
-        return;
-    }
-
-    searchArea.on("input", function () {
-        var keyword = $(this).val().toLowerCase();
-
-        table.find("tbody tr").each(function () {
-            var text = $(this).text().toLowerCase();
-            $(this).toggle(text.indexOf(keyword) >= 0);
-        });
-    });
-}
-function activateTabs(anchor, hash){
-	var li=anchor.parent();
-	if (anchor[0]){
-		var tab=li.closest(".tabs");
-		var tabContent=tab.next(".tab-content");
-		if (!(tabContent[0])){
-			return;
-		}
-		var id=anchor.attr("href");
-		var brothers=li.parent().children("li");
-		brothers.each(function(i, val){
-			var brotherLi=$(val);
-			var brotherAnchor=brotherLi.children("a");
-			var brotherId=brotherAnchor.attr("href");
-			if (brotherId==hash){
-				brotherLi.addClass("active");
-				var brotherTab=$(brotherId);
-				brotherTab.show();
-			} else{
-				brotherLi.removeClass("active");
-				$(brotherId).hide();
-			}
-		});
-		var parent=anchor.data("parent");
-		if (parent&&parent!=""){
-			var parentAnchor=$('.tabs').find("a[href='#"+parent+"']");
-			activateTabs(parentAnchor, "#"+parent);
-		}
-	}
-}
-$(window).on('hashchange', function(){
-	$('.tabs').each(function(){
-		var tab=$(this);
-		var nav=tab.children(".nav");
-		var tabContent=tab.next(".tab-content");
-		if (!(tabContent[0])){
-			return;
-		}
-		var lis=nav.children("li");
-		lis.each(function(i, val){
-			var li = $(val);
-			var anchor=li.find("a");
-			var id=anchor.attr("href");
-			if (id&&id.substring(0,1)=="#"){
-				var tab=tabContent.find(id);
-				if (!li.hasClass("default")){
-					li.removeClass("active");
-					tab.hide();
-				} else{
-					li.addClass("active");
-					tab.show();
-				}
-			}
-		});
-	});
-	if (location.hash&&location.hash!=''){
-		var anchor=$("a[href='"+location.hash+"']");
-		activateTabs(anchor, location.hash);
-	}
-});
-$('.tabs').each(function(){
-	var tab=$(this);
-	var nav=tab.children(".nav");
-	var tabContent=tab.next(".tab-content");
-	if (!(tabContent[0])){
-		return;
-	}
-	var lis=nav.children("li");
-	lis.on('click',function(){
-		var li = $(this);
-		var anchor=li.find("a");
-		var id=anchor.attr("href");
-		if (id&&id.substring(0,1)=="#"){
-			var target=id.substring(1);
-			lis.removeClass("active");
-			li.addClass("active");
-			tabContent.children().each(function(i, val){
-				var area=$(val);
-				if (area.attr("id")==target){
-					window.location.hash=target;
-					area.show();
-				} else{
-					area.hide();
-				}
-			});
-			return false;
-		} else{
-			return true;
-		}
-	});
-	lis.each(function(i, val){
-		var li = $(val);
-		var anchor=li.find("a");
-		var id=anchor.attr("href");
-		if (id&&id.substring(0,1)=="#"){
-			var tab=tabContent.find(id);
-			if (!li.hasClass("active")){
-				tab.hide();
-			} else{
-				tab.show();
-			}
-		}
-	});
-	var hash=window.location.hash;
-	if (hash&&hash!=""){
-		var anchor=$("a[href='"+hash+"']");
-		activateTabs(anchor, hash);
-	}
-});
-$(".searchableArea, input[type='search']").each(function () {
-	tableWithSearchArea($(this));
-});
-</script>
+<p class="asset-notice"><a href="@{_assetPrefix}assets/NOTICE.txt">@{escape(getMessage('ThirdPartyLicenses'))}</a></p>
 </body>
 </html>

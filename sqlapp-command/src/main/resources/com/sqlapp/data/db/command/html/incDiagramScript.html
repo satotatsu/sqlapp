@@ -1,0 +1,295 @@
+<template id="diagram-controls">
+<div class="diagram-controls" role="group" aria-label="@{escape(getMessage('Relationships'))}">
+    <button type="button" data-diagram-action="fit">@{escape(getMessage('DiagramFit'))}</button>
+    <button type="button" data-diagram-action="actual">100%</button>
+    <button type="button" data-diagram-action="out" aria-label="@{escape(getMessage('DiagramZoomOut'))}">−</button>
+    <button type="button" data-diagram-action="in" aria-label="@{escape(getMessage('DiagramZoomIn'))}">+</button>
+    <output class="diagram-scale" aria-live="polite"></output>
+    <button type="button" data-diagram-action="pan" aria-pressed="true">@{escape(getMessage('DiagramPan'))}</button>
+    <a class="diagram-open" target="_blank" rel="noopener">@{escape(getMessage('DiagramOpen'))}</a>
+    <a class="diagram-download" download>SVG</a>
+    <div class="diagram-search" hidden>
+        <input type="search" aria-label="@{escape(getMessage('DiagramSearch'))}" placeholder="@{escape(getMessage('DiagramSearch'))}">
+        <select aria-label="@{escape(getMessage('DiagramSelect'))}"></select>
+        <button type="button" class="diagram-clear">@{escape(getMessage('DiagramClear'))}</button>
+        <output class="diagram-matches" aria-live="polite"></output>
+        <span class="diagram-select-label" hidden>@{escape(getMessage('DiagramSelect'))}</span>
+    </div>
+    <details class="diagram-legend">
+        <summary>@{escape(getMessage('DiagramLegend'))}</summary>
+        <dl>
+            <dt>🔑 PK</dt><dd>@{escape(getMessage('DiagramLegendPK'))}</dd>
+            <dt>⭐ UK</dt><dd>@{escape(getMessage('DiagramLegendUK'))}</dd>
+            <dt>🔗 FK</dt><dd>@{escape(getMessage('DiagramLegendFK'))}</dd>
+            <dt>🔍 / 🧮</dt><dd>@{escape(getMessage('DiagramLegendOther'))}</dd>
+            <dt>NN</dt><dd>@{escape(getMessage('DiagramLegendNN'))}</dd>
+            <dt>|| / &lt;</dt><dd>@{escape(getMessage('DiagramLegendEnds'))}</dd>
+            <dt>— / ┄</dt><dd>@{escape(getMessage('DiagramLegendLines'))}</dd>
+            <dt>△</dt><dd>@{escape(getMessage('DiagramLegendInheritance'))}</dd>
+        </dl>
+        <p>@{escape(getMessage('DiagramCompactHelp'))}</p>
+        <p>@{escape(getMessage('DiagramDetailedHelp'))}</p>
+    </details>
+</div>
+</template>
+<script>
+(function () {
+    var template = document.getElementById('diagram-controls');
+    document.querySelectorAll('.diagram-frame').forEach(function (frame) {
+        // The generated SVG is embedded locally; no fetch or access to a file:// document.
+        var width = parseFloat(frame.style.width);
+        var height = parseFloat(frame.style.height);
+        if (!(width > 0 && height > 0)) { return; }
+        var controls = template.content.firstElementChild.cloneNode(true);
+        var source = frame.previousElementSibling;
+        var viewport = document.createElement('div');
+        viewport.className = 'diagram-viewport';
+        viewport.tabIndex = 0;
+        viewport.setAttribute('role', 'region');
+        viewport.setAttribute('aria-label', frame.title);
+        var canvas = document.createElement('div');
+        canvas.className = 'diagram-canvas';
+        frame.before(controls, viewport);
+        viewport.appendChild(canvas);
+        canvas.appendChild(frame);
+        controls.querySelector('.diagram-open').href = frame.src;
+        controls.querySelector('.diagram-download').href = frame.src;
+        if (source && source.matches('template.diagram-source')) {
+            frame.addEventListener('load', function () {
+                var svg = frame.contentDocument.querySelector('svg');
+                if (!svg) { return; }
+                // Inline SVG links were originally relative to diagrams/*.svg.
+                svg.querySelectorAll('a[href]').forEach(function (link) {
+                    link.setAttribute('href', new URL(link.getAttribute('href'), frame.src).href);
+                    link.setAttribute('rel', 'noopener');
+                    link.setAttribute('target', '_top');
+                    link.addEventListener('click', saveView);
+                });
+                initializeSearch(svg);
+                bindPan(frame.contentDocument.documentElement);
+            }, { once: true });
+            frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8">'
+                + '<style>body{margin:0;overflow:hidden}svg{display:block}'
+                + '.diagram-panning,.diagram-panning *{cursor:grab!important;user-select:none;touch-action:none}'
+                + '.diagram-dragging,.diagram-dragging *{cursor:grabbing!important}</style></head><body>'
+                + source.content.textContent + '</body></html>';
+            source.remove();
+        }
+        var scale = 1;
+        var fitting = true;
+        var output = controls.querySelector('output');
+        var panEnabled = true;
+        var drag = null;
+        var suppressClick = false;
+        var panTargets = [];
+        var savedView = typeof history !== 'undefined' && history.state
+            && history.state.sqlappDiagramViews && history.state.sqlappDiagramViews[frame.src];
+        if (!savedView || !Number.isFinite(savedView.scale) || savedView.scale <= 0 || savedView.scale > 4
+                || !Number.isFinite(savedView.left) || !Number.isFinite(savedView.top)) { savedView = null; }
+        var pendingRestore = !!savedView;
+        var searchText = '';
+        var selectedKey = '';
+        function saveView() {
+            if (typeof history === 'undefined' || !viewport.clientWidth || !viewport.clientHeight) { return; }
+            var state = Object.assign({}, history.state);
+            state.sqlappDiagramViews = Object.assign({}, state.sqlappDiagramViews);
+            state.sqlappDiagramViews[frame.src] = { scale: scale, fitting: fitting,
+                left: viewport.scrollLeft, top: viewport.scrollTop, panEnabled: panEnabled,
+                search: searchText, selected: selectedKey };
+            try { history.replaceState(state, ''); }
+            catch (error) { console.warn('Could not preserve the ER view in browser history.', error); }
+        }
+        function restoreView() {
+            if (!pendingRestore || !viewport.clientWidth || !viewport.clientHeight) { return; }
+            fitting = savedView.fitting === true;
+            panState(savedView.panEnabled !== false);
+            if (fitting) { fit(); } else { render(savedView.scale, true); }
+            viewport.scrollLeft = Math.max(0, savedView.left);
+            viewport.scrollTop = Math.max(0, savedView.top);
+            pendingRestore = false;
+        }
+        window.addEventListener('pagehide', saveView);
+        function panState(enabled) {
+            panEnabled = enabled;
+            finishDrag();
+            controls.querySelector('[data-diagram-action="pan"]').setAttribute('aria-pressed', String(enabled));
+            panTargets.forEach(function (target) { target.classList.toggle('diagram-panning', enabled); });
+        }
+        function finishDrag() {
+            if (!drag) { return; }
+            var current = drag;
+            drag = null;
+            current.target.classList.remove('diagram-dragging');
+            if (current.target.hasPointerCapture(current.id)) {
+                current.target.releasePointerCapture(current.id);
+            }
+        }
+        function bindPan(target) {
+            panTargets.push(target);
+            target.classList.toggle('diagram-panning', panEnabled);
+            target.addEventListener('pointerdown', function (event) {
+                if (!panEnabled || !event.isPrimary || event.button !== 0) { return; }
+                finishDrag();
+                suppressClick = false;
+                // Screen coordinates stay stable when the scaled iframe moves during scrolling.
+                drag = { target: target, id: event.pointerId, x: event.screenX, y: event.screenY,
+                    left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+                event.preventDefault();
+            });
+            target.addEventListener('pointermove', function (event) {
+                if (!drag || drag.target !== target || drag.id !== event.pointerId) { return; }
+                if (!(event.buttons & 1)) { finishDrag(); return; }
+                var dx = event.screenX - drag.x;
+                var dy = event.screenY - drag.y;
+                if (!drag.moved && Math.hypot(dx, dy) < 4) { return; }
+                if (!drag.moved) { target.setPointerCapture(event.pointerId); }
+                drag.moved = true;
+                suppressClick = true;
+                target.classList.add('diagram-dragging');
+                viewport.scrollLeft = drag.left - dx;
+                viewport.scrollTop = drag.top - dy;
+                event.preventDefault();
+            });
+            ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+                target.addEventListener(type, function (event) {
+                    if (drag && drag.target === target && drag.id === event.pointerId) { finishDrag(); }
+                });
+            });
+            target.addEventListener('click', function (event) {
+                if (suppressClick && event.detail !== 0) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    suppressClick = false;
+                }
+            }, true);
+            target.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { panState(false); }
+            });
+        }
+        bindPan(viewport);
+        controls.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { panState(false); }
+        });
+        function render(next, centered) {
+            var centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / scale;
+            var centerY = (viewport.scrollTop + viewport.clientHeight / 2) / scale;
+            scale = next;
+            canvas.style.width = (width * scale) + 'px';
+            canvas.style.height = (height * scale) + 'px';
+            frame.style.transform = 'scale(' + scale + ')';
+            output.textContent = Math.round(scale * 100) + '%';
+            controls.querySelector('[data-diagram-action="out"]').disabled = scale <= 0.05;
+            controls.querySelector('[data-diagram-action="in"]').disabled = scale >= 4;
+            viewport.scrollLeft = centered ? 0 : centerX * scale - viewport.clientWidth / 2;
+            viewport.scrollTop = centered ? 0 : centerY * scale - viewport.clientHeight / 2;
+        }
+        function fit() {
+            if (!viewport.clientWidth || !viewport.clientHeight) { return; }
+            render(Math.min(1, viewport.clientWidth / width, viewport.clientHeight / height), true);
+        }
+        function initializeSearch(svg) {
+            var tables = Array.from(svg.querySelectorAll('[data-table-key]'));
+            var relations = Array.from(svg.querySelectorAll('[data-source][data-target]'));
+            if (!tables.length) { return; }
+            var search = controls.querySelector('.diagram-search');
+            var input = search.querySelector('input');
+            var select = search.querySelector('select');
+            var count = search.querySelector('.diagram-matches');
+            var prompt = search.querySelector('.diagram-select-label').textContent;
+            function label(table) {
+                var names = ['catalogName', 'schemaName', 'tableName'].map(function (name) {
+                    return table.dataset[name];
+                }).filter(Boolean).join('.');
+                return names + (table.dataset.logicalName ? ' — ' + table.dataset.logicalName : '');
+            }
+            var byKey = new Map(tables.map(function (table) { return [table.dataset.tableKey, table]; }));
+            function highlight(key) {
+                var related = new Set([key]);
+                relations.forEach(function (relation) {
+                    var connected = relation.dataset.source === key || relation.dataset.target === key;
+                    if (connected) {
+                        related.add(relation.dataset.source);
+                        related.add(relation.dataset.target);
+                    }
+                    relation.style.opacity = !key || connected ? '' : '0.12';
+                });
+                tables.forEach(function (table) {
+                    table.style.opacity = !key || related.has(table.dataset.tableKey) ? '' : '0.2';
+                    var border = table.querySelector('rect');
+                    border.style.stroke = table.dataset.tableKey === key ? '#0969da' : '';
+                    border.style.strokeWidth = table.dataset.tableKey === key ? '4' : '';
+                });
+            }
+            function choose() {
+                selectedKey = select.value;
+                var table = byKey.get(select.value);
+                highlight(select.value);
+                if (!table) { return; }
+                fitting = false;
+                render(1, false);
+                var box = table.getBoundingClientRect();
+                viewport.scrollLeft = (box.left + box.width / 2) * scale - viewport.clientWidth / 2;
+                viewport.scrollTop = (box.top + box.height / 2) * scale - viewport.clientHeight / 2;
+            }
+            function filter() {
+                searchText = input.value;
+                selectedKey = '';
+                var keyword = input.value.trim().toLocaleLowerCase();
+                var matches = tables.filter(function (table) {
+                    return label(table).toLocaleLowerCase().includes(keyword);
+                });
+                select.replaceChildren();
+                var placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = prompt;
+                select.appendChild(placeholder);
+                matches.forEach(function (table) {
+                    var option = document.createElement('option');
+                    option.value = table.dataset.tableKey;
+                    option.textContent = label(table);
+                    select.appendChild(option);
+                });
+                count.textContent = matches.length + ' / ' + tables.length;
+                select.disabled = matches.length === 0;
+                highlight('');
+            }
+            input.addEventListener('input', filter);
+            input.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' && select.options.length > 1) {
+                    select.selectedIndex = 1;
+                    choose();
+                }
+            });
+            select.addEventListener('change', choose);
+            search.querySelector('.diagram-clear').addEventListener('click', function () {
+                input.value = '';
+                filter();
+                input.focus();
+            });
+            search.hidden = false;
+            if (savedView && typeof savedView.search === 'string') { input.value = savedView.search; }
+            filter();
+            if (savedView && byKey.has(savedView.selected)) {
+                select.value = savedView.selected;
+                selectedKey = select.value;
+                highlight(selectedKey);
+            }
+        }
+        controls.addEventListener('click', function (event) {
+            var action = event.target.getAttribute('data-diagram-action');
+            if (!action) { return; }
+            if (action === 'pan') { panState(!panEnabled); return; }
+            fitting = action === 'fit';
+            if (fitting) { fit(); }
+            else { render(action === 'actual' ? 1 : Math.max(0.05, Math.min(4,
+                scale * (action === 'in' ? 1.25 : 0.8))), false); }
+        });
+        // Also runs when a previously hidden relationship/viewpoint tab becomes visible.
+        new ResizeObserver(function () {
+            if (pendingRestore) { restoreView(); }
+            else if (fitting) { fit(); }
+        }).observe(viewport);
+        if (pendingRestore) { restoreView(); } else { fit(); }
+    });
+})();
+</script>

@@ -118,6 +118,7 @@ expectedSchemaFile: schema/expected.xml
 actualSchemaFile: build/actual.xml   # omit to read the task's data source
 reportFile: reports/schema-drift.json
 markdownReportFile: reports/schema-drift.md
+sarifReportFile: reports/schema-drift.sarif   # for CI, see SARIF reports for CI
 policy:
   failOnSeverity: ERROR
 ```
@@ -125,6 +126,11 @@ policy:
 Set only `configFile` instead of the task properties; a setting given both ways is an
 error. Connection settings are never read from this file; they always come from the
 task's `dataSource`.
+
+## SARIF for CI
+
+`sarifReportFile` writes a SARIF 2.1.0 report that CI systems such as GitHub code
+scanning show on the pull request. See [SARIF reports for CI](ci-sarif.md).
 
 ## Failures and the JSON report
 

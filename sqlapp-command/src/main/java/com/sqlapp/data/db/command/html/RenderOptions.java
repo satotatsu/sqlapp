@@ -31,7 +31,6 @@ import com.sqlapp.util.SeparatedStringBuilder;
 import com.sqlapp.util.eval.mvel.SqlappParserContextFactory;
 
 public class RenderOptions implements Cloneable {
-	private String cdnScheme = "https:";
 
 	// private String tableClass=null;
 	// private String tableClass="datasheet";
@@ -47,8 +46,6 @@ public class RenderOptions implements Cloneable {
 
 	public RenderOptions() {
 	}
-
-	private boolean withJquery = true;
 
 	private boolean withRows = true;
 
@@ -158,10 +155,6 @@ public class RenderOptions implements Cloneable {
 		return "<span class=\"icon icon64 icon-table\"></span>";
 	}
 
-	public String getCdnScheme() {
-		return cdnScheme;
-	}
-
 	public String getTableClass() {
 		return tableClass;
 	}
@@ -178,22 +171,12 @@ public class RenderOptions implements Cloneable {
 		return checkIconValue;
 	}
 
-	public boolean isWithJquery() {
-		return withJquery;
-	}
-
 	public boolean isWithRows() {
 		return withRows;
 	}
 
 	public String[] getHideColumns() {
 		return hideColumns;
-	}
-
-	public void setCdnScheme(String cdnScheme) {
-		if (cdnScheme != null) {
-			this.cdnScheme = cdnScheme;
-		}
 	}
 
 	public void setTableClass(String tableClass) {
@@ -218,10 +201,6 @@ public class RenderOptions implements Cloneable {
 		if (checkIconValue != null) {
 			this.checkIconValue = checkIconValue;
 		}
-	}
-
-	public void setWithJquery(boolean withJquery) {
-		this.withJquery = withJquery;
 	}
 
 	public void setWithRows(boolean withRows) {

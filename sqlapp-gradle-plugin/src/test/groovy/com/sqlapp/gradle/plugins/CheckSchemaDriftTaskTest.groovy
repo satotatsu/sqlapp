@@ -46,6 +46,18 @@ class CheckSchemaDriftTaskTest extends AbstractTaskTest {
 	}
 
 	@Test
+	void sarifReportIsRelativeToTheRootProject() {
+		Project project = createProject(testProjectDir)
+		CheckSchemaDriftTask task = task(project, "sarif", null)
+		task.sarifReportFile = new File(testProjectDir, "build/drift.sarif")
+		assertEquals(testProjectDir.canonicalFile, task.sarifBaseDirectory.get().asFile.canonicalFile)
+		task.exec()
+		String sarif = new File(testProjectDir, "build/drift.sarif").text
+		assertTrue(sarif.contains('"uri" : "expected.xml"'), sarif)
+		assertTrue(sarif.contains('"ruleId" : "DRIFT002"'), sarif)
+	}
+
+	@Test
 	void defaultPolicyPassesOnAWarning() {
 		Project project = createProject(testProjectDir)
 		task(project, "lenient", null).exec()

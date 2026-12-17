@@ -49,16 +49,14 @@ class ValidateBulkMigrationTargetTaskTest {
 		task.beforeRun(task.internalCommand());
 
 		assertEquals(configuration.getAsFile(), task.internalCommand().getConfigurationFile());
-		assertEquals("sha256:" + "0".repeat(64),
-				task.internalCommand().getExpectedConfigurationFingerprint());
+		assertEquals("sha256:" + "0".repeat(64), task.internalCommand().getExpectedConfigurationFingerprint());
 		assertEquals(1_048_576L, task.internalCommand().getMaxConfigurationFileSizeBytes());
 		assertEquals(4_194_304L, task.internalCommand().getMaxSchemaFileSizeBytes());
 		assertEquals(assessment.getAsFile(), task.internalCommand().getAssessmentReportFile());
 		assertEquals(ddlVerification.getAsFile(), task.internalCommand().getDdlVerificationReportFile());
 		assertEquals(8_388_608L, task.internalCommand().getMaxApprovalArtifactFileSizeBytes());
 		assertEquals(report.getAsFile(), task.internalCommand().getReportFile());
-		assertEquals(2_097_152L,
-				task.internalCommand().getMaxTargetValidationReportFileSizeBytes());
+		assertEquals(2_097_152L, task.internalCommand().getMaxTargetValidationReportFileSizeBytes());
 		assertEquals("production-oracle", task.internalCommand().getTargetEnvironmentId());
 		assertTrue(task.internalCommand().getSourceDataSource() instanceof HikariDataSource);
 		((HikariDataSource) task.internalCommand().getSourceDataSource()).close();

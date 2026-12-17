@@ -66,7 +66,29 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 				builder._add(" DESC");
 		}
 		builder._add(")");
+		var areas = HiRDBPlacementSupport.areas(key.getSpecifics(), "hirdb.RDAREA_PARTITION.");
+		boolean divided = table.getPartitioning() != null;
+		if (divided && table.getPartitioning().getPartitioningType() == com.sqlapp.data.schemas.PartitioningType.Hash
+				&& !"Y".equals(table.getSpecifics().get("hirdb.FIX_HASH")))
+			throw new UnsupportedOperationException("HiRDB PRIMARY KEY requires FIX HASH rather than flexible HASH");
+		if (divided && table.getPartitioning().getSubPartitioningType() == com.sqlapp.data.schemas.PartitioningType.Hash
+				&& !"Y".equals(table.getSpecifics().get("hirdb.SUB_FIX_HASH")))
+			throw new UnsupportedOperationException(
+					"HiRDB matrix PRIMARY KEY requires FIX HASH for the hash dimension");
+		if (divided && (areas.size() != HiRDBPlacementSupport.count(table)
+				|| key.getIndexType() != null && key.getIndexType() != IndexType.Clustered))
+			throw new IllegalArgumentException(
+					"HiRDB divided primary key requires one explicit B-tree RD area per table partition");
+		if (divided && table.getPartitioning().getSubPartitioningType() != null
+				&& key.getIndexType() == IndexType.Clustered && key.getColumns().size() < 2)
+			throw new IllegalArgumentException("HiRDB matrix PRIMARY CLUSTER KEY requires multiple columns");
+		if (!divided && !areas.isEmpty())
+			throw new IllegalArgumentException("HiRDB divided primary key requires a partitioned table");
 		String area = key.getSpecifics().get("hirdb.RDAREA_NAME");
+		if (!areas.isEmpty() && area != null)
+			throw new IllegalArgumentException("Conflicting HiRDB primary-key placement");
+		if (!areas.isEmpty())
+			HiRDBPlacementSupport.append(areas, table, builder);
 		if (area != null)
 			builder._add(" IN ").name(area);
 		HiRDBPhysicalSupport.addIndexOptions(key.getSpecifics(), builder);

@@ -31,6 +31,10 @@ Schema model or supplied dictionary files.
 
 ## Table details
 
+Detail headers group the object type and title together, with the physical name
+below when a display name exists. Schema and owner information appear alongside
+the title on wide screens and wrap below it on narrow screens.
+
 Each table has a detail page. Its **Base** tab contains the table and column
 definition together with available keys, constraints, indexes, statements and
 database-specific metadata. Additional tabs appear only when their data exists,
@@ -133,6 +137,50 @@ Keep the directory structure intact when publishing or archiving the output,
 because pages, styles, scripts and diagrams use relative links.
 
 ## Scope and limitations
+
+On diagrams with multiple modes, choose **Names: Physical / Logical** and
+**Columns: Compact / Detailed** independently. Unavailable choices are disabled;
+the existing Compact, LogicalCompact, Full and LogicalFull URL fragments still
+open their corresponding modes. **Legend and display modes** explains column
+icons, line endpoints, solid/dashed relationships and exactly what Compact omits.
+
+All generated controls work without CDN access: tabs, diagrams, table search,
+column visibility, sorting and syntax highlighting. Tabs support arrow keys,
+Home/End and Enter/Space, and nested diagram links reveal their parent tabs.
+Column checkboxes preserve the configured initial visibility. Sort a column by
+clicking its heading button or using Enter/Space; click again to reverse order.
+Numeric columns compare decimal values without rounding large integers; other
+columns use natural text order. Empty values remain last. Tables marked
+`data-sortable="false"` or containing spanning body cells retain their row order.
+
+Prism and highlight.js are bundled, with their original versions and licenses,
+under `assets/`. Generation and browsing do not download dependencies. Each page
+links to `assets/NOTICE.txt`; full license texts and `assets/SOURCES.sha256` record
+redistribution terms, source URLs and checksums. Distribute the entire output
+directory, including these notices and assets, when sharing the documentation.
+
+Relationship diagrams on catalog, viewpoint, schema and table pages open fitted
+to a scrollable viewport. Use **Fit to view**, **100%**, or the **− / +** buttons
+to change scale; at larger scales, scroll to inspect the diagram. Fitted diagrams
+adjust when the window or active tab changes. The toolbar also opens the original
+SVG in a new tab or downloads it; Mermaid downloads remain available separately.
+These controls work with local `file://` pages without an additional library.
+
+**Drag to pan** is enabled by default. Move the diagram by dragging with the primary pointer
+button, including over tables inside the diagram. Disable it again or press
+Escape to restore normal text selection. A click without dragging still follows
+table links; completing a drag does not open a link. Scrollbars remain available.
+
+Search by physical or logical table name (including catalog/schema names), then
+choose a result or press Enter to move to the first match at 100% scale. Selection
+highlights the table, its direct neighbors and connecting relationships; unrelated
+objects fade. **Clear selection** restores the full diagram. Embedded table links
+open their detail pages in the same browser tab, rather than inside the diagram.
+Browser Back returns to the ER page and restores its scale, position, search,
+selection and drag mode from that history entry. The active diagram mode remains
+in the URL fragment. Search and selection apply independently to each diagram.
+The generated HTML embeds the SVG for local interaction, increasing page size;
+the original SVG and Mermaid files remain separate download artifacts.
 
 - The generated HTML is a read-only representation; edit Schema XML, dictionary,
   logical-relation or viewpoint inputs and regenerate it to make changes.

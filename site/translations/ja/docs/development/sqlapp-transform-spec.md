@@ -2,7 +2,7 @@
 
 [開発一覧](README.md) · [既存モデルのガイド](../gradle-plugin/migration-models.md)
 
-Status: 第1a段階は2026-12-12実装済み。第1b段階・第2段階・第3段階は提案中。
+Status: 第1a段階と第1b段階は2026-12-12実装済み。第2段階とそのYAML・パイプライン・Gradleの形式は2026-12-13にPostgreSQL向けに実装済み。第3段階は提案中。
 機能名は合意済みです。要件は目標動作であり、実装済みを意味しません。現在の実装の受け入れ判定は、
 承認済みの1aと、それに適用される共通要件・受け入れ条件だけを対象とし、提案中の段階は含めません。
 初回は既存モデルをPostgreSQLへ拡張し、後続段階は明確に分けます。本仕様では古い設計メモより本仕様を優先しますが、
@@ -13,6 +13,13 @@ Status: 第1a段階は2026-12-12実装済み。第1b段階・第2段階・第3�
 sqlapp Transformは、sqlappの宣言型データ変換機能です。利用者はSELECTでモデルを
 定義し、共通エンジンが依存関係の解決、出力検証、構築、結果の提供を行います。
 ジョブごとに別の変換プログラムを作らずに、移行・連携・モダナイゼーションへ利用します。
+
+Transformは、sqlappの**Staged Migration**（段階移行）の中間段階です。Staged Migrationは、
+作業用スキーマを経由して既存のスキーマから新しいスキーマへデータを移す流れです。Loadが移行元を
+作業用スキーマへ取り込み、Transformがそこで新しいスキーマを構築・テストし、Publishが結果を
+移行先へロードします（RunMigrationPipelineCommandが3段階をまとめて実行します）。利用者向けの紹介では
+機能全体を**Schema Modernization with Staged Migration**と呼び、仕様書や技術的な説明では、
+流れをStaged Migration、この段階をTransformと呼びます。Transformは単独でも実行できます。
 
 通常はモデル設定一つとエンジンのDataSource一つで使用します。入力の取り込みと
 出力の公開は任意の周辺ワークフローです。階層ロード、来歴、照合は拡張であり、
@@ -77,7 +84,7 @@ Schemaモデルを正とします。PostgreSQLのSQL生成には既存ファク�
 PostgreSQL実装であり、新しい復旧基盤ではありません。従来の外部ジャーナル要件は
 この範囲の合意で置き換えます。
 
-Status: 第1a段階は2026-12-12実装済み。第1b段階は提案中。
+Status: 第1a段階と第1b段階は2026-12-12実装済み。
 
 ### 入口と対応範囲 {#entry-points-and-capability-boundary}
 
@@ -243,7 +250,7 @@ COMMIT応答喪失やロールバック失敗では、構造化した結果不�
 
 ### 第1b段階：構造再構築と復旧連携 {#delivery-1b-structural-rebuild-and-recovery-integration}
 
-Status: 提案中。2026-12-12に範囲を2項目へ絞り込み。第1a段階の受け入れ判定の対象外。
+Status: 2026-12-12にPostgreSQL向けに実装済み。2026-12-12に範囲を2項目へ絞り込み。
 
 1bが追加するのは、構造再構築とコミット結果不明後の再開の2つだけです。その他の指摘は、
 本節の最後に示すとおり延期または非対応とします。
@@ -266,6 +273,17 @@ DROPして再作成します。オプションがなければ、1aの拒否の�
   承認基盤は作りません。
 - マーカー、リネージ、行は、実行の他の変更とともにコミットまたは巻き戻します。
 
+実装：オプションは`MigrationModelExecutionSettings`、`executeMigrationModels`、
+`runMigrationPipeline`の`rebuildStructure`です。パイプラインはこれを構成
+フィンガープリントに含め、エンジンのデータソースがあればレビューで既知の再構築を一覧
+表示します。`MigrationModelExecutor.reviewModels`は、カタログから分かる再構築（種別変更、
+宣言した構造の変更）ごとに、再作成するビューと失われるものを1行で返します。`beginRun`は
+出力ロックの下でそれぞれを計画し直し、最初の変更より前に拒否します。非互換のVIEW置換と、
+列宣言のないTABLEの結果列の変化は、そのモデルの構築時に判明します。その時点で、最初の
+変更より前に計画と確認を行い、拒否すれば実行全体を巻き戻します。`buildNote`は実際の
+再構築と消失をモデル結果に加えます。オプションを有効にするのは
+`PostgresMigrationModelExecutor`自身だけで、これを基にした製品は検証されるまで拒否します。
+
 #### コミット結果不明後の再開 {#restart-after-an-uncertain-commit}
 
 MODELS段階がコミット結果不明で終わった場合、モデル結果に構造化した証跡を保存します。
@@ -283,6 +301,12 @@ MODELS段階がコミット結果不明で終わった場合、モデル結果�
 
 `committed`が証明するのは過去のトランザクションが確定したことであり、現在の出力内容では
 ありません。通常の成功段階の引き継ぎと同じ運用前提で、外部変更は検出しません。
+
+実装：パイプラインは、必要なデータテストが成功した完全な構築の後にCOMMITを送った場合に
+限り、モデル結果の隣に`models-uncertain-commit.json`を書きます
+（`MigrationModelRunner.CommitAttempt`がモデル結果とデータテストの要約を持ちます）。
+`MigrationModelExecutor.transactionStatus`はバインドした状態照会を実行します。
+PostgreSQLは13以降で`pg_xact_status(xid8)`、10から12で`txid_status(bigint)`を使います。
 
 パイプラインから内部Commandへ実行／試行／段階の情報を渡すのは、結果の対応付けのため
 だけです。MODELSのコミット確認を、PUBLISHの失敗や全体の実行状態と区別します。
@@ -306,7 +330,8 @@ MODELS段階がコミット結果不明で終わった場合、モデル結果�
 
 ## 第2段階：階層変換 {#delivery-2-hierarchical-transformations}
 
-Status: 提案中。第1a段階の受け入れ判定の対象外。
+Status: Javaで組み合わせる経路と、YAML・パイプライン・Gradleの形式は、2026-12-13に
+PostgreSQL向けに実装済み。
 
 JdbcTreeDataSessionを、SQLモデルと並ぶDB共通の実行ステップとして統合します。
 宣言したモデル／ソースを入力とし、宣言した対象テーブルへ書き込みます。既存の階層解決、
@@ -329,6 +354,239 @@ TreeセッションとモデルRunnerの最終コミットもこの経路では�
 チェックポイント付き部分コミットは高度な
 モードとして確定済み進捗を公開し、全体ロールバックを保証しません。TEMP入力は接続変更や
 再開をまたげません。それが必要な場合は永続ステージを使います。
+
+### 第2段階の設計（提案、2026-12-13） {#delivery-2-design-proposal-2026-12-13}
+
+Status: 2026-12-13にレビュー済み、PostgreSQL向けに実装済み。
+
+範囲：JdbcTreeDataSessionのステップとSQLモデルを1つのトランザクションで実行する
+Javaの合成経路です。第2段階では、YAMLのノード、Gradleのプロパティ、パイプラインの
+段階は追加しません。
+
+**調整役（コーディネーター）。** 接続のトランザクションを所有するのは引き続き
+`MigrationModelRunner`だけです。実行はSQLモデルとツリーステップを混ぜた計画を受け取り、
+依存順に構築し、データテストを実行して、1回だけコミットします。auto-commitの管理、最後の
+コミットまたはロールバック、コミットの証跡、1bのコミット結果不明の扱いはすでにRunnerが
+持っているので、ツリーステップもそれをそのまま使います。2つ目の調整役は作りません。
+
+**JdbcTreeDataSessionの借用トランザクション。** 呼び出し側が所有するトランザクション上で
+処理を実行する新しい入口（例：`executeInTransaction(work)`）を追加します。
+
+- auto-commitがオフであることを要求し、コミット、ロールバック、接続のクローズ、
+  auto-commitや分離レベルの変更は一切しません。
+- 戻る前に保留中のバッチをすべてフラッシュし、後続のSQLから行が見えるようにします。
+- 定期コミット（`setCommitEveryRootBatches`）、`none()`以外の再開方式、チェックポイントは、
+  黙って無視せず、SQLを実行する前に拒否します。
+- 結果は残りのトランザクションを新しい`TransactionOutcome`の値`PENDING`として報告します。
+  失敗時はセッションの資源を解放し、同じ証跡を付けて再送出します。ロールバックは所有者が
+  行います。Runnerは自身の結果が確定してから、ステップをコミット済みまたはロールバック済み
+  として報告します。
+- 単独実行の`execute(work)`はこれまでどおりコミットします。
+  `JdbcTreeDataCopySession`には第2段階では借用経路を設けません。
+
+**ステップの宣言。** ツリーステップは次を持つ計画のノードです。
+
+- モデルやソースと名前空間を共有する一意の名前
+- `reads`：読むモデルとソースの名前。処理の中では、SQLの`/*$ref*/`と同様に、コンテキストが
+  各名前をExecutorのリレーションに解決します
+- `writes`：書き込むテーブル（スキーマ修飾したテーブル名）。テーブルは既に存在している
+  必要があり、ステップはスキーマオブジェクトを作成・変更しません
+- `replacement`：既定値はなく、必ず指定します。書き込み先は既存のテーブルなので、宣言した
+  だけで行の削除を許すことはしません。`REPLACE`は処理の前に、実行トランザクション内で書き込む
+  全テーブルの全行を外部キーの子から順に削除します。全件を置き換えるので、実行のたびに行が
+  累積することはありませんが、生成される値（IDENTITY、シーケンス、UUID、時刻）が再実行で同じに
+  なることは保証しません。`APPEND`は既存の行を残し、処理側のテーブル操作モード
+  （insert、upsertなど）に従います
+- `version`：Javaのロジックを変えたときに呼び出し側が変える文字列。sqlappはJavaコードの
+  フィンガープリントを取れないので、フィンガープリント、リネージ、`modifiedOnly`ではSQL本文の
+  代わりにこれを使います
+- 処理本体。実行用の接続上の`JdbcTreeDataSession`を受け取ります
+
+**計画の規則。** 計画は、変更より前に読み取り集合と書き込み集合を解決します。
+
+- ステップが書き込むテーブルをソースとして読むモデルやステップは、そのステップに依存します。
+  モデルやソースを読むステップは、それらに依存します。
+- 変更前に拒否するもの：2つのステップが書くテーブル、モデルの出力や選択したモデルが書く
+  テーブルへの書き込み、計画がそのステップに依存せずに読むソーステーブルへの書き込み、
+  モデルとステップをまたぐ循環。
+- `REPLACE`の削除が書き込み先の外へ及んではいけません。計画は変更前に次を拒否します。
+  `writes`外のテーブルから書き込み先を参照する外部キー（ON DELETEの動作を問わない）、
+  宣言外のテーブルを変更しうる書き込み先のトリガー（内部の制約トリガーを除く）、書き込み先の
+  ルール、書き込み先どうしの外部キーの循環（第2段階では非対応）。
+- `modifiedOnly`と部分選択では、ステップをモデルと同様に扱います。選択したステップの下流の
+  モデルとステップも選択し、上流のステップを暗黙に選択することはありません。
+
+**エンジン。** ツリーステップを受け付けるのはトランザクションに対応したExecutorだけです。
+PostgreSQLでは、`beginRun`がモデルの出力とステップの書き込み先の和集合について、同じキー規約
+（解決済みのスキーマ名とリレーション名）・同じソート順で、変更前にトランザクション単位の
+advisory lockを取得します。ステップが後からロックを取ることはないので、2つの実行が逆順に
+ロックすることはありません。モデルと同様に各ステップをセーブポイント内で実行します。トランザクション対応を報告する他のエンジンは、
+そのエンジンでテストしてから有効にします。それまではYugabyteDB、CockroachDB、
+Aurora PostgreSQL、AlloyDB、HSQLDB、H2、ClickHouse、MySQL系はツリーステップを拒否します。
+
+**結果。** 各ステップは状態、経過時間、ツリー実行の証跡（操作、ルートバッチ、影響件数）を
+行の値を含めずに実行結果へ加えます。失敗はモデルの失敗と同様に伏せ字化します。
+
+**実装。** `MigrationTreeStep`と`MigrationTransformPlan`（core）がステップと混在した順序を
+持ち、`MigrationModelRunner.run(connection, MigrationTransformPlan, ...)`がノードを構築します。
+ExecutorのSPIには`beginRun(..., steps, ...)`と`buildTreeStep`を追加し、実装しているのは
+`PostgresMigrationModelExecutor`自身だけです。レビュー項目に加えて、`REPLACE`は書き込み先の
+行セキュリティと継承の子も拒否します（削除しても空にならないため）。また、ステップの下流にある
+増分モデルは、リネージがJavaのロジックを扱えないため計画で拒否します。部分選択は
+`MigrationTransformPlan.selectWithDownstream`です。`modifiedOnly`と状態ファイルはYAMLの
+コマンドのもので、Javaの経路にはまだ適用されません。
+
+**延期。** ステップの出力テーブルに対するデータテスト、宣言的なYAML形式、パイプラインと
+Gradleへの統合（[次の節](#tree-steps-yaml-pipeline-and-gradle)で提案）、コピーセッションの
+借用経路、チェックポイント付きの部分コミット方式。
+
+### YAML・パイプライン・Gradleの形式（提案、2026-12-13） {#tree-steps-yaml-pipeline-and-gradle}
+
+Status: 2026-12-13にレビュー済み、PostgreSQL向けに実装済み。
+
+**実装。** `MigrationStepClasses`（コマンド）がステップのクラスパスを読み込み、ダイジェストを
+計算します。`MigrationModelConfigurationResolver`はステップを含む変換計画を返します。
+`MigrationTransformPlan.nodeManifest()`と`modifiedAndDownstream`はステップも扱います。
+ExecutorのSPIには`supportsTreeSteps()`を追加し、パイプラインはLOADの前にこれを確かめます。
+ステップのない計画はモデル計画のフィンガープリントをそのまま使うので、既存の承認と状態ファイルは
+引き続き有効です。ガイドは[YAMLのツリーステップ](../gradle-plugin/migration-models.md#tree-steps-in-yaml)です。
+
+範囲：ツリーステップをモデルYAML、`executeMigrationModels`、`runMigrationPipeline`から
+使えるようにし、データテストも付けられるようにします。業務ロジックはJavaのままです。
+YAMLはそれを名前で指定し、何を読み、何に書くかを宣言するだけです。ツリーステップは
+第2段階と同じくPostgreSQL専用です。
+
+**YAML形式。** `models`と`sources`の横に、最上位の`steps`リストを追加します。
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        notNull: [order_id, amount]
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+- `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
+  クラスを指定します。実行ごとに、ステップ1つにつき1つのインスタンスを作ります。
+- `version`、`writes`、`replacement`は、Javaと同じく必須で、既定値はありません。
+  `replacement`は`replace`か`append`です。
+- `writes`の各項目はスキーマ付き（`schema.table`）で書きます。テーブルは既存のものなので、
+  接続の既定スキーマから推測するのは安全ではないためです。
+- `reads`はJavaと同じく、モデルとソースの名前です。ステップが書き込むテーブルをソースとして
+  読むモデルやステップは、そのステップの後に実行されます。
+- `parameters`は省略できます。ワークは新しい`context.parameters()`で値を受け取り、
+  値はフィンガープリントに含まれます。
+
+**テーブル。** YAMLのステップでは列を宣言しません。Runnerは、`beginRun`がロックを取った後に、
+書き込み先のテーブルをsqlappのメタデータリーダーでエンジンから読みます。これにより、
+検査・メタデータ・書き込みが同じテーブルを見ます。ツリーはエンジンの外部キーで決まります。
+ワークは新しい`context.table("mart.orders")`でテーブルを受け取ります。これは`writes`にある
+名前しか受け付けません。Java APIでは、`MigrationTreeStep.tables`を省略可能にします。
+空のときは同じ方法でテーブルを読みます。テーブルは実行前に存在している必要があります。
+ステップはスキーマオブジェクトを作成も変更もしません。
+
+**データテスト。** ステップの`dataTests`は、モデルのデータテストと同じ規則
+（`notNull`、`unique`、`acceptedValues`、`relationships`、`expression`、
+`rowCount`、`sql`）と同じ`severity`を使います。
+
+- `table`には、そのステップの`writes`のどれかを指定します。ステップが2つ以上のテーブルに
+  書き込むときは必須です。
+- `relationships.to`には、モデル、ソース、または同じステップが書き込むテーブルを指定できます。
+- テストはモデルのデータテストと一緒に、コミット前に実行します。`error`のテストが失敗すると、
+  ステップの行も含めて実行全体をロールバックします。
+
+ステップの単体テストは延期します。Javaのロジックは、プロジェクト自身のJUnitテストで
+確かめてください。
+
+**クラスパス。** `executeMigrationModels`と`runMigrationPipeline`に`stepClasspath`
+プロパティを追加します。Gradleでは`ConfigurableFileCollection`、コマンドでは
+`List<File>`です。
+
+- クラスは、sqlapp自身のクラスローダーを親とする子クラスローダーで読み込みます。
+  そのため、ワークとsqlappはsqlappの型を共有します。
+- sqlappのクラス（`com/sqlapp/`）を含む項目は拒否します。APIの2つ目のコピーは安全に
+  使えないためです。
+- 各クラスは、どの接続よりも前に、初期化せずに読み込んで（`Class.forName(name, false,
+  loader)`）検査します。パイプラインのレビューモードでも同じです。検査するのは、`Work`を
+  実装しているか、抽象クラスでないか、引数なしのpublicコンストラクタがあるかです。
+  レビューでは、static初期化子もコンストラクタも実行しません。インスタンスを作るのは、
+  実行がステップを構築するときだけです。
+- クラスローダーは実行後に閉じます。
+
+ステップのクラスが見つからないとき、またはクラスがsqlapp自身のクラスパスになく
+`stepClasspath`もない`steps`リストのときは、ステップ名とクラス名を示して失敗します。
+
+**フィンガープリント・状態・`modifiedOnly`。** ステップの定義フィンガープリントは、
+名前、クラス、バージョン、reads、writes、replacement、parameters、データテストを含みます。
+さらに、ステップのクラスパスのダイジェストも含みます。これは各項目について、順番に、
+各ファイルの相対パスとバイト列に対するSHA-256です。
+
+- sqlappは、変更がどのクラスに影響するかを判別できません。そのため、クラスパスが少しでも
+  変わると、すべてのステップを変更ありとします。ステップのクラスパスの範囲では保守的な判定です。
+- ダイジェストの対象は`stepClasspath`だけです。sqlapp自身のクラスパスにあるワークのクラスや、
+  そこにあってワークが使うライブラリは対象外です。そのロジックを変えたときは`version`を
+  変えてください。変えないと、`modifiedOnly`とパイプラインの再開は、そのステップを
+  変更なしとして扱います。
+- `version`は引き続き必須です。どのロジックが実行されたかを、状態ファイルとレポートに
+  残すためです。`version`だけを変えても、そのステップは変更ありになります。
+- 状態ファイル（`stateFile`）はステップもノードとして記録します。`modifiedOnly`は、
+  `MigrationTransformPlan.selectWithDownstream`と同じく、変更されたステップとモデル、
+  およびその下流すべてを選びます。
+- 選ばれた`append`のステップは、もう一度追記します。`modifiedOnly`は、選ばれた
+  `append`のステップごとに警告をログに出します。
+- 既存のスイッチは、ステップでも同じ意味を持ちます。`testOnly`ではステップを実行しません。
+  `modifiedOnly`でもデータテストはすべて実行します。`dataTestsEnabled = false`は
+  ステップのデータテストも止めます。
+
+ステップのクラスパスは、プロジェクト自身のクラスと、ワークに必要なライブラリだけに
+してください。クラスパスが大きいと、ダイジェストの計算に時間がかかります。
+
+**コマンドとレポート。** 各ステップはモデルと同じようにログに出ます。例：
+
+```text
+Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches
+```
+
+失敗はモデルの失敗と同じように秘匿化します。PostgreSQL以外のエンジンは、第2段階と同じく、
+ステップを含む設定を変更前に拒否します。
+
+**パイプライン。** パイプラインのフィンガープリントは、ステップ、そのデータテスト、
+クラスパスのダイジェストを含みます。そのため、変更には新しい承認が必要です。各ステップは、
+定義が承認されたものから変わっていないかを改めて確かめます。
+
+- ステップがあるとき、パイプラインはLOADの前に、エンジンがステップを受け付けるかを
+  確かめます。ロードしてからMODELSで止まることがないようにするためです。
+- MODELSは、ステップとモデルを1つのトランザクションで構築します。DATA_TESTSは、
+  ステップのデータテストをモデルのデータテストと一緒に報告します。
+- コミット応答の喪失は1bと同じく解決します。コミット結果不明ファイルはステップも
+  ノードとして記録します。コミット済みの実行は引き継ぎ、中止された実行はもう一度実行します。
+- 再開でMODELSを引き継ぐのは、ステップの定義とクラスパスのダイジェストが変わって
+  いないときだけです。
+- PUBLISHはステップのテーブルもコピーできます。公開ジョブの`tables`に列挙してください。
+  実行の契約マッピングが扱うのは、列を宣言したモデルだけです。ステップのテーブルの列は、
+  エンジン上のテーブルの列のとおりです。
+
+**延期。** ステップの単体テスト。実行トランザクション内でSchema XMLからテーブルを作る
+ステップ。Javaを使わない宣言的なステップ（例：ルートSQLと列マッピング）。コピーセッションの
+借用経路。PostgreSQL以外のエンジン。
 
 ## 第3段階：モダナイゼーション検証と来歴 {#delivery-3-modernization-verification-and-provenance}
 

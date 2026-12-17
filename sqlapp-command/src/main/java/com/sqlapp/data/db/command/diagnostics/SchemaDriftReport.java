@@ -51,8 +51,8 @@ public final class SchemaDriftReport {
 
 	/**
 	 * Inputs of a run. Any value can be {@code null}. For a live database the
-	 * actual file is {@code null} and the database is described by product,
-	 * version and time of reading; the URL and credentials are never recorded.
+	 * actual file is {@code null} and the database is described by product, version
+	 * and time of reading; the URL and credentials are never recorded.
 	 */
 	public record Inputs(File expectedSchemaFile, String expectedSha256, File actualSchemaFile, String actualSha256,
 			File configurationFile, String configurationSha256, String actualSource, String actualReadAt) {
@@ -177,8 +177,7 @@ public final class SchemaDriftReport {
 		files.put("actualSource", inputs.actualSource());
 		files.put("actualSchemaFile", DdlRiskReport.file(inputs.actualSchemaFile(), inputs.actualSha256()));
 		files.put("actualReadAt", inputs.actualReadAt());
-		files.put("configurationFile",
-				DdlRiskReport.file(inputs.configurationFile(), inputs.configurationSha256()));
+		files.put("configurationFile", DdlRiskReport.file(inputs.configurationFile(), inputs.configurationSha256()));
 		map.put("inputs", files);
 		return map;
 	}
@@ -325,9 +324,8 @@ public final class SchemaDriftReport {
 		}
 		md.append(nl);
 		md.append("- Database: ").append(DdlRiskReport.escape(result.database().product())).append(" (expected ")
-				.append(DdlRiskReport.escape(String.valueOf(result.database().expectedVersion())))
-				.append(", actual ").append(DdlRiskReport.escape(String.valueOf(result.database().actualVersion())))
-				.append(')').append(nl);
+				.append(DdlRiskReport.escape(String.valueOf(result.database().expectedVersion()))).append(", actual ")
+				.append(DdlRiskReport.escape(String.valueOf(result.database().actualVersion()))).append(')').append(nl);
 		md.append("- Ruleset: ").append(DdlRiskReport.escape(result.rulesetId())).append(" v")
 				.append(result.rulesetVersion()).append(nl);
 		md.append("- Policy settings: failOnSeverity ").append(result.policy().failOnSeverity())
@@ -385,8 +383,8 @@ public final class SchemaDriftReport {
 		}
 		for (final RuleEvaluation evaluation : indeterminate) {
 			md.append("- ").append(DdlRiskReport.escape(evaluation.ruleId())).append(' ')
-					.append(DdlRiskReport.escape(items.get(evaluation.changeId()).target().displayName()))
-					.append(": ").append(DdlRiskReport.escape(evaluation.note())).append(nl);
+					.append(DdlRiskReport.escape(items.get(evaluation.changeId()).target().displayName())).append(": ")
+					.append(DdlRiskReport.escape(evaluation.note())).append(nl);
 		}
 		md.append(nl).append("## Out of scope").append(nl).append(nl);
 		final List<SchemaDriftItem> outOfScope = result.items().stream()
@@ -398,8 +396,7 @@ public final class SchemaDriftReport {
 			md.append("- ").append(item.outOfScopeReason()).append(' ').append(item.kind()).append(' ')
 					.append(DdlRiskReport.escape(item.target().displayName()));
 			if (!item.differingProperties().isEmpty()) {
-				md.append(" (").append(DdlRiskReport.escape(String.join(", ", item.differingProperties())))
-						.append(')');
+				md.append(" (").append(DdlRiskReport.escape(String.join(", ", item.differingProperties()))).append(')');
 			}
 			md.append(nl);
 		}

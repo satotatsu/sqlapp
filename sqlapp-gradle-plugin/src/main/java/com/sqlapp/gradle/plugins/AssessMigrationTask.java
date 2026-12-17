@@ -26,22 +26,30 @@ public abstract class AssessMigrationTask extends AbstractTask<AssessMigrationCo
 		getScanQueryTimeoutSeconds().convention(MigrationAssessmentProvider.DEFAULT_SCAN_QUERY_TIMEOUT_SECONDS);
 		getOutputs().upToDateWhen(task -> false);
 	}
+
 	@InputFile
 	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getSchemaFile();
+
 	@OutputFile
 	public abstract RegularFileProperty getOutputFile();
+
 	@Input
 	public abstract Property<String> getTargetVersion();
+
 	@Input
 	@Optional
 	public abstract Property<String> getTargetCharacterSet();
+
 	@Input
 	public abstract Property<MigrationAssessment.Method> getMigrationMethod();
+
 	@Input
 	public abstract Property<Boolean> getFailOnBlockers();
+
 	@Input
 	public abstract Property<Boolean> getScanCharacterData();
+
 	@Input
 	public abstract Property<Integer> getScanQueryTimeoutSeconds();
 
@@ -49,6 +57,7 @@ public abstract class AssessMigrationTask extends AbstractTask<AssessMigrationCo
 	protected AssessMigrationCommand createCommand() {
 		return new AssessMigrationCommand();
 	}
+
 	@Override
 	protected void beforeRun(final AssessMigrationCommand command) {
 		command.setSchemaFile(getSchemaFile().get().getAsFile());

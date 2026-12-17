@@ -99,11 +99,15 @@ public abstract class MigrationExtension extends AbstractDbExtension
 	@Input
 	public abstract Property<Boolean> getChecksumValidation();
 
-	/** Optional strict rejection of migrations inserted below the current version. */
+	/**
+	 * Optional strict rejection of migrations inserted below the current version.
+	 */
 	@Input
 	public abstract Property<Boolean> getRejectOutOfOrder();
 
-	/** Optional rejection of migrations selected for non-transactional execution. */
+	/**
+	 * Optional rejection of migrations selected for non-transactional execution.
+	 */
 	@Input
 	public abstract Property<Boolean> getRejectNonTransactional();
 

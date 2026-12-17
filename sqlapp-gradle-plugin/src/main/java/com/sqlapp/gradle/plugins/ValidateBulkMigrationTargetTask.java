@@ -105,8 +105,7 @@ public abstract class ValidateBulkMigrationTargetTask extends AbstractDbTask<Val
 			command.setReportFile(getReportFile().get().getAsFile());
 		}
 		if (getMaxTargetValidationReportFileSizeBytes().isPresent()) {
-			command.setMaxTargetValidationReportFileSizeBytes(
-					getMaxTargetValidationReportFileSizeBytes().get());
+			command.setMaxTargetValidationReportFileSizeBytes(getMaxTargetValidationReportFileSizeBytes().get());
 		}
 		if (getTargetEnvironmentId().isPresent()) {
 			command.setTargetEnvironmentId(getTargetEnvironmentId().get());

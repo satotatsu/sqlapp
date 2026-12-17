@@ -19,6 +19,8 @@ import lombok.Setter;
 public class MigrationModelConfiguration {
 	private List<Model> models = new ArrayList<>();
 	private List<Source> sources = new ArrayList<>();
+	/** Tree steps: Java logic that writes existing tables in the model run. */
+	private List<Step> steps = new ArrayList<>();
 	private List<UnitTest> unitTests = new ArrayList<>();
 	/**
 	 * Fail before building when model SQL reads a model or a declared source table
@@ -38,6 +40,8 @@ public class MigrationModelConfiguration {
 		private String query;
 		/** {@code view} (default) or {@code table}. */
 		private String materialized;
+		/** Optional physical table layout; currently supported by SQL Server. */
+		private String storage;
 		private Map<String, Object> parameters = new LinkedHashMap<>();
 		/**
 		 * Optional output columns, in order. Requires {@code materialized: table}.
@@ -50,6 +54,30 @@ public class MigrationModelConfiguration {
 	}
 
 	/**
+	 * A tree step. The work is a Java class implementing
+	 * {@code MigrationTreeStep.Work} with a public no-argument constructor.
+	 */
+	@Getter
+	@Setter
+	public static class Step {
+		private String name;
+		/** Class implementing {@code MigrationTreeStep.Work}. */
+		@com.fasterxml.jackson.annotation.JsonProperty("class")
+		private String className;
+		/** Required; change it whenever the logic changes. */
+		private String version;
+		/** Models and sources the work reads. */
+		private List<String> reads = new ArrayList<>();
+		/** Required existing tables written by the work, as schema.table. */
+		private List<String> writes = new ArrayList<>();
+		/** Required: {@code replace} or {@code append}. */
+		private String replacement;
+		private Map<String, Object> parameters = new LinkedHashMap<>();
+		/** Checks of the written tables; each names its table. */
+		private List<DataTest> dataTests = new ArrayList<>();
+	}
+
+	/**
 	 * One check of a built model. Set exactly one of the rule properties; name and
 	 * severity are optional.
 	 */
@@ -58,6 +86,11 @@ public class MigrationModelConfiguration {
 	public static class DataTest {
 		/** Unique test name; defaults to the model, rule and columns. */
 		private String name;
+		/**
+		 * Tested table of a step, one of its writes; required when it writes more than
+		 * one table. Not used for models.
+		 */
+		private String table;
 		/** {@code error} (default) fails the run, {@code warn} only reports. */
 		private String severity;
 		/** Columns that must not be NULL. */

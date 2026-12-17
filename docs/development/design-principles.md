@@ -117,6 +117,11 @@ is to convert whenever a reasonable value exists rather than reject input.
 - Model SQL must remain directly executable for checking. The short reference
   forms (`/*$ref*/` and `/*$source*/` placeholders) are recommended; the explicit
   form `/*$ref('name')*/` remains supported. (2026-12)
+- Naming: user-facing introductions call the overall capability "Schema
+  Modernization with Staged Migration". Specifications and technical text call
+  the flow Staged Migration (Load, Transform, Publish through a work schema) and
+  keep Transform as the name of its model-building stage. Class, API and Gradle
+  task names are unchanged. (2026-12)
 - See the [sqlapp Transform specification](sqlapp-transform-spec.md).
 - Deliver PostgreSQL Transform as a small 1a executor, followed by 1b structural
   rebuild/recovery integration. Prefer database-native locks and transaction

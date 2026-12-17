@@ -8,7 +8,35 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## TOML root values
+
+Jackson 3.3 now rejects root-level arrays when writing TOML instead of producing
+invalid TOML. When calling `TomlConverter.toJsonString`, place lists under a named
+key, for example `Map.of("items", rows)`. The command row-export format already
+uses object roots and requires no configuration change.
+
+## Apache POI 6
+
+`sqlapp-core` and `sqlapp-command` now expose Apache POI 6.0.1 instead of 5.5.1.
+POI 6 removes deprecated APIs and requires Java 17 or later; sqlapp already
+requires Java 25. Recompile integrations that use POI types exposed by sqlapp
+and update calls to removed POI APIs. sqlapp's Excel formula reader continues
+to evaluate formulas rather than relying on cached cell values. There is no
+sqlapp configuration or Schema XML change.
+
+## Offline HTML assets
+
+Generated HTML now uses native JavaScript for table controls and bundled syntax
+highlighters. Remove `cdnScheme` and `withJquery` from Java `RenderOptions` and
+Gradle `RenderOptionExtension` configuration; those properties and their accessors
+have been removed. No replacement settings are required. `HighlightMethod.getJs()`,
+`getCss()` and `getCommonPath()` now return local `assets/` paths instead of CDN
+URLs. Custom templates must use page-relative asset paths (`../` for detail pages).
+Keep the generated `assets/` directory, including `NOTICE.txt`, both `LICENSE`
+files and `SOURCES.sha256`, when publishing or copying the documentation.
+
 ## Transform replacement defaults
+
 
 `MigrationModelExecutionSettings.DEFAULT`, model commands and Gradle tasks now
 use `Replacement.AUTO` instead of an explicit `TRUNCATE`. PostgreSQL, Aurora

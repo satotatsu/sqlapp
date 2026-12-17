@@ -14,7 +14,9 @@ import org.gradle.api.tasks.PathSensitivity;
 
 import com.sqlapp.data.db.command.migration.bulk.VerifyBulkMigrationEvidenceReportCommand;
 
-/** Revalidates a saved bulk migration audit artifact without database access. */
+/**
+ * Revalidates a saved bulk migration audit artifact without database access.
+ */
 @DisableCachingByDefault(because = "Command execution has not been validated for build caching")
 public abstract class VerifyBulkMigrationEvidenceReportTask
 		extends AbstractTask<VerifyBulkMigrationEvidenceReportCommand> {

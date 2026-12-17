@@ -20,8 +20,8 @@ import com.sqlapp.gradle.plugins.extension.DataSourceExtension;
 
 /**
  * Loads the engine, builds the models and publishes them to the target as one
- * job. {@code dataSource} is the engine. Without {@code allowExecution} the task
- * only reports the fingerprint to approve.
+ * job. {@code dataSource} is the engine. Without {@code allowExecution} the
+ * task only reports the fingerprint to approve.
  */
 @DisableCachingByDefault(because = "Inspects live databases and may execute transfers and model builds")
 public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrationPipelineCommand> {
@@ -31,6 +31,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		getAllowExecution().convention(false);
 		getFullRefresh().convention(false);
 		getReplacement().convention("AUTO");
+		getRebuildStructure().convention(false);
 		getPreviewLoad().convention(false);
 		getStrictReferences().convention(false);
 		getWorkspaceDirectory()
@@ -71,6 +72,25 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 	@Input
 	@Optional
 	public abstract Property<String> getLockTimeout();
+
+	/**
+	 * Directories and jar files with the Java work classes of the model YAML
+	 * {@code steps}, for example {@code sourceSets.migration.output}. Their content
+	 * is part of the step fingerprints; logic elsewhere on the class path needs a
+	 * new step version when it changes. Must not contain sqlapp classes.
+	 */
+	@org.gradle.api.tasks.Classpath
+	public abstract org.gradle.api.file.ConfigurableFileCollection getStepClasspath();
+
+	/**
+	 * Let the MODELS step drop and recreate outputs whose kind or structure
+	 * changed, with the selected sqlapp-managed views that depend on them
+	 * (PostgreSQL only). It is part of the configuration fingerprint; in review
+	 * only, with the engine dataSource, the known rebuilds and what they lose are
+	 * listed. Default false.
+	 */
+	@Input
+	public abstract Property<Boolean> getRebuildStructure();
 
 	/**
 	 * ID of the latest, failed run to resume: its leading steps that succeeded with
@@ -123,6 +143,8 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 		command.setReplacement(com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings.Replacement
 				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
 		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
+		command.setRebuildStructure(getRebuildStructure().get());
+		command.setStepClasspath(java.util.List.copyOf(getStepClasspath().getFiles()));
 		command.setResumeRun(getResumeRun().getOrNull());
 		command.setPreviewLoad(getPreviewLoad().getOrElse(false));
 		command.setStrictReferences(getStrictReferences().getOrElse(false));
@@ -157,8 +179,8 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 			}
 		} catch (final RuntimeException failure) {
 			// Only the failure type: the message may contain connection details.
-			throw new IllegalArgumentException("Unable to configure the source or target connection ("
-					+ failure.getClass().getName() + ").");
+			throw new IllegalArgumentException(
+					"Unable to configure the source or target connection (" + failure.getClass().getName() + ").");
 		}
 	}
 

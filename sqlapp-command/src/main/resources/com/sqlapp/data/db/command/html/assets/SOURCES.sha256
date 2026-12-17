@@ -1,0 +1,24 @@
+# https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js
+c4a399dd6f488bc97a3546e3476747b3e714c99c57b9473154c6fb8d259b9381  highlight.js/11.11.1/highlight.min.js
+# https://raw.githubusercontent.com/highlightjs/highlight.js/11.11.1/LICENSE
+6c081431591d9df696c82dc598fe1423765b8a299b200ed00b281afd0f64c490  highlight.js/11.11.1/LICENSE
+# https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css
+3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066  highlight.js/11.11.1/styles/github.min.css
+# sqlapp redistribution notice
+1a227da4b6b0529f13531e7445da01318bf7d06b0f74370929d150c6e0952050  NOTICE.txt
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/components/prism-csharp.min.js
+0cf8e568dbd5673a4278322bbe767f1cbf8a401044834ee69d390b6d076546de  prism/9000.0.1/components/prism-csharp.min.js
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/components/prism-css-extras.min.js
+817bd19ffba8a71482507e3b422027d32ae324ea4acd509e5248ac6c3539bcab  prism/9000.0.1/components/prism-css-extras.min.js
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/components/prism-java.min.js
+bf4d5d0d45cb268a03053101633e2259dd2e165052787d3dba8cb57e44df1d20  prism/9000.0.1/components/prism-java.min.js
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/components/prism-javascript.min.js
+ab9fca426dfed73ff712f9de216bbd5055dd42d8a566f20f701bdc202d69344c  prism/9000.0.1/components/prism-javascript.min.js
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/components/prism-sql.min.js
+1f9cdeb0535c47622bb1615a1b57b6185b53fabbb1e450079627220778c2b876  prism/9000.0.1/components/prism-sql.min.js
+# https://raw.githubusercontent.com/PrismJS/prism/v1.30.0/LICENSE
+2b947f0901a7ffcf08a89957da9783c0e9c6e72cb6ce8e959f501ab5409e4d2b  prism/9000.0.1/LICENSE
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/prism.min.js
+06b5c81c9e4ecd978c28813815c315f67670ab5e96629b6f527dde4941166f1a  prism/9000.0.1/prism.min.js
+# https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/themes/prism.min.css
+7b101d32d1dbbf05bbf8312ce7aecc5fae45ab56894137d110fe69c3c816f806  prism/9000.0.1/themes/prism.min.css

@@ -20,8 +20,7 @@ import com.sqlapp.gradle.plugins.extension.DataSourceExtension;
 
 /** Re-verifies and executes an approved declarative bulk migration repair. */
 @DisableCachingByDefault(because = "Executes mutations against an external database")
-public abstract class ExecuteBulkMigrationJobRepairTask
-		extends AbstractDbTask<ExecuteBulkMigrationJobRepairCommand> {
+public abstract class ExecuteBulkMigrationJobRepairTask extends AbstractDbTask<ExecuteBulkMigrationJobRepairCommand> {
 	public ExecuteBulkMigrationJobRepairTask() {
 		setSourceDataSource(getProject().getObjects().newInstance(DataSourceExtension.class));
 	}
@@ -30,53 +29,102 @@ public abstract class ExecuteBulkMigrationJobRepairTask
 		action.execute(this);
 	}
 
-	@InputFile @PathSensitive(PathSensitivity.RELATIVE)
+	@InputFile
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getConfigurationFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedConfigurationFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxConfigurationFileSizeBytes();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxSchemaFileSizeBytes();
-	@InputFile @PathSensitive(PathSensitivity.NONE)
+
+	@InputFile
+	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getApprovedRepairPlanFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxEvidenceFileSizeBytes();
-	@OutputDirectory @Optional
+
+	@OutputDirectory
+	@Optional
 	public abstract DirectoryProperty getRepairReportDirectory();
-	@OutputFile @Optional
+
+	@OutputFile
+	@Optional
 	public abstract RegularFileProperty getRepairExecutionReportFile();
-	@OutputFile @Optional
+
+	@OutputFile
+	@Optional
 	public abstract RegularFileProperty getRepairFailureReportFile();
-	@OutputFile @Optional
+
+	@OutputFile
+	@Optional
 	public abstract RegularFileProperty getPostRepairVerificationReportFile();
-	@OutputFile @Optional
+
+	@OutputFile
+	@Optional
 	public abstract RegularFileProperty getRepairOutcomeReportFile();
-	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getAssessmentReportFile();
-	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getDdlVerificationReportFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxApprovalArtifactFileSizeBytes();
-	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getTargetValidationReportFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedTargetValidationReportFingerprint();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxTargetValidationAgeSeconds();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<Long> getMaxTargetValidationReportFileSizeBytes();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getTargetEnvironmentId();
+
 	@Nested
 	public abstract DataSourceExtension getSourceDataSource();
+
 	public abstract void setSourceDataSource(DataSourceExtension value);
+
 	public void sourceDataSource(final Action<DataSourceExtension> action) {
 		action.execute(getSourceDataSource());
 	}
@@ -86,8 +134,7 @@ public abstract class ExecuteBulkMigrationJobRepairTask
 		command.setConfigurationFile(getConfigurationFile().get().getAsFile());
 		command.setApprovedRepairPlanFile(getApprovedRepairPlanFile().get().getAsFile());
 		if (getExpectedApprovedRepairPlanFileFingerprint().isPresent()) {
-			command.setExpectedApprovedRepairPlanFileFingerprint(
-					getExpectedApprovedRepairPlanFileFingerprint().get());
+			command.setExpectedApprovedRepairPlanFileFingerprint(getExpectedApprovedRepairPlanFileFingerprint().get());
 		}
 		if (getMaxApprovedRepairPlanAgeSeconds().isPresent()) {
 			command.setMaxApprovedRepairPlanAgeSeconds(getMaxApprovedRepairPlanAgeSeconds().get());
@@ -108,8 +155,7 @@ public abstract class ExecuteBulkMigrationJobRepairTask
 			command.setRepairFailureReportFile(getRepairFailureReportFile().get().getAsFile());
 		}
 		if (getPostRepairVerificationReportFile().isPresent()) {
-			command.setPostRepairVerificationReportFile(
-					getPostRepairVerificationReportFile().get().getAsFile());
+			command.setPostRepairVerificationReportFile(getPostRepairVerificationReportFile().get().getAsFile());
 		}
 		if (getRepairOutcomeReportFile().isPresent()) {
 			command.setRepairOutcomeReportFile(getRepairOutcomeReportFile().get().getAsFile());
@@ -133,8 +179,7 @@ public abstract class ExecuteBulkMigrationJobRepairTask
 			command.setMaxTargetValidationAgeSeconds(getMaxTargetValidationAgeSeconds().get());
 		}
 		if (getMaxTargetValidationReportFileSizeBytes().isPresent()) {
-			command.setMaxTargetValidationReportFileSizeBytes(
-					getMaxTargetValidationReportFileSizeBytes().get());
+			command.setMaxTargetValidationReportFileSizeBytes(getMaxTargetValidationReportFileSizeBytes().get());
 		}
 		if (getTargetEnvironmentId().isPresent()) {
 			command.setTargetEnvironmentId(getTargetEnvironmentId().get());

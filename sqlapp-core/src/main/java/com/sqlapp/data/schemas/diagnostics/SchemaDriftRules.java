@@ -50,8 +50,8 @@ public final class SchemaDriftRules {
 			"Other property of a checked object differs");
 
 	public static final List<DiagnosticRule> ALL = List.of(MISSING_OBJECT, EXTRA_OBJECT, COLUMN_DEFINITION,
-			COLUMN_DEFAULT, CONSTRAINT_DEFINITION, INDEX_DEFINITION, VIEW_DEFINITION, SEQUENCE_DEFINITION,
-			NAME_DIFFERS, OTHER_PROPERTY);
+			COLUMN_DEFAULT, CONSTRAINT_DEFINITION, INDEX_DEFINITION, VIEW_DEFINITION, SEQUENCE_DEFINITION, NAME_DIFFERS,
+			OTHER_PROPERTY);
 
 	private static final Map<String, DiagnosticRule> BY_ID = ALL.stream()
 			.collect(Collectors.toUnmodifiableMap(DiagnosticRule::id, Function.identity()));

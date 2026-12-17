@@ -52,9 +52,9 @@ import lombok.Setter;
  * {@link #getReportFile()}.
  * </p>
  * <p>
- * Live-data checks are opt-in: set a {@link #getDataSource() dataSource} for the
- * database before the change and enable them with {@code liveData.enabled} in
- * the configuration file or {@link #getLiveDataEnabled() liveDataEnabled}. A
+ * Live-data checks are opt-in: set a {@link #getDataSource() dataSource} for
+ * the database before the change and enable them with {@code liveData.enabled}
+ * in the configuration file or {@link #getLiveDataEnabled() liveDataEnabled}. A
  * data source without that setting is a configuration error, so a connection is
  * never used by accident.
  * </p>
@@ -74,6 +74,14 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	private File reportFile;
 	/** Markdown report to write, or {@code null}. */
 	private File markdownReportFile;
+	/** SARIF 2.1.0 report to write for CI, or {@code null}. */
+	private File sarifReportFile;
+	/**
+	 * Directory that the SARIF artifact paths are relative to, usually the
+	 * repository root; the working directory when not set. May be used with
+	 * configFile.
+	 */
+	private File sarifBaseDirectory;
 	/** Database product, needed only when the Schema XML does not record it. */
 	private String databaseProduct;
 	/** Database version, needed only when the Schema XML does not record it. */
@@ -99,8 +107,8 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	 */
 	private Boolean failOnIndeterminate;
 	/**
-	 * Fails on an unsuppressed finding whose live-data check failed (default
-	 * true); conflicts with the same policy setting.
+	 * Fails on an unsuppressed finding whose live-data check failed (default true);
+	 * conflicts with the same policy setting.
 	 */
 	private Boolean failOnLiveDataFailure;
 	/** Runs the live-data checks with the data source; conflicts with liveData. */
@@ -132,8 +140,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			final DdlRiskOptions options = DdlRiskOptions.defaults().withPolicy(settings.policy())
 					.withDatabase(settings.product(), settings.version()).withEqualsHandler(equalsHandler)
 					.withSqlFiles(settings.sqlFiles().stream().map(File::getPath).toList())
-					.withInputNotes(settings.inputNotes())
-					.withLiveData(liveDataOptions(settings));
+					.withInputNotes(settings.inputNotes()).withLiveData(liveDataOptions(settings));
 			final DdlRiskResult diagnosed = DdlRiskAnalyzer.analyze(before, after, options);
 			stage = "report";
 			if (settings.report() != null) {
@@ -141,6 +148,10 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			}
 			if (settings.markdown() != null) {
 				write(settings.markdown(), DdlRiskReport.toMarkdown(diagnosed));
+			}
+			if (settings.sarif() != null) {
+				write(settings.sarif(),
+						SarifReport.toSarif(diagnosed, settings.after(), sarifBase(sarifBaseDirectory)));
 			}
 			info(DdlRiskReport.toText(diagnosed));
 			result = diagnosed;
@@ -206,9 +217,10 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 
 	// ------------------------------------------------------------------ settings
 
-	private record Settings(File before, File after, File report, File markdown, String product, String version,
-			ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy, List<File> sqlFiles,
-			List<String> inputNotes, File config, File policyFile, DdlRiskConfigurationFile.LiveDataSettings liveData) {
+	private record Settings(File before, File after, File report, File markdown, File sarif, String product,
+			String version, ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy,
+			List<File> sqlFiles, List<String> inputNotes, File config, File policyFile,
+			DdlRiskConfigurationFile.LiveDataSettings liveData) {
 	}
 
 	private static EqualsHandler renameHandler(final Settings settings) {
@@ -230,6 +242,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			addIfSet(duplicates, "policyFile", policyFile);
 			addIfSet(duplicates, "reportFile", reportFile);
 			addIfSet(duplicates, "markdownReportFile", markdownReportFile);
+			addIfSet(duplicates, "sarifReportFile", sarifReportFile);
 			addIfSet(duplicates, "databaseProduct", databaseProduct);
 			addIfSet(duplicates, "databaseVersion", databaseVersion);
 			addIfSet(duplicates, "columnRenameDetection", columnRenameDetection);
@@ -248,10 +261,11 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			}
 			final DdlRiskConfigurationFile.Configuration configuration = DdlRiskConfigurationFile.read(configFile);
 			return new Settings(configuration.beforeSchemaFile(), configuration.afterSchemaFile(),
-					configuration.reportFile(), configuration.markdownReportFile(), configuration.databaseProduct(),
-					configuration.databaseVersion(), configuration.columnRenameDetection(),
-					configuration.columnRenamesFile(), configuration.policy(), configuration.sqlFiles(),
-					configuration.inputNotes(), configFile.getAbsoluteFile(), null, configuration.liveData());
+					configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
+					configuration.databaseProduct(), configuration.databaseVersion(),
+					configuration.columnRenameDetection(), configuration.columnRenamesFile(), configuration.policy(),
+					configuration.sqlFiles(), configuration.inputNotes(), configFile.getAbsoluteFile(), null,
+					configuration.liveData());
 		}
 		if (beforeSchemaFile == null || afterSchemaFile == null) {
 			throw new DiagnosticConfigurationException("Set configFile, or both beforeSchemaFile and afterSchemaFile.");
@@ -293,7 +307,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 		final DdlRiskConfigurationFile.LiveDataSettings liveData = liveDataEnabled == null ? null
 				: new DdlRiskConfigurationFile.LiveDataSettings(liveDataEnabled, liveDataQueryTimeoutSeconds);
 		return new Settings(beforeSchemaFile.getAbsoluteFile(), afterSchemaFile.getAbsoluteFile(), absolute(reportFile),
-				absolute(markdownReportFile), databaseProduct, databaseVersion,
+				absolute(markdownReportFile), absolute(sarifReportFile), databaseProduct, databaseVersion,
 				columnRenameDetection == null ? ColumnRenameDetection.NONE
 						: DdlRiskConfigurationFile.renameDetection(columnRenameDetection),
 				absolute(columnRenamesFile), policy,
@@ -320,17 +334,44 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			}
 		}
 		settings.sqlFiles().forEach(file -> inputs.add(normalize(file)));
-		if (settings.report() != null && inputs.contains(normalize(settings.report()))) {
-			throw new DiagnosticConfigurationException("reportFile must not be an input file: " + settings.report());
+		checkOutputFiles(inputs, outputs(settings.report(), settings.markdown(), settings.sarif()));
+	}
+
+	/**
+	 * Fails when an output is an input or two outputs are the same file.
+	 *
+	 * @param inputs  normalized input paths
+	 * @param outputs outputs by setting name; {@code null} values are skipped
+	 */
+	static void checkOutputFiles(final Set<Path> inputs, final java.util.Map<String, File> outputs) {
+		final java.util.Map<Path, String> seen = new java.util.LinkedHashMap<>();
+		for (final java.util.Map.Entry<String, File> entry : outputs.entrySet()) {
+			if (entry.getValue() == null) {
+				continue;
+			}
+			final Path path = normalize(entry.getValue());
+			if (inputs.contains(path)) {
+				throw new DiagnosticConfigurationException(
+						entry.getKey() + " must not be an input file: " + entry.getValue());
+			}
+			final String other = seen.putIfAbsent(path, entry.getKey());
+			if (other != null) {
+				throw new DiagnosticConfigurationException(other + " and " + entry.getKey() + " must differ.");
+			}
 		}
-		if (settings.markdown() != null && inputs.contains(normalize(settings.markdown()))) {
-			throw new DiagnosticConfigurationException(
-					"markdownReportFile must not be an input file: " + settings.markdown());
-		}
-		if (settings.report() != null && settings.markdown() != null
-				&& normalize(settings.report()).equals(normalize(settings.markdown()))) {
-			throw new DiagnosticConfigurationException("reportFile and markdownReportFile must differ.");
-		}
+	}
+
+	static java.util.Map<String, File> outputs(final File report, final File markdown, final File sarif) {
+		final java.util.Map<String, File> outputs = new java.util.LinkedHashMap<>();
+		outputs.put("reportFile", report);
+		outputs.put("markdownReportFile", markdown);
+		outputs.put("sarifReportFile", sarif);
+		return outputs;
+	}
+
+	static File sarifBase(final File sarifBaseDirectory) {
+		return sarifBaseDirectory != null ? sarifBaseDirectory.getAbsoluteFile()
+				: new File(System.getProperty("user.dir")).getAbsoluteFile();
 	}
 
 	private static boolean conflictsWithInputs(final File report, final Settings settings) {
@@ -338,7 +379,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			return false;
 		}
 		try {
-			checkOutputs(new Settings(settings.before(), settings.after(), report, null, null, null, null,
+			checkOutputs(new Settings(settings.before(), settings.after(), report, null, null, null, null, null,
 					settings.renamesFile(), null, settings.sqlFiles(), List.of(), settings.config(),
 					settings.policyFile(), null));
 			return false;

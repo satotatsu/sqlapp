@@ -14,7 +14,9 @@ import org.gradle.api.tasks.PathSensitivity;
 
 import com.sqlapp.data.db.command.migration.schema.VerifyMigrationExecutionReportCommand;
 
-/** Verifies a migration execution report without opening a database connection. */
+/**
+ * Verifies a migration execution report without opening a database connection.
+ */
 @DisableCachingByDefault(because = "Command execution has not been validated for build caching")
 public abstract class VerifyMigrationExecutionReportTask extends AbstractTask<VerifyMigrationExecutionReportCommand> {
 	public VerifyMigrationExecutionReportTask() {

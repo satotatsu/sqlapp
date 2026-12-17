@@ -20,6 +20,7 @@ import com.sqlapp.data.db.command.AbstractDataSourceCommand;
 import com.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
 import com.sqlapp.data.db.command.migration.model.MigrationModelConfigurationResolver;
 import com.sqlapp.data.db.command.migration.model.MigrationModelDataTests;
+import com.sqlapp.data.db.command.migration.model.MigrationModelRunner;
 import com.sqlapp.data.db.command.migration.model.MigrationModelTargetMapping;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.JobReport;
 import com.sqlapp.data.db.command.migration.pipeline.MigrationPipelineReport.Status;
@@ -31,6 +32,7 @@ import com.sqlapp.data.db.command.migration.transfer.TransferJobConfiguration;
 import com.sqlapp.data.db.command.migration.transfer.TransferJobConfigurationIO;
 import com.sqlapp.data.db.command.migration.transfer.TransferNameMappingIO;
 import com.sqlapp.data.db.command.migration.transfer.TransferStagedReplacement;
+import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
 import com.sqlapp.util.JsonConverter;
 import com.sqlapp.exceptions.CommandException;
 import com.sqlapp.util.MessageDigests;
@@ -114,6 +116,23 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	 * {@link ExecuteMigrationModelsCommand#setLockTimeout}.
 	 */
 	private java.time.Duration lockTimeout;
+	/**
+	 * Let the MODELS step rebuild outputs whose kind or structure changed; see
+	 * {@link ExecuteMigrationModelsCommand#setRebuildStructure(boolean)}. It is
+	 * part of the configuration fingerprint, so approving the fingerprint approves
+	 * the rebuilds. In review only, with the engine dataSource, the rebuilds known
+	 * from the catalog and what they lose are listed.
+	 */
+	private boolean rebuildStructure;
+	/**
+	 * Class path of the Java work of tree steps in the model YAML; see
+	 * {@link ExecuteMigrationModelsCommand#setStepClasspath}. Its digest is part of
+	 * the configuration fingerprint.
+	 */
+	private List<java.io.File> stepClasspath = List.of();
+	/** Rebuild review lines of the last review; see {@link #rebuildStructure}. */
+	@Setter(AccessLevel.NONE)
+	private List<String> modelRebuildReview = List.of();
 	private DataSource sourceDataSource;
 	private DataSource targetDataSource;
 	@Setter(AccessLevel.NONE)
@@ -198,13 +217,14 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			throw new IllegalArgumentException("The publish job must not set mappingFile: the pipeline passes the"
 					+ " declared columns of the run as the mapping.");
 		}
-		final var models = new MigrationModelConfigurationResolver().resolve(pipeline.models().toFile());
+		final var models = resolveModels(pipeline.models());
 		final String modelsFingerprint = modelsFingerprint(pipeline.models(), models);
 		final String text = String.join("\n", "pipeline " + pipeline.fingerprint(),
 				"load " + (loads.isEmpty() ? "-"
 						: String.join(" ",
 								loads.stream().map(TransferJobConfigurationIO.Snapshot::fingerprint).toList())),
-				"models " + modelsFingerprint, "publish " + publish.fingerprint());
+				"models " + modelsFingerprint, "publish " + publish.fingerprint())
+				+ (rebuildStructure ? "\nmodels rebuildStructure" : "");
 		return new Inputs(pipeline, loads, modelsFingerprint, models, publish, "sha256:"
 				+ MessageDigests.SHA256.checksumAsString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 	}
@@ -223,9 +243,27 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 
 	private static String modelsFingerprint(final Path file,
 			final MigrationModelConfigurationResolver.Resolution models) throws IOException {
-		return "sha256:" + MessageDigests.SHA256.checksumAsString(
-				(MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n" + models.plan().fingerprint())
-						.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		// The transform fingerprint covers the models and every step, with its class
+		// path digest.
+		return "sha256:" + MessageDigests.SHA256
+				.checksumAsString((MessageDigests.SHA256.checksumAsString(Files.readAllBytes(file)) + "\n"
+						+ models.transform().fingerprint()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Resolves the model YAML with its step classes. The classes are only loaded
+	 * and checked here, never initialized; the MODELS step loads them again.
+	 */
+	private MigrationModelConfigurationResolver.Resolution resolveModels(final Path file) {
+		final com.sqlapp.data.db.command.migration.model.MigrationStepClasses classes;
+		try {
+			classes = new com.sqlapp.data.db.command.migration.model.MigrationStepClasses(stepClasspath);
+		} catch (java.io.UncheckedIOException e) {
+			throw new IllegalArgumentException("Invalid stepClasspath: " + e.getMessage(), e);
+		}
+		try (classes) {
+			return new MigrationModelConfigurationResolver(classes).resolve(file.toFile());
+		}
 	}
 
 	@Override
@@ -265,6 +303,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			if (previewLoad) {
 				previewLoad(inputs);
 			}
+			modelRebuildReview = List.of();
+			if (rebuildStructure) {
+				reviewModelRebuilds(inputs);
+			}
 			info("Migration pipeline review only; set allowExecution and expectedConfigurationFingerprint to run it.");
 			return;
 		}
@@ -279,6 +321,10 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		final String engineIdentity;
 		try (var connection = getDataSource().getConnection()) {
 			final var executor = com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			if (!inputs.models().transform().steps().isEmpty() && !executor.supportsTreeSteps()) {
+				throw new IllegalArgumentException(
+						"The model YAML has tree steps, which this engine does not run;" + " use a PostgreSQL engine.");
+			}
 			if (!executor.supportsTransactions()) {
 				executor.validateModels(connection, inputs.models().plan().models());
 				for (var load : inputs.loads())
@@ -422,8 +468,29 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 			if (tests.status() == Status.SUCCEEDED) {
 				carried.put(Step.DATA_TESTS, tests.carriedFrom(earlier.runId()));
 			}
+		} else if (models.status() == Status.FAILED && inputs.modelsFingerprint().equals(models.inputFingerprint())) {
+			carryUncertainCommit(earlier, models, carried);
 		}
 		return carried;
+	}
+
+	private void reviewModelRebuilds(final Inputs inputs) {
+		if (getDataSource() == null) {
+			info("Migration pipeline rebuildStructure is set; give the engine dataSource to review the rebuilds.");
+			return;
+		}
+		try (var connection = getDataSource().getConnection()) {
+			modelRebuildReview = MigrationModelRunner.review(connection, inputs.models().plan().models(),
+					new com.sqlapp.jdbc.bulk.MigrationModelExecutionSettings(replacement, lockTimeout, true));
+		} catch (java.sql.SQLException e) {
+			throw new CommandException(
+					"Model rebuild review failed (" + e.getClass().getName() + ", SQLSTATE " + e.getSQLState() + ").",
+					e);
+		}
+		info("Migration pipeline structural rebuilds known before the run: ", modelRebuildReview.size());
+		for (final String line : modelRebuildReview) {
+			info("  ", line);
+		}
 	}
 
 	/** Load review lines of {@link #previewLoad}, for tests and callers. */
@@ -704,11 +771,14 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 		command.setStrictReferences(strictReferences);
 		command.setReplacement(replacement);
 		command.setLockTimeout(lockTimeout);
+		command.setRebuildStructure(rebuildStructure);
+		command.setStepClasspath(stepClasspath);
 		try {
 			command.run();
 		} catch (final RuntimeException e) {
 			try {
 				writeModelResult(command);
+				writeUncertainCommit(command);
 			} catch (IOException auditFailure) {
 				e.addSuppressed(auditFailure);
 			}
@@ -748,6 +818,109 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 				file -> Files.writeString(file, json, java.nio.charset.StandardCharsets.UTF_8));
 	}
 
+	/**
+	 * What a resumed run needs to look up a MODELS commit whose acknowledgement was
+	 * lost. It is written only for a commit sent after every model was built and
+	 * every ERROR data test passed.
+	 *
+	 * @param runId             model run ID
+	 * @param attemptId         transaction attempt ID
+	 * @param product           database product
+	 * @param serverVersion     server version
+	 * @param transactionId     top-level transaction ID
+	 * @param transactionIdType SQL type of the ID
+	 * @param models            number of built models
+	 * @param dataTests         data test summary, or null when none ran
+	 */
+	record UncertainModelCommit(String runId, String attemptId, String product, String serverVersion,
+			String transactionId, String transactionIdType, int models, String dataTests) {
+		MigrationModelTransactionEvidence evidence() {
+			return new MigrationModelTransactionEvidence(product, serverVersion, transactionId, transactionIdType, null,
+					null, 0);
+		}
+	}
+
+	/** Versioned file of {@link UncertainModelCommit}. */
+	record UncertainModelCommitFile(int formatVersion, UncertainModelCommit uncertainCommit) {
+	}
+
+	private static final String UNCERTAIN_COMMIT_FILE = "models-uncertain-commit.json";
+
+	private void writeUncertainCommit(final ExecuteMigrationModelsCommand command) throws IOException {
+		final var attempt = command.getUncertainCommit();
+		if (attempt == null || attempt.evidence() == null || attempt.evidence().transactionId() == null)
+			return;
+		final var evidence = attempt.evidence();
+		final var commit = new UncertainModelCommit(attempt.runId(), attempt.attemptId(), evidence.product(),
+				evidence.serverVersion(), evidence.transactionId(), evidence.transactionIdType(),
+				attempt.models().size(), attempt.dataTests() == null ? null : attempt.dataTests().summary());
+		final String json = new JsonConverter().toJsonString(new UncertainModelCommitFile(1, commit));
+		com.sqlapp.data.db.command.migration.internal.AtomicMigrationFile.write(
+				runDirectory.resolve(UNCERTAIN_COMMIT_FILE),
+				file -> Files.writeString(file, json, java.nio.charset.StandardCharsets.UTF_8));
+		stepNote = "commit not acknowledged: transaction " + evidence.transactionId() + " ("
+				+ evidence.transactionIdType() + "); resuming this run looks up its outcome";
+	}
+
+	/**
+	 * MODELS and DATA_TESTS of a run whose MODELS commit was not acknowledged,
+	 * carried over only when the transaction is found committed. An aborted
+	 * transaction lets the resumed run build the models again; any other answer
+	 * stops the resume.
+	 */
+	private void carryUncertainCommit(final MigrationPipelineReport earlier, final StepReport models,
+			final java.util.Map<Step, StepReport> carried) {
+		final Path file = workspaceDirectory.toPath().resolve(earlier.runId()).resolve(UNCERTAIN_COMMIT_FILE);
+		if (!Files.isRegularFile(file))
+			return;
+		final UncertainModelCommit commit;
+		try {
+			final var read = new JsonConverter().fromJsonString(Files.readString(file), UncertainModelCommitFile.class);
+			if (read.formatVersion() != 1 || read.uncertainCommit() == null)
+				throw new IllegalArgumentException("unsupported format");
+			commit = read.uncertainCommit();
+		} catch (IOException | RuntimeException e) {
+			throw new IllegalArgumentException("The uncertain commit record of run " + earlier.runId()
+					+ " cannot be read, so its MODELS outcome is unknown: " + file, e);
+		}
+		final String manual = "Look up transaction " + commit.transactionId() + " (" + commit.transactionIdType()
+				+ ") on a new connection to the same primary and database with "
+				+ ("xid8".equals(commit.transactionIdType()) ? "pg_xact_status(id::xid8)" : "txid_status(id::bigint)")
+				+ "; if it committed or aborted, resume again, otherwise investigate before running again.";
+		String status;
+		try (var connection = getDataSource().getConnection()) {
+			final var executor = com.sqlapp.jdbc.bulk.MigrationModelExecutorResolver.resolve(connection);
+			status = executor.transactionStatus(connection, commit.evidence());
+		} catch (java.sql.SQLException | RuntimeException e) {
+			throw new IllegalArgumentException("The outcome of the MODELS commit of run " + earlier.runId()
+					+ " cannot be looked up (" + e.getClass().getSimpleName()
+					+ (e instanceof java.sql.SQLException sql ? ", SQLSTATE " + sql.getSQLState() : "") + "). "
+					+ manual, e);
+		}
+		if ("aborted".equals(status)) {
+			info("Migration pipeline: the MODELS transaction ", commit.transactionId(), " of run ", earlier.runId(),
+					" was aborted; the models are built again");
+			return;
+		}
+		if (!"committed".equals(status)) {
+			throw new IllegalArgumentException("The MODELS commit of run " + earlier.runId() + " is "
+					+ (status == null ? "no longer known to the server" : status) + ", so it cannot be resumed. "
+					+ manual);
+		}
+		final String note = "commit confirmed after the acknowledgement was lost (transaction " + commit.transactionId()
+				+ "); outputs are not checked for later external changes";
+		carried.put(Step.MODELS,
+				new StepReport(Step.MODELS, Status.SUCCEEDED, models.startedAt(), models.elapsedMillis(),
+						models.inputFingerprint(), null, file.toString(),
+						"models built: " + commit.models() + ", " + note, null, earlier.runId()));
+		if (commit.dataTests() != null) {
+			carried.put(Step.DATA_TESTS, new StepReport(Step.DATA_TESTS, Status.SUCCEEDED, models.startedAt(), null,
+					models.inputFingerprint(), null, null, commit.dataTests(), null, earlier.runId()));
+		}
+		info("Migration pipeline: the MODELS transaction ", commit.transactionId(), " of run ", earlier.runId(),
+				" committed; MODELS is carried over");
+	}
+
 	private String modelResultFile() {
 		final Path file = runDirectory.resolve("models-result.json");
 		return Files.isRegularFile(file) ? file.toString() : null;
@@ -772,7 +945,7 @@ public class RunMigrationPipelineCommand extends AbstractDataSourceCommand {
 	}
 
 	private void requireUnchanged(final Inputs inputs) throws IOException {
-		final var models = new MigrationModelConfigurationResolver().resolve(inputs.pipeline().models().toFile());
+		final var models = resolveModels(inputs.pipeline().models());
 		if (!modelsFingerprint(inputs.pipeline().models(), models).equals(inputs.modelsFingerprint())) {
 			throw new IllegalStateException("Model definitions changed during the run. Review the pipeline again.");
 		}

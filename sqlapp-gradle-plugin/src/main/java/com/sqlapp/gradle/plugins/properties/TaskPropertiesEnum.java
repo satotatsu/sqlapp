@@ -231,8 +231,7 @@ public enum TaskPropertiesEnum {
 			}
 			final DataSourceTaskProperty extension = cast(taskProps);
 			final DataSourceProperty prop = cast(obj);
-			if (taskProps instanceof OptionalDataSourceTaskProperty
-					&& !extension.getDataSource().isConfigured()) {
+			if (taskProps instanceof OptionalDataSourceTaskProperty && !extension.getDataSource().isConfigured()) {
 				return;
 			}
 			final DataSource ds = extension.getDataSource().createDataSource();

@@ -3,10 +3,13 @@ package com.sqlapp.gradle.plugins;
 
 import org.gradle.api.Action;
 import org.gradle.api.file.ConfigurableFileCollection;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
@@ -30,7 +33,8 @@ import com.sqlapp.gradle.plugins.properties.OptionalDataSourceTaskProperty;
  * }
  * </pre>
  *
- * Alternatively set only {@code configFile}; a setting given both ways is an error.
+ * Alternatively set only {@code configFile}; a setting given both ways is an
+ * error.
  * <p>
  * Live-data checks are opt-in: configure {@code dataSource} for the database
  * before the change and set {@code liveDataEnabled = true} (or
@@ -43,6 +47,7 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		implements OptionalDataSourceTaskProperty {
 
 	public DiagnoseDdlRiskTask() {
+		getSarifBaseDirectory().convention(getProject().getRootProject().getLayout().getProjectDirectory());
 		// The database is not a tracked input: with a data source the task always runs.
 		getOutputs().upToDateWhen(task -> !((DiagnoseDdlRiskTask) task).getDataSource().isConfigured());
 	}
@@ -85,6 +90,25 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@Optional
 	public abstract RegularFileProperty getMarkdownReportFile();
 
+	/** SARIF 2.1.0 report for CI such as GitHub code scanning. */
+	@OutputFile
+	@Optional
+	public abstract RegularFileProperty getSarifReportFile();
+
+	/**
+	 * Directory that the SARIF artifact paths are relative to; the root project
+	 * directory by default, usually the repository root.
+	 */
+	@Internal
+	public abstract DirectoryProperty getSarifBaseDirectory();
+
+	/** The SARIF base directory as a tracked value, since it changes the report. */
+	@Input
+	@Optional
+	public Provider<String> getSarifBasePath() {
+		return getSarifBaseDirectory().map(directory -> directory.getAsFile().getAbsolutePath());
+	}
+
 	/** Database product, needed only when the Schema XML does not record it. */
 	@Input
 	@Optional
@@ -95,23 +119,33 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	@Optional
 	public abstract Property<String> getDatabaseVersion();
 
-	/** NONE (default), INFER or EXPLICIT; use the same value as the SQL generation. */
+	/**
+	 * NONE (default), INFER or EXPLICIT; use the same value as the SQL generation.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getColumnRenameDetection();
 
-	/** Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL generation. */
+	/**
+	 * Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
+	 * generation.
+	 */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getColumnRenamesFile();
 
-	/** INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it. */
+	/**
+	 * INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<String> getFailOnSeverity();
 
-	/** Fails on an in-scope indeterminate outcome; false when neither this nor the policy sets it. */
+	/**
+	 * Fails on an in-scope indeterminate outcome; false when neither this nor the
+	 * policy sets it.
+	 */
 	@Input
 	@Optional
 	public abstract Property<Boolean> getFailOnIndeterminate();
@@ -164,6 +198,12 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		}
 		if (getMarkdownReportFile().isPresent()) {
 			command.setMarkdownReportFile(getMarkdownReportFile().get().getAsFile());
+		}
+		if (getSarifReportFile().isPresent()) {
+			command.setSarifReportFile(getSarifReportFile().get().getAsFile());
+		}
+		if (getSarifBaseDirectory().isPresent()) {
+			command.setSarifBaseDirectory(getSarifBaseDirectory().get().getAsFile());
 		}
 		if (getDatabaseProduct().isPresent()) {
 			command.setDatabaseProduct(getDatabaseProduct().get());

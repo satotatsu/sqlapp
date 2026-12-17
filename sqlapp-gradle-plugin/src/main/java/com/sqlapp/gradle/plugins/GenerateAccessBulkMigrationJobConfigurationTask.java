@@ -27,50 +27,86 @@ public abstract class GenerateAccessBulkMigrationJobConfigurationTask
 		getCheckpointMode().convention(BulkMigrationCheckpointMode.DATABASE);
 		getLeaseDurationSeconds().convention(300L);
 	}
-	@InputFile @PathSensitive(PathSensitivity.NONE)
+
+	@InputFile
+	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getAssessmentReportFile();
-	@InputFile @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFile
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getSchemaFile();
+
 	@OutputFile
 	public abstract RegularFileProperty getOutputFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getJobId();
+
 	@Input
 	public abstract Property<Integer> getChunkSize();
+
 	@Input
 	public abstract Property<Boolean> getResume();
+
 	@Input
 	public abstract Property<Boolean> getVerification();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getVerificationReportFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getRepairPlanOnMismatchFile();
+
 	@Input
 	public abstract Property<Boolean> getOperationalReport();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getOperationalReportFile();
+
 	@Input
 	public abstract Property<BulkMigrationCheckpointMode> getCheckpointMode();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getCheckpointDirectory();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getLeaseOwnerId();
+
 	@Input
 	public abstract Property<Long> getLeaseDurationSeconds();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedAssessmentReportFingerprint();
-	@InputFile @Optional @PathSensitive(PathSensitivity.NONE)
+
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getDdlVerificationReportFile();
-	@Input @Optional
+
+	@Input
+	@Optional
 	public abstract Property<String> getExpectedDdlVerificationReportFingerprint();
-	@Override protected GenerateAccessBulkMigrationJobConfigurationCommand createCommand() {
+
+	@Override
+	protected GenerateAccessBulkMigrationJobConfigurationCommand createCommand() {
 		return new GenerateAccessBulkMigrationJobConfigurationCommand();
 	}
-	@Override protected void beforeRun(final GenerateAccessBulkMigrationJobConfigurationCommand command) {
+
+	@Override
+	protected void beforeRun(final GenerateAccessBulkMigrationJobConfigurationCommand command) {
 		command.setAssessmentReportFile(getAssessmentReportFile().get().getAsFile());
 		command.setSchemaFile(getSchemaFile().get().getAsFile());
 		command.setOutputFile(getOutputFile().get().getAsFile());
-		if (getJobId().isPresent()) { command.setJobId(getJobId().get()); }
+		if (getJobId().isPresent()) {
+			command.setJobId(getJobId().get());
+		}
 		command.setChunkSize(getChunkSize().get());
 		command.setResume(getResume().get());
 		command.setVerification(getVerification().get());

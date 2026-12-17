@@ -19,6 +19,10 @@
 
 package com.sqlapp.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import java.io.File;
 import java.text.ParseException;
 import java.util.List;
@@ -47,8 +51,9 @@ public class TomlConverterTest extends AbstractTest {
 	public void testToToml() throws ParseException {
 		final Object obj = jsonConverter
 				.fromJsonString(FileUtils.getInputStream(new File("src/test/resources/test.json")), Object.class);
-		final String text = tomlConverter.toJsonString(obj);
-		System.out.println(text);
+		final Map<String, Object> root = Map.of("items", obj);
+		final String text = tomlConverter.toJsonString(root);
+		assertEquals(root, tomlConverter.fromJsonString(text, Map.class));
 	}
 
 	@Test
@@ -57,7 +62,7 @@ public class TomlConverterTest extends AbstractTest {
 		map.put("id", 1);
 		map.put("name", "name1");
 		final String text = tomlConverter.toJsonString(map);
-		System.out.println(text);
+		assertEquals(map, tomlConverter.fromJsonString(text, Map.class));
 	}
 
 	@Test
@@ -72,10 +77,17 @@ public class TomlConverterTest extends AbstractTest {
 		map.put("name", "name2");
 		list.add(map);
 		Map<String, Object> root = CommonUtils.linkedMap();
-		root.put("items", map);
+		root.put("items", list);
 		// tomlConverter.setIndentOutput(true);
-		final String text = tomlConverter.toJsonString(list);
-		System.out.println(text);
+		final String text = tomlConverter.toJsonString(root);
+		assertEquals(root, tomlConverter.fromJsonString(text, Map.class));
+	}
+
+	@Test
+	void rejectsRootArraysInsteadOfWritingInvalidToml() {
+		final RuntimeException exception = assertThrows(RuntimeException.class,
+				() -> tomlConverter.toJsonString(List.of(Map.of("id", 1))));
+		assertInstanceOf(tools.jackson.dataformat.toml.TomlStreamWriteException.class, exception.getCause());
 	}
 
 }

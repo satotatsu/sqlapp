@@ -172,6 +172,8 @@ tasks.named('generateHtmlDocs') {
 
 `./gradlew generateHtmlDocs` を実行し、HTML 出力ディレクトリを検査します。このタスクは保存されたメタデータを使用し、データベースとは独立して実行できます。生成されたサイトのページ、テーブルの詳細、ER ナビゲーション、および出力レイアウトについては、[HTML データベースのドキュメント](../schema/html-documentation.md) を参照してください。
 
+出力には、構文強調用のローカル `assets/` と同梱ライブラリのライセンス表示を含みます。表の操作や閲覧にCDNへの接続は不要です。
+
  | プロパティ | 種類 | 目的 | 
 |---|---|---|
  | `targetFile` | `RegularFileProperty` | 単一ファイルのワークフローの場合は、Schema XML を入力します。 | 

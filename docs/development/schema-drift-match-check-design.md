@@ -159,7 +159,7 @@ Giving both `actualSchemaFile` and a data source is a configuration error.
   that text-only differences become decided outcomes.
 - More object types: routines, triggers, synonyms, privileges.
 - An option that lets `MigrationSchemaDriftAssessor` also run the match check.
-- CI/SARIF output with the other diagnostics.
+- CI/SARIF output with the other diagnostics (implemented: [SARIF reports](sarif-report-design.md)).
 
 ## 8. Acceptance criteria
 

@@ -30,10 +30,12 @@ class MigrationModelRunnerConnectionFailureTest {
 	private static final MigrationModelPlan PLAN = MigrationModelPlan
 			.of(List.of(new MigrationModel("output", "SELECT 1 AS id", Materialization.TABLE)), List.of());
 
-	/** A connection whose named method fails with a message that quotes a row value. */
+	/**
+	 * A connection whose named method fails with a message that quotes a row value.
+	 */
 	private static Connection failing(final Connection connection, final String method, final boolean onEnable) {
-		return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, invoked, arguments) -> {
+		return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, invoked, arguments) -> {
 					if (invoked.getName().equals(method)
 							&& (!method.equals("setAutoCommit") || Boolean.valueOf(onEnable).equals(arguments[0]))) {
 						throw new SQLException("Duplicate key: " + SECRET, "23505", 7,

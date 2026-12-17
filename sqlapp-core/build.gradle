@@ -6,9 +6,22 @@ plugins {
 apply from: rootProject.file('gradle/interval-test-tasks.gradle')
 
 dependencies {
+	// Direct dependencies also carry security floors to Maven consumers, where
+	// a dependency's dependencyManagement is not inherited by the application.
+	implementation('io.netty:netty-all:4.2.22.Final')
+	implementation('io.netty:netty-handler:4.2.22.Final')
+	implementation('io.netty:netty-transport-native-epoll:4.2.22.Final')
+	['core', 'databind'].each { name ->
+		implementation("com.fasterxml.jackson.core:jackson-${name}:2.21.10")
+	}
+	implementation('com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.21.10')
+	implementation('com.fasterxml.jackson.module:jackson-module-jaxb-annotations:2.21.10')
 	// Typed local Parquet I/O shared by commands and Schema row iterators.
 	implementation 'org.apache.parquet:parquet-hadoop:1.17.0'
-	implementation('org.apache.hadoop:hadoop-common:3.4.2') {
+	implementation('org.apache.hadoop:hadoop-common:3.4.3') {
+		// Local Parquet I/O does not run Hadoop HTTP servers or WebSocket clients.
+		exclude group: 'org.eclipse.jetty'
+		exclude group: 'org.eclipse.jetty.websocket'
 		exclude group: 'org.slf4j', module: 'slf4j-reload4j'
 		// Local Parquet uses PlainParquetConfiguration; retain the application's XML provider.
 		exclude group: 'com.fasterxml.woodstox', module: 'woodstox-core'
@@ -16,10 +29,35 @@ dependencies {
 		exclude group: 'javax.xml.stream', module: 'stax-api'
 	}
 	// Parquet read options reference FileInputFormat even for local InputFile reads.
-	runtimeOnly('org.apache.hadoop:hadoop-mapreduce-client-core:3.4.2') {
+	runtimeOnly('org.apache.hadoop:hadoop-mapreduce-client-core:3.4.3') {
+		exclude group: 'org.eclipse.jetty'
+		exclude group: 'org.eclipse.jetty.websocket'
 		exclude group: 'org.slf4j', module: 'slf4j-reload4j'
 		exclude group: 'com.fasterxml.woodstox', module: 'woodstox-core'
 		exclude group: 'org.codehaus.woodstox', module: 'stax2-api'
+	}
+
+	// Hadoop still requests older libraries. Publish these BOM alignments
+	// so consumers receive the fixes too (see docs/development/dependency-security.md).
+	implementation(platform("io.netty:netty-bom:4.2.22.Final"))
+	implementation(platform("tools.jackson:jackson-bom:3.3.1"))
+	// These are already required by Hadoop/Parquet; keep explicit security floors.
+	implementation('com.google.guava:guava:33.8.0-jre')
+	implementation('org.apache.commons:commons-configuration2:2.15.1')
+	implementation('com.nimbusds:nimbus-jose-jwt:10.11.1')
+	implementation('org.apache.zookeeper:zookeeper:3.9.7') {
+		// sqlapp uses Log4j; do not introduce ZooKeeper's optional logging backend.
+		exclude group: 'ch.qos.logback'
+	}
+	implementation('org.apache.zookeeper:zookeeper-jute:3.9.7')
+	implementation('org.bouncycastle:bcprov-jdk18on:1.87')
+	implementation('org.xerial.snappy:snappy-java:1.1.10.12')
+	// Parquet 1.17 uses the legacy package; aircompressor-v3 cannot replace it.
+	implementation('io.airlift:aircompressor:2.0.3')
+	// Keep the Kerby family aligned with the ASN.1 security fix.
+	['kerb-core', 'kerb-util', 'kerb-crypto', 'kerby-pkix', 'kerby-asn1',
+	 'kerby-util', 'kerby-config'].each { name ->
+		implementation("org.apache.kerby:${name}:2.1.2")
 	}
 
 	//MVEL
@@ -38,13 +76,13 @@ dependencies {
 		'api',
 //		'1.2-api'
 		'jcl'
-	].each { name -> api "org.apache.logging.log4j:log4j-${name}:2.26.0" }
+	].each { name -> api "org.apache.logging.log4j:log4j-${name}:2.26.1" }
 
 	//JSON
 	[
 		'core',
 		'databind'
-	].each { name -> api "tools.jackson.core:jackson-${name}:3.1.3" }
+	].each { name -> api "tools.jackson.core:jackson-${name}:3.3.1" }
 	//api("com.fasterxml.jackson.core:jackson-annotations:3.0-rc5")
 	//api("tools.jackson.module:jackson-module-jaxb-annotations:3.1.3")
 	
@@ -53,7 +91,7 @@ dependencies {
 		'yaml',
 		'toml',
 		'csv'
-	].each { name -> api "tools.jackson.dataformat:jackson-dataformat-${name}:3.1.3" }
+	].each { name -> api "tools.jackson.dataformat:jackson-dataformat-${name}:3.3.1" }
 	
 	//DIFF
 	//api 'com.googlecode.java-diff-utils:diffutils:1.3.0'
@@ -82,12 +120,12 @@ dependencies {
 		, 'poi-scratchpad'
 		, 'poi-ooxml'
 	].each { name ->
-		api("org.apache.poi:${name}:5.5.1"){
+		api("org.apache.poi:${name}:6.0.1"){
 			exclude group: 'stax', module: 'stax-api'
 			exclude group: 'xml-apis', module: 'xml-apis'
 		}
 	}
-	api("com.ibm.icu:icu4j:78.3")
+	api("com.ibm.icu:icu4j:79.1")
 
 	//CSV
 //	api group: 'net.sf.supercsv', name: 'super-csv', version: '2.4.0'

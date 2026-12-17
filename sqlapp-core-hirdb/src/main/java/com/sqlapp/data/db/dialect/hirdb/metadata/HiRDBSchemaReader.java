@@ -151,7 +151,7 @@ public class HiRDBSchemaReader extends SchemaReader {
 
 	@Override
 	protected TypeReader newTypeReader() {
-		return null;
+		return new HiRDBTypeReader(getDialect());
 	}
 
 	@Override

@@ -57,6 +57,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Diagnoses the DDL risks between two Schema XML files without a database connection.");
 		registerTask(project, "checkSchemaDrift", CheckSchemaDriftTask.class, GROUP_SCHEMA,
 				"Checks whether a database or Schema XML snapshot still matches the expected Schema XML.");
+		registerTask(project, "rehearseDdl", RehearseDdlTask.class, GROUP_SCHEMA,
+				"Rehearses a migration on an empty, disposable database and compares the result.");
 		registerTask(project, "planPartitionMaintenance", PlanPartitionMaintenanceTask.class, GROUP_SCHEMA,
 				"Plans partition maintenance from a policy file without changing the database.");
 		registerTask(project, "applyPartitionMaintenance", ApplyPartitionMaintenanceTask.class, GROUP_SCHEMA,
@@ -67,8 +69,8 @@ public class DbPlugin implements Plugin<Project> {
 		// sqlapp schema transformation
 		registerTask(project, "firstNormalForm", FirstNormalFormTask.class, GROUP_SCHEMA_TRANSFORMATION,
 				"Transforms Schema XML into first normal form.");
-		registerTask(project, "generateNormalizationPlan", GenerateNormalizationPlanTask.class, GROUP_SCHEMA_TRANSFORMATION,
-				"Generates a normalization plan for Schema XML.");
+		registerTask(project, "generateNormalizationPlan", GenerateNormalizationPlanTask.class,
+				GROUP_SCHEMA_TRANSFORMATION, "Generates a normalization plan for Schema XML.");
 		registerTask(project, "columnRuleTransform", ColumnRuleTransformTask.class, GROUP_SCHEMA_TRANSFORMATION,
 				"Applies column rules to Schema XML.");
 		// sqlapp migration
@@ -86,51 +88,58 @@ public class DbPlugin implements Plugin<Project> {
 				"Writes a snapshot of the migration state of an environment.");
 		registerTask(project, "compareMigrationEnvironments", CompareMigrationEnvironmentsTask.class, GROUP_MIGRATION,
 				"Compares migration snapshots of several environments.");
-		registerTask(project, "verifyMigrationExecutionReport", VerifyMigrationExecutionReportTask.class, GROUP_MIGRATION,
-				"Verifies a migration execution report.");
+		registerTask(project, "verifyMigrationExecutionReport", VerifyMigrationExecutionReportTask.class,
+				GROUP_MIGRATION, "Verifies a migration execution report.");
 		// sqlapp migration assessment
 		registerTask(project, "assessMigration", AssessMigrationTask.class, GROUP_MIGRATION_ASSESSMENT,
 				"Assesses a schema for migration to Oracle.");
 		registerTask(project, "assessDatabaseMigration", AssessDatabaseMigrationTask.class, GROUP_MIGRATION_ASSESSMENT,
 				"Assesses an Access database for migration to Oracle or SQL Server.");
-		registerTask(project, "assessAccessOracleMigration", AssessAccessOracleMigrationTask.class, GROUP_MIGRATION_ASSESSMENT,
+		registerTask(project, "assessAccessOracleMigration", AssessAccessOracleMigrationTask.class,
+				GROUP_MIGRATION_ASSESSMENT,
 				"Assesses an Access database for migration to Oracle (alias of assessDatabaseMigration).");
-		registerTask(project, "verifyDatabaseMigrationDdlPhases", VerifyDatabaseMigrationDdlPhasesTask.class, GROUP_MIGRATION_ASSESSMENT,
-				"Verifies the phase-separated DDL written by assessDatabaseMigration.");
+		registerTask(project, "verifyDatabaseMigrationDdlPhases", VerifyDatabaseMigrationDdlPhasesTask.class,
+				GROUP_MIGRATION_ASSESSMENT, "Verifies the phase-separated DDL written by assessDatabaseMigration.");
 		// sqlapp bulk migration
-		registerTask(project, "generateAccessBulkMigrationJobConfiguration", GenerateAccessBulkMigrationJobConfigurationTask.class, GROUP_BULK_MIGRATION,
+		registerTask(project, "generateAccessBulkMigrationJobConfiguration",
+				GenerateAccessBulkMigrationJobConfigurationTask.class, GROUP_BULK_MIGRATION,
 				"Generates a bulk migration job configuration from an Access assessment.");
-		registerTask(project, "validateBulkMigrationTarget", ValidateBulkMigrationTargetTask.class, GROUP_BULK_MIGRATION,
-				"Validates the target database before a bulk migration.");
+		registerTask(project, "validateBulkMigrationTarget", ValidateBulkMigrationTargetTask.class,
+				GROUP_BULK_MIGRATION, "Validates the target database before a bulk migration.");
 		registerTask(project, "executeBulkMigrationJob", ExecuteBulkMigrationJobTask.class, GROUP_BULK_MIGRATION,
 				"Runs a bulk migration job.");
-		registerTask(project, "generateBulkMigrationOperationalReport", GenerateBulkMigrationOperationalReportTask.class, GROUP_BULK_MIGRATION,
+		registerTask(project, "generateBulkMigrationOperationalReport",
+				GenerateBulkMigrationOperationalReportTask.class, GROUP_BULK_MIGRATION,
 				"Generates a bulk migration operational report.");
-		registerTask(project, "verifyBulkMigrationEvidence", VerifyBulkMigrationEvidenceTask.class, GROUP_BULK_MIGRATION,
-				"Verifies bulk migration reports and writes audit evidence.");
-		registerTask(project, "verifyBulkMigrationEvidenceReport", VerifyBulkMigrationEvidenceReportTask.class, GROUP_BULK_MIGRATION,
-				"Re-verifies saved bulk migration audit evidence.");
-		registerTask(project, "generateBulkMigrationJobRepairPlanReport", GenerateBulkMigrationJobRepairPlanReportTask.class, GROUP_BULK_MIGRATION,
+		registerTask(project, "verifyBulkMigrationEvidence", VerifyBulkMigrationEvidenceTask.class,
+				GROUP_BULK_MIGRATION, "Verifies bulk migration reports and writes audit evidence.");
+		registerTask(project, "verifyBulkMigrationEvidenceReport", VerifyBulkMigrationEvidenceReportTask.class,
+				GROUP_BULK_MIGRATION, "Re-verifies saved bulk migration audit evidence.");
+		registerTask(project, "generateBulkMigrationJobRepairPlanReport",
+				GenerateBulkMigrationJobRepairPlanReportTask.class, GROUP_BULK_MIGRATION,
 				"Generates a bulk migration repair plan for review.");
-		registerTask(project, "executeBulkMigrationJobRepair", ExecuteBulkMigrationJobRepairTask.class, GROUP_BULK_MIGRATION,
-				"Runs an approved bulk migration repair plan.");
-		registerTask(project, "verifyBulkMigrationJobRepairEvidence", VerifyBulkMigrationJobRepairEvidenceTask.class, GROUP_BULK_MIGRATION,
-				"Verifies the evidence of a successful bulk migration repair.");
-		registerTask(project, "verifyBulkMigrationJobRepairFailureEvidence", VerifyBulkMigrationJobRepairFailureEvidenceTask.class, GROUP_BULK_MIGRATION,
+		registerTask(project, "executeBulkMigrationJobRepair", ExecuteBulkMigrationJobRepairTask.class,
+				GROUP_BULK_MIGRATION, "Runs an approved bulk migration repair plan.");
+		registerTask(project, "verifyBulkMigrationJobRepairEvidence", VerifyBulkMigrationJobRepairEvidenceTask.class,
+				GROUP_BULK_MIGRATION, "Verifies the evidence of a successful bulk migration repair.");
+		registerTask(project, "verifyBulkMigrationJobRepairFailureEvidence",
+				VerifyBulkMigrationJobRepairFailureEvidenceTask.class, GROUP_BULK_MIGRATION,
 				"Verifies the evidence of a failed bulk migration repair.");
-		registerTask(project, "verifyBulkMigrationJobRepairOutcome", VerifyBulkMigrationJobRepairOutcomeTask.class, GROUP_BULK_MIGRATION,
-				"Determines and verifies the outcome of a bulk migration repair.");
-		registerTask(project, "verifyBulkMigrationJobRepairOutcomeReport", VerifyBulkMigrationJobRepairOutcomeReportTask.class, GROUP_BULK_MIGRATION,
+		registerTask(project, "verifyBulkMigrationJobRepairOutcome", VerifyBulkMigrationJobRepairOutcomeTask.class,
+				GROUP_BULK_MIGRATION, "Determines and verifies the outcome of a bulk migration repair.");
+		registerTask(project, "verifyBulkMigrationJobRepairOutcomeReport",
+				VerifyBulkMigrationJobRepairOutcomeReportTask.class, GROUP_BULK_MIGRATION,
 				"Re-verifies a saved bulk migration repair outcome report.");
 		// sqlapp migration snapshot
-		registerTask(project, "generateMigrationSnapshotApprovalReport", GenerateMigrationSnapshotApprovalReportTask.class, GROUP_MIGRATION_SNAPSHOT,
+		registerTask(project, "generateMigrationSnapshotApprovalReport",
+				GenerateMigrationSnapshotApprovalReportTask.class, GROUP_MIGRATION_SNAPSHOT,
 				"Generates an approval report for a migration snapshot.");
 		registerTask(project, "executeMigrationSnapshot", ExecuteMigrationSnapshotTask.class, GROUP_MIGRATION_SNAPSHOT,
 				"Runs an approved migration snapshot.");
-		registerTask(project, "verifyMigrationSnapshotReport", VerifyMigrationSnapshotReportTask.class, GROUP_MIGRATION_SNAPSHOT,
-				"Verifies a migration snapshot report.");
-		registerTask(project, "verifyMigrationSnapshotFailureReport", VerifyMigrationSnapshotFailureReportTask.class, GROUP_MIGRATION_SNAPSHOT,
-				"Verifies a migration snapshot failure report.");
+		registerTask(project, "verifyMigrationSnapshotReport", VerifyMigrationSnapshotReportTask.class,
+				GROUP_MIGRATION_SNAPSHOT, "Verifies a migration snapshot report.");
+		registerTask(project, "verifyMigrationSnapshotFailureReport", VerifyMigrationSnapshotFailureReportTask.class,
+				GROUP_MIGRATION_SNAPSHOT, "Verifies a migration snapshot failure report.");
 		// sqlapp migration model
 		registerTask(project, "executeMigrationModels", ExecuteMigrationModelsTask.class, GROUP_MIGRATION_MODEL,
 				"Tests and builds SELECT-defined migration models.");
@@ -156,8 +165,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Imports COBOL copybook records as Schema XML.");
 		registerTask(project, "extractCobolCsv", ExtractCobolCsvTask.class, GROUP_LEGACY_MIGRATION,
 				"Extracts contract CSV files from a host data set with a COBOL record layout.");
-		registerTask(project, "generateLegacyMigrationContract", GenerateLegacyMigrationContractTask.class, GROUP_LEGACY_MIGRATION,
-				"Generates an extraction and load contract from a mapping.");
+		registerTask(project, "generateLegacyMigrationContract", GenerateLegacyMigrationContractTask.class,
+				GROUP_LEGACY_MIGRATION, "Generates an extraction and load contract from a mapping.");
 		registerTask(project, "generatePliCsvExtractor", GeneratePliCsvExtractorTask.class, GROUP_LEGACY_MIGRATION,
 				"Generates PL/I CSV extraction artifacts.");
 		registerTask(project, "generateLegacyRdbLoader", GenerateLegacyRdbLoaderTask.class, GROUP_LEGACY_MIGRATION,

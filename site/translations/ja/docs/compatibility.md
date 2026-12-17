@@ -44,7 +44,7 @@
 | Dr.Sum(実験的) | `sqlapp-core-drsum` | Dr.Sum Server 5.x(5.7のマニュアルから作成) | なし。テストはメモリ上の疑似JDBC接続 | Dr.Sumサーバーでは未実行。外部キー、CHECK制約など未対応の機能は近似せず拒否。[対応範囲と制限](../sqlapp-core-drsum/README.md)を参照。 |
  | Firebird | `sqlapp-core-firebird` | 2.0, 2.1, 2.5, 3.0, 5.0 | Firebird 3.0 および 5.0 テスト イメージ | Firebird 2.x の互換性は、現在のスイートのコードレベル/モジュールの範囲です。 | 
  | H2 | `sqlapp-core-h2` | 2.x と 2.x の分割以前 | モジュールレベルのH2テスト | 1.x リーダーは保存されます。現在の実エンジン バージョンの証拠はここには記録されません。 | 
- | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | モジュール/プロセス内テスト。 JDBC 依存関係 2.7.4 | 現在のドライバーよりも古いバージョン ブランチは互換性コードのままです。 HSQLDB 1.x はサポートされていません。リゾルバーは明示的なエラーで拒否します。 | 
+ | HSQLDB | `sqlapp-core-hsql` | 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.3.4, 2.4.0 | モジュール/プロセス内テスト。 JDBC 依存関係 2.7.4 | 現在のドライバーよりも古いバージョン ブランチは互換性コードのままです。 HSQLDB 1.x はサポートされていません。リゾルバーは明示的なエラーで拒否します。 TransformのVIEW／TABLE／INCREMENTALは2.7以降が対象で、2.7.4のプロセス内実行で検証しています。DDLは非トランザクションで、行とリネージはモデルごとに公開します。[Transformガイド](../sqlapp-core-hsql/README.md#sqlapp-transform)を参照してください。 |
 | HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | なし。サーバーやJDBCドライバーを使わず、Version 10のマニュアルから作成 | JDBCドライバーはライセンスを持つHiRDB環境から用意する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
  | インフォミックス | `sqlapp-core-informix` | 汎用 Informix リゾルバー | Informix 開発者データベース 14.10.FC9W1DE イメージ | 古いサーバー バージョンの境界は、個別のDialectクラスとして表現されません。 | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess 5.3.0 を介した汎用アクセス/MDB リゾルバー | Access 2000/2010 データベースの作成とメタデータのテストが文書化されています | 提供されたサンプルの日本語インデックス照合は、現在の Jackcess パスでは読み取り専用です。 |
@@ -61,7 +61,7 @@
  | PostgreSQL | `sqlapp-core-postgres` | 8.2 から 18 までの明示的な分岐 | PostgreSQL 14 および 18.4 テスト イメージ | 履歴ブランチは保存されますが、現在のコンテナーはメジャー リリースごとに再実行されるわけではありません。 | 
  | SAP HANA | `sqlapp-core-saphana` | プラットフォームとHANAクラウドの分割 | SAP HANA エクスプレス 2.0 (`2.00.088`) 画像 | HANA クラウド ベクトル インデックスおよびファジー検索カタログの動作には、HANA クラウド テナントが必要です。 | 
  | Google Cloud Spanner | `sqlapp-core-spanner` | 汎用 Cloud Spanner リゾルバ | Cloud Spannerエミュレータ | 検索/ベクトル インデックス、ローカリティ/ストレージ、および一部のサービス専用メタデータには、実際のサービス環境が必要です。 | 
- | SQLite | `sqlapp-core-sqlite` | 汎用 SQLite リゾルバ | Xerial SQLite JDBC を使用したファイル/インプロセス テスト | サーバーのバージョンは適用されません。動作は、選択したドライバーにバンドルされている/ネイティブの SQLite バージョンにも依存します。 | 
+ | SQLite | `sqlapp-core-sqlite` | 汎用 SQLite リゾルバ | Xerial SQLite JDBC を使用したファイル/インプロセス テスト | 動作は選択したドライバーに同梱された／ネイティブのSQLiteバージョンに依存します。TransformのVIEW／TABLE／INCREMENTALは3.37以降（STRICT ANY）が必要で、3.53.1で検証しています。DDL、行、リネージはまとめてロールバックします。[Transformガイド](../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。 |
  | マイクロソフト SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022 | SQL Server 2017、2019、2022、および 2025 テスト イメージ | SQL Server 2025 は現在、新しい境界が追加されない限り、互換性のある実装された最新のDialectを通じて解決されます。 | 
  | サイベース ASE | `sqlapp-core-sybase` | 汎用 Sybase リゾルバー | SAP ASE 16 画像 | IDENTITY の生成されたキーの伝播は、テストされた jTDS バッチ パスで意図的に拒否されます。 | 
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4 | Vertica CE 25.1.0-0 画像 | 最新のサーバーは、互換性のある最新のDialectを使用します。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 

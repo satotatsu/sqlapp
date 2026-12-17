@@ -35,8 +35,8 @@ public abstract class CompareTransferStagingTask extends AbstractDbTask<CompareT
 				var members = directory.listFiles(file -> file.isFile() && !file.equals(result.getAsFile()));
 				return members == null ? List.of() : List.of(members);
 			}
-			return List.of("transfer-review.json", "transfer.yaml", "data-job.yaml", "source-schema.xml")
-					.stream().map(name -> new File(directory, name)).toList();
+			return List.of("transfer-review.json", "transfer.yaml", "data-job.yaml", "source-schema.xml").stream()
+					.map(name -> new File(directory, name)).toList();
 		});
 	}
 

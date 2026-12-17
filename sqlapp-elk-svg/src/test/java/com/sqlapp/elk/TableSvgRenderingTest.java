@@ -34,6 +34,7 @@ import org.xml.sax.InputSource;
 
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.Catalog;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.elk.util.EdgeUtils;
@@ -42,6 +43,66 @@ class TableSvgRenderingTest {
 
 	private static final String SVG = "http://www.w3.org/2000/svg";
 	private static final String XHTML = "http://www.w3.org/1999/xhtml";
+
+	@Test
+	void searchMetadataResolvesEveryEdgeAndDistinguishesQualifiedNames() throws Exception {
+		for (SVGDrawMode mode : SVGDrawMode.values()) {
+			for (NameMode names : NameMode.values()) {
+				Schema first = new Schema("a.b<&\"'");
+				Schema second = new Schema("a");
+				Catalog catalog = new Catalog("db<&\"'");
+				catalog.getSchemas().add(first);
+				catalog.getSchemas().add(second);
+				Table parent = table("c", "ID");
+				parent.setDisplayName("親<&\"'");
+				parent.getColumns().add(new Column("OTHER").setDataType(DataType.INT));
+				Table child = table("b<&\"'.c", "ID");
+				child.getColumns().add(new Column("OTHER").setDataType(DataType.INT));
+				Table isolated = table("孤立", "ID");
+				first.getTables().add(parent);
+				second.getTables().add(child);
+				second.getTables().add(isolated);
+				child.getInherits().add(isolated);
+				child.getConstraints().addForeignKeyConstraint("COMPOSITE", child.getColumns().toArray(Column[]::new),
+						parent.getColumns().toArray(Column[]::new));
+				child.getConstraints().addForeignKeyConstraint("PARALLEL", child.getColumns().get(0),
+						parent.getColumns().get(0));
+				parent.getConstraints().addForeignKeyConstraint("SELF", parent.getColumns().get(1),
+						parent.getColumns().get(0));
+				parent.getConstraints().addForeignKeyConstraint("CYCLE", parent.getColumns().get(0),
+						child.getColumns().get(0));
+				TableSvgCreator creator = new TableSvgCreator(mode, names);
+				for (String image : List.of(creator.generateSchemaSvg(List.of(first, second)).getImage(),
+						creator.generateSvg(List.of(parent, child, isolated)).getImage())) {
+					Document document = parse(image);
+					Set<String> keys = new HashSet<>();
+					var groups = document.getElementsByTagNameNS(SVG, "g");
+					for (int i = 0; i < groups.getLength(); i++) {
+						Element group = (Element) groups.item(i);
+						if (group.hasAttribute("data-table-key")) {
+							assertTrue(keys.add(group.getAttribute("data-table-key")));
+							if (group.getAttribute("data-table-name").equals("c")) {
+								assertEquals("親<&\"'", group.getAttribute("data-logical-name"));
+								assertEquals(first.getName(), group.getAttribute("data-schema-name"));
+								assertEquals(catalog.getName(), group.getAttribute("data-catalog-name"));
+							}
+						}
+					}
+					assertEquals(3, keys.size());
+					int edges = 0;
+					for (int i = 0; i < groups.getLength(); i++) {
+						Element group = (Element) groups.item(i);
+						if (group.hasAttribute("data-source")) {
+							assertTrue(keys.contains(group.getAttribute("data-source")));
+							assertTrue(keys.contains(group.getAttribute("data-target")));
+							edges++;
+						}
+					}
+					assertEquals(5, edges);
+				}
+			}
+		}
+	}
 
 	@Test
 	void escapesNamesColumnDetailsAndLinksWithoutChangingText() throws Exception {

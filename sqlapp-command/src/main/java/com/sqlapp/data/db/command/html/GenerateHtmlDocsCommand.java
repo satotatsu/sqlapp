@@ -208,6 +208,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		setProperties(catalog);
 		Menu rootMenu = createMenu(catalog);
 		ParametersContext context = new ParametersContext();
+		HtmlAssets.copyTo(getOutputDirectory().toPath());
 		createCommon(context, rootMenu);
 		List<Future<?>> futures = CommonUtils.list();
 		for (MenuDefinition menuDefinition : MenuDefinition.values()) {
@@ -385,6 +386,7 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 	}
 
 	protected StyleRenderer createCommon(ParametersContext context, Menu rootMenu) {
+		context.put("renderOptions", createRenderOption());
 		String text = styleRenderer.render(context);
 		context.put("style", text);
 		context.put("createdAt", new Date());

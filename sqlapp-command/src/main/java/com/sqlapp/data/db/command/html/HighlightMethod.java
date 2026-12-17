@@ -39,7 +39,7 @@ public enum HighlightMethod {
 
 		@Override
 		public String getCommonPath() {
-			return "//cdnjs.cloudflare.com/ajax/libs/highlight.js/";
+			return "assets/highlight.js/";
 		}
 
 		@Override
@@ -62,7 +62,7 @@ public enum HighlightMethod {
 
 		@Override
 		public String loadInitScript() {
-			return "hljs.initHighlightingOnLoad();";
+			return "hljs.highlightAll();";
 		}
 	},
 	Prism() {
@@ -78,7 +78,7 @@ public enum HighlightMethod {
 
 		@Override
 		public String getCommonPath() {
-			return "//cdnjs.cloudflare.com/ajax/libs/prism/";
+			return "assets/prism/";
 		}
 
 		@Override

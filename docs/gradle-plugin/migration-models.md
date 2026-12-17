@@ -11,9 +11,32 @@ VIEW/TABLE/INCREMENTAL models with independent publication of each model; see
 builds; see [PostgreSQL models](#postgresql-models). Model SQL uses the selected
 engine's syntax.
 
-This is the transformation step of a migration: load or expose the raw data,
-build models from it, then load the resulting tables into the target with the
-existing transfer or bulk-migration tasks.
+## Staged Migration {#staged-migration}
+
+Schema Modernization with Staged Migration moves data from an existing schema
+to a new one through a work database, in three stages:
+
+1. **Load**: copy or expose the source (legacy) data in the work database.
+2. **Transform**: build the new schema's tables from it with migration models,
+   and check them with unit and data tests.
+3. **Publish**: load the tested tables into the target with the existing
+   transfer or bulk-migration tasks.
+
+```mermaid
+flowchart LR
+    S[("Source schema<br/>(legacy)")]
+    subgraph W["Work database"]
+        R["Loaded source tables"] -->|"Transform:<br/>models, unit and data tests"| N["New schema tables"]
+    end
+    T[("Target schema<br/>(new)")]
+    S -->|Load| R
+    N -->|Publish| T
+```
+
+Transform is the stage this page describes; it can also run on its own.
+[`runMigrationPipeline`](#one-job-runmigrationpipeline) runs all three stages as
+one job, and [End-to-end with the transfer task](#end-to-end-with-the-transfer-task)
+shows the same flow as separate tasks.
 
 ## `executeMigrationModels`
 
@@ -638,8 +661,9 @@ the selected tables is rejected.
 
 ## One job: `runMigrationPipeline`
 
-`runMigrationPipeline` runs the three steps as one job: the load transfer,
-the unit tests and model builds, and the publish transfer. A pipeline file
+`runMigrationPipeline` runs the three [Staged Migration](#staged-migration)
+stages as one job: the load transfer, the unit tests and model builds
+(Transform), and the publish transfer. A pipeline file
 names the three definitions; paths are relative to it:
 
 ```yaml
@@ -848,7 +872,10 @@ with the definitions that are still current, and runs the others:
 - **MODELS** and **DATA_TESTS** are carried over when LOAD was (or the
   pipeline has no load job), MODELS succeeded and the model definitions are
   unchanged, and all required data tests succeeded (or none were configured).
-  Their verified outputs and tests are carried over together.
+  Their verified outputs and tests are carried over together. When MODELS
+  failed only because the commit acknowledgement was lost, the resume looks up
+  the outcome of that transaction instead; see
+  [Transactions and lost commits](#transactions-and-lost-commits).
 - **PUBLISH** always runs. Staging tables that the failed publish retained are
   released as described above, and so are those of a failed staged load job
   (`STAGED_REPLACE` or `INCREMENTAL`) before that job runs again.
@@ -932,14 +959,18 @@ checked result, so ordinary indexes, grants, comments, extra constraints and
 views that read the table stay in place. A VIEW model uses
 `CREATE OR REPLACE VIEW`. Nothing is dropped, and CASCADE is never used.
 
-These cases are refused before the output changes, and need a manual change for
-now:
+These structural changes are refused before the output changes, unless you set
+`rebuildStructure` (see [Structural rebuild](#structural-rebuild)):
 
 - a table whose columns or primary key differ from the declaration (for a TABLE
   model without declared columns, from the columns its query returns), also
   with `fullRefresh`
 - a view whose column names, types or order would change
 - a model that changes between view and table
+
+These cases are always refused before the output changes, and need a manual
+change:
+
 - a table referenced by a foreign key (including a self-reference), or with
   triggers, rules, row security or policies, inheritance or partitions, identity
   or generated columns, or owned (serial) sequences
@@ -980,6 +1011,53 @@ machine, still exclude each other. A run that cannot get a lock within
 `lockTimeout` fails before any change. These locks only keep sqlapp runs apart;
 they do not stop other programs from writing, and they do not give a consistent
 snapshot of the inputs.
+
+### Structural rebuild {#structural-rebuild}
+
+Set `rebuildStructure` to let a run drop and recreate an output whose kind or
+structure changed. It is off by default and supported on PostgreSQL only.
+
+```groovy
+executeMigrationModels {
+    rebuildStructure = true     // drops and recreates changed outputs; review the log first
+}
+```
+
+The rebuild runs inside the model transaction, so it commits or rolls back with
+the rest of the run, markers and lineage included:
+
+1. Before the first change, the run collects the views that depend on the
+   output, directly or through other views. Each must be a sqlapp-managed view
+   of a model selected in this run and not built yet. Any other dependent
+   object refuses the rebuild: an unmanaged or unselected view, a materialized
+   view, a function, a table column of the row type, and so on. CASCADE is never
+   used, and the selection is never widened.
+2. When the run reaches the model, it drops those views, deepest first, then
+   the output, and creates the output again.
+3. Every later model is built in plan order as usual. A dropped view is
+   created again when its turn comes, so a `TABLE -> VIEW -> TABLE` chain
+   works. Declare references with `/*$ref*/` so that dependent views come after
+   the output in the plan.
+
+A rebuild loses what sqlapp does not recreate: indexes, constraints other than
+the declared primary key, grants, column comments, storage options, triggers on
+dropped views and the owner when it is not the run's user. The command logs the
+rebuilds known before the run, each with the views it recreates and what it
+loses, for example:
+
+```text
+[WARN] Migration model rebuild "mart"."fact" (its columns or primary key differ from the declaration of model fact); recreates views ["mart"."fact_summary"]; loses [index mart.fact_extra, privileges on mart.fact_summary {app=arwdDxt/app,report=r/app}]
+```
+
+The result of each rebuilt model repeats this. A view whose replacement turns
+out to be incompatible, and a table model without declared columns whose query
+returns other columns, are found only when they are built; their losses appear
+in the model result only. Recreate what you need after the run, for example
+grants and indexes, or keep them in a migration that runs afterwards.
+
+An incremental model that needs a rebuild needs `fullRefresh` as well. YugabyteDB,
+CockroachDB, Aurora PostgreSQL and AlloyDB reject `rebuildStructure` until it is
+verified on them.
 
 ### Privileges {#privileges}
 
@@ -1022,15 +1100,174 @@ again later. NULL means the server no longer keeps the status. Inspect the
 outputs in that case. A connection, privilege or query failure is not an
 `aborted` result. The ID alone does not identify the server, so query the same
 primary and database. A confirmed commit does not show that the outputs have
-not changed since. Automatic lookup and pipeline resume integration are planned
-for delivery 1b.
+not changed since.
+
+`runMigrationPipeline` does this lookup for you. When the MODELS step fails
+because the commit acknowledgement was lost after every model was built and
+every required data test passed, the run directory keeps
+`models-uncertain-commit.json` with the run and attempt IDs, the transaction ID
+and its type, and the server version. Resuming that run with `resumeRun` keeps
+the usual checks (latest run, same definitions, same engine) and then looks up
+the transaction on a new connection:
+
+| Status | Resume |
+|---|---|
+| `committed` | Carries over MODELS and DATA_TESTS, as for a step that succeeded |
+| `aborted` | Builds MODELS again |
+| `in progress`, NULL or a failed lookup | Refused, with the query to run by hand |
+
+`committed` proves that the earlier transaction committed, not what the outputs
+contain now. Like any carried-over step, the carry-over assumes that nothing
+changed the outputs since, and does not check it.
 
 ### Pipeline {#pipeline}
 
 `runMigrationPipeline` resolves the same executor and accepts the same
-`replacement` and `lockTimeout`. Existing LOAD, verified PUBLISH, connection
+`replacement`, `lockTimeout` and `rebuildStructure`. `rebuildStructure` is part
+of the configuration fingerprint, so approving the fingerprint approves the
+rebuilds. A review without `allowExecution` lists the rebuilds known from the
+catalog and what they lose when the engine `dataSource` is set. Existing LOAD, verified PUBLISH, connection
 identity, resume, reporting and transfer safety checks are retained.
 Publication is a separate transfer transaction, not a distributed transaction.
+
+### Tree steps (Java) {#tree-steps}
+
+A run can also build hierarchical tree steps (`MigrationTreeStep`) between SQL
+models, in one transaction, through the Java API. A step runs a
+`JdbcTreeDataSession` on the run transaction with
+[`executeInTransaction`](../data/jdbc-tree-data-session.md#running-on-the-callers-transaction),
+so its rows commit or roll back with the models.
+
+```java
+var step = new MigrationTreeStep("explode", "1", List.of("input"),
+        List.of(TableName.of("mart", "orders"), TableName.of("mart", "order_lines")),
+        Replacement.REPLACE, List.of(orders, lines),
+        (session, context) -> {
+            // read context.relation("input"), write rows with session.newRow(...)
+        });
+var plan = MigrationTransformPlan.of(models, List.of(step));
+MigrationModelRunner.run(connection, plan, MigrationModelRunner.Options.DEFAULT);
+```
+
+- `reads` names the models and sources the step reads; `context.relation(name)`
+  resolves them. A model or step that reads a source whose table the step writes
+  runs after the step.
+- `writes` names existing tables; a step does not create schema objects. A table
+  has one writer: two steps, or a step and a model, cannot write the same table.
+- `replacement` is required. `REPLACE` deletes every row of the written tables
+  before the step, children first. It is refused before any change when a
+  foreign key from another table references them, or when they have triggers,
+  rules, row security, inheritance children or a foreign key cycle. It replaces
+  the content, so rows do not accumulate, but generated values (identity,
+  sequence, UUID, time) differ on a rerun. `APPEND` keeps existing rows.
+- `version` stands in for the Java logic in the plan fingerprint; change it when
+  the logic changes. An incremental model downstream of a step is rejected,
+  because its lineage cannot cover the Java logic.
+- The written tables join the run's advisory locks with the model outputs, in
+  one order, before any change. Each step runs in a savepoint.
+- `MigrationTransformPlan.selectWithDownstream` selects steps or models and
+  everything downstream of them.
+
+Tree steps run on PostgreSQL only. Other engines, including YugabyteDB,
+CockroachDB, Aurora PostgreSQL and AlloyDB, reject a plan with steps before any
+change. The model YAML, `executeMigrationModels` and `runMigrationPipeline` can
+declare steps too; see [Tree steps in YAML](#tree-steps-in-yaml).
+
+### Tree steps in YAML {#tree-steps-in-yaml}
+
+The model YAML can declare tree steps in a `steps` list. The work stays a Java
+class, compiled by your build; the YAML names it and declares what it reads and
+writes:
+
+```yaml
+sources:
+  - name: lines
+    table: mart.order_lines        # written by the step, read by summary
+steps:
+  - name: explode
+    class: com.example.migration.ExplodeOrders
+    version: "3"
+    reads: [input]
+    writes: [mart.orders, mart.order_lines]
+    replacement: replace
+    parameters:
+      minimumTotal: 100
+    dataTests:
+      - table: mart.order_lines
+        relationships: { column: order_id, to: mart.orders, field: id }
+      - table: mart.orders
+        rowCount: { min: 1 }
+models:
+  - name: input
+    query: SELECT id, value FROM raw.orders
+  - name: summary
+    materialized: table
+    query: SELECT sum(amount) AS amount FROM /*$source('lines')*/x
+```
+
+```java
+public class ExplodeOrders implements MigrationTreeStep.Work {
+    @Override
+    public void run(JdbcTreeDataSession session, MigrationTreeStep.Context context) throws SQLException {
+        var orders = context.table("orders");           // a table of writes
+        var lines = context.table("order_lines");
+        var minimum = (Number) context.parameters().get("minimumTotal");
+        // read context.relation("input") on context.connection(), write rows with session.newRow(...)
+    }
+}
+```
+
+```groovy
+executeMigrationModels {
+    configurationFile = file('migration/models.yaml')
+    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
+}
+```
+
+- `class` names a public class that implements `MigrationTreeStep.Work` and has
+  a public no-argument constructor. `version`, `writes` and `replacement`
+  (`replace` or `append`) are required. Each `writes` entry is
+  `schema.table`.
+- A step declares no columns. The run reads the written tables from the engine
+  after it has taken its locks, and the engine's foreign keys define the tree.
+  The tables must exist before the run. `context.table(name)` returns one of
+  them and `context.parameters()` the `parameters`.
+- A step's `dataTests` use the rules of model [data tests](#data-tests). `table`
+  names the tested table and is required when the step writes more than one.
+  `relationships.to` may also name a table the same step writes. A failing
+  `error` test rolls back the whole run, the step's rows included.
+- `stepClasspath` (on `executeMigrationModels` and `runMigrationPipeline`)
+  lists the directories and jar files of the step classes. They are loaded by a
+  child class loader of sqlapp's, so they must not contain sqlapp classes.
+  Classes are checked without initialization, also in a pipeline review; an
+  instance is created only when the run builds the step. Without
+  `stepClasspath`, the class must be on sqlapp's own class path.
+- The step fingerprint covers the step definition and a digest of every file of
+  `stepClasspath`, so any change there rebuilds every step with `modifiedOnly`
+  and needs a new pipeline approval. Logic on sqlapp's own class path is not
+  covered: change `version` when it changes. Keep `stepClasspath` to the
+  project's step classes and the libraries they need.
+- The state file and `modifiedOnly` cover steps: a changed step runs again with
+  everything downstream of it. An `append` step that runs again appends again;
+  `modifiedOnly` logs a warning for it. `testOnly` runs no step, every data test
+  runs also with `modifiedOnly`, and `dataTestsEnabled = false` also turns off
+  step data tests.
+- The command logs each step like a model, for example
+  `Migration step explode [REPLACE] SUCCESS 120ms tree step REPLACE: 4 operations, 2 root batches`.
+
+Parameter fingerprints distinguish numbers from strings, including inside nested
+maps and lists; map key order alone is ignored. After upgrading from the earlier
+tree-step fingerprint format, a parameterized step is selected once more by
+`modifiedOnly`. Check `append` steps before replaying them.
+
+In `runMigrationPipeline`, the fingerprint covers the steps and the
+`stepClasspath` digest. With steps, the engine is checked before LOAD, so a run
+on an engine without tree steps stops before loading. MODELS builds the steps
+with the models in one transaction, and a resume carries MODELS over only when
+the steps and the digest are unchanged. To publish a step's tables, list them
+in the publish job's `tables`; the run's contract mapping covers only models
+with declared columns.
 
 ### Real-PostgreSQL tests {#real-postgresql-tests}
 
@@ -1046,12 +1283,37 @@ on Linux, Java 25 and the Gradle Wrapper. On each server, the 8 executor unit
 tests, the 11 executor integration tests and the 6 command/pipeline integration
 tests passed, with no skips. Other major versions were not run for 1a.
 
+## HSQLDB execution {#hsqldb-execution}
+
+HSQLDB 2.7+ supports VIEW, TABLE and INCREMENTAL models through the same commands
+and Gradle tasks. The default AUTO replacement uses DELETE; explicit TRUNCATE
+and custom lock timeouts are rejected. DDL is not transactional: each model's
+rows and incremental lineage publish together, but later model/data-test
+failures retain earlier publications. Use a writable auto-commit connection,
+existing schemas and the default case-sensitive collation. Callers coordinate
+other output writers and schema changes. See the
+[HSQLDB Transform guide](../../sqlapp-core-hsql/README.md#sqlapp-transform) for
+supported scalar types, parameter handling, ownership and failure recovery.
+
+## SQLite execution {#sqlite-execution}
+
+SQLite 3.37+ supports VIEW, TABLE and INCREMENTAL models in main through the same
+commands and tasks. AUTO uses DELETE. The Runner owns one transaction covering
+DDL, rows, ownership, lineage and data tests, and takes the database writer lock
+before evaluating models. Undeclared outputs use STRICT ANY to preserve native
+storage classes. Declared scalar types are checked before publication; exact
+decimal and temporal declarations require supported explicit projections.
+TRUNCATE, custom lock timeouts and attached-database outputs are rejected.
+See the [SQLite Transform guide](../../sqlapp-core-sqlite/README.md#sqlapp-transform)
+for type, ownership, parameter, concurrency and rollback details.
+
 ## Distributed PostgreSQL-compatible engines {#distributed-postgresql-compatible-engines}
 
 YugabyteDB (PG15 YSQL) and CockroachDB 24.3+ support VIEW, TABLE and INCREMENTAL
 models through the same commands. Leave `replacement` unset (`AUTO`) for DELETE;
 explicit TRUNCATE is rejected. The complete model run, including data tests,
-commits or rolls back together. Schema rebuilds remain unsupported.
+commits or rolls back together. Structural rebuilds (`rebuildStructure`) remain
+unsupported.
 
 YSQL requires transactional DDL and advisory locks enabled explicitly on the
 server; sqlapp checks these capabilities without changing server feature flags.

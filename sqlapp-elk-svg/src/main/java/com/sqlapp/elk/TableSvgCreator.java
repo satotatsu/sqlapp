@@ -478,6 +478,8 @@ public class TableSvgCreator {
 
 	private void drawCrossSchemaRelations(IndentStringBuilder svg, List<CrossSchemaRelation> relations) {
 		for (CrossSchemaRelation relation : relations) {
+			appendRelationGroup(svg, tableKey(relation.referencingTable.getTable()),
+					tableKey(relation.referencedTable.getTable()));
 			ElkNode referencedNode = relation.referencedTable.getNode();
 			ElkNode referencingNode = relation.referencingTable.getNode();
 			double referencedLeft = getAbsoluteX(relation.referencedSchema, relation.referencedTable);
@@ -516,6 +518,7 @@ public class TableSvgCreator {
 					"<path class='relation cross-schema' data-constraint='%s' d='%s' fill='none' "
 							+ "stroke='#1565C0' stroke-width='1.5'%s marker-start='%s' marker-end='%s' />",
 					constraintName, pathData, dash, markerUrl("one"), markerUrl("manyAuto")));
+			svg.appendLine("</g>");
 		}
 	}
 
@@ -645,6 +648,7 @@ public class TableSvgCreator {
 			childPort.setProperty(CoreOptions.PORT_SIDE, PortSide.NORTH);
 
 			ElkEdge edge = ElkGraphUtil.createEdge(tableNode.getRootNode());
+			edge.setIdentifier(tableKey(inherit));
 			edge.getSources().clear();
 			edge.getTargets().clear();
 
@@ -780,6 +784,7 @@ public class TableSvgCreator {
 			}
 		}
 		for (ElkEdge edge : tableNode.getInheritanceEdges()) {
+			appendRelationGroup(svg, tableKey(tableNode.getTable()), edge.getIdentifier());
 			for (ElkEdgeSection section : edge.getSections()) {
 				StringBuilder pathData = new StringBuilder();
 				pathData.append(String.format(Locale.ROOT, "M%f,%f ", section.getStartX() + offsetX,
@@ -797,8 +802,11 @@ public class TableSvgCreator {
 								+ "stroke-width='1.5' stroke-dasharray='4' marker-end='%s' />",
 						pathData.toString(), markerUrl("inherits")));
 			}
+			svg.appendLine("</g>");
 		}
 		for (ForeignKeyConstraintNode fkNode : tableNode.getForeignKeyConstraintNodes()) {
+			appendRelationGroup(svg, tableKey(tableNode.getTable()),
+					tableKey(fkNode.getForeignKeyConstraint().getRelatedTable()));
 			ElkEdge edge = fkNode.getEdge();
 			ElkPort srcPort = (ElkPort) edge.getSources().get(0);
 			ElkPort tgtPort = (ElkPort) edge.getTargets().get(0);
@@ -892,8 +900,26 @@ public class TableSvgCreator {
 				svg.appendLine(String.format(Locale.ROOT, "<text x='%f' y='%f' class='edge-label'>%s</text>", x,
 						y + EDGE_LABEL_BASELINE, builder.toSvgText(x)));
 			}
+			svg.appendLine("</g>");
 		}
 
+	}
+
+	private void appendRelationGroup(IndentStringBuilder svg, String source, String target) {
+		svg.appendLine(String.format(Locale.ROOT, "<g data-source='%s' data-target='%s'>",
+				EscapeUtils.escapeXml(source), EscapeUtils.escapeXml(target)));
+	}
+
+	/** Length-prefixed components keep quoted dots and absent names unambiguous. */
+	private String tableKey(Table table) {
+		StringBuilder key = new StringBuilder();
+		for (String name : new String[] { table.getCatalogName(), table.getSchemaName(), table.getName() }) {
+			key.append(name == null ? -1 : name.length()).append(':');
+			if (name != null) {
+				key.append(name);
+			}
+		}
+		return key.toString();
 	}
 
 	private String toSvg(TableNode tableNode, boolean withOffset) {
@@ -921,7 +947,11 @@ public class TableSvgCreator {
 		double x = node.getX() + offsetX;
 		double y = node.getY() + offsetY;
 		String url = urlFunction.apply(table);
-		svg.appendLine(String.format(Locale.ROOT, "<g transform='translate(%f, %f)'>", x, y));
+		svg.appendLine(String.format(Locale.ROOT,
+				"<g data-table-key='%s' data-table-name='%s' data-logical-name='%s' data-schema-name='%s' data-catalog-name='%s' transform='translate(%f, %f)'>",
+				EscapeUtils.escapeXml(tableKey(table)), EscapeUtils.escapeXml(table.getName()),
+				EscapeUtils.escapeXml(table.getDisplayName()), EscapeUtils.escapeXml(table.getSchemaName()),
+				EscapeUtils.escapeXml(table.getCatalogName()), x, y));
 		svg.addIndentLevel(1);
 		svg.appendLine(String.format(Locale.ROOT,
 				"<rect width='%f' height='%f' fill='#fff' stroke='#455A64' stroke-width='1.2' rx='4'/>",

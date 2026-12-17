@@ -1,0 +1,20 @@
+Bundled third-party syntax highlighting assets
+
+Prism, cdnjs distribution 9000.0.1
+Copyright (c) 2012 Lea Verou
+License: MIT; see prism/9000.0.1/LICENSE for the complete license.
+Sources: https://cdnjs.cloudflare.com/ajax/libs/prism/9000.0.1/
+Upstream license: https://github.com/PrismJS/prism/blob/v1.30.0/LICENSE
+The original distribution identifier is retained; it is not an npm version.
+
+Highlight.js 11.11.1
+Copyright (c) 2006, Ivan Sagalaev; other contributors as noted in the source files.
+License: BSD 3-Clause; see highlight.js/11.11.1/LICENSE for the complete license.
+Sources: https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/
+Upstream license: https://github.com/highlightjs/highlight.js/blob/11.11.1/LICENSE
+
+JavaScript and CSS files are unmodified copies of the previously referenced CDN
+releases. Their original notices are retained. LICENSE files were obtained from
+the upstream license URLs above. SOURCES.sha256 records source URLs and SHA-256
+checksums. No downloading is performed when generating sqlapp documentation.
+Include this notice and the full LICENSE files when distributing generated HTML.

@@ -58,6 +58,62 @@ public class GenerateHtmlDocsCommandTest {
 	// protected File testProjectDir = new File("./");
 
 	@Test
+	void generatesOfflineAssetsAndRedistributionNoticesForBothHighlighters() throws Exception {
+		for (HighlightMethod method : HighlightMethod.values()) {
+			Catalog catalog = new Catalog("DB");
+			Schema schema = new Schema("PUBLIC");
+			Table table = new Table("ORDERS");
+			table.getColumns().add(new Column("ID").setDataType(DataType.BIGINT));
+			schema.getTables().add(table);
+			catalog.getSchemas().add(schema);
+			Path output = testProjectDir.toPath().resolve(method.name());
+			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
+			command.setCatalog(catalog);
+			command.setOutputDirectory(output.toFile());
+			command.setMultiThread(false);
+			command.getRenderOptions().setHighlightMethod(method);
+			command.run();
+			assertTrue(Files.isRegularFile(output.resolve("assets/NOTICE.txt")));
+			assertTrue(Files.isRegularFile(output.resolve("assets/SOURCES.sha256")));
+			for (String line : Files.readAllLines(output.resolve("assets/SOURCES.sha256"))) {
+				if (line.isBlank() || line.startsWith("#")) {
+					continue;
+				}
+				String[] parts = line.split("  ", 2);
+				byte[] bytes = Files.readAllBytes(output.resolve("assets").resolve(parts[1]));
+				String digest = java.util.HexFormat.of()
+						.formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+				assertEquals(parts[0], digest, parts[1]);
+			}
+			for (HighlightMethod licensed : HighlightMethod.values()) {
+				String path = licensed.getCommonPath() + licensed.getVersion() + "/LICENSE";
+				try (var bundled = getClass().getResourceAsStream(path)) {
+					assertTrue(
+							java.util.Arrays.equals(bundled.readAllBytes(), Files.readAllBytes(output.resolve(path))),
+							path);
+				}
+			}
+			var references = java.util.regex.Pattern.compile("<(?:script|link)\\b[^>]*(?:src|href)=\"([^\"]+)\"");
+			try (var pages = Files.walk(output)) {
+				for (Path page : pages.filter(path -> path.toString().endsWith(".html")).toList()) {
+					String html = Files.readString(page);
+					assertFalse(html.contains("jquery"), page.toString());
+					assertTrue(html.contains("assets/NOTICE.txt"), page.toString());
+					var matcher = references.matcher(html);
+					int count = 0;
+					while (matcher.find()) {
+						String path = matcher.group(1);
+						assertFalse(path.startsWith("//") || path.contains(":"), path);
+						assertTrue(Files.isRegularFile(page.getParent().resolve(path)), page + " -> " + path);
+						count++;
+					}
+					assertEquals(method.getJs().length + method.getCss().length, count, page.toString());
+				}
+			}
+		}
+	}
+
+	@Test
 	void encodesMermaidDownloadFileNames() {
 		RelationImageHolder holder = new RelationImageHolder(new File("diagram.svg"), "", "");
 		holder.setMermaidFile(new File("図 & 100%+#.mmd"));
@@ -236,6 +292,13 @@ public class GenerateHtmlDocsCommandTest {
 
 			String html = Files.readString(output.resolve("relationships.html"));
 			assertTrue(html.contains("href=\"#Compact\""));
+			assertTrue(html.contains("data-diagram-modes"));
+			assertTrue(html.contains("data-name-mode=\"physical\" data-detail-mode=\"compact\""));
+			assertTrue(html.contains("data-mode-axis=\"name\""));
+			assertTrue(html.contains("data-mode-axis=\"detail\""));
+			assertTrue(html.contains("document.querySelectorAll('.tabs')"));
+			assertFalse(html.contains("//code.jquery.com/"));
+			assertFalse(html.contains("function activateTabs("));
 			assertEquals(logical, html.contains("href=\"#LogicalCompact\""));
 			assertEquals(logical, html.contains("href=\"#LogicalFull\""));
 			for (String suffix : logical ? java.util.List.of("", "_logical") : java.util.List.of("")) {
@@ -373,6 +436,30 @@ public class GenerateHtmlDocsCommandTest {
 	}
 
 	private void assertMermaidDownloads(Path output) throws IOException {
+		// Verify the common viewer on overview, viewpoint, schema and table pages.
+		var frames = java.util.regex.Pattern.compile("<iframe[^>]*class=\"diagram-frame\"[^>]*>");
+		try (var paths = Files.walk(output)) {
+			for (Path html : paths.filter(path -> path.toString().endsWith(".html")).toList()) {
+				String content = Files.readString(html);
+				var matcher = frames.matcher(content);
+				if (!matcher.find()) {
+					continue;
+				}
+				assertTrue(content.contains("id=\"diagram-controls\""), html.toString());
+				assertTrue(content.contains("data-diagram-action=\"fit\""), html.toString());
+				assertTrue(content.contains("<template class=\"diagram-source\">&lt;svg"), html.toString());
+				assertTrue(content.contains("class=\"diagram-search\" hidden"), html.toString());
+				assertTrue(content.contains("class=\"diagram-legend\""), html.toString());
+				assertTrue(content.contains("<dt>NN</dt>"), html.toString());
+				assertTrue(content.contains("aria-controls"), html.toString());
+				assertTrue(content.contains("data-table-key="), html.toString());
+				assertTrue(content.contains("class=\"diagram-open\" target=\"_blank\" rel=\"noopener\""));
+				assertTrue(content.contains("class=\"diagram-download\" download"));
+				do {
+					assertTrue(matcher.group().matches(".*title=\"[^\"]+\".*"), html.toString());
+				} while (matcher.find());
+			}
+		}
 		try (var paths = Files.walk(output.resolve("diagrams"))) {
 			for (Path svg : paths.filter(path -> path.toString().endsWith(".svg")).toList()) {
 				Path mmd = svg.resolveSibling(svg.getFileName().toString().replaceFirst("\\.svg$", ".mmd"));

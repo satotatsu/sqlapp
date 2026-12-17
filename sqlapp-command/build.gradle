@@ -16,14 +16,14 @@ dependencies {
 	testRuntimeOnly project(':sqlapp-core-mdb')
 	testImplementation('io.github.spannm:ucanaccess:5.2.0')
 	//JDBC
-	api("com.zaxxer:HikariCP:7.0.2")
+	api("com.zaxxer:HikariCP:7.1.0")
 	
 	[
 		'poi'
 		, 'poi-scratchpad'
 		, 'poi-ooxml'
 	].each { name ->
-		api("org.apache.poi:${name}:5.5.1"){
+		api("org.apache.poi:${name}:6.0.1"){
 			exclude group: 'stax', module: 'stax-api'
 			exclude group: 'xml-apis', module: 'xml-apis'
 		}
@@ -40,6 +40,7 @@ dependencies {
 	testImplementation project(':sqlapp-core-oracle')
 	testImplementation project(':sqlapp-core-postgres')
 	testImplementation project(':sqlapp-core-sqlserver')
+	testImplementation project(':sqlapp-core-sqlite')
 	// Migration models are executed on DuckDB.
 	testImplementation project(':sqlapp-core-duckdb')
 	testImplementation('org.duckdb:duckdb_jdbc:2.0.0.1')

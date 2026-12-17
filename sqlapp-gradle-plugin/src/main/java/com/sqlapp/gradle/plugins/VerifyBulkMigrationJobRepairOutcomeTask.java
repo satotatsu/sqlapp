@@ -22,31 +22,85 @@ import com.sqlapp.data.db.command.migration.bulk.VerifyBulkMigrationJobRepairOut
 @DisableCachingByDefault(because = "Command execution has not been validated for build caching")
 public abstract class VerifyBulkMigrationJobRepairOutcomeTask
 		extends AbstractTask<VerifyBulkMigrationJobRepairOutcomeCommand> {
-	public void call(final Action<VerifyBulkMigrationJobRepairOutcomeTask> action) { action.execute(this); }
+	public void call(final Action<VerifyBulkMigrationJobRepairOutcomeTask> action) {
+		action.execute(this);
+	}
 
-	@InputFile @PathSensitive(PathSensitivity.RELATIVE)
+	@InputFile
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getApprovedRepairPlanFile();
-	@Input @Optional public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
-	@Input @Optional public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
-	@Input @Optional public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
-	@Input @Optional public abstract Property<Long> getMaxEvidenceFileSizeBytes();
-	@InputDirectory @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedApprovedRepairPlanFileFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxApprovedRepairPlanAgeSeconds();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxApprovedRepairPlanFileSizeBytes();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxEvidenceFileSizeBytes();
+
+	@InputDirectory
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract DirectoryProperty getRepairReportDirectory();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getRepairExecutionReportFile();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getRepairFailureReportFile();
-	@InputFiles @Optional @PathSensitive(PathSensitivity.RELATIVE)
+
+	@InputFiles
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract RegularFileProperty getPostRepairVerificationReportFile();
-	@Input @Optional public abstract Property<String> getExpectedRepairExecutionReportFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedRepairFailureReportFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedPostRepairVerificationReportFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedMigrationPlanFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedRepairPlanFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedConfigurationFingerprint();
-	@Input @Optional public abstract Property<String> getExpectedStatus();
-	@Input @Optional public abstract Property<Long> getMaxEvidenceAgeSeconds();
-	@OutputFile @Optional public abstract RegularFileProperty getOutcomeReportFile();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedRepairExecutionReportFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedRepairFailureReportFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedPostRepairVerificationReportFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedMigrationPlanFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedRepairPlanFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedConfigurationFingerprint();
+
+	@Input
+	@Optional
+	public abstract Property<String> getExpectedStatus();
+
+	@Input
+	@Optional
+	public abstract Property<Long> getMaxEvidenceAgeSeconds();
+
+	@OutputFile
+	@Optional
+	public abstract RegularFileProperty getOutcomeReportFile();
 
 	@Override
 	protected void beforeRun(final VerifyBulkMigrationJobRepairOutcomeCommand command) {
@@ -63,7 +117,8 @@ public abstract class VerifyBulkMigrationJobRepairOutcomeTask
 		setFile(getPostRepairVerificationReportFile(), command::setPostRepairVerificationReportFile);
 		set(getExpectedRepairExecutionReportFingerprint(), command::setExpectedRepairExecutionReportFingerprint);
 		set(getExpectedRepairFailureReportFingerprint(), command::setExpectedRepairFailureReportFingerprint);
-		set(getExpectedPostRepairVerificationReportFingerprint(), command::setExpectedPostRepairVerificationReportFingerprint);
+		set(getExpectedPostRepairVerificationReportFingerprint(),
+				command::setExpectedPostRepairVerificationReportFingerprint);
 		set(getExpectedMigrationPlanFingerprint(), command::setExpectedMigrationPlanFingerprint);
 		set(getExpectedRepairPlanFingerprint(), command::setExpectedRepairPlanFingerprint);
 		set(getExpectedConfigurationFingerprint(), command::setExpectedConfigurationFingerprint);
@@ -72,12 +127,17 @@ public abstract class VerifyBulkMigrationJobRepairOutcomeTask
 		setFile(getOutcomeReportFile(), command::setOutcomeReportFile);
 	}
 
-	private static void setFile(final RegularFileProperty property, final java.util.function.Consumer<java.io.File> setter) {
-		if (property.isPresent()) { setter.accept(property.get().getAsFile()); }
+	private static void setFile(final RegularFileProperty property,
+			final java.util.function.Consumer<java.io.File> setter) {
+		if (property.isPresent()) {
+			setter.accept(property.get().getAsFile());
+		}
 	}
 
 	private static <T> void set(final Property<T> property, final java.util.function.Consumer<T> setter) {
-		if (property.isPresent()) { setter.accept(property.get()); }
+		if (property.isPresent()) {
+			setter.accept(property.get());
+		}
 	}
 
 	@Override

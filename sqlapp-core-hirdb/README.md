@@ -177,12 +177,12 @@ behavior still require verification with the actual driver.
 Only basic table metadata is currently a recreation target. CHECK and foreign-key
 recreation require the encoding and referenced primary-key information described
 above. Basic FIX and single-server SHARE FIX table definitions are supported;
-partitioned table recreation is rejected. Other plugin indexes
+single-column numeric range partitions are supported. Other partition schemes and plugin indexes
 also fail explicitly. Basic NULL-exclusion indexes are supported. Generic JDBC
 column metadata is not a complete representation of HiRDB-specific attributes;
 Native defaults, SYSTEM GENERATED dates/times, suppression, compression and
 single-area BLOB placement/recovery are enriched by the existing column-set query.
-Partitioned LOBs, reserved/update-only columns and character-set DDL remain unsupported.
+Partitioned and nested LOB placement is implemented as detailed below; reserved/update-only columns and character-set DDL remain unsupported.
 
 ## Remaining work before claiming server support
 
@@ -190,11 +190,11 @@ Partitioned LOBs, reserved/update-only columns and character-set DDL remain unsu
 | --- | --- |
 | General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
 | Temporary tables | GLOBAL TEMPORARY TABLE, basic primary keys and B-tree indexes, lifetime metadata and recreation are implemented. COMMIT/ROLLBACK and session lifetime were verified using a dedicated temporary RD area. CHECK/FK/cluster definitions and specialized table kinds remain unsupported. |
-| Physical metadata | Basic FIX/SHARE FIX definitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. Partitioned tables/LOBs, reserved/update-only columns and character-set DDL remain unsupported. |
-| Indexes | Other plugins, partial-structure XML and partitioned indexes remain unsupported. |
-| Routine/type metadata | Array function DROP signatures, general UDT metadata and external routine variants remain unsupported. |
+| Physical metadata | Basic FIX/SHARE FIX definitions, numeric range partitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. HASH1 and numeric range tables with explicitly placed B-tree partitions are supported; mixed/matrix and partitioned LOB layouts are document-tested as detailed below; reserved/update-only columns and character-set DDL remain unsupported. |
+| Indexes | Other plugins and partial-structure XML remain unsupported. Divided B-tree indexes retain ordered RD-area placement. |
+| Routine/type metadata | Attribute UDTs, qualified UDT columns and source-backed member methods are implemented. Inherited types and direct BLOB attribute placement are supported; ambiguous nested UDT allocation paths, array function DROP signatures and external runtime variants remain unsupported or unverified. |
 | Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
-| Administration | Catalog, privilege and synonym operations are not claimed as supported. |
+| Administration | Explicit table privileges support bulk reading and GRANT/REVOKE. Catalog, user/RD-area privileges, delegation, role and synonym operations remain unimplemented. |
 | Data transfer | Selected scalar batch and BLOB byte-array transfers were verified. Arrays/XML/interval JDBC transfer, native bulk loading and warning cases remain unverified or unsupported. CREATE/DROP TABLE survive rollback on 10-00. |
 | Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
 
@@ -388,13 +388,13 @@ DELETEのCOMMIT時消去、PRESERVEのCOMMIT後保持、ROLLBACK、
 CHECK・外部キー・クラスタキーは拒否し、ALTERも拒否します。
 未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
 
-The latest 10-00 regression run passed 28 selected real-database tests with no skips,
+The latest 10-00 regression run passed 41 selected real-database tests (one additional capacity test skipped),
 including the temporary-table data-lifetime test.
 It excluded XML index creation because its dedicated LOB area had already been
 removed; the schema-wide read-only test still included the existing SI_IDX.
 Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
 and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
-The offline module check passed 77 tests. SQLAPP_HIRDB_TEMP and its dedicated
+The offline module check passed 103 tests. SQLAPP_HIRDB_TEMP and its dedicated
 32MB file system are intentionally retained for subsequent temporary-data tests.
 
 ## Temporary tables (10-00)
@@ -575,4 +575,405 @@ rollback behavior.
 今回の一括対応では、WITH DEFAULT・DATE/TIMEのSYSTEM GENERATED、文字列SUPPRESS、
 BINARY/XML圧縮、BLOBの単一領域配置・RECOVERY指定、単一サーバでのSHARE FIX定義を
 実装・検証しました。BLOB長の無視も修正しています。共有表のDML・並列サーバ運用、
-分割表／分割LOB、更新専用列・予備列などは残っています。
+範囲分割以外の分割表／分割LOB、更新専用列・予備列などは残っています。
+
+## Range partitions, UDTs and table privileges (10-00)
+
+Single-column numeric range partitioning uses the ordinary `Table.partitioning`
+model with `PartitioningType.Range`, one NOT NULL SMALLINT/INT/DECIMAL/NUMERIC key,
+and ordered partitions whose `tableSpaceName` identifies an RD area. Finite
+`highValue` boundaries must have `highValueInclusive=true`; the final partition
+uses `MAXVALUE`. This is a documented exception to the project's half-open
+default: HiRDB stores values **up to and including** each finite boundary.
+Integer and decimal boundaries are checked for exact representability. Adjacent
+RD areas must differ. Logical partition names are not emitted by native SQL;
+metadata uses P1, P2, etc. An explicit lower bound is not supported.
+
+Tables with numeric RANGE or numeric composite HASH1 partitions and
+explicit B-tree partition placement can be recreated. Partitioned primary keys and BLOBs and numeric multiple-column HASH1 are
+supported as detailed below. String-boundary layouts, other hash functions,
+temporary/shared partitioning and partition ALTER fail explicitly. Numeric
+RANGE/RANGE matrix generation and reading are document-tested only. The table reader fetches all requested partition rows in one
+additional SQL_DIV_TABLE query, checks ordinals and the unbounded terminal row,
+and never queries per partition. A table set without partitions still uses the
+existing seven calls; a partitioned set uses eight.
+
+UDTs use `Type.columns` with native types, declared attribute order and
+`hirdb.ENCAPSULATION_LEVEL` (PRIVATE/PUBLIC/PROTECTED). The type specific
+`hirdb.CONSTRUCTOR_VISIBILITY` preserves constructor access (default PRIVATE).
+`hirdb.NO_SPLIT=Y` retains the native attribute qualifier. Catalog joins read
+attributes and constructor visibility in one query and compare against N_ATTR.
+The server does not store complete CREATE TYPE text for attribute-only types.
+Source-backed member methods are read in a second **set-based** query, with
+strict `hirdb.metadataCharset` decoding, visibility and count validation. Their
+declarations plus modeled attributes become a complete executable `definition`;
+the columns remain supplemental metadata. Missing/invalid member sources fail.
+Parent identity is preserved as `hirdb.SOURCE_SCHEMA`/`hirdb.SOURCE_NAME` and
+emitted as UNDER. Attributes represent only declarations in that type, excluding
+inherited attributes. BLOB(n) attributes are supported. Bulk type CREATE sorts
+parents/dependencies before children; DROP reverses this order. Cycles and
+duplicate identities fail. Commented UDT generation remains unsupported.
+
+UDT table columns retain a qualified `hirdb.UDT_OWNER`/`hirdb.UDT_NAME` identity
+as `DataType.STRUCT`. The existing column-set join resolves the native type;
+the generic reader's extra scan of every schema type is bypassed. Large-binary and partitioned LOB UDT column storage is rejected rather than
+losing placement. Direct BLOB attributes use column specifics
+`hirdb.LOB_ATTRIBUTE.<attributeName>=<RD area>` and optional
+`hirdb.RECOVERY_TYPE=A/P/N`. The column-set join reads SQL_DIV_COLUMN and
+validates allocation count without extra queries. Nested paths are now supported when catalog depth/leaf names identify a unique
+path through the batched type graph; ambiguous paths fail explicitly. Native constructor SQL is used for data tests;
+automatic UDT literal conversion and JDBC value transfer are not implemented.
+NOT NULL, arrays, lengths and scales on abstract columns are rejected.
+
+The table privilege entry point composes the shared model with safe native options:
+
+```java
+var right = ((HiRDB) dialect).createTablePrivilege("APP", "T", "PUBLIC", "SELECT");
+var grant = dialect.createSqlFactoryRegistry().createSql(right, SqlType.GRANT);
+var revoke = dialect.createSqlFactoryRegistry().createSql(right, SqlType.REVOKE);
+```
+
+SELECT, INSERT, UPDATE, DELETE and ALL are supported. The standard catalog
+ObjectPrivilegeReader reads explicit grants in one SQL_TABLE_PRIVILEGES query;
+implicit owner rights (G flags/owner rows) are not replayed. Native HiRDB has no
+GRANT OPTION or hierarchy clause here, so those options, specific names and deny
+states fail instead of being dropped. The convenience entry point disables the
+shared model's default hierarchy flag; manually built ObjectPrivilege models
+must do the same. Execution still requires the appropriate connected owner.
+User creation/removal and DBA/SCHEMA/CONNECT rights are described below.
+RD-area grants are now supported as described below; role administration is outside this implementation.
+
+Real tests recreate a range table in the existing RDDATA10/SIUSER11 areas and
+verify 99/100/101 around an inclusive boundary. They recreate a UDT with public
+and private attributes, a UDT-valued table and a member-function type; the native
+constructor yields a non-NULL value and the recreated public function returns 7.
+Four PUBLIC privileges are individually granted, read and revoked on a dedicated
+table. Existing sample objects and RD-area definitions are not changed.
+
+`createTablePrivilege` is an additive HiRDB-specific API. Exported Schema models
+now include partition bounds, Types, STRUCT columns and explicit privileges.
+No shared-core API or module dependency changed. Type batches are dependency
+ordered, but whole-catalog replay still requires review for unsupported features
+and explicit authentication secrets for account creation.
+
+今回の一括対応では、数値1列の範囲分割、属性付きUDT・ソースを取得できるメソッド、
+UDT列、表のGRANT／REVOKEを実装・実機確認しました。分割境界はHiRDBの包含上限を
+明示して保持します。続く対応で、継承型・直接BLOB属性を持つ型、HASH1分割と通常B-treeの
+分割索引、ユーザ作成・削除とDBA／SCHEMA権限も実装・実機確認しました。ネストしたUDTの
+LOB配置、複数列HASH1、分割PK・分割LOB、RDエリア権限も追加対応しました。
+多次元分割は数値2次元の範囲分割を実装していますが、実機にAdvanced High Availabilityがないため
+ドキュメントと模擬カタログでの検証のみです。続く対応で混在RANGE/HASH1と多次元PK／LOB配置も
+実装・模擬検証し、分割ネストUDTのLOB配置は実機確認しました。権限委譲などは未対応です。
+全機能の実装完了を意味するものではありません。
+
+## Inheritance, LOB attributes, divided indexes and account rights (10-00)
+
+`PartitioningType.Hash` generates NOT NULL numeric-key flexible HASH1
+partitioning (multiple keys are now supported as detailed below). Each partition
+supplies only `tableSpaceName`, without bounds.
+The reader checks native hash function and key count in the existing batched
+partition query. RANGE bounds remain inclusive as documented above.
+
+For a divided B-tree `Index`, set `index.partitioning` to a `Partitioning` whose
+only contents are ordered `Partition.tableSpaceName` entries. Leave its type,
+keys and bounds unset: routing is inherited from the table, not independently
+specified by the index. Supply one entry per table partition. The index reader
+fetches SQL_DIV_INDEX once for the entire requested set when needed; ordinary
+indexes incur no additional query. Divided primary keys now retain ordered native placement in constraint specifics;
+cluster/plugin matrix layouts are now modeled below, subject to AHA/capacity verification limits.
+
+The standard catalog `UserReader` reads account names, DBA status and native
+SCHEMA privilege flag, never passwords. `UserPrivilegeReader` reads CONNECT,
+DBA and explicit SCHEMA grants in one SQL_USERS query. SCHEMA flag S means
+schema ownership; it is retained on User, not fabricated as a SCHEMA grant.
+Reading SQL_USERS requires native DBA or audit authority.
+
+```java
+var account = new User("APPTEST").setPassword(passwordFromCaller);
+var create = registry.createSql(account, SqlType.CREATE);
+var right = new UserPrivilege().setGranteeName("APPTEST").setPrivilege("DBA");
+var grant = registry.createSql(right, SqlType.GRANT);
+var revoke = registry.createSql(right, SqlType.REVOKE);
+var remove = registry.createSql(account, SqlType.DROP);
+```
+
+User CREATE emits native GRANT CONNECT (or GRANT DBA for `admin=true`) with an
+explicit password. Native GRANT may also update an existing account/password;
+callers must verify the intended account identity before execution. Account
+names and passwords use 1..30 ASCII letters/digits beginning with a letter;
+underscores are invalid authorization identifiers. Passwords are emitted quoted
+to preserve case. Live JDBC authentication was verified using uppercase secrets;
+mixed-case driver authentication conventions remain unverified. Do not log
+credential-bearing SQL. Reader output has no password and cannot recreate an
+account until the caller supplies one. OS authentication, account locking,
+expiry, default schema and delegation/deny options are rejected. Bare CONNECT
+GRANT through UserPrivilege is rejected because it can remove authentication;
+use User CREATE with an explicit password instead. DROP emits REVOKE CONNECT:
+first revoke DBA and remove owned schemas explicitly, as required by HiRDB.
+
+Dedicated real tests recreated an inherited type containing BLOB(1024),
+recreated its table allocation in existing RLOB1, and preserved binary bytes
+through an attribute UPDATE/SELECT. RANGE and HASH1 indexes were read/recreated
+with two RD areas and queried around 99/100/101. A dedicated account was created,
+authenticated, granted/revoked DBA and SCHEMA, and allowed SELECT only while the
+explicit table grant was present. The account, tables, indexes and types were
+removed after verification. Existing USER1 rights and sample objects were
+preserved; no RD area was created or resized for these tests.
+
+Remaining unsupported scope includes other hash functions, ambiguous nested LOB paths, user
+delegation/role administration, and the
+operation limitations in the capability table above. This does not claim full HiRDB SQL
+coverage.
+
+The current verification command was `gradlew.bat -I .tmp/hirdb-isolated-build.gradle
+-I .tmp/hirdb-selected-tests.gradle :sqlapp-core-hirdb:check
+:sqlapp-core-hirdb:hirdbIntegrationTest -PhirdbDriverJar=<local driver jar>`.
+All 103 offline tests passed. Of 42 selected live tests, 41 passed and one
+partitioned XML capacity test skipped. The live
+selection excludes only `xmlPluginIndexRecreatesFromMetadata`: its dedicated
+XML LOB area was previously removed. Existing SI_IDX metadata remains verified.
+Catalog verification found zero remaining dedicated test tables, types, indexes
+and accounts, with USER1 DBA=Y/SCHEMA=S and SI_IDX unchanged. No shared module
+behavior was changed. User metadata and additional native placement details now
+appear in exported catalogs; SQL_USERS access requires appropriate authority.
+
+## Composite partitions, divided PK/BLOB, nested LOB paths and RD areas (10-00)
+
+Numeric HASH1 keys can now contain up to 16 distinct NOT NULL numeric columns.
+`hirdb.FIX_HASH=Y` on Table emits FIX HASH; the default remains flexible HASH.
+Native 10-00 rejects PRIMARY KEY on flexible HASH, so the factory fails before
+emitting that combination. Multiple-column FIX HASH with a divided PK was
+recreated and duplicate-key enforcement was verified on the real server.
+
+A divided primary key stores ordered RD areas in UniqueConstraint specifics
+`hirdb.RDAREA_PARTITION.1`, `.2`, etc. The backing Index's partitioning is not
+used because UniqueConstraint XML does not serialize that layout. Ordinary
+index partitioning continues to use the shared Index.partitioning model.
+Primary-key partitions are fetched in one additional SQL_DIV_INDEX query for
+the requested set, never per key. Partition counts must match the table layout.
+
+A partitioned BLOB column uses `hirdb.LOB_PARTITION.1`, `.2`, etc., with one
+distinct LOB RD area per table partition; do not combine this with LOB_RDAREA.
+The existing column-set query reads and validates every ordinal and count.
+A RANGE table with divided PK and BLOB was recreated in RDDATA10/SIUSER11 and
+RLOB1/SQLAPP_HIRDB_LOB2. Rows 99, 100 and 101 preserved their binary bytes and
+PK uniqueness after recreation. SILOB11 is occupied by the sample XML plugin;
+it was not reused or changed.
+
+Nested UDT LOB placement uses a path such as
+`hirdb.LOB_ATTRIBUTE.A..B=RLOB1`. Every component is quoted separately in DDL.
+SQL_DIV_COLUMN exposes a leaf name and depth, not a complete path. Therefore,
+when nested or inherited storage is present, one additional query reads the
+non-system type/attribute graph across schemas. Java resolves reachable paths,
+checks declared counts, cycles and missing types, and caches results within
+that read. This is a constant-query alternative to per-type recursive SELECTs;
+no cross-connection cache is retained. Multiple matching leaf/depth paths fail
+rather than choosing an allocation. Partitioned UDT LOB storage is now supported as described below. A real nested constructor/attribute update preserved BLOB bytes.
+
+Two-dimensional numeric RANGE/RANGE matrices use ordinary Table.partitioning:
+RANGE primary/subpartitioning types, one key per axis, inclusive finite high
+bounds plus terminal MAXVALUE on each axis, parent Partitions for rows and
+SubPartitions for cells. Parent RD areas are unset; each cell supplies a distinct
+RD area. All rows must have the same second-axis boundaries. CREATE emits
+PARTITIONED BY MULTIDIM. The reader batches SQL_DIV_TABLE plus SQL_PARTKEY,
+checks complete row-major cells and reconstructs both axes. Mock catalog tests
+cover multiple tables, query counts, missing cells and inconsistent bounds.
+**This matrix support is not live verified:** the installed trial rejected the
+native CREATE with KFPA11948-E because Advanced High Availability is absent.
+Numeric RANGE/HASH matrices and matrix PK/LOB placements are now implemented
+as described below; standalone matrix indexes remain rejected.
+
+RD-area rights use the canonical ObjectPrivilege model: `privilege=RDAREA`,
+`objectName=<RD area>`, no schema, hierarchy, grant option or deny. The common
+entry point provides safe native options:
+
+```java
+var right = ((HiRDB) dialect).createRdAreaPrivilege("PRIVATEAREA", "APPTEST");
+var grant = registry.createSql(right, SqlType.GRANT);
+var revoke = registry.createSql(right, SqlType.REVOKE);
+```
+
+ObjectPrivilegeReader reads table and RD-area grants in one UNION query.
+Schema-filtered reads return table grants only. Distinct areas remain distinct
+canonical object identities; an unknown grantor is not invented. Native PUBLIC
+RD areas cannot simultaneously have private user grants (KFPA11578-E).
+The real rights test grants/reads/revokes only the new private LOB area for a
+fresh dedicated account. It does not alter any existing PUBLIC grant.
+
+The administrator created SQLAPP_HIRDB_LOB2 in a dedicated 32MB file system at
+`.tmp/hirdb-partition-storage/fs`; its only initial grantee is USER1. The initial
+script omitted an 8KB buffer assignment and the first divided-LOB CREATE failed
+with KFPA11918-E. After confirming the area was empty, the administrator
+recreated only this area with existing 8KB gbuf06; the test then passed. This
+assignment is temporary until normal restart. Before a future restart, arrange
+a persistent buffer definition or recreate the empty dedicated area; no server
+configuration was edited here. The area and file system are intentionally kept
+for regression tests, alongside the existing temporary area. Removal scripts
+are prepared in `.tmp/hirdb-partition-storage`; remove test objects first and
+verify the catalog before deleting its storage file.
+
+To include the two dedicated-area tests, additionally set both
+`HIRDB_PARTITION_LOB_RDAREA=SQLAPP_HIRDB_LOB2` and
+`HIRDB_PRIVATE_RDAREA=SQLAPP_HIRDB_LOB2`. Without these explicit settings the
+new real-DB methods skip, while ordinary test/check remains database-free.
+The separate XML plugin index-creation test remains excluded because its old
+private XML LOB area was removed. Existing SI_IDX is read only.
+
+Changes stay in sqlapp-core-hirdb with no shared API or dependency change.
+`createRdAreaPrivilege` is additive. Exported metadata now includes composite
+keys, matrix axes, divided PK/BLOB placement, nested allocation paths and
+catalog-level RD-area privileges. Consumers must handle these fuller models;
+there is no stable pre-1.0 metadata compatibility guarantee.
+
+Prior batch verification (2026-12-13): module `check`, 98 offline tests and
+40 selected real-database tests passed with zero failures/errors/skips using
+both dedicated-area environment variables. Matrix operations are not included
+as successful real tests; the native AHA requirement was observed separately.
+Only the existing XML index-creation method is excluded. Dedicated test tables,
+types, indexes and users are removed by their fixtures; SQLAPP_HIRDB_TEMP and
+SQLAPP_HIRDB_LOB2 are retained intentionally for further regression runs.
+
+## Mixed matrices and partitioned UDT LOB storage (10-00)
+
+Numeric RANGE/HASH1 matrices use `PartitioningType.Range` plus
+`subPartitioningType=Hash`. The first dimension has one key and numeric inclusive
+bounds; the second has ordered NOT NULL numeric keys and cells without bounds.
+The total key count is limited to 16. Table specifics `hirdb.SUB_HASH_NAME=HASH1`
+and `hirdb.SUB_FIX_HASH=Y/N` describe only the second dimension; HASH1/flexible
+are the defaults. Root HASH_NAME/FIX_HASH flags are invalid on a matrix. PKs
+require FIX HASH when the second dimension is hash; flexible HASH PKs fail
+before SQL execution. Other hash functions remain unsupported.
+
+The native reader now joins SQL_PARTKEY to SQL_DIV_TYPE within the existing
+matrix-key query. It preserves function, FIX/flexible mode, all secondary keys
+in HASH_KEY_NO order and native key counts, and validates missing/inconsistent
+rows. SQL_DIV_TABLE still provides the complete row-major cell placement.
+Reading multiple matrices uses a constant number of queries, without queries
+per dimension, key or cell. RANGE/RANGE behavior is preserved.
+
+Matrix primary keys keep the same flat row-major
+`hirdb.RDAREA_PARTITION.<ordinal>` specifics. Direct BLOB columns keep
+`hirdb.LOB_PARTITION.<ordinal>`. Their lengths must equal the **total cell count**,
+not just the first-axis row count. SQL generation reshapes both lists into the
+native two-dimensional `IN ((A11,A12),(A21,A22))` form using Table.partitioning.
+This also preserves XML export without adding shared-core model fields.
+Standalone matrix indexes and clustered/plugin placement are now implemented
+as described in the next section.
+
+A divided UDT column allocates each BLOB attribute with column specifics:
+
+```text
+hirdb.LOB_ATTRIBUTE_PARTITION.A..B.1 = RLOB1
+hirdb.LOB_ATTRIBUTE_PARTITION.A..B.2 = SQLAPP_HIRDB_LOB2
+```
+
+The final numeric suffix is the one-based table partition/cell ordinal; `A..B`
+is the native attribute path. Every path needs a complete ordered list of
+distinct LOB areas, matching the table's partition/cell count. Do not combine a
+path's divided allocation with `hirdb.LOB_ATTRIBUTE.<path>`. Nonpartitioned
+allocation continues to use that original form. Components are quoted separately.
+For matrices, the same row-major list is reshaped to the table's two-dimensional
+LOB allocation syntax. Recovery modes remain A/P/N on the column.
+
+The column reader collects SQL_DIV_COLUMN rows for every attribute and division,
+resolves paths with the existing batched type graph when needed, checks each
+path's ordinals and complete count, and compares distinct allocated paths with
+the type's expected LOB attributes. No extra query is issued per attribute or
+partition. Ambiguous leaf/depth resolution still fails explicitly.
+
+**Live verified:** an ordinary RANGE-partitioned nested UDT with A..B was read,
+recreated with its two LOB areas, and updated/read at IDs 99/100/101. Exact BLOB
+bytes persisted across commit on both sides of the inclusive boundary. Tests
+used only RLOB1 and the existing private SQLAPP_HIRDB_LOB2; no further storage
+or server configuration was created or changed.
+
+**Document/mock verified only:** mixed matrices and multidimensional PK, BLOB
+and UDT-LOB placement. A fresh native mixed-matrix CREATE was rejected with
+KFPA11948-E because Advanced High Availability is absent. These features are
+not reported as successful real-server tests. Mock tests cover full metadata
+read/recreation, composite hash keys, query counts, missing cells/allocations,
+flexible-HASH PK rejection, and both RANGE/RANGE and RANGE/FIX HASH SQL shapes.
+The complete final regression uses the command and environment settings above;
+the old dedicated XML plugin creation test remains excluded.
+
+All changes are in sqlapp-core-hirdb. There are no new dependencies or shared
+public API changes. Existing direct/divided BLOB and nonpartitioned UDT options
+retain their meanings; exported metadata gains the new optional attribute
+placement specifics and subpartition hash flags.
+
+## Standalone index grids and cluster/plugin placement (10-00)
+
+Physical placement is represented by the shared `Index.partitioning` model:
+leave partitioning types, routing columns and bounds unset. Linear indexes use
+ordered Partitions with tableSpaceName. Matrix indexes use parent Partitions
+without an RD area and rectangular SubPartitions containing the cell RD areas.
+The owning Table retains logical RANGE/HASH routing. If available, its shape
+must match the index grid exactly. Bounds, compression, missing areas, mixed
+linear/grid rows and conflicting index-level tableSpaceName are rejected.
+Temporary indexes cannot specify physical RD-area layouts.
+
+The standalone B-tree and MASTER.IXXML factories emit native row/cell placement.
+Catalog-read indexes can also be generated without attaching a complete Table:
+the factory uses a copy plus the retained schema/table identity, preserving the
+original model. Options that need full column metadata still require the table.
+Cluster keys remain CREATE TABLE elements; standalone CREATE/DROP of a cluster
+key is rejected because it is not an ordinary index operation.
+
+SQL_DIV_INDEX is still fetched once for all requested divided indexes. The same
+query joins grouped SQL_PARTKEY dimensions and SQL_DIV_TABLE counts; it does
+not add SELECTs per index, cell or dimension. Matrix rows are reconstructed
+into the physical grid even when IndexReader is used independently of
+TableReader. Missing/unequal dimensions, incomplete rows and count mismatches
+fail. This preserves recreatability and XML without new shared model fields.
+Ordinary index sets keep their existing query count.
+
+Inline CLUSTER KEY / UNIQUE CLUSTER KEY now use the index's same placement grid.
+PRIMARY CLUSTER KEY uses the existing ordered
+`hirdb.RDAREA_PARTITION.<ordinal>` constraint specifics, reshaped to the table.
+Matrix cluster keys require multiple key columns, as specified by HiRDB. Existing
+FIX HASH requirements for primary keys remain in effect. Cluster physical
+PCTFREE/split options retain their existing behavior. Plugin placement supports
+the existing MASTER.IXXML implementation; other plugin types and XML partial
+structure indexes are not silently treated as IXXML. Plugin indexes on FIX
+Tables are rejected.
+
+**Live verified:** dedicated numeric RANGE tables with nonunique, unique and
+primary cluster keys were read/recreated with two RD areas, exercised at
+99/100/101, and checked for duplicate-key enforcement. The existing divided
+B-tree, nested UDT and BLOB tests continue to pass.
+
+**Document/mock verified only:** matrix standalone B-tree, cluster/primary
+cluster and IXXML placement, since AHA is absent. Tests cover standalone metadata
+recreation for all three index kinds, two-query batching, missing cells,
+shape/option validation and plugin option quoting.
+
+A real two-partition IXXML CREATE was attempted in the empty RLOB1 and private
+SQLAPP_HIRDB_LOB2 areas. It failed with KFPA11997-E, plugin error
+`Not enough RD area.filename=Index File`; no successful divided XML index or
+search is claimed. The area file-system capacity (32MB for LOB2) is distinct
+from the allocated RD-area size, and the current areas are too small for this
+plugin operation. They were not resized. The failed test table/index was
+removed and subsequent ordinary LOB regressions verify the areas remain usable.
+
+To opt into that capacity-dependent integration method, supply two sufficiently
+sized dedicated XML-index LOB areas through
+`HIRDB_XML_PARTITION_RDAREA_1` / `HIRDB_XML_PARTITION_RDAREA_2`. Test names must
+begin SQLAPP_HIRDB_; the method skips when these explicit targets are absent.
+The original single-index test still needs its separate dedicated area and
+remains excluded from the selected run. Existing sample SI_IDX is untouched.
+
+The batch also repaired an already committed, syntactically corrupted
+HiRDBColumnReader from the last successfully verified generated source, retaining
+all partitioned UDT-LOB behavior. The full module and live regressions cover the
+repair. No generated sources were edited and no shared-core API or dependency
+was changed. Exported index metadata now preserves optional physical grids;
+public factory entry points are unchanged.
+
+Latest standalone-index batch verification: `:sqlapp-core-hirdb:check` passed;
+103 offline tests passed, and 42 selected real tests completed with 41 passed,
+one capacity-dependent divided-XML method skipped, zero failures/errors. The
+original single-XML creation method remains excluded from the selection.
+Post-run catalog verification found no dedicated test tables, types, indexes or
+users and no LOB2 column allocation; LOB2 retains only its initial USER1 grant.
+Existing USER1 DBA/SCHEMA status and sample SI_IDX remain unchanged. The existing
+TEMP/LOB2 areas are intentionally retained; this batch created no storage areas.

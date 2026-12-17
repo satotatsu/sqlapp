@@ -33,6 +33,8 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | スキーマ変更を適用する前に、データ損失や失敗のリスクを確認する | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | DB が Schema XML とまだ一致しているかを確認する | [スキーマドリフトの一致検査](gradle-plugin/schema-drift.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| スキーマの変更を空の使い捨ての DB で先に試す | [DDL リハーサル](gradle-plugin/ddl-rehearsal.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| 診断の結果を CI でプルリクエストに表示する | [CI 向けの SARIF レポート](gradle-plugin/ci-sarif.md) | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) |
 | 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
 | JavaからSchemaモデル・SQL APIを使う | [Java API入門](getting-started/java-api.md) | [配布成果物](artifacts.md) |

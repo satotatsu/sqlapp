@@ -456,9 +456,9 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 	/**
 	 * Writes a character column's collation unless it is the database default of
 	 * the catalog it was read from. ALTER COLUMN without COLLATE changes the column
-	 * to the database default, and CREATE TABLE without it loses a column
-	 * collation such as {@code Japanese_CI_AS}; when the database default is not
-	 * known, every collation is written.
+	 * to the database default, and CREATE TABLE without it loses a column collation
+	 * such as {@code Japanese_CI_AS}; when the database default is not known, every
+	 * collation is written.
 	 */
 	@Override
 	protected SqlServerSqlBuilder collateDefinition(final Column column) {

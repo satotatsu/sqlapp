@@ -19,10 +19,19 @@
 
 package com.sqlapp.data.schemas;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
  * ColumnPrivilegeのコレクション
+ * <p>
+ * Lookup candidates are indexed by schema, table and column; final matching
+ * retains {@link ColumnPrivilege#like(Object)} semantics and collection order.
+ * Identity and structural changes invalidate the index for lazy rebuilding.
  * 
  */
 public final class ColumnPrivilegeCollection extends AbstractDbObjectCollection<ColumnPrivilege>
@@ -31,6 +40,76 @@ public final class ColumnPrivilegeCollection extends AbstractDbObjectCollection<
 	 * serialVersionUID
 	 */
 	private static final long serialVersionUID = 1L;
+
+	// Rebuild lazily after identity changes, replacement, removal or reordering.
+	private transient Map<ColumnIdentity, List<ColumnPrivilege>> lookupIndex;
+	private transient int indexedSize;
+
+	private record ColumnIdentity(String schema, String table, String column) {
+		ColumnIdentity(ColumnPrivilege privilege) {
+			this(privilege.getSchemaName(), privilege.getTableName(), privilege.getColumnName());
+		}
+	}
+
+	void invalidateLookup() {
+		lookupIndex = null;
+		indexedSize = 0;
+	}
+
+	@Override
+	protected void renew() {
+		invalidateLookup();
+		super.renew();
+	}
+
+	@Override
+	protected void structureChanged() {
+		invalidateLookup();
+		super.structureChanged();
+	}
+
+	@Override
+	public void clear() {
+		invalidateLookup();
+		super.clear();
+	}
+
+	@Override
+	public void sort() {
+		try {
+			super.sort();
+		} finally {
+			invalidateLookup();
+		}
+	}
+
+	@Override
+	public void sort(Comparator<? super ColumnPrivilege> comparator) {
+		try {
+			super.sort(comparator);
+		} finally {
+			invalidateLookup();
+		}
+	}
+
+	@Override
+	public ColumnPrivilege find(ColumnPrivilege privilege) {
+		if (privilege == null)
+			return null;
+		if (lookupIndex == null)
+			lookupIndex = new HashMap<>();
+		// addAll appends directly to the backing list between duplicate lookups.
+		while (indexedSize < size()) {
+			var existing = get(indexedSize++);
+			lookupIndex.computeIfAbsent(new ColumnIdentity(existing), key -> new ArrayList<>()).add(existing);
+		}
+		var candidates = lookupIndex.get(new ColumnIdentity(privilege));
+		if (candidates != null)
+			for (var existing : candidates)
+				if (existing.like(privilege))
+					return existing;
+		return null;
+	}
 
 	/**
 	 * コンストラクタ

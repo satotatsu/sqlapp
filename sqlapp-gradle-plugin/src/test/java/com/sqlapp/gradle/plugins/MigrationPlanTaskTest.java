@@ -20,8 +20,7 @@ class MigrationPlanTaskTest {
 	void registersReadOnlyMigrationPlan() {
 		final var project = ProjectBuilder.builder().build();
 		project.getPluginManager().apply(DbPlugin.class);
-		final var task = assertInstanceOf(MigrationPlanTask.class,
-				project.getTasks().getByName("migrationPlan"));
+		final var task = assertInstanceOf(MigrationPlanTask.class, project.getTasks().getByName("migrationPlan"));
 		final var command = assertInstanceOf(MigrationPlanCommand.class, task.createCommand());
 		assertFalse(task.getFailOnBlockers().get());
 		final File output = new File(project.getProjectDir(), "build/migration-plan.json");

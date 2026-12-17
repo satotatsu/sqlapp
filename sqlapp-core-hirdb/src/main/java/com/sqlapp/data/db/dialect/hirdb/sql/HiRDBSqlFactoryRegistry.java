@@ -58,6 +58,8 @@ public class HiRDBSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		registerSqlFactory(Table.class, SqlType.CREATE, HiRDBCreateTableFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT, HiRDBGrantFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE, HiRDBRevokeFactory.class);
 		registerSqlFactory(Index.class, SqlType.CREATE, HiRDBCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, HiRDBDropIndexFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, HiRDBCreateViewFactory.class);
@@ -94,6 +96,11 @@ public class HiRDBSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		for (Class<?> type : new Class<?>[] { Sequence.class, Procedure.class, Function.class, Trigger.class,
 				Type.class })
 			registerSqlFactory(type, SqlType.DROP, HiRDBDropObjectFactory.class);
+		registerSqlFactory(Type.class, SqlType.CREATE, HiRDBCreateTypeFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.User.class, SqlType.CREATE, HiRDBCreateUserFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.User.class, SqlType.DROP, HiRDBDropUserFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.UserPrivilege.class, SqlType.GRANT, HiRDBUserGrantFactory.class);
+		registerSqlFactory(com.sqlapp.data.schemas.UserPrivilege.class, SqlType.REVOKE, HiRDBUserRevokeFactory.class);
 	}
 
 	@Override

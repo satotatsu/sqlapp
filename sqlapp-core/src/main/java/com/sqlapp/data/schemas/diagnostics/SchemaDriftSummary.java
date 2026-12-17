@@ -19,8 +19,8 @@ import com.sqlapp.data.diagnostics.RuleOutcome;
 public record SchemaDriftSummary(int items, int inScopeItems, int outOfScopeItems,
 		Map<SchemaDriftItemKind, Integer> inScopeItemsByKind, Map<OutOfScopeReason, Integer> outOfScopeByReason,
 		int ruleEvaluations, Map<RuleOutcome, Integer> outcomes, int findings,
-		Map<DiagnosticSeverity, Integer> unsuppressedFindingsBySeverity, int suppressedFindings,
-		int unusedSuppressions, int configurationDiagnostics) {
+		Map<DiagnosticSeverity, Integer> unsuppressedFindingsBySeverity, int suppressedFindings, int unusedSuppressions,
+		int configurationDiagnostics) {
 
 	public SchemaDriftSummary {
 		inScopeItemsByKind = Map.copyOf(inScopeItemsByKind);
@@ -55,9 +55,8 @@ public record SchemaDriftSummary(int items, int inScopeItems, int outOfScopeItem
 		}
 		final int unused = (int) configurationDiagnostics.stream()
 				.filter(diagnostic -> ConfigurationDiagnostic.UNUSED_SUPPRESSION.equals(diagnostic.code())).count();
-		return new SchemaDriftSummary(items.size(), inScope, items.size() - inScope, kinds, reasons,
-				evaluations.size(), outcomes, findings.size(), severities, suppressed, unused,
-				configurationDiagnostics.size());
+		return new SchemaDriftSummary(items.size(), inScope, items.size() - inScope, kinds, reasons, evaluations.size(),
+				outcomes, findings.size(), severities, suppressed, unused, configurationDiagnostics.size());
 	}
 
 	private static <E extends Enum<E>> Map<E, Integer> zero(final Class<E> type) {

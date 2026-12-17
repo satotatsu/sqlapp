@@ -36,8 +36,7 @@ class CreatedDataSourcesTest {
 
 	@Test
 	void leavesDataSourcesCreatedOutsideScopeToCaller() {
-		final HikariDataSource ds = assertInstanceOf(HikariDataSource.class,
-				createDataSource("created_outside_scope"));
+		final HikariDataSource ds = assertInstanceOf(HikariDataSource.class, createDataSource("created_outside_scope"));
 		try {
 			try (CreatedDataSources.Scope scope = CreatedDataSources.open()) {
 				// nothing registered

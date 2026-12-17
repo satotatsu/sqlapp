@@ -79,9 +79,9 @@ final class HiRDBPhysicalSupport {
 				if (!column.isNotNull())
 					throw new IllegalArgumentException(
 							"HiRDB FIX columns must explicitly be NOT NULL: " + column.getName());
-				if (column.getArrayDimension() > 0
-						|| Set.of(DataType.VARCHAR, DataType.NVARCHAR, DataType.BINARY, DataType.VARBINARY,
-								DataType.BLOB, DataType.SQLXML, DataType.OTHER).contains(column.getDataType()))
+				if (column.getArrayDimension() > 0 || Set.of(DataType.VARCHAR, DataType.NVARCHAR, DataType.BINARY,
+						DataType.VARBINARY, DataType.BLOB, DataType.SQLXML, DataType.OTHER, DataType.STRUCT)
+						.contains(column.getDataType()))
 					throw new UnsupportedOperationException("Unsupported HiRDB FIX column: " + column.getName());
 			}
 	}

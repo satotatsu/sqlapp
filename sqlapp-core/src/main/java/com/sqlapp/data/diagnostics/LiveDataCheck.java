@@ -40,8 +40,8 @@ public record LiveDataCheck(String findingId, String ruleId, String changeId, St
 	}
 
 	/**
-	 * Combines statuses: FAILED wins over INDETERMINATE, which wins over PASSED.
-	 * An empty input is NOT_PERFORMED.
+	 * Combines statuses: FAILED wins over INDETERMINATE, which wins over PASSED. An
+	 * empty input is NOT_PERFORMED.
 	 */
 	public static VerificationStatus combine(final Iterable<VerificationStatus> statuses) {
 		VerificationStatus combined = VerificationStatus.NOT_PERFORMED;

@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@{coalesce(title, "")}</title>
 @foreach{highlightCssPath : renderOptions.highlightCss}
-<link rel="stylesheet" href="@{renderOptions.cdnScheme}@{highlightCssPath}"/>
+<link rel="stylesheet" href="@{coalesce(_assetPrefix, '')}@{highlightCssPath}"/>
 @end{}
 <style type="text/css">
 <!--

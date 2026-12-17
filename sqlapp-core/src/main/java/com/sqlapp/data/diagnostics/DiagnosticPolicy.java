@@ -16,16 +16,16 @@ import java.util.Set;
  * rule outcomes; it only sets the effective severity and the matching
  * suppression.
  *
- * @param failOnSeverity      lowest effective severity of an unsuppressed
- *                            finding or configuration diagnostic that fails the
- *                            policy
- * @param failOnIndeterminate whether an in-scope INDETERMINATE outcome fails
- *                            the policy
- * @param ruleSeverities      severity overrides by rule ID
- * @param suppressions        accepted risks
+ * @param failOnSeverity        lowest effective severity of an unsuppressed
+ *                              finding or configuration diagnostic that fails
+ *                              the policy
+ * @param failOnIndeterminate   whether an in-scope INDETERMINATE outcome fails
+ *                              the policy
+ * @param ruleSeverities        severity overrides by rule ID
+ * @param suppressions          accepted risks
  * @param failOnLiveDataFailure whether an unsuppressed finding whose live-data
- *                            verification FAILED fails the policy, whatever its
- *                            severity
+ *                              verification FAILED fails the policy, whatever
+ *                              its severity
  */
 public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnIndeterminate,
 		Map<String, DiagnosticSeverity> ruleSeverities, List<DiagnosticSuppression> suppressions,
@@ -131,8 +131,8 @@ public record DiagnosticPolicy(SeverityThreshold failOnSeverity, boolean failOnI
 
 	/**
 	 * Evaluates the failure conditions. Suppressed findings never fail the policy,
-	 * not even when their live-data check failed;
-	 * configuration diagnostics cannot be suppressed.
+	 * not even when their live-data check failed; configuration diagnostics cannot
+	 * be suppressed.
 	 *
 	 * @param findings                 findings after {@link #apply(List)}
 	 * @param indeterminateEvaluations number of in-scope INDETERMINATE rule

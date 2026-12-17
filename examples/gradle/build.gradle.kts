@@ -257,6 +257,7 @@ mapOf("updateDictionaries" to "xlsx", "dictionariesToCsv" to "csv").forEach { (t
     }
 }
 
+// HTML includes local assets and their redistribution licenses; browsing needs no CDN.
 tasks.named<GenerateHtmlDocsTask>("generateHtmlDocs") {
     targetFile.set(baselineSchema)
     dictionaryFileDirectory.set(layout.projectDirectory.dir("src/main/dictionaries"))

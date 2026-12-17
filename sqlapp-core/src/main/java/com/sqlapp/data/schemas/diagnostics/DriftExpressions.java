@@ -26,8 +26,8 @@ final class DriftExpressions {
 	}
 
 	/**
-	 * Collapses whitespace outside single or double quotes, and removes it next
-	 * to parentheses and commas.
+	 * Collapses whitespace outside single or double quotes, and removes it next to
+	 * parentheses and commas.
 	 */
 	private static String collapse(final String text) {
 		final StringBuilder builder = new StringBuilder(text.length());
