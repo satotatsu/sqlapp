@@ -236,25 +236,29 @@ public final class CharacterLengths {
 						+ ", so values with multibyte characters may not fit. Enlarge the length (UTF-8 needs up to 4 bytes per character) or choose another type before copying.");
 	}
 
+	/**
+	 * The national type the target uses for the length: NCHAR when its fixed-length
+	 * type holds the length, otherwise the national variable-length type it
+	 * chooses, or {@code null} when it has none.
+	 */
 	private static DataType nationalType(final Dialect target, final DataType type, final long length) {
 		final DataType preferred = type == DataType.CHAR ? DataType.NCHAR : DataType.NVARCHAR;
-		if (isNational(target, preferred, length)) {
-			return preferred;
+		final DataType resolved = resolvedNational(target, preferred, length);
+		if (resolved == DataType.NCHAR || resolved == null && preferred == DataType.NVARCHAR) {
+			return resolved;
 		}
-		if (preferred == DataType.NCHAR && isNational(target, DataType.NVARCHAR, length)) {
-			return DataType.NVARCHAR;
-		}
-		return null;
+		// A longer national CHAR is a national variable-length type.
+		return resolvedNational(target, DataType.NVARCHAR, length) == null ? null : DataType.NVARCHAR;
 	}
 
-	private static boolean isNational(final Dialect target, final DataType type, final long length) {
+	private static DataType resolvedNational(final Dialect target, final DataType type, final long length) {
 		final DbDataType<?> dbType = target.getDbDataTypes().getDbType(type, length);
 		if (dbType == null) {
-			return false;
+			return null;
 		}
 		final DataType resolved = dbType.getDataType();
 		return resolved == DataType.NCHAR || resolved == DataType.NVARCHAR || resolved == DataType.LONGNVARCHAR
-				|| resolved == DataType.NCLOB;
+				|| resolved == DataType.NCLOB ? resolved : null;
 	}
 
 	private static String render(final Dialect target, final Column column) {

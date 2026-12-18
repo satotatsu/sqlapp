@@ -104,4 +104,16 @@ class SqlServerCharacterLengthTest {
 				d -> com.sqlapp.data.db.dialect.ColumnMigration.CHARACTER_LENGTH_NATIONAL_TYPE.equals(d.code())),
 				result.diagnostics().toString());
 	}
+
+	@Test
+	void longNationalCharStaysNational() {
+		final Column column = new Column("C").setDataType(DataType.NCHAR).setLength(5000);
+		assertEquals("NVARCHAR(MAX)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		assertEquals("NTEXT", DialectHolder.defaultDialect2000.createSqlBuilder().addTypeDefinition(column).toString());
+		column.setLength(4000);
+		assertEquals("NCHAR(4000)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		// A long CHAR is still CHAR: SQL Server CHAR holds 8000 bytes.
+		assertEquals("CHAR(5000)", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("D").setDataType(DataType.CHAR).setLength(5000)).toString());
+	}
 }
