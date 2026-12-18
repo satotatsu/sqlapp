@@ -104,6 +104,8 @@ class PartitionApplierTest {
 		boolean failLockTable;
 		Runnable onLockTable;
 		String applyProblem;
+		/** Each CREATE commits on its own, as on MySQL. */
+		boolean createCommitsItself;
 
 		long oid(String name) {
 			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
@@ -171,6 +173,11 @@ class PartitionApplierTest {
 					@Override
 					public boolean requiresNoTransaction(DetachMode mode) {
 						return mode != DetachMode.NORMAL;
+					}
+
+					@Override
+					public boolean isCreateTransactional() {
+						return !world.createCommitsItself;
 					}
 				};
 			}
@@ -513,6 +520,9 @@ class PartitionApplierTest {
 							}
 						} else {
 							world.pending.add(new String[] { parts[1], parts[2], parts[3], parts[4] });
+							if (world.createCommitsItself) {
+								applyPending(world);
+							}
 						}
 						return false;
 					case "close":
@@ -712,6 +722,33 @@ class PartitionApplierTest {
 		assertEquals(Status.APPLIED, result.results().get(1).status());
 		assertEquals(List.of("logs_p202612", "logs_p202701"), world.names("logs"));
 		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void keepsThePartitionsCreatedBeforeAnErrorWhenDdlCommitsItself() throws SQLException {
+		World world = world();
+		world.createCommitsItself = true;
+		world.failExecuteContaining = "events_p202702";
+		world.failExecuteState = "HY000";
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneId.of("Asia/Tokyo"), 2, null, null);
+		PartitionParentApplyResult result = apply(world, options(), true, List.of(policy)).results().getFirst();
+		assertEquals(Status.FAILED, result.status());
+		assertEquals(FailureKind.DDL_ERROR, result.failureKind());
+		assertTrue(result.message().contains("partitions created before the error stay: events_p202701"),
+				result.message());
+		assertEquals(List.of("events_p202612", "events_p202701"), world.names("events"));
+	}
+
+	@Test
+	void checksTheDatabaseWhenTheConnectionBreaksAndDdlCommitsItself() throws SQLException {
+		World world = world();
+		world.createCommitsItself = true;
+		world.failExecuteContaining = "events_p202701";
+		world.failExecuteState = "08S01";
+		PartitionParentApplyResult result = apply(world, options(), "events").results().getFirst();
+		// the statement did not run, which the check through another connection finds
+		assertEquals(Status.VERIFIED_NOT_APPLIED, result.status(), result.message());
 	}
 
 	@Test
@@ -1516,7 +1553,7 @@ class PartitionApplierTest {
 		World world = pendingWorld(false);
 		world.records.add(started(world, "NORMAL", "events_p202608"));
 		PartitionApplyResult result = apply(world, allowFinalize(), true, List.of(finalizing("events", 2)));
-		assertTrue(result.results().getFirst().recovery().message().contains("not a concurrent one"));
+		assertTrue(result.results().getFirst().recovery().message().contains("which runs in a transaction"));
 	}
 
 	@Test

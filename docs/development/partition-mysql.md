@@ -1,6 +1,8 @@
 # Partition maintenance: MySQL
 
-Status: proposal (2026-12-13), not implemented. The facts below were checked
+Status: approved (2026-12-13, see [Decisions](#decisions)). Implemented on
+2026-12-18 in two stages: planning and creation, then expiry. See
+[Implementation status](#implementation-status). The facts below were checked
 on MySQL 8.4.13 in Docker unless marked otherwise.
 Builds on the [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md) and
@@ -83,7 +85,16 @@ is recognized from `information_schema.PARTITIONS` (`PARTITION_METHOD`,
   highest bound is not the end of a period, the table stops
   (`BOUND_NOT_ALIGNED`). If periods between the highest bound and the current
   period are missing, they are created too, one partition each, so a new
-  partition never covers more than one period.
+  partition never covers more than one period. When more periods are missing
+  than the policy keeps (`ahead + 1`, or `retention` when it is longer), the
+  table stops (`PERIODS_MISSING`) instead of creating them all.
+- A period that cannot be created, for example because its name is taken, also
+  stops the periods above it (`PERIODS_MISSING`): a partition above a missing
+  period would cover that period.
+- Each statement commits on its own. When a statement fails, the partitions
+  created before it stay and the result is `FAILED`, naming them; the next run
+  goes on from the highest bound. When the connection breaks, the table is read
+  again through a new connection, as after a lost commit on PostgreSQL.
 
 ### A `MAXVALUE` partition
 
@@ -92,7 +103,7 @@ values above the highest bound only. A new partition is then made by splitting
 it:
 
 ```sql
-ALTER TABLE shop.orders ALGORITHM=INPLACE, LOCK=SHARED,
+ALTER TABLE shop.orders LOCK=SHARED,
   REORGANIZE PARTITION pmax INTO (
     PARTITION orders_p202701 VALUES LESS THAN ('2027-02-01'),
     PARTITION pmax VALUES LESS THAN (MAXVALUE))
@@ -102,6 +113,9 @@ ALTER TABLE shop.orders ALGORITHM=INPLACE, LOCK=SHARED,
 the new range, and blocks writes while it runs (checked: `LOCK=NONE` is refused
 with error 1845; `LOCK=SHARED` works). So:
 
+- Every plan with a `MAXVALUE` partition warns (`DEFAULT_PARTITION_PRESENT`)
+  and counts its rows, up to `maxRows + 1`, before it is split
+  (`NO_UNBOUNDED_ROWS`).
 - An empty `MAXVALUE` partition is split without an option: the copy is empty.
 - A `MAXVALUE` partition with rows needs the existing policy option
   `defaultPartition: {moveRows: true, maxRows: n}` and the task option
@@ -111,27 +125,47 @@ with error 1845; `LOCK=SHARED` works). So:
 
 ### Expiry
 
-`expiry.action` keeps its meaning; only `mode: NORMAL` exists.
+`expiry.action` keeps its meaning; only `mode: NORMAL` exists. The lowest
+partition, which holds every older value, is detached like any other.
 
 - `DETACH` keeps the rows as an ordinary table named like the partition, in the
   same database:
   1. `CREATE TABLE db.orders_p202401 LIKE db.orders`
   2. `ALTER TABLE db.orders_p202401 REMOVE PARTITIONING`
-  3. `ALTER TABLE db.orders EXCHANGE PARTITION orders_p202401 WITH TABLE db.orders_p202401`
-  4. `ALTER TABLE db.orders DROP PARTITION orders_p202401` (now empty)
+  3. `LOCK TABLES db.orders WRITE, db.orders_p202401 WRITE`
+  4. `ALTER TABLE db.orders EXCHANGE PARTITION orders_p202401 WITH TABLE db.orders_p202401`
+  5. `ALTER TABLE db.orders DROP PARTITION orders_p202401` (now empty)
+  6. `UNLOCK TABLES`
 - `ARCHIVE` moves a table sqlapp detached to another database with
-  `RENAME TABLE`.
-- `DROP` drops a table sqlapp detached, as on PostgreSQL. A policy cannot drop a
-  partition with its rows in one step.
+  `RENAME TABLE` (checked: the `TABLE_ID` stays).
+- `DROP` drops a table sqlapp detached with `DROP TABLE`, as on PostgreSQL. A
+  policy cannot drop a partition with its rows in one step.
 
-The four statements commit one by one. Each step can be recognized afterwards
-(an empty table of the name exists; the partition is empty and the table holds
-the rows; the partition is gone), so the run records each step and the next run
-finishes an interrupted detach from the records, like `FINALIZE` on
-PostgreSQL (`expiry.finalizePending` and the `FINALIZE` permission of the
-task). Before step 3 the partition and the table are read again: the partition
-must have the planned `TABLE_ID`, and the new table must be empty and match the
-structure (MySQL checks this too).
+The statements commit one by one, so the detach runs like a concurrent detach
+on PostgreSQL: outside a transaction, under the session run lock, with a start
+record. The tables are checked between the steps:
+
+- Before the partitioning of the new table is removed, it must be empty.
+- Under `LOCK TABLES`, no other session writes to either table. The partition
+  is exchanged only when the new table is empty. After the exchange the
+  partition must be empty, and only then is it dropped, still under the lock,
+  so a row written in the meantime is never dropped with it.
+- The lock is released at the end, also after an error.
+
+Each step can be recognized afterwards: a table with the name of the partition
+exists while the partition still exists. Such a partition is reported as a
+pending detach (`DETACH_PENDING`), and nothing else is detached until it is
+finished. With `expiry.finalizePending` and the `FINALIZE` permission of the
+task, the next run finishes it from the records, as on PostgreSQL: the start
+record must match the database, the table, the partition and its bound, and
+only the steps not done yet run (checked: a detach stopped before the exchange,
+and one stopped after it). When both the partition and the new table hold rows,
+the detach is not finished automatically.
+
+`EXCHANGE PARTITION` swaps the `TABLE_ID` of the partition and the table
+(checked on 8.4): the detached table keeps the id of the partition, as a
+detached partition keeps its OID on PostgreSQL. The records name the detached
+tables by this id, which the archive and the drop check.
 
 After the lowest partition is dropped, the next one takes every older value.
 Rows older than the retention that are written later are kept in the oldest
@@ -146,25 +180,44 @@ a check constraint.
   the session, so a lost connection releases it, as with the session advisory
   lock on PostgreSQL.
 - `lockTimeout` sets `lock_wait_timeout` for the session, rounded up to whole
-  seconds (at least 1 second; the plan reports the rounding). Settings are put
-  back afterwards, as on PostgreSQL.
-- `statementTimeout`: MySQL has no statement timeout for DDL. The JDBC query
-  timeout is used, which kills the statement; an atomic DDL statement killed
-  part way is rolled back.
+  seconds (at least 1 second). Settings are put back afterwards, as on
+  PostgreSQL.
+- `statementTimeout`: MySQL has no statement timeout for DDL
+  (`max_execution_time` limits only `SELECT`). It sets `max_execution_time`
+  for the reads, and the JDBC query timeout of each DDL statement, rounded up
+  to whole seconds; Connector/J then kills the statement (`KILL QUERY`), and an
+  atomic DDL statement killed part way is rolled back (checked: a statement
+  waiting for a metadata lock stops after 1 second with `STATEMENT_TIMEOUT`).
 - A lost connection: the DDL committed or not as a whole; the result is read
-  back from `information_schema.PARTITIONS` and `INNODB_TABLES`
+  back from `information_schema.PARTITIONS`
   (`VERIFIED_APPLIED` and the other results keep their meaning).
 - Database identity: `@@server_uuid`, or `group_replication_group_name` when
   the server is a Group Replication member, so that the members of one group
   share records, as with the universe of YugabyteDB.
 - Clock: `UTC_TIMESTAMP(6)`.
-- Parent identity: the database and table name, plus the `TABLE_ID` of every
-  partition an operation touches. A table that was dropped and created again
-  under the same name is caught by the partition ids.
-- Permissions: `ALTER` on the table; `CREATE`, `INSERT`, `ALTER` and `DROP` for
-  `DETACH`; `DROP` on the source and `CREATE` on the target database for
-  `ARCHIVE`. Checked from `information_schema` privileges where they can be read,
-  otherwise reported as unknown.
+- Parent identity: the database and table name only (id 0). No id of a
+  partitioned table lasts through its maintenance: each partition has its own
+  `TABLE_ID`, `REORGANIZE` gives new ones, and the lowest partition is dropped
+  by expiry. A table dropped and created again under the same name is
+  therefore not told apart; each run plans from the table as it reads it under
+  the run lock.
+- Partitions and detached tables: their `TABLE_ID` in `INNODB_TABLES`, which
+  needs the `PROCESS` privilege. Expiry needs it; creation does not. `PROCESS`
+  also shows the statements of other sessions.
+- Permissions, granted directly: `ALTER` on the table for creation. For
+  `DETACH`, `PROCESS`, `ALTER`, `DROP`, `INSERT` and `SELECT` on the table and
+  `CREATE` and `LOCK TABLES` on its database. For `DROP`, `DROP`, `SELECT` and
+  `LOCK TABLES`; for `ARCHIVE` also `ALTER`, and `CREATE` and `INSERT` on the
+  archive database. Checked from the user, schema and table privileges in
+  `information_schema` for `CURRENT_USER()`. Privileges given through roles are
+  not seen: the check is then unknown and the operation is not applied.
+- Archive and drop: the table is locked with `LOCK TABLES ... WRITE` before it
+  is checked again. A table that a view uses is neither moved nor dropped (MySQL
+  would keep the view and it would fail; read from `VIEW_TABLE_USAGE`, MySQL
+  8.0.13 and later). A table with triggers is not moved, because MySQL does not
+  move triggers to another database, nor is a table whose name is used in the
+  archive database. Expiry needs database, table and partition names of
+  letters, digits, `_` and `$`, whose `INNODB_TABLES` form is certain.
 - Many partitions: MySQL allows at most 8,192 partitions a table. The dialect
   warns above 1,000 (`MANY_PARTITIONS`), as PostgreSQL does, and
   `maxPartitions` still makes it an error.
@@ -187,7 +240,9 @@ a check constraint.
   `MySqlPartitionApplySupport`, a key recognizer; `MySql800` returns them.
 - `sqlapp-core`: the planner learns "upper bound only" partitions (a
   `PartitionDdlFactory` capability), creation from the highest bound, the
-  `MAXVALUE` split, and the multi-step detach with records. Nothing
+  `MAXVALUE` split, and the multi-step detach with records: a detach whose
+  `requiresNoTransaction` is true runs like a concurrent detach, and
+  `PartitionApplySupport.executeDetach` runs its steps. Nothing
   product-specific in the core.
 - `sqlapp-command`, Gradle: no new settings.
 - Guide and this spec (en and ja).
@@ -203,15 +258,37 @@ a check constraint.
   and drop, a lost connection, Group Replication identity (if a group can be
   started in Docker).
 
-## Open questions
+## Decisions
 
-1. Expiry by `EXCHANGE` plus `DROP PARTITION` (above), or `DROP PARTITION`
-   alone with the rows deleted? Recommended: `EXCHANGE`, so that no policy
-   deletes rows in one step, as on PostgreSQL.
-2. Split a non-empty `MAXVALUE` partition only with `moveRows`, with `maxRows`
-   counting all its rows? Recommended: yes.
-3. Older rows written after the lowest partition was dropped: document only,
-   or refuse the policy while the lowest partition would take them?
-   Recommended: document only.
-4. Versions: MySQL 8.0 and later, or 8.4 and later only (8.0 is past its end of
-   life, April 2026)? Recommended: 8.0 and later, tested on the last 8.0.
+Approved by the maintainer on 2026-12-13, all as recommended:
+
+1. Expiry by `EXCHANGE` plus `DROP PARTITION`, so that no policy deletes rows
+   in one step, as on PostgreSQL.
+2. A non-empty `MAXVALUE` partition is split only with `moveRows`, and
+   `maxRows` counts all its rows.
+3. Older rows written after the lowest partition was dropped are documented
+   only.
+4. MySQL 8.0 and later, tested on the last 8.0.
+
+## Implementation status
+
+Stage 1 (2026-12-18): plan and creation for every key in the key table, the
+`MAXVALUE` split, missing periods, run lock, timeouts, identity and
+permissions. Checked in Docker on MySQL 8.0, 8.4 and 9
+(`MySqlPartitionMaintenanceTest`, 19 cases): addition above the highest bound on
+all three; each key; `UNIX_TIMESTAMP` with `Asia/Tokyo`; missing months; an
+empty and a non-empty `MAXVALUE` partition (`DEFAULT_PARTITION_HAS_ROWS`,
+`DEFAULT_ROWS_OVER_LIMIT`, `NOT_ALLOWED`, then moved); a held metadata lock
+(error 1205, `LOCK_TIMEOUT`, run lock released); the statement timeout; session
+settings put back; the plan of the detach of the lowest partitions.
+
+Stage 2 (2026-12-18): expiry. Checked in Docker (`MySqlPartitionExpiryTest`, 8
+cases): detach, archive and drop in later runs on 8.0, 8.4 and 9 (rows,
+indexes and the `TABLE_ID` kept, no lock left); a detach stopped before the
+exchange by a held metadata lock, reported as pending, refused without
+`finalizePending` or the `FINALIZE` permission, then finished; one stopped
+after the exchange, finished by the drop only; both tables with rows, not
+finished; a user without `PROCESS`; a view that stops the drop.
+
+Not checked: a lost connection during a DDL statement on a real server, and
+the Group Replication identity.

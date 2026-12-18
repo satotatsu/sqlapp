@@ -119,6 +119,52 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * Whether a RANGE partition of this database has only an upper bound, its
+	 * lower bound being the upper bound of the partition before it, as with MySQL
+	 * {@code VALUES LESS THAN}. Then partitions are only added above the highest
+	 * bound, period by period, and a partition up to {@code MAXVALUE} takes the
+	 * place of the default partition: a new partition is made by splitting it.
+	 * See {@code docs/development/partition-mysql.md}.
+	 *
+	 * @return {@code true} for upper bounds only
+	 */
+	default boolean upperBoundsOnly() {
+		return false;
+	}
+
+	/**
+	 * Creates the SQL that makes a new partition out of the partition up to
+	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
+	 * the unbounded partition are moved by the database.
+	 *
+	 * @param parent      partitioned table, with its partitioning
+	 * @param partition   the new partition: its name is used
+	 * @param bound       bound of the new partition, with typed values
+	 * @param unbounded   name of the partition up to {@code MAXVALUE}
+	 * @return the SQL
+	 * @throws IllegalArgumentException when the operation is not supported
+	 */
+	default List<SqlOperation> splitUnboundedPartition(Table parent, Table partition, PartitionBound bound,
+			String unbounded) {
+		throw new IllegalArgumentException("Splitting a partition up to MAXVALUE is not supported");
+	}
+
+	/**
+	 * Creates a query that counts the rows of the partition up to
+	 * {@code MAXVALUE}, at most {@code limit}, in one row with one column, for a
+	 * database with {@link #upperBoundsOnly()}: a split copies all of them.
+	 *
+	 * @param parent    partitioned table
+	 * @param unbounded name of the partition up to {@code MAXVALUE}
+	 * @param limit     most rows counted, 1 or more
+	 * @return the query
+	 * @throws IllegalArgumentException when the operation is not supported
+	 */
+	default String countUnboundedRows(Table parent, String unbounded, long limit) {
+		throw new IllegalArgumentException("Counting the rows of a partition up to MAXVALUE is not supported");
+	}
+
+	/**
 	 * @return {@code true} when the SQL of {@link #createPartition} can run in a
 	 *         transaction
 	 */
@@ -132,6 +178,14 @@ public interface PartitionDdlFactory {
 	 */
 	default boolean requiresNoTransaction(DetachMode mode) {
 		return false;
+	}
+
+	/**
+	 * @return {@code true} when a detach that was interrupted part way can be
+	 *         finished with {@link DetachMode#FINALIZE}
+	 */
+	default boolean finishesPendingDetaches() {
+		return supportedOperations().contains(PartitionOperation.DETACH_CONCURRENTLY);
 	}
 
 	/** Detach mode. */
