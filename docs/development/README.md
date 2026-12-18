@@ -33,6 +33,11 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Validate Oracle assessment against a source database | [Oracle assessment verification](oracle-assessment-verification.md) |
 | Review or rerun JDBC tree real-engine tests | [JDBC tree verification](jdbc-tree-data-real-db-verification.md) |
 | Track open migration and review items | [Migration TODO](TODO.md) |
+| Review archive and drop of detached partitions | [Partition retirement](partition-retirement.md) |
+| Review the proposal for moving rows out of a default partition | [Default partition rows](partition-default-rows.md) |
+| Review the proposal for partition maintenance of a RANGE key of one expression | [Partition expression keys](partition-expression-keys.md) |
+| Review the proposal for HOUR and YEAR partition intervals | [Partition intervals](partition-intervals.md) |
+| Review the proposal for partition maintenance on MySQL | [Partition maintenance on MySQL](partition-mysql.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |

@@ -59,7 +59,8 @@ and creates the missing partitions. See [Getting started](getting-started.md)
 for the plugin and JDBC driver setup.
 
 The table must already be partitioned by RANGE on one `date`, `timestamp` or
-`timestamp with time zone` column, for example:
+`timestamp with time zone` column, or on one of the
+[expression keys](#expression-keys), for example:
 
 ```sql
 CREATE TABLE public.events (
@@ -74,12 +75,15 @@ CREATE TABLE public.events (
 |---|---|
 | `id` | Required. Stable identifier of the policy in plans, records and reports. It must be unique in the file. |
 | `table` | Required. `schema.table`, or `table` when it is in exactly one schema. A name found in several schemas is an error. |
-| `interval` | Required. `DAY` or `MONTH`: one partition per calendar day or month. |
+| `interval` | Required. `HOUR`, `DAY`, `MONTH` or `YEAR`: one partition per hour of local time, or per calendar day, month or year. |
+| `yearStartMonth` | Optional, only with `YEAR`. First month of the year, 1 to 12; default `1`. With `4` the year `2026` runs from 2026-04-01 to 2027-04-01, a fiscal year. |
 | `timeZone` | Required. Time zone, such as `Asia/Tokyo` or `UTC`, that decides where days and months start and which period is current. It is always given, so the result does not depend on the machine that runs the task. |
 | `ahead` | Number of periods to have after the current one. Default `1`. `0` keeps only the current period. |
-| `retention` | Optional. How long partitions are kept, counted back from the start of the current period: `days: n` for a `DAY` policy, `months: n` for a `MONTH` policy, with `n` of 1 or more. It only decides which partitions are expired; by itself it allows no operation. |
+| `retention` | Optional. How long partitions are kept, counted back from the start of the current period: `hours: n`, `days: n`, `months: n` or `years: n` in the unit of `interval`, with `n` of 1 or more. It only decides which partitions are expired; by itself it allows no operation. |
 | `expiry` | Optional. What to do with expired partitions; needs `retention`. See [Detaching expired partitions](#detaching-expired-partitions). |
-| `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyyMMdd}` for `DAY`. |
+| `maxPartitions` | Optional. Most periods to keep, `ahead + 1` plus `retention`; a policy that keeps more stops its table (`MANY_PARTITIONS`). It counts the periods of the policy, not the partitions that exist: a default partition, partitions outside the policy and partitions not yet detached are not counted. Without it, PostgreSQL warns above 1,000, because planning gets slower with many partitions. |
+| `defaultPartition` | Optional. `moveRows: true` with `maxRows: n` moves the rows of a new partition out of the default partition. See [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition). |
+| `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
 The partition key and its type come from the table; they are not set in the
 policy. Unknown keys, values of the wrong type and missing values are errors.
@@ -99,6 +103,15 @@ the database is not read until the file is valid.
 - For a `timestamp with time zone` key, a period boundary that does not exist
   or exists twice in local time, around a daylight saving change at midnight,
   is an error (`LOCAL_TIME_NOT_UNIQUE`). It is not moved.
+- `HOUR` needs a `timestamp` or `timestamp with time zone` key. With a
+  `timestamp with time zone` key, every daylight saving change falls on an hour
+  boundary, so a time zone with any future offset change, such as
+  `America/New_York`, stops the table (`TIME_ZONE_NOT_FIXED`); use `UTC` or a
+  zone without such changes, such as `Asia/Tokyo`. A `timestamp` key holds local
+  wall time and may use any zone: a skipped hour gets an empty partition and a
+  repeated hour shares one. For `HOUR`, run the apply at least once an hour with
+  `ahead` of 2 or more. The design is in
+  [partition-intervals.md](../development/partition-intervals.md).
 - An existing partition with the same bound is a created period, whatever its
   name. A partition that holds more than one period is reported as a layout
   difference (`COVERED_BY_LARGER_PARTITION`); it is not split.
@@ -106,6 +119,47 @@ the database is not read until the file is valid.
   expired. A partition across the boundary is kept.
 - Partitions can be in another schema than their table; they are found in any
   schema.
+
+### Expression keys
+
+On PostgreSQL the key may also be one expression of these shapes, with
+`hour`, `day`, `month` or `year` equal to `interval` (a `YEAR` with
+`yearStartMonth` other than 1 matches no expression):
+
+```sql
+PARTITION BY RANGE (date_trunc('month', created))
+PARTITION BY RANGE (date_trunc('day', created AT TIME ZONE 'Asia/Tokyo'))
+PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))
+```
+
+- The first takes a `timestamp` column. The second and third take a
+  `timestamp with time zone` column; the third needs PostgreSQL 16 or later,
+  where that `date_trunc` is `IMMUTABLE` (PostgreSQL 15 and earlier refuse to
+  create such a key). `date_trunc('month', created)` on a
+  `timestamp with time zone` or `date` column is refused by PostgreSQL itself.
+- The zone in the key must be `timeZone` of the policy, written as an IANA
+  region name such as `Asia/Tokyo`, or `UTC`. Abbreviations, offsets such as
+  `+09` and `Etc/` names are not supported.
+- The key is recognized from the catalog by function, argument types,
+  constants, column and operator class, never from its text. A function of
+  the same name in another schema, a cast, another unit or any other shape is
+  `UNSUPPORTED_KEY` with the reason. A unit other than `interval` is
+  `KEY_UNIT_MISMATCH`; another zone is `KEY_TIME_ZONE_MISMATCH`.
+- Bounds are values of the key, such as `'2026-12-01 00:00:00'`. For the third
+  shape the database computes the bounds and the retention boundary with the
+  unit and zone of the key; the plan keeps them as UTC instants, and bounds that
+  repeat or go backwards stop the table (`KEY_BOUNDS_INVALID`).
+- An existing partition whose bound is not at the start of a month or day of
+  the key cannot be matched to the periods and stops the table
+  (`BOUND_NOT_ALIGNED`).
+- Moving rows out of the default partition compares the key expression,
+  written by sqlapp with `pg_catalog` functions, with the bounds. A row whose
+  key is `NULL` stays in the default partition.
+- The plan target shows the key (`key`: kind, shape, column, unit, zone and
+  operator class), and a change of the key changes `stateFingerprint`.
+- YugabyteDB reports expression keys as `UNSUPPORTED_KEY` until they are
+  checked there. The design is in
+  [partition-expression-keys.md](../development/partition-expression-keys.md).
 
 ### Partition names
 
@@ -150,9 +204,10 @@ is `ready` when it has SQL and no precondition is `UNCONFIRMED`; `ready` does
 not promise success, because permissions, locks and timeouts are checked when
 it is applied. `ENFORCED_BY_DDL` means the database checks the condition when
 the DDL runs. With a default partition, adding a partition scans the default
-partition while it holds the lock on the table, and fails when the default
-partition has rows of the new range; a large default partition keeps the lock
-long.
+partition while it holds the lock on the table; a large default partition keeps
+the lock long. The plan reads whether the default partition has rows of each
+new range: such rows are the error `DEFAULT_PARTITION_HAS_ROWS` unless the
+policy moves them.
 
 | Value | Use |
 |---|---|
@@ -189,8 +244,9 @@ is never run again automatically.
 | `runDirectory` | Directory of the run records. Default `<project directory>/partition-maintenance/runs`. |
 | `lockTimeout` | Longest wait for one lock, as an ISO-8601 duration. Default `PT3S`. |
 | `statementTimeout` | Longest time of one statement, as an ISO-8601 duration. Default `PT30S`. |
-| `allowedExpiryOperations` | Expiry operations the task may run: `DETACH`, and `FINALIZE` to finish a pending detach. Default none. |
+| `allowedExpiryOperations` | Expiry operations the task may run: `DETACH`, `FINALIZE` to finish a pending detach, and `ARCHIVE` and `DROP` for [detached tables](#archiving-and-dropping-detached-partitions). Default none. |
 | `maxClockSkew` | Largest difference between the clocks of the database and the task for new detaches to run, as an ISO-8601 duration. Default `PT5M`; it cannot be turned off. Finishing an already pending detach does not use this clock check. |
+| `allowDefaultRowMove` | Allows moving rows out of the default partition when a policy asks for it. Default `false`. |
 
 Timeouts are from 1 millisecond to one day; one day is a limit of this
 version. They apply to each lock and each statement, so a table with several
@@ -205,6 +261,7 @@ SQLSTATE.
 | `APPLIED` | The partitions were created and committed. |
 | `NO_CHANGE` | Nothing to create. |
 | `NOT_APPLIED` | Not applied: a plan issue, an unconfirmed precondition, a permission, an approved plan or a replaced table. |
+| `NOT_ALLOWED` | Not applied: the plan moves rows out of the default partition and `allowDefaultRowMove` is not set. Nothing is created for the table. |
 | `DEFERRED_CONCURRENT` | Not applied: another run holds the run lock of the table. The next run plans again. |
 | `FAILED` | The DDL or a read failed and was rolled back. |
 | `COMMIT_UNCERTAIN` | The commit was sent, but its result is not known and could not be checked. |
@@ -268,7 +325,9 @@ when the user cannot run it, the identity is incomplete and an approved plan
 cannot be used. A plan made before a database version change does not match
 after it, because the version is part of `stateFingerprint`. Physical copies of
 a cluster keep the same `system_identifier`, so do not use them side by side as
-targets.
+targets. On YugabyteDB each node has its own `system_identifier`, so the
+`universe_uuid` of `yb_servers()` takes its place: a plan made through one node
+applies through another, and connections of one run may reach different nodes.
 
 ## Detaching expired partitions
 
@@ -388,17 +447,151 @@ apart from its creation result, in the console, the table record and
 `NONE`, `APPLIED`, `NO_CHANGE` and `VERIFIED_APPLIED` are successful; every
 other result fails the task.
 
+When the connection is lost after a commit and the reconnect verifies that
+commit, the run does not go on with the next partition or table, because the
+discarded connection no longer holds the run lock. If targets are left, the
+result is `NOT_APPLIED` and names them, so the task fails; the verified
+targets keep their own result and the next run takes the rest. This applies
+to `CONCURRENTLY` detaches and to archiving and dropping.
+
+## Archiving and dropping detached partitions
+
+A detached partition stays as an ordinary table. `archive` and `drop` in
+`expiry` handle those tables in later runs:
+
+```yaml
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      archive:
+        schema: archive      # must exist; sqlapp does not create it
+        maxPerRun: 1
+      drop:
+        after:
+          months: 3          # or days, counted from the detach
+        maxPerRun: 1
+```
+
+```groovy
+applyPartitionMaintenance {
+    // ...
+    allowedExpiryOperations = ['DETACH', 'ARCHIVE', 'DROP']
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `archive.schema` | Schema the table is moved to with `ALTER TABLE ... SET SCHEMA`. Its indexes, owned sequences and types move with it. |
+| `archive.maxPerRun` | Most tables of the policy to archive in one run. Default `1`. |
+| `drop.after` | `days` or `months`, positive. A table is dropped with `DROP TABLE ... RESTRICT` once this has passed since sqlapp confirmed its detach. |
+| `drop.maxPerRun` | Most tables of the policy to drop in one run. Default `1`. |
+
+- Only tables that sqlapp detached are touched: a record of an earlier run in
+  the same `runDirectory` must confirm the detach, for the same database and
+  table. A table detached by hand, or with other records, is never archived or
+  dropped. A table detached in a run is archived or dropped in a later run.
+- The table is looked up by its OID. It must still have the recorded name, be
+  in the recorded schema or the archive schema, and be an ordinary table that
+  is not a partition and has no inheritance. A table that was renamed or moved
+  elsewhere is left alone.
+- With `archive`, only tables in the archive schema are dropped. A table moves
+  at most one step in a run, and the drop runs only when the archive of the
+  table succeeded or had nothing to do.
+- A name in the archive schema that the move would take (`ARCHIVE_NAME_IN_USE`)
+  or a missing archive schema is a planning error. A dependent view or foreign
+  key makes the drop `FAILED` (`RESTRICT`); nothing is dropped with `CASCADE`.
+- Each table runs in its own transaction: the run lock, a check by OID, the
+  permissions, `LOCK TABLE ... IN ACCESS EXCLUSIVE MODE` (bounded by
+  `lockTimeout`), the same checks again, then the start record and the DDL.
+  The user needs the privileges of the owner of the table, `USAGE` on its schema
+  and, to archive, `CREATE` on the archive schema.
+- A commit whose result is not known is checked as for a detach: a new
+  connection, the identity, the run lock, then the table by OID.
+- Records whose archive or drop did not finish, or whose result is not known,
+  stop the table for review (`RETIRE_NEEDS_REVIEW`).
+- `planPartitionMaintenance` reads the same records (its `runDirectory`, with
+  the same default as the apply) and lists
+  `ARCHIVE_TABLE` and `DROP_TABLE` with the table OID. An approved plan must list
+  the same operations.
+
+The table record and `run.json` give `archive` and `drop` results
+(`archiveStatus`, `dropStatus`) with the results of [Expiry results](#expiry-results).
+The design is in
+[partition-retirement.md](../development/partition-retirement.md).
+
+## Moving rows out of the default partition
+
+Rows of a period without a partition go to the default partition. The
+partition of that period can then be created only when those rows move out of
+the default partition, which sqlapp does when both the policy and the task
+allow it:
+
+```yaml
+    defaultPartition:
+      moveRows: true
+      maxRows: 100000      # required with moveRows
+```
+
+```groovy
+applyPartitionMaintenance {
+    // ...
+    allowDefaultRowMove = true
+}
+```
+
+- `maxRows` is the most rows moved into one new partition. More rows are the
+  planning error `DEFAULT_ROWS_OVER_LIMIT`, and nothing is created for the
+  table.
+- The plan counts the rows of each new range in the default partition, at most
+  `maxRows + 1`, and lists the partition as `CREATE_PARTITION_MOVING_DEFAULT_ROWS`
+  with the rows counted (`defaultRowMove`). An approved plan must list the same
+  operation; the number of rows is not compared.
+- Rows are not moved, with the planning error `DEFAULT_ROWS_NOT_MOVABLE`, when a
+  foreign key references the table or the default partition, the table or the
+  default partition has row triggers or rules, the default partition is not an
+  ordinary table, or a publication publishes deletes of a default partition
+  without a replica identity. A published table is the warning
+  `DEFAULT_PARTITION_PUBLISHED`: logical replication sees the move as a delete
+  and an insert.
+- In the transaction of the table, for each such partition:
+  `LOCK TABLE <default> IN SHARE ROW EXCLUSIVE MODE`, bounded by `lockTimeout`
+  (reads go on, writers of the default partition wait); the same checks and the
+  count again;
+  `CREATE TABLE ... (LIKE <table> INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING GENERATED INCLUDING STORAGE INCLUDING COMMENTS)`
+  with a `CHECK` constraint equal to the bound; one
+  `WITH moved AS (DELETE ... RETURNING ...) INSERT ... OVERRIDING SYSTEM VALUE`
+  statement whose row count must equal the count; `ATTACH PARTITION`; and the
+  drop of the `CHECK` constraint. Generated columns are computed again; identity
+  values are kept.
+- Any failure rolls the transaction back: the rows stay in the default partition
+  and no partition is created. The attach scans the default partition under an
+  `ACCESS EXCLUSIVE` lock, which `statementTimeout` bounds.
+- The result gives `movedRows` for each partition, also in the table record,
+  and the start record lists the default partition, its OID and the counted
+  rows.
+
+PostgreSQL 11 or later, and YugabyteDB YSQL 15 with table-level locks
+(`enable_object_locking_for_table_locks`; without them the lock fails with
+`0A000` and nothing changes). The design is in
+[partition-default-rows.md](../development/partition-default-rows.md).
+
 ## Supported databases and limits
 
 | Item | Support |
 |---|---|
 | Databases | PostgreSQL dialects 10 to 19. Checked on PostgreSQL 10.23, 11.22, 14.22 and 18.4; the detailed apply cases ran on 18.4. `CONCURRENTLY` and `FINALIZE` need PostgreSQL 14 or later. |
-| Products built on PostgreSQL | Aurora, AlloyDB, EDB and YugabyteDB are not enabled until checked; CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
-| Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column |
-| Operations | Creating missing partitions of the current and coming periods; detaching expired ordinary partitions; finishing a pending detach that sqlapp started |
-| Not done | Creating the partitioned table, splitting partitions, moving rows out of a default partition, dropping or archiving partitions, detaching default, foreign or sub-partitioned partitions |
+| YugabyteDB | YSQL 15, checked on 2025.2.0.0 and 2026.1.2.0. An apply changes nothing unless `yb_ddl_transaction_block_enabled` is on; archive, drop and moving rows out of the default partition also need table-level locks (`enable_object_locking_for_table_locks`). `CONCURRENTLY` and `FINALIZE` are not offered. On 2025.2 a lock wait ends after about 2 seconds with `XX000` whatever `lockTimeout` is. The cluster is identified by its `universe_uuid`, checked on three nodes. YSQL 11 is not enabled. |
+| Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
+| Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
+| Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
+| Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |
 
 - `planPartitionMaintenance` changes nothing in the database.
+- Schema comparisons (`diffSchemaXml`, `generateDiffSql`) leave the partitions
+  of an existing partitioned table out by default, so they do not drop the
+  partitions that the maintenance created. See
+  [Schema XML, SQL and HTML tasks](schema-sql-and-html.md); `comparePartitions` compares
+  them.
 - While the tables are read, `DateStyle` and `TimeZone` are set to
   `ISO, YMD` and `UTC` for the session and put back afterwards. When they cannot
   be set, the tables are not read.

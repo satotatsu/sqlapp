@@ -1,11 +1,11 @@
 # 移行 TODO {#migration-todo}
 
-更新日: 2026-12-11。
+更新日: 2026-12-12。
 
 ## パーティションメンテナンス {#partition-maintenance}
 
-2026-12-11時点の状況です。コードと、メンテナーの日付付きメモ`memo.txt`(パーティションの
-最後の記録は2026-12-07)で確認しました。
+2026-12-12時点の状況です。コードと、メンテナーの日付付きメモ`memo.txt`(パーティションの
+記録は2026-12-07、2026-12-12に更新)で確認しました。
 [パーティションメンテナンスのガイド](../gradle-plugin/partition-maintenance.md)も参照してください。
 
 PostgreSQL 10以降で完了:
@@ -19,26 +19,63 @@ PostgreSQL 10以降で完了:
 - [x] apply前の再検証、繰り返し適用しても同じ結果になること、見送り・未対応・結果不明の明示的な報告。
 - [x] 期限切れの第1段階(NORMAL DETACH)。PostgreSQL 10、11、18で検証済み。
 - [x] スキーマ差分で子パーティションの境界が変わった場合、黙って捨てずにエラーとして報告する。
+- [x] 期限切れの第2段階: 保留状態を検出するDETACH CONCURRENTLY(PostgreSQL 14以降)と、
+  記録に基づくFINALIZE。ユーザーガイドに記載済み。
+- [x] sqlappが切り離した表の退避(`SET SCHEMA`)と削除(`RESTRICT`)を実行記録から行う
+  ([partition-retirement.md](partition-retirement.md))。PostgreSQL 11.22、14.22、18.4で検証済み。
+- [x] 外部テーブルのパーティション: 期限切れのものは報告して(`EXPIRED_NOT_AUTOMATIC`)切り離さず、
+  現在の区間のものは作り直さない。PostgreSQL 11.22と18.4で再確認済み(`PostgresForeignPartitionTest`)。
+- [x] 決定(2026-12-12): パーティションはパーティションポリシーで保守する。スキーマ差分は既存の
+  パーティション分割された表のパーティションを既定で比較から外す(`DefaultSchemaEqualsHandler#comparePartitions`
+  で比較する)ので、保守で作ったパーティションを削除しなくなった。
+- [x] YugabyteDB YSQL 15を条件付きで有効にした(トランザクション内のDDL、退避と削除には
+  テーブル単位のロック、CONCURRENTLYとFINALIZEはなし)。2025.2.0.0と2026.1.2.0で検証済み。
+- [x] 新しいパーティションの行をデフォルトパーティションから移す(`defaultPartition.moveRows`と`maxRows`、
+  タスクの`allowDefaultRowMove`)。PostgreSQL 11以降で、11.22、14.22、18.4で検証済み
+  ([partition-default-rows.md](partition-default-rows.md))。YugabyteDB 2025.2.0.0と2026.1.2.0でも
+  テーブル単位のロックありで検証済み。
+- [x] 複数ノードの YugabyteDB クラスター: ノードごとに `system_identifier` が違うため、
+  `yb_servers()` の `universe_uuid` でクラスターを識別する。計画、適用、実行記録はどのノード経由でも
+  一致する。2025.2.0.0 と 2026.1.2.0 の 3 ノードで検証済み(`YugabytePartitionMultiNodeTest`)。
+- [x] 決定・対応済み(2026-12-12): パーティションキーは列と式の順序付きの並びとする。式の要素は
+  `expression` を持つ `ReferenceColumn`(XML では `<column expression="date_trunc('month', created)"/>`)。
+  PostgreSQL ではそのように読み取り、モデルから括弧付きで作成する。10.23 と 18.4 で確認済み
+  (`PostgresPartitionOfRoundTripTest`)。キー全体を表す `Partitioning.expression`(Vertica)は変えない。
+- [x] 対応済み(2026-12-13): `HOUR` と `YEAR` の単位、`yearStartMonth` による年度、区間の数としての保持期間
+  (`hours`/`years` のキー)、今後オフセットが変わるゾーンでの `timestamptz` の `HOUR` に対する `TIME_ZONE_NOT_FIXED`、
+  `MANY_PARTITIONS`(方言の警告、PostgreSQL は 1,000。`maxPartitions` でエラー)。仕様は
+  `docs/development/partition-intervals.md`。Docker `PostgresPartitionIntervalTest` を 10.23、11.22、16、18.4 で確認。
+  非互換: `PartitionPolicy.retention` は区間の数の `Integer` になった。
+- [x] 対応済み(2026-12-13、レビュー指摘): 接続喪失後にコミットを確認できても、後続のパーティションや表が未実行なら成功を
+  返さない(残りを示す `NOT_APPLIED`。`CONCURRENTLY` での切り離し、アーカイブ、削除)。パーティションキーは同じ式や列を
+  位置ごとに保持する(モデル、XML、CREATE。Docker 18.4)。
+- [x] 対応済み(2026-12-12): PostgreSQL で式 1 つの RANGE キーのパーティション保守。仕様は
+  `docs/development/partition-expression-keys.md`。`timestamp` の `date_trunc('month'|'day', created)`、
+  `timestamptz` の `created AT TIME ZONE 'Area/Location'` 付きの同じ形、16 以降の
+  `date_trunc(unit, created, 'Area/Location')`(境界はデータベースが計算)。`partexprs` のノードツリーから認識する
+  (`PostgresPartitionKeyRecognizer`)。`KEY_UNIT_MISMATCH`、`KEY_TIME_ZONE_MISMATCH`、`BOUND_NOT_ALIGNED`、
+  `KEY_BOUNDS_INVALID`。Docker: 10.23、11.22、15(3 引数のキーは PostgreSQL が拒否)、16、18.4
+  (`PostgresPartitionExpressionKeyTest`)。YugabyteDB は確認するまで式のキーを未対応として報告する。
+  Docker でも確認済み(2026-12-13): America/New_York の 23 時間と 25 時間の日を `AT TIME ZONE` で(11.22、18.4)、3 引数形式で日と月を(16、18.4)、
+  `maxRows` 超過(`DEFAULT_ROWS_OVER_LIMIT`、18.4)、`CONCURRENTLY`、中断した並行切り離しとその `FINALIZE`(14、18.4)。
+- [ ] MySQL 8.0 以降でのパーティションの保守: 提案
+  `docs/development/partition-mysql.md`(2026-12-13)、レビュー待ち。
+- [x] 決定(2026-12-12): 同じデータベースから読んだ値は厳密に解析する(パーティション境界は
+  `StrictPartitionValueParser` を使う)。一般の日付変換は、他システムからのデータや DB 間の移行のため
+  寛容なままにする。読み残した末尾の文字を黙って捨てる点は、変換が警告を出せるようになったら警告にする。
 
 未完了:
 
-- [ ] 2026-12-07の実行後に修正した、外部テーブルのパーティションの受け入れケース2件を再確認する。
-- [ ] 期限切れ(DETACH)をユーザーガイドに書く。保存した計画を適用するには
-  `pg_control_system()`のEXECUTE権限が必要なこと、DBのマイナーバージョンが変わると
-  保存した計画が使えなくなることも含める。
-- [ ] 期限切れの第2段階: 保留状態を検出するDETACH CONCURRENTLY(PostgreSQL 14以降)、
-  その後に記録に基づくFINALIZE。DROPとアーカイブはさらに後。
-- [ ] PostgreSQL派生製品(Aurora、AlloyDB、EDB、YugabyteDB)は、それぞれ確認してから
-  `Postgres100#PARTITION_MAINTENANCE_DIALECTS`で1つずつ有効にする。
+- [ ] Aurora、AlloyDB、EDBは無効のまま。どれも確認できる環境がない。AlloyDB OmniはDockerで
+  PostgreSQL 17と同じように動くが、クラウドのAlloyDBと確実に見分けられないため有効にしない。
+  確認できたものから`Postgres100#PARTITION_MAINTENANCE_DIALECTS`で有効にする。
   CockroachDBにはPARTITION OFがないため対象外。
-- [ ] 既存の列・RANGEパーティションのALTER経路と、ポリシーによるメンテナンスの関係を決める。
-  1.0までは互換性は制約にならない。DDL生成を重複させず、DialectのSQLファクトリを再利用する。
-- [ ] 未決定事項: 列と式が混在するパーティションキー。`AbstractJava8DateConverter#parseDate`の
-  緩い解析が読み残した末尾の文字をエラーにするか(「できるだけ変換する」方針と衝突する)。
-  SQL ServerのRANGE LEFT/RIGHTと、上限を含まない`PartitionBound`の規則の関係
+- [ ] パーティションの保守をPostgreSQL以外に広げるときは、DDL生成を重複させず、Dialectの既存の
+  パーティションのALTER経路(ADD/DROP PARTITION)を再利用する。
+- [ ] 未決定事項: SQL ServerのRANGE LEFT/RIGHTと、上限を含まない`PartitionBound`の規則の関係
   (SQL Serverに対応するとき)。
-- [ ] 未検証: apply中のTCP障害とフェイルオーバー(JDBC境界での障害注入だけを使った)、
-  PostgreSQL 10と11での詳細なapplyケース(18.4でだけ実行した)。
+- 未検証(メンテナーが了承済み): apply中のTCP障害とフェイルオーバー(JDBC境界での障害注入だけを
+  使った)とOSの時計の変更。詳細なapplyケースはPostgreSQL 18.4でだけ実行した。
 
 ## セッションクォートポリシー {#session-quoting-policy}
 

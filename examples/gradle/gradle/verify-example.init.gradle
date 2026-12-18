@@ -10,10 +10,14 @@ gradle.projectsEvaluated {
         }
     }
     sample.tasks.named('copyLib') { mustRunAfter staleLibrary }
+    def models = sample.tasks.named('executeMigrationModels').get()
+    // Tree steps from YAML exist from sqlapp 0.94.0; older plugins skip the step check.
+    def stepClasses = models.hasProperty('stepClasspath') ? models.stepClasspath : null
     sample.tasks.register('verifyExample') {
         dependsOn sample.tasks.named('deploy')
         dependsOn staleLibrary
         dependsOn sample.tasks.named('classes')
+        if (stepClasses != null) dependsOn stepClasses
         doLast {
             assert sample.file('build.gradle.kts').isFile()
             assert sample.file('settings.gradle.kts').isFile()
@@ -29,6 +33,24 @@ gradle.projectsEvaluated {
             def utility = loader.loadClass('functions.DataGeneratorUtility')
             assert utility.getMethod('hello').invoke(null) == 'Hello'
             assert sample.tasks.findByName('toToml') == null
+
+            if (stepClasses != null) {
+                // The tree step compiled from src/transform/java loads as the command loads it:
+                // from the existing stepClasspath entries, over the task's sqlapp runtime.
+                def entries = stepClasses.files.findAll { it.exists() }
+                assert entries*.name.contains('transform')
+                def parent = models.classLoaderCache.get().getClassLoader(models.runtimeClasspath.files)
+                def stepLoader = new URLClassLoader(entries.collect { it.toURI().toURL() } as URL[], parent)
+                try {
+                    def work = parent.loadClass('com.sqlapp.data.schemas.migration.MigrationTreeStep$Work')
+                    def step = Class.forName('transform.BuildOrders', false, stepLoader)
+                    assert work.isAssignableFrom(step)
+                    assert step.classLoader == stepLoader
+                    parent.loadClass('org.postgresql.Driver')
+                } finally {
+                    stepLoader.close()
+                }
+            }
 
             // Exercise the actual task's file selection with multiple formats
             // for the same table, without executing data generation.

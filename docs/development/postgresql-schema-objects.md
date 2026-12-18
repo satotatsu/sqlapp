@@ -217,8 +217,11 @@ on PostgreSQL 10 or later.
   `TABLESPACE` follow it.
 - Tables are created parent first, also over several levels, and dropped in the
   reverse order.
-- A changed bound or parent of a partition, a table that became or stopped being
-  a partition, and a changed partition key stop the SQL generation of a schema
+- Partitions of a partitioned table on both sides are left out of a schema
+  comparison unless `comparePartitions` is set on `DefaultSchemaEqualsHandler`;
+  partitions are maintained with a partition policy. With it, a changed bound or
+  parent of a partition and a table that became or stopped being a partition,
+  and always a changed partition key, stop the SQL generation of a schema
   comparison with an `IllegalArgumentException` that lists every such change.
   DETACH and ATTACH are not generated. Bounds are compared by meaning: they are
   parsed with `PostgresPartitionBoundParser` and read with the key column types,

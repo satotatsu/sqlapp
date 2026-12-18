@@ -88,6 +88,13 @@ is to convert whenever a reasonable value exists rather than reject input.
   `EXPLICIT` renames only the pairs declared in a separate YAML file, never in
   Schema XML, which an export from the database cannot carry; see
   [column rename declarations](../gradle-plugin/column-renames.md). (2026-12)
+- Partitions are maintained with a partition policy (`planPartitionMaintenance`,
+  `applyPartitionMaintenance`), not with the schema diff. By default the schema
+  diff leaves out the partitions of a partitioned table that exists on both
+  sides, so it never creates, changes or drops them; `comparePartitions` on
+  `DefaultSchemaEqualsHandler` compares them. A new partitioned table is still
+  created with its partitions, and the partition key is still compared.
+  (2026-12)
 - The goal of migration is to arrive, not to be perfectly strict. Convert
   automatically, including approximations; report semantic differences; continue
   past warnings; carry unsupported items through to the summary; and require the

@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: proposed; not approved or implemented as a product. Updated: 2026-12-17.
+Status: proposed; not approved or implemented as a product. Updated: 2026-12-18.
 
 **Write SQL freely. Automate routine CRUD.**
 
@@ -190,7 +190,7 @@ var mapped = SqlappJdbcClient.builder(dataSource)
     .schema(catalog)
     .register(Employee.class)
     .register(Order.class)
-    .register(OrderLine.class)
+    .register(OrderDetail.class)
     .build();
 var inserted = mapped.insert(employee);
 var batch = mapped.batchInsert(employeesToInsert);
@@ -436,7 +436,10 @@ or a mandatory special key class. Query projections remain separate from complet
 persistence mappings. Do not infer Java relationships merely from matching names.
 
 Insert includes mapped insertable columns and excludes database-generated values
-unless explicitly permitted by the selected dialect. An insert value omitted for
+unless the caller explicitly requests their preservation and the selected dialect
+supports it. A non-null generated property alone is not permission to override
+database generation: reject it by default rather than silently discard or insert it.
+An insert value omitted for
 a database default differs from explicit SQL NULL; provide an optional column
 selection/default marker rather than treating every null as omission. Update
 writes selected non-key, writable columns, including explicit nulls, and matches
@@ -445,19 +448,81 @@ components or an empty generated predicate fail before DML. Primary-key mutation
 is outside the initial convenience API. Raw SQL remains available for explicit
 set-based updates/deletes.
 
+Client update(entity) is an explicit full-state write of its selected mapped
+columns, including nulls, not a patch inferred from non-null values. Reject known
+partial projections or incomplete persistence mappings unless explicit update
+columns cover only available values. Provide updateColumns(entity, propertyNames)
+for partial changes, validating names through the binding and rejecting keys,
+unknown properties and an empty selection before SQL. Query DTOs do not become
+writable entities implicitly. An arbitrary detached POJO populated by copying a
+DTO has no reliable loaded-column provenance: the library cannot infer omitted
+versus deliberately null values. Such callers must use explicit columns or supply
+complete state when invoking update(entity); document this full-state obligation
+at that entry point rather than claiming automatic protection for unknown objects.
+
 UPSERT is exposed as merge and batchMerge for single-object and batch operations.
-Merge and insert-if-absent reuse the selected dialect factory and report the
+Merge reuses the selected dialect factory and reports the
 match key and strategy. Unsupported versions fail; no silent SELECT-then-INSERT
 emulation or weaker concurrency guarantee. An explicitly configured non-primary
 match key must resolve to a supported unique constraint. Optimistic locking is
 deferred until version predicates, batch conflict reporting and dialect behavior
 have a common tested contract; ordinary updates do not claim lost-update detection.
 
-Return generated values in the operation result, associated with input ordinal
-and resolved column identity. The initial contract does not mutate caller objects,
-including mutable POJOs. Records receive generated keys through results; a rebuilt
-object convenience can be added later. Unknown/ambiguous driver key order must
-fail or use a documented supported strategy before dependent children execute.
+Every selected merge match-key component must be present and non-null, including
+identity primary keys. A null identity key fails before DML; use insert for a new
+identity-based entity, or explicitly select a complete non-null unique match key.
+Do not allocate a key or switch to INSERT simply because merge received null.
+Nullable unique constraints do not define null-safe matching automatically.
+insert-if-absent is not an initial public API; existing factories/executors for it
+are internal reuse candidates only and do not add implicit merge fallback.
+
+Public merge/batchMerge use supported native MERGE/UPSERT factories and execution
+paths (the applicable SqlType.MERGE family), never JdbcTreeDataSession's MERGE
+mode. Its existing handleMerge performs UPDATE then INSERT for zero-count rows;
+that behavior is not atomic native UPSERT and can race with concurrent inserts.
+Neither SELECT-then-INSERT nor UPDATE-then-INSERT is an allowed hidden substitute.
+Inspect each factory's actual SQL/transaction behavior rather than trusting its
+name; refuse unsupported strategies and report remaining native concurrency
+requirements. The initial entity session does not expose a merge mark or mode.
+
+### Explicit generated-value insertion
+
+Offer an optional operation/table-scoped preserve-generated-values setting for
+inserting supplied identity values. Default stays database generation; explicit
+preservation must also pass dialect/version, column and permission requirements.
+Validate supplied values, split incompatible generated/explicit shapes, retain
+explicit parent-key/FK correspondence and reject unsupported combinations before
+DML. Do not automatically reseed sequences or change schema.
+
+SQL Server already has [IDENTITY_ON](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOnFactory.java)
+and [IDENTITY_OFF](../../sqlapp-core-sqlserver/src/main/java/com/sqlapp/data/db/dialect/sqlserver/sql/SqlServerIdentityOffFactory.java)
+SQL factories. Reusing them in the client requires new scoped lifecycle handling:
+enable only for the target table on the execution connection, insert, then disable
+in finally before another table or connection release. Only one table per SQL
+Server session can have it enabled; see [IDENTITY_INSERT](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-identity-insert-transact-sql?view=sql-server-ver17).
+Borrowed connections need an explicitly declared clean initial session state;
+reject unknown/conflicting ownership instead of overwriting caller settings.
+Rollback alone does not establish that session settings were restored. Preserve
+primary/suppressed failures; if cleanup fails, report uncertain session state and
+invalidate an owned pooled connection through supported integration, or require
+the owner of a borrowed connection to reconcile/discard it. Do not return a known
+dirty connection as healthy. Other dialects need their own tested override rules.
+
+### Generated-value results
+
+Return generated values in the operation result, associated with input identity,
+ordinal and resolved column identity. For mutable entities, automatically write
+generated keys and propagated foreign keys to mapped writable properties. This
+applies to insert, batchInsert, insertTree and the session API below, and to generated
+values actually returned by a supported merge strategy. Do not promise generated
+values for a merge strategy that cannot report them reliably. Validate writable
+key destinations before SQL; write-back errors are execution failures, not warnings.
+Records are not mutated or reflectively modified: obtain generated values from
+the result using the original record identity. Results also retain generated values
+for mutable entities. Rebuilt records are a possible later convenience, not required
+for key propagation. Unknown/ambiguous driver key order must fail or use a documented
+supported strategy before dependent children execute. Key availability is distinct
+from transaction commit; see the timing contract below.
 
 ## Batching and hierarchical persistence
 
@@ -475,18 +540,254 @@ and ordered composite key correspondence. Do not interpret a null or absent chil
 collection as a request to delete persisted children. Shared object instances or
 duplicate explicit keys are rejected initially rather than inserted twice.
 
-Propagate generated parent keys in execution-local rows before child execution;
-return their associations without modifying the input graph. Inserts run parent
-first; explicitly requested deletes use the existing child-first behavior. The
-first object adapter supports insert trees only. Existing row-based updates and
-deletes remain usable through the advanced path. Object tree merge, reconciliation,
-orphan removal and tree deletion convenience are deferred, with no implied support
-for arbitrary Hibernate-style graphs.
+Propagate generated parent keys in execution-local rows and mapped mutable child
+properties before child execution; preserve record inputs and return their key
+associations. Inserts run parent
+first; explicitly requested deletes use the existing child-first behavior.
+The initial entity session also supports typed traversal and explicitly marked
+updates/deletes below. Existing Row-based operations remain available through the
+advanced path. Object tree merge, reconciliation, orphan removal and a convenience
+API that deletes an entire supplied graph are deferred; explicit session deletes
+do not imply arbitrary Hibernate-style graph persistence.
 
 Root batch size bounds root buffering, not total descendant memory. Report this
 limit and dialect/driver batch splits. Performance acceptance checks query counts,
 statement reuse and batching on representative trees; no universal speedup or
 “all generated keys are batched” claim is permitted.
+
+### Incremental entity session API
+
+In addition to insertTree for an existing graph, provide execute with an active
+session for procedural construction. Both entry points compile to the same Row
+bindings and JdbcTreeDataSession executor, with the same root batching, dependency
+ordering, dialect strategies and transaction ownership. No new persistence context,
+general dirty checking or implicit queries are introduced. The following is a
+proposed API; required types and relationships must already be registered.
+
+Existing execution assigns keys to Rows. Entity registration, root snapshots,
+Row-to-entity write-back at key availability and identity-based result lookup are
+new adapter work. If existing callbacks cannot expose the required timing, add a
+minimal shared notification hook in core instead of duplicating key execution.
+
+```java
+// Proposed API; newEntity registers an insertion, not an immediate INSERT.
+var result = mapped.execute(session -> {
+    for (int i = 0; i < 10; i++) {
+        Order order = session.newEntity(Order::new);
+        order.setCustomerId(customerId);
+        for (int j = 0; j < 10; j++) {
+            OrderDetail detail = session.newEntity(order, OrderDetail::new);
+            detail.setProductId(productId);
+            detail.setQuantity(1);
+        }
+    }
+});
+
+// Proposed API; immutable input stays unchanged.
+var recordResult = mapped.insert(orderRecord);
+var generatedValues = recordResult.generatedValues(orderRecord);
+```
+
+The root overload calls the supplier once and registers the returned entity as a
+new root. The parent overload registers a child against that exact session-owned
+parent identity; it does not infer a parent from whichever object was created last.
+Resolve the relationship through Schema and declared Java bindings. Reject a null
+supplier result, reused entity identity, foreign-session parent, ambiguous foreign
+key or invalid rooted-tree mapping before executing its SQL. Multiple eligible
+relationships require explicit registration selecting one; no new mandatory
+relationship identifier is added to the common overload.
+
+The creation path registers insertions; selected rows use the explicit read/update/
+delete contract below. Application code may fill the
+current root and its descendants after newEntity returns. Starting the next root
+seals the previous root: snapshot its mapped values, and disallow adding children
+to it thereafter. Previously sealed entities must not be changed; later mutation
+is not tracked or persisted. Normal callback completion seals the final root and
+flushes remaining work. Buffering must not flush an unfinished current root merely
+because newEntity returned. Integrate root sealing/snapshotting with existing batch
+boundaries so the final root of each batch is fully populated before SQL executes.
+Records can be supplied fully constructed via the same supplier overloads; pending
+foreign keys live in execution-local rows and do not require modifying records.
+The callback-scoped session cannot escape, run concurrently or execute reentrantly.
+
+### Typed hierarchical traversal and explicit writes
+
+#### Root cursor and same-connection execution
+
+Typed traversal is not the public Stream API: the existing tree executor keeps
+its root cursor open while it issues child SELECTs and writes on that same
+transactional connection. Its forward-only/read-only cursor and positive root
+fetch size alone do not prove that interleaving is safe or memory-bounded.
+Select a tested tree retrieval strategy for the exact dialect/driver/version and
+connection properties before opening the root query. Verify same-connection child
+reads and writes as well as cursor lifetime and driver buffering. If no supported
+strategy is available, fail before opening the root cursor or performing DML with
+an actionable explanation; ordinary list/Stream support is insufficient evidence.
+
+MySQL's row-by-row Integer.MIN_VALUE mode is ineligible for this tree executor.
+A configured cursor-fetch mode is eligible only after interleaved read/write
+tests; do not infer that from useCursorFetch alone. SQL Server adaptive buffering
+can buffer remaining root rows when another statement runs, so it is not accepted
+as a bounded tree strategy without a separately verified retrieval/cursor setup.
+Oracle/PostgreSQL and other drivers likewise need a verified tree profile, not
+just a single streaming-query test. Reuse the driver references in the streaming
+section. Report the chosen profile, prerequisites and known buffering limits.
+Do not secretly use a second connection, full-root materialization, altered
+isolation or periodic commits to bypass a limitation. Chunked/keyset traversal
+would require a separately specified query/consistency contract, not an automatic
+fallback. This capability/profile integration is new adapter/dialect work.
+
+Stage 3 initially targets embedded H2 and HSQLDB using the driver versions already
+declared by the repository. Deliver and verify a same-connection tree profile for
+each before declaring typed traversal available for that tested combination.
+These are delivery targets, not evidence that the new entity adapter has passed
+tests or that every H2/HSQLDB version is certified. Oracle, PostgreSQL, MySQL,
+SQL Server and other driver profiles are subsequent extensions and remain
+unavailable for typed traversal until individually verified; their existing
+dialect or standalone query support is unchanged.
+
+Expose typed select, next and getEntity operations over the registered Schema
+tree, following JdbcTreeDataSession rather than reconstructing a graph with one
+query per parent. The initial class-based API requires each selected Java type to
+resolve to one table/path and one selected parent relation. Ambiguous/repeated
+table paths remain unsupported. These are proposed methods, not existing APIs:
+
+```java
+// Proposed API; every write is explicitly marked.
+var processing = mapped.execute(session -> {
+    session.select(Order.class, """
+        SELECT order_id, customer_id, status
+        FROM orders
+        WHERE status = /*status*/'READY'
+        ORDER BY order_id
+        """, Map.of("status", "READY"));
+    session.select(OrderDetail.class);
+
+    while (session.next(Order.class)) {
+        Order order = session.getEntity(Order.class);
+        boolean cancelled = shouldCancel(order);
+        while (session.next(OrderDetail.class)) {
+            OrderDetail detail = session.getEntity(OrderDetail.class);
+            if (cancelled) {
+                session.delete(detail);
+            } else {
+                detail.setQuantity(calculateQuantity(detail));
+                session.update(detail);
+            }
+        }
+        if (cancelled) {
+            session.delete(order);
+        } else {
+            order.setStatus("DONE");
+            session.update(order);
+        }
+    }
+});
+```
+
+Select registers the requested reads explicitly. The root accepts comment SQL
+and a parameter snapshot; the no-SQL form selects through the existing Schema
+factory. A child no-SQL select loads rows restricted to the current root batch,
+then associates them with parents using the original key tuples. A custom child
+query must supply relationship columns and its own root-batch restriction, using
+the existing child-query contract; it is not automatically repaired by the facade.
+Register all participating selections before first traversal or creation; freeze
+the tree configuration for that execution. Missing selection before next is an
+actionable error. Select does not automatically request a count or a write.
+
+Next advances only that type's cursor. A child cursor enumerates children of its
+current parent; require an active parent before child traversal. Moving to another
+parent discards unread descendant cursors and starts its children afresh, including
+an empty child set. Unread rows are not implicitly updated/deleted. Group child
+reads per root batch using the existing executor; no additional SELECT is issued
+merely by getEntity or by visiting a child. Repeated getEntity calls for the current
+row return the same object instance; before a successful next or after exhaustion,
+getEntity fails rather than returning the previous entity. This identity is local
+to the active traversal, not an application-wide persistence context/cache.
+
+Selected rows start explicitly UNCHANGED, regardless of the underlying executor's
+default table operation mode. Merely changing a mutable entity performs no write.
+Update marks the associated row for UPDATE; it does not execute SQL immediately
+or imply column-level dirty checking. Use mapped writable non-key columns, or
+explicit configured column selection. A partial custom projection must contain
+all columns required for its chosen write mapping, primary keys and relationship
+keys; fail instead of overwriting unselected columns with null/default values.
+Read-only projections can be traversed but cannot be marked for writes.
+
+Delete marks that row only and captures its original resolved primary-key tuple.
+Run marked child deletes before marked parent deletes using existing execution
+ordering, irrespective of their marking order. No implicit child traversal,
+cascade, collection-diff deletion or orphan removal is added. A non-cascading FK
+can therefore reject parent deletion if the caller has not explicitly marked all
+required children; preserve that SQL failure. Database-declared cascade behavior
+remains database behavior and is not expanded into fictitious child row counts.
+
+Update/delete accept only entities owned by this execution and still active on
+the current root/parent path. Reject foreign-session, detached or sealed entities;
+the separate client CRUD API remains available for detached objects. For selected
+row writes, match using
+the complete original primary key, reject missing/null keys and changes to keys
+or parent relationship columns, and never generate an empty predicate. No implicit
+optimistic locking or lost-update detection is introduced. Repeated update marking
+is idempotent; delete supersedes a pending update, and an update after delete is
+an error. Update of a newly registered insertion retains INSERT semantics; deletion
+of an unexecuted new entity is initially rejected with guidance to omit its creation,
+rather than issuing DELETE with an unassigned key.
+
+Records use the same typed traversal and explicit delete. For immutable updates,
+provide update(originalRecord, replacementRecord): require the same mapped type,
+unchanged complete primary key and parent identity, and use replacement non-key
+values for the original row slot. Both records remain unchanged. Repeated replacement
+before sealing replaces that slot's pending values; results remain associated with
+the original selected identity. A replacement is not a separately attached entity.
+
+### Value capture and execution boundaries
+
+| Boundary | Values and permitted operations |
+|---|---|
+| select/next/getEntity | Preserve original key/relationship values separately and materialize an entity for the current row. There is no write until update/delete or newEntity registration. |
+| update(mutableEntity) | Mark UPDATE; final writable values are captured at sealing, so further edits before sealing are included. No property-by-property tracking occurs. |
+| update(originalRecord, replacementRecord) | Record the immutable replacement for the same active row; capture its values when marked, with the original key used for matching. |
+| delete(entity) | Mark DELETE using the original key; non-key edits do not become an UPDATE. Validate identity/key constraints before DML. |
+| next of the same type, or advancement of an ancestor | Before moving, seal the entity being left and all active descendants. Snapshot marked mutable write values; leave unmarked rows unchanged. Already sealed entities cannot be marked or changed through the session. |
+| Successful callback completion | Seal remaining active entities and new roots, then flush all pending operations. Early loop termination does not mark unread rows; already marked work still executes. |
+| Batch execution | Bind sealed snapshots, not later mutable object state. Keys may be allocated/written back at this point; batch size changes execution timing, not which user edits are persisted. |
+
+A parent remains editable while its children are traversed, allowing totals or
+status to be updated after the child loop. Advancing to the next root seals that
+parent and all its descendants. The creation-only root boundary described above
+uses the same sealing rule. New children can be registered against an active
+selected parent; do not mix new-root creation with an open root-selection cursor
+in the initial API. No live cursor or entity slot is re-opened implicitly.
+Mutation after sealing is not persisted and must not be relied on; key write-back
+by the executor is the explicit exception. Callback/SQL/mapping failures follow
+the existing owning/borrowed transaction contract and release resources; pending
+unflushed edits are discarded on failure, not flushed during close.
+
+### Generated-key availability and failure
+
+| Moment | Key and object state |
+|---|---|
+| Immediately after newEntity | Registered for insertion; a database-generated key is not guaranteed. Explicitly supplied keys remain available. Use the parent association instead of reading an unassigned parent ID into the child. |
+| Supported sequence allocation | A key may become available before INSERT; this does not mean the row exists or has committed. |
+| Parent INSERT/key retrieval during batch execution | Assign the confirmed key to its Row and mutable parent, then propagate it to child Rows and writable mutable child foreign keys before child INSERT. Immutable parents/children retain original component values. |
+| Successful execute return | All buffered insertions have executed; supported generated keys have been written to mutable entities and are available in the returned result for both entity kinds. A borrowed/Spring transaction is still pending; only an owning transaction's confirmed commit establishes durability. |
+
+Do not guarantee that a key is available inside the callback before the executor
+has allocated/retrieved it. Batch-boundary flushes may expose earlier keys, but
+application correctness must not depend on batch size or driver timing. The initial
+session API does not add an implicit per-entity flush just to make a getter work.
+
+SQL, key correlation, conversion or setter failure marks execution failed; release
+resources and follow the existing owning/borrowed rollback contract. A callback
+must not turn a failed flush/write-back into success by catching its exception.
+Already written Java fields and allocated sequence values are not rolled back or
+restored automatically: an assigned key is not evidence of a persisted row after
+failure or rollback. Reports retain known generated values and transaction outcome,
+including pending or uncertain commit. Discard/reconcile affected mutable entities
+before retry; do not automatically reinsert objects with stale generated keys.
+Record inputs remain unchanged even on failure; their result/failure evidence
+associates generated values with the original identity and execution status.
 
 ## Transactions, errors and observable results
 
@@ -495,6 +796,14 @@ statement reuse and batching on representative trees; no universal speedup or
 | Client with DataSource, no external transaction | sqlapp-jdbc | Acquire a dedicated connection; run each write operation atomically with auto-commit disabled; commit on success, rollback on failure, release connection |
 | Explicit caller connection | Caller | Require auto-commit disabled for writes; never commit, rollback, close or change transaction settings; caller must roll back on failure |
 | Spring-managed operation | Spring | Use Spring connection lifecycle and existing tree transaction participation; no internal commits; require an active transaction for writes or report how to supply one |
+
+For execute(session -> ...), one operation means the entire callback, including
+root/child reads, every buffered write batch and final flush, on one connection
+and one transaction. An owning DataSource execution commits once after all work
+and cleanup needed for success; any failure rolls back its uncommitted work.
+Borrowed/Spring executions participate in the caller's single transaction and
+return pending evidence without commit/rollback. No nested per-batch or per-entity
+transactions are introduced; batch size never changes that atomicity boundary.
 
 Standalone tree work can use the existing transaction-owning entry point. Caller
 and Spring trees must use the existing transaction-participating entry point.
@@ -511,6 +820,27 @@ and suppressed failure evidence instead of replacing them with a success boolean
 When exact per-input attribution is unavailable, report the known batch/range and
 uncertainty; do not invent row identities. Commit uncertainty remains explicit.
 No automatic retry of non-idempotent work is enabled.
+
+### Update/delete affected-count policy
+
+Apply the same default to client update/delete, batches and marked session writes:
+zero affected rows is a completed zero-count outcome, reported per input when
+known, not an exception or an automatic INSERT. Do not label it definitely
+"not found": a driver's changed-row versus matched-row semantics may make an
+unchanged UPDATE report zero. Expose that known count interpretation in diagnostics
+without changing connection properties. More than one affected row for a
+primary-key-matched single-entity write is an unexpected-count failure; retain
+the actual evidence and apply the owning/borrowed failure contract.
+
+JDBC SUCCESS_NO_INFO means successful execution with unknown affected count, not
+zero or one. Preserve unknown entry counts separately from exact totals; never
+trigger an existence query or retry to manufacture exactness. EXECUTE_FAILED or
+a batch exception is a failure, preserving partial counts and input uncertainty.
+An optional expected-one policy requires exactly one known affected row: zero,
+more than one or SUCCESS_NO_INFO fails the policy and invokes normal rollback
+handling. It is an affected-count assertion, not optimistic locking, and depends
+on the driver's documented count interpretation. The default remains reporting
+zero/unknown so ordinary use needs no strict-count configuration.
 
 ## Schema development workflow
 
@@ -560,7 +890,7 @@ evidence that Java entity generation already exists.
 |---|---|---|
 | 1 | SQL facade, reusable query definitions, list/count/stream reads, automatic/explicit COUNT SQL, preparation and resource lookup | Existing parser regressions; records/POJOs, aliases/collisions, nulls/conversions, cardinality and diagnostics; lazy advancement without full materialization; empty/EOF, short circuit, consumer/mapping/JDBC failures, repeated close and partial-open cleanup; standalone read-transaction and borrowed-connection ownership; driver prerequisites and selected mode; COUNT acceptance below |
 | 2 | Schema-backed CRUD, UPSERT (merge/batchMerge), composite keys, batches and Spring integration | Generated SQL and H2/HSQLDB execution; UPSERT insert/update branches, composite primary and explicit unique match keys, and generated values; null/default distinction; fixed/dynamic shape; rollback and pending status; connection lifecycle; Spring stream consumption/close inside the active transaction, missing transaction errors and rollback rules; unsupported UPSERT versions/strategies fail without SELECT-then-INSERT fallback |
-| 3 | Java insert-tree adapter | Parent/key propagation including composite keys, object identity association, bounded-root buffering, query/batch counts, late failure rollback, immutable inputs and rejected graph cases |
+| 3 | Java insert-tree adapter, incremental execute/newEntity session, typed hierarchical select/next/getEntity and explicit update/delete | Parent/key propagation including composite keys; mutable key/FK write-back and immutable record result lookup; key timing before/after allocation, batch execution and execute return; root sealing and complete snapshots at batch boundaries; object identity association, bounded-root buffering, query/batch counts, rollback with assigned fields retained, setter failures and rejected graph/session cases; traversal/write acceptance below |
 | 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
 | 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL or network metadata discovery |
 
@@ -591,6 +921,28 @@ large-result retrieval without client-wide materialization. Test SQL Server earl
 close latency/draining and MySQL's configured cursor mode separately; do not infer
 their behavior from H2/HSQLDB or mocked ResultSets. Record unexecuted engine tests
 as pending evidence rather than removing streaming from the initial API scope.
+
+Stage 2 tests must cover zero/one/unexpected counts and SUCCESS_NO_INFO under
+both default and expected-one policies, mixed batch outcomes and rollback; null
+merge keys and complete alternative unique keys; absence of tree-MERGE/non-native
+fallback; partial projection rejection and explicit update columns; generated-value
+preservation opt-in, permission/setup/cleanup failures and SQL Server table switching.
+Verify execute callback-wide rollback across earlier flushed batches and borrowed
+transaction ownership. Stage 3 additionally gates same-connection root/child/write
+profiles, including rejection of MySQL row streaming and unverified buffering modes.
+
+Stage 3 traversal tests must include multiple roots with empty/nonempty children,
+partial child loops and parent advancement, repeated getEntity identity and invalid
+cursor states, no per-parent SELECTs, unmarked mutable edits producing no writes,
+update marking with later edits before sealing, ignored edits after sealing and
+rejection of late marks. Verify original composite keys, key/FK mutation rejection,
+partial-projection write rejection, immutable replacement updates, explicit child-first
+deletes independent of mark order, missing-child FK failure, operation conflicts,
+new child insertion under a selected parent and rollback after earlier executed
+batches. Reuse the existing Row-based order-processing example as semantic evidence;
+typed mapping, selection registration, operation marks and sealing bridges are new
+adapter work. Add minimal core hooks only where existing boundaries cannot expose
+the needed snapshots/notifications; do not duplicate the tree executor.
 
 ## Compatibility and decisions still to finalize
 
