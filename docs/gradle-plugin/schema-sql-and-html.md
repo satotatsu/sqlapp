@@ -146,10 +146,25 @@ unknown instead of failing the read. MySQL 8.0.3+ reads `AUTO_INCREMENT` with
 `information_schema_stats_expiry` set to 0 for the read, so the cached table
 statistics do not hide recent inserts.
 
-PostgreSQL partition changes that no SQL is generated for (a changed bound or
-parent of a partition, a table that became or stopped being a partition, or a
-changed partition key) stop the SQL generation with an error that lists every
-such change. DETACH and ATTACH are not generated. Bounds are compared by meaning,
+Partitions are maintained with a partition policy
+([Partition maintenance](partition-maintenance.md)), so by default a comparison
+leaves out the partitions of a partitioned table that exists on both sides:
+PostgreSQL partitions (`PARTITION OF` tables) and the partition lists of other
+databases. Otherwise a comparison with a fixed schema would drop the partitions
+that the maintenance created, with their rows. A new partitioned table is still
+created with its partitions, and a changed partition key is still compared. To
+create, change and drop partitions with the comparison, set:
+
+```groovy
+tasks.named('generateDiffSql') {
+    equalsHandler { comparePartitions = true }
+}
+```
+
+PostgreSQL partition changes that no SQL is generated for (a changed partition
+key, and with `comparePartitions` a changed bound or parent of a partition or a
+table that became or stopped being a partition) stop the SQL generation with an
+error that lists every such change. DETACH and ATTACH are not generated. Bounds are compared by meaning,
 so a bound read in another time zone (`+09` and `+00` for the same instant) is not
 a change. To leave the changes out and generate the rest, set:
 

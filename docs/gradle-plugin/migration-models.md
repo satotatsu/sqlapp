@@ -11,6 +11,56 @@ VIEW/TABLE/INCREMENTAL models with independent publication of each model; see
 builds; see [PostgreSQL models](#postgresql-models). Model SQL uses the selected
 engine's syntax.
 
+**SQL Server 2016+** supports transactional VIEW/TABLE/INCREMENTAL builds, with
+rowstore by default and optional columnstore; see [SQL Server models](#sql-server-models).
+
+## SQL Server models {#sql-server-models}
+
+Add `sqlapp-core-sqlserver` to the runtime class path and use a SQL Server JDBC
+connection. The regular model command and Gradle task select the executor.
+Ordinary tables use rowstore. To choose a clustered columnstore index, set
+`storage: columnstore` on a TABLE or INCREMENTAL model:
+
+```yaml
+models:
+  - name: sales
+    schema: mart
+    materialized: incremental
+    storage: columnstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT id, amount FROM dbo.raw_sales
+```
+
+The schema must already exist. `storage` accepts `default`, `rowstore` and
+`columnstore`; omitting it preserves existing plan fingerprints. Explicit storage
+is rejected by engines that do not implement it, and VIEW models reject it.
+Columnstore primary keys use a separate nonclustered B-tree index. Choose it
+for analytic workloads after measuring; frequent small updates may favor rowstore.
+SQL Server 2016 columnstore rejects MAX character/binary columns.
+
+DDL, rows and incremental fingerprints commit or roll back as one run, including
+failures in data tests. Existing outputs require sqlapp's ownership extended
+property. TABLE defaults to DELETE/INSERT; explicit TRUNCATE is available.
+INCREMENTAL performs UPDATE followed by INSERT under exclusive table locks.
+Schema application locks serialize sqlapp runs; ordinary writers are blocked by
+the table locks. The default lock timeout is three seconds. Required session SET
+options and lock timeout are restored after a confirmed commit or rollback.
+An uncertain commit or rollback requires discarding the connection; no server
+transaction ID or authoritative outcome lookup is supplied.
+
+The connection needs database VIEW DEFINITION and permissions to read inputs,
+create/alter outputs and manage their extended properties. Unmanaged objects,
+triggers, foreign keys, row-level security, temporal/graph/ledger and other
+unsupported output features fail before publication. Schema changes and
+`rebuildStructure` are not supported; preserve or move incompatible outputs aside.
+Use explicit conversions in the SELECT for intentional rounding, encoding changes
+or binary/nonbinary conversions. Lossy implicit output casts are rejected.
+See the [dialect reference](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)
+for implementation boundaries and opt-in execution tests.
+
 ## Staged Migration {#staged-migration}
 
 Schema Modernization with Staged Migration moves data from an existing schema
