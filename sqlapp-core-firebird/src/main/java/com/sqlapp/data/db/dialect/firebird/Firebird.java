@@ -328,4 +328,13 @@ public class Firebird extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters of the column character set.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

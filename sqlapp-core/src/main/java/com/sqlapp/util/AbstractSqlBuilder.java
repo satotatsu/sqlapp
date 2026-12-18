@@ -3605,7 +3605,10 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	 * 
 	 * @param column カラム
 	 */
-	protected T typeDefinition(final Column column) {
+	protected T typeDefinition(final Column original) {
+		// A length counted in characters needs a national type or a declared unit
+		// on some products.
+		final Column column = com.sqlapp.data.db.dialect.CharacterLengths.forDefinition(original, getDialect());
 		if (column.getTypeStructure() != null)
 			throw new UnsupportedOperationException(
 					"Anonymous type structures require dialect-specific SQL support: " + column.getName());
@@ -3635,7 +3638,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 			if (dbDataType != null) {
 				String def = dbDataType.getColumCreateDefinition(len, scale);
 				if (dbDataType.getSupportCharacterSemantics().size() > 1 && column.getCharacterSemantics() != null) {
-					def = def.replace(")", " " + column.getCharacterSemantics() + ")");
+					def = def.replace(")", " " + column.getCharacterSemantics().getSqlValue() + ")");
 				}
 				this._add(def);
 			} else {

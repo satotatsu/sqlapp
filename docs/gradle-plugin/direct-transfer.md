@@ -539,6 +539,19 @@ the target. With `APPLY_DIFFERENCES`, existing target collations are kept.
 Between SQL Server databases the source column collations are written with
 `COLLATE`, so they are kept even when the database defaults differ.
 
+A `CHAR` or `VARCHAR` length that counts characters, such as Oracle
+`VARCHAR2(10 CHAR)` or a PostgreSQL or MySQL `varchar(10)`, keeps counting
+characters on the target. SQL Server, SAP ASE and SAP HANA count bytes in
+`VARCHAR`, so the column is created as `NVARCHAR(10)` (`CHAR` as `NCHAR`, and a
+length beyond the national type as `NVARCHAR(MAX)` on SQL Server),
+`[SCHEMA_CHARACTER_LENGTH]`. Oracle gets `VARCHAR2(10 CHAR)` and Db2 10.5 or
+later `VARCHAR(10 CODEUNITS32)` without a warning. On a target whose lengths
+count bytes and that has no such type, such as Vertica, Informix or Db2 for
+z/OS, the length is kept and reported, since values with multibyte characters
+may not fit; enlarge it before copying. Byte-counted source lengths are never
+changed. The products and rules are listed in
+[character length units](../development/dialect-data-types.md#character-length-units).
+
 Oracle stores an empty string as NULL. When Oracle is the target and the source
 is another product, the review counts the empty strings of each variable-length
 character column in the source, `[DATA_EMPTY_STRING]`. In a nullable column the

@@ -372,4 +372,13 @@ public class Sybase extends Dialect {
 		}
 		return getObjectFullName(name);
 	}
+
+	/**
+	 * {@code VARCHAR(n)} counts bytes; {@code NVARCHAR(n)} counts characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
+	}
 }

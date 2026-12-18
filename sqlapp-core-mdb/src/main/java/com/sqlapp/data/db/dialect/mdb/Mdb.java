@@ -312,4 +312,13 @@ public class Mdb extends Dialect {
 	public MdbSqlBuilder createSqlBuilder() {
 		return new MdbSqlBuilder(this);
 	}
+
+	/**
+	 * {@code TEXT(n)} counts characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

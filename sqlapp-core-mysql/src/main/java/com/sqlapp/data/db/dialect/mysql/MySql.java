@@ -566,4 +566,13 @@ public class MySql extends Dialect {
 		default -> false;
 		};
 	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters (MySQL 4.1 and later).
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

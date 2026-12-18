@@ -17,6 +17,16 @@ public final class ColumnMigration {
 
 	/** Code of results from dialects without a type rule for the column. */
 	static final String NO_TYPE_RULE = "NO_TYPE_RULE";
+	/**
+	 * Code of findings where a character-counted length is kept by a national
+	 * character type, such as SQL Server {@code NVARCHAR}.
+	 */
+	public static final String CHARACTER_LENGTH_NATIONAL_TYPE = "CHARACTER_LENGTH_NATIONAL_TYPE";
+	/**
+	 * Code of findings where a character-counted length counts bytes on the
+	 * target.
+	 */
+	public static final String CHARACTER_LENGTH_BYTES = "CHARACTER_LENGTH_BYTES";
 
 	/**
 	 * Applies the target dialect's explicit type rule to the column, including the
@@ -78,6 +88,13 @@ public final class ColumnMigration {
 			diagnostics.addAll(typed.diagnostics());
 		}
 		candidate.setDefaultValue(null).setOnUpdate(null);
+		final CharacterLengths.Result length = CharacterLengths.convert(withSourceUnit(source, sourceDialect, candidate),
+				sourceDialect, target);
+		if (length.reported()) {
+			diagnostics.add(new MigrationDiagnostic(Severity.WARNING,
+					length.typeChanged() ? CHARACTER_LENGTH_NATIONAL_TYPE : CHARACTER_LENGTH_BYTES,
+					"Column " + source.getName() + ": " + length.message()));
+		}
 		final DefaultValueMigration.Result defaultValue = DefaultValueMigration.convert(source, sourceDialect,
 				candidate, target, options, override);
 		candidate.setDefaultValue(defaultValue.targetExpression());
@@ -110,6 +127,20 @@ public final class ColumnMigration {
 		copy.setDialect(null);
 		new com.sqlapp.data.schemas.Table("column_migration").getColumns().add(copy);
 		return copy;
+	}
+
+	/**
+	 * Records on the detached candidate the length unit the source column inherits
+	 * from its table, schema or catalog, or has by its dialect's default.
+	 */
+	private static Column withSourceUnit(final Column source, final Dialect sourceDialect, final Column candidate) {
+		if (candidate.getDataType() == source.getDataType() && candidate.getCharacterSemantics() == null) {
+			final var unit = CharacterLengths.semantics(source, sourceDialect);
+			if (unit != null) {
+				candidate.setCharacterSemantics(unit);
+			}
+		}
+		return candidate;
 	}
 
 	static Result noRule(final Column source, final Dialect target) {

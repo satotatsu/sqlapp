@@ -341,4 +341,13 @@ public class Vertica extends Dialect {
 		}
 		return toStandardStringLiteral(value);
 	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count UTF-8 bytes.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
 }

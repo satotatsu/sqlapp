@@ -70,6 +70,12 @@ public final class TransferSchemaChangeChecks {
 	 * target database default decides comparisons, sorting and unique checks.
 	 */
 	public static final String COLLATION = "[SCHEMA_COLLATION]";
+	/**
+	 * A character column whose length counts characters is created with a
+	 * national character type, such as SQL Server {@code NVARCHAR}, or keeps its
+	 * type on a target whose lengths count bytes.
+	 */
+	public static final String CHARACTER_LENGTH = "[SCHEMA_CHARACTER_LENGTH]";
 
 	private TransferSchemaChangeChecks() {
 	}

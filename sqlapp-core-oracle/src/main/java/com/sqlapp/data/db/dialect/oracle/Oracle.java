@@ -575,4 +575,13 @@ public class Oracle extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	/**
+	 * {@code VARCHAR2(n CHAR)} and {@code CHAR(n CHAR)} declare a character length.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.DECLARED_UNIT;
+	}
 }

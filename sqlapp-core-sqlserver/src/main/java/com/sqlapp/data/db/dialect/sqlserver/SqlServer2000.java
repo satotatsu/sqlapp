@@ -502,4 +502,13 @@ public class SqlServer2000 extends Dialect {
 	public boolean declaresComputedColumnType() {
 		return false;
 	}
+
+	/**
+	 * {@code VARCHAR(n)} counts bytes, also with UTF-8 collations; {@code NVARCHAR(n)} counts UTF-16 code units.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
+	}
 }

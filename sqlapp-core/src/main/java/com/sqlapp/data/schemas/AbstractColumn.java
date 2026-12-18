@@ -1011,7 +1011,10 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 
 	@Override
 	public T setCharacterSemantics(CharacterSemantics value) {
-		if (CommonUtils.eq(this.getCharacterSemantics(), value)) {
+		// A value equal to the one inherited from the table, schema or catalog is
+		// not stored. Comparing with this column's own value would clear it when
+		// the same value is set twice.
+		if (value != null && CommonUtils.eq(SchemaUtils.getParentCharacterSemantics(this), value)) {
 			this.characterSemantics = null;
 		} else {
 			this.characterSemantics = value;

@@ -441,4 +441,13 @@ public class Phoenix extends Dialect {
 	public boolean supportsAppendOnlySchema() {
 		return false;
 	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
 }

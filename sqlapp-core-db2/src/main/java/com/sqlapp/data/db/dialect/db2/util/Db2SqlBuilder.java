@@ -96,7 +96,9 @@ public class Db2SqlBuilder extends AbstractSqlBuilder<Db2SqlBuilder> {
 	}
 
 	@Override
-	protected Db2SqlBuilder typeDefinition(final Column column) {
+	protected Db2SqlBuilder typeDefinition(final Column original) {
+		// A character-counted length from another product is declared as CODEUNITS32.
+		final Column column = com.sqlapp.data.db.dialect.CharacterLengths.forDefinition(original, getDialect());
 		if (column.getDomain() != null)
 			return super.typeDefinition(column);
 		if (column.getDataType() == DataType.SQLXML

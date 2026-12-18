@@ -283,6 +283,52 @@ were changed. Other derived-product versions and vendor-only types remain
 outside the real-engine evidence recorded here. The initial focused test also
 corrected a test-only Aurora simple-name expectation (`aurora-postgresql`).
 
+## Character length units
+
+A `CHAR` or `VARCHAR` length counts characters on some products and bytes on
+others. Oracle `VARCHAR2(10 CHAR)` holds ten characters, but SQL Server
+`VARCHAR(10)` holds ten bytes, so ten Japanese characters do not fit. The Schema
+model records the unit as `characterSemantics` (`Char` or `Byte`) on the column,
+or inherits it from the table, schema or catalog; Db2 records `stringUnits`
+(`OCTETS`, `CODEUNITS16`, `CODEUNITS32`).
+
+`Dialect.getCharacterLengthSupport(DataType)` states how each target keeps a
+length that counts characters, and `CharacterLengths` applies it when a column
+is rendered for another product:
+
+| Support | Products | `VARCHAR(10 CHAR)` becomes |
+| --- | --- | --- |
+| `CHARACTERS` | PostgreSQL and derived products (AlloyDB, Aurora PostgreSQL, CockroachDB, YugabyteDB, EDB), MySQL, MariaDB, Aurora MySQL, H2, HSQLDB, Firebird, Spanner, Databricks, DuckDB, SQLite, Access | `VARCHAR(10)`, unchanged |
+| `DECLARED_UNIT` | Oracle; Db2 LUW 10.5 and later | `VARCHAR2(10 CHAR)`; `VARCHAR(10 CODEUNITS32)` |
+| `NATIONAL_TYPES` | SQL Server, SAP ASE, SAP HANA | `NVARCHAR(10)`; `CHAR` becomes `NCHAR`, and a length beyond the national type becomes the national variable-length type, such as SQL Server `NVARCHAR(MAX)` |
+| `BYTES` | Db2 before 10.5, Db2 for i, Db2 for z/OS, Informix, Vertica, Apache Phoenix, HiRDB, ClickHouse `FixedString` (`CHAR`) | `VARCHAR(10)`, unchanged and reported |
+| `UNKNOWN` | Other dialects, such as Dr.Sum and TimesTen | `VARCHAR(10)`, unchanged and reported |
+
+The rules:
+
+- Only a column whose length counts characters is changed. Byte-counted
+  lengths are kept: the same number of characters always holds them.
+- The unit comes from the column, its table, schema or catalog, its Db2
+  `stringUnits`, and finally from the default of the source dialect
+  (`Dialect.getDefaultCharacterSemantics`). A PostgreSQL `varchar(10)`
+  therefore becomes `VARCHAR2(10 CHAR)` on Oracle and `NVARCHAR(10)` on SQL
+  Server. When no unit is known, the column is kept.
+- A source of the same product is never changed.
+- SQL builders apply the rule to the columns they render, so SQL generated from
+  an Oracle Schema XML for SQL Server already uses `NVARCHAR`. The source
+  product of a Schema read from a file is taken from its dialect.
+- RDB transfers convert the planned target tables and report each national type
+  and each byte-counted target as `[SCHEMA_CHARACTER_LENGTH]`. Explicit column
+  migration (`ColumnMigration.convert`) reports the same findings as
+  `CHARACTER_LENGTH_NATIONAL_TYPE` and `CHARACTER_LENGTH_BYTES` warnings.
+- Targets counting bytes keep the length. UTF-8 needs up to four bytes per
+  character, so enlarge the length or choose another type before copying.
+  No length is enlarged automatically, because the database character set of
+  the target is not known.
+
+Db2 `CODEUNITS32` requires a Unicode database. National character types use
+two bytes per character for most text on SQL Server.
+
 ## Vendor references
 
 - [MySQL numeric types](https://dev.mysql.com/doc/refman/8.4/en/numeric-types.html)
@@ -292,3 +338,4 @@ corrected a test-only Aurora simple-name expectation (`aurora-postgresql`).
 - [Db2 XML](https://www.ibm.com/docs/en/db2/11.5.x?topic=overview-xml-data-type)
 - [H2 data types](https://h2database.com/html/datatypes.html)
 - [HSQLDB data types](https://hsqldb.org/doc/2.0/guide/sqlgeneral-chapt.html)
+- [SQL Server nchar and nvarchar](https://learn.microsoft.com/en-us/sql/t-sql/data-types/nchar-and-nvarchar-transact-sql)
