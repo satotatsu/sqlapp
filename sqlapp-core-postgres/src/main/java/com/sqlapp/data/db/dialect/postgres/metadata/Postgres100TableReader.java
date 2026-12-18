@@ -112,11 +112,14 @@ public class Postgres100TableReader extends Postgres93TableReader {
 			table.getSpecifics().put("postgres.partitionBy", partitionStrategyColumn);
 			table.toPartitioning();
 			table.getPartitioning().setPartitioningType(partStrategy);
-			// An expression key element keeps its text as the column name, as before.
+			// columns and expressions in key order
 			for (PostgresPartitionKeyParser.Element element : PostgresPartitionKeyParser
 					.parse(partitionStrategyColumn)) {
-				table.getPartitioning().getPartitioningColumns()
-						.add(new ReferenceColumn(element.isColumn() ? element.columnName() : element.text()));
+				if (element.isColumn()) {
+					table.getPartitioning().getPartitioningColumns().add(new ReferenceColumn(element.columnName()));
+				} else {
+					table.getPartitioning().getPartitioningColumns().addExpression(element.text());
+				}
 			}
 		}
 		if (partitionExpression != null) {

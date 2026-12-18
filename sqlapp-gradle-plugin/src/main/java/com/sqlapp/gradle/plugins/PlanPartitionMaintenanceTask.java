@@ -3,9 +3,11 @@ package com.sqlapp.gradle.plugins;
 import java.time.Instant;
 
 import org.gradle.api.Action;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
@@ -13,6 +15,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
+import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
 import com.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
 
 /**
@@ -32,6 +35,8 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 
 	public PlanPartitionMaintenanceTask() {
 		getFailOnProblems().convention(true);
+		getRunDirectory().convention(getProject().getLayout().getProjectDirectory()
+				.dir(ApplyPartitionMaintenanceCommand.DEFAULT_RUN_DIRECTORY));
 	}
 
 	public void call(Action<PlanPartitionMaintenanceTask> action) {
@@ -57,8 +62,15 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 	public abstract Property<String> getBaseTime();
 
 	/**
-	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED; {@code true} by
-	 * default.
+	 * Directory of the apply records, read to plan the archive and drop of tables
+	 * detached by earlier runs; the default of applyPartitionMaintenance.
+	 */
+	@Internal
+	public abstract DirectoryProperty getRunDirectory();
+
+	/**
+	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED, or the archive or
+	 * drop of detached tables has an error; {@code true} by default.
 	 */
 	@Input
 	public abstract Property<Boolean> getFailOnProblems();
@@ -78,5 +90,6 @@ public abstract class PlanPartitionMaintenanceTask extends AbstractDbTask<PlanPa
 			command.setBaseTime(Instant.parse(getBaseTime().get()));
 		}
 		command.setFailOnProblems(getFailOnProblems().get());
+		command.setRunDirectory(getRunDirectory().get().getAsFile());
 	}
 }

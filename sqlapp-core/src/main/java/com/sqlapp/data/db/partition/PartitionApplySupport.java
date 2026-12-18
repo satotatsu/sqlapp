@@ -22,6 +22,20 @@ public interface PartitionApplySupport {
 	DatabaseIdentity identify(Connection connection);
 
 	/**
+	 * Checks, once at the start of an apply, that this database can be changed
+	 * safely, for example that a product built on another database runs DDL in a
+	 * transaction. A problem stops every change of the run; a plan is still made.
+	 * The connection is not in auto commit.
+	 *
+	 * @param connection connection
+	 * @return why nothing can be changed, or {@code null} when the database can be
+	 *         changed
+	 */
+	default String applyProblem(Connection connection) throws SQLException {
+		return null;
+	}
+
+	/**
 	 * @return the table, or {@code null} when it does not exist
 	 */
 	ParentTableIdentity resolveParent(Connection connection, String schemaName, String tableName) throws SQLException;
@@ -119,6 +133,134 @@ public interface PartitionApplySupport {
 	 */
 	default boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
 		throw new UnsupportedOperationException("Session timeouts are not supported");
+	}
+
+	/**
+	 * Reads tables by their identifiers, in one read.
+	 *
+	 * @param ids identifiers of tables (PostgreSQL OIDs)
+	 * @return the tables that exist, by identifier; a missing table is left out
+	 */
+	default Map<Long, TableState> tablesById(Connection connection, java.util.Collection<Long> ids)
+			throws SQLException {
+		throw new UnsupportedOperationException("Reading tables by identifier is not supported");
+	}
+
+	/**
+	 * Checks whether a table can be moved to a schema: the schema exists and no
+	 * name that the move takes along, of the table, its indexes, its owned
+	 * sequences or its row type, is used there.
+	 *
+	 * @param tableId    identifier of the table
+	 * @param schemaName schema to move it to
+	 * @return the result
+	 */
+	default ArchiveCheck checkArchive(Connection connection, long tableId, String schemaName) throws SQLException {
+		throw new UnsupportedOperationException("Archiving a table is not supported");
+	}
+
+	/**
+	 * Reads what decides whether rows can be moved out of a default partition, in
+	 * one read. See {@code docs/development/partition-default-rows.md}.
+	 *
+	 * @param parentSchemaName schema of the partitioned table
+	 * @param parentName       partitioned table
+	 * @param schemaName       schema of the default partition
+	 * @param name             default partition
+	 * @return the facts
+	 */
+	default DefaultPartitionRows.Facts readDefaultPartition(Connection connection, String parentSchemaName,
+			String parentName, String schemaName, String name) throws SQLException {
+		throw new UnsupportedOperationException("Moving rows out of a default partition is not supported");
+	}
+
+	/**
+	 * Resolves a partition key that is an expression. See
+	 * {@code docs/development/partition-expression-keys.md}.
+	 *
+	 * @param schemaName schema of the partitioned table
+	 * @param tableName  partitioned table
+	 * @return the resolved key
+	 * @throws PartitionKey.UnsupportedKeyException when the key is not supported,
+	 *                                              with the reason
+	 */
+	default PartitionKey resolveKey(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		throw new PartitionKey.UnsupportedKeyException(
+				"partition maintenance does not support expression keys on this database");
+	}
+
+	/**
+	 * Computes the key of each value with the database, for a key whose
+	 * {@link PartitionKey#databaseBounds()} is true.
+	 *
+	 * @param key    resolved key
+	 * @param values values of the column
+	 * @return the key of each value, in order
+	 */
+	default List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values)
+			throws SQLException {
+		throw new UnsupportedOperationException("Computing partition key values is not supported");
+	}
+
+	/**
+	 * Locks a table against every other use until the transaction ends, waiting
+	 * at most the lock timeout. Unlike the run lock, it stops other programs.
+	 */
+	default void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
+		throw new UnsupportedOperationException("Locking a table is not supported");
+	}
+
+	/**
+	 * Checks, for the user of the connection, the permissions to move a detached
+	 * table to the archive schema or to drop it: the privileges of the table owner
+	 * and USAGE on its schema, and for a move CREATE on the archive schema.
+	 *
+	 * @param tableId          identifier of the table
+	 * @param archiveSchemaName archive schema for a move, or {@code null} for a drop
+	 */
+	default PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName)
+			throws SQLException {
+		return new PermissionCheck(PermissionCheck.Result.UNKNOWN, "Permissions cannot be checked");
+	}
+
+	/**
+	 * A table read by its identifier.
+	 *
+	 * @param id         identifier
+	 * @param schemaName schema
+	 * @param name       name
+	 * @param ordinary   {@code true} for an ordinary table, not a partitioned,
+	 *                   foreign or other table
+	 * @param partition  {@code true} when it is a partition
+	 * @param inheritance {@code true} when it has an inheritance parent or children
+	 */
+	record TableState(long id, String schemaName, String name, boolean ordinary, boolean partition,
+			boolean inheritance) {
+		/**
+		 * @return {@code true} when it is an ordinary table on its own
+		 */
+		public boolean isStandalone() {
+			return ordinary && !partition && !inheritance;
+		}
+	}
+
+	/**
+	 * Result of {@link PartitionApplySupport#checkArchive}.
+	 *
+	 * @param schemaExists {@code true} when the archive schema exists
+	 * @param conflicts    names used in the archive schema that the move would
+	 *                     take along, such as {@code relation idx_a} or
+	 *                     {@code type events_p202601}
+	 */
+	record ArchiveCheck(boolean schemaExists, List<String> conflicts) {
+		public ArchiveCheck {
+			conflicts = conflicts == null ? List.of() : List.copyOf(conflicts);
+		}
+
+		public boolean isClear() {
+			return schemaExists && conflicts.isEmpty();
+		}
 	}
 
 	/**

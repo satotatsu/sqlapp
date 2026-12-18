@@ -56,6 +56,26 @@ public class Yugabyte15 extends Postgres150 {
 		};
 	}
 
+	/**
+	 * Partition maintenance is enabled on YSQL 15 on condition: an apply checks
+	 * that DDL runs in the transaction of the apply and changes nothing otherwise.
+	 * A concurrent detach is not offered.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.yugabyte.partition.YugabytePartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.yugabyte.partition.YugabytePartitionApplySupport();
+	}
+
 	@Override
 	public CatalogReader getCatalogReader() {
 		return new Postgres150CatalogReader(this) {

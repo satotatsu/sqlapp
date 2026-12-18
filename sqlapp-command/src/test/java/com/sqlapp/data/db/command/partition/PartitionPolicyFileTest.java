@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.sqlapp.data.db.partition.DefaultRowMovePolicy;
 import com.sqlapp.data.db.partition.PartitionExpiry;
 import com.sqlapp.data.db.partition.PartitionInterval;
 import com.sqlapp.data.db.partition.PartitionPolicy;
@@ -43,7 +44,8 @@ class PartitionPolicyFileTest {
 		assertEquals(PartitionInterval.MONTH, events.interval());
 		assertEquals(ZoneId.of("Asia/Tokyo"), events.timeZone());
 		assertEquals(3, events.ahead());
-		assertEquals(Period.ofMonths(12), events.retention());
+		assertEquals(12, events.retention());
+		assertEquals("P12M", events.retentionText());
 		PartitionPolicy logs = policies.get(1);
 		assertNull(logs.schemaName());
 		assertEquals(PartitionInterval.DAY, logs.interval());
@@ -58,7 +60,7 @@ class PartitionPolicyFileTest {
 				policies:
 				  - id: a
 				    table: a.b.c
-				    interval: HOUR
+				    interval: WEEK
 				    timeZone: Mars/Base
 				    ahead: -1
 				    retentoin:
@@ -181,5 +183,179 @@ class PartitionPolicyFileTest {
 		assertTrue(message.contains("policies[1].expiry.when: unknown key"), message);
 		assertTrue(message.contains("policies[1].expiry.finalizePending"), message);
 		assertTrue(message.contains("policies[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
+	}
+	@Test
+	void readsArchiveAndDrop() {
+		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
+				policies:
+				  - id: events
+				    table: public.events
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				    retention:
+				      months: 12
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      archive:
+				        schema: archive
+				        maxPerRun: 2
+				      drop:
+				        after:
+				          months: 3
+				""");
+		PartitionExpiry expiry = policies.getFirst().expiry();
+		assertEquals(new PartitionExpiry.Archive("archive", 2), expiry.archive());
+		assertEquals(new PartitionExpiry.Drop(java.time.Period.ofMonths(3), 1), expiry.drop());
+		assertTrue(expiry.retires());
+	}
+
+	@Test
+	void rejectsArchiveAndDropErrors() {
+		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: a
+				    table: a
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      archive:
+				        maxPerRun: 0
+				        into: x
+				      drop:
+				        after:
+				          weeks: 2
+				  - id: b
+				    table: b
+				    interval: MONTH
+				    timeZone: UTC
+				    retention:
+				      months: 1
+				    expiry:
+				      action: ARCHIVE
+				      mode: NORMAL
+				      drop: {}
+				"""));
+		String message = e.getMessage();
+		assertTrue(message.contains("policies[0].expiry.archive.schema: required"), message);
+		assertTrue(message.contains("policies[0].expiry.archive.maxPerRun"), message);
+		assertTrue(message.contains("policies[0].expiry.archive.into: unknown key"), message);
+		assertTrue(message.contains("policies[0].expiry.drop.after.weeks: unknown key"), message);
+		assertTrue(message.contains("policies[1].expiry.action: ARCHIVE is allowed by the apply only"), message);
+		assertTrue(message.contains("policies[1].expiry.drop.after: required"), message);
+	}
+
+	@Test
+	void readsTheMoveOfDefaultRows() {
+		PartitionPolicy policy = PartitionPolicyFile.read("""
+				policies:
+				  - id: events
+				    table: public.events
+				    interval: MONTH
+				    timeZone: UTC
+				    defaultPartition:
+				      moveRows: true
+				      maxRows: 100000
+				""").getFirst();
+		assertEquals(new DefaultRowMovePolicy(true, 100000L), policy.defaultPartition());
+		assertTrue(policy.movesDefaultRows());
+	}
+
+	@Test
+	void requiresMaxRowsToMoveDefaultRows() {
+		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: a
+				    table: events
+				    interval: MONTH
+				    timeZone: UTC
+				    defaultPartition:
+				      moveRows: true
+				  - id: b
+				    table: other
+				    interval: MONTH
+				    timeZone: UTC
+				    defaultPartition:
+				      moveRows: yes please
+				      maxRows: 0
+				      limit: 3
+				"""));
+		String message = e.getMessage();
+		for (String expected : List.of("policies[0].defaultPartition.maxRows: required with moveRows",
+				"policies[1].defaultPartition.moveRows: true or false", "policies[1].defaultPartition.maxRows",
+				"policies[1].defaultPartition.limit: unknown key")) {
+			assertTrue(message.contains(expected), expected + " in " + message);
+		}
+	}
+
+	@Test
+	void readsHourAndYearPolicies() {
+		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
+				policies:
+				  - id: log-hourly
+				    table: access_log
+				    interval: HOUR
+				    timeZone: UTC
+				    ahead: 24
+				    retention:
+				      hours: 168
+				    maxPartitions: 500
+				  - id: ledger
+				    table: ledger
+				    interval: YEAR
+				    yearStartMonth: 4
+				    timeZone: Asia/Tokyo
+				    retention:
+				      years: 7
+				""");
+		PartitionPolicy hourly = policies.get(0);
+		assertEquals(PartitionInterval.HOUR, hourly.interval());
+		assertEquals(168, hourly.retention());
+		assertEquals("PT168H", hourly.retentionText());
+		assertEquals(500, hourly.maxPartitions());
+		assertEquals("{table}_p{start:yyyyMMddHH}", hourly.nameTemplate());
+		PartitionPolicy ledger = policies.get(1);
+		assertEquals(PartitionInterval.year(4), ledger.interval());
+		assertEquals("P7Y", ledger.retentionText());
+		assertEquals("{table}_p{start:yyyy}", ledger.nameTemplate());
+		assertNull(ledger.maxPartitions());
+	}
+
+	@Test
+	void reportsErrorsOfHourAndYearPolicies() {
+		CommandException e = assertThrows(CommandException.class, () -> PartitionPolicyFile.read("""
+				policies:
+				  - id: a
+				    table: a
+				    interval: MONTH
+				    yearStartMonth: 4
+				    timeZone: UTC
+				  - id: b
+				    table: b
+				    interval: YEAR
+				    yearStartMonth: 13
+				    timeZone: UTC
+				  - id: c
+				    table: c
+				    interval: HOUR
+				    timeZone: UTC
+				    retention:
+				      days: 7
+				  - id: d
+				    table: d
+				    interval: HOUR
+				    timeZone: UTC
+				    maxPartitions: 0
+				"""));
+		String message = e.getMessage();
+		for (String expected : List.of("policies[0].yearStartMonth: only a YEAR policy",
+				"policies[1].yearStartMonth: a month of 1 to 12", "policies[2].retention: a HOUR policy keeps its partitions in hours",
+				"policies[3].maxPartitions")) {
+			assertTrue(message.contains(expected), expected + " in " + message);
+		}
 	}
 }

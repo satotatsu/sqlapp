@@ -7,7 +7,7 @@
 
 ## 読む順番 {#reading-order}
 
-1. リポジトリを変更する場合は、ルートの[AGENTS.md](https://github.com/satotatsu/sqlapp/blob/main/AGENTS.md)と
+1. リポジトリを変更する場合は、ルートの[AGENTS.md](https://github.com/sqlapp/sqlapp/blob/main/AGENTS.md)と
    対象モジュールに最も近い指示を先に読み、続けて合意済みの決定と1.0までの互換性方針を
    [設計方針](design-principles.md)で確認します。ライブラリを利用する場合は
    [用途](../getting-started/use-cases.md)から始め、[ドキュメント一覧](../README.md)で

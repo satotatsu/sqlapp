@@ -1,20 +1,45 @@
 # sqlapp
 
-**Database Migration, Schema Management and Data Engineering Framework**
+**Catch risky schema changes before they ship, move data between databases
+with proof, and document it all from one Schema model.**
 
-sqlapp connects schema inspection, change review, verified data movement and
-SQL-based data processing through one shared Schema model. Start with the
-`com.sqlapp.db` Gradle plugin, embed Java APIs, or review migration plans in the
-[Swing migration assistant](sqlapp-swing/README.md).
+sqlapp reads a database once into a shared Schema model and uses it for every
+job: documentation and ER diagrams, change SQL, change risk review, data
+migration and data verification. It runs as the `com.sqlapp.db` Gradle plugin,
+as Java libraries, or in the [Swing migration assistant](sqlapp-swing/README.md),
+across 30 database dialects.
 
-[Official documentation](https://satotatsu.github.io/sqlapp/) ·
+[Official documentation](https://sqlapp.github.io/sqlapp/) ·
 [日本語](README.ja.md) ·
-[Live demos](https://satotatsu.github.io/sqlapp/demos.html) ·
+[Live demos](https://sqlapp.github.io/sqlapp/demos.html) ·
+[Why sqlapp](docs/getting-started/why-sqlapp.md) ·
 [Supported databases and evidence](docs/compatibility.md)
 
 This documentation follows the current source (`0.94.0`), which can be ahead of
 the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db).
 Check the Portal for published versions; newer APIs may be missing from older releases.
+
+## Why sqlapp
+
+- **Find the risks of a schema change before it is applied.** DDL risk
+  diagnostics report changes that can lose data or fail on existing rows,
+  a rehearsal runs the change on a disposable database, and a drift check tells
+  you whether a database still matches its Schema XML. Findings can appear on
+  pull requests as SARIF.
+- **Move data and prove the result.** Related tables are transferred in
+  dependency order, then compared with row counts and ordered row hashes, so a
+  changed value is found even when the counts match.
+- **Modernize a legacy schema step by step.** **Schema Modernization with Staged
+  Migration** loads legacy data into a work database, builds and tests the new
+  schema there with Transform models, and publishes it to the target.
+- **Use one model for many products.** Common open-source and commercial
+  databases, cloud and distributed databases, and products that few tools
+  support, such as HiRDB, Dr.Sum, Db2 for i, Db2 for z/OS and Microsoft Access.
+- **Keep it in your build.** Schema XML, generated SQL and reports are files
+  you can review in a pull request and regenerate in CI.
+
+See [how sqlapp relates to Flyway, Liquibase, SchemaSpy, dbt and ETL tools](docs/getting-started/why-sqlapp.md#how-sqlapp-relates-to-other-tools)
+and [when it is not the right tool](docs/getting-started/why-sqlapp.md#when-sqlapp-is-not-the-right-tool).
 
 ## What you can do
 
@@ -22,24 +47,12 @@ Check the Portal for published versions; newer APIs may be missing from older re
 |---|---|---|
 | Understand and share an existing database | A saved Schema XML snapshot, browsable HTML, clickable ER diagrams, and table DDL | [Generate database documentation](docs/getting-started/use-cases.md#understand-and-share-a-database) |
 | Review and manage schema changes | Snapshot comparisons, database-specific change SQL, and versioned SQL migration tasks | [Review a schema change](docs/getting-started/use-cases.md#review-and-manage-schema-changes) |
+| Check a change before it reaches a shared database | Data-loss and failure risk reports, optional live-data row counts, rehearsals on a disposable database, drift checks and SARIF for CI | [DDL risk diagnostics](docs/gradle-plugin/ddl-risk-diagnostics.md) |
 | Move related data and check the result | Dependency-ordered migration, optional resume, row/hash verification, and reviewable repair plans | [Move and verify data](docs/getting-started/use-cases.md#move-related-data-and-verify-it) |
-
-## Why use sqlapp
-
-- **Reuse the same database representation.** Metadata readers, SQL generation,
-  documentation, and migration consume the shared Schema model. Capture a
-  snapshot once and use it to generate documentation and SQL without reconnecting
-  to the source database.
-- **Make database work repeatable.** Use Gradle tasks in a build or embed Java
-  APIs in your own tool. Keep Schema XML, generated SQL, and configured reports
-  as reviewable artifacts alongside the workflow that produced them.
-- **Keep migration outcomes visible.** Detailed plans, checkpoints, verification
-  results, and optional execution reports expose what completed and what needs
-  attention. Resume and approved repair are available when explicitly configured.
+| Modernize a legacy schema | Load the source into a work database, build and test the new schema there with Transform models, then publish it to the target | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
 
 Database support and transaction guarantees depend on the dialect and workflow.
-See the [compatibility evidence](docs/compatibility.md) and
-[use-case guide](docs/getting-started/use-cases.md) for boundaries and examples.
+See the [compatibility evidence](docs/compatibility.md) for tested versions.
 
 ## See the outputs
 
@@ -130,29 +143,14 @@ needs no database connection.
 |---|---|---|
 | Port parent/child business processing to Java | Record-oriented loops with grouped child reads, buffered writes, and execution results | [Hierarchical processing](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
 | Evaluate an Access replacement before loading data | Offline assessment, reviewed target mappings, and DDL verification for supported Oracle/SQL Server targets | [Migration assessment](docs/gradle-plugin/database-migration-assessment.md) |
-| Modernize a legacy schema | **Schema Modernization with Staged Migration**: load the source into a work database, build and test the new schema there with Transform models, then publish it to the target | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
 | Extract and reshape legacy data | Normalization planning, PL/I import, extraction contracts, and hierarchy loading | [Legacy workflows](docs/gradle-plugin/normalization-and-legacy-migration.md) |
+| Keep date partitions created ahead of time | A YAML policy, a read-only plan, and creation of missing partitions | [Partition maintenance](docs/gradle-plugin/partition-maintenance.md) |
 | Generate large relational test datasets | Excel rule templates, SQL/file lookups, and JDBC batch insertion | [Test-data generator](docs/data/test-data-generation.md) |
 | Exchange data files | Import/export and format conversion | [Data task guide](docs/gradle-plugin/custom-tasks-and-migrations.md) |
 | Make a large schema easier to discuss | Logical names, virtual foreign keys, and named table viewpoints | [HTML and ER documentation](docs/schema/html-documentation.md#viewpoints-and-dictionaries) |
 
 See [how the workflows fit together](docs/getting-started/use-cases.md#choose-the-operation-you-actually-need)
 before selecting advanced migration options.
-
-## Requirements
-
-- Java 25
-- A JDBC driver for the database being accessed; declare it explicitly in the
-  application so its version remains under application control
-- A matching `sqlapp-core-{db}` dialect module for database-specific metadata
-  and SQL behavior
-- Gradle, preferably through a Gradle Wrapper, when using the Gradle plugin
-
-The JDBC driver and the sqlapp dialect have different roles and are both
-needed for JDBC workflows. Some dialect artifacts currently carry a driver as
-a runtime dependency, but applications should not rely on that as a stable
-driver-version policy. The Gradle plugin does not select a general target
-database driver.
 
 ## Gradle plugin quick start
 
@@ -215,123 +213,59 @@ to generate HTML documentation and SQL from the saved XML. A complete runnable
 configuration is available in
 [`sqlapp-gradle-example`](examples/gradle/README.md).
 
-## Java library dependency
+## Requirements and dependencies
 
-For direct Java API use, add the core model and the dialect needed by the
-application. Gradle:
+- Java 25
+- A JDBC driver for the database being accessed; declare it explicitly so its
+  version remains under your control
+- A matching `sqlapp-core-{db}` dialect module for database-specific metadata
+  and SQL behavior
+- Gradle, preferably through a Gradle Wrapper, when using the Gradle plugin
 
-```groovy
-dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
-    runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
-}
-```
+Modules are published under the `com.sqlapp` group; keep their versions aligned.
+See [Published artifacts and dependency selection](docs/artifacts.md) for Gradle
+and Maven declarations of the Java libraries, dialect artifact names and current
+JDBC dependency behavior, and [Java API getting started](docs/getting-started/java-api.md)
+for using the Schema model and SQL APIs directly.
 
-Maven:
+## Supported databases
 
-```xml
-<dependencies>
-  <dependency>
-    <groupId>com.sqlapp</groupId>
-    <artifactId>sqlapp-core</artifactId>
-    <version>sqlapp-version</version>
-  </dependency>
-  <dependency>
-    <groupId>com.sqlapp</groupId>
-    <artifactId>sqlapp-core-postgres</artifactId>
-    <version>sqlapp-version</version>
-    <scope>runtime</scope>
-  </dependency>
-</dependencies>
-```
-
-Add the database vendor's JDBC driver separately. Modules are published under
-the `com.sqlapp` group. Keep sqlapp module versions aligned unless a release
-note explicitly states otherwise.
-
-## Project modules
-
-| Module | Responsibility |
-|---|---|
-| `sqlapp-core` | Schema model, JDBC foundations, shared metadata and SQL APIs |
-| `sqlapp-command` | Documentation, data handling, generation, synchronization, and migration commands |
-| `sqlapp-gradle-plugin` | Gradle tasks backed by `sqlapp-command` |
-| `sqlapp-core-{db}` | Database-specific metadata readers, dialect resolution, data types, and SQL generation |
-| `sqlapp-elk-svg` | Current ELK-based SVG ER diagram rendering |
-| `sqlapp-core-test` | Shared test support; not required at application runtime |
-
-The repository currently contains dialect modules for Db2 (LUW), ClickHouse,
+The repository contains dialect modules for Db2 (LUW), ClickHouse,
 Databricks, DuckDB, Firebird, H2, HSQLDB, Informix, Access/MDB, MariaDB, MySQL,
 Oracle, Phoenix, PostgreSQL, AlloyDB / AlloyDB Omni, YugabyteDB YSQL, CockroachDB,
 SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE and Vertica. Experimental
 modules cover Db2 for i, Db2 for z/OS, Dr.Sum, HiRDB, Aurora PostgreSQL,
-Aurora MySQL and EDB Postgres Advanced Server. Module presence does not by itself guarantee every feature on
-every server version; check the relevant dialect documentation and release
-notes before production use.
+Aurora MySQL and EDB Postgres Advanced Server.
 
-For AlloyDB / AlloyDB Omni 15–17, see the [usage and verification scope](sqlapp-core-alloydb/README.md).
-Managed Google Cloud AlloyDB remains unverified.
-
-For EDB Postgres Advanced Server 14–18 (Oracle-compatible product; experimental),
-see [EDB Oracle dialect scope and validation](sqlapp-core-edb-oracle/README.md).
-
-For Aurora PostgreSQL 14–17 (experimental; Aurora execution unverified), see the
-[usage and verification boundary](sqlapp-core-aurora-postgres/README.md).
-
-For Aurora MySQL 3.x / 8.4 (experimental; Aurora execution unverified), see the
-[usage and verification boundary](sqlapp-core-aurora-mysql/README.md).
-
-For CockroachDB 24.3/25.4, see the [usage, verified scope and limits](sqlapp-core-cockroach/README.md).
-
-For YSQL 11/15, see the [usage, verified scope and limits](sqlapp-core-yugabyte/README.md).
-
-See [Published artifacts and dependency selection](docs/artifacts.md) for the
-complete artifact list, common dependency combinations, dialect artifact
-names, and current JDBC dependency behavior. See the
-[compatibility and verification matrix](docs/compatibility.md) for Java and
-Gradle baselines, dialect version boundaries, and real-engine test evidence.
+A module being present does not guarantee every feature on every server
+version. The [compatibility and verification matrix](docs/compatibility.md)
+records version boundaries, real-engine test evidence and the scope of each
+cloud and experimental module.
 
 ## Documentation
 
+- [Why sqlapp](docs/getting-started/why-sqlapp.md): what it does differently and how it relates to other tools.
 - [Use cases and example outputs](docs/getting-started/use-cases.md): see what each workflow produces.
 - [Documentation index](docs/README.md): choose a guide by goal.
 - [Gradle plugin](docs/gradle-plugin/README.md): setup, tasks, and workflows.
 - [Java API getting started](docs/getting-started/java-api.md): Schema model and SQL APIs.
 - [Data movement and migration](docs/migration/README.md): assessment, loading, verification, and recovery.
 - [Compatibility](docs/compatibility.md): version boundaries and verification evidence.
-- [Building and testing](docs/development/build-and-test.md): contributor setup and validation.
 
-The companion
-[`sqlapp-gradle-example`](examples/gradle/README.md)
-contains runnable configurations for schema export, schema comparison, SQL
-generation, migrations, HTML documentation, dictionaries, logical foreign
-keys, data import/export, format conversion, and test-data generation.
-
-## Building this repository
-
-Use Java 25 and the checked-in wrapper:
-
-```shell
-./gradlew build
-```
-
-On Windows PowerShell:
-
-```powershell
-.\gradlew.bat build
-```
-
-Some dialect integration tests require their own database environment and are
-not implied by this command. Do not point tests or examples at a production
-database.
+The companion [`sqlapp-gradle-example`](examples/gradle/README.md) contains
+runnable configurations for schema export, schema comparison, SQL generation,
+migrations, HTML documentation, dictionaries, logical foreign keys, data
+import/export, format conversion, and test-data generation.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository's development and
-testing rules. Bug reports and focused pull requests should include the
-affected module, database product and version when relevant, expected behavior,
-actual behavior, and a minimal reproduction.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[Building and testing](docs/development/build-and-test.md) for the repository's
+development and testing rules. Build with Java 25 and the checked-in wrapper
+(`./gradlew build`, or `.\gradlew.bat build` on Windows). Bug reports and
+focused pull requests should include the affected module, database product and
+version when relevant, expected behavior, actual behavior, and a minimal
+reproduction.
 
 ## License
 

@@ -2305,6 +2305,17 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 				}
 
 				@Override
+				protected ReferenceColumnCollection createNewInstance(final Object parentObject) {
+					// The partition key keeps an element at each of its positions, so the
+					// elements are read into the collection that already belongs to the
+					// Partitioning instead of a collection without a parent.
+					if (parentObject instanceof Partitioning) {
+						return ((Partitioning) parentObject).getPartitioningColumns();
+					}
+					return super.createNewInstance(parentObject);
+				}
+
+				@Override
 				protected ReferenceColumnCollection getInstance(final Object parentObject, final String name,
 						final String schemaName, final ReferenceColumnCollection obj) {
 					if (parentObject instanceof Partitioning) {
@@ -2368,6 +2379,17 @@ public enum SchemaObjectProperties implements ISchemaProperty {
 				@Override
 				public String getLocalName() {
 					return getLabel();
+				}
+
+				@Override
+				protected ReferenceColumnCollection createNewInstance(final Object parentObject) {
+					// The partition key keeps an element at each of its positions, so the
+					// elements are read into the collection that already belongs to the
+					// Partitioning instead of a collection without a parent.
+					if (parentObject instanceof Partitioning) {
+						return ((Partitioning) parentObject).getSubPartitioningColumns();
+					}
+					return super.createNewInstance(parentObject);
 				}
 
 				@Override

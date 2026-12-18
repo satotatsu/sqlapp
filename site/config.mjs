@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const origin = 'https://satotatsu.github.io';
+const origin = 'https://sqlapp.github.io';
 const base = '/sqlapp/';
 const sections = ['getting-started', 'schema', 'migration', 'data', 'gradle-plugin', 'development'];
 const labels = {
@@ -39,12 +39,12 @@ function theme(lang) {
     sidebarMenuLabel: lang === 'ja' ? 'メニュー' : 'Menu',
     darkModeSwitchLabel: lang === 'ja' ? 'テーマ' : 'Appearance',
     langMenuLabel: lang === 'ja' ? '言語を変更' : 'Change language',
-    socialLinks: [{ icon: 'github', link: 'https://github.com/satotatsu/sqlapp' }]
+    socialLinks: [{ icon: 'github', link: 'https://github.com/sqlapp/sqlapp' }]
   };
 }
 export default defineConfig({
   title: 'sqlapp',
-  description: 'Database Migration, Schema Management and Data Engineering Framework.',
+  description: 'Catch risky schema changes, move data with proof, and document databases from one Schema model.',
   base,
   markdown: {
     anchor: {
@@ -73,7 +73,7 @@ export default defineConfig({
   }],
   locales: {
     root: { label: 'English', lang: 'en', themeConfig: theme('en') },
-    ja: { label: '日本語', lang: 'ja', title: 'sqlapp', description: 'データベース移行・スキーマ管理・データエンジニアリングの統合フレームワーク。', themeConfig: theme('ja') }
+    ja: { label: '日本語', lang: 'ja', title: 'sqlapp', description: '危険なスキーマ変更を適用前に見つけ、データを検証付きで移し、DBを文書化する。ひとつのSchemaモデルで。', themeConfig: theme('ja') }
   },
   themeConfig: {
     search: { provider: 'local', options: { miniSearch: { options: {
@@ -94,7 +94,7 @@ export default defineConfig({
       ['link', { rel: 'alternate', hreflang: 'en', href: origin + base + english }],
       ['link', { rel: 'alternate', hreflang: 'ja', href: origin + base + 'ja/' + english }],
       ['meta', { property: 'og:title', content: `${pageData.title} | sqlapp` }],
-      ['meta', { property: 'og:description', content: pageData.description || 'Database Migration, Schema Management and Data Engineering Framework.' }],
+      ['meta', { property: 'og:description', content: pageData.description || 'Catch risky schema changes, move data with proof, and document databases from one Schema model.' }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:url', content: url }]
     ];

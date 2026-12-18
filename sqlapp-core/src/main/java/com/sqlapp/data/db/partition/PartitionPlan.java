@@ -11,8 +11,8 @@ import java.util.List;
  * @param now                time the plan was made for
  * @param currentPeriodStart start of the current period, in local wall time of
  *                           the policy time zone
- * @param keyColumn          partition key column, or {@code null}
- * @param keyClass           value class of the key column, or {@code null}
+ * @param key                resolved partition key, or {@code null} when the
+ *                           key is not supported
  * @param stopped            {@code true} when nothing is planned for the table,
  *                           because the key is not supported or the existing
  *                           partitions cannot be checked safely
@@ -30,8 +30,8 @@ import java.util.List;
  *                           when the policy finalizes them; they count toward
  *                           {@link PartitionExpiry#maxPerRun()}
  */
-public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, String keyColumn,
-		Class<?> keyClass, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
+public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart,
+		PartitionKey key, boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
 		List<PlannedPartition> expired, List<PlannedPartition> detaches, int expiryDeferred,
 		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
 
@@ -41,6 +41,21 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 		expired = expired == null ? List.of() : List.copyOf(expired);
 		detaches = detaches == null ? List.of() : List.copyOf(detaches);
 		issues = issues == null ? List.of() : List.copyOf(issues);
+	}
+
+	/**
+	 * @return the key column, or the column of an expression key, or
+	 *         {@code null}
+	 */
+	public String keyColumn() {
+		return key == null ? null : key.columnName();
+	}
+
+	/**
+	 * @return value class of the key, or {@code null}
+	 */
+	public Class<?> keyClass() {
+		return key == null ? null : key.valueClass();
 	}
 
 	/**

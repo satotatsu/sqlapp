@@ -29,7 +29,8 @@ import com.sqlapp.util.CommonUtils;
 
 /**
  * Partition changes that no SQL is generated for: a partition whose bound or
- * parent changed, a table that became or stopped being a partition, and a
+ * parent changed (only when partitions are compared, see
+ * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}), a table that became or stopped being a partition, and a
  * partitioned table whose partition key changed. DETACH and ATTACH are not
  * generated, so by default the SQL generation stops with an
  * {@link IllegalArgumentException} that lists every change. With
@@ -154,6 +155,10 @@ public final class PostgresPartitionChanges {
 	 *                                  skipped
 	 */
 	public static List<SqlOperation> check(DbObjectDifference difference, List<Change> changes) {
+		if (!DefaultSchemaEqualsHandler.isComparePartitions(difference)) {
+			// partitions are left out of the comparison; a partition key change stays
+			changes = changes.stream().filter(change -> change.parent() == null).toList();
+		}
 		if (changes.isEmpty()) {
 			return new ArrayList<>();
 		}
@@ -198,8 +203,13 @@ public final class PostgresPartitionChanges {
 				target.toPartitioning();
 				target.getPartitioning().setPartitioningType(partitioning.getPartitioningType());
 				target.getPartitioning().getPartitioningColumns().clear();
-				partitioning.getPartitioningColumns()
-						.forEach(column -> target.getPartitioning().getPartitioningColumns().add(column.getName()));
+				partitioning.getPartitioningColumns().forEach(column -> {
+					if (column.isExpression()) {
+						target.getPartitioning().getPartitioningColumns().addExpression(column.getExpression());
+					} else {
+						target.getPartitioning().getPartitioningColumns().add(column.getName());
+					}
+				});
 			}
 		}
 	}
@@ -369,7 +379,8 @@ public final class PostgresPartitionChanges {
 				return null;
 			}
 		} else {
-			parent.getPartitioning().getPartitioningColumns().forEach(column -> names.add(column.getName()));
+			parent.getPartitioning().getPartitioningColumns()
+					.forEach(column -> names.add(column.isExpression() ? null : column.getName()));
 		}
 		if (names.isEmpty()) {
 			return null;
@@ -498,7 +509,8 @@ public final class PostgresPartitionChanges {
 			if (i > 0) {
 				builder.append(", ");
 			}
-			builder.append(partitioning.getPartitioningColumns().get(i).getName());
+			var column = partitioning.getPartitioningColumns().get(i);
+			builder.append(column.isExpression() ? "(" + column.getExpression() + ")" : column.getName());
 		}
 		return builder.append(')').toString();
 	}

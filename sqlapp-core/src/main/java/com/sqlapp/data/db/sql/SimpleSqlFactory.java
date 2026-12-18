@@ -36,7 +36,9 @@ import com.sqlapp.util.CommonUtils;
 public abstract class SimpleSqlFactory<T, S extends AbstractSqlBuilder<?>> extends AbstractSqlFactory<T, S> {
 
 	protected S createSqlBuilder() {
-		return newSqlBuilder(this.getDialect());
+		final S builder = newSqlBuilder(this.getDialect());
+		builder.setForceQuoteNames(getOptions().isForceQuoteNames());
+		return builder;
 	}
 
 	@Override

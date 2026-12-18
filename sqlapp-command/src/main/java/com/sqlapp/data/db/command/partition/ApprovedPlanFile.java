@@ -80,9 +80,16 @@ public final class ApprovedPlanFile {
 					throw new CommandException("The plan has an unknown operation " + text(operation, "operation")
 							+ "; it is not an approvable plan");
 				}
+				Long tableId = null;
+				if (kind.isRetirement()) {
+					if (!operation.path("tableId").canConvertToLong()) {
+						throw new CommandException("The plan has no tableId for " + kind + "; it is not an approvable plan");
+					}
+					tableId = operation.path("tableId").asLong();
+				}
 				operations.add(new ApprovedOperation(kind, operation.path("order").asInt(),
 						text(operation, "schemaName"), required(operation, "name"), required(operation, "lowerTyped"),
-						required(operation, "upperTyped"), preconditions));
+						required(operation, "upperTyped"), preconditions, tableId));
 			}
 			parents.add(new ApprovedParent(id, text(policy, "policyFingerprint"), text(policy, "stateFingerprint"),
 					parent, operations));

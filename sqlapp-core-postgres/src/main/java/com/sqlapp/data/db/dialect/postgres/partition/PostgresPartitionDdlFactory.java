@@ -16,9 +16,12 @@ import java.util.Set;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.postgres.DialectHolder;
 import com.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
+import com.sqlapp.data.db.partition.DefaultRowMove;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInterval;
+import com.sqlapp.data.db.partition.PartitionKey;
 import com.sqlapp.data.db.partition.PartitionOperation;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
@@ -33,6 +36,8 @@ import com.sqlapp.data.schemas.Table;
  * <li>11: HASH and default partitions</li>
  * <li>14: {@code DETACH PARTITION ... CONCURRENTLY}, which must run outside a
  * transaction and cannot be used while the parent has a default partition</li>
+ * <li>11: creating a RANGE partition while moving the rows of its range out of
+ * the default partition; {@code LIKE ... INCLUDING GENERATED} from 12</li>
  * </ul>
  * Bound values are written as quoted literals that do not depend on the
  * session: a date-time with an offset keeps its offset, such as
@@ -62,13 +67,28 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		return dialect.compareTo(version) >= 0;
 	}
 
+	/** Number of partitions of one table above which the plan warns. */
+	public static final int MANY_PARTITIONS_WARNING = 1000;
+
+	/**
+	 * PostgreSQL plans queries more slowly as a table gets more partitions, even
+	 * with partition pruning, so the plan warns above
+	 * {@link #MANY_PARTITIONS_WARNING}.
+	 */
+	@Override
+	public Integer manyPartitionsWarning() {
+		return MANY_PARTITIONS_WARNING;
+	}
+
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		Set<PartitionOperation> operations = EnumSet.of(PartitionOperation.CREATE_RANGE,
-				PartitionOperation.CREATE_RANGE_UNBOUNDED, PartitionOperation.CREATE_LIST, PartitionOperation.DETACH);
+				PartitionOperation.CREATE_RANGE_UNBOUNDED, PartitionOperation.CREATE_LIST, PartitionOperation.DETACH,
+				PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE);
 		if (isAtLeast(DialectHolder.postgreSQL110)) {
 			operations.add(PartitionOperation.CREATE_HASH);
 			operations.add(PartitionOperation.CREATE_DEFAULT);
+			operations.add(PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS);
 		}
 		if (isAtLeast(DialectHolder.postgreSQL140)) {
 			operations.add(PartitionOperation.DETACH_CONCURRENTLY);
@@ -99,6 +119,171 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 			builder._add(" FINALIZE");
 		}
 		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, parent, partition));
+	}
+
+	/** Name of the CHECK constraint that the move of default rows adds and drops. */
+	public static final String MOVE_CHECK_NAME = "sqlapp_default_rows_bound";
+
+	/**
+	 * {@code SELECT (SELECT count(*) FROM (SELECT 1 FROM t WHERE k >= a AND k < b LIMIT n) s1), ...}:
+	 * one row, one column per range.
+	 */
+	@Override
+	public String countRows(Table table, PartitionKey key, List<PartitionBound> bounds, long limit) {
+		if (bounds.isEmpty() || limit < 1) {
+			throw new IllegalArgumentException("countRows needs a bound and a limit of 1 or more");
+		}
+		PostgresSqlBuilder builder = createSqlBuilder();
+		builder._add("SELECT ");
+		for (int i = 0; i < bounds.size(); i++) {
+			if (i > 0) {
+				builder._add(", ");
+			}
+			builder._add("(SELECT count(*) FROM (SELECT 1 FROM ").name(table, true)._add(" WHERE ");
+			appendRange(key, bounds.get(i), builder);
+			builder._add(" LIMIT " + limit + ") s" + (i + 1) + ")");
+		}
+		return builder.toString();
+	}
+
+	/**
+	 * Creates the partition as a table of its own with
+	 * {@code CREATE TABLE ... (LIKE parent INCLUDING DEFAULTS INCLUDING CONSTRAINTS
+	 * INCLUDING GENERATED INCLUDING STORAGE INCLUDING COMMENTS)}, adds a CHECK
+	 * constraint equal to the bound, moves the rows with
+	 * {@code WITH moved AS (DELETE ... RETURNING ...) INSERT ... OVERRIDING SYSTEM VALUE SELECT ...},
+	 * attaches it and drops the CHECK constraint. The lock is
+	 * {@code SHARE ROW EXCLUSIVE} on the default partition: reads go on and writes
+	 * wait.
+	 */
+	@Override
+	public DefaultRowMove.Sql moveDefaultRows(Table parent, Table partition, PartitionBound bound,
+			Table defaultPartition, PartitionKey key, List<String> columns) {
+		if (!supportedOperations().contains(PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS)) {
+			throw new IllegalArgumentException(
+					"Moving rows out of a default partition requires PostgreSQL 11 or later: " + parent.getName());
+		}
+		validate(parent, bound);
+		if (bound.type() != PartitionBound.Type.RANGE || isUnbounded(bound) || bound.lower().size() != 1) {
+			throw new IllegalArgumentException("Rows are moved only into a RANGE partition on one key with values: "
+					+ parent.getName());
+		}
+		if (columns == null || columns.isEmpty()) {
+			throw new IllegalArgumentException("The columns to move are not known: " + parent.getName());
+		}
+		PostgresSqlBuilder lock = createSqlBuilder();
+		lock._add("LOCK TABLE ").name(defaultPartition, true)._add(" IN SHARE ROW EXCLUSIVE MODE");
+		PostgresSqlBuilder create = createSqlBuilder();
+		create.create().table().space().name(partition, true)._add(" (LIKE ").name(parent, true)
+				._add(" INCLUDING DEFAULTS INCLUDING CONSTRAINTS");
+		if (isAtLeast(DialectHolder.postgreSQL120)) {
+			create._add(" INCLUDING GENERATED");
+		}
+		create._add(" INCLUDING STORAGE INCLUDING COMMENTS)");
+		PostgresSqlBuilder check = createSqlBuilder();
+		check._add("ALTER TABLE ").name(partition, true)._add(" ADD CONSTRAINT ").name(MOVE_CHECK_NAME)
+				._add(" CHECK (" + columnName(key.columnName()) + " IS NOT NULL AND ");
+		appendRange(key, bound, check);
+		check._add(")");
+		PostgresSqlBuilder move = createSqlBuilder();
+		move._add("WITH moved AS (DELETE FROM ").name(defaultPartition, true)._add(" WHERE ");
+		appendRange(key, bound, move);
+		move._add(" RETURNING ");
+		appendColumns(columns, move);
+		move._add(") INSERT INTO ").name(partition, true)._add(" (");
+		appendColumns(columns, move);
+		move._add(") OVERRIDING SYSTEM VALUE SELECT ");
+		appendColumns(columns, move);
+		move._add(" FROM moved");
+		PostgresSqlBuilder attach = createSqlBuilder();
+		attach._add("ALTER TABLE ").name(parent, true)._add(" ATTACH PARTITION ").name(partition, true).space();
+		appendBound(bound, attach);
+		PostgresSqlBuilder drop = createSqlBuilder();
+		drop._add("ALTER TABLE ").name(partition, true)._add(" DROP CONSTRAINT ").name(MOVE_CHECK_NAME);
+		return new DefaultRowMove.Sql(new SqlOperation(lock.toString(), SqlType.LOCK, defaultPartition),
+				new SqlOperation(create.toString(), SqlType.CREATE, partition),
+				new SqlOperation(check.toString(), SqlType.ALTER, partition),
+				new SqlOperation(move.toString(), SqlType.INSERT, partition, defaultPartition),
+				new SqlOperation(attach.toString(), SqlType.ADD_PARTITION, parent, partition),
+				new SqlOperation(drop.toString(), SqlType.ALTER, partition));
+	}
+
+	private void appendRange(PartitionKey key, PartitionBound bound, PostgresSqlBuilder builder) {
+		String value = keyExpression(key);
+		String cast = key.isExpression() ? "::" + keyType(key) : "";
+		builder._add(value + " >= " + literal(bound.lower().get(0)) + cast + " AND " + value + " < "
+				+ literal(bound.upper().get(0)) + cast);
+	}
+
+	/**
+	 * Writes the key of a row: the column, or for an expression key the recognized
+	 * shape generated again from the resolved key, with every function and type
+	 * qualified by {@code pg_catalog} so that {@code search_path} cannot change it.
+	 * Nothing read from the database as text is used.
+	 *
+	 * @param key resolved key
+	 * @return SQL of the key
+	 */
+	public String keyExpression(PartitionKey key) {
+		String column = columnName(key.columnName());
+		if (!key.isExpression()) {
+			return column;
+		}
+		String unit = "'" + unitName(key.unit()) + "'::pg_catalog.text";
+		if (key.timeZone() == null) {
+			return "pg_catalog.date_trunc(" + unit + ", " + column + ")";
+		}
+		String zone = quote(key.timeZone().getId()) + "::pg_catalog.text";
+		if (key.valueClass() == OffsetDateTime.class) {
+			return "pg_catalog.date_trunc(" + unit + ", " + column + ", " + zone + ")";
+		}
+		return "pg_catalog.date_trunc(" + unit + ", pg_catalog.timezone(" + zone + ", " + column + "))";
+	}
+
+	private static String unitName(PartitionInterval unit) {
+		return switch (unit.unit()) {
+		case HOUR -> "hour";
+		case DAY -> "day";
+		case MONTH -> "month";
+		case YEAR -> "year";
+		};
+	}
+
+	private static String keyType(PartitionKey key) {
+		return key.valueClass() == OffsetDateTime.class ? "pg_catalog.timestamptz" : "pg_catalog.timestamp";
+	}
+
+	private void appendColumns(List<String> columns, PostgresSqlBuilder builder) {
+		builder._add(String.join(", ", columns.stream().map(this::columnName).toList()));
+	}
+
+	/**
+	 * @return the name of a column, quoted when the dialect needs it
+	 */
+	private String columnName(String name) {
+		return createSqlBuilder().name(name).toString().trim();
+	}
+
+	/**
+	 * {@code ALTER TABLE ... SET SCHEMA}: indexes, constraints and sequences owned
+	 * by the columns move with the table.
+	 */
+	@Override
+	public List<SqlOperation> archiveTable(Table table, String schemaName) {
+		PostgresSqlBuilder builder = createSqlBuilder();
+		builder._add("ALTER TABLE ").name(table, true)._add(" SET SCHEMA ").name(schemaName);
+		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, table));
+	}
+
+	/**
+	 * {@code DROP TABLE ... RESTRICT}: the drop fails when another object, such as
+	 * a view or a foreign key of another table, depends on the table.
+	 */
+	@Override
+	public List<SqlOperation> dropTable(Table table) {
+		PostgresSqlBuilder builder = createSqlBuilder();
+		builder._add("DROP TABLE ").name(table, true)._add(" RESTRICT");
+		return List.of(new SqlOperation(builder.toString(), SqlType.DROP, table));
 	}
 
 	@Override

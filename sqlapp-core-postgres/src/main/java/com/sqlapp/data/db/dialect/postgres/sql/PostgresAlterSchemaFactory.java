@@ -30,9 +30,18 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		if (!partitionWarnings.isEmpty()) {
 			PostgresPartitionChanges.keepOriginal(original, target);
 		}
-		var result = compose(plan, super.createDiffSql(original.diff(target, difference.getUsedEqualsHandler())));
+		// the comparison is made again with the equals handler of the difference, so
+		// that its options (such as comparePartitions) still apply
+		var result = compose(plan, super.createDiffSql(diff(original, target, difference)));
 		result.addAll(0, partitionWarnings);
 		return result;
+	}
+
+	/** Compares again with the equals handler that made {@code difference}. */
+	static <T extends com.sqlapp.data.schemas.DbObject<T>> DbObjectDifference diff(T original, T target,
+			DbObjectDifference difference) {
+		var handler = difference.getUsedEqualsHandler();
+		return handler == null ? original.diff(target) : original.diff(target, handler);
 	}
 
 	static void stripExtensionMembers(Schema schema) {

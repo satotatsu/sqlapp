@@ -10,6 +10,7 @@ change review, verified data migration, and hierarchical business processing.
 
 | Goal | Guide |
 |---|---|
+| See what sqlapp does differently from other database tools | [Why sqlapp](why-sqlapp.md) |
 | Browse a larger generated business schema | [Gradle HTML example](gradle-html-example.md) |
 | Try documentation, change review, and migration together | [Guided demo tour](demo-tour.md) |
 | See HTML, ER diagrams, and table DDL without a database | [Offline customer/order demo](offline-demo.md) |

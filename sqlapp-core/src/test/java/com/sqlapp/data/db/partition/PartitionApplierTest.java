@@ -93,6 +93,17 @@ class PartitionApplierTest {
 		boolean failLeavesPending;
 		final List<PartitionDetachRecords.StartedDetach> records = new ArrayList<>();
 		final List<String> recordProblems = new ArrayList<>();
+		/** Ordinary tables by OID: schema and name, and a third value for a partition. */
+		final Map<Long, String[]> standalone = new LinkedHashMap<>();
+		final List<PartitionDetachRecords.DetachedTable> detachedRecords = new ArrayList<>();
+		final List<PartitionDetachRecords.RetireEvent> retireEvents = new ArrayList<>();
+		final List<String> historyProblems = new ArrayList<>();
+		boolean archiveSchemaExists = true;
+		final List<String> archiveConflicts = new ArrayList<>();
+		PermissionCheck retirePermission = PermissionCheck.granted();
+		boolean failLockTable;
+		Runnable onLockTable;
+		String applyProblem;
 
 		long oid(String name) {
 			return oids.computeIfAbsent(name, n -> 1000L + oids.size());
@@ -125,8 +136,22 @@ class PartitionApplierTest {
 					public Set<PartitionOperation> supportedOperations() {
 						return world.detachSupported
 								? EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DETACH,
-										PartitionOperation.DETACH_CONCURRENTLY)
+										PartitionOperation.DETACH_CONCURRENTLY, PartitionOperation.ARCHIVE_TABLE,
+										PartitionOperation.DROP_TABLE)
 								: EnumSet.of(PartitionOperation.CREATE_RANGE);
+					}
+
+					@Override
+					public List<SqlOperation> archiveTable(Table table, String schemaName) {
+						return List.of(new SqlOperation(
+								"ARCHIVE " + table.getSchemaName() + "." + table.getName() + " " + schemaName,
+								SqlType.ALTER));
+					}
+
+					@Override
+					public List<SqlOperation> dropTable(Table table) {
+						return List.of(new SqlOperation("DROPTABLE " + table.getSchemaName() + "." + table.getName(),
+								SqlType.DROP));
 					}
 
 					@Override
@@ -194,6 +219,11 @@ class PartitionApplierTest {
 		@Override
 		public DatabaseIdentity identify(Connection connection) {
 			return world.identity;
+		}
+
+		@Override
+		public String applyProblem(Connection connection) {
+			return world.applyProblem;
 		}
 
 		@Override
@@ -292,6 +322,42 @@ class PartitionApplierTest {
 		}
 
 		@Override
+		public Map<Long, TableState> tablesById(Connection connection, Collection<Long> ids) {
+			world.events.add("tablesById " + ids);
+			Map<Long, TableState> result = new LinkedHashMap<>();
+			for (Long id : ids) {
+				String[] table = world.standalone.get(id);
+				if (table != null) {
+					result.put(id, new TableState(id, table[0], table[1], true, table.length > 2, false));
+				}
+			}
+			return result;
+		}
+
+		@Override
+		public ArchiveCheck checkArchive(Connection connection, long tableId, String schemaName) {
+			world.events.add("checkArchive " + tableId + " " + schemaName);
+			return new ArchiveCheck(world.archiveSchemaExists, world.archiveConflicts);
+		}
+
+		@Override
+		public void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
+			world.events.add("lockTable " + schemaName + "." + tableName);
+			if (world.failLockTable) {
+				throw new SQLException("lock timeout", "55P03");
+			}
+			if (world.onLockTable != null) {
+				world.onLockTable.run();
+			}
+		}
+
+		@Override
+		public PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName) {
+			world.events.add("retire permissions " + tableId + " " + archiveSchemaName);
+			return world.retirePermission;
+		}
+
+		@Override
 		public FailureKind classify(SQLException e) {
 			String state = String.valueOf(e.getSQLState());
 			if (state.equals("55P03")) {
@@ -386,6 +452,17 @@ class PartitionApplierTest {
 
 	private static void applyPending(World world) {
 		for (String[] p : world.pending) {
+			if (p[0].equals("ARCHIVE") || p[0].equals("DROPTABLE")) {
+				Long id = world.standalone.entrySet().stream()
+						.filter(e -> (e.getValue()[0] + "." + e.getValue()[1]).equals(p[1])).map(Map.Entry::getKey)
+						.findFirst().orElseThrow();
+				if (p[0].equals("ARCHIVE")) {
+					world.standalone.put(id, new String[] { p[2], world.standalone.get(id)[1] });
+				} else {
+					world.standalone.remove(id);
+				}
+				continue;
+			}
 			if (p[0].equals("DETACH")) {
 				world.committed.get(p[1]).removeIf(c -> c[0].equals(p[2]));
 				world.detached.put(p[2], p[1]);
@@ -424,7 +501,12 @@ class PartitionApplierTest {
 						}
 						world.executed.add(sql);
 						String[] parts = sql.split(" ");
-						if (parts[0].equals("DETACH")) {
+						if (parts[0].equals("ARCHIVE") || parts[0].equals("DROPTABLE")) {
+							world.pending.add(parts);
+							if (autoCommit[0]) {
+								applyPending(world);
+							}
+						} else if (parts[0].equals("DETACH")) {
 							world.pending.add(new String[] { "DETACH", parts[1], parts[2] });
 							if (autoCommit[0]) {
 								applyPending(world);
@@ -533,6 +615,17 @@ class PartitionApplierTest {
 		@Override
 		public Lookup find(DatabaseIdentity identity, ParentTableIdentity parent) {
 			return new Lookup(world.records, world.recordProblems);
+		}
+
+		@Override
+		public History history(DatabaseIdentity identity, ParentTableIdentity parent) {
+			return new History(world.detachedRecords, world.retireEvents, world.historyProblems);
+		}
+
+		@Override
+		public void retireStarted(PartitionRunInfo run, PartitionParentApplyResult result, ParentTableIdentity parent,
+				PartitionRetirement.Operation operation) throws IOException {
+			event("retire started " + operation.action() + " " + operation.qualifiedName() + "#" + operation.tableId());
 		}
 	}
 
@@ -959,7 +1052,7 @@ class PartitionApplierTest {
 	/** Keeps two months before the current one; detaches one partition a run. */
 	private static PartitionPolicy expiring(String table) {
 		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
-				java.time.Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, null));
 	}
 
@@ -1202,7 +1295,7 @@ class PartitionApplierTest {
 
 	private static PartitionPolicy concurrently(String table) {
 		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
-				java.time.Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
 	}
 
@@ -1311,7 +1404,7 @@ class PartitionApplierTest {
 
 	private static PartitionPolicy finalizing(String table, int maxPerRun) {
 		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
-				java.time.Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, maxPerRun, true));
 	}
 
@@ -1498,5 +1591,457 @@ class PartitionApplierTest {
 		assertTrue(plan.finalizes().isEmpty());
 		assertTrue(plan.detaches().isEmpty());
 		assertTrue(plan.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.DETACH_PENDING));
+	}
+	// archive and drop of tables detached by earlier runs
+
+	private static final PartitionExpiry.Archive ARCHIVE = new PartitionExpiry.Archive("archive", null);
+
+	private static final PartitionExpiry.Drop DROP_AFTER_3_MONTHS = new PartitionExpiry.Drop(java.time.Period.ofMonths(3),
+			null);
+
+	private static PartitionPolicy retiring(PartitionExpiry.Archive archive, PartitionExpiry.Drop drop) {
+		return new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1,
+				2, null, new PartitionExpiry(PartitionExpiry.Action.DETACH,
+						PartitionExpiry.Mode.NORMAL, null, false, archive, drop));
+	}
+
+	private static PartitionApplyOptions allow(PartitionExpiry.Action... actions) {
+		return new PartitionApplyOptions(null, null, null, null, null, Set.of(actions), null);
+	}
+
+	private static PartitionApplyOptions allowAll() {
+		return allow(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE, PartitionExpiry.Action.DROP);
+	}
+
+	/** Nothing to create and nothing expired: only the retirement runs. */
+	private static World retireWorld() {
+		return world().partition("events", "events_p202701", "2027-01-01", "2027-02-01");
+	}
+
+	/** A table an earlier run detached and confirmed, now in {@code schema}. */
+	private static void detachedTable(World world, long id, String name, String schema, Instant detachedAt) {
+		world.standalone.put(id, new String[] { schema, name });
+		world.detachedRecords.add(new PartitionDetachRecords.DetachedTable("runs/old/" + name + ".json", "old-run", 100,
+				new PartitionRunRecorder.DetachTarget("public", name, id, "2026-01-01", "2026-02-01"), detachedAt));
+	}
+
+	private static PartitionApplyResult retire(World world, PartitionApplyOptions options,
+			PartitionExpiry.Archive archive, PartitionExpiry.Drop drop) throws SQLException {
+		return apply(world, options, true, List.of(retiring(archive, drop)));
+	}
+
+	@Test
+	void archivesATableDetachedByAnEarlierRun() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, table.archive().status(), table.archive().message());
+		assertEquals(PartitionExpiryResult.Status.NONE, table.drop().status());
+		assertEquals(List.of("ARCHIVE public.events_p202601 archive"), world.executed);
+		assertEquals("archive", world.standalone.get(5001L)[0]);
+		assertEquals(List.of(new PartitionExpiryResult.Outcome(5001, "public", "events_p202601",
+				PartitionExpiryResult.Status.APPLIED, NOW)), table.archive().outcomes());
+		// checked by identifier, locked, checked again, then recorded before the DDL
+		List<String> events = world.events;
+		int lock = events.indexOf("lockTable public.events_p202601");
+		assertTrue(lock > 0);
+		assertEquals("retire permissions 5001 archive", events.get(lock - 1));
+		assertEquals("tablesById [5001]", events.get(lock - 2));
+		assertEquals("tablesById [5001]", events.get(lock + 1));
+		assertEquals("checkArchive 5001 archive", events.get(lock + 2));
+		assertEquals("retire permissions 5001 archive", events.get(lock + 3));
+		assertEquals("retire started ARCHIVE public.events_p202601#5001", events.get(lock + 4));
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void aProblemOfTheDatabaseStopsEveryChange() throws SQLException {
+		World world = retireWorld().partition("events", "events_p202610", "2026-10-01", "2026-11-01");
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.applyProblem = "DDL is not transactional";
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(Status.NOT_APPLIED, table.status());
+		assertEquals("DDL is not transactional", table.message());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.expiry().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.archive().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.drop().status());
+		assertTrue(world.executed.isEmpty());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void doesNotArchiveWithoutThePermissionOfTheApply() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		PartitionApplyResult result = retire(world, allow(PartitionExpiry.Action.DETACH), ARCHIVE,
+				DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_ALLOWED, table.archive().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_ALLOWED, table.drop().status());
+		assertTrue(world.executed.isEmpty());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void dropsOnlyArchivedTablesWhenArchiving() throws SQLException {
+		World world = retireWorld();
+		// in the archive schema since an earlier run: due for the drop
+		detachedTable(world, 5001, "events_p202601", "archive", Instant.parse("2026-02-01T00:00:00Z"));
+		// still in the original schema: archived first, never dropped from there
+		detachedTable(world, 5002, "events_p202602", "public", Instant.parse("2026-03-01T00:00:00Z"));
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, table.archive().status(), table.archive().message());
+		assertEquals(PartitionExpiryResult.Status.APPLIED, table.drop().status(), table.drop().message());
+		assertEquals(List.of("ARCHIVE public.events_p202602 archive", "DROPTABLE archive.events_p202601"),
+				world.executed);
+		assertFalse(world.standalone.containsKey(5001L));
+		assertEquals("archive", world.standalone.get(5002L)[0]);
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void dropsAfterTheDelayFromTheDetach() throws SQLException {
+		World world = retireWorld();
+		// 2026-09-05 in Tokyo plus three months is after now (2026-12-05 10:00 Tokyo)
+		detachedTable(world, 5001, "events_p202608", "public", Instant.parse("2026-09-05T02:00:00Z"));
+		detachedTable(world, 5002, "events_p202607", "public", Instant.parse("2026-08-01T00:00:00Z"));
+		PartitionApplyResult result = retire(world, allowAll(), null, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, table.drop().status(), table.drop().message());
+		assertEquals(List.of("DROPTABLE public.events_p202607"), world.executed);
+		assertTrue(world.standalone.containsKey(5001L));
+		assertEquals(0, table.drop().deferredByLimit());
+	}
+
+	@Test
+	void leavesTablesOverTheLimitForLaterRuns() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5002, "events_p202602", "public", Instant.parse("2026-03-01T00:00:00Z"));
+		detachedTable(world, 5003, "events_p202603", "public", Instant.parse("2026-01-15T00:00:00Z"));
+		PartitionApplyResult result = retire(world, allowAll(), new PartitionExpiry.Archive("archive", 2), null);
+		PartitionParentApplyResult table = result.results().getFirst();
+		// oldest detach first
+		assertEquals(List.of("ARCHIVE public.events_p202603 archive", "ARCHIVE public.events_p202601 archive"),
+				world.executed);
+		assertEquals(1, table.archive().deferredByLimit());
+		assertTrue(result.isSuccessful());
+	}
+
+	@Test
+	void doesNotDropATableWithoutADetachTime() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", null);
+		PartitionApplyResult result = retire(world, allowAll(), null, DROP_AFTER_3_MONTHS);
+		assertEquals(PartitionExpiryResult.Status.NO_CHANGE, result.results().getFirst().drop().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void theEarliestConfirmationCounts() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-11-01T00:00:00Z"));
+		world.detachedRecords.add(new PartitionDetachRecords.DetachedTable("runs/older/x.json", "older-run", 100,
+				new PartitionRunRecorder.DetachTarget("public", "events_p202601", 5001, "2026-01-01", "2026-02-01"),
+				Instant.parse("2026-02-01T00:00:00Z")));
+		PartitionApplyResult result = retire(world, allowAll(), null, DROP_AFTER_3_MONTHS);
+		assertEquals(PartitionExpiryResult.Status.APPLIED, result.results().getFirst().drop().status());
+	}
+
+	@Test
+	void doesNotTouchATableThatChanged() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.standalone.put(5001L, new String[] { "public", "renamed" });
+		detachedTable(world, 5002, "events_p202602", "other", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5003, "events_p202603", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.standalone.put(5003L, new String[] { "public", "events_p202603", "partition" });
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NO_CHANGE, table.archive().status());
+		assertEquals(PartitionExpiryResult.Status.NO_CHANGE, table.drop().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void plansWarnAboutChangedAndUncertainTables() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.standalone.put(5001L, new String[] { "public", "renamed" });
+		detachedTable(world, 5002, "events_p202602", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.retireEvents.add(new PartitionDetachRecords.RetireEvent("r", "old-run", "ARCHIVE", "COMMIT_UNCERTAIN", 5002));
+		detachedTable(world, 5003, "events_p202603", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.retireEvents.add(new PartitionDetachRecords.RetireEvent("r", "old-run", "DROP", "APPLIED", 5003));
+		// a table of the current run does not count
+		detachedTable(world, 5004, "events_p202604", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.detachedRecords.set(world.detachedRecords.size() - 1, new PartitionDetachRecords.DetachedTable("now",
+				"this-run", 100, world.detachedRecords.getLast().target(), Instant.parse("2026-02-01T00:00:00Z")));
+		PartitionRetirement.Plan plan = PartitionRetirement.plan(connection(world), new FakeSupport(world),
+				dialect(world).createPartitionDdlFactory(), retiring(ARCHIVE, null),
+				new ParentTableIdentity(100, "public", "events"), IDENTITY, new Recorder(world), NOW, "this-run");
+		assertTrue(plan.archives().isEmpty());
+		assertEquals(List.of(PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW, PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW,
+				PartitionPlanIssue.Code.RETIRE_NEEDS_REVIEW), plan.issues().stream().map(PartitionPlanIssue::code).toList());
+		assertFalse(plan.hasErrors());
+	}
+
+	@Test
+	void unreadableRecordsStopTheArchiveAndTheDrop() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.historyProblems.add("runs/x/y.json: broken");
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.archive().status());
+		assertTrue(table.archive().message().contains("broken"), table.archive().message());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.drop().status());
+		assertTrue(world.executed.isEmpty());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aNameCollisionStopsTheArchiveAndTheDrop() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5002, "events_p202512", "archive", Instant.parse("2026-01-01T00:00:00Z"));
+		world.archiveConflicts.add("relation events_p202601_pkey");
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.archive().status());
+		assertTrue(table.archive().message().contains("events_p202601_pkey"), table.archive().message());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.drop().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void aMissingArchiveSchemaStopsTheArchive() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.archiveSchemaExists = false;
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionExpiryResult archive = result.results().getFirst().archive();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, archive.status());
+		assertTrue(archive.message().contains("does not exist"), archive.message());
+	}
+
+	@Test
+	void aTableChangedWhileItWasLockedIsNotTouched() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.onLockTable = () -> world.standalone.put(5001L, new String[] { "public", "events_p202601", "partition" });
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionExpiryResult archive = result.results().getFirst().archive();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, archive.status());
+		assertTrue(world.executed.isEmpty());
+		assertFalse(world.events.stream().anyMatch(e -> e.startsWith("retire started")));
+	}
+
+	@Test
+	void aLockTimeoutOnTheTableFails() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.failLockTable = true;
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.FAILED, table.archive().status());
+		assertEquals(FailureKind.LOCK_TIMEOUT, table.archive().failureKind());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.drop().status());
+		assertEquals(PartitionApplyResult.ConnectionState.OPEN, result.connectionState());
+	}
+
+	@Test
+	void permissionsAreCheckedBeforeTheDdl() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.retirePermission = new PermissionCheck(PermissionCheck.Result.DENIED, "not the owner");
+		PartitionApplyResult result = retire(world, allowAll(), null, DROP_AFTER_3_MONTHS);
+		PartitionExpiryResult drop = result.results().getFirst().drop();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, drop.status());
+		assertTrue(drop.message().contains("not the owner"));
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void verifiesAnArchiveWithAnUnknownCommitResult() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5002, "events_p202512", "archive", Instant.parse("2026-01-01T00:00:00Z"));
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, DROP_AFTER_3_MONTHS);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, table.archive().status(), table.archive().message());
+		assertEquals(1, table.archive().outcomes().size());
+		assertEquals(PartitionApplyResult.ConnectionState.DISCARDED_AND_CLOSED, result.connectionState());
+		// the verification takes the run lock with the verification wait
+		assertTrue(world.events.contains("lock events PT30S"));
+		// the drop does not run on a discarded connection
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.drop().status());
+	}
+
+	@Test
+	void anArchiveVerifiedAfterALostCommitFailsWhileTablesAreLeft() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5002, "events_p202602", "public", Instant.parse("2026-03-01T00:00:00Z"));
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionApplyResult result = retire(world, allowAll(), new PartitionExpiry.Archive("archive", 2), null);
+		PartitionExpiryResult archive = result.results().getFirst().archive();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, archive.status(), archive.message());
+		assertTrue(archive.message().contains("public.events_p202602"), archive.message());
+		assertEquals(List.of(new PartitionExpiryResult.Outcome(5001, "public", "events_p202601",
+				PartitionExpiryResult.Status.VERIFIED_APPLIED, NOW)), archive.outcomes());
+		assertEquals(List.of("ARCHIVE public.events_p202601 archive"), world.executed);
+		assertEquals("public", world.standalone.get(5002L)[0]);
+		assertFalse(archive.isSuccessful());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aDropVerifiedAfterALostCommitFailsWhileTablesAreLeft() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(world, 5002, "events_p202602", "public", Instant.parse("2026-03-01T00:00:00Z"));
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionApplyResult result = retire(world, allowAll(), null,
+				new PartitionExpiry.Drop(java.time.Period.ofMonths(3), 2));
+		PartitionExpiryResult drop = result.results().getFirst().drop();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, drop.status(), drop.message());
+		assertEquals(1, drop.outcomes().size());
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, drop.outcomes().getFirst().status());
+		assertEquals(1, world.executed.size());
+		assertTrue(world.standalone.containsKey(5002L));
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void aSuccessThatLeavesTablesIsNotASuccess() {
+		PartitionExpiryResult verified = new PartitionExpiryResult(PartitionExpiryResult.Status.VERIFIED_APPLIED,
+				null, null, "found detached", List.of(), List.of("public.a", "public.b"), 0);
+		assertEquals(verified, PartitionApplier.leftAfter(verified, List.of()));
+		PartitionExpiryResult left = PartitionApplier.leftAfter(verified, List.of("public.b"));
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, left.status());
+		assertTrue(left.message().contains("public.b"), left.message());
+		PartitionExpiryResult failed = PartitionExpiryResult.of(PartitionExpiryResult.Status.FAILED, "x");
+		assertEquals(failed, PartitionApplier.leftAfter(failed, List.of("public.b")));
+	}
+
+	@Test
+	void verifiesAnArchiveThatWasNotCommitted() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.failCommit = true;
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionExpiryResult archive = result.results().getFirst().archive();
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_NOT_APPLIED, archive.status());
+		assertTrue(archive.outcomes().isEmpty());
+		assertFalse(result.isSuccessful());
+	}
+
+	@Test
+	void verifiesADropWithAnUnknownCommitResult() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionApplyResult result = retire(world, allowAll(), null, DROP_AFTER_3_MONTHS);
+		assertEquals(PartitionExpiryResult.Status.VERIFIED_APPLIED, result.results().getFirst().drop().status());
+	}
+
+	@Test
+	void anUnknownDropStaysUncertainWithoutAWayToCheck() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionApplyResult result = apply(world, allowAll(), false, List.of(retiring(null, DROP_AFTER_3_MONTHS)));
+		assertEquals(PartitionExpiryResult.Status.COMMIT_UNCERTAIN, result.results().getFirst().drop().status());
+	}
+
+	@Test
+	void aFixedBaseTimeDoesNotRetire() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		PartitionApplyResult result = retire(world,
+				new PartitionApplyOptions(NOW, null, null, null, null,
+						Set.of(PartitionExpiry.Action.DETACH, PartitionExpiry.Action.ARCHIVE), null),
+				ARCHIVE, null);
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, result.results().getFirst().archive().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void aClockSkewDoesNotRetire() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.databaseTime = NOW.plus(Duration.ofHours(1));
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, result.results().getFirst().archive().status());
+		assertTrue(world.executed.isEmpty());
+	}
+
+	@Test
+	void aFailedExpiryStopsTheRetirement() throws SQLException {
+		World world = expiredWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		world.failExecuteContaining = "DETACH";
+		world.failExecuteState = "23503";
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.FAILED, table.expiry().status());
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, table.archive().status());
+		assertFalse(world.executed.stream().anyMatch(e -> e.startsWith("ARCHIVE")));
+	}
+
+	@Test
+	void aTableDetachedInTheRunIsNotArchivedInIt() throws SQLException {
+		World world = expiredWorld();
+		PartitionApplyResult result = retire(world, allowAll(), ARCHIVE, null);
+		PartitionParentApplyResult table = result.results().getFirst();
+		assertEquals(PartitionExpiryResult.Status.APPLIED, table.expiry().status());
+		assertEquals(List.of(new PartitionExpiryResult.Outcome(world.oid("events_p202608"), "public", "events_p202608",
+				PartitionExpiryResult.Status.APPLIED, NOW)), table.expiry().outcomes());
+		assertEquals(PartitionExpiryResult.Status.NO_CHANGE, table.archive().status());
+		assertFalse(world.executed.stream().anyMatch(e -> e.startsWith("ARCHIVE")));
+	}
+
+	@Test
+	void anApprovedPlanMustListTheSameTables() throws SQLException {
+		World world = retireWorld();
+		detachedTable(world, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		PartitionPolicy policy = retiring(ARCHIVE, null);
+		PartitionPolicyResult planned = PartitionMaintenance.plan(loader(world).load(connection(world), List.of(policy)),
+				List.of(policy), new PartitionPlanOptions(dialect(world),
+						new PartitionEnvironment("Fake", "1.0", world.identifierLimit), NOW))
+				.results().getFirst();
+		ParentTableIdentity parent = new ParentTableIdentity(100, "public", "events");
+		PartitionRetirement.Plan retirement = PartitionRetirement.plan(connection(world), new FakeSupport(world),
+				dialect(world).createPartitionDdlFactory(), policy, parent, IDENTITY, new Recorder(world), NOW, null);
+		List<PartitionApprovedPlan.ApprovedOperation> operations = new ArrayList<>(
+				PartitionApprovedPlan.operations(planned.plan()));
+		operations.addAll(PartitionApprovedPlan.retirements(retirement));
+		PartitionApprovedPlan approved = new PartitionApprovedPlan(IDENTITY, List.of(new ApprovedParent("events",
+				planned.policyFingerprint(), planned.stateFingerprint(), parent, operations)));
+		PartitionApplyResult result = apply(world,
+				new PartitionApplyOptions(null, null, null, null, approved, allowAll().allowedExpiryOperations(), null),
+				true, List.of(policy));
+		assertEquals(PartitionExpiryResult.Status.APPLIED, result.results().getFirst().archive().status(),
+				result.results().getFirst().archive().message());
+
+		World other = retireWorld();
+		detachedTable(other, 5001, "events_p202601", "public", Instant.parse("2026-02-01T00:00:00Z"));
+		detachedTable(other, 5002, "events_p202602", "public", Instant.parse("2026-01-01T00:00:00Z"));
+		PartitionApplyResult rejected = apply(other,
+				new PartitionApplyOptions(null, null, null, null, approved, allowAll().allowedExpiryOperations(), null),
+				true, List.of(policy));
+		PartitionExpiryResult archive = rejected.results().getFirst().archive();
+		assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, archive.status());
+		assertTrue(archive.message().contains("approved plan"), archive.message());
+		assertTrue(other.executed.isEmpty());
 	}
 }
