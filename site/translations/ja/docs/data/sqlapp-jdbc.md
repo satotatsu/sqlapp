@@ -2,10 +2,11 @@
 
 [データ処理](README.md) · [仕様書](../development/sqlapp-jdbc-spec.md)
 
-状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の第1段階と第2段階
-（SQLテキストとリソース、型付き読み取り、件数取得、ストリーミング、事前評価に加え、
-Schemaに基づくCRUD、ネイティブUPSERT、バッチ、Spring連携）を実装済みです。
-ツリーアダプター、JavaによるSchema宣言、Bootスターター（第3〜5段階）はまだ実装していません。
+状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の第1〜3段階
+（SQLテキストとリソース、型付き読み取り、件数取得、ストリーミング、事前評価、
+Schemaに基づくCRUD、ネイティブUPSERT、バッチ、Spring連携に加え、オブジェクトツリーの挿入と
+型付き走査を備えたツリーセッション）を実装済みです。
+JavaによるSchema宣言とBootスターター（第4・5段階）はまだ実装していません。
 クラス名とメソッド名は1.0までに変わる可能性があります。
 
 `sqlapp-jdbc` は、既存の[コメントテンプレート構文](jdbc-sql.md)で書いた通常のSQLを実行し、
@@ -274,10 +275,110 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
     .build();
 ```
 
+## オブジェクトツリー {#object-trees}
+
+ツリーは、ルートの型とその下にある子の型からなります。各子は、Schemaモデルの外部キーの
+ちょうど1つで親とつながります。子は、親の `@DbChildren` コレクションで宣言します。
+親にコレクションがない場合は `EntityMapping.of(Order.class).child(OrderNote.class)` で宣言します。
+子テーブルから親への外部キーが複数ある場合は、`@DbChildren(foreignKey = "fk_line_order")` で
+1つを指定します。1つのテーブルはツリーに1回だけ現れることができ、子の型はすべて登録が必要です。
+ツリーの書き込みは全列を挿入するため、ツリーの各型は、親から補われる外部キー列を除く
+書き込み可能な全列をマッピングする必要があります。生成値として扱えるのはIDENTITY列だけです。
+
+### ツリーの挿入 {#inserting-a-tree}
+
+```java
+var order = new Order("alice", new OrderDetail("pen", 2), new OrderDetail("ink", 1));
+TreeWriteResult result = jdbc.insertTree(order);
+Long orderId = order.getOrderId();
+```
+
+`insertTree(root)` と `batchInsertTree(roots)` は、親を子より先に挿入します。
+生成された親のキーは子の行に伝播し、プロパティがnullの可変エンティティに書き戻されます。
+レコードは変更されないため、値は `result.generatedValuesOf(record)` で読み取ります。
+生成キーと外部キーはnullのままにしてください。値を指定した外部キーは親のキーと一致する必要があります。
+子コレクションがnullなら子は挿入されません。同じインスタンスは1回しか現れることができません。
+`WriteOptions.defaults().batchSize(n)` は、まとめてバッファーし実行するルートの数を決めます。
+コミット間隔を決めるものではありません。
+
+### ツリーセッション {#tree-session}
+
+`execute(rootType, session -> ...)` は、1つのツリーを対象とする `EntitySession` を渡して
+コールバックを実行し、その後、登録された内容をすべて1つのトランザクションで実行します。
+`newEntity(supplier)` は新しいルートを、`newEntity(parent, supplier)` は子を登録します。
+エンティティには `newEntity` が戻った後で値を設定できます。次のルートを始めると前のルートは
+封印されます。その時点の値が取り込まれ、それ以降の変更は書き込まれません。
+コールバックの中で生成キーが使えることを前提にしないでください。
+
+```java
+jdbc.execute(Order.class, session -> {
+    Order order = session.newEntity(Order::new);
+    order.setCustomer("alice");
+    OrderDetail detail = session.newEntity(order, OrderDetail::new);
+    detail.setProduct("pen");
+});
+```
+
+セッションは既存の行を走査することもできます。`select(Order.class, sql,
+parameters)` はルートのクエリーを登録し、`select(OrderDetail.class)` はSchemaモデルを使って
+ルートのバッチごとに子を読み取ります。SQLを指定しない場合、ルートのクエリーはテーブル全体を
+主キーの順に読み取ります。select はすべて最初の `next` または `newEntity` より前に登録し、
+選択した型の祖先もすべて選択してください。
+
+```java
+jdbc.execute(Order.class, session -> {
+    session.select(Order.class, """
+        SELECT order_id, customer, status FROM orders
+        WHERE status = /*status*/'READY' ORDER BY order_id
+        """, Map.of("status", "READY"));
+    session.select(OrderDetail.class);
+    while (session.next(Order.class)) {
+        Order order = session.getEntity(Order.class);
+        while (session.next(OrderDetail.class)) {
+            OrderDetail detail = session.getEntity(OrderDetail.class);
+            detail.setQty(detail.getQty() * 2);
+            session.update(detail);
+        }
+        order.setStatus("DONE");
+        session.update(order);
+    }
+});
+```
+
+`next(type)` はその型のカーソルを進めます。子のカーソルは、親の現在行の子を列挙します。
+`getEntity(type)` はカーソルが動くまで同じインスタンスを返し、現在行がない場合は失敗します。
+選択した行は、マークした場合にだけ書き込まれます。
+
+| 呼び出し | 効果 |
+|---|---|
+| `update(entity)` | マッピングされたキー以外の列をUPDATEします。値は封印時点のエンティティの値です |
+| `update(original, replacement)` | レコード用です。置き換え後のキー以外の値でUPDATEします。値は呼び出した時点で取り込みます |
+| `delete(entity)` | 元の主キーでDELETEします |
+| `newEntity(parent, supplier)` | 選択した行の下に新しい子をINSERTします |
+
+カーソルを進めると、離れるエンティティとその子孫が封印されます。そのため、子を走査している間も
+親は編集できます。封印されたエンティティにはマークできません。主キーと親との関係を表す列は
+変更できません。子のDELETEは、マークの順序に関係なく親のDELETEより先に実行されます。
+子が暗黙に削除されることはないため、外部キーが親の削除を拒否することがあり、そのSQLの失敗は
+そのまま報告されます。列を省いたクエリーの行は読み取り専用で、走査はできますが更新はできません。
+ルートの型を選択している間は、新しいルートを作れません。
+
+型付き走査は、子のクエリーと書き込みを同じ接続で実行する間、ルートのカーソルを開いたままにするため、
+検証済みのドライバープロファイルが必要です。このリポジトリのドライバーバージョンで、
+組み込みのH2とインプロセスのHSQLDBに対応しています。他のドライバーと、H2とHSQLDBの
+サーバープロトコルは、カーソルを開く前に拒否されます。選択されたプロファイルは
+`result.getDiagnostics()` に記録されます。他のデータベースでは、上記のクエリーと書き込みの
+メソッドを使ってください。
+
+トランザクションは[トランザクション](#transactions)の表に従います。借りた接続やSpringの
+トランザクションでは `PENDING` のままです。失敗すると `TreeWriteException` が送出され、
+`getResult()` に実行の証跡が入ります。コールバック自身が送出した例外は、所有している
+トランザクションをロールバックした後、そのまま伝播します。
+
 ## 失敗時の扱い {#failures}
 
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所
 （`text` または `resource:<path>`）を示します。JDBCの失敗は `SQLException` を原因として保持します。
 後始末の失敗は元の失敗に抑制例外として付き、元の失敗がない場合は `close()` が送出します。
-不正なマッピングは `MappingException`、オブジェクトの書き込みの失敗は `WriteException` です。
+不正なマッピングは `MappingException`、オブジェクトの書き込みの失敗は `WriteException`、ツリーの書き込みの失敗は `TreeWriteException` です。
 `Builder.exceptionTranslator(...)` を使うと、送出する前に失敗を変換できます。

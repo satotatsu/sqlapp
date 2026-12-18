@@ -104,6 +104,8 @@ public final class SqlappJdbcClient {
 	private final Map<Class<?>, EntityBinding> bindings;
 	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup = new ConcurrentHashMap<>();
 	private final EntityWriter writer = new EntityWriter(this);
+	private final Map<EntityBinding, List<TreePlan.Relationship>> relationships;
+	private final ConcurrentMap<EntityBinding, TreePlan> treePlans = new ConcurrentHashMap<>();
 
 	private record ResourceKey(String path, Class<?> dialectClass, Dialect dialect) {
 	}
@@ -122,6 +124,19 @@ public final class SqlappJdbcClient {
 			compiled.put(mapping.type(), EntityBinding.compile(mapping, builder.tables));
 		}
 		this.bindings = Map.copyOf(compiled);
+		final Map<EntityBinding, List<TreePlan.Relationship>> resolved = new LinkedHashMap<>();
+		for (final EntityBinding parent : compiled.values()) {
+			for (final EntityBinding.DeclaredChildren declaration : parent.declaredChildren()) {
+				final EntityBinding child = compiled.get(declaration.childType());
+				if (child == null) {
+					throw new MappingException("Child type " + declaration.childType().getName() + " declared by "
+							+ parent.type().getName() + " is not registered");
+				}
+				resolved.computeIfAbsent(parent, p -> new ArrayList<>())
+						.add(TreePlan.resolve(parent, child, declaration));
+			}
+		}
+		this.relationships = Map.copyOf(resolved);
 	}
 
 	/**
@@ -281,6 +296,200 @@ public final class SqlappJdbcClient {
 
 	public <T> WriteResult<T> batchMerge(final Collection<? extends T> entities, final WriteOptions options) {
 		return write(WriteOperation.MERGE, list(entities), options, null);
+	}
+
+	// ---- object trees -------------------------------------------------------------
+
+	/**
+	 * Inserts a root entity and every descendant reachable through declared
+	 * child collections ({@link DbChildren}), parent first. Generated parent keys
+	 * propagate to the children. A null or absent child collection inserts no
+	 * children; it never deletes anything.
+	 */
+	public TreeWriteResult insertTree(final Object root) {
+		return batchInsertTree(List.of(Objects.requireNonNull(root, "root")), WriteOptions.defaults());
+	}
+
+	/** Inserts several root trees; one transaction for the whole call. */
+	public TreeWriteResult batchInsertTree(final Collection<?> roots) {
+		return batchInsertTree(roots, WriteOptions.defaults());
+	}
+
+	/**
+	 * Inserts several root trees; {@link WriteOptions#batchSize(int)} sets how many
+	 * roots are buffered and executed together.
+	 */
+	public TreeWriteResult batchInsertTree(final Collection<?> roots, final WriteOptions options) {
+		Objects.requireNonNull(roots, "roots");
+		final List<Object> list = new ArrayList<>(roots);
+		if (list.isEmpty() || list.get(0) == null) {
+			throw exceptionTranslator.apply(new TreeWriteException("No root entity", WriteException.Reason.INVALID_INPUT,
+					null, null));
+		}
+		return executeTree(list.get(0).getClass(), options, session -> list.forEach(session::insertGraph));
+	}
+
+	/**
+	 * Runs the callback with an entity session for the tree below the root type,
+	 * then executes every registered insertion and every explicit update or
+	 * delete mark in root batches and commits once (or leaves a caller/Spring
+	 * transaction pending). The session can create new trees with
+	 * {@link EntitySession#newEntity(java.util.function.Supplier)} or traverse
+	 * selected rows with {@link EntitySession#select(Class)} and
+	 * {@link EntitySession#next(Class)}; traversal needs a verified driver
+	 * profile (embedded H2, in-process HSQLDB).
+	 *
+	 * <pre>{@code
+	 * jdbc.execute(Order.class, session -> {
+	 *     Order order = session.newEntity(Order::new);
+	 *     order.setCustomerId(customerId);
+	 *     OrderLine line = session.newEntity(order, OrderLine::new);
+	 *     line.setQuantity(1);
+	 * });
+	 * }</pre>
+	 */
+	public TreeWriteResult execute(final Class<?> rootType, final java.util.function.Consumer<EntitySession> work) {
+		return execute(rootType, WriteOptions.defaults(), work);
+	}
+
+	public TreeWriteResult execute(final Class<?> rootType, final WriteOptions options,
+			final java.util.function.Consumer<EntitySession> work) {
+		Objects.requireNonNull(rootType, "rootType");
+		Objects.requireNonNull(work, "work");
+		return executeTree(rootType, options, work::accept);
+	}
+
+	TreePlan treePlan(final Class<?> rootType) {
+		final EntityBinding root = binding(rootType);
+		return treePlans.computeIfAbsent(root, r -> TreePlan.compile(r, relationships));
+	}
+
+	private TreeWriteResult executeTree(final Class<?> rootType, final WriteOptions options,
+			final java.util.function.Consumer<EntitySession> work) {
+		Objects.requireNonNull(options, "options");
+		final TreePlan plan;
+		try {
+			plan = treePlan(rootType);
+			if (!options.getUseDatabaseDefault().isEmpty() || !options.getDefaultWhenNull().isEmpty()
+					|| options.isPreserveGeneratedValues() || options.isExpectOne()
+					|| !options.getMatchKey().isEmpty()) {
+				throw new TreeWriteException("Tree writes support only WriteOptions.batchSize",
+						WriteException.Reason.INVALID_INPUT, null, null);
+			}
+		} catch (final RuntimeException e) {
+			throw exceptionTranslator.apply(e);
+		}
+		final String root = plan.root().tableIdentity();
+		final List<String> diagnostics = new ArrayList<>();
+		diagnostics.add("Root batch size " + options.getBatchSize()
+				+ " bounds buffered roots, not the descendants held in memory");
+		final ConnectionProvider.ConnectionLease lease;
+		try {
+			lease = connectionProvider.acquireForWrite();
+		} catch (final SQLException | RuntimeException e) {
+			throw exceptionTranslator.apply(e instanceof SqlappJdbcException ? (SqlappJdbcException) e
+					: new TreeWriteException("Cannot acquire a connection for writing: " + e.getMessage(),
+							WriteException.Reason.TRANSACTION_REQUIRED, null, e));
+		}
+		final boolean owns = lease.ownsTransaction();
+		boolean restoreAutoCommit = false;
+		RuntimeException failure = null;
+		EntitySession session = null;
+		try {
+			final Connection connection = lease.connection();
+			if (connection.getAutoCommit()) {
+				if (!owns) {
+					throw new TreeWriteException("Writes on a borrowed connection require auto-commit disabled so the"
+							+ " caller controls the transaction", WriteException.Reason.TRANSACTION_REQUIRED, null,
+							null);
+				}
+				connection.setAutoCommit(false);
+				restoreAutoCommit = true;
+			}
+			final com.sqlapp.jdbc.sql.JdbcTreeDataSession tree = new com.sqlapp.jdbc.sql.JdbcTreeDataSession(connection,
+					plan.tables(), plan::selects);
+			tree.setRootBatchSize(options.getBatchSize());
+			tree.setTableOperationMode(com.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode.NONE);
+			final var tableOptions = tree.getTableOptions();
+			tableOptions.setCreatedAtColumn(c -> false);
+			tableOptions.setUpdatedAtColumn(c -> false);
+			tableOptions.setOptimisticLockColumn(c -> false);
+			final EntitySession entitySession = new EntitySession(this, plan, tree, connection, diagnostics);
+			session = entitySession;
+			tree.setAfterTreeBatchHandler(rows -> entitySession.writeBack());
+			final com.sqlapp.jdbc.function.SQLConsumer<com.sqlapp.jdbc.sql.JdbcTreeDataSession> treeWork = t -> {
+				entitySession.open();
+				try {
+					work.accept(entitySession);
+					entitySession.sealAll();
+				} finally {
+					entitySession.close();
+				}
+			};
+			final com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult execution = owns ? tree.execute(treeWork)
+					: tree.executeInTransaction(treeWork);
+			return new TreeWriteResult(root, entitySession.generated(), entitySession.entityCount(),
+					entitySession.rootCount(), entitySession.updateCount(), entitySession.deleteCount(), execution, outcome(execution.remainingTransaction()), diagnostics);
+		} catch (final TreeWriteException e) {
+			failure = e;
+			throw exceptionTranslator.apply(e);
+		} catch (final SQLException | RuntimeException e) {
+			final com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult execution = com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure
+					.result(e).orElse(null);
+			final TransactionOutcome outcome = execution != null ? outcome(execution.remainingTransaction())
+					: owns ? TransactionOutcome.ROLLED_BACK : TransactionOutcome.PENDING;
+			final TreeWriteResult partial = session == null ? null
+					: new TreeWriteResult(root, session.generated(), session.entityCount(), session.rootCount(),
+							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
+			if (e instanceof EntitySession.SessionFailure sessionFailure) {
+				failure = new TreeWriteException(e.getMessage(), sessionFailure.reason, partial,
+						sessionFailure.getCause());
+				for (final Throwable suppressed : e.getSuppressed()) {
+					failure.addSuppressed(suppressed);
+				}
+				throw exceptionTranslator.apply(failure);
+			}
+			if (e instanceof SQLException || e instanceof SqlappJdbcException) {
+				failure = new TreeWriteException("Tree execution failed: " + e.getMessage()
+						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
+						e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
+								: WriteException.Reason.EXECUTION_FAILED,
+						partial, e);
+				throw exceptionTranslator.apply(failure);
+			}
+			// A failure of the application's callback propagates unchanged, with the
+			// tree execution evidence attached as a suppressed exception.
+			failure = (RuntimeException) e;
+			throw failure;
+		} finally {
+			if (restoreAutoCommit) {
+				try {
+					lease.connection().setAutoCommit(true);
+				} catch (final SQLException | RuntimeException e) {
+					if (failure != null) {
+						failure.addSuppressed(e);
+					}
+				}
+			}
+			try {
+				lease.release();
+			} catch (final SQLException | RuntimeException e) {
+				if (failure != null) {
+					failure.addSuppressed(e);
+				}
+			}
+		}
+	}
+
+	private static TransactionOutcome outcome(
+			final com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.TransactionOutcome outcome) {
+		return switch (outcome) {
+		case NOT_REQUIRED -> TransactionOutcome.NOT_REQUIRED;
+		case COMMITTED -> TransactionOutcome.COMMITTED;
+		case ROLLED_BACK -> TransactionOutcome.ROLLED_BACK;
+		case PENDING -> TransactionOutcome.PENDING;
+		case UNKNOWN -> TransactionOutcome.UNKNOWN;
+		};
 	}
 
 	private static <T> List<T> single(final T entity) {

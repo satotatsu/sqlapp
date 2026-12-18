@@ -52,9 +52,12 @@ final class EntityBinding {
 	private final Map<String, PropertyBinding> byColumn;
 	private final List<PropertyBinding> keys;
 	private final List<String> unmappedWritableColumns;
+	private final List<DeclaredChildren> declaredChildren;
 
 	private EntityBinding(final Class<?> type, final Table table, final List<PropertyBinding> properties,
-			final List<PropertyBinding> keys, final List<String> unmappedWritableColumns) {
+			final List<PropertyBinding> keys, final List<String> unmappedWritableColumns,
+			final List<DeclaredChildren> declaredChildren) {
+		this.declaredChildren = List.copyOf(declaredChildren);
 		this.type = type;
 		this.table = table;
 		this.record = type.isRecord();
@@ -103,6 +106,95 @@ final class EntityBinding {
 	/** Writable table columns that no property maps. */
 	List<String> unmappedWritableColumns() {
 		return unmappedWritableColumns;
+	}
+
+	/** Child relationships declared on this type, in declaration order. */
+	List<DeclaredChildren> declaredChildren() {
+		return declaredChildren;
+	}
+
+	/**
+	 * A declared child relationship: a collection property (null for a
+	 * property-less {@link EntityMapping#child(Class)}), the child type and an
+	 * optional foreign-key name (empty = the unique one).
+	 */
+	record DeclaredChildren(String property, Class<?> childType, String foreignKey, Accessor accessor) {
+	}
+
+	/**
+	 * Creates an entity from column values: a record through its canonical
+	 * constructor, a mutable type through its no-argument constructor and its
+	 * property setters. Unmapped components and properties keep their Java
+	 * defaults; child collections are not loaded.
+	 */
+	Object materialize(final java.util.function.Function<String, Object> columnValue,
+			final com.sqlapp.data.converter.Converters converters) {
+		try {
+			if (record) {
+				final RecordComponent[] components = type.getRecordComponents();
+				final Class<?>[] types = new Class<?>[components.length];
+				final Object[] args = new Object[components.length];
+				for (int i = 0; i < components.length; i++) {
+					types[i] = components[i].getType();
+					final PropertyBinding property = byProperty.get(components[i].getName());
+					args[i] = property == null ? null : value(property, columnValue, converters);
+					if (args[i] == null && types[i].isPrimitive()) {
+						args[i] = java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(types[i], 1), 0);
+					}
+				}
+				final java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructor(types);
+				constructor.setAccessible(true);
+				return constructor.newInstance(args);
+			}
+			final java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructor();
+			constructor.setAccessible(true);
+			final Object entity = constructor.newInstance();
+			for (final PropertyBinding property : properties) {
+				if (!property.canAssign()) {
+					throw new MappingException("Property " + type.getName() + "." + property.name()
+							+ " has no setter or non-final field, so a selected row cannot be mapped to it");
+				}
+				final Object value = value(property, columnValue, converters);
+				if (value != null || !property.javaType().isPrimitive()) {
+					property.set(entity, value);
+				}
+			}
+			return entity;
+		} catch (final NoSuchMethodException e) {
+			throw new MappingException(type.getName() + " needs " + (record ? "its canonical constructor"
+					: "a no-argument constructor") + " to be created from a selected row", e);
+		} catch (final InvocationTargetException e) {
+			throw new MappingException("Constructor of " + type.getName() + " failed: " + e.getCause(), e.getCause());
+		} catch (final ReflectiveOperationException e) {
+			throw new MappingException("Cannot create " + type.getName() + ": " + e.getMessage(), e);
+		}
+	}
+
+	private static Object value(final PropertyBinding property,
+			final java.util.function.Function<String, Object> columnValue,
+			final com.sqlapp.data.converter.Converters converters) {
+		final Object raw = columnValue.apply(property.column().getName());
+		if (raw == null) {
+			return null;
+		}
+		return converters.convertObject(raw, boxed(property.javaType()));
+	}
+
+	static Class<?> boxed(final Class<?> type) {
+		if (!type.isPrimitive()) {
+			return type;
+		}
+		return switch (type.getName()) {
+		case "int" -> Integer.class;
+		case "long" -> Long.class;
+		case "short" -> Short.class;
+		case "byte" -> Byte.class;
+		case "boolean" -> Boolean.class;
+		case "char" -> Character.class;
+		case "float" -> Float.class;
+		case "double" -> Double.class;
+		default -> type;
+		};
 	}
 
 	String tableIdentity() {
@@ -194,7 +286,7 @@ final class EntityBinding {
 		final List<Candidate> candidates = candidates(type);
 		final Set<String> known = candidates.stream().map(Candidate::name).collect(Collectors.toSet());
 		for (final Set<String> names : List.of(mapping.columns().keySet(), mapping.ids(), mapping.generated(),
-				mapping.excluded())) {
+				mapping.excluded(), mapping.childrenProperties().keySet())) {
 			for (final String name : names) {
 				if (!known.contains(name)) {
 					throw new MappingException("Unknown property " + name + " in the mapping of " + type.getName());
@@ -207,9 +299,19 @@ final class EntityBinding {
 		final List<PropertyBinding> properties = new ArrayList<>();
 		final Set<String> usedColumns = new HashSet<>();
 		final Set<String> declaredIds = new HashSet<>();
+		final List<DeclaredChildren> declaredChildren = new ArrayList<>();
 		for (final Candidate candidate : candidates) {
 			if (mapping.excluded().contains(candidate.name())
 					|| candidate.element().isAnnotationPresent(DbTransient.class)) {
+				continue;
+			}
+			final DbChildren childrenAnnotation = candidate.element().getAnnotation(DbChildren.class);
+			if (childrenAnnotation != null || mapping.childrenProperties().containsKey(candidate.name())) {
+				final String foreignKey = mapping.childrenProperties().containsKey(candidate.name())
+						? mapping.childrenProperties().get(candidate.name())
+						: childrenAnnotation.foreignKey();
+				declaredChildren.add(new DeclaredChildren(candidate.name(), elementType(type, candidate),
+						foreignKey, candidate.accessor()));
 				continue;
 			}
 			String columnName = mapping.columns().get(candidate.name());
@@ -250,7 +352,22 @@ final class EntityBinding {
 		final List<String> unmapped = table.getColumns().stream()
 				.filter(c -> c.getFormula() == null && !c.isIdentity() && !usedColumns.contains(c.getName()))
 				.map(Column::getName).toList();
-		return new EntityBinding(type, table, properties, keys, unmapped);
+		mapping.childTypes().forEach((childType, foreignKey) -> declaredChildren
+				.add(new DeclaredChildren(null, childType, foreignKey, null)));
+		return new EntityBinding(type, table, properties, keys, unmapped, declaredChildren);
+	}
+
+	private static Class<?> elementType(final Class<?> type, final Candidate candidate) {
+		final java.lang.reflect.Type generic = candidate.element() instanceof Field field ? field.getGenericType()
+				: ((RecordComponent) candidate.element()).getGenericType();
+		if (java.util.Collection.class.isAssignableFrom(candidate.type())
+				&& generic instanceof java.lang.reflect.ParameterizedType parameterized
+				&& parameterized.getActualTypeArguments().length == 1
+				&& parameterized.getActualTypeArguments()[0] instanceof Class<?> element) {
+			return element;
+		}
+		throw new MappingException("Child property " + type.getName() + "." + candidate.name()
+				+ " must be a Collection with a concrete element type, such as List<OrderLine>");
 	}
 
 	private static Table resolveTable(final EntityMapping<?> mapping, final List<Table> tables) {
