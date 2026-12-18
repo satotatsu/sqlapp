@@ -63,6 +63,8 @@ public class Options extends AbstractBean {
 	 * quateColumnName
 	 */
 	private boolean quateColumnName = true;
+	/** Quote every raw Schema identifier when object/column quoting is enabled. */
+	private boolean forceQuoteNames;
 
 	/**
 	 * DROP IF EXISTS
@@ -93,6 +95,7 @@ public class Options extends AbstractBean {
 		clone.setOutputCommit(outputCommit);
 		clone.setQuateObjectName(quateObjectName);
 		clone.setQuateColumnName(quateColumnName);
+		clone.setForceQuoteNames(forceQuoteNames);
 		clone.setDropIfExists(dropIfExists);
 		clone.setCreateIfNotExists(createIfNotExists);
 		clone.setDecorateSchemaName(decorateSchemaName);

@@ -50,6 +50,17 @@ public interface PartitionRunRecorder {
 	}
 
 	/**
+	 * Records that a detached table is about to be archived or dropped, after it
+	 * was checked under the locks. The DDL does not run when it fails.
+	 *
+	 * @param result    result of the table so far: its creation, expiry and the
+	 *                  finish of a pending detach, with the plan
+	 * @param operation the archive or drop
+	 */
+	void retireStarted(PartitionRunInfo run, PartitionParentApplyResult result, ParentTableIdentity parent,
+			PartitionRetirement.Operation operation) throws IOException;
+
+	/**
 	 * Records the result of a table, with its expiry operations.
 	 */
 	void parentFinished(PartitionRunInfo run, PartitionParentApplyResult result) throws IOException;

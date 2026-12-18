@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.time.Period;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +51,7 @@ class ApprovedPlanFileTest {
 		schema.getTables().add(parent);
 		catalog.getSchemas().add(schema);
 		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
-				ZoneId.of("Asia/Tokyo"), 1, Period.ofMonths(12), null);
+				ZoneId.of("Asia/Tokyo"), 1, 12, null);
 		return PartitionMaintenance.plan(catalog, List.of(policy),
 				new PartitionPlanOptions(DialectHolder.postgreSQL170,
 						new PartitionEnvironment("PostgreSQL", "18.4",

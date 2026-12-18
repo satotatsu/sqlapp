@@ -74,13 +74,15 @@ public final class PartitionPlanReport {
 		map.put("summary", summary);
 		List<Object> policies = new ArrayList<>();
 		for (PartitionPolicyResult policyResult : result.results()) {
-			policies.add(toMap(policyResult, targets.parents().get(policyResult.policy().id())));
+			policies.add(toMap(policyResult, targets.parents().get(policyResult.policy().id()),
+					targets.retirements().get(policyResult.policy().id())));
 		}
 		map.put("policies", policies);
 		return map;
 	}
 
-	private static Map<String, Object> toMap(PartitionPolicyResult result, ParentTableIdentity parent) {
+	private static Map<String, Object> toMap(PartitionPolicyResult result, ParentTableIdentity parent,
+			PartitionRetirement.Plan retirement) {
 		PartitionPolicy policy = result.policy();
 		PartitionPlan plan = result.plan();
 		Map<String, Object> map = new LinkedHashMap<>();
@@ -91,17 +93,35 @@ public final class PartitionPlanReport {
 		map.put("planId", result.planId());
 		Map<String, Object> resolved = new LinkedHashMap<>();
 		resolved.put("table", PartitionMaintenance.qualified(policy.schemaName(), policy.tableName()));
-		resolved.put("interval", policy.interval().toString());
+		resolved.put("interval", policy.interval().unit().name());
+		if (policy.interval().unit() == PartitionInterval.Unit.YEAR) {
+			resolved.put("yearStartMonth", policy.interval().yearStartMonth());
+		}
 		resolved.put("timeZone", policy.timeZone().getId());
 		resolved.put("ahead", policy.ahead());
-		resolved.put("retention", policy.retention() == null ? null : policy.retention().toString());
+		resolved.put("retention", policy.retentionText());
 		resolved.put("nameTemplate", policy.nameTemplate());
+		if (policy.maxPartitions() != null) {
+			resolved.put("maxPartitions", policy.maxPartitions());
+		}
 		if (policy.expiry() != null) {
 			Map<String, Object> expiry = new LinkedHashMap<>();
 			expiry.put("action", policy.expiry().action().name());
 			expiry.put("mode", policy.expiry().mode().name());
 			expiry.put("maxPerRun", policy.expiry().maxPerRun());
 			expiry.put("finalizePending", policy.expiry().finalizePending());
+			if (policy.expiry().archive() != null) {
+				Map<String, Object> archive = new LinkedHashMap<>();
+				archive.put("schema", policy.expiry().archive().schemaName());
+				archive.put("maxPerRun", policy.expiry().archive().maxPerRun());
+				expiry.put("archive", archive);
+			}
+			if (policy.expiry().drop() != null) {
+				Map<String, Object> drop = new LinkedHashMap<>();
+				drop.put("after", policy.expiry().drop().after().toString());
+				drop.put("maxPerRun", policy.expiry().drop().maxPerRun());
+				expiry.put("drop", drop);
+			}
 			resolved.put("expiry", expiry);
 		} else {
 			resolved.put("expiry", null);
@@ -112,6 +132,23 @@ public final class PartitionPlanReport {
 				: PartitionMaintenance.qualified(result.schemaName(), result.tableName()));
 		target.put("keyColumn", plan == null ? null : plan.keyColumn());
 		target.put("keyType", plan == null || plan.keyClass() == null ? null : plan.keyClass().getSimpleName());
+		PartitionKey key = plan == null ? null : plan.key();
+		if (key != null) {
+			Map<String, Object> keyMap = new LinkedHashMap<>();
+			keyMap.put("kind", key.kind().name());
+			keyMap.put("key", key.describe());
+			keyMap.put("column", key.columnName());
+			keyMap.put("columnType", key.columnType());
+			keyMap.put("valueType", key.valueClass().getSimpleName());
+			if (key.isExpression()) {
+				keyMap.put("function", key.function());
+				keyMap.put("unit", key.unit().toString());
+				keyMap.put("timeZone", key.timeZone() == null ? null : key.timeZone().getId());
+				keyMap.put("operatorClass", key.operatorClass());
+				keyMap.put("boundsFromDatabase", key.databaseBounds());
+			}
+			target.put("key", keyMap);
+		}
 		target.put("currentPeriodStart", plan == null ? null : plan.currentPeriodStart().toString());
 		target.put("stopped", plan == null || plan.stopped());
 		if (parent != null) {
@@ -130,11 +167,16 @@ public final class PartitionPlanReport {
 			}
 			order = 1;
 			for (PlannedPartition create : plan.creates()) {
-				operations.add(operation("CREATE_PARTITION", order++, create));
+				operations.add(operation(PartitionApprovedPlan.Operation.ofCreate(create).name(), order++, create));
 			}
 			order = 1;
 			for (PlannedPartition detach : plan.detaches()) {
 				operations.add(operation("DETACH_PARTITION", order++, detach));
+			}
+		}
+		if (retirement != null) {
+			for (PartitionRetirement.Operation operation : retirement.operations()) {
+				operations.add(retirementOperation(operation));
 			}
 		}
 		map.put("operations", operations);
@@ -149,7 +191,19 @@ public final class PartitionPlanReport {
 		}).toList());
 		retention.put("deferredByLimit", plan == null ? 0 : plan.expiryDeferred());
 		map.put("retention", retention);
-		map.put("issues", result.issues().stream().map(i -> {
+		if (retirement != null) {
+			Map<String, Object> retire = new LinkedHashMap<>();
+			retire.put("archiveDeferredByLimit", retirement.archiveDeferred());
+			retire.put("dropDeferredByLimit", retirement.dropDeferred());
+			retire.put("archiveStopped", retirement.archiveStopped());
+			retire.put("dropStopped", retirement.dropStopped());
+			map.put("retirement", retire);
+		}
+		List<PartitionPlanIssue> issues = new ArrayList<>(result.issues());
+		if (retirement != null) {
+			issues.addAll(retirement.issues());
+		}
+		map.put("issues", issues.stream().map(i -> {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("severity", i.severity().name());
 			m.put("code", i.code().name());
@@ -158,6 +212,27 @@ public final class PartitionPlanReport {
 			m.put("message", i.message());
 			return m;
 		}).toList());
+		return map;
+	}
+
+	private static Map<String, Object> retirementOperation(PartitionRetirement.Operation operation) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		map.put("order", operation.order());
+		map.put("operation", operation.action() == PartitionExpiry.Action.ARCHIVE ? "ARCHIVE_TABLE" : "DROP_TABLE");
+		map.put("partition", operation.qualifiedName());
+		map.put("schemaName", operation.schemaName());
+		map.put("name", operation.name());
+		map.put("tableId", operation.tableId());
+		map.put("archiveSchemaName", operation.archiveSchemaName());
+		map.put("originalSchemaName", operation.originalSchemaName());
+		map.put("lowerTyped", operation.lower());
+		map.put("upperTyped", operation.upper());
+		map.put("detachedAt", operation.detachedAt() == null ? null : operation.detachedAt().toString());
+		map.put("detachRecord", operation.source());
+		map.put("sql", operation.sql().stream().map(s -> s.getSqlText()).toList());
+		map.put("transactional", true);
+		map.put("preconditions", List.of());
+		map.put("ready", !operation.sql().isEmpty());
 		return map;
 	}
 
@@ -182,6 +257,16 @@ public final class PartitionPlanReport {
 			return m;
 		}).toList());
 		operation.put("ready", partition.isReady());
+		DefaultRowMove move = partition.defaultRowMove();
+		if (move != null) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("defaultPartition", move.qualifiedName());
+			m.put("defaultPartitionId", move.id());
+			m.put("rows", move.rows());
+			m.put("maxRows", move.maxRows());
+			m.put("columns", move.columns());
+			operation.put("defaultRowMove", m);
+		}
 		return operation;
 	}
 
@@ -190,6 +275,16 @@ public final class PartitionPlanReport {
 	 * @return a summary for people
 	 */
 	public static String toText(PartitionMaintenanceResult result) {
+		return toText(result, PartitionPlanTargets.UNKNOWN);
+	}
+
+	/**
+	 * @param result  result
+	 * @param targets database and tables the plan was made for, with the archive
+	 *                and drop of detached tables
+	 * @return a summary for people
+	 */
+	public static String toText(PartitionMaintenanceResult result, PartitionPlanTargets targets) {
 		StringBuilder builder = new StringBuilder();
 		builder.append("Partition maintenance plan at ").append(result.baseTime());
 		if (result.environment().productName() != null) {
@@ -221,6 +316,10 @@ public final class PartitionPlanReport {
 				for (PlannedPartition create : plan.creates()) {
 					builder.append("  create ").append(create.name()).append(" ").append(create.bound().lower())
 							.append(" .. ").append(create.bound().upper());
+					if (create.defaultRowMove() != null) {
+						builder.append(", moving ").append(create.defaultRowMove().rows()).append(" rows from ")
+								.append(create.defaultRowMove().qualifiedName());
+					}
 					if (!create.isReady()) {
 						builder.append(" (not ready)");
 					}
@@ -253,7 +352,29 @@ public final class PartitionPlanReport {
 							.append('\n');
 				}
 			}
-			for (PartitionPlanIssue issue : policyResult.issues()) {
+			PartitionRetirement.Plan retirement = targets.retirements().get(policyResult.policy().id());
+			List<PartitionPlanIssue> issues = new ArrayList<>(policyResult.issues());
+			if (retirement != null) {
+				for (PartitionRetirement.Operation operation : retirement.operations()) {
+					builder.append("  ").append(operation.action() == PartitionExpiry.Action.ARCHIVE ? "archive " : "drop ")
+							.append(operation.qualifiedName());
+					if (operation.archiveSchemaName() != null) {
+						builder.append(" to ").append(operation.archiveSchemaName());
+					}
+					builder.append(" (detached ").append(operation.detachedAt() == null ? "at an unknown time" : operation.detachedAt())
+							.append(")\n");
+				}
+				if (retirement.archiveDeferred() > 0) {
+					builder.append("  detached tables left for later archives: ").append(retirement.archiveDeferred())
+							.append('\n');
+				}
+				if (retirement.dropDeferred() > 0) {
+					builder.append("  detached tables left for later drops: ").append(retirement.dropDeferred())
+							.append('\n');
+				}
+				issues.addAll(retirement.issues());
+			}
+			for (PartitionPlanIssue issue : issues) {
 				builder.append("  ").append(issue.severity()).append(' ').append(issue.code()).append(": ")
 						.append(issue.message()).append('\n');
 			}

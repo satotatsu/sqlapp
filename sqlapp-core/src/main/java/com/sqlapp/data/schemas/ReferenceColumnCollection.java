@@ -178,6 +178,59 @@ public final class ReferenceColumnCollection extends AbstractNamedObjectCollecti
 	}
 
 	/**
+	 * Adds a key element that is an SQL expression, not a column, such as
+	 * {@code date_trunc('month', created)} in a partition key.
+	 *
+	 * @param expression SQL expression
+	 * @return the element
+	 */
+	public ReferenceColumn addExpression(final String expression) {
+		final ReferenceColumn element = new ReferenceColumn().setExpression(expression);
+		if (element.getExpression() == null) {
+			throw new IllegalArgumentException("An expression element needs an expression");
+		}
+		add(element);
+		return element;
+	}
+
+	/**
+	 * Keeps every element of a partition key, and every expression element, at
+	 * its own position: a key may use the same column or the same expression
+	 * twice, such as {@code RANGE (a, a)} or
+	 * {@code RANGE (date_trunc('month', created), date_trunc('month', created))}
+	 * on PostgreSQL, so an element equal to an earlier one is added rather than
+	 * merged into the first.
+	 */
+	@Override
+	protected boolean addSimple(final ReferenceColumn e) {
+		if (keepsEachPosition(e)) {
+			return addExpressionElement(size(), e);
+		}
+		return super.addSimple(e);
+	}
+
+	@Override
+	void addSimple(final int index, final ReferenceColumn e) {
+		if (keepsEachPosition(e)) {
+			addExpressionElement(index, e);
+			return;
+		}
+		super.addSimple(index, e);
+	}
+
+	private boolean keepsEachPosition(final ReferenceColumn e) {
+		return e.isExpression() || getParent() instanceof Partitioning;
+	}
+
+	private boolean addExpressionElement(final int index, final ReferenceColumn e) {
+		this.inner.add(index, e);
+		getNameMap().put(e.getName(), e);
+		getSpecificNameMap().put(e.getSpecificName(), e);
+		setElementParent(e);
+		return true;
+	}
+
+	/**
 	 * 指定したカラムを追加します
 	 * 
 	 * @param name

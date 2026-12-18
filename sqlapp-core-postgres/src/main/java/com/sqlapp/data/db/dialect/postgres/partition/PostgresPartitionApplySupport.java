@@ -5,18 +5,22 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import com.sqlapp.data.db.partition.DatabaseIdentity;
+import com.sqlapp.data.db.partition.DefaultPartitionRows;
 import com.sqlapp.data.db.partition.ParentTableIdentity;
 import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionKey;
 
 /**
  * PostgreSQL operations of applying partition maintenance.
@@ -35,6 +39,9 @@ import com.sqlapp.data.db.partition.PartitionApplySupport;
  * {@code pg_try_advisory_lock(int, int)}, the timeouts set for the session and
  * put back afterwards, and pending detaches read from
  * {@code pg_inherits.inhdetachpending} (PostgreSQL 14 or later).</li>
+ * <li>Expression keys: {@code partexprs}, read and recognized by
+ * {@link PostgresPartitionKeyRecognizer}; the 3-argument {@code date_trunc}
+ * computed by the server.</li>
  * <li>Identity: {@code system_identifier} of {@code pg_control_system()}, the
  * database OID and the database name.</li>
  * </ul>
@@ -93,6 +100,101 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				return new ParentTableIdentity(rs.getLong(1), schemaName, tableName);
 			}
 		}
+	}
+
+	/** The catalog query of {@link #resolveKey}. */
+	static final String KEY_QUERY = "SELECT p.partstrat::text, p.partattrs::text, p.partexprs::text, "
+			+ "oc.opcname, oc.opcdefault, oc.opcintype::bigint, "
+			+ "'pg_catalog.date_trunc(text,timestamp without time zone)'::pg_catalog.regprocedure::oid::bigint, "
+			+ "'pg_catalog.timezone(text,timestamp with time zone)'::pg_catalog.regprocedure::oid::bigint, "
+			+ "pg_catalog.to_regprocedure('pg_catalog.date_trunc(text,timestamp with time zone,text)')::oid::bigint, "
+			+ "(SELECT pr.provolatile::text FROM pg_catalog.pg_proc pr WHERE pr.oid = "
+			+ "pg_catalog.to_regprocedure('pg_catalog.date_trunc(text,timestamp with time zone,text)')), "
+			+ "'pg_catalog.text'::pg_catalog.regtype::oid::bigint, "
+			+ "'pg_catalog.timestamp'::pg_catalog.regtype::oid::bigint, "
+			+ "'pg_catalog.timestamptz'::pg_catalog.regtype::oid::bigint, "
+			+ "pg_catalog.current_setting('server_version_num')::int, "
+			+ "(SELECT pg_catalog.array_agg(a.attnum::int ORDER BY a.attnum) FROM pg_catalog.pg_attribute a "
+			+ "WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped), "
+			+ "(SELECT pg_catalog.array_agg(a.attname::text ORDER BY a.attnum) FROM pg_catalog.pg_attribute a "
+			+ "WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped), "
+			+ "(SELECT pg_catalog.array_agg(a.atttypid::bigint ORDER BY a.attnum) FROM pg_catalog.pg_attribute a "
+			+ "WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped), "
+			+ "(SELECT pg_catalog.array_agg(pg_catalog.format_type(a.atttypid, a.atttypmod) ORDER BY a.attnum) "
+			+ "FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) "
+			+ "FROM pg_catalog.pg_partitioned_table p JOIN pg_catalog.pg_class c ON c.oid = p.partrelid "
+			+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+			+ "LEFT JOIN pg_catalog.pg_opclass oc ON oc.oid = p.partclass[0] WHERE n.nspname = ? AND c.relname = ?";
+
+	/**
+	 * Reads the key of the table with one catalog query and recognizes it with
+	 * {@link PostgresPartitionKeyRecognizer}.
+	 */
+	@Override
+	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement(KEY_QUERY)) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					throw new PartitionKey.UnsupportedKeyException(
+							"the partitioned table is not found: " + schemaName + "." + tableName);
+				}
+				return PostgresPartitionKeyRecognizer.recognize(catalog(rs));
+			}
+		}
+	}
+
+	private static PostgresPartitionKeyRecognizer.Catalog catalog(ResultSet rs) throws SQLException {
+		Long truncZone = rs.getObject(9) == null ? null : rs.getLong(9);
+		Object[] numbers = array(rs, 15);
+		Object[] names = array(rs, 16);
+		Object[] types = array(rs, 17);
+		Object[] typeNames = array(rs, 18);
+		Map<Integer, PostgresPartitionKeyRecognizer.Attribute> attributes = new HashMap<>();
+		for (int i = 0; i < numbers.length; i++) {
+			attributes.put(((Number) numbers[i]).intValue(), new PostgresPartitionKeyRecognizer.Attribute(
+					(String) names[i], ((Number) types[i]).longValue(), (String) typeNames[i]));
+		}
+		return new PostgresPartitionKeyRecognizer.Catalog(rs.getString(1), rs.getString(2), rs.getString(3),
+				rs.getString(4), rs.getBoolean(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), truncZone,
+				rs.getString(10), rs.getLong(11), rs.getLong(12), rs.getLong(13), rs.getInt(14), attributes);
+	}
+
+	private static Object[] array(ResultSet rs, int column) throws SQLException {
+		java.sql.Array array = rs.getArray(column);
+		return array == null ? new Object[0] : (Object[]) array.getArray();
+	}
+
+	/**
+	 * Computes {@code pg_catalog.date_trunc(unit, value, zone)} on the server for
+	 * the 3-argument form, so that the time zone data of the server decides the
+	 * bounds.
+	 */
+	@Override
+	public List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values)
+			throws SQLException {
+		if (!key.databaseBounds() || key.timeZone() == null) {
+			throw new IllegalArgumentException("The key is not computed by the database: " + key.describe());
+		}
+		List<Instant> result = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT pg_catalog.date_trunc(?::pg_catalog.text, t.v::pg_catalog.timestamptz, ?::pg_catalog.text) "
+						+ "FROM pg_catalog.unnest(?::pg_catalog.text[]) WITH ORDINALITY t(v, i) ORDER BY t.i")) {
+			statement.setString(1, key.unit().unit().name().toLowerCase(java.util.Locale.ROOT));
+			statement.setString(2, key.timeZone().getId());
+			statement.setArray(3, connection.createArrayOf("text",
+					values.stream().map(Instant::toString).toArray(String[]::new)));
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					result.add(rs.getObject(1, OffsetDateTime.class).toInstant());
+				}
+			}
+		}
+		if (result.size() != values.size()) {
+			throw new SQLException("date_trunc returned " + result.size() + " values for " + values.size());
+		}
+		return result;
 	}
 
 	@Override
@@ -380,6 +482,215 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
+	public Map<Long, TableState> tablesById(Connection connection, java.util.Collection<Long> ids)
+			throws SQLException {
+		Map<Long, TableState> result = new LinkedHashMap<>();
+		if (ids.isEmpty()) {
+			return result;
+		}
+		try (PreparedStatement statement = connection.prepareStatement("SELECT c.oid, n.nspname, c.relname, "
+				+ "c.relkind = 'r', c.relispartition, "
+				+ "EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhrelid = c.oid OR i.inhparent = c.oid) "
+				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+				+ "WHERE c.oid::bigint = ANY (?) ORDER BY c.oid")) {
+			statement.setArray(1, connection.createArrayOf("int8", ids.toArray(new Long[0])));
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					long oid = rs.getLong(1);
+					result.put(oid, new TableState(oid, rs.getString(2), rs.getString(3), rs.getBoolean(4),
+							rs.getBoolean(5), rs.getBoolean(6)));
+				}
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * {@code SET SCHEMA} moves the table, its indexes (with those of its
+	 * constraints), the sequences owned by its columns, and its row and array
+	 * types; each needs a free name in the archive schema.
+	 */
+	/**
+	 * Reads, in one query: the kind of the default partition, foreign keys whose
+	 * referenced table is the partitioned table or the default partition, user row
+	 * triggers ({@code tgtype & 1}, not {@code tgisinternal}) and rules other than
+	 * {@code _RETURN} of either, the publications of either (all tables, the
+	 * table, and from PostgreSQL 15 its schema), whether one of them publishes
+	 * deletes while the default partition has no replica identity (a primary key
+	 * with {@code DEFAULT}, the index with {@code USING INDEX}, or {@code FULL}),
+	 * and the columns of the partitioned table without generated columns (from
+	 * PostgreSQL 12).
+	 */
+	@Override
+	public DefaultPartitionRows.Facts readDefaultPartition(Connection connection, String parentSchemaName,
+			String parentName, String schemaName, String name) throws SQLException {
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		String schemaPublications = major >= 15
+				? " OR pb.oid IN (SELECT pn.pnpubid FROM pg_catalog.pg_publication_namespace pn WHERE pn.pnnspid IN (p.relnamespace, d.relnamespace))"
+				: "";
+		String generated = major >= 12 ? " AND a.attgenerated = ''" : "";
+		String published = "pb.puballtables"
+				+ " OR pb.oid IN (SELECT pr.prpubid FROM pg_catalog.pg_publication_rel pr WHERE pr.prrelid IN (p.oid, d.oid))"
+				+ schemaPublications;
+		String sql = "WITH p AS (SELECT c.oid, c.relnamespace FROM pg_catalog.pg_class c"
+				+ " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ? AND c.relname = ?),"
+				+ " d AS (SELECT c.oid, c.relkind, c.relnamespace, c.relreplident FROM pg_catalog.pg_class c"
+				+ " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ? AND c.relname = ?)"
+				+ " SELECT d.oid, d.relkind::text,"
+				+ " ARRAY(SELECT f.conrelid::regclass::text || '.' || f.conname FROM pg_catalog.pg_constraint f"
+				+ " WHERE f.contype = 'f' AND f.confrelid IN (p.oid, d.oid) ORDER BY 1),"
+				+ " ARRAY(SELECT t.tgrelid::regclass::text || '.' || t.tgname FROM pg_catalog.pg_trigger t"
+				+ " WHERE t.tgrelid IN (p.oid, d.oid) AND NOT t.tgisinternal AND (t.tgtype & 1) = 1 ORDER BY 1),"
+				+ " ARRAY(SELECT r.ev_class::regclass::text || '.' || r.rulename FROM pg_catalog.pg_rewrite r"
+				+ " WHERE r.ev_class IN (p.oid, d.oid) AND r.rulename <> '_RETURN' ORDER BY 1),"
+				+ " ARRAY(SELECT pb.pubname::text FROM pg_catalog.pg_publication pb WHERE " + published + " ORDER BY 1),"
+				+ " ARRAY(SELECT a.attname::text FROM pg_catalog.pg_attribute a WHERE a.attrelid = p.oid AND a.attnum > 0"
+				+ " AND NOT a.attisdropped" + generated + " ORDER BY a.attnum),"
+				+ " EXISTS (SELECT 1 FROM pg_catalog.pg_publication pb WHERE pb.pubdelete AND (" + published + "))"
+				+ " AND NOT (d.relreplident = 'f' OR EXISTS (SELECT 1 FROM pg_catalog.pg_index x WHERE x.indrelid = d.oid"
+				+ " AND (d.relreplident = 'd' AND x.indisprimary OR d.relreplident = 'i' AND x.indisreplident)))"
+				+ " FROM p, d";
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setString(1, parentSchemaName);
+			statement.setString(2, parentName);
+			statement.setString(3, schemaName);
+			statement.setString(4, name);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					throw new SQLException("The table or its default partition is not found: " + parentSchemaName + "."
+							+ parentName + ", " + schemaName + "." + name);
+				}
+				return new DefaultPartitionRows.Facts(rs.getLong(1), "r".equals(rs.getString(2)), strings(rs, 3),
+						strings(rs, 4), strings(rs, 5), strings(rs, 6), strings(rs, 7), rs.getBoolean(8));
+			}
+		}
+	}
+
+	private static List<String> strings(ResultSet rs, int index) throws SQLException {
+		java.sql.Array array = rs.getArray(index);
+		if (array == null) {
+			return List.of();
+		}
+		try {
+			List<String> result = new ArrayList<>();
+			for (Object value : (Object[]) array.getArray()) {
+				result.add(String.valueOf(value));
+			}
+			return result;
+		} finally {
+			array.free();
+		}
+	}
+
+	@Override
+	public ArchiveCheck checkArchive(Connection connection, long tableId, String schemaName) throws SQLException {
+		Long schemaId = null;
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = ?")) {
+			statement.setString(1, schemaName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (rs.next()) {
+					schemaId = rs.getLong(1);
+				}
+			}
+		}
+		if (schemaId == null) {
+			return new ArchiveCheck(false, List.of());
+		}
+		List<String> conflicts = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement("WITH moving AS ("
+				+ "SELECT c.relname AS name FROM pg_catalog.pg_class c WHERE c.oid = ? "
+				+ "UNION SELECT ic.relname FROM pg_catalog.pg_index x "
+				+ "JOIN pg_catalog.pg_class ic ON ic.oid = x.indexrelid WHERE x.indrelid = ? "
+				+ "UNION SELECT s.relname FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class s ON s.oid = d.objid "
+				+ "WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass "
+				+ "AND d.refobjid = ? AND s.relkind = 'S' AND d.deptype IN ('a', 'i')), "
+				+ "types AS (SELECT t.typname AS name FROM pg_catalog.pg_type t WHERE t.typrelid = ? "
+				+ "UNION SELECT a.typname FROM pg_catalog.pg_type t JOIN pg_catalog.pg_type a ON a.oid = t.typarray "
+				+ "WHERE t.typrelid = ?) "
+				+ "SELECT 'relation', c.relname FROM pg_catalog.pg_class c "
+				+ "WHERE c.relnamespace = ? AND c.relname IN (SELECT name FROM moving) "
+				+ "UNION ALL SELECT 'type', t.typname FROM pg_catalog.pg_type t "
+				+ "WHERE t.typnamespace = ? AND t.typname IN (SELECT name FROM types) ORDER BY 1, 2")) {
+			for (int i = 1; i <= 5; i++) {
+				statement.setLong(i, tableId);
+			}
+			statement.setLong(6, schemaId);
+			statement.setLong(7, schemaId);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					conflicts.add(rs.getString(1) + " " + rs.getString(2));
+				}
+			}
+		}
+		return new ArchiveCheck(true, conflicts);
+	}
+
+	@Override
+	public void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
+		try (Statement statement = connection.createStatement()) {
+			statement.execute("LOCK TABLE " + quote(schemaName) + "." + quote(tableName) + " IN ACCESS EXCLUSIVE MODE");
+		}
+	}
+
+	/**
+	 * sqlapp asks for the privileges of the table owner, although PostgreSQL also
+	 * lets the owner of the schema drop a table, USAGE on the schema of the table,
+	 * and CREATE on the archive schema for a move.
+	 */
+	@Override
+	public PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName)
+			throws SQLException {
+		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
+						+ "pg_catalog.has_schema_privilege(c.relnamespace, 'USAGE'), "
+						+ "(SELECT pg_catalog.has_schema_privilege(n.oid, 'CREATE') FROM pg_catalog.pg_namespace n "
+						+ "WHERE n.nspname = ?), n.nspname, c.relname "
+						+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+						+ "WHERE c.oid = ?")) {
+			statement.setString(1, archiveSchemaName == null ? "" : archiveSchemaName);
+			statement.setLong(2, tableId);
+			PermissionCheck result;
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					result = new PermissionCheck(PermissionCheck.Result.UNKNOWN,
+							"The table with the identifier " + tableId + " is not found");
+				} else {
+					String table = rs.getString(4) + "." + rs.getString(5);
+					if (!rs.getBoolean(1)) {
+						result = new PermissionCheck(PermissionCheck.Result.DENIED,
+								"The user does not have the privileges of the owner of " + table + " without SET ROLE");
+					} else if (!rs.getBoolean(2)) {
+						result = new PermissionCheck(PermissionCheck.Result.DENIED,
+								"The user does not have USAGE on the schema " + rs.getString(4));
+					} else if (archiveSchemaName != null && !rs.getBoolean(3)) {
+						result = new PermissionCheck(PermissionCheck.Result.DENIED,
+								"The user cannot create tables in the archive schema " + archiveSchemaName);
+					} else {
+						result = PermissionCheck.granted();
+					}
+				}
+			}
+			if (savepoint != null) {
+				connection.releaseSavepoint(savepoint);
+			}
+			return result;
+		} catch (SQLException e) {
+			if (savepoint != null) {
+				connection.rollback(savepoint);
+			}
+			return new PermissionCheck(PermissionCheck.Result.UNKNOWN,
+					"Permissions cannot be checked: " + e.getMessage());
+		}
+	}
+
+	/** Quotes an identifier as PostgreSQL does, always. */
+	static String quote(String identifier) {
+		return '"' + identifier.replace("\"", "\"\"") + '"';
+	}
+
+	@Override
 	public FailureKind classify(SQLException e) {
 		String state = e.getSQLState();
 		if (state == null) {
@@ -406,8 +717,12 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	/**
 	 * Reads one value, or {@code null} when it cannot be read; the transaction
 	 * stays usable.
+	 *
+	 * @param connection connection
+	 * @param sql        a query of one value
+	 * @return the value, or {@code null}
 	 */
-	private static String queryQuietly(Connection connection, String sql) {
+	protected static String queryQuietly(Connection connection, String sql) {
 		Savepoint savepoint = null;
 		try {
 			savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
