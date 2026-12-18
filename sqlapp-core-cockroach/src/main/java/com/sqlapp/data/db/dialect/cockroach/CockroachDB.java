@@ -1,6 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.cockroach;
 
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import java.math.BigInteger;
 import java.util.Objects;
 import com.sqlapp.data.db.datatype.DataType;
@@ -170,6 +171,14 @@ public class CockroachDB extends Postgres110 {
 
 	@Override
 	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return null;
+	}
+
+	/**
+	 * Not verified for CockroachDB; its own MERGE factory is not inherited from PostgreSQL.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return null;
 	}
 }

@@ -39,6 +39,7 @@ import com.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
 import com.sqlapp.data.db.datatype.JdbcTypeHandler;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.hsql.sql.Hsql2SqlFactoryRegistry;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.jdbc.sql.CorrelationStrategy;
 
@@ -192,5 +193,13 @@ public class Hsql2_0_0 extends Hsql {
 	@Override
 	public boolean supportsRowValueComparisonWithParameters() {
 		return false;
+	}
+
+	/**
+	 * HSQLDB 2.0+ {@code MERGE INTO ... USING ... ON}; HSQLDB 1.8 has no MERGE.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
 }

@@ -26,6 +26,7 @@ import com.sqlapp.data.db.dialect.oracle.metadata.Oracle10gCatalogReader;
 import com.sqlapp.data.db.dialect.oracle.sql.Oracle10gSqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.util.GeometryUtils;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 
 /**
@@ -86,5 +87,13 @@ public class Oracle10g extends Oracle {
 	@Override
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Oracle10gSqlFactoryRegistry(this);
+	}
+
+	/**
+	 * Oracle 10g+ {@code MERGE INTO ... USING (SELECT ... FROM DUAL)}; 9i requires both MERGE branches.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
 }

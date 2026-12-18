@@ -11,6 +11,7 @@ import com.sqlapp.data.db.metadata.SequenceReader;
 
 import com.sqlapp.data.db.dialect.postgres.sql.Postgres150SqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.yugabyte.sql.YugabyteMergeFactory;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Table;
@@ -101,4 +102,11 @@ public class Yugabyte15 extends Postgres150 {
 		};
 	}
 
+	/**
+	 * Not verified for YugabyteDB; its own MERGE factory is not inherited from PostgreSQL.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return null;
+	}
 }

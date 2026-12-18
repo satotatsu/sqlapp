@@ -60,5 +60,6 @@ include(
 , 'sqlapp-core-hsql'
 , 'sqlapp-elk-svg'
 , 'sqlapp-jdbc'
+, 'sqlapp-jdbc-spring'
 , 'sqlapp-swing'
 )

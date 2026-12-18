@@ -1,0 +1,22 @@
+plugins {
+	id ('com.sqlapp.maven-deploy')
+}
+
+dependencies {
+	api project(':sqlapp-jdbc')
+	// Spring-managed connections (DataSourceUtils), transaction checks and
+	// SQLException translation. Tested with this version.
+	api('org.springframework:spring-jdbc:7.1.1')
+	testImplementation project(':sqlapp-core-h2')
+	testImplementation('com.h2database:h2:2.3.232')
+}
+
+jar {
+	manifest {
+		attributes "Automatic-Module-Name": "com.sqlapp.jdbc.spring"
+	}
+}
+
+javadoc {
+	include '**/jdbc/spring/*'
+}

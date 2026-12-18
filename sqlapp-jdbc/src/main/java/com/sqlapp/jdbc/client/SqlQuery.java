@@ -188,7 +188,7 @@ public final class SqlQuery<T> {
 		try {
 			lease = client.connectionProvider().acquire();
 		} catch (final SQLException e) {
-			throw SqlappJdbcClient.translate("Cannot acquire a connection", e, identity);
+			throw client.exceptionTranslator().apply(SqlappJdbcClient.translate("Cannot acquire a connection", e, identity));
 		}
 		final ResultCursor.Resources resources = new ResultCursor.Resources(lease);
 		try {
@@ -209,11 +209,13 @@ public final class SqlQuery<T> {
 			StreamingProfiles.apply(profile, resources.statement);
 			resources.resultSet = resources.statement.executeQuery();
 			final RowMapper<T> mapper = mapper(resources.resultSet);
-			final ResultCursor<T> cursor = new ResultCursor<>(resources, mapper, identity, profile);
+			final ResultCursor<T> cursor = new ResultCursor<>(resources, mapper, identity, profile,
+					client.exceptionTranslator());
 			return StreamSupport.stream(cursor, false).onClose(cursor::close);
 		} catch (final Throwable failure) {
 			resources.releaseAfter(failure);
-			throw SqlappJdbcClient.translate("Cannot open the stream", failure, identity);
+			throw client.exceptionTranslator()
+					.apply(SqlappJdbcClient.translate("Cannot open the stream", failure, identity));
 		}
 	}
 

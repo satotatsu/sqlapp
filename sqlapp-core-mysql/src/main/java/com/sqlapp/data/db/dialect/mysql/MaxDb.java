@@ -19,6 +19,7 @@
 
 package com.sqlapp.data.db.dialect.mysql;
 
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
@@ -92,6 +93,14 @@ public class MaxDb extends MySql {
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
+		return null;
+	}
+
+	/**
+	 * Not verified for MaxDB.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return null;
 	}
 }
