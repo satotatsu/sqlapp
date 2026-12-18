@@ -38,7 +38,16 @@ public class MySqlCreatePartitioningFactory extends AbstractCreatePartitioningFa
 		}
 		builder.lineBreak().partitionBy().space()._add(obj.getPartitioningType());
 		builder._add("(");
-		builder.names(obj.getPartitioningColumns());
+		boolean first = true;
+		for (com.sqlapp.data.schemas.ReferenceColumn column : obj.getPartitioningColumns()) {
+			if (column.isExpression()) {
+				// an expression as MySQL gives it, such as to_days(`created`)
+				builder.comma(!first)._add(column.getExpression());
+			} else {
+				builder.comma(!first).name(column.getName());
+			}
+			first = false;
+		}
 		builder._add(" )");
 		if (obj.getPartitioningType().isSizePartitioning()) {
 			builder.space().partitions().space()._add(obj.getPartitionSize());

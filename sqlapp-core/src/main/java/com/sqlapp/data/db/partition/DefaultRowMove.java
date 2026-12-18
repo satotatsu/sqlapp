@@ -18,14 +18,17 @@ import com.sqlapp.data.db.sql.SqlOperation;
  * @param maxRows    most rows the policy moves
  * @param columns    columns moved, in order: the columns of the table without
  *                   generated columns
- * @param sql        the SQL of each step
+ * @param sql        the SQL of each step, or {@code null} when the creation
+ *                   itself moves the rows: the split of a partition up to
+ *                   {@code MAXVALUE} on a database with upper bounds only
+ *                   ({@link PartitionDdlFactory#upperBoundsOnly()}), where
+ *                   {@code rows} counts every row of that partition
  */
 public record DefaultRowMove(String schemaName, String name, long id, long rows, long maxRows,
 		List<String> columns, Sql sql) {
 
 	public DefaultRowMove {
 		Objects.requireNonNull(name, "name");
-		Objects.requireNonNull(sql, "sql");
 		columns = columns == null ? List.of() : List.copyOf(columns);
 	}
 

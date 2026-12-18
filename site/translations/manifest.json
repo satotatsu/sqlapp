@@ -78,7 +78,7 @@
   "docs/development/sql-splitter-review.md": "89a5c84f85335f6e6949b59e6f845c84548e9b44bd97e213df9c13ad8c02d632",
   "docs/development/sqlite-schema-objects.md": "613d1b45e657caef40c814186049d82611db6bd796ae05b4b6b74d7719af7111",
   "docs/development/time-zone-values.md": "9a3aaf562b1478086769e84462cefe2f131664959dc6843f9dfb34ddb7cd91eb",
-  "docs/development/TODO.md": "29de084b0981e64378ebd3de959a363dbd7ad3c59a3722e5756d3e67079292f7",
+  "docs/development/TODO.md": "59fdc55b699dd675316aa06313dbf74b98b4d3dcbbafc816e3a27bc06c0985a1",
   "docs/development/utilities.md": "ebeb836ca4815c2634e87509afe5441fac33e1946d8f75866df639b7a470d69d",
   "docs/examples/direct-transfer/README.md": "8ebc5060110fb3b18a920484bd75d55e9543159d0ce2af70941a44cede54288f",
   "docs/examples/file-transfer/README.md": "96ad39db70c919127b54e7a3ca66941d0288513474b4352d3b8b1124e73598a8",
@@ -124,7 +124,7 @@
   "docs/schema/projections.md": "be9054b0e97000e04527765fd6ac41c12504a8af9ef067aac59830dbff4ac6d2",
   "docs/upgrading.md": "344bffb8bcad25a7cb5f7364320580acccf424fa72f24d97172d241b9a5e623a",
   "docs/development/analytical-schema.md": "485b347e224c5022dafcb0a91bf03c819e2119f1fc6487e31d3d3f466e10edd2",
-  "docs/gradle-plugin/partition-maintenance.md": "975d3005092a34e7db044724fff445fae81ea9eb324a1b0922324c7a993a68dc",
+  "docs/gradle-plugin/partition-maintenance.md": "e68c9bf3143cd2e03fb60284be5d8e7a58291864e27878769cc8f7ecabfafff8",
   "docs/development/clickhouse-migration-target.md": "44d4955baa4300e62600d3f921440d0c838d730cb194c1f1a51183f8b8c9afc7",
   "docs/development/ddl-rehearsal-design.md": "32993ae50d16bb32d79cbc0bb5bf1bf5cea91dd74e3eb0c6a39820f58579815c",
   "docs/development/ddl-risk-diagnostics-design.md": "8fecdaa5b99614314890e0435bda44e683acbbd1f6ccb50c4a06be6c50a2125c",
@@ -154,5 +154,10 @@
   "docs/development/schema-drift-match-check-design.md": "89a44c45acfe642d189c9d970514c9bf6a5574681ab40b6dc34ac66835091f2e",
   "docs/gradle-plugin/schema-drift.md": "0fe1ff197af2cb0a1b0d683a5cf84437571eacf86c5d894b9848eeb2e60b9d0c",
   "sqlapp-core-sqlite/README.md": "ee096de6159b84467b3550de64bc108c1209e9566a986c13486c1bf2a3e717c4",
-  "docs/development/sqlapp-jdbc-spec.md": "7cdffe6773f854df8df37a85099ac480d4aef041d9201dae31513e13779af5fa"
+  "docs/development/sqlapp-jdbc-spec.md": "7cdffe6773f854df8df37a85099ac480d4aef041d9201dae31513e13779af5fa",
+  "docs/development/partition-default-rows.md": "5c5c4cf48db0422fe256d3090ce110f5c4b008a114e3ec3699f7d609dfa5aeb7",
+  "docs/development/partition-expression-keys.md": "263f2fb728d93412933d49f5f6a29deda407d3c71875b8ba51f2418fa61c30c9",
+  "docs/development/partition-intervals.md": "f14c547f4fa6fed38b0bb498f8fc47af6e02174d19d1a07e24c37687d95f5fcf",
+  "docs/development/partition-mysql.md": "323184b2d9afc5380df5768db0ae8cb536a6a198c2b2edc3e85f203e619127f4",
+  "docs/development/partition-retirement.md": "8aee1e014f3c3c088067d4c2a48adfb71b07a218df57671967d1ebf611c960fb"
 }

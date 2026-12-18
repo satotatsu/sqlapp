@@ -150,16 +150,23 @@ public final class DefaultPartitionRows {
 				if (bounds.isEmpty()) {
 					return List.of();
 				}
-				Table table = new Table(defaultPartition.name());
-				table.setSchemaName(defaultPartition.schemaName());
-				String sql = ddlFactory.countRows(table, key, bounds, limit);
+				boolean unbounded = ddlFactory.upperBoundsOnly();
+				String sql;
+				if (unbounded) {
+					// a split of the partition up to MAXVALUE copies all of its rows
+					sql = ddlFactory.countUnboundedRows(parent, defaultPartition.name(), limit);
+				} else {
+					Table table = new Table(defaultPartition.name());
+					table.setSchemaName(defaultPartition.schemaName());
+					sql = ddlFactory.countRows(table, key, bounds, limit);
+				}
 				try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
 					List<Long> counts = new ArrayList<>();
 					if (!rs.next()) {
 						throw new SQLException("The count of rows returned no row");
 					}
 					for (int i = 1; i <= bounds.size(); i++) {
-						counts.add(rs.getLong(i));
+						counts.add(rs.getLong(unbounded ? 1 : i));
 					}
 					return counts;
 				} catch (SQLException e) {

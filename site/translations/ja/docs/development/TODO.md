@@ -58,8 +58,11 @@ PostgreSQL 10以降で完了:
   (`PostgresPartitionExpressionKeyTest`)。YugabyteDB は確認するまで式のキーを未対応として報告する。
   Docker でも確認済み(2026-12-13): America/New_York の 23 時間と 25 時間の日を `AT TIME ZONE` で(11.22、18.4)、3 引数形式で日と月を(16、18.4)、
   `maxRows` 超過(`DEFAULT_ROWS_OVER_LIMIT`、18.4)、`CONCURRENTLY`、中断した並行切り離しとその `FINALIZE`(14、18.4)。
-- [ ] MySQL 8.0 以降でのパーティションの保守: 提案
-  `docs/development/partition-mysql.md`(2026-12-13)、レビュー待ち。
+- [ ] MySQL 8.0 以降でのパーティションの保守
+  (`docs/development/partition-mysql.md`、2026-12-13 承認)。第 1 段階の計画と作成は 2026-12-18 に完了し、
+  Docker の 8.0、8.4、9 で確認済み(`MySqlPartitionMaintenanceTest`)。第 2 段階の、記録と回復を伴う
+  `EXCHANGE PARTITION` による期限切れ、`ARCHIVE`、`DROP` も 2026-12-18 に完了(`MySqlPartitionExpiryTest`)。
+  未確認: DDL 中の接続切断、Group Replication の識別。
 - [x] 決定(2026-12-12): 同じデータベースから読んだ値は厳密に解析する(パーティション境界は
   `StrictPartitionValueParser` を使う)。一般の日付変換は、他システムからのデータや DB 間の移行のため
   寛容なままにする。読み残した末尾の文字を黙って捨てる点は、変換が警告を出せるようになったら警告にする。

@@ -22,6 +22,28 @@ public interface PartitionApplySupport {
 	DatabaseIdentity identify(Connection connection);
 
 	/**
+	 * Called on the connection of an apply after each of its transactions ended,
+	 * by commit or rollback. A database whose run locks belong to the session
+	 * rather than to the transaction (MySQL named locks) releases them here.
+	 *
+	 * @param connection connection of the apply
+	 * @throws SQLException when the database cannot be reached
+	 */
+	default void transactionEnded(Connection connection) throws SQLException {
+	}
+
+	/**
+	 * Called once at the end of an apply on its connection, when the connection
+	 * is still in use. A database whose {@link #setTimeouts} changes the session
+	 * rather than the transaction puts the settings back here.
+	 *
+	 * @param connection connection of the apply
+	 * @throws SQLException when the database cannot be reached
+	 */
+	default void runEnded(Connection connection) throws SQLException {
+	}
+
+	/**
 	 * Checks, once at the start of an apply, that this database can be changed
 	 * safely, for example that a product built on another database runs DDL in a
 	 * transaction. A problem stops every change of the run; a plan is still made.
@@ -48,6 +70,18 @@ public interface PartitionApplySupport {
 	 * @param statementTimeout longest time of one statement
 	 */
 	void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout) throws SQLException;
+
+	/**
+	 * The JDBC query timeout for the statements that create partitions, for a
+	 * database whose session setting does not limit DDL.
+	 *
+	 * @param statementTimeout longest time of one statement, or {@code null}
+	 * @return whole seconds for {@link java.sql.Statement#setQueryTimeout(int)}, or
+	 *         {@code 0} when {@link #setTimeouts} already limits the statements
+	 */
+	default int queryTimeoutSeconds(Duration statementTimeout) {
+		return 0;
+	}
 
 	/**
 	 * Takes the lock that keeps sqlapp runs on the same table apart, for the
@@ -133,6 +167,28 @@ public interface PartitionApplySupport {
 	 */
 	default boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
 		throw new UnsupportedOperationException("Session timeouts are not supported");
+	}
+
+	/**
+	 * Runs the SQL of a detach outside a transaction, for {@link PartitionApplier}.
+	 * A database whose detach takes several statements that commit one by one can
+	 * check the state between them, and skip the statements that an interrupted
+	 * run already finished. Each statement that ran is added to {@code executed}.
+	 *
+	 * @param parent   the partitioned table
+	 * @param detach   the planned detach or finish of a pending detach
+	 * @param executed the statements that ran, in order
+	 * @throws SQLException when a statement fails or the state does not allow the
+	 *                      next statement
+	 */
+	default void executeDetach(Connection connection, ParentTableIdentity parent, PlannedPartition detach,
+			List<String> executed) throws SQLException {
+		for (com.sqlapp.data.db.sql.SqlOperation operation : detach.sql()) {
+			try (java.sql.Statement statement = connection.createStatement()) {
+				statement.execute(operation.getSqlText());
+			}
+			executed.add(operation.getSqlText());
+		}
 	}
 
 	/**
