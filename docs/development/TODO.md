@@ -81,8 +81,13 @@ Done for PostgreSQL 10 and later:
   3-argument form for days and a month (16, 18.4), `maxRows` exceeded
   (`DEFAULT_ROWS_OVER_LIMIT`, 18.4), and `CONCURRENTLY`, an interrupted
   concurrent detach and its `FINALIZE` (14, 18.4).
-- [ ] Partition maintenance on MySQL 8.0 and later: proposal
-  `docs/development/partition-mysql.md` (2026-12-13), waiting for review.
+- [ ] Partition maintenance on MySQL 8.0 and later
+  (`docs/development/partition-mysql.md`, approved 2026-12-13). Stage 1, plan
+  and creation, done 2026-12-18 and checked in Docker on 8.0, 8.4 and 9
+  (`MySqlPartitionMaintenanceTest`). Stage 2, expiry by `EXCHANGE PARTITION`
+  with records and recovery, `ARCHIVE` and `DROP`, done 2026-12-18
+  (`MySqlPartitionExpiryTest`). Not checked: a lost connection during DDL, Group
+  Replication identity.
 - [x] Decided (2026-12-12): values read from the same database are parsed
   strictly (partition bounds use `StrictPartitionValueParser`); the general
   date converters stay lenient for data from other systems and migrations

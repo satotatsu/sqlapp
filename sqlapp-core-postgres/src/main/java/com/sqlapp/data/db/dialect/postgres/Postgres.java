@@ -899,9 +899,18 @@ public class Postgres extends Dialect {
 	}
 
 	/**
-	 * PostgreSQL: derived tables require an alias; dollar-quoted strings, E'...' escape
-	 * strings and nested block comments are recognized. PostgreSQL-compatible dialects inherit
-	 * this declaration.
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
+
+	/**
+	 * PostgreSQL: derived tables require an alias; dollar-quoted strings, E'...'
+	 * escape strings and nested block comments are recognized.
+	 * PostgreSQL-compatible dialects inherit this declaration.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {

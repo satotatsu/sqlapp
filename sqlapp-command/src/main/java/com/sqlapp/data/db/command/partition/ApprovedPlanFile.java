@@ -83,7 +83,8 @@ public final class ApprovedPlanFile {
 				Long tableId = null;
 				if (kind.isRetirement()) {
 					if (!operation.path("tableId").canConvertToLong()) {
-						throw new CommandException("The plan has no tableId for " + kind + "; it is not an approvable plan");
+						throw new CommandException(
+								"The plan has no tableId for " + kind + "; it is not an approvable plan");
 					}
 					tableId = operation.path("tableId").asLong();
 				}

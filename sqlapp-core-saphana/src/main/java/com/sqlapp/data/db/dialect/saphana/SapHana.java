@@ -433,4 +433,13 @@ public class SapHana extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	/**
+	 * {@code NVARCHAR(n)} counts Unicode characters; {@code VARCHAR} is ASCII on SAP HANA 2.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.NATIONAL_TYPES;
+	}
 }

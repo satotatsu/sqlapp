@@ -121,7 +121,8 @@ class PostgresDdlRehearsalIntegrationTest {
 	}
 
 	private static long schemaCount() throws SQLException {
-		try (Connection connection = connect(); Statement statement = connection.createStatement();
+		try (Connection connection = connect();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery(
 						"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '" + SCHEMA + "'")) {
 			rs.next();
@@ -152,8 +153,8 @@ class PostgresDdlRehearsalIntegrationTest {
 		final int major = major();
 		final DdlRehearsalResult result = DdlRehearsal.run(catalog(major, s -> {
 		}), catalog(major, s -> {
-		}), DdlRehearsalOptions.of(DATA_SOURCE).withStatements(List.of(new RehearsalStatement("V2.sql#1",
-				"ALTER TABLE " + SCHEMA + ".customer MODIFY name VARCHAR(10)"))));
+		}), DdlRehearsalOptions.of(DATA_SOURCE).withStatements(List.of(
+				new RehearsalStatement("V2.sql#1", "ALTER TABLE " + SCHEMA + ".customer MODIFY name VARCHAR(10)"))));
 		assertEquals(DdlRehearsalResult.Status.FAILED, result.status());
 		assertEquals("42601", result.firstFailure().sqlState());
 		assertFalse(result.policyPassed());

@@ -49,9 +49,9 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  * Every terminal call ({@link #list()}, {@link #optional()}, {@link #single()},
  * {@link #stream()}, {@link #count()}) evaluates the template once with the
  * parameters frozen when the query was defined and creates fresh execution
- * state. Nothing is cached between calls: list never runs count and count
- * never reads the search rows. Separate calls are separate statements; use
- * an explicit transaction and suitable isolation when they must be consistent.
+ * state. Nothing is cached between calls: list never runs count and count never
+ * reads the search rows. Separate calls are separate statements; use an
+ * explicit transaction and suitable isolation when they must be consistent.
  * Sequential reuse is supported; concurrent use is not part of the contract.
  * </p>
  *
@@ -99,11 +99,12 @@ public final class SqlQuery<T> {
 		this.textNodes = textNodes;
 	}
 
-	// ---- reads -------------------------------------------------------------------
+	// ---- reads
+	// -------------------------------------------------------------------
 
 	/**
-	 * Reads all rows. Returns an empty list for no rows; JDBC resources are
-	 * closed before returning.
+	 * Reads all rows. Returns an empty list for no rows; JDBC resources are closed
+	 * before returning.
 	 */
 	public List<T> list() {
 		return read(Integer.MAX_VALUE, (rows, more) -> rows);
@@ -166,21 +167,21 @@ public final class SqlQuery<T> {
 	 * <p>
 	 * Always use try-with-resources: terminal operations do not close a Java
 	 * stream, and short-circuiting or failures do not exhaust it. Close is
-	 * idempotent and releases the result, statement, evaluated bind resources
-	 * and, for an owned connection, ends the read scope with rollback and
-	 * releases the connection. EOF and read/mapping failures release those
-	 * resources automatically as well. A standalone data source client holds a
-	 * dedicated connection with auto-commit disabled for the stream lifetime; a
-	 * borrowed connection must already satisfy the driver's prerequisites and is
-	 * never committed, rolled back or changed.
+	 * idempotent and releases the result, statement, evaluated bind resources and,
+	 * for an owned connection, ends the read scope with rollback and releases the
+	 * connection. EOF and read/mapping failures release those resources
+	 * automatically as well. A standalone data source client holds a dedicated
+	 * connection with auto-commit disabled for the stream lifetime; a borrowed
+	 * connection must already satisfy the driver's prerequisites and is never
+	 * committed, rolled back or changed.
 	 * </p>
 	 * <p>
-	 * Do not run another statement on the same connection while the stream is
-	 * open. Parallel and cross-thread traversal are not supported.
+	 * Do not run another statement on the same connection while the stream is open.
+	 * Parallel and cross-thread traversal are not supported.
 	 * </p>
 	 *
-	 * @throws StreamingConfigurationException when known driver prerequisites
-	 *                                         are not met; no SQL is executed
+	 * @throws StreamingConfigurationException when known driver prerequisites are
+	 *                                         not met; no SQL is executed
 	 */
 	public Stream<T> stream() {
 		final String identity = source.identity();
@@ -219,20 +220,21 @@ public final class SqlQuery<T> {
 		}
 	}
 
-	// ---- counts ------------------------------------------------------------------
+	// ---- counts
+	// ------------------------------------------------------------------
 
 	/**
 	 * Counts the rows of the evaluated search result with one count statement.
 	 * <p>
-	 * Uses the explicit count query when one was supplied; otherwise converts
-	 * the search query structurally for the dialect. Explicit row limits are
-	 * preserved, so the count describes the SQL as written. The row mapper is
-	 * not invoked and no search rows are read.
+	 * Uses the explicit count query when one was supplied; otherwise converts the
+	 * search query structurally for the dialect. Explicit row limits are preserved,
+	 * so the count describes the SQL as written. The row mapper is not invoked and
+	 * no search rows are read.
 	 * </p>
 	 *
-	 * @throws CountQueryException when automatic conversion is unsupported
-	 *                             (before any SQL is executed) or the count
-	 *                             result is not one exact non-negative long
+	 * @throws CountQueryException when automatic conversion is unsupported (before
+	 *                             any SQL is executed) or the count result is not
+	 *                             one exact non-negative long
 	 */
 	public long count() {
 		final String identity = countIdentity();
@@ -258,8 +260,8 @@ public final class SqlQuery<T> {
 	}
 
 	/**
-	 * Returns a new query that counts with the complete count query stored in
-	 * this resource.
+	 * Returns a new query that counts with the complete count query stored in this
+	 * resource.
 	 */
 	public SqlQuery<T> countSqlResource(final String resourcePath) {
 		return withCountSource(SqlSource.resource(resourcePath));
@@ -320,9 +322,10 @@ public final class SqlQuery<T> {
 			return evaluated;
 		} catch (final UnsupportedCountSqlException e) {
 			closeQuietly(evaluated, e);
-			throw new CountQueryException(e.getMessage() + " Dialect: " + dialect
-					+ ". Use countSql(...) or countSqlResource(...) with a complete count query.", source.identity(),
-					e.getStructure(), e);
+			throw new CountQueryException(
+					e.getMessage() + " Dialect: " + dialect
+							+ ". Use countSql(...) or countSqlResource(...) with a complete count query.",
+					source.identity(), e.getStructure(), e);
 		} catch (final RuntimeException e) {
 			closeQuietly(evaluated, e);
 			throw e;
@@ -387,7 +390,8 @@ public final class SqlQuery<T> {
 		return new CountQueryException("Invalid count result: " + message, identity, null, null);
 	}
 
-	// ---- preparation -------------------------------------------------------------
+	// ---- preparation
+	// -------------------------------------------------------------
 
 	/** Evaluates the search template without executing it. Values are redacted. */
 	public PreparedSql prepare() {
@@ -422,15 +426,15 @@ public final class SqlQuery<T> {
 		}
 	}
 
-	// ---- internal ----------------------------------------------------------------
+	// ---- internal
+	// ----------------------------------------------------------------
 
 	private EvaluatedSql evaluate(final SqlSource sqlSource, final Dialect dialect) {
 		final SqlNode node;
 		if (sqlSource.isResource()) {
 			node = client.resourceNode(sqlSource.resourcePath(), dialect);
 		} else if (sqlSource == source) {
-			node = textNodes.computeIfAbsent(dialect,
-					d -> client.parse(sqlSource.text(), d, sqlSource.identity()));
+			node = textNodes.computeIfAbsent(dialect, d -> client.parse(sqlSource.text(), d, sqlSource.identity()));
 		} else {
 			node = client.parse(sqlSource.text(), dialect, sqlSource.identity());
 		}
@@ -459,7 +463,6 @@ public final class SqlQuery<T> {
 
 	@Override
 	public String toString() {
-		return "SqlQuery[" + source.identity() + (countSource == null ? "" : ", count=" + countSource.identity())
-				+ "]";
+		return "SqlQuery[" + source.identity() + (countSource == null ? "" : ", count=" + countSource.identity()) + "]";
 	}
 }

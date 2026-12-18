@@ -542,6 +542,8 @@ public final class TransferSchemaPreparation {
 				preparedTasks, remapped, data != null, policy, defaultConversion, sequences, warnings);
 		TransferCheckConversions.apply(TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion),
 				dialect, remapped, policy, defaultConversion, warnings);
+		TransferCharacterLengths.apply(TransferDefaultConversions.sourceDialect(sourceSchema, defaultConversion),
+				dialect, preparedTasks, remapped, policy, warnings);
 		final var conversions = new ArrayList<TableConversion>();
 		if (targetConversion != null && targetConversion.clickhouse() != null)
 			for (String name : targetConversion.clickhouse().tables().keySet())

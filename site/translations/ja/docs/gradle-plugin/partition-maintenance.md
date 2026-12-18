@@ -353,6 +353,37 @@ applyPartitionMaintenance {
 
 PostgreSQL 11 以降、またはテーブル単位のロック(`enable_object_locking_for_table_locks`)を有効にした YugabyteDB YSQL 15 が必要です。テーブル単位のロックがないと、ロックが `0A000` で失敗し、何も変わりません。設計は [partition-default-rows.md](../development/partition-default-rows.md) にあります。
 
+## MySQL {#mysql}
+
+MySQL 8.0 以降で、パーティションの計画と作成、期限切れのパーティションの切り離し、退避、削除ができます（8.0、8.4、9 で確認済み）。表は `database.table` と書きます。ポリシーファイルとタスクは同じです。
+
+| キー | 列 | 区間 |
+|---|---|---|
+| `RANGE COLUMNS(col)` | `DATE` または `DATETIME` | `date` 列、`timestamp` 列と同じ |
+| `RANGE (TO_DAYS(col))` | `DATE` または `DATETIME` | `DAY` 以上 |
+| `RANGE (TO_SECONDS(col))` | `DATE` または `DATETIME` | すべて |
+| `RANGE (UNIX_TIMESTAMP(col))` | `TIMESTAMP` | すべて。境界は `timeZone` での区間の始まり |
+| `RANGE (YEAR(col))` | `DATE` または `DATETIME` | `yearStartMonth` なしの `YEAR` |
+| `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` または `DATETIME` | `MONTH` 以上 |
+
+ほかのキー、複数列のキー、サブパーティションは `UNSUPPORTED_KEY` です。
+
+- MySQL のパーティションには上限しかなく、新しいパーティションは最も高い上限より上にしか追加できません。`ALTER TABLE ... ALGORITHM=INPLACE, LOCK=NONE, ADD PARTITION` で追加するので、書き込みは止まりません。最も高い上限と現在の区間の間に抜けている区間は、先に 1 区間 1 パーティションで作ります。ポリシーが保つ数より多く抜けていれば、表を止めます（`PERIODS_MISSING`）。
+- `MAXVALUE` パーティションがないと、MySQL は最も高い上限より上の行を拒否します（エラー 1526）。2 回の実行の間を余裕をもって覆う `ahead` を選んでください。たとえば月単位で毎日実行するなら `ahead: 3` です。
+- `MAXVALUE` パーティションがあると、新しいパーティションは `REORGANIZE PARTITION` で作ります。これは `MAXVALUE` パーティションのすべての行をコピーし、その間は書き込みを止めます（`LOCK=SHARED`）。計画は警告します（`DEFAULT_PARTITION_PRESENT`）。パーティションを先に作って空に保ってください。行がある場合はデフォルトパーティションと同じ扱いです（[デフォルトパーティションからの行の移動](#moving-rows-out-of-the-default-partition)を参照）。`moveRows`、`maxRows`、`allowDefaultRowMove` が必要で、すべての行をコピーするので `maxRows` はその全行を数えます。
+- 最も低いパーティションは、`NULL` を含めてそれより古い値をすべて受け取ります。
+- DDL 文はそれぞれ単独でコミットします。1 つが失敗しても、それより前に作ったパーティションは残ります。結果は `FAILED` で、メッセージがそれらを挙げます。次の実行は最も高い上限から続けます。
+- `lockTimeout` は `lock_wait_timeout` に設定し、秒単位に切り上げます。`statementTimeout` は読み取りを `max_execution_time` で、DDL 文を JDBC のクエリタイムアウトで、これも秒単位で制限します。止めた DDL 文は全体がロールバックされます。
+- 実行ロックはセッションが持つ `GET_LOCK` です。
+- ユーザーには、表、そのデータベース、または全体に対してユーザーに与えた、表への `ALTER` 権限が必要です。ロールを通した権限は見えないので、その場合はその操作を適用しません。表は名前で識別するので、同じ名前で削除して作り直した表は見分けられず、各実行はその時点の表から計画します。
+- `expiry` は `mode: NORMAL` だけです。MySQL には切り離しがないので、パーティションの行を、同じデータベースにあるその名前の新しい表と交換し、空になったパーティションを削除します。これは両方の表の `LOCK TABLES` の下で行います（表への書き込みは交換と削除を待ちますが、どちらもメタデータだけを変えます）。切り離した表はインデックスを保ちます。最も低いパーティションも切り離し、次のパーティションがそれより古い値をすべて受け取るようになります。
+- 切り離しの文は 1 つずつコミットします。途中で止まった切り離しは、パーティションがあるのにその名前の表を残します。これは保留中（`DETACH_PENDING`）として報告し、それが終わるまでほかは切り離しません。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が実行の記録から、まだ済んでいない段階だけを実行して完了させます。
+- `ARCHIVE` は切り離した表を `RENAME TABLE` で移し、`DROP` は `DROP TABLE` で削除します。ビューが使う表は移動も削除もせず、トリガーのある表は移動しません。
+- 期限切れには、パーティションと切り離した表を示す InnoDB の `TABLE_ID` を読むための `PROCESS` 権限と、データベースへの `LOCK TABLES` と `CREATE` が必要です。データベース名、表名、パーティション名は英字、数字、`_`、`$` だけにしてください。
+- MariaDB と Aurora MySQL は有効にしていません。
+
+設計は [partition-mysql.md](../development/partition-mysql.md) にあります。
+
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
 | 項目 | 対応 |
@@ -360,6 +391,7 @@ PostgreSQL 11 以降、またはテーブル単位のロック(`enable_object_lo
 | データベース | PostgreSQL の Dialect 10 から 19。PostgreSQL 10.23、11.22、14.22、18.4 で確認済みで、適用の詳細なケースは 18.4 で実行しました。`CONCURRENTLY` と `FINALIZE` には PostgreSQL 14 以降が必要です。 |
 | YugabyteDB | YSQL 15 で、2025.2.0.0 と 2026.1.2.0 で確認済みです。`yb_ddl_transaction_block_enabled` がオンでない限り、適用は何も変更しません。退避、削除、デフォルトパーティションからの行の移動にはテーブル単位のロック（`enable_object_locking_for_table_locks`）も必要です。`CONCURRENTLY` と `FINALIZE` は提供しません。2025.2 では、ロック待ちは `lockTimeout` にかかわらず約 2 秒で `XX000` になります。クラスタは `universe_uuid` で識別し、3 ノードで確認済みです。YSQL 11 は有効にしていません。 |
 | PostgreSQL をもとにしたその他の製品 | Aurora、AlloyDB（クラウドと Omni）、EDB は有効にしていません。確認できず、AlloyDB Omni はクラウドの AlloyDB と確実に見分けられないためです。CockroachDB には対応していません。これらは `UNSUPPORTED` として報告します。 |
+| MySQL | 8.0 以降で、8.0、8.4、9 で確認済みです。作成、交換による切り離し、退避、削除。[MySQL](#mysql) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
 | 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |

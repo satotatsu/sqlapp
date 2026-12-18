@@ -24,15 +24,15 @@ package com.sqlapp.jdbc.client;
  */
 public enum StreamingMode {
 	/**
-	 * Forward-only, read-only result with a positive fetch size and the
-	 * documented prerequisites of the detected driver. Missing known
-	 * prerequisites fail before execution.
+	 * Forward-only, read-only result with a positive fetch size and the documented
+	 * prerequisites of the detected driver. Missing known prerequisites fail before
+	 * execution.
 	 */
 	DEFAULT,
 	/**
 	 * MySQL Connector/J row-by-row streaming using the driver's
-	 * {@code Integer.MIN_VALUE} fetch-size sentinel. No other statement may run
-	 * on the connection until the stream is closed.
+	 * {@code Integer.MIN_VALUE} fetch-size sentinel. No other statement may run on
+	 * the connection until the stream is closed.
 	 */
 	MYSQL_ROW_BY_ROW;
 }

@@ -178,6 +178,8 @@ Oracle は空文字列を NULL として保存します。移行先が Oracle �
 
 異種製品間では、元の照合順序と文字セットを移行先に書きません。名前が製品固有で（SQL Server の `Japanese_CI_AS`、MySQL の `utf8mb4_0900_ai_ci`、PostgreSQL の `"C"`）移行先が拒否するためです。比較・並べ替え・一意性検査（大文字小文字やアクセントの区別など）は移行先データベースの既定が決めます。`[SCHEMA_COLLATION]` で、多くの列が使う照合順序と、それ以外の照合順序を持つ列を示します。これらの列には移行先で同等の照合順序を設定してください。`APPLY_DIFFERENCES` では既存の移行先の照合順序を保持します。SQL Server 同士では元の列の照合順序を `COLLATE` で書くため、データベースの既定が異なっても保たれます。
 
+Oracle の `VARCHAR2(10 CHAR)` や PostgreSQL・MySQL の `varchar(10)` のように文字数を数える `CHAR`・`VARCHAR` の長さは、移行先でも文字数を数えます。SQL Server、SAP ASE、SAP HANA の `VARCHAR` はバイト数を数えるため、列を `NVARCHAR(10)` で作成し（`CHAR` は `NCHAR`、SQL Server で各国語型の上限を超える長さは `NVARCHAR(MAX)`）、`[SCHEMA_CHARACTER_LENGTH]` を記録します。Oracle では `VARCHAR2(10 CHAR)`、Db2 10.5 以降では `VARCHAR(10 CODEUNITS32)` になり、警告は出しません。Vertica、Informix、Db2 for z/OS のように長さがバイト数でそのような型もない移行先では、長さを保持して報告します。マルチバイト文字を含む値が収まらない可能性があるため、コピーの前に長さを広げてください。バイト数の移行元の長さは変更しません。製品と規則の一覧は[文字長の単位](../development/dialect-data-types.md#character-length-units)を参照してください。
+
 ストアドプロシージャと関数も転送・変換しません。本体が転送対象表を参照する元のプロシージャ・関数を、使用表、言語（PostgreSQL）、書き込み先表（転送対象外を明示）、呼び出すトリガー（PostgreSQL のトリガー関数）とともに示します。移行先向けに書き直し、アプリケーションが呼ぶ前に作成してください。
 
 精度未宣言の小数列（PostgreSQL の `numeric`、Oracle の `NUMBER`）は移行先の最大精度とその半分のスケールで作成し `[SCHEMA_NUMERIC_PRECISION]` を記録します。MySQL は `NUMERIC(65,30)`、SQL Server は `NUMERIC(38,19)` です。既定の MySQL `DECIMAL(10,0)` や SQL Server `DECIMAL(18,0)` では小数が失われます。最大の移行元値を表示精度と照合してください。

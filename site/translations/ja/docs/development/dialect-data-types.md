@@ -155,6 +155,31 @@ Aurora PostgreSQL、AlloyDB、YugabyteDB YSQL、CockroachDB、および EDB は�
 
 すべてのチェックでは、同時ビルドの干渉を避けるためにランタイム 成果物が一時的にコピーされた所有の使い捨てコンテナーが使用されました。マネージド サービスの資格情報、既存の外部データベース、運用データ、ビルド設定、依存関係は変更されませんでした。他の派生製品バージョンおよびベンダー専用タイプは、ここに記録された実際のエンジンの証拠の範囲外にあります。最初の集中テストでは、テストのみの Aurora 単純名の期待値 (`aurora-postgresql`) も修正されました。
 
+## 文字長の単位 {#character-length-units}
+
+`CHAR` や `VARCHAR` の長さは、製品によって文字数を数えるものとバイト数を数えるものがあります。Oracle の `VARCHAR2(10 CHAR)` は 10 文字を保持しますが、SQL Server の `VARCHAR(10)` は 10 バイトなので、日本語 10 文字は入りません。Schema モデルは単位を列の `characterSemantics`（`Char` または `Byte`）として記録するか、テーブル・スキーマ・カタログから継承します。Db2 は `stringUnits`（`OCTETS`、`CODEUNITS16`、`CODEUNITS32`）を記録します。
+
+`Dialect.getCharacterLengthSupport(DataType)` は、文字数を数える長さを各移行先がどう保つかを示し、`CharacterLengths` が別製品向けに列を出力するときにそれを適用します。
+
+| 対応 | 製品 | `VARCHAR(10 CHAR)` の変換結果 |
+| --- | --- | --- |
+| `CHARACTERS` | PostgreSQL とその派生製品（AlloyDB、Aurora PostgreSQL、CockroachDB、YugabyteDB、EDB）、MySQL、MariaDB、Aurora MySQL、H2、HSQLDB、Firebird、Spanner、Databricks、DuckDB、SQLite、Access | `VARCHAR(10)`（変更なし） |
+| `DECLARED_UNIT` | Oracle、Db2 LUW 10.5 以降 | `VARCHAR2(10 CHAR)`、`VARCHAR(10 CODEUNITS32)` |
+| `NATIONAL_TYPES` | SQL Server、SAP ASE、SAP HANA | `NVARCHAR(10)`。`CHAR` は `NCHAR` になり、各国語型の上限を超える長さは SQL Server の `NVARCHAR(MAX)` のような各国語の可変長型になります |
+| `BYTES` | Db2 10.5 より前、Db2 for i、Db2 for z/OS、Informix、Vertica、Apache Phoenix、HiRDB、ClickHouse の `FixedString`（`CHAR`） | `VARCHAR(10)`（変更せず報告） |
+| `UNKNOWN` | Dr.Sum や TimesTen などその他の Dialect | `VARCHAR(10)`（変更せず報告） |
+
+規則は次のとおりです。
+
+- 長さが文字数を数える列だけを変更します。バイト数の長さは保持します。同じ文字数なら必ず収まるためです。
+- 単位は、列、そのテーブル・スキーマ・カタログ、Db2 の `stringUnits`、最後に移行元 Dialect の既定（`Dialect.getDefaultCharacterSemantics`）の順に決まります。このため PostgreSQL の `varchar(10)` は Oracle では `VARCHAR2(10 CHAR)`、SQL Server では `NVARCHAR(10)` になります。単位が分からない列は変更しません。
+- 同じ製品の移行元は変更しません。
+- SQL ビルダーは出力する列にこの規則を適用するため、Oracle の Schema XML から SQL Server 向けに生成した SQL はすでに `NVARCHAR` を使います。ファイルから読んだ Schema の移行元製品は、その Dialect から判断します。
+- RDB 転送は計画した移行先テーブルを変換し、各国語型への変換とバイト単位の移行先を `[SCHEMA_CHARACTER_LENGTH]` として報告します。明示的な列移行（`ColumnMigration.convert`）は同じ内容を `CHARACTER_LENGTH_NATIONAL_TYPE` と `CHARACTER_LENGTH_BYTES` の警告として報告します。
+- バイト単位の移行先では長さを保持します。UTF-8 は 1 文字に最大 4 バイト必要なため、コピーの前に長さを広げるか別の型を選んでください。移行先データベースの文字セットが分からないため、長さは自動では広げません。
+
+Db2 の `CODEUNITS32` には Unicode データベースが必要です。SQL Server の各国語型は、ほとんどの文字で 1 文字 2 バイトを使います。
+
 ## ベンダーのリファレンス {#vendor-references}
 
 - [MySQL 数値型](https://dev.mysql.com/doc/refman/8.4/en/numeric-types.html)
@@ -164,3 +189,4 @@ Aurora PostgreSQL、AlloyDB、YugabyteDB YSQL、CockroachDB、および EDB は�
 - [Db2 XML](https://www.ibm.com/docs/en/db2/11.5.x?topic=overview-xml-data-type)
 - [H2 データ型](https://h2database.com/html/datatypes.html)
 - [HSQLDB データ型](https://hsqldb.org/doc/2.0/guide/sqlgeneral-chapt.html)
+- [SQL Server の nchar と nvarchar](https://learn.microsoft.com/en-us/sql/t-sql/data-types/nchar-and-nvarchar-transact-sql)

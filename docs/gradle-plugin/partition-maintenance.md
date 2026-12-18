@@ -575,6 +575,76 @@ PostgreSQL 11 or later, and YugabyteDB YSQL 15 with table-level locks
 `0A000` and nothing changes). The design is in
 [partition-default-rows.md](../development/partition-default-rows.md).
 
+## MySQL
+
+MySQL 8.0 and later plans and creates partitions and detaches, archives and
+drops expired ones (checked on 8.0, 8.4 and 9). Name the table
+`database.table`; the policy file and the tasks are the same.
+
+| Key | Column | Intervals |
+|---|---|---|
+| `RANGE COLUMNS(col)` | `DATE` or `DATETIME` | as for a `date` or `timestamp` column |
+| `RANGE (TO_DAYS(col))` | `DATE` or `DATETIME` | `DAY` or longer |
+| `RANGE (TO_SECONDS(col))` | `DATE` or `DATETIME` | all |
+| `RANGE (UNIX_TIMESTAMP(col))` | `TIMESTAMP` | all; bounds are the starts of periods in `timeZone` |
+| `RANGE (YEAR(col))` | `DATE` or `DATETIME` | `YEAR` without `yearStartMonth` |
+| `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` or `DATETIME` | `MONTH` or longer |
+
+Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
+
+- A MySQL partition has only an upper bound, and new partitions can be added
+  only above the highest one. They are added with
+  `ALTER TABLE ... ALGORITHM=INPLACE, LOCK=NONE, ADD PARTITION`: writes go on.
+  Periods missing between the highest bound and the current period are created
+  first, one partition each; when more are missing than the policy keeps, the
+  table stops (`PERIODS_MISSING`).
+- Without a `MAXVALUE` partition, MySQL refuses a row above the highest bound
+  (error 1526). Choose an `ahead` that covers the time between two runs with a
+  margin, for example `ahead: 3` for a daily run by month.
+- With a `MAXVALUE` partition, each new partition is made by
+  `REORGANIZE PARTITION`, which copies every row of the `MAXVALUE` partition
+  and blocks writes while it runs (`LOCK=SHARED`). The plan warns
+  (`DEFAULT_PARTITION_PRESENT`). Keep it empty by creating partitions ahead.
+  When it has rows, it is handled like a default partition (see
+  [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition)):
+  `moveRows`, `maxRows` and `allowDefaultRowMove` are needed, and `maxRows`
+  counts all its rows, because all of them are copied.
+- The lowest partition takes every older value, `NULL` included.
+- Each DDL statement commits on its own. When one fails, the partitions created
+  before it stay; the result is `FAILED` and its message names them. The next
+  run goes on from the highest bound.
+- `lockTimeout` sets `lock_wait_timeout`, rounded up to whole seconds.
+  `statementTimeout` limits the reads with `max_execution_time` and each DDL
+  statement with the JDBC query timeout, also in whole seconds; a stopped DDL
+  statement is rolled back as a whole.
+- The run lock is `GET_LOCK`, held by the session.
+- The user needs `ALTER` on the table, granted to the user on the table, its
+  database or globally. Privileges given through roles are not seen; the
+  operation is then not applied. The table is known by its name: a table that
+  was dropped and created again under the same name is not told apart, and
+  each run plans from the table as it is.
+- `expiry` takes `mode: NORMAL` only. MySQL has no detach: the rows of the
+  partition are exchanged into a new table with its name, in the same database,
+  and the empty partition is dropped, under `LOCK TABLES` of both tables
+  (writes to the table wait for the exchange and the drop, both of which change
+  only metadata). The detached table keeps the indexes. The lowest partition is
+  detached too; the next one then takes every older value.
+- The statements of a detach commit one by one. A detach that stops part way
+  leaves a table with the name of the partition while the partition exists; it
+  is reported as pending (`DETACH_PENDING`), and nothing else is detached until
+  it is finished. With `finalizePending: true` and `FINALIZE` allowed, the next
+  run finishes it from the run records, running only the steps not done yet.
+- `ARCHIVE` moves a detached table with `RENAME TABLE`; `DROP` drops it with
+  `DROP TABLE`. A table that a view uses is neither moved nor dropped, and a
+  table with triggers is not moved.
+- Expiry needs the `PROCESS` privilege, to read the InnoDB `TABLE_ID` that
+  names partitions and detached tables, and `LOCK TABLES` and `CREATE` on the
+  database. Database, table and partition names must be letters, digits, `_`
+  and `$`.
+- MariaDB and Aurora MySQL are not enabled.
+
+The design is in [partition-mysql.md](../development/partition-mysql.md).
+
 ## Supported databases and limits
 
 | Item | Support |
@@ -582,6 +652,7 @@ PostgreSQL 11 or later, and YugabyteDB YSQL 15 with table-level locks
 | Databases | PostgreSQL dialects 10 to 19. Checked on PostgreSQL 10.23, 11.22, 14.22 and 18.4; the detailed apply cases ran on 18.4. `CONCURRENTLY` and `FINALIZE` need PostgreSQL 14 or later. |
 | YugabyteDB | YSQL 15, checked on 2025.2.0.0 and 2026.1.2.0. An apply changes nothing unless `yb_ddl_transaction_block_enabled` is on; archive, drop and moving rows out of the default partition also need table-level locks (`enable_object_locking_for_table_locks`). `CONCURRENTLY` and `FINALIZE` are not offered. On 2025.2 a lock wait ends after about 2 seconds with `XX000` whatever `lockTimeout` is. The cluster is identified by its `universe_uuid`, checked on three nodes. YSQL 11 is not enabled. |
 | Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
+| MySQL | 8.0 and later, checked on 8.0, 8.4 and 9: creation, detach by exchange, archive and drop. See [MySQL](#mysql). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

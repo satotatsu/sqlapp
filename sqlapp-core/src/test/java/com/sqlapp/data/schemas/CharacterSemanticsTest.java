@@ -20,6 +20,7 @@
 package com.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Locale;
 
@@ -31,6 +32,29 @@ public class CharacterSemanticsTest {
 	public void testGetDisplayValueLocale() {
 		assertEquals("バイト", CharacterSemantics.Byte.getDisplayName(Locale.JAPANESE));
 		assertEquals("Byte", CharacterSemantics.Byte.getDisplayName(Locale.CANADA));
+	}
+
+	@Test
+	public void settingTheSameValueTwiceKeepsIt() {
+		final Column column = new Column("c").setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR);
+		column.setCharacterSemantics(CharacterSemantics.Char);
+		column.setCharacterSemantics(CharacterSemantics.Char);
+		assertEquals(CharacterSemantics.Char, column.getCharacterSemantics());
+		column.setCharacterSemantics((CharacterSemantics) null);
+		assertNull(column.getCharacterSemantics());
+	}
+
+	@Test
+	public void valueEqualToTheInheritedOneIsNotStored() {
+		final Schema schema = new Schema("s").setCharacterSemantics(CharacterSemantics.Char);
+		final Table table = new Table("t");
+		schema.getTables().add(table);
+		final Column column = new Column("c").setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR);
+		table.getColumns().add(column);
+		column.setCharacterSemantics(CharacterSemantics.Char);
+		assertEquals(CharacterSemantics.Char, column.getCharacterSemantics());
+		schema.setCharacterSemantics(CharacterSemantics.Byte);
+		assertEquals(CharacterSemantics.Byte, column.getCharacterSemantics());
 	}
 
 }

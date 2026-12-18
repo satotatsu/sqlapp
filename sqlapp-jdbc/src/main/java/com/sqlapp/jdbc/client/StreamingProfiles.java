@@ -28,8 +28,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Selects the documented retrieval prerequisites for a driver without
- * executing SQL. Reads only {@link DatabaseMetaData} driver information and
+ * Selects the documented retrieval prerequisites for a driver without executing
+ * SQL. Reads only {@link DatabaseMetaData} driver information and
  * driver-specific connection properties exposed through supported driver
  * facilities.
  */
@@ -109,9 +109,8 @@ final class StreamingProfiles {
 	}
 
 	/**
-	 * Reads Connector/J's useCursorFetch property through its connection
-	 * property set when available, otherwise from the URL. Returns null when
-	 * unknown.
+	 * Reads Connector/J's useCursorFetch property through its connection property
+	 * set when available, otherwise from the URL. Returns null when unknown.
 	 */
 	static Boolean mysqlCursorFetch(final Connection connection, final String url) {
 		try {
@@ -139,8 +138,8 @@ final class StreamingProfiles {
 		return null;
 	}
 
-	private static void invokeIfPresent(final Statement statement, final String interfaceName,
-			final String methodName, final String argument) throws SQLException {
+	private static void invokeIfPresent(final Statement statement, final String interfaceName, final String methodName,
+			final String argument) throws SQLException {
 		final Class<?> type;
 		try {
 			type = Class.forName(interfaceName, false, statement.getClass().getClassLoader());

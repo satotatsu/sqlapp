@@ -55,9 +55,9 @@ public final class SqlStatement {
 	}
 
 	/**
-	 * Sets a bind parameter. Null is a supplied value. Collections, maps and
-	 * arrays are copied when the query is defined. Input streams and readers are
-	 * not replayable: supply them with {@link #paramSupplier(String, Supplier)}.
+	 * Sets a bind parameter. Null is a supplied value. Collections, maps and arrays
+	 * are copied when the query is defined. Input streams and readers are not
+	 * replayable: supply them with {@link #paramSupplier(String, Supplier)}.
 	 */
 	public SqlStatement param(final String name, final Object value) {
 		Objects.requireNonNull(name, "name");
@@ -67,8 +67,8 @@ public final class SqlStatement {
 					+ " stream for each execution");
 		}
 		if (value instanceof Supplier) {
-			throw new IllegalArgumentException(
-					"Parameter '" + name + "' is a Supplier; use paramSupplier(name, supplier) to evaluate it per call");
+			throw new IllegalArgumentException("Parameter '" + name
+					+ "' is a Supplier; use paramSupplier(name, supplier) to evaluate it per call");
 		}
 		parameters.put(name, value);
 		return this;
@@ -82,8 +82,8 @@ public final class SqlStatement {
 	}
 
 	/**
-	 * Sets a parameter evaluated once per terminal call, for example a fresh
-	 * input stream or a time-dependent value.
+	 * Sets a parameter evaluated once per terminal call, for example a fresh input
+	 * stream or a time-dependent value.
 	 */
 	public SqlStatement paramSupplier(final String name, final Supplier<?> supplier) {
 		Objects.requireNonNull(name, "name");
@@ -146,8 +146,8 @@ public final class SqlStatement {
 	public <T> SqlQuery<T> query(final Class<T> type) {
 		Objects.requireNonNull(type, "type");
 		final ResultTypeMetadata metadata = client.metadata(type);
-		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, metadata,
-				null, Map.copyOf(columnMappings), Set.copyOf(excludedProperties));
+		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, metadata, null,
+				Map.copyOf(columnMappings), Set.copyOf(excludedProperties));
 	}
 
 	/** Freezes a reusable query that maps rows with a custom mapper. */
@@ -156,8 +156,8 @@ public final class SqlStatement {
 		if (!columnMappings.isEmpty() || !excludedProperties.isEmpty()) {
 			throw new IllegalStateException("mapColumn/excludeProperty do not apply to a custom RowMapper");
 		}
-		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null,
-				mapper, Map.of(), Set.of());
+		return new SqlQuery<>(client, source, null, snapshot(), fetchSize, queryTimeout, streamingMode, null, mapper,
+				Map.of(), Set.of());
 	}
 
 	/**

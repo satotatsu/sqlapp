@@ -121,7 +121,9 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, parent, partition));
 	}
 
-	/** Name of the CHECK constraint that the move of default rows adds and drops. */
+	/**
+	 * Name of the CHECK constraint that the move of default rows adds and drops.
+	 */
 	public static final String MOVE_CHECK_NAME = "sqlapp_default_rows_bound";
 
 	/**
@@ -165,8 +167,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		}
 		validate(parent, bound);
 		if (bound.type() != PartitionBound.Type.RANGE || isUnbounded(bound) || bound.lower().size() != 1) {
-			throw new IllegalArgumentException("Rows are moved only into a RANGE partition on one key with values: "
-					+ parent.getName());
+			throw new IllegalArgumentException(
+					"Rows are moved only into a RANGE partition on one key with values: " + parent.getName());
 		}
 		if (columns == null || columns.isEmpty()) {
 			throw new IllegalArgumentException("The columns to move are not known: " + parent.getName());

@@ -30,8 +30,7 @@ public class IncorrectResultSizeException extends SqlappJdbcException {
 
 	private final long actualAtLeast;
 
-	public IncorrectResultSizeException(final String expected, final long actualAtLeast,
-			final String sourceIdentity) {
+	public IncorrectResultSizeException(final String expected, final long actualAtLeast, final String sourceIdentity) {
 		super("Expected " + expected + " row(s) but the query returned " + (actualAtLeast > 1 ? "at least " : "")
 				+ actualAtLeast, sourceIdentity, null);
 		this.expected = expected;

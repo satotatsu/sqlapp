@@ -69,7 +69,10 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 	 * operations to run.
 	 */
 	private Duration maxClockSkew = PartitionApplyOptions.DEFAULT_MAX_CLOCK_SKEW;
-	/** Allows moving rows out of the default partition when a policy asks for it; false by default. */
+	/**
+	 * Allows moving rows out of the default partition when a policy asks for it;
+	 * false by default.
+	 */
 	private boolean allowDefaultRowMove;
 
 	private Clock clock = Clock.systemUTC();
@@ -109,8 +112,9 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.expiry().status()).toList()
 					+ ", finish of pending detaches "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.recovery().status()).toList()
-					+ ", archive " + result.results().stream().map(r -> r.policyId() + "=" + r.archive().status()).toList()
-					+ ", drop " + result.results().stream().map(r -> r.policyId() + "=" + r.drop().status()).toList()
+					+ ", archive "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.archive().status()).toList() + ", drop "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.drop().status()).toList()
 					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
 					+ runRecordDirectory);
 		}
@@ -156,8 +160,7 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 		return new File(parent, DEFAULT_RUN_DIRECTORY);
 	}
 
-	private static void retirement(final StringBuilder builder, final String kind,
-			final PartitionExpiryResult retire) {
+	private static void retirement(final StringBuilder builder, final String kind, final PartitionExpiryResult retire) {
 		if (retire.status() == PartitionExpiryResult.Status.NONE) {
 			return;
 		}

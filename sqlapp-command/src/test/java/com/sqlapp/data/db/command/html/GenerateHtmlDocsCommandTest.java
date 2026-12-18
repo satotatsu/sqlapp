@@ -334,8 +334,8 @@ public class GenerateHtmlDocsCommandTest {
 		String ddl = new GenerateHtmlDocsCommand().createTableDdl(table);
 
 		assertTrue(ddl.contains("VARCHAR2(2048)"), ddl);
-		assertTrue(ddl.contains("VARCHAR2(4000 Byte)"), ddl);
-		assertTrue(ddl.contains("VARCHAR2(2048 Char)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(4000 BYTE)"), ddl);
+		assertTrue(ddl.contains("VARCHAR2(2048 CHAR)"), ddl);
 		assertFalse(ddl.contains("CLOB"), ddl);
 	}
 

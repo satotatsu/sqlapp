@@ -31,17 +31,18 @@ import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 
 /**
  * Experimental HiRDB Version 10 dialect, based on the SQL reference
- * (3020-6-561-90). Server and driver verification is pending. Earlier major
- * versions are not claimed supported.
+ * (3020-6-561-90). Selected behavior is verified on server/driver 10-00.
+ * Earlier major versions are not claimed supported.
  */
 public class HiRDB extends Dialect {
 	private static final long serialVersionUID = 1L;
 	/**
-	 * Encoding of binary SQL_CHECKS source; deliberately has no inferred default.
+	 * Actual server charset for XML writes and BINARY reads; no inferred default.
 	 */
 	public static final String XML_JDBC_CHARSET_OPTION = "hirdb.xmlJdbcCharset";
-	/** Maximum encoded XML VARCHAR transport length. */
+	/** Maximum encoded XML transport length; above 32000 selects BINARY. */
 	public static final String XML_JDBC_LIMIT_OPTION = "hirdb.xmlJdbcMaxBytes";
+	/** Encoding of binary SQL_CHECKS source; no inferred default. */
 	public static final String METADATA_CHARSET_OPTION = "hirdb.metadataCharset";
 	/** Placement matching PDCNSTRNTNAME / pd_constraint_name. */
 	public static final String CONSTRAINT_NAME_POSITION_OPTION = "hirdb.constraintNamePosition";
@@ -58,14 +59,16 @@ public class HiRDB extends Dialect {
 
 	/** Canonical charset name retained with serialized dialect settings. */
 	private final String metadataCharsetName;
+	/** Actual server charset for bounded XML transport. */
 	private final String xmlJdbcCharsetName;
+	/** Maximum encoded XML transport length in bytes. */
 	private final int xmlJdbcMaxBytes;
 	/** Named-constraint placement retained with serialized dialect settings. */
 	private final ConstraintNamePosition constraintNamePosition;
 
 	/**
 	 * Creates this HiRDB component.
-	 * 
+	 *
 	 * @param nextVersionDialectSupplier next dialect version
 	 */
 	protected HiRDB(Supplier<Dialect> nextVersionDialectSupplier) {
@@ -85,7 +88,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Returns a configured copy without changing the shared default dialect.
-	 * 
+	 *
 	 * @param options optional HiRDB dialect options
 	 * @return configured dialect
 	 */
@@ -117,8 +120,8 @@ public class HiRDB extends Dialect {
 				} catch (NumberFormatException ex) {
 					throw new IllegalArgumentException("Invalid XML JDBC byte limit", ex);
 				}
-				if (xmlLimit < 1 || xmlLimit > 32000)
-					throw new IllegalArgumentException("HiRDB XML JDBC byte limit must be 1..32000");
+				if (xmlLimit < 1 || xmlLimit > 5_000_000)
+					throw new IllegalArgumentException("HiRDB XML JDBC byte limit must be 1..5000000");
 			} else if (CONSTRAINT_NAME_POSITION_OPTION.equals(entry.getKey())) {
 				try {
 					position = ConstraintNamePosition.valueOf(value.strip().toUpperCase(java.util.Locale.ROOT));
@@ -134,7 +137,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Gets the binary CHECK source encoding.
-	 * 
+	 *
 	 * @return configured encoding, or null when unspecified
 	 */
 	public Charset getMetadataCharset() {
@@ -143,7 +146,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Gets the named-constraint placement.
-	 * 
+	 *
 	 * @return configured placement of named CHECK and FOREIGN KEY constraints
 	 */
 	public ConstraintNamePosition getConstraintNamePosition() {
@@ -229,7 +232,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Creates a table privilege with options supported by HiRDB's GRANT/REVOKE.
-	 * 
+	 *
 	 * @param schema    table owner
 	 * @param table     table name
 	 * @param grantee   user or PUBLIC
@@ -245,7 +248,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Creates an RD-area privilege using the canonical object privilege model.
-	 * 
+	 *
 	 * @param area    native RD-area name
 	 * @param grantee user or PUBLIC
 	 * @return privilege model for GRANT or REVOKE
@@ -255,6 +258,59 @@ public class HiRDB extends Dialect {
 			throw new IllegalArgumentException("HiRDB RD-area privilege requires area and grantee");
 		return new com.sqlapp.data.schemas.ObjectPrivilege().setObjectName(area).setGranteeName(grantee)
 				.setPrivilege("RDAREA").setHierachy(false).setState(com.sqlapp.data.schemas.PrivilegeState.Grant);
+	}
+
+	/**
+	 * Plans a destructive RANGE split/merge without executing it. Unload affected
+	 * data before execution, then reload and verify referential integrity.
+	 *
+	 * @param original complete current table model
+	 * @param target   desired model, differing only in partition layout
+	 * @return SQL, exact affected areas and required product/data-reload conditions
+	 */
+	public HiRDBRangePartitionChangePlan planRangePartitionChange(com.sqlapp.data.schemas.Table original,
+			com.sqlapp.data.schemas.Table target) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBRangePartitionPlanner.plan(this, original, target);
+	}
+
+	/**
+	 * Prepares explicit append-only local pdload files. Native execution is outside
+	 * JDBC transactions and requires the server's actual encoding and environment.
+	 *
+	 * @param table         destination model and input rows
+	 * @param directory     new package directory
+	 * @param serverCharset actual local server character encoding
+	 * @return reviewable one-shot native load package
+	 * @throws java.io.IOException on file, encoding or value validation errors
+	 */
+	public HiRDBNativeLoad.Plan prepareNativeLoad(com.sqlapp.data.schemas.Table table, java.nio.file.Path directory,
+			java.nio.charset.Charset serverCharset) throws java.io.IOException {
+		return HiRDBNativeLoad.prepare(table, directory, serverCharset);
+	}
+
+	/**
+	 * Plans HASH RD-area append and coordinated index/key/BLOB storage.
+	 * 
+	 * @param original complete current table
+	 * @param target   complete desired table
+	 * @return SQL with an explicit pdrbal requirement for rebalancing hashes
+	 */
+	public HiRDBHashPartitionChangePlan planHashPartitionChange(com.sqlapp.data.schemas.Table original,
+			com.sqlapp.data.schemas.Table target) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBHashPartitionPlanner.plan(this, original, target);
+	}
+
+	/**
+	 * Prepares an explicit native rebalancing operation after HASH append.
+	 * 
+	 * @param table     complete target table with HASHA..HASHF
+	 * @param directory new plan directory
+	 * @return one-shot pdrbal plan, outside JDBC transactions
+	 * @throws java.io.IOException on preparation failure
+	 */
+	public HiRDBNativeRebalance.Plan prepareNativeRebalance(com.sqlapp.data.schemas.Table table,
+			java.nio.file.Path directory) throws java.io.IOException {
+		return HiRDBNativeRebalance.prepare(table, directory);
 	}
 
 	@Override
@@ -400,7 +456,7 @@ public class HiRDB extends Dialect {
 			if (!(value instanceof String text))
 				throw new IllegalArgumentException(
 						"HiRDB XML literals require XML text; direct XML JDBC values are not supported");
-			return "XMLPARSE(DOCUMENT " + toStringLiteral(text) + ")";
+			return "XMLPARSE(DOCUMENT " + toStringLiteral(text) + " PRESERVE WHITESPACE)";
 		}
 		if (value != null && (column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_YEAR_TO_DAY
 				|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.INTERVAL_HOUR_TO_SECOND))
@@ -409,5 +465,14 @@ public class HiRDB extends Dialect {
 				&& ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName())))
 			return "M" + toStringLiteral(text);
 		return super.getSqlValueDefinition(column, value);
+	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes; {@code NCHAR} holds only double-byte national characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
 }

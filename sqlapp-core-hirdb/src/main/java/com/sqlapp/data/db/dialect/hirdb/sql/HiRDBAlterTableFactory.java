@@ -50,9 +50,23 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 				|| (difference.getTarget() instanceof Table target
 						&& target.getTableType() == Table.TableType.Temporary))
 			throw new UnsupportedOperationException("HiRDB temporary-table ALTER is not implemented");
+		if (difference.getOriginal() instanceof Table oldTable && difference.getTarget() instanceof Table newTable
+				&& !java.util.Objects.equals(oldTable.getPartitioning(), newTable.getPartitioning())
+				&& oldTable.getPartitioning() != null
+				&& oldTable.getPartitioning().getPartitioningType() == PartitioningType.Hash) {
+			var plan = HiRDBHashPartitionPlanner.plan((com.sqlapp.data.db.dialect.hirdb.HiRDB) getDialect(), oldTable,
+					newTable, this::createSqlBuilder, getOptions().isDecorateSchemaName());
+			if (plan.requiresRebalance())
+				throw new UnsupportedOperationException(
+						"Use planHashPartitionChange and explicit native pdrbal for rebalancing HASH tables");
+			var operations = new java.util.ArrayList<SqlOperation>();
+			for (String sql : plan.sql())
+				operations.add(createOperation(sql, SqlType.ALTER, oldTable, newTable));
+			return operations;
+		}
 		for (String property : difference.toDifference().getChangedProperties(getDialect()).keySet())
-			if (!Set.of("name", "remarks", "columns", "indexes", "constraints", "specifics", "hirdb.ENQ_RESOURCE_SIZE")
-					.contains(property))
+			if (!Set.of("name", "remarks", "columns", "indexes", "constraints", "specifics", "partitioning",
+					"hirdb.ENQ_RESOURCE_SIZE").contains(property))
 				throw new UnsupportedOperationException("HiRDB table change is not implemented: " + property);
 		var original = (Table) difference.getOriginal();
 		var target = (Table) difference.getTarget();
@@ -78,6 +92,13 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 			add(result, createOperation(builder.toString(), SqlType.ALTER, original, target));
 		}
 		return result;
+	}
+
+	@Override
+	protected void addPartitionDefinition(Map<String, Difference<?>> differences, Table original, Table target,
+			DbObjectDifference partitionDifference, List<SqlOperation> result) {
+		throw new UnsupportedOperationException(
+				"Use explicit HiRDB maintenance planning for RANGE, FIX HASH or matrix partition changes");
 	}
 
 	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange) {

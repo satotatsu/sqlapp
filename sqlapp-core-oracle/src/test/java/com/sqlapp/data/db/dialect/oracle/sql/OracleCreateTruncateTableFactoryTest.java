@@ -59,7 +59,7 @@ public class OracleCreateTruncateTableFactoryTest extends AbstractOracleSqlFacto
 				CREATE GLOBAL TEMPORARY TABLE "tableA"
 				(
 					  "cola" NUMBER(10,0)
-					, "colb" VARCHAR2(50 Byte)
+					, "colb" VARCHAR2(50 BYTE)
 					, "colc" DATE
 				) ON COMMIT PRESERVE ROWS""";
 		assertEquals(expected, operation.getSqlText());

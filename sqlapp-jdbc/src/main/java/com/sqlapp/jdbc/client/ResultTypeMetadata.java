@@ -82,16 +82,16 @@ final class ResultTypeMetadata {
 			final Map<String, Property> properties = new LinkedHashMap<>();
 			for (int i = 0; i < components.length; i++) {
 				parameterTypes[i] = components[i].getType();
-				properties.put(components[i].getName(), new Property(components[i].getName(),
-						components[i].getType(), components[i].getGenericType(), i, null, null));
+				properties.put(components[i].getName(), new Property(components[i].getName(), components[i].getType(),
+						components[i].getGenericType(), i, null, null));
 			}
 			try {
 				final Constructor<?> constructor = type.getDeclaredConstructor(parameterTypes);
 				constructor.setAccessible(true);
 				return new ResultTypeMetadata(type, Kind.RECORD, constructor, Collections.unmodifiableMap(properties));
 			} catch (final NoSuchMethodException | RuntimeException e) {
-				throw new ResultMappingException("Cannot access the canonical constructor of record " + type.getName()
-						+ ": " + e.getMessage());
+				throw new ResultMappingException(
+						"Cannot access the canonical constructor of record " + type.getName() + ": " + e.getMessage());
 			}
 		}
 		if (type.isInterface() || Modifier.isAbstract(type.getModifiers()) || type.isArray() || type.isEnum()
@@ -115,14 +115,13 @@ final class ResultTypeMetadata {
 			}
 			final String name = Character.toLowerCase(method.getName().charAt(3)) + method.getName().substring(4);
 			if (properties.containsKey(name)) {
-				throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for "
-						+ name + "; use an explicit RowMapper");
+				throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for " + name
+						+ "; use an explicit RowMapper");
 			}
-			properties.put(name, new Property(name, method.getParameterTypes()[0],
-					method.getGenericParameterTypes()[0], -1, method, null));
+			properties.put(name, new Property(name, method.getParameterTypes()[0], method.getGenericParameterTypes()[0],
+					-1, method, null));
 		}
-		for (Class<?> current = type; current != null && current != Object.class; current = current
-				.getSuperclass()) {
+		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
 			for (final Field field : current.getDeclaredFields()) {
 				final int modifiers = field.getModifiers();
 				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers)
@@ -147,9 +146,9 @@ final class ResultTypeMetadata {
 	static boolean isScalar(final Class<?> type) {
 		return type.isPrimitive() || type == String.class || Number.class.isAssignableFrom(type)
 				|| type == Boolean.class || type == Character.class || type == BigDecimal.class
-				|| type == BigInteger.class || Temporal.class.isAssignableFrom(type) || Date.class.isAssignableFrom(type)
-				|| type == UUID.class || type == byte[].class || type.isEnum() || type == Object.class
-				|| type.getName().startsWith("java.time.");
+				|| type == BigInteger.class || Temporal.class.isAssignableFrom(type)
+				|| Date.class.isAssignableFrom(type) || type == UUID.class || type == byte[].class || type.isEnum()
+				|| type == Object.class || type.getName().startsWith("java.time.");
 	}
 
 	Object instantiate(final Object[] values) throws ReflectiveOperationException {

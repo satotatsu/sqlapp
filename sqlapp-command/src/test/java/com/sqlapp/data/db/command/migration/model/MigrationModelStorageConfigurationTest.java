@@ -10,11 +10,13 @@ import com.sqlapp.data.schemas.migration.MigrationModel;
 import com.sqlapp.exceptions.CommandException;
 
 class MigrationModelStorageConfigurationTest {
-	@TempDir Path directory;
+	@TempDir
+	Path directory;
 
 	private MigrationModel read(String storage) throws Exception {
 		var file = directory.resolve("models.yaml");
-		Files.writeString(file, "models:\n  - name: fact\n    materialized: table\n    query: SELECT 1 AS id\n" + storage);
+		Files.writeString(file,
+				"models:\n  - name: fact\n    materialized: table\n    query: SELECT 1 AS id\n" + storage);
 		return new MigrationModelConfigurationResolver().resolve(file.toFile()).plan().models().getFirst();
 	}
 

@@ -486,4 +486,13 @@ public class Databricks extends Dialect {
 		return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
 				.replace("\t", "\\t").replace("\0", "\\0") + "'";
 	}
+
+	/**
+	 * {@code STRING} has no length; {@code VARCHAR(n)} counts characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

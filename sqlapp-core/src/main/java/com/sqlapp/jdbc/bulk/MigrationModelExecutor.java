@@ -168,6 +168,18 @@ public interface MigrationModelExecutor {
 	/** Inline relation expression for a unit-test fixture. */
 	String fixtureRelation(MigrationModelUnitTest.Fixture fixture);
 
+	/** SQL literal for an accepted-values data test. */
+	default String dataTestLiteral(Object value) {
+		if (value instanceof Number || value instanceof Boolean)
+			return value.toString();
+		return "'" + value.toString().replace("'", "''") + "'";
+	}
+
+	/** Predicate selecting false or unknown, preserving three-valued test semantics. */
+	default String predicateNotTrue(String expression) {
+		return "(" + expression + ") IS NOT TRUE";
+	}
+
 	/**
 	 * Creates or replaces the model relation from its resolved SELECT. The caller
 	 * owns the transaction when {@link #supportsTransactions()} is true; otherwise

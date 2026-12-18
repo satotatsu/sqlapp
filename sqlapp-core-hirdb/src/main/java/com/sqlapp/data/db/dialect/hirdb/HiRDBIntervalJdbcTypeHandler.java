@@ -30,6 +30,7 @@ import com.sqlapp.data.interval.Interval;
 import com.sqlapp.data.interval.IntervalValue;
 import com.sqlapp.data.interval.IntervalYearToDay;
 import com.sqlapp.data.interval.IntervalHourToSecond;
+import com.sqlapp.data.schemas.Column;
 
 /**
  * Exact HiRDB decimal interval binding: YYYYMMDD and HHMMSS, both with scale
@@ -40,7 +41,7 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 
 	/**
 	 * Creates an interval handler.
-	 * 
+	 *
 	 * @param type YEAR TO DAY or HOUR TO SECOND
 	 */
 	public HiRDBIntervalJdbcTypeHandler(DataType type) {
@@ -52,6 +53,21 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 	@Override
 	public boolean supportsOtherJdbcBinding() {
 		return true;
+	}
+
+	@Override
+	public String readExpression(String column, Column model) {
+		return "CAST(" + column + " AS DECIMAL(" + width() + ",0))";
+	}
+
+	@Override
+	public String writeExpression(String expression, Column model) {
+		return "CAST(CAST(" + expression + " AS DECIMAL(" + width() + ",0)) AS "
+				+ (type == DataType.INTERVAL_YEAR_TO_DAY ? "INTERVAL YEAR TO DAY" : "INTERVAL HOUR TO SECOND") + ")";
+	}
+
+	private int width() {
+		return type == DataType.INTERVAL_YEAR_TO_DAY ? 8 : 6;
 	}
 
 	@Override
@@ -87,7 +103,7 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 
 	/**
 	 * Converts a canonical interval to the documented packed-decimal value.
-	 * 
+	 *
 	 * @param input interval, canonical ISO interval text, or native BigDecimal
 	 * @return exact scale-zero decimal
 	 */
@@ -128,7 +144,7 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 	/**
 	 * Decodes the driver's decimal representation without floating-point
 	 * conversion.
-	 * 
+	 *
 	 * @param value native decimal, or null
 	 * @return typed canonical interval, or null
 	 */
@@ -157,7 +173,7 @@ public final class HiRDBIntervalJdbcTypeHandler implements JdbcTypeHandler {
 
 	/**
 	 * Produces a HiRDB decimal constant, including the required decimal point.
-	 * 
+	 *
 	 * @param input canonical interval
 	 * @return native decimal SQL literal
 	 */

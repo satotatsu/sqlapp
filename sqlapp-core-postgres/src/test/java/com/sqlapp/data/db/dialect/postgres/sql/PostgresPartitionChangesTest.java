@@ -206,9 +206,8 @@ class PostgresPartitionChangesTest {
 		target.getTables().get("regions_jp").getPartitionParent().setHighValue("'JP', 'KR'");
 		target.getTables().get("regions").getSpecifics().put("postgres.partitionBy", "LIST (lower(region))");
 		target.getTables().get("events").getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
-		List<SqlOperation> operations = DIALECT.createSqlFactoryRegistry()
-				.createSql(original.diff(target,
-						new DefaultSchemaEqualsHandler().setComparePartitions(true).setSkipPartitionChanges(true)));
+		List<SqlOperation> operations = DIALECT.createSqlFactoryRegistry().createSql(original.diff(target,
+				new DefaultSchemaEqualsHandler().setComparePartitions(true).setSkipPartitionChanges(true)));
 		List<String> texts = operations.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
 		assertEquals(List.of(
 				"COMMENT: -- WARNING: not applied, partitioned table public.regions: PARTITION BY LIST (region)"

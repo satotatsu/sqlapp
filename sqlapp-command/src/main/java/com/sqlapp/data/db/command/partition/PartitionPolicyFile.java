@@ -53,14 +53,14 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * (PostgreSQL 14 or later, not with a default partition). With
  * {@code finalizePending: true} a concurrent detach that sqlapp started and
  * that was interrupted is finished first, when the apply allows
- * {@code FINALIZE} and its start record matches. {@code defaultPartition}
- * moves the rows of a new partition out of the default partition, at most
+ * {@code FINALIZE} and its start record matches. {@code defaultPartition} moves
+ * the rows of a new partition out of the default partition, at most
  * {@code maxRows} (required) for one partition, when the apply allows it.
- * {@code interval} is {@code HOUR}, {@code DAY}, {@code MONTH} or
- * {@code YEAR}; a {@code YEAR} may start in another month with
- * {@code yearStartMonth} (1 to 12). {@code retention} is in {@code hours},
- * {@code days}, {@code months} or {@code years}, the unit of the interval.
- * {@code maxPartitions} stops a table that keeps more periods.
+ * {@code interval} is {@code HOUR}, {@code DAY}, {@code MONTH} or {@code YEAR};
+ * a {@code YEAR} may start in another month with {@code yearStartMonth} (1 to
+ * 12). {@code retention} is in {@code hours}, {@code days}, {@code months} or
+ * {@code years}, the unit of the interval. {@code maxPartitions} stops a table
+ * that keeps more periods.
  *
  * Unknown keys, values of the wrong type and missing values are errors; every
  * error is reported with its place, such as {@code policies[1].retention}.
@@ -418,8 +418,8 @@ public final class PartitionPolicyFile {
 		}
 		String expected = interval == null ? null : interval.retentionKey();
 		if (expected != null && !expected.equals(key)) {
-			errors.add(path + ": a " + interval.unit() + " policy keeps its partitions in " + expected + ", not "
-					+ key);
+			errors.add(
+					path + ": a " + interval.unit() + " policy keeps its partitions in " + expected + ", not " + key);
 			return null;
 		}
 		return value.asInt();

@@ -74,20 +74,25 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		}
 		if (metadata.kind() == ResultTypeMetadata.Kind.SCALAR) {
 			if (columnCount != 1) {
-				throw new ResultMappingException("Scalar result type " + metadata.type().getName()
-						+ " requires exactly one column but the query returned " + columnCount, sourceIdentity, null);
+				throw new ResultMappingException(
+						"Scalar result type " + metadata.type().getName()
+								+ " requires exactly one column but the query returned " + columnCount,
+						sourceIdentity, null);
 			}
 			return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.of());
 		}
 		final Map<String, ResultTypeMetadata.Property> properties = metadata.properties();
 		for (final String excluded : excludedProperties) {
 			if (!properties.containsKey(excluded)) {
-				throw new ResultMappingException("Excluded property '" + excluded + "' does not exist on "
-						+ metadata.type().getName(), sourceIdentity, null);
+				throw new ResultMappingException(
+						"Excluded property '" + excluded + "' does not exist on " + metadata.type().getName(),
+						sourceIdentity, null);
 			}
 			if (metadata.kind() == ResultTypeMetadata.Kind.RECORD) {
-				throw new ResultMappingException("Record component '" + excluded
-						+ "' cannot be excluded; every component is a constructor argument", sourceIdentity, null);
+				throw new ResultMappingException(
+						"Record component '" + excluded
+								+ "' cannot be excluded; every component is a constructor argument",
+						sourceIdentity, null);
 			}
 		}
 		final Map<String, Assignment> assigned = new LinkedHashMap<>();
@@ -95,8 +100,9 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		for (final Map.Entry<String, String> entry : explicitColumns.entrySet()) {
 			final int index = indexOfLabel(labels, entry.getKey());
 			if (index < 0) {
-				throw new ResultMappingException("Explicitly mapped column '" + entry.getKey()
-						+ "' is not in the result; columns are " + labels, sourceIdentity, null);
+				throw new ResultMappingException(
+						"Explicitly mapped column '" + entry.getKey() + "' is not in the result; columns are " + labels,
+						sourceIdentity, null);
 			}
 			final ResultTypeMetadata.Property property = properties.get(entry.getValue());
 			if (property == null) {
@@ -130,9 +136,10 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 			}
 		}
 		if (!missing.isEmpty()) {
-			throw new ResultMappingException("No result column for " + metadata.type().getSimpleName()
-					+ " properties " + missing + "; result columns are " + labels
-					+ ". Add the columns or aliases, map them explicitly, or exclude the properties",
+			throw new ResultMappingException(
+					"No result column for " + metadata.type().getSimpleName() + " properties " + missing
+							+ "; result columns are " + labels
+							+ ". Add the columns or aliases, map them explicitly, or exclude the properties",
 					sourceIdentity, null);
 		}
 		return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.copyOf(ordered));
@@ -162,8 +169,7 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 
 	private static void assign(final Map<String, Assignment> assigned, final ResultTypeMetadata.Property property,
 			final int columnIndex, final String label, final String sourceIdentity) {
-		final Assignment previous = assigned.putIfAbsent(property.name(),
-				new Assignment(property, columnIndex, label));
+		final Assignment previous = assigned.putIfAbsent(property.name(), new Assignment(property, columnIndex, label));
 		if (previous != null) {
 			throw new ResultMappingException("Columns '" + previous.label() + "' and '" + label
 					+ "' both map to property '" + property.name() + "'; use SQL aliases or an explicit mapping",
@@ -239,8 +245,9 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 			}
 			return (T) bean;
 		} catch (final InvocationTargetException e) {
-			throw new ResultMappingException("Cannot create " + metadata.type().getName() + " for row " + rowNumber
-					+ ": " + e.getCause(), sourceIdentity, e.getCause());
+			throw new ResultMappingException(
+					"Cannot create " + metadata.type().getName() + " for row " + rowNumber + ": " + e.getCause(),
+					sourceIdentity, e.getCause());
 		} catch (final ReflectiveOperationException e) {
 			throw new ResultMappingException("Cannot create " + metadata.type().getName() + " for row " + rowNumber,
 					sourceIdentity, e);
@@ -252,9 +259,11 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		Object value = resultSet.getObject(columnIndex);
 		if (value == null || resultSet.wasNull()) {
 			if (target.isPrimitive()) {
-				throw new ResultMappingException("Column '" + label + "' is SQL NULL but "
-						+ (propertyName == null ? "the scalar result" : "property '" + propertyName + "'")
-						+ " has primitive type " + target.getName() + "; use a wrapper type", sourceIdentity, null);
+				throw new ResultMappingException(
+						"Column '" + label + "' is SQL NULL but "
+								+ (propertyName == null ? "the scalar result" : "property '" + propertyName + "'")
+								+ " has primitive type " + target.getName() + "; use a wrapper type",
+						sourceIdentity, null);
 			}
 			return null;
 		}

@@ -226,8 +226,7 @@ public final class MigrationModelDataTests {
 			// NULL is not tested, as in dbt; add a notNull test to reject it.
 			final String column = executor.identifier(test.columns().getFirst());
 			yield "SELECT * FROM " + relation + " WHERE " + column + " IS NOT NULL AND " + column + " NOT IN ("
-					+ test.values().stream().map(MigrationModelDataTests::literal).collect(Collectors.joining(", "))
-					+ ")";
+					+ test.values().stream().map(executor::dataTestLiteral).collect(Collectors.joining(", ")) + ")";
 		}
 		case RELATIONSHIPS -> {
 			final String parent = references.apply(test.to());
@@ -243,7 +242,7 @@ public final class MigrationModelDataTests {
 					+ " AND NOT EXISTS (SELECT 1 FROM " + parent + " AS parent_rows WHERE " + String.join(" AND ", on)
 					+ ")";
 		}
-		case EXPRESSION -> "SELECT * FROM " + relation + " WHERE (" + test.expression() + ") IS NOT TRUE";
+		case EXPRESSION -> "SELECT * FROM " + relation + " WHERE " + executor.predicateNotTrue(test.expression());
 		case ROW_COUNT -> null;
 		case SQL -> MigrationModelRunner.resolveSql(plan, executor, new MigrationModel(model.name(), model.schemaName(),
 				stripEnd(test.sql()), MigrationModel.Materialization.VIEW, model.parameters()));
@@ -262,13 +261,6 @@ public final class MigrationModelDataTests {
 			throw new IllegalArgumentException(name + " is both a model and a source; rename one of them.");
 		}
 		return model ? executor.relation(plan.model(name)) : executor.sourceRelation(plan.source(name));
-	}
-
-	private static String literal(final Object value) {
-		if (value instanceof Number || value instanceof Boolean) {
-			return value.toString();
-		}
-		return "'" + value.toString().replace("'", "''") + "'";
 	}
 
 	private static String stripEnd(final String sql) {

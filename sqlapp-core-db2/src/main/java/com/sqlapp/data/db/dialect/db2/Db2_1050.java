@@ -89,4 +89,23 @@ public class Db2_1050 extends Db2_1010 {
 	public Db2SqlBuilder createSqlBuilder() {
 		return super.createSqlBuilder();
 	}
+
+	/**
+	 * {@code VARCHAR(n CODEUNITS32)} declares a character length (Db2 10.5 and later, Unicode databases).
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.DECLARED_UNIT;
+	}
+
+	/**
+	 * Declares {@code CODEUNITS32}, which counts Unicode characters like Oracle
+	 * {@code CHAR} semantics.
+	 */
+	@Override
+	public void declareCharacterLength(final com.sqlapp.data.schemas.Column column) {
+		column.setStringUnits("CODEUNITS32");
+		column.setCharacterSemantics((com.sqlapp.data.schemas.CharacterSemantics) null);
+	}
 }

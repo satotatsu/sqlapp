@@ -44,8 +44,8 @@ import com.sqlapp.jdbc.bulk.MigrationModelTransactionEvidence;
  * comments and dependent views; only its rows are replaced, by TRUNCATE
  * (default) or DELETE, from the result frozen in a temporary stage. A changed
  * structure, an incompatible view and a kind change are rejected unless
- * {@link MigrationModelExecutionSettings#rebuildStructure()} is set; unsupported
- * table features are always rejected.</li>
+ * {@link MigrationModelExecutionSettings#rebuildStructure()} is set;
+ * unsupported table features are always rejected.</li>
  * <li>A structural rebuild (Transform 1b) drops the output without CASCADE,
  * after dropping the selected managed views that depend on it, deepest first.
  * Every model is then built in plan order, so dropped views are recreated when
@@ -169,8 +169,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 
 	/**
 	 * Whether structural rebuilds are supported. Only PostgreSQL itself is
-	 * verified; a product built on this executor must verify transactional DROP
-	 * and CREATE on its engine before it overrides this.
+	 * verified; a product built on this executor must verify transactional DROP and
+	 * CREATE on its engine before it overrides this.
 	 */
 	protected boolean supportsStructuralRebuild() {
 		return getClass() == PostgresMigrationModelExecutor.class;
@@ -289,8 +289,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 							+ connection.getMetaData().getDatabaseProductVersion());
 		validateExecutionConnection(connection);
 		if (settings.rebuildStructure() && !supportsStructuralRebuild())
-			throw new IllegalArgumentException("Structural rebuilds (rebuildStructure) are not supported on "
-					+ dialect.getProductName() + " yet");
+			throw new IllegalArgumentException(
+					"Structural rebuilds (rebuildStructure) are not supported on " + dialect.getProductName() + " yet");
 		this.settings = settings.replacement() == MigrationModelExecutionSettings.Replacement.AUTO
 				? new MigrationModelExecutionSettings(defaultReplacement(), settings.lockTimeout(),
 						settings.rebuildStructure())
@@ -361,8 +361,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	public List<String> reviewModels(Connection connection, List<MigrationModel> models,
 			MigrationModelExecutionSettings settings) throws SQLException {
 		if (settings.rebuildStructure() && !supportsStructuralRebuild())
-			throw new IllegalArgumentException("Structural rebuilds (rebuildStructure) are not supported on "
-					+ dialect.getProductName() + " yet");
+			throw new IllegalArgumentException(
+					"Structural rebuilds (rebuildStructure) are not supported on " + dialect.getProductName() + " yet");
 		boolean previous = rebuildAllowed;
 		rebuildAllowed = settings.rebuildStructure();
 		try {
@@ -695,8 +695,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 					throw new IllegalStateException(
 							"Incremental model " + model.name() + " has no table to merge into");
 				if (knownRebuilds.containsKey(relation(model)))
-					throw new IllegalStateException("Incremental model " + model.name() + " needs a structural rebuild ("
-							+ knownRebuilds.get(relation(model)) + "); run with fullRefresh to rebuild it from all rows");
+					throw new IllegalStateException("Incremental model " + model.name()
+							+ " needs a structural rebuild (" + knownRebuilds.get(relation(model))
+							+ "); run with fullRefresh to rebuild it from all rows");
 				checkKeys(connection, model);
 				execute(connection, upsert(model, relation(model)), Map.of());
 				dropStage(connection);
@@ -827,9 +828,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	// ---------------------------------------------------------------- tree steps
 
 	/**
-	 * Checks the tables a step writes, under the run's locks and before any
-	 * change: each must be an existing plain table that no selected model writes.
-	 * For {@code REPLACE}, deleting their rows must not reach any other table: no
+	 * Checks the tables a step writes, under the run's locks and before any change:
+	 * each must be an existing plain table that no selected model writes. For
+	 * {@code REPLACE}, deleting their rows must not reach any other table: no
 	 * foreign key from outside the written tables references them, they have no
 	 * triggers, rules or row security, and their foreign keys form no cycle.
 	 *
@@ -859,7 +860,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 			}
 			for (MigrationModel model : models) {
 				String modelSchema = model.schemaName() == null ? currentSchema : dialect.unQuote(model.schemaName());
-				if (modelSchema.equals(schema) && dialect.unQuote(model.name()).equals(dialect.unQuote(table.tableName())))
+				if (modelSchema.equals(schema)
+						&& dialect.unQuote(model.name()).equals(dialect.unQuote(table.tableName())))
 					problems.add(relation + " is the output of model " + model.name() + "; a table has one writer");
 			}
 		}
@@ -920,8 +922,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		List<String> order = new ArrayList<>();
 		java.util.Set<Long> remaining = new java.util.LinkedHashSet<>(tables.keySet());
 		while (!remaining.isEmpty()) {
-			Long next = remaining.stream().filter(candidate -> remaining.stream()
-					.noneMatch(other -> !other.equals(candidate) && parents.get(other).contains(candidate)))
+			Long next = remaining.stream()
+					.filter(candidate -> remaining.stream()
+							.noneMatch(other -> !other.equals(candidate) && parents.get(other).contains(candidate)))
 					.findFirst().orElse(null);
 			if (next == null) {
 				problems.add("the foreign keys among " + remaining.stream().map(tables::get).toList()
@@ -984,11 +987,12 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 	 * @param refusals reasons the rebuild must not run
 	 */
 	private record RebuildPlan(String relation, List<Dropped> dropped, List<String> losses, List<String> refusals) {
+		private com.sqlapp.jdbc.bulk.MigrationModelRebuildPlan summary() {
+			return new com.sqlapp.jdbc.bulk.MigrationModelRebuildPlan(relation, views(), losses, refusals);
+		}
+
 		void requireAllowed() {
-			if (!refusals.isEmpty())
-				throw new IllegalArgumentException("Structural rebuild of " + relation
-						+ " is refused; nothing was changed:" + refusals.stream()
-								.map(r -> System.lineSeparator() + "  " + r).collect(Collectors.joining()));
+			summary().requireAllowed();
 		}
 
 		List<String> views() {
@@ -996,16 +1000,15 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		}
 
 		String describe(String reason) {
-			return "rebuild " + relation + " (" + reason + "); recreates views " + views() + "; loses "
-					+ (losses.isEmpty() ? "nothing sqlapp knows of" : losses.toString());
+			return summary().describe(reason);
 		}
 	}
 
 	/**
 	 * Plans the rebuild of an existing output: the views that depend on it,
-	 * directly or through other views, and what dropping them all loses. Each
-	 * view must be a selected, sqlapp-managed view that this run has not built
-	 * yet; any other dependent object refuses the rebuild. Read-only.
+	 * directly or through other views, and what dropping them all loses. Each view
+	 * must be a selected, sqlapp-managed view that this run has not built yet; any
+	 * other dependent object refuses the rebuild. Read-only.
 	 *
 	 * @param review true before a run, when the selection is not known yet
 	 */
@@ -1076,7 +1079,8 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 				statement.setString(i, array);
 			try (var rows = statement.executeQuery()) {
 				while (rows.next())
-					refusals.add(rows.getString(1) + " depends on it; sqlapp Transform drops only selected managed views");
+					refusals.add(
+							rows.getString(1) + " depends on it; sqlapp Transform drops only selected managed views");
 			}
 		}
 		List<String> losses = new ArrayList<>();
@@ -1126,8 +1130,9 @@ public class PostgresMigrationModelExecutor extends AbstractMigrationModelExecut
 		plan.requireAllowed();
 		for (Dropped dropped : plan.dropped()) {
 			String kind = dropped.kind() == 'v' ? "VIEW" : "TABLE";
-			execute(connection, "DROP " + kind + " " + (dropped.depth() == 0 ? relation : dropped.relation())
-					+ " RESTRICT", Map.of());
+			execute(connection,
+					"DROP " + kind + " " + (dropped.depth() == 0 ? relation : dropped.relation()) + " RESTRICT",
+					Map.of());
 			if (dropped.depth() > 0) {
 				outputs.put(dropped.relation(), null);
 				knownRebuilds.remove(dropped.relation());

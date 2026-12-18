@@ -26,9 +26,9 @@ import com.sqlapp.data.parameter.ParameterDefinition;
 import com.sqlapp.data.parameter.ParametersContext;
 
 /**
- * Parameters context that records names the template evaluated but the
- * caller did not supply. Legacy evaluation treats them as null; the facade
- * reports them instead.
+ * Parameters context that records names the template evaluated but the caller
+ * did not supply. Legacy evaluation treats them as null; the facade reports
+ * them instead.
  */
 final class TrackingParametersContext extends ParametersContext {
 

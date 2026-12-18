@@ -232,6 +232,13 @@ public class PartitionApplier {
 				results.add(result);
 			}
 		} finally {
+			if (!context.discarded && support != null) {
+				try {
+					support.runEnded(connection);
+				} catch (SQLException | RuntimeException e) {
+					discard(context, "the session settings could not be put back: " + e.getMessage());
+				}
+			}
 			if (!context.discarded) {
 				try {
 					connection.setAutoCommit(true);
@@ -360,9 +367,13 @@ public class PartitionApplier {
 		Connection connection = context.connection;
 		PartitionApplySupport support = context.support;
 		List<String> executed = new ArrayList<>();
+		List<String> created = new ArrayList<>();
 		Map<String, Long> movedRows = new LinkedHashMap<>();
 		PartitionPolicyResult current = planned;
 		ParentTableIdentity parent = null;
+		PartitionDdlFactory ddlFactory = context.dialect.createPartitionDdlFactory();
+		// DDL that commits on its own: each partition stays once it is created
+		boolean transactional = ddlFactory == null || ddlFactory.isCreateTransactional();
 		try {
 			support.setTimeouts(connection, context.options.lockTimeout(), context.options.statementTimeout());
 			parent = support.resolveParent(connection, planned.schemaName(), planned.tableName());
@@ -423,7 +434,7 @@ public class PartitionApplier {
 						context.stopReason, executed));
 			}
 			for (PlannedPartition create : current.plan().creates()) {
-				if (create.defaultRowMove() != null) {
+				if (create.defaultRowMove() != null && create.defaultRowMove().sql() != null) {
 					String problem = moveDefaultRows(context, current, create, executed, movedRows);
 					if (problem != null) {
 						return rollback(context,
@@ -431,14 +442,22 @@ public class PartitionApplier {
 					}
 					continue;
 				}
+				int queryTimeout = context.support.queryTimeoutSeconds(context.options.statementTimeout());
 				for (SqlOperation operation : create.sql()) {
 					try (Statement statement = connection.createStatement()) {
+						if (queryTimeout > 0) {
+							statement.setQueryTimeout(queryTimeout);
+						}
 						statement.execute(operation.getSqlText());
 					}
 					executed.add(operation.getSqlText());
 				}
+				created.add(create.name());
 			}
 		} catch (SQLException e) {
+			if (!transactional && parent != null && (!executed.isEmpty() || isBroken(context, e))) {
+				return afterNonTransactionalError(context, policy, current, parent, executed, created, e);
+			}
 			endTransaction(context);
 			return result(policy, current, parent, Status.FAILED, support.classify(e), e.getSQLState(),
 					e.getMessage(), executed);
@@ -453,6 +472,7 @@ public class PartitionApplier {
 		}
 		try {
 			connection.commit();
+			transactionEnded(context);
 		} catch (SQLException e) {
 			// The transaction may still be open on the server: a later setAutoCommit or
 			// commit on this connection could commit it. End the session first.
@@ -460,6 +480,34 @@ public class PartitionApplier {
 			return verify(context, policy, current, parent, executed, e);
 		}
 		return result(policy, current, parent, Status.APPLIED, null, null, null, executed).withMovedRows(movedRows);
+	}
+
+	/**
+	 * @return {@code true} when the error left the connection unusable, so the
+	 *         result of the statement is not known
+	 */
+	private static boolean isBroken(Context context, SQLException e) {
+		return context.support.classify(e) == FailureKind.CONNECTION || isClosed(context.connection);
+	}
+
+	/**
+	 * The result after an error on a database whose DDL commits on its own: the
+	 * partitions created before the error stay. When the connection broke, the
+	 * result of the last statement is not known and is read back through a new
+	 * connection.
+	 */
+	private PartitionParentApplyResult afterNonTransactionalError(Context context, PartitionPolicy policy,
+			PartitionPolicyResult current, ParentTableIdentity parent, List<String> executed, List<String> created,
+			SQLException e) {
+		if (isBroken(context, e)) {
+			discard(context, "the result of a statement of " + policy.id() + " is not known");
+			return verify(context, policy, current, parent, executed, e);
+		}
+		endTransaction(context);
+		return result(policy, current, parent, Status.FAILED, context.support.classify(e), e.getSQLState(),
+				e.getMessage() + "; the database commits each statement on its own, so the partitions created before"
+						+ " the error stay: " + String.join(", ", created),
+				executed);
 	}
 
 	/**
@@ -798,9 +846,9 @@ public class PartitionApplier {
 		}
 		for (PartitionDetachRecords.StartedDetach started : matched) {
 			PartitionRunRecorder.DetachTarget recorded = started.target();
-			if (!PartitionExpiry.Mode.CONCURRENTLY.name().equals(started.mode())) {
+			if (!ranOutsideTransaction(context, started.mode())) {
 				return "The start record " + started.source() + " is of a " + started.mode()
-						+ " detach, not a concurrent one.";
+						+ " detach, which runs in a transaction, not of one that can be left pending.";
 			}
 			if (!Objects.equals(recorded.schemaName(), target.schemaName())
 					|| !Objects.equals(recorded.name(), target.name())
@@ -811,6 +859,20 @@ public class PartitionApplier {
 			}
 		}
 		return null;
+	}
+
+	private static boolean ranOutsideTransaction(Context context, String mode) {
+		if (PartitionExpiry.Mode.CONCURRENTLY.name().equals(mode)) {
+			return true;
+		}
+		try {
+			return mode != null && outsideTransaction(context,
+					PartitionExpiry.Mode.valueOf(mode) == PartitionExpiry.Mode.CONCURRENTLY
+							? PartitionDdlFactory.DetachMode.CONCURRENTLY
+							: PartitionDdlFactory.DetachMode.NORMAL);
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
 	}
 
 	/**
@@ -867,7 +929,7 @@ public class PartitionApplier {
 		if (clockProblem != null) {
 			return PartitionExpiryResult.of(PartitionExpiryResult.Status.NOT_APPLIED, clockProblem);
 		}
-		if (expiry.mode() != PartitionExpiry.Mode.CONCURRENTLY) {
+		if (expiry.mode() != PartitionExpiry.Mode.CONCURRENTLY && !outsideTransaction(context, expiry.detachMode())) {
 			return expire(context, policy, created, null);
 		}
 		ConcurrentSession session = new ConcurrentSession();
@@ -876,6 +938,15 @@ public class PartitionApplier {
 		} finally {
 			releaseSession(context, session);
 		}
+	}
+
+	/**
+	 * @return {@code true} when the detach of the mode runs outside a transaction,
+	 *         one statement at a time, as a concurrent detach does
+	 */
+	private static boolean outsideTransaction(Context context, PartitionDdlFactory.DetachMode mode) {
+		PartitionDdlFactory factory = context.dialect.createPartitionDdlFactory();
+		return factory != null && factory.requiresNoTransaction(mode);
 	}
 
 	/**
@@ -1063,6 +1134,7 @@ public class PartitionApplier {
 		}
 		try {
 			connection.commit();
+			transactionEnded(context);
 		} catch (SQLException e) {
 			discard(context, "the commit result of the expiry operations of " + policy.id() + " is not known");
 			return verifyExpiry(context, parent, targets, executed, names, deferred, e);
@@ -1111,18 +1183,13 @@ public class PartitionApplier {
 			PlannedPartition detach = detaches.get(i);
 			PartitionRunRecorder.DetachTarget target = targets.get(i);
 			try {
-				for (SqlOperation operation : detach.sql()) {
-					try (Statement statement = connection.createStatement()) {
-						statement.execute(operation.getSqlText());
-					}
-					executed.add(operation.getSqlText());
-				}
+				support.executeDetach(connection, parent, detach, executed);
 			} catch (SQLException | RuntimeException e) {
 				SQLException sqlException = findSqlException(e);
 				FailureKind kind = sqlException != null ? support.classify(sqlException) : FailureKind.OTHER;
 				PartitionExpiryResult failed = new PartitionExpiryResult(PartitionExpiryResult.Status.FAILED, kind,
 						sqlException != null ? sqlException.getSQLState() : null,
-						"The concurrent detach of " + target.name() + " failed: "
+						"The detach of " + target.name() + " outside a transaction failed: "
 								+ (sqlException != null ? sqlException.getMessage() : e.toString()),
 						executed, names, deferred);
 				PartitionExpiryResult after = afterConcurrentError(context, parent, target, failed, sqlException);
@@ -1466,6 +1533,7 @@ public class PartitionApplier {
 		}
 		try {
 			connection.commit();
+			transactionEnded(context);
 		} catch (SQLException e) {
 			discard(context, "the commit result of the " + (archive ? "archive" : "drop") + " of "
 					+ operation.qualifiedName() + " is not known");
@@ -1832,6 +1900,10 @@ public class PartitionApplier {
 			return true;
 		}
 		DefaultRowMove move = create.defaultRowMove();
+		if (move.sql() == null) {
+			// the split moved the rows with the creation, in one statement
+			return false;
+		}
 		Table parentTable = new Table(current.tableName());
 		parentTable.setSchemaName(current.schemaName());
 		return reader.count(parentTable,
@@ -1897,6 +1969,23 @@ public class PartitionApplier {
 			context.connection.rollback();
 		} catch (SQLException | RuntimeException e) {
 			discard(context, "a rollback failed: " + e.getMessage());
+			return;
+		}
+		transactionEnded(context);
+	}
+
+	/**
+	 * Lets the dialect release what belongs to the session after a transaction,
+	 * such as MySQL named locks. When it fails, the connection is discarded.
+	 */
+	private static void transactionEnded(Context context) {
+		if (context.discarded || context.support == null) {
+			return;
+		}
+		try {
+			context.support.transactionEnded(context.connection);
+		} catch (SQLException | RuntimeException e) {
+			discard(context, "the session locks could not be released: " + e.getMessage());
 		}
 	}
 

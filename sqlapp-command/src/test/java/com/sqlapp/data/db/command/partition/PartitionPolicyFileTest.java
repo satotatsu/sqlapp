@@ -184,6 +184,7 @@ class PartitionPolicyFileTest {
 		assertTrue(message.contains("policies[1].expiry.finalizePending"), message);
 		assertTrue(message.contains("policies[2].expiry.mode: one of [NORMAL, CONCURRENTLY]"), message);
 	}
+
 	@Test
 	void readsArchiveAndDrop() {
 		List<PartitionPolicy> policies = PartitionPolicyFile.read("""
@@ -353,8 +354,8 @@ class PartitionPolicyFileTest {
 				"""));
 		String message = e.getMessage();
 		for (String expected : List.of("policies[0].yearStartMonth: only a YEAR policy",
-				"policies[1].yearStartMonth: a month of 1 to 12", "policies[2].retention: a HOUR policy keeps its partitions in hours",
-				"policies[3].maxPartitions")) {
+				"policies[1].yearStartMonth: a month of 1 to 12",
+				"policies[2].retention: a HOUR policy keeps its partitions in hours", "policies[3].maxPartitions")) {
 			assertTrue(message.contains(expected), expected + " in " + message);
 		}
 	}

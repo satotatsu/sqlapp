@@ -73,7 +73,7 @@ final class TransferSchemaDifferencePreparation {
 			after.getTables().add(target);
 			if (old != null) {
 				if (crossProduct) {
-					keepTargetDetails(old, target);
+					keepTargetDetails(old, target, registry.getDialect());
 					TransferCheckConversions.keepEquivalentChecks(old, target, registry.getDialect());
 				}
 				TransferDefaultConversions.keepEquivalentDefaults(old, target, registry.getDialect());
@@ -234,7 +234,33 @@ final class TransferSchemaDifferencePreparation {
 	 * type is the target default, and NOT DEFERRABLE or the natural NULLS order of
 	 * a key column is what a target without these attributes already does.
 	 */
+	/**
+	 * Keeps the length unit the target reports when the planned column has the
+	 * same unit, or when the target cannot declare one: the unit then follows from
+	 * the type and is not a difference.
+	 */
+	private static void keepLengthUnit(com.sqlapp.data.schemas.Column existing, com.sqlapp.data.schemas.Column column,
+			com.sqlapp.data.db.dialect.Dialect dialect) {
+		if (column.getDataType() == null || !column.getDataType().isCharacter())
+			return;
+		final boolean declared = dialect != null && dialect.getCharacterLengthSupport(
+				column.getDataType()) == com.sqlapp.data.db.dialect.CharacterLengthSupport.DECLARED_UNIT;
+		if (!declared || unit(column) == unit(existing)) {
+			column.setCharacterSemantics(existing.getCharacterSemantics());
+			column.setStringUnits(existing.getStringUnits());
+		}
+	}
+
+	private static com.sqlapp.data.schemas.CharacterSemantics unit(com.sqlapp.data.schemas.Column column) {
+		final var unit = com.sqlapp.data.db.dialect.CharacterLengths.semantics(column, null);
+		return unit == null ? com.sqlapp.data.schemas.CharacterSemantics.Byte : unit;
+	}
+
 	static void keepTargetDetails(Table old, Table target) {
+		keepTargetDetails(old, target, null);
+	}
+
+	static void keepTargetDetails(Table old, Table target, com.sqlapp.data.db.dialect.Dialect dialect) {
 		replaceSpecifics(old.getSpecifics(), target.getSpecifics());
 		// Internal object ids and storage names belong to each database.
 		target.setId(old.getId());
@@ -249,6 +275,7 @@ final class TransferSchemaDifferencePreparation {
 				column.setCollation(existing.getCollation());
 			if (column.getCharacterSet() == null)
 				column.setCharacterSet(existing.getCharacterSet());
+			keepLengthUnit(existing, column, dialect);
 		}
 		if (target.getCollation() == null)
 			target.setCollation(old.getCollation());
