@@ -438,4 +438,13 @@ public class Db2 extends Dialect {
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
 	}
+
+	/**
+	 * Db2 before 10.5 counts bytes ({@code OCTETS}); Db2 10.5 declares {@code CODEUNITS32}.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
 }

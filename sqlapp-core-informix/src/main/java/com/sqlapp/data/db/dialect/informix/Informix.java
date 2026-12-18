@@ -328,4 +328,12 @@ public class Informix extends Dialect {
 		return super.getSqlValueDefinition(column, value);
 	}
 
+	/**
+	 * {@code CHAR(n)}, {@code VARCHAR(n)} and {@code NVARCHAR(n)} count bytes.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
 }

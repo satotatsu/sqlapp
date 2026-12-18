@@ -466,4 +466,13 @@ public class HiRDB extends Dialect {
 			return "M" + toStringLiteral(text);
 		return super.getSqlValueDefinition(column, value);
 	}
+
+	/**
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes; {@code NCHAR} holds only double-byte national characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
+	}
 }

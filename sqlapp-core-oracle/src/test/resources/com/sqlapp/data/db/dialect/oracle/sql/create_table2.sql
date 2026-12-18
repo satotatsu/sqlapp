@@ -1,7 +1,7 @@
 CREATE TABLE "tableA"
 (
 	  "cola" NUMBER(10,0)
-	, "colb" VARCHAR2(50 Char)
+	, "colb" VARCHAR2(50 CHAR)
 	, "colc" DATE
 )
 INITRANS 2

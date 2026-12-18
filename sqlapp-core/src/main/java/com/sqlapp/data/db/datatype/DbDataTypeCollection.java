@@ -248,9 +248,15 @@ public class DbDataTypeCollection implements Serializable {
 				if (dbDataType != null) {
 					return dbDataType;
 				}
-				dbDataType = getDbTypeLengthInternal(type.getNationalSurrogate(), columnSize, typeSet);
-				if (dbDataType != null) {
-					return dbDataType;
+				// A national type the dialect supports, but not at this length, stays
+				// national (SQL Server NCHAR(5000) is NVARCHAR(MAX), not CHAR(5000)): the
+				// non-national type is tried only after the national surrogates.
+				final boolean keepNational = type.isNationalCharacter() && dataTypeMap.containsKey(type);
+				if (!keepNational) {
+					dbDataType = getDbTypeLengthInternal(type.getNationalSurrogate(), columnSize, typeSet);
+					if (dbDataType != null) {
+						return dbDataType;
+					}
 				}
 				if (type.getUpperSurrogate() != null) {
 					dbDataType = getDbType(type.getUpperSurrogate(), columnSize, typeSet);
@@ -261,6 +267,12 @@ public class DbDataTypeCollection implements Serializable {
 				dbDataType = getDbType(surrogate, columnSize, typeSet);
 				if (dbDataType != null) {
 					return dbDataType;
+				}
+				if (keepNational) {
+					dbDataType = getDbTypeLengthInternal(type.getNationalSurrogate(), columnSize, typeSet);
+					if (dbDataType != null) {
+						return dbDataType;
+					}
 				}
 				return getMaxDbDataType(type, type.getUpperSurrogate(), surrogate);
 			}

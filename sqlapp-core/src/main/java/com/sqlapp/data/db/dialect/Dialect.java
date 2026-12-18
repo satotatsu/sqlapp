@@ -144,6 +144,53 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * How this dialect keeps a length of the character type that counts characters
+	 * ({@link com.sqlapp.data.schemas.CharacterSemantics#Char}). Dialects override
+	 * this to state the unit of their lengths; {@link CharacterLengths} uses it
+	 * when a Schema is created on another product.
+	 *
+	 * @param dataType {@link DataType#CHAR} or {@link DataType#VARCHAR}
+	 * @return the support; {@link CharacterLengthSupport#UNKNOWN} by default
+	 */
+	public CharacterLengthSupport getCharacterLengthSupport(final DataType dataType) {
+		return CharacterLengthSupport.UNKNOWN;
+	}
+
+	/**
+	 * Unit of a length declared without a unit on this dialect.
+	 *
+	 * @param dataType {@link DataType#CHAR} or {@link DataType#VARCHAR}
+	 * @return {@code Char} when lengths count characters, {@code Byte} when they
+	 *         count bytes, {@code null} when a database setting decides or the
+	 *         unit is not known
+	 */
+	public com.sqlapp.data.schemas.CharacterSemantics getDefaultCharacterSemantics(final DataType dataType) {
+		switch (getCharacterLengthSupport(dataType)) {
+		case CHARACTERS:
+			return com.sqlapp.data.schemas.CharacterSemantics.Char;
+		case NATIONAL_TYPES:
+		case BYTES:
+			return com.sqlapp.data.schemas.CharacterSemantics.Byte;
+		default:
+			return null;
+		}
+	}
+
+	/**
+	 * Marks a {@code CHAR} or {@code VARCHAR} column so that this dialect declares
+	 * its length in characters. Called only when
+	 * {@link #getCharacterLengthSupport(DataType)} is
+	 * {@link CharacterLengthSupport#DECLARED_UNIT}. The default records
+	 * {@code Char} semantics, which the SQL builder writes when the data type
+	 * supports both units.
+	 *
+	 * @param column the column to change
+	 */
+	public void declareCharacterLength(final Column column) {
+		column.setCharacterSemantics(com.sqlapp.data.schemas.CharacterSemantics.Char);
+	}
+
+	/**
 	 * Recognition and rendering of column default expressions for migration between
 	 * dialects.
 	 *

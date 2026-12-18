@@ -304,4 +304,13 @@ public class Spanner extends Dialect {
 		}
 		return builder.append('\'').toString();
 	}
+
+	/**
+	 * {@code STRING(n)} counts Unicode characters.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
 }

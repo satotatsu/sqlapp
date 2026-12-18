@@ -578,6 +578,15 @@ public class Oracle extends Dialect {
 	}
 
 	/**
+	 * {@code VARCHAR2(n CHAR)} and {@code CHAR(n CHAR)} declare a character length.
+	 */
+	@Override
+	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
+			final com.sqlapp.data.db.datatype.DataType dataType) {
+		return com.sqlapp.data.db.dialect.CharacterLengthSupport.DECLARED_UNIT;
+	}
+
+	/**
 	 * Oracle: inline view alias without AS; q'[...]' quoting is recognized. COUNT(*) is
 	 * returned as NUMBER and validated as an exact integral value by callers.
 	 */
