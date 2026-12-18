@@ -113,17 +113,136 @@ gradlew :sqlapp-core-phoenix:publish -x test
     the plan made before the finish listed.
   - Records in another runs directory are not seen: such a detach is finished
     by hand.
-- DROP and archive later.
+- ARCHIVE and DROP of tables that sqlapp detached are implemented (2026-12-12; spec
+  docs/development/partition-retirement.md) and verified on PostgreSQL 11.22, 14.22
+  and 18.4 (PostgresPartitionRetirementTest, 8 cases): detach -> archive (pkey index
+  moves) -> drop after the delay, RESTRICT failure on a dependent view (2BP01),
+  name collision plan error, approved plan with ARCHIVE_TABLE/tableId and rejection
+  after a rename, table lock timeout (55P03), parent owner without child ownership.
+- Foreign partition acceptance cases rechecked 2026-12-12 on PostgreSQL 11.22 and
+  18.4 (PostgresForeignPartitionTest, file_fdw): expired foreign child reported as
+  EXPIRED_NOT_AUTOMATIC and left attached, current foreign child not created again
+  (no 42P17), oldest ordinary child detached. Both pass.
+- Schema diff and partitions (2026-12-12, maintainer decision): partitions are
+  maintained by partition policy; DefaultSchemaEqualsHandler#comparePartitions
+  (default false) leaves the partitions of a partitioned table on both sides out
+  of the diff (PostgreSQL PARTITION OF tables, Partition/SubPartition lists, the
+  derived partition count). Before this, a diff against a fixed XML emitted
+  DROP TABLE for partitions the maintenance created (checked). New partitioned
+  tables are still created with partitions; the partition key is still compared.
+  PostgresAlterSchema/CatalogFactory now re-diff with the original equals handler.
+- Products built on PostgreSQL (2026-12-12, Docker):
+  - YugabyteDB 2025.2.0.0-b131 (YSQL 15.12): enabled on condition in Yugabyte15.
+    Apply needs yb_ddl_transaction_block_enabled on (tserver flag, postmaster
+    context; off by default in 2025.2); with it DETACH/SET SCHEMA/DROP roll back.
+    LOCK TABLE ACCESS EXCLUSIVE needs enable_object_locking_for_table_locks (master
+    and tserver, requires the DDL flag), else 0A000. LOCK TABLE and advisory lock
+    waits ignore lock_timeout (~2 s, XX000 "Timed out waiting"). DETACH CONCURRENTLY
+    was accepted but is not offered; FINALIZE 0A000 (Codex). 3 dockerTest cases
+    passed. 2026.1.2.0-b137 (build default): DDL flag also off by default; the same
+    3 cases pass; LOCK TABLE wait ends at lock_timeout with 55P03 there.
+    Multi-node (2026-12-12, 3 nodes of 2025.2.0.0 and 2026.1.2.0): system_identifier
+    of pg_control_system() differs by node, so archive/drop through another node
+    found no detach record (NO_CHANGE) and an approved plan was rejected. Fixed:
+    YugabytePartitionApplySupport identifies the cluster by universe_uuid of
+    yb_servers() (same on every node, readable without privileges). Advisory
+    locks are cluster-wide; a lock is released a few seconds after its session
+    ends. YugabytePartitionMultiNodeTest: 2 cases pass on both versions.
+  - AlloyDB Omni 17.9.0: partition DDL behaves as PostgreSQL 17, and settings such
+    as alloydb_omni_atomic exist, but whether cloud AlloyDB lacks them cannot be
+    checked, so Omni stays disabled with cloud AlloyDB. Aurora and EDB: not
+    available, disabled.
+- Default-partition row move (2026-12-12, spec docs/development/partition-default-rows.md,
+  maintainer decisions: writers wait on SHARE ROW EXCLUSIVE up to lock_timeout, a
+  published table is a warning): policy defaultPartition {moveRows, maxRows}, task
+  allowDefaultRowMove (default false, else NOT_ALLOWED). The plan counts rows of
+  each new range in the default partition in one query (LIMIT maxRows+1, or 1
+  without moveRows -> DEFAULT_PARTITION_HAS_ROWS); CREATE_PARTITION_MOVING_DEFAULT_ROWS
+  in approved plans. Found in Docker: a publication with pubdelete rejects the
+  DELETE without replica identity (55000) -> added as a precondition
+  (DEFAULT_ROWS_NOT_MOVABLE); PostgreSQL 18 also rejects REPLICA IDENTITY FULL with
+  unpublished generated columns (left to the DDL, rolls back). PostgresPartition
+  DefaultRowsTest: 10 cases pass on 11.22, 14.22 and 18.4 (approved plan with an
+  extra row, identity kept, generated column, lock timeout, attach failure rolls
+  back, trigger, FK, publication). Commit-unknown verification checked on 18.4
+  (proxy connection failing commit after real commit -> VERIFIED_APPLIED, after
+  rollback -> VERIFIED_NOT_APPLIED). YugabyteDB 2025.2.0.0 and 2026.1.2.0: move,
+  writer lock -> LOCK_TIMEOUT (nothing changed), no table-level locks -> 0A000
+  (nothing changed); enabled in YugabytePartitionDdlFactory.
 - User documentation (docs/gradle-plugin/partition-maintenance.md and the ja
   translation) covers plan, apply, expiry (NORMAL, CONCURRENTLY) and FINALIZE.
   The ja task-reference keeps its older manifest hash because of earlier drift.
 - Pending decisions:
-  - Partition keys that mix columns and expressions: expression elements are kept
-    as ReferenceColumn names; Partitioning.expression cannot be combined with columns.
-  - Date converters still drop unread trailing text in the lenient prefix
-    fallback of AbstractJava8DateConverter#parseDate. Partition bounds no longer
-    use the converters (StrictPartitionValueParser), but other uses still do.
-    Decide whether to fail there (conflicts with "convert as much as possible").
+  - Decided 2026-12-12 (maintainer): partition keys that mix columns and
+    expressions are an ordered list; ReferenceColumn has `expression` (XML
+    <column expression="..."/>). PostgreSQL reader/CREATE use it; round trip
+    without the read key text checked on 10.23 and 18.4.
+  - Decided 2026-12-12 (maintainer): same-database values are parsed strictly
+    (StrictPartitionValueParser); general date converters stay lenient for
+    external data and migrations. Warn on dropped trailing text once converters
+    can report warnings.
+  - Implemented 2026-12-12: RANGE key of one expression (spec
+    docs/development/partition-expression-keys.md). PostgresNodeTree reads
+    partexprs; PostgresPartitionKeyRecognizer checks funcid (resolved by
+    signature), args, CONST text unit/zone, VAR column/type, result type and
+    default opclass. Docker PostgresPartitionExpressionKeyTest 9 passed:
+    10.23/18.4 timestamp month (user public.date_trunc first in search_path ->
+    unsupported, misaligned bound, unit mismatch), 11.22/18.4 month edges
+    (last microsecond, 29 Feb, year end) and AT TIME ZONE day (rows around
+    Tokyo midnight, other zone, '+09'), 15 refuses the 3-argument key
+    (not IMMUTABLE), 16/18.4 3-argument month with DB-computed bounds, row
+    move, retention DETACH and misaligned bound. Not run: DST zone,
+    CONCURRENTLY/FINALIZE, maxRows with an expression key.
+  - Implemented 2026-12-13: HOUR and YEAR intervals (spec
+    docs/development/partition-intervals.md). Maintainer decisions: UTC is
+    chosen with timeZone (still required); HOUR on timestamptz in a zone with
+    any future offset change -> TIME_ZONE_NOT_FIXED; fiscal year
+    (yearStartMonth) included; many partitions -> dialect warning (PostgreSQL
+    1,000) plus optional maxPartitions error. Docker
+    PostgresPartitionIntervalTest 8 passed: hourly timestamptz UTC with expiry
+    and New York refused (10.23/18.4), hourly default-row move on timestamp and
+    date_trunc('hour') (11.22/18.4), fiscal year with expiry and
+    date_trunc('year') (10.23/18.4), 3-argument hour in Tokyo (16/18.4).
+  - Review fixes 2026-12-13 (Codex review): (1) a lost commit verified on
+    reconnect stopped the loop but reported VERIFIED_APPLIED; now NOT_APPLIED
+    naming the targets left (archive, drop, CONCURRENTLY detach), unit tests
+    for ARCHIVE and DROP with two targets. (2) PG 18.4 accepts the same
+    expression or column twice in a key; ReferenceColumnCollection merged them
+    by name. Partition keys now keep each position (model, XML read, CREATE);
+    Docker PostgresPartitionOfRoundTripTest covers both. Also clarified that
+    maxPartitions counts policy periods, not existing partitions.
+  - Expression keys, the cases left unrun above, Docker 2026-12-13
+    (PostgresPartitionExpressionKeyTest, 16 passed): America/New_York
+    2027-03-14 (23 h) and 2027-11-07 (25 h) by day with AT TIME ZONE
+    (11.22/18.4) and the 3-argument form (16/18.4, DB-computed bounds
+    05:00Z-04:00Z), a March month across the DST change; maxRows exceeded is
+    DEFAULT_ROWS_OVER_LIMIT in the plan, exactly maxRows rows are moved
+    (18.4); DETACH CONCURRENTLY, a detach interrupted by an open reader
+    (lock_timeout -> PENDING_DETACH), no new detach without FINALIZE, then
+    FINALIZE from the records (14/18.4). Note: an open reader also blocks the
+    creation (CREATE ... PARTITION OF locks the parent); the creation fails at
+    lock_timeout and the expiry is not run, as designed. No fixes needed.
+  - MySQL stage 1 (plan and create), 2026-12-18, spec
+    docs/development/partition-mysql.md (approved 2026-12-13). Core: upper-
+    bound-only factories (PartitionDdlFactory.upperBoundsOnly), MAXVALUE split
+    as a default-row move without SQL, missing periods below the current one
+    (PERIODS_MISSING), non-transactional creation (FAILED keeps the partitions
+    created before), PartitionApplySupport.queryTimeoutSeconds. Docker
+    MySqlPartitionMaintenanceTest 19 passed on mysql:8.0/8.4/9 (Docker Hub
+    tags of 2026-12-18). Found on Docker: INNODB_TABLES needs PROCESS (parent
+    id 0 without it); max_execution_time does not limit DDL (JDBC query
+    timeout used instead); RANGE COLUMNS on DATETIME keeps the bound with its
+    time. Not run: lost connection during DDL, Group Replication identity.
+  - MySQL stage 2 (expiry), 2026-12-18: detach = CREATE LIKE, REMOVE
+    PARTITIONING, LOCK TABLES both, EXCHANGE, DROP PARTITION, UNLOCK, run like
+    a concurrent detach (factory requiresNoTransaction, core
+    PartitionApplySupport.executeDetach runs only the steps left, with
+    emptiness checks). Checked on 8.4: EXCHANGE swaps TABLE_IDs (detached table
+    keeps the partition's id), RENAME TABLE keeps it, EXCHANGE/DROP PARTITION/
+    RENAME/DROP work under LOCK TABLES and information_schema stays readable.
+    Parent id is now 0 (name only): MIN(TABLE_ID) changes when the lowest
+    partition is dropped. Expiry needs PROCESS. Docker MySqlPartitionExpiryTest
+    8 passed (8.0/8.4/9), stage 1 19 and PG partition Docker tests 48 passed.
   - SQL Server RANGE LEFT/RIGHT does not match the PartitionBound RANGE rule
     (lower inclusive, upper exclusive). Handle when SQL Server is supported.
 

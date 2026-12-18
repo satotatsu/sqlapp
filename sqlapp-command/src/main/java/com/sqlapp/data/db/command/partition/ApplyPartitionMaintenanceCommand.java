@@ -32,7 +32,10 @@ import lombok.Setter;
  * partitions of the current and the coming periods. Expired partitions are
  * detached only when the policy has an {@code expiry} operation and
  * {@link #getAllowedExpiryOperations()} allows it; otherwise they are reported.
- * A policy operation that is not allowed fails the run.
+ * A policy operation that is not allowed fails the run. Rows of a new partition
+ * are moved out of the default partition only when the policy asks for it and
+ * {@link #isAllowDefaultRowMove()} allows it; otherwise the table is
+ * {@code NOT_ALLOWED}.
  * <p>
  * The run is recorded under {@link #getRunDirectory()}, by default
  * {@code <directory of the policy file>/partition-maintenance/runs}. When the
@@ -66,6 +69,11 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 	 * operations to run.
 	 */
 	private Duration maxClockSkew = PartitionApplyOptions.DEFAULT_MAX_CLOCK_SKEW;
+	/**
+	 * Allows moving rows out of the default partition when a policy asks for it;
+	 * false by default.
+	 */
+	private boolean allowDefaultRowMove;
 
 	private Clock clock = Clock.systemUTC();
 
@@ -82,7 +90,7 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 		final PartitionApprovedPlan approved = approvedPlanFile == null ? null
 				: ApprovedPlanFile.read(approvedPlanFile);
 		final PartitionApplyOptions options = new PartitionApplyOptions(null, lockTimeout, statementTimeout, null,
-				approved, allowedExpiryOperations, maxClockSkew);
+				approved, allowedExpiryOperations, maxClockSkew, allowDefaultRowMove);
 		final FileRunRecorder recorder = new FileRunRecorder(runDirectory().toPath());
 		final DataSource dataSource = getDataSource();
 		Connection connection = null;
@@ -104,6 +112,9 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.expiry().status()).toList()
 					+ ", finish of pending detaches "
 					+ result.results().stream().map(r -> r.policyId() + "=" + r.recovery().status()).toList()
+					+ ", archive "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.archive().status()).toList() + ", drop "
+					+ result.results().stream().map(r -> r.policyId() + "=" + r.drop().status()).toList()
 					+ (result.recordFailed() ? ", the end of the run could not be recorded" : "") + "; see "
 					+ runRecordDirectory);
 		}
@@ -149,6 +160,28 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 		return new File(parent, DEFAULT_RUN_DIRECTORY);
 	}
 
+	private static void retirement(final StringBuilder builder, final String kind, final PartitionExpiryResult retire) {
+		if (retire.status() == PartitionExpiryResult.Status.NONE) {
+			return;
+		}
+		builder.append("  ").append(kind).append(" [").append(retire.status()).append(']');
+		if (retire.failureKind() != null) {
+			builder.append(' ').append(retire.failureKind());
+		}
+		if (retire.sqlState() != null) {
+			builder.append(" SQLSTATE ").append(retire.sqlState());
+		}
+		if (retire.message() != null) {
+			builder.append(": ").append(retire.message());
+		}
+		builder.append('\n');
+		retire.executedSql().forEach(sql -> builder.append("    ").append(sql).append('\n'));
+		if (retire.deferredByLimit() > 0) {
+			builder.append("  detached tables left for later runs (").append(kind).append("): ")
+					.append(retire.deferredByLimit()).append('\n');
+		}
+	}
+
 	private static String summary(final PartitionApplyResult result) {
 		final StringBuilder builder = new StringBuilder();
 		builder.append("Partition maintenance run ").append(result.run().runId()).append(" at ")
@@ -171,6 +204,8 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 				builder.append(" (the result could not be recorded)");
 			}
 			builder.append('\n');
+			table.movedRows().forEach((partition, rows) -> builder.append("  moved ").append(rows)
+					.append(" rows from the default partition into ").append(partition).append('\n'));
 			final PartitionExpiryResult recovery = table.recovery();
 			if (recovery.status() != PartitionExpiryResult.Status.NONE) {
 				builder.append("  finish of a pending detach [").append(recovery.status()).append(']');
@@ -200,6 +235,8 @@ public class ApplyPartitionMaintenanceCommand extends AbstractDataSourceCommand 
 				builder.append("  expired partitions left for later runs: ").append(expiry.deferredByLimit())
 						.append('\n');
 			}
+			retirement(builder, "archive", table.archive());
+			retirement(builder, "drop", table.drop());
 		}
 		return builder.toString();
 	}

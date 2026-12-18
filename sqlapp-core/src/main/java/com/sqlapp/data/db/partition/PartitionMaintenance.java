@@ -94,13 +94,13 @@ public final class PartitionMaintenance {
 				schema.getTables().forEach(t -> otherNames.add(t.getName()));
 			}
 			PartitionPlan plan = planner.plan(policy, table, partitions, otherNames, ddlFactory,
-					environment.identifierLimit(), baseTime);
+					environment.identifierLimit(), baseTime, resolved.defaultRows(), resolved.keys());
 			issues.addAll(plan.issues());
 			String stateFingerprint = stateFingerprint(environment, dialect, table, plan, partitions);
-			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime + '\n'
-					+ plan.currentPeriodStart() + '\n' + periods(plan));
-			results.add(new PartitionPolicyResult(policy, status(plan, issues), table.getSchemaName(), table.getName(),
-					plan, issues, policyFingerprint, stateFingerprint, planId));
+			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime
+					+ '\n' + plan.currentPeriodStart() + '\n' + periods(plan));
+			results.add(new PartitionPolicyResult(policy, status(plan, issues), table.getSchemaName(),
+					table.getName(), plan, issues, policyFingerprint, stateFingerprint, planId));
 		}
 		return new PartitionMaintenanceResult(baseTime, environment, results);
 	}
@@ -169,10 +169,11 @@ public final class PartitionMaintenance {
 	 * @return digest of the policy with its defaults resolved
 	 */
 	public static String policyFingerprint(PartitionPolicy policy) {
-		return PartitionPlanner
-				.sha256(String.join("\n", policy.id(), String.valueOf(policy.schemaName()), policy.tableName(),
-						policy.interval().toString(), policy.timeZone().getId(), String.valueOf(policy.ahead()),
-						String.valueOf(policy.retention()), policy.nameTemplate(), String.valueOf(policy.expiry())));
+		return PartitionPlanner.sha256(String.join("\n", policy.id(), String.valueOf(policy.schemaName()),
+				policy.tableName(), policy.interval().toString(), policy.timeZone().getId(),
+				String.valueOf(policy.ahead()), String.valueOf(policy.retentionText()), policy.nameTemplate(),
+				String.valueOf(policy.expiry()), String.valueOf(policy.defaultPartition()))
+				+ (policy.maxPartitions() == null ? "" : "\nmaxPartitions=" + policy.maxPartitions()));
 	}
 
 	private static String stateFingerprint(PartitionEnvironment environment, Dialect dialect, Table table,
@@ -182,13 +183,12 @@ public final class PartitionMaintenance {
 				.append(dialect).append('\n')
 				.append(environment.identifierLimit() == null ? null : environment.identifierLimit().describe())
 				.append('\n').append(qualified(table.getSchemaName(), table.getName())).append('\n')
-				.append(plan.keyColumn()).append('\n')
-				.append(plan.keyClass() == null ? null : plan.keyClass().getName()).append('\n');
+				.append(plan.key() == null ? plan.keyColumn() + "\nnull" : plan.key().fingerprint()).append('\n');
 		partitions.stream()
 				.sorted(Comparator.comparing((ExistingPartition p) -> String.valueOf(p.schemaName()))
 						.thenComparing(ExistingPartition::name))
-				.forEach(p -> builder.append(qualified(p.schemaName(), p.name())).append('|').append(p.bound().type())
-						.append('|')
+				.forEach(p -> builder.append(qualified(p.schemaName(), p.name())).append('|')
+						.append(p.bound().type()).append('|')
 						.append(p.bound().expression() != null ? p.bound().expression() : p.bound().toString())
 						.append(p.kind() == ExistingPartition.Kind.TABLE ? "" : "|" + p.kind())
 						.append(p.detachPending() ? "|detachPending" : "").append('\n'));
@@ -199,7 +199,11 @@ public final class PartitionMaintenance {
 		StringBuilder builder = new StringBuilder();
 		for (PlannedPartition create : plan.creates()) {
 			builder.append(create.name()).append('|').append(create.bound().lower()).append('|')
-					.append(create.bound().upper()).append('\n');
+					.append(create.bound().upper());
+			if (create.defaultRowMove() != null) {
+				builder.append("|moveDefaultRows|").append(create.defaultRowMove().rows());
+			}
+			builder.append('\n');
 		}
 		for (PlannedPartition finalize : plan.finalizes()) {
 			builder.append("finalize|").append(finalize.schemaName()).append('.').append(finalize.name()).append('\n');

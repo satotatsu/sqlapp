@@ -493,7 +493,8 @@ class PostgresMigrationModelIntegrationTest {
 		assertEquals(1, scalar("SELECT id FROM " + schema + ".\"Order\""));
 	}
 
-	// ------------------------------------------------------------ structural rebuild
+	// ------------------------------------------------------------ structural
+	// rebuild
 
 	static final MigrationModelExecutionSettings REBUILD = new MigrationModelExecutionSettings(Replacement.AUTO, null,
 			true);
@@ -573,7 +574,8 @@ class PostgresMigrationModelIntegrationTest {
 		assertEquals(3, scalar("SELECT extra FROM " + schema + ".v"));
 		assertEquals(2, scalar("SELECT id FROM " + schema + ".v2"));
 		assertEquals(2, scalar("SELECT id FROM " + schema + ".w"));
-		// b is a table that reads v by data, not by catalog dependency: kept, rows replaced.
+		// b is a table that reads v by data, not by catalog dependency: kept, rows
+		// replaced.
 		assertEquals(bOid, scalar("SELECT '" + schema + ".b'::regclass::oid"));
 		assertEquals(0L, scalar("SELECT count(*) FROM pg_indexes WHERE indexname='a_extra'"));
 		assertEquals(false, scalar("SELECT has_table_privilege('public', '" + schema + ".v', 'SELECT')"));
@@ -613,7 +615,8 @@ class PostgresMigrationModelIntegrationTest {
 		assertEquals(1, review.size(), review.toString());
 		executor.materialize(connection, table, "SELECT 'y'::text AS id");
 		var failing = executor;
-		assertThrows(SQLException.class, () -> failing.materialize(connection, u, "SELECT missing FROM " + schema + ".t"));
+		assertThrows(SQLException.class,
+				() -> failing.materialize(connection, u, "SELECT missing FROM " + schema + ".t"));
 		connection.rollback();
 		assertEquals("v", scalar("SELECT relkind::text FROM pg_class WHERE oid='" + schema + ".t'::regclass"));
 		assertEquals("x", scalar("SELECT id FROM " + schema + ".u"));
@@ -674,8 +677,9 @@ class PostgresMigrationModelIntegrationTest {
 		var derived = new PostgresMigrationModelExecutor(
 				com.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL100) {
 		};
-		assertTrue(assertThrows(IllegalArgumentException.class,
-				() -> derived.beginRun(connection, List.of(a2), REBUILD)).getMessage().contains("not supported"));
+		assertTrue(
+				assertThrows(IllegalArgumentException.class, () -> derived.beginRun(connection, List.of(a2), REBUILD))
+						.getMessage().contains("not supported"));
 	}
 
 	@Test
@@ -686,8 +690,8 @@ class PostgresMigrationModelIntegrationTest {
 		var step = new MigrationTreeStep("step", "1", List.of(), List.of(MigrationTreeStep.TableName.of(schema, "t")),
 				MigrationTreeStep.Replacement.APPEND, List.of(new com.sqlapp.data.schemas.Table("t")), (s, c) -> {
 				});
-		var failure = assertThrows(IllegalArgumentException.class, () -> derived.beginRun(connection, List.of(),
-				List.of(step), MigrationModelExecutionSettings.DEFAULT));
+		var failure = assertThrows(IllegalArgumentException.class,
+				() -> derived.beginRun(connection, List.of(), List.of(step), MigrationModelExecutionSettings.DEFAULT));
 		assertTrue(failure.getMessage().contains("Tree steps"), failure.getMessage());
 	}
 }

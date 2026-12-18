@@ -64,6 +64,7 @@ import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.IdentityGenerationType;
 import com.sqlapp.data.schemas.properties.DataTypeLengthProperties;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
@@ -904,5 +905,15 @@ public class Postgres extends Dialect {
 	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
 			final com.sqlapp.data.db.datatype.DataType dataType) {
 		return com.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
+	}
+
+	/**
+	 * PostgreSQL: derived tables require an alias; dollar-quoted strings, E'...'
+	 * escape strings and nested block comments are recognized.
+	 * PostgreSQL-compatible dialects inherit this declaration.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().dollarQuotedStrings(true).nestedBlockComments(true).build();
 	}
 }

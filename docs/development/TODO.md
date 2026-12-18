@@ -1,11 +1,11 @@
 # Migration TODO
 
-Updated: 2026-12-11.
+Updated: 2026-12-12.
 
 ## Partition maintenance
 
-Status on 2026-12-11, checked against the code and the maintainer's dated notes
-in `memo.txt` (last partition entry 2026-12-07). See the
+Status on 2026-12-12, checked against the code and the maintainer's dated notes
+in `memo.txt` (partition entry 2026-12-07, updated 2026-12-12). See the
 [partition maintenance guide](../gradle-plugin/partition-maintenance.md).
 
 Done for PostgreSQL 10 and later:
@@ -22,30 +22,93 @@ Done for PostgreSQL 10 and later:
 - [x] Expiry stage 1, NORMAL DETACH, verified on PostgreSQL 10, 11 and 18.
 - [x] Changed child partition bounds in a schema diff are reported as an error
   instead of being dropped.
+- [x] Expiry stage 2, DETACH CONCURRENTLY with pending-state detection
+  (PostgreSQL 14+), and record-based FINALIZE; documented in the user guide.
+- [x] ARCHIVE (`SET SCHEMA`) and DROP (`RESTRICT`) of tables that sqlapp
+  detached, from the run records
+  ([partition-retirement.md](partition-retirement.md)); verified on PostgreSQL
+  11.22, 14.22 and 18.4.
+- [x] Foreign tables as partitions: an expired one is reported
+  (`EXPIRED_NOT_AUTOMATIC`) and not detached, and a current one is not created
+  again; rechecked on PostgreSQL 11.22 and 18.4 (`PostgresForeignPartitionTest`).
+- [x] Decided (2026-12-12): partitions are maintained by partition policy. The
+  schema diff leaves the partitions of an existing partitioned table out by
+  default (`DefaultSchemaEqualsHandler#comparePartitions` compares them), so it
+  no longer drops partitions that the maintenance created.
+- [x] YugabyteDB YSQL 15 enabled on condition (transactional DDL; table-level
+  locks for ARCHIVE and DROP; no CONCURRENTLY or FINALIZE), verified on 2025.2.0.0
+  and 2026.1.2.0.
+- [x] Moving rows of a new partition out of the default partition
+  (`defaultPartition.moveRows` with `maxRows`, and `allowDefaultRowMove` on the
+  task), PostgreSQL 11 and later; verified on 11.22, 14.22 and 18.4
+  ([partition-default-rows.md](partition-default-rows.md)), and on YugabyteDB
+  2025.2.0.0 and 2026.1.2.0 with table-level locks.
+- [x] YugabyteDB clusters of several nodes: each node has its own
+  `system_identifier`, so the cluster is identified by the `universe_uuid` of
+  `yb_servers()`. Plans, applies and run records match through any node;
+  verified on three nodes of 2025.2.0.0 and 2026.1.2.0
+  (`YugabytePartitionMultiNodeTest`).
+- [x] Decided and done (2026-12-12): a partition key is an ordered list of
+  columns and expressions. An expression element is a `ReferenceColumn` with
+  `expression` (`<column expression="date_trunc('month', created)"/>` in XML);
+  PostgreSQL reads it so and creates it from the model in parentheses, checked
+  on 10.23 and 18.4 (`PostgresPartitionOfRoundTripTest`). The whole-key
+  `Partitioning.expression` (Vertica) is unchanged.
+- [x] Done (2026-12-13): `HOUR` and `YEAR` intervals, fiscal years with
+  `yearStartMonth`, retention as a number of periods (`hours`/`years` keys),
+  `TIME_ZONE_NOT_FIXED` for `HOUR` on `timestamptz` in a zone with future
+  offset changes, `MANY_PARTITIONS` (dialect warning, PostgreSQL 1,000;
+  `maxPartitions` error), spec `docs/development/partition-intervals.md`.
+  Docker `PostgresPartitionIntervalTest` on 10.23, 11.22, 16 and 18.4.
+  Incompatible: `PartitionPolicy.retention` is an `Integer` of periods.
+- [x] Done (2026-12-13, review fixes): a commit verified after a lost
+  connection no longer reports success while later partitions or tables were
+  not run (`NOT_APPLIED` naming them, for `CONCURRENTLY` detaches, archiving
+  and dropping); a partition key keeps the same expression or column at each
+  of its positions (model, XML, CREATE; Docker 18.4).
+- [x] Done (2026-12-12): partition maintenance of a RANGE key of one expression
+  on PostgreSQL, spec `docs/development/partition-expression-keys.md`:
+  `date_trunc('month'|'day', created)` on `timestamp`, the same with
+  `created AT TIME ZONE 'Area/Location'` on `timestamptz`, and from 16
+  `date_trunc(unit, created, 'Area/Location')` with bounds computed by the
+  database. Recognized from the `partexprs` node tree
+  (`PostgresPartitionKeyRecognizer`); `KEY_UNIT_MISMATCH`,
+  `KEY_TIME_ZONE_MISMATCH`, `BOUND_NOT_ALIGNED`, `KEY_BOUNDS_INVALID`. Docker:
+  10.23, 11.22, 15 (3-argument key refused by PostgreSQL), 16 and 18.4
+  (`PostgresPartitionExpressionKeyTest`). YugabyteDB reports expression keys as
+  unsupported until checked. Also run on Docker (2026-12-13): the 23-hour and
+  25-hour days of America/New_York with `AT TIME ZONE` (11.22, 18.4) and the
+  3-argument form for days and a month (16, 18.4), `maxRows` exceeded
+  (`DEFAULT_ROWS_OVER_LIMIT`, 18.4), and `CONCURRENTLY`, an interrupted
+  concurrent detach and its `FINALIZE` (14, 18.4).
+- [ ] Partition maintenance on MySQL 8.0 and later
+  (`docs/development/partition-mysql.md`, approved 2026-12-13). Stage 1, plan
+  and creation, done 2026-12-18 and checked in Docker on 8.0, 8.4 and 9
+  (`MySqlPartitionMaintenanceTest`). Stage 2, expiry by `EXCHANGE PARTITION`
+  with records and recovery, `ARCHIVE` and `DROP`, done 2026-12-18
+  (`MySqlPartitionExpiryTest`). Not checked: a lost connection during DDL, Group
+  Replication identity.
+- [x] Decided (2026-12-12): values read from the same database are parsed
+  strictly (partition bounds use `StrictPartitionValueParser`); the general
+  date converters stay lenient for data from other systems and migrations
+  between databases. Dropping unread trailing text without a word is to be
+  warned once converters can report warnings.
 
 Open:
 
-- [ ] Recheck the two foreign-partition acceptance cases that were fixed after the
-  2026-12-07 run.
-- [ ] Document expiry (DETACH) in the user guide, including that applying a saved
-  plan needs EXECUTE on `pg_control_system()` and that a database minor-version
-  change invalidates a saved plan.
-- [ ] Expiry stage 2: DETACH CONCURRENTLY with pending-state detection
-  (PostgreSQL 14+), then record-based FINALIZE. DROP and archive come later.
-- [ ] Enable products built on PostgreSQL (Aurora, AlloyDB, EDB, YugabyteDB) one at
-  a time after checking each, in `Postgres100#PARTITION_MAINTENANCE_DIALECTS`.
-  CockroachDB has no PARTITION OF and is not supported.
-- [ ] Decide how the existing column and range partition ALTER paths relate to
-  policy-driven maintenance. Compatibility is not a constraint before 1.0; reuse
-  the dialect SQL factories rather than duplicating DDL generation.
-- [ ] Pending decisions: partition keys that mix columns and expressions; whether
-  the lenient fallback in `AbstractJava8DateConverter#parseDate` should fail on
-  unread trailing text, which conflicts with the "convert as much as possible"
-  policy; and SQL Server RANGE LEFT/RIGHT against the half-open `PartitionBound`
-  rule, when SQL Server is supported.
-- [ ] Not yet verified: TCP failure and failover during apply (only JDBC-boundary
-  fault injection was used), and detailed apply cases on PostgreSQL 10 and 11
-  (only 18.4 ran them).
+- [ ] Aurora, AlloyDB and EDB stay disabled: none of them is available to check.
+  AlloyDB Omni works as PostgreSQL 17 in Docker but cannot be told apart from
+  cloud AlloyDB reliably, so it is not enabled either. Enable each in
+  `Postgres100#PARTITION_MAINTENANCE_DIALECTS` once checked. CockroachDB has no
+  PARTITION OF and is not supported.
+- [ ] When partition maintenance is extended beyond PostgreSQL, reuse the
+  existing dialect partition ALTER paths (ADD/DROP PARTITION) instead of
+  duplicating DDL generation.
+- [ ] Pending decision: SQL Server RANGE LEFT/RIGHT against the half-open
+  `PartitionBound` rule, when SQL Server is supported.
+- Not verified, accepted by the maintainer: TCP failure and failover during
+  apply (only JDBC-boundary fault injection was used) and OS clock changes.
+  Detailed apply cases ran on PostgreSQL 18.4 only.
 
 ## Session quoting policy
 

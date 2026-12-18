@@ -70,7 +70,7 @@ distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
 Both checks run as part of `check`. Third-party notices are also included in
 these Java-required distributions under `legal/third-party`. Missing sqlapp
 license files, unreviewed runtime dependencies, or changed/missing third-party
-notices fail packaging. See [the license maintenance instructions](https://github.com/satotatsu/sqlapp/blob/main/sqlapp-swing/legal/README.md)
+notices fail packaging. See [the license maintenance instructions](https://github.com/sqlapp/sqlapp/blob/main/sqlapp-swing/legal/README.md)
 for the reviewed inventory, provenance, dependency updates and source-delivery
 scope. License texts are available offline; packaging does not fetch them.
 

@@ -75,9 +75,12 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 
 	/**
 	 * Directories and jar files with the Java work classes of the model YAML
-	 * {@code steps}, for example {@code sourceSets.migration.output}. Their content
-	 * is part of the step fingerprints; logic elsewhere on the class path needs a
-	 * new step version when it changes. Must not contain sqlapp classes.
+	 * {@code steps}, for example {@code sourceSets.transform.output}: the classes
+	 * compiled from the project's own Java sources. Directories that the build has
+	 * not created, such as a resources directory without resources, are left out.
+	 * Their content is part of the step fingerprints; logic elsewhere on the class
+	 * path needs a new step version when it changes. Must not contain sqlapp
+	 * classes.
 	 */
 	@org.gradle.api.tasks.Classpath
 	public abstract org.gradle.api.file.ConfigurableFileCollection getStepClasspath();
@@ -144,7 +147,7 @@ public abstract class RunMigrationPipelineTask extends AbstractDbTask<RunMigrati
 				.valueOf(getReplacement().get().trim().toUpperCase(java.util.Locale.ROOT)));
 		command.setLockTimeout(getLockTimeout().isPresent() ? java.time.Duration.parse(getLockTimeout().get()) : null);
 		command.setRebuildStructure(getRebuildStructure().get());
-		command.setStepClasspath(java.util.List.copyOf(getStepClasspath().getFiles()));
+		command.setStepClasspath(com.sqlapp.gradle.plugins.util.StepClasspathFiles.existing(getStepClasspath()));
 		command.setResumeRun(getResumeRun().getOrNull());
 		command.setPreviewLoad(getPreviewLoad().getOrElse(false));
 		command.setStrictReferences(getStrictReferences().getOrElse(false));

@@ -56,4 +56,23 @@ public class MySql800 extends MySql570 {
 	public CatalogReader getCatalogReader() {
 		return new MySqlCatalog800Reader(this);
 	}
+
+	/**
+	 * Partition maintenance from MySQL 8.0: atomic DDL. See
+	 * {@code docs/development/partition-mysql.md}.
+	 */
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionDdlFactory();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionInspector();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport();
+	}
 }

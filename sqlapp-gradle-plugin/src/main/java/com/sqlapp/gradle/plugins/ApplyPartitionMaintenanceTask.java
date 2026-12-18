@@ -32,7 +32,8 @@ import com.sqlapp.data.db.partition.PartitionExpiry;
  *     dataSource { ... }
  *     policyFile = file("partition-policies.yaml")
  *     // approvedPlanFile = file("build/partition/plan.json")
- *     // allowedExpiryOperations = ["DETACH"]
+ *     // allowedExpiryOperations = ["DETACH", "ARCHIVE", "DROP"]
+ *     // allowDefaultRowMove = true
  * }
  * </pre>
  *
@@ -49,6 +50,7 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 		getStatementTimeout().convention(Duration.ofSeconds(30).toString());
 		getAllowedExpiryOperations().convention(Set.of());
 		getMaxClockSkew().convention(Duration.ofMinutes(5).toString());
+		getAllowDefaultRowMove().convention(false);
 	}
 
 	public void call(Action<ApplyPartitionMaintenanceTask> action) {
@@ -79,8 +81,9 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 	public abstract Property<String> getStatementTimeout();
 
 	/**
-	 * Expiry operations the apply may run: DETACH, and FINALIZE to finish a pending
-	 * detach recorded by an earlier run; none by default.
+	 * Expiry operations the apply may run: DETACH, FINALIZE to finish a pending
+	 * detach recorded by an earlier run, ARCHIVE and DROP for tables detached by
+	 * earlier runs; none by default.
 	 */
 	@Input
 	public abstract SetProperty<String> getAllowedExpiryOperations();
@@ -91,6 +94,14 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 	 */
 	@Input
 	public abstract Property<String> getMaxClockSkew();
+
+	/**
+	 * Allows moving the rows of a new partition out of the default partition when
+	 * a policy asks for it with {@code defaultPartition.moveRows}; false by
+	 * default.
+	 */
+	@Input
+	public abstract Property<Boolean> getAllowDefaultRowMove();
 
 	@Override
 	protected ApplyPartitionMaintenanceCommand createCommand() {
@@ -113,5 +124,6 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 		}
 		command.setAllowedExpiryOperations(allowed);
 		command.setMaxClockSkew(Duration.parse(getMaxClockSkew().get()));
+		command.setAllowDefaultRowMove(getAllowDefaultRowMove().get());
 	}
 }

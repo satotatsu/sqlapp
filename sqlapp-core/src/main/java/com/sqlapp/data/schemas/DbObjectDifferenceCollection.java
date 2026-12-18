@@ -144,8 +144,9 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 				if (diff.getLcs1().containsKey(i - 1)) {
 					break;
 				}
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, null, this.getEqualsHandler());
-				addDbObjectDifference(dbObjectDifference);
+				if (!excluded(oobj, null)) {
+					addDbObjectDifference(new DbObjectDifference(oobj, null, this.getEqualsHandler()));
+				}
 				oobj = null;
 			}
 			while (j < tsize) {
@@ -163,16 +164,28 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 				if (diff.getLcs2().containsKey(j - 1)) {
 					break;
 				}
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(null, tobj, this.getEqualsHandler());
-				addDbObjectDifference(dbObjectDifference);
+				if (!excluded(null, tobj)) {
+					addDbObjectDifference(new DbObjectDifference(null, tobj, this.getEqualsHandler()));
+				}
 			}
 			if (oobj != null && tobj != null) {
-				DbObjectDifference dbObjectDifference = new DbObjectDifference(oobj, tobj, this.getEqualsHandler());
-				addDbObjectDifference(dbObjectDifference);
+				if (!excluded(oobj, tobj)) {
+					addDbObjectDifference(new DbObjectDifference(oobj, tobj, this.getEqualsHandler()));
+				}
 				continue;
 			}
 		}
 		this.setState(getState(list));
+	}
+
+	/**
+	 * @return true when the equals handler leaves the pair out of the difference
+	 *         entirely, see {@link EqualsHandler#excludes}
+	 */
+	private boolean excluded(final DbObject<?> original, final DbObject<?> target) {
+		final EqualsHandler handler = this.getEqualsHandler();
+		return handler != null && handler.excludes((DbObjectCollection<?>) this.getOriginal(),
+				(DbObjectCollection<?>) this.getTarget(), original, target);
 	}
 
 	@SuppressWarnings("unchecked")

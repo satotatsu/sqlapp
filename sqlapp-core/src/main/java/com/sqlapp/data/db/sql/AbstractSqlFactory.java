@@ -855,6 +855,7 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 		final S builder = newSqlBuilder(dialect);
 		builder.setQuateObjectName(this.getOptions().isQuateObjectName());
 		builder.setQuateColumnName(this.getOptions().isQuateColumnName());
+		builder.setForceQuoteNames(this.getOptions().isForceQuoteNames());
 		initialize(builder);
 		return builder;
 	}

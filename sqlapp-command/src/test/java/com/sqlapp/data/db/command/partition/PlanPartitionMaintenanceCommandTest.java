@@ -131,7 +131,7 @@ class PlanPartitionMaintenanceCommandTest extends AbstractDbCommandTest {
 				policies:
 				  - id: bad
 				    table: events
-				    interval: YEAR
+				    interval: WEEK
 				    timeZone: UTC
 				""");
 		PlanPartitionMaintenanceCommand command = new PlanPartitionMaintenanceCommand();

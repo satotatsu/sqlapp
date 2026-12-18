@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.sqlserver;
 
-import static com.sqlapp.util.CommonUtils.LEN_2GB;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.reflect.Proxy;
@@ -180,7 +179,7 @@ class SqlServerDialectCapabilityTest {
 		final Column column = new Column("Data");
 		dialect(9).setDbType(DataType.VARBINARY, "VARBINARY", 10000L, null, column);
 		assertEquals(DataType.VARBINARY, column.getDataType());
-		assertEquals(LEN_2GB - 1, column.getLength().longValue());
+		assertEquals((1L << 31) - 1, column.getLength().longValue());
 	}
 
 	@Test
@@ -227,13 +226,13 @@ class SqlServerDialectCapabilityTest {
 		final Dialect dialect = dialect(9);
 		final Column varchar = new Column("A");
 		dialect.setDbType("varchar", -1L, null, varchar);
-		assertEquals(LEN_2GB - 1, varchar.getLength().longValue());
+		assertEquals((1L << 31) - 1, varchar.getLength().longValue());
 		final Column nvarchar = new Column("B");
 		dialect.setDbType("nvarchar", -1L, null, nvarchar);
 		assertEquals(com.sqlapp.util.CommonUtils.LEN_1GB - 1, nvarchar.getLength().longValue());
 		final Column varbinary = new Column("C");
 		dialect.setDbType("varbinary", -1L, null, varbinary);
-		assertEquals(LEN_2GB - 1, varbinary.getLength().longValue());
+		assertEquals((1L << 31) - 1, varbinary.getLength().longValue());
 		final Table table = new Table("T");
 		table.getColumns().add(varchar);
 		table.getColumns().add(nvarchar);

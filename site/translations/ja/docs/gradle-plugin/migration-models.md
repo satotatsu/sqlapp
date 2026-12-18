@@ -4,6 +4,33 @@
 
 移行モデルは、テーブルまたはビューを定義する 1 つの `SELECT` ステートメントです。モデルは名前で相互に参照し、sqlapp がビルド順序を計算し、セット全体が 1 つのデータベース エンジン内にビルドされます。**DuckDB** はトランザクション内の構築とCSV／Parquetの直接読み取りに対応します。**ClickHouse 24.8以降** はモデルごとに独立して公開するVIEW／TABLE／INCREMENTALモデルに対応します。[ClickHouseモデル](#clickhouse-models)を参照してください。**PostgreSQL 10以降** はトランザクション内で構築できます。[PostgreSQLモデル](#postgresql-models)を参照してください。モデルSQLは選択したエンジンの構文を使います。
 
+**SQL Server 2016以降** はVIEW／TABLE／INCREMENTALをトランザクション内で構築できます。既定はrowstoreで、任意でcolumnstoreを指定できます。[SQL Serverモデル](#sql-server-models)を参照してください。
+
+## SQL Serverモデル {#sql-server-models}
+
+実行時クラスパスに `sqlapp-core-sqlserver` を追加し、SQL ServerのJDBC接続を使用します。通常のモデルコマンドとGradleタスクが実行エンジンを選択します。通常のテーブルはrowstoreです。クラスター化columnstoreインデックスを使用するには、TABLEまたはINCREMENTALモデルに `storage: columnstore` を指定します。
+
+```yaml
+models:
+  - name: sales
+    schema: mart
+    materialized: incremental
+    storage: columnstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT id, amount FROM dbo.raw_sales
+```
+
+スキーマは事前に作成してください。`storage` は `default`、`rowstore`、`columnstore` を受け付け、省略時は従来の計画フィンガープリントを維持します。明示的なストレージ指定に対応しないエンジンやVIEWモデルでは拒否します。columnstoreの主キーは別の非クラスター化B-treeインデックスを使用します。分析処理を対象に実測して選択してください。少量の更新が頻繁に発生する場合はrowstoreが適することがあります。SQL Server 2016のcolumnstoreではMAX長の文字列／バイナリ列を拒否します。
+
+データテストの失敗を含め、DDL・行・差分フィンガープリントは実行全体でコミットまたはロールバックします。既存の出力にはsqlappの所有権拡張プロパティが必要です。TABLEの既定はDELETE／INSERTで、TRUNCATEも明示指定できます。INCREMENTALは排他的なテーブルロックの下でUPDATEの後にINSERTを実行します。スキーマのアプリケーションロックでsqlapp間の実行を直列化し、テーブルロックで通常の書き込みを待機させます。ロックの待機時間は既定で3秒です。必要なセッションSETオプションと待機時間は、コミットまたはロールバックの確定後に復元します。結果が不明な場合は接続を破棄してください。サーバートランザクションIDや確定的な結果照会は提供しません。
+
+接続にはデータベースのVIEW DEFINITION、および入力の読み取り、出力の作成／変更、拡張プロパティ管理の権限が必要です。未管理のオブジェクト、トリガー、外部キー、行レベルセキュリティ、temporal／graph／ledgerなど未対応の出力機能は公開前に拒否します。構造変更には `rebuildStructure` の明示指定が必要で、差分モデルでは `fullRefresh` も必要です。削除・再作成できる依存ビューは、今回選択されていて後から構築する管理対象のビューだけです。追加索引、CHECK制約、権限、コメント、統計情報、明示的な所有者、独自のストレージ設定は復元しないため、報告される損失を確認してください。ステージの検証を終えてからDROPし、データテストの失敗時は元のオブジェクトとメタデータへロールバックします。依存関係の確認範囲は現在のデータベース内で、ローカルのシノニムと現在のDBを指定した3部名も含みます。外部DDL、別DBからの参照、動的SQLは網羅的に検出できないため、別途調整してください。意図的な丸め、文字コードの変更、バイナリと非バイナリの相互変換はSELECT内に明示してください。情報が失われる暗黙の出力キャストは拒否します。実装の範囲と任意実行のテストについては[Dialectリファレンス](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)を参照してください。
+
+fixtureを使った単体テストとデータテストはSQL Serverの構文を使用し、Unicodeと真偽値の許容値に対応します。条件式テストはfalseとNULLの両方を失敗として扱います。
+
 ## Staged Migration {#staged-migration}
 
 Schema Modernization with Staged Migration（段階移行によるスキーマのモダナイゼーション）は、作業用DBを経由して、既存のスキーマから新しいスキーマへデータを移します。次の3段階で進めます。
@@ -684,7 +711,9 @@ sqlappの実行どうしを調整するだけで、他のプログラムによ�
 ### 構造再構築 {#structural-rebuild}
 
 `rebuildStructure`を指定すると、種類や構造が変わった出力を実行がDROPして再作成できます。
-既定では無効で、対応しているのはPostgreSQLだけです。
+既定では無効で、PostgreSQLとSQL Serverに対応しています。
+SQL Serverの依存関係と安全性の制限は[SQL Serverの節](#sql-server-models)を参照してください。
+以下のPostgreSQL固有のカタログ例は、引き続きPostgreSQLを対象としています。
 
 ```groovy
 executeMigrationModels {
@@ -866,13 +895,27 @@ public class ExplodeOrders implements MigrationTreeStep.Work {
 }
 ```
 
+クラスは、データジェネレーターの[Java拡張](custom-tasks-and-migrations.md)と同じく
+プロジェクト自身のJavaソースに書き、そのソースセットのコンパイル結果をタスクに渡します。
+Gradleがタスクの実行前にソースをコンパイルするので、編集したクラスは次の実行で使われます。
+
 ```groovy
+sourceSets { transform }                              // src/transform/java
+
+dependencies {
+    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+}
+
 executeMigrationModels {
-    configurationFile = file('migration/models.yaml')
-    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    configurationFile = file('src/transform/models.yaml')
+    stepClasspath.from(sourceSets.transform.output)   // the step classes
     dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
 }
 ```
+
+[サンプルプロジェクト](example-project.md)には実行できる例があります。
+`src/transform/java`の`BuildOrders`ステップが、PostgreSQL上で旧システムの平坦な受注明細を
+受注とその明細に変換します。
 
 - `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
   publicクラスを指定します。`version`、`writes`、`replacement`（`replace`か`append`）は
@@ -886,7 +929,11 @@ executeMigrationModels {
   実行全体をロールバックします。
 - `stepClasspath`（`executeMigrationModels`と`runMigrationPipeline`）には、ステップの
   クラスのディレクトリとjarファイルを指定します。sqlappのクラスローダーを親とする子クラスローダーで
-  読み込むので、sqlappのクラスを含めてはいけません。クラスは初期化せずに検査し、パイプラインの
+  読み込むので、sqlappのクラスを含めてはいけません。sqlappに対しては、ソースセットの
+  `implementation`ではなく`compileOnly`でコンパイルしてください。`sqlapp-core-postgres`などの
+  方言は`sqlapp-core`を実行時にしか提供しないので、コンパイル用に`sqlapp-core`を宣言します。
+  タスクは、ビルドがまだ作っていないディレクトリ（リソースのないソースセットのリソース
+  ディレクトリなど）を除外します。コマンド自体は存在しない項目を拒否します。クラスは初期化せずに検査し、パイプラインの
   レビューでも同じです。インスタンスを作るのは、実行がステップを構築するときだけです。
   `stepClasspath`がないときは、クラスがsqlapp自身のクラスパスにある必要があります。
 - ステップのフィンガープリントは、ステップの定義と`stepClasspath`の全ファイルのダイジェストを

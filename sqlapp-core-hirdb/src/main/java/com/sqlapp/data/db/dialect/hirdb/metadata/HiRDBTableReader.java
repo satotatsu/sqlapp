@@ -122,8 +122,9 @@ public class HiRDBTableReader extends TableReader {
 									|| "F".equals(getString(rs, "DIV_TYPE"));
 							if ("F".equals(getString(rs, "DIV_TYPE")))
 								table.getSpecifics().put("hirdb.FIX_HASH", "Y");
-							if (hash && (!"HASH1".equals(getString(rs, "HASH_NAME")) || rs.getInt("KEY_COUNT") < 1
-									|| getString(rs, "DCVALUES") != null))
+							if (hash && ((getString(rs, "HASH_NAME") == null
+									|| !getString(rs, "HASH_NAME").matches("HASH(?:1|[ABCF])"))
+									|| rs.getInt("KEY_COUNT") < 1 || getString(rs, "DCVALUES") != null))
 								throw new SQLException("Unsupported HiRDB hash layout: " + table.getName());
 							if ((!hash && !"P".equals(getString(rs, "DIV_TYPE"))) || getString(rs, "DCVALUES2") != null
 									|| getString(rs, "DCVALUES_TYPE") != null || !("<=".equals(getString(rs, "DCOND"))

@@ -192,6 +192,22 @@ public class EqualsHandler implements Cloneable {
 	}
 
 	/**
+	 * Whether an element of a collection is left out of a difference entirely: no
+	 * addition, deletion or change is reported for it, so no SQL is generated for
+	 * it. The comparison of the owning objects is not changed.
+	 *
+	 * @param originals collection before, or {@code null}
+	 * @param targets   collection after, or {@code null}
+	 * @param original  element before, or {@code null} for an addition
+	 * @param target    element after, or {@code null} for a deletion
+	 * @return true to leave the element out. Defaults to false.
+	 */
+	protected boolean excludes(final DbObjectCollection<?> originals, final DbObjectCollection<?> targets,
+			final Object original, final Object target) {
+		return false;
+	}
+
+	/**
 	 * 最終的な比較結果を返します
 	 * 
 	 * @param object1 比較対象オブジェクト1

@@ -99,6 +99,13 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	 * スペースの自動追加
 	 */
 	private boolean appendAutoSpace = true;
+	private boolean forceQuoteNames;
+
+	/** Always quote raw names, including reserved words; do not pass quoted tokens. */
+	public T setForceQuoteNames(boolean forceQuoteNames) {
+		this.forceQuoteNames = forceQuoteNames;
+		return instance();
+	}
 
 	/**
 	 * @return the withSchemaName
@@ -659,6 +666,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	 * @param name
 	 */
 	protected T appendQuoteName(final String name) {
+		if (forceQuoteNames && getDialect() != null && isQuateObjectName())
+			return appendElement(getDialect().quoteIdentifier(name));
 		if (getDialect() != null && getDialect().needQuote(name)) {
 			if (this.isQuateObjectName()) {
 				appendElement(getDialect().quote(name));
@@ -681,6 +690,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 		if (prefix == null) {
 			prefix = "";
 		}
+		if (forceQuoteNames && getDialect() != null && isQuateObjectName())
+			return appendElement(prefix + getDialect().quoteIdentifier(name));
 		if (getDialect() != null && getDialect().needQuote(name)) {
 			if (this.isQuateObjectName()) {
 				appendElement(prefix + getDialect().quote(name));
@@ -710,6 +721,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	 */
 	protected T appendQuoteColumnName(final String prefix, final String name) {
 		final String _pre = prefix == null ? "" : prefix;
+		if (forceQuoteNames && getDialect() != null && isQuateColumnName())
+			return appendElement(_pre + getDialect().quoteIdentifier(name));
 		if (getDialect() != null && getDialect().needQuote(name)) {
 			if (this.isQuateColumnName()) {
 				appendElement(_pre + getDialect().quote(name));

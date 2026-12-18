@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 
 import javax.xml.stream.XMLStreamException;
 
+import com.sqlapp.data.schemas.properties.ExpressionProperty;
 import com.sqlapp.data.schemas.properties.IncludedColumnProperty;
 import com.sqlapp.data.schemas.properties.LengthProperty;
 import com.sqlapp.data.schemas.properties.NullsOrderProperty;
@@ -44,7 +45,8 @@ import com.sqlapp.util.ToStringBuilder;
 public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 		implements HasParent<ReferenceColumnCollection>, SchemaNameProperty<ReferenceColumn>,
 		TableNameProperty<ReferenceColumn>, OrderProperty<ReferenceColumn>, LengthProperty<ReferenceColumn>,
-		NullsOrderProperty<ReferenceColumn>, IncludedColumnProperty<ReferenceColumn>, WithProperty<ReferenceColumn> {
+		NullsOrderProperty<ReferenceColumn>, IncludedColumnProperty<ReferenceColumn>, WithProperty<ReferenceColumn>,
+		ExpressionProperty<ReferenceColumn> {
 
 	/** serialVersionUID */
 	private static final long serialVersionUID = -6483603161537304602L;
@@ -116,6 +118,12 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 	private boolean includedColumn = (Boolean) SchemaProperties.INCLUDED_COLUMN.getDefaultValue();
 	/** Exclude制約の演算子 */
 	private String with = (String) SchemaProperties.WITH.getDefaultValue();
+	/**
+	 * SQL expression of a key element that is not a column, such as
+	 * {@code date_trunc('month', created)} in a partition key; {@code null} for a
+	 * column
+	 */
+	private String expression = null;
 
 	/**
 	 * コンストラクタ
@@ -186,6 +194,20 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 		return this;
 	}
 
+	/**
+	 * An expression element is written with its expression only: its name is the
+	 * same text.
+	 */
+	@Override
+	protected void writeName(StaxWriter stax) throws XMLStreamException {
+		if (expression == null) {
+			super.writeName(stax);
+			return;
+		}
+		stax.writeAttribute(SchemaProperties.EXPRESSION.getLabel(), expression);
+		stax.writeAttribute(SchemaProperties.DISPLAY_NAME.getLabel(), getDisplayName());
+	}
+
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
@@ -226,6 +248,9 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 			return false;
 		}
 		if (!equals(SchemaProperties.WITH, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.EXPRESSION, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -271,6 +296,9 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 		}
 		if (this.getWith() != null) {
 			builder.add(SchemaProperties.WITH, this.getWith());
+		}
+		if (this.getExpression() != null) {
+			builder.add(SchemaProperties.EXPRESSION, this.getExpression());
 		}
 	}
 
@@ -357,6 +385,40 @@ public final class ReferenceColumn extends AbstractNamedObject<ReferenceColumn>
 			}
 			clone.setColumn(reference);
 		}
+	}
+
+	/**
+	 * @return the SQL expression of a key element that is not a column, or
+	 *         {@code null} for a column
+	 */
+	@Override
+	public String getExpression() {
+		return expression;
+	}
+
+	/**
+	 * Makes this element an expression, such as {@code date_trunc('month', created)}
+	 * in a partition key. Its name becomes the same text, so that it keeps its
+	 * place in a {@link ReferenceColumnCollection}; it refers to no column.
+	 *
+	 * @param expression SQL expression, or {@code null} for a column
+	 * @return this
+	 */
+	@Override
+	public ReferenceColumn setExpression(String expression) {
+		this.expression = expression == null || expression.isBlank() ? null : expression;
+		if (this.expression != null) {
+			this.column = null;
+			super.setName(this.expression);
+		}
+		return this;
+	}
+
+	/**
+	 * @return true when this element is an expression, not a column
+	 */
+	public boolean isExpression() {
+		return expression != null;
 	}
 
 	@Override

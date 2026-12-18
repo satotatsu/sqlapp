@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -45,7 +44,7 @@ class PartitionPlannerTest {
 
 	private static PartitionPolicy monthly(Integer ahead, Integer retentionMonths) {
 		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, ahead,
-				retentionMonths == null ? null : Period.ofMonths(retentionMonths), null);
+				retentionMonths, null);
 	}
 
 	private static ExistingPartition range(String name, String lower, String upper) {
@@ -290,6 +289,14 @@ class PartitionPlannerTest {
 		PartitionPlan plan = plan(monthly(0, null), list, List.of());
 		assertEquals(Code.NOT_RANGE_PARTITIONED, plan.issues().getFirst().code());
 		assertTrue(plan.stopped());
+		// an expression key is named as such
+		Table expression = parent(DataType.DATE);
+		expression.getPartitioning().getPartitioningColumns().clear();
+		expression.getPartitioning().getPartitioningColumns().addExpression("date_trunc('month', created)");
+		plan = plan(monthly(0, null), expression, List.of());
+		assertEquals(Code.UNSUPPORTED_KEY, plan.issues().getFirst().code());
+		assertTrue(plan.issues().getFirst().message().contains("is an expression"), plan.issues().getFirst().message());
+		assertTrue(plan.stopped());
 	}
 
 	@Test
@@ -297,18 +304,14 @@ class PartitionPlannerTest {
 		assertThrows(IllegalArgumentException.class, () -> monthly(-1, null));
 		assertThrows(IllegalArgumentException.class, () -> monthly(1, 0));
 		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
-				PartitionInterval.MONTH, TOKYO, 1, Period.ofDays(30), null));
-		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
-				PartitionInterval.MONTH, TOKYO, 1, Period.of(1, 2, 0), null));
-		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
-				PartitionInterval.DAY, TOKYO, 1, Period.ofMonths(1), null));
+				PartitionInterval.MONTH, TOKYO, 1, -1, null));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionPolicy(" ", null, "events", PartitionInterval.DAY, TOKYO, 1, null, null));
 		assertThrows(IllegalArgumentException.class,
 				() -> new PartitionPolicy("p", null, "events", PartitionInterval.DAY, TOKYO, 1, null, "{table}"));
 		assertThrows(IllegalArgumentException.class, () -> new PartitionPolicy("p", null, "events",
 				PartitionInterval.DAY, TOKYO, 1, null, "{table}_{start:yyyyMMdd}_{end}"));
-		new PartitionPolicy("p", null, "events", PartitionInterval.DAY, TOKYO, 1, Period.ofDays(30), null);
+		new PartitionPolicy("p", null, "events", PartitionInterval.DAY, TOKYO, 1, 30, null);
 	}
 
 	@Test
@@ -330,7 +333,7 @@ class PartitionPlannerTest {
 
 	private static PartitionPolicy expiring(Integer maxPerRun) {
 		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, maxPerRun));
 	}
 
@@ -451,7 +454,7 @@ class PartitionPlannerTest {
 
 	private static PartitionPolicy concurrentPolicy() {
 		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, null));
 	}
 
@@ -525,7 +528,7 @@ class PartitionPlannerTest {
 
 	private static PartitionPolicy finalizing(int maxPerRun) {
 		return new PartitionPolicy("events-monthly", null, "events", PartitionInterval.MONTH, TOKYO, 0,
-				Period.ofMonths(2), null,
+				2, null,
 				new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.CONCURRENTLY, maxPerRun, true));
 	}
 
