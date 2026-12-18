@@ -2,6 +2,7 @@ import com.sqlapp.gradle.plugins.*
 import com.sqlapp.gradle.plugins.extension.MigrationExtension
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.compile.GroovyCompile
 import org.gradle.api.tasks.compile.JavaCompile
@@ -57,10 +58,18 @@ repositories {
 
 configurations.configureEach { exclude(group = "log4j", module = "log4j") }
 
+// Java sources of Transform tree steps (src/transform/java), compiled like the generator
+// extensions in src/main/java. They are kept apart from main so that only their classes
+// are part of the step fingerprints. The PostgreSQL runtime runs executeMigrationModels.
+val transform: SourceSet = sourceSets.create("transform")
+
 dependencies {
     implementation("org.codehaus.janino:janino:3.1.12")
     if (jdbcDriver.isNotEmpty()) implementation(jdbcDriver)
     implementation("com.sqlapp:sqlapp-core-$db:$sqlappVersion")
+    "transformCompileOnly"("com.sqlapp:sqlapp-core:$sqlappVersion")
+    "transformRuntimeOnly"("com.sqlapp:sqlapp-core-postgres:$sqlappVersion")
+    "transformRuntimeOnly"("org.postgresql:postgresql:42.7.11")
 }
 
 tasks.wrapper { gradleVersion = "9.8.1" }
@@ -343,5 +352,30 @@ tasks
     .configureEach {
         if (hasProperty("replacement")) {
             @Suppress("UNCHECKED_CAST") (property("replacement") as Property<String>).set("AUTO")
+        }
+    }
+
+// Transform with a Java tree step on PostgreSQL. stepClasspath takes the classes compiled
+// from src/transform/java, so editing BuildOrders.java and running the task recompiles it.
+// Tree steps from YAML need sqlapp 0.94.0 or later; with an older plugin the task has no
+// stepClasspath and this block configures nothing.
+val transformDataSourceFile =
+    layout.projectDirectory.file(
+        providers
+            .gradleProperty("transformDataSourceProperties")
+            .getOrElse("./src/main/config/local/transform-dataSource.properties")
+    )
+
+tasks
+    .matching { it.name == "executeMigrationModels" }
+    .configureEach {
+        if (hasProperty("stepClasspath")) {
+            val task = this as ExecuteMigrationModelsTask
+            task.configurationFile.set(layout.projectDirectory.file("src/transform/models.yaml"))
+            task.dataSource { properties.from(transformDataSourceFile) }
+            task.runtimeClasspath.setFrom(
+                configurations.named(transform.runtimeClasspathConfigurationName)
+            )
+            (property("stepClasspath") as ConfigurableFileCollection).from(transform.output)
         }
     }

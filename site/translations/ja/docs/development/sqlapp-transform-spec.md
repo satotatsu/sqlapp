@@ -518,7 +518,10 @@ models:
 
 **クラスパス。** `executeMigrationModels`と`runMigrationPipeline`に`stepClasspath`
 プロパティを追加します。Gradleでは`ConfigurableFileCollection`、コマンドでは
-`List<File>`です。
+`List<File>`です。Gradleでは通常、プロジェクトのステップのソースを持つソースセットの
+出力を指定するので、Gradleが実行前にそれをコンパイルします。ソースセットの出力には
+中身があるときだけ作られるディレクトリも含まれるため、Gradleタスクは存在する項目だけを
+渡します。コマンドは存在しない項目を拒否します。
 
 - クラスは、sqlapp自身のクラスローダーを親とする子クラスローダーで読み込みます。
   そのため、ワークとsqlappはsqlappの型を共有します。

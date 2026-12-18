@@ -1,0 +1,33 @@
+# Transform example on PostgreSQL: a SQL model, a Java tree step and a model
+# that reads the step's table. Create the tables with postgres-setup.sql first.
+sources:
+  - name: legacy_lines
+    table: transform_demo.legacy_order_lines
+  - name: orders
+    table: transform_demo.orders # written by the step, read by order_summary
+models:
+  - name: active_lines
+    schema: transform_demo
+    query: >-
+      SELECT order_no, line_no, item, quantity, unit_price
+      FROM /*$source('legacy_lines')*/x WHERE status <> 'C'
+  - name: order_summary
+    schema: transform_demo
+    materialized: table
+    query: >-
+      SELECT count(*) AS orders, sum(subtotal + tax) AS total
+      FROM /*$source('orders')*/x
+steps:
+  - name: build_orders
+    class: transform.BuildOrders # src/transform/java/transform/BuildOrders.java
+    version: "1"
+    reads: [active_lines]
+    writes: [transform_demo.orders, transform_demo.order_lines]
+    replacement: replace
+    parameters:
+      taxRate: "0.10"
+    dataTests:
+      - table: transform_demo.order_lines
+        relationships: { column: order_no, to: transform_demo.orders, field: order_no }
+      - table: transform_demo.orders
+        rowCount: { min: 1 }

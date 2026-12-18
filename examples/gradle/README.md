@@ -51,6 +51,33 @@ fail the build. The task is available from sqlapp 0.94.0; with an older
 ./gradlew diagnoseDdlRisk
 ```
 
+## Transform with a Java tree step
+
+`executeMigrationModels` runs `src/transform/models.yaml` on PostgreSQL: a SQL
+model selects the active lines of a fictional legacy order table, the Java tree
+step `transform.BuildOrders` writes orders and their lines through the
+`JdbcTreeDataSession` that sqlapp passes to it, and a second model summarizes
+the orders. The step is ordinary Java source in `src/transform/java`, compiled
+by this build like the generator extensions in `src/main/java`, and the task
+receives the compiled classes through `stepClasspath`. Edit `BuildOrders.java`
+and run the task again; Gradle recompiles it first. Change the step's `version`
+in the YAML when its logic changes.
+
+1. Use a disposable PostgreSQL database and run
+   `psql -f src/transform/postgres-setup.sql` on it. It drops and recreates the
+   `transform_demo` schema.
+2. Copy `src/main/config/transform-dataSource.properties.example` to
+   `src/main/config/local/transform-dataSource.properties` and adjust the URL and
+   user. The password is read from the `SQLAPP_TRANSFORM_PASSWORD` environment
+   variable.
+3. Run `./gradlew executeMigrationModels`.
+
+The task uses its own PostgreSQL runtime, so it does not depend on `db`. The
+step classes compile against `sqlapp-core` with `compileOnly`: sqlapp provides
+its classes at run time, and `stepClasspath` must not contain them. Tree steps
+from YAML need sqlapp 0.94.0 or later; with an older `sqlappVersion` the
+configuration block does nothing.
+
 ## Develop against local artifacts
 
 Publish the required sqlapp plugin, its marker and runtime dependencies to your
