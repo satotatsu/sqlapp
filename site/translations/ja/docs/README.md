@@ -72,6 +72,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 
 - [Maven入門](getting-started/maven.md)：Java 25の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
 - [Java API入門](getting-started/java-api.md)：Schema構築、XML往復、Dialect解決、SQL生成、リソース所有権。
+- [sqlapp-jdbc SQLクライアント](data/sqlapp-jdbc.md)（試験的）：SQLテンプレートの結果をレコードに読み込み、件数取得・ストリーミング・事前評価を行う。
 - [JDBCツリーデータセッション](data/jdbc-tree-data-session.md)：階層データ処理。[COBOL例](data/jdbc-tree-data-cobol-migration-example.md)と[実DB検証](development/jdbc-tree-data-real-db-verification.md)も参照。
 - [Schemaモデル](schema/model.md)：所有権、テーブル、列、制約、インデックス、関係、検索、XML、変更のルール。
 - [Command API入門](getting-started/command-api.md)：Javaからのコマンド実行、DataSource所有権、トランザクション、失敗。

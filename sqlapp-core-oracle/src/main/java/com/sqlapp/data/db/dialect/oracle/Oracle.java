@@ -44,6 +44,7 @@ import com.sqlapp.data.schemas.CharacterSemantics;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.IndexType;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.util.CommonUtils;
 
 /**
@@ -574,5 +575,14 @@ public class Oracle extends Dialect {
 	@Override
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * Oracle: inline view alias without AS; q'[...]' quoting is recognized. COUNT(*) is
+	 * returned as NUMBER and validated as an exact integral value by callers.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().alternativeQuoting(true).build();
 	}
 }

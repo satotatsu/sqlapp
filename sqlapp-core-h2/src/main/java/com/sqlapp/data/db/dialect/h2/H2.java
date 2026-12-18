@@ -34,6 +34,7 @@ import com.sqlapp.data.db.dialect.util.GeometryUtils;
 import com.sqlapp.data.db.metadata.CatalogReader;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * H2
@@ -493,5 +494,14 @@ public class H2 extends Dialect {
 	@Override
 	public boolean supportsIndexNullsOrder() {
 		return true;
+	}
+
+	/**
+	 * H2 Database Engine: derived tables accept ORDER BY and unnamed expressions; duplicate
+	 * derived column names are rejected by the converter.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
 	}
 }

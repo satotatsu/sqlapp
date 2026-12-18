@@ -9,6 +9,7 @@
 | CSV・TSV・固定バイト長レコードを読み書きする | [テキストファイル入出力](text-file-io.md) |
 | Schemaのテーブル行を挿入・更新挿入する | [バルク挿入・UPSERT](bulk-insert.md) |
 | JDBC SQLテンプレートとバッチ更新を実行する | [JDBC SQLテンプレート](jdbc-sql.md) |
+| SQLの結果をレコードに読み込み、件数取得やストリーミングを行う（試験的） | [sqlapp-jdbc SQLクライアント](sqlapp-jdbc.md) |
 | 関連する行を階層として処理する | [JDBCツリーデータセッション](jdbc-tree-data-session.md) |
 | 階層型のCOBOL処理をJavaに移す | [COBOL移行例](jdbc-tree-data-cobol-migration-example.md) |
 | Gradleで保存済みデータを出力・変換する | [カスタムタスク](../gradle-plugin/custom-tasks-and-migrations.md) |
