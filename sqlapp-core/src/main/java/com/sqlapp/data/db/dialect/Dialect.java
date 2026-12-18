@@ -82,6 +82,7 @@ import com.sqlapp.jdbc.sql.JdbcHandler;
 import com.sqlapp.jdbc.sql.ResultSetNext;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 import com.sqlapp.util.AbstractSqlBuilder;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.util.CaseInsensitiveMap;
 import com.sqlapp.util.CommonUtils;
 import com.sqlapp.util.SqlBuilder;
@@ -550,6 +551,21 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 */
 	public boolean supportsWithRecursive() {
 		return false;
+	}
+
+	/**
+	 * Syntax for automatic count conversion of an evaluated read query.
+	 * <p>
+	 * Returns null by default, meaning the dialect has no tested derived-table
+	 * count wrapper and callers must supply an explicit count query. A dialect
+	 * overrides this only after its wrapper, alias and count result type are
+	 * verified.
+	 * </p>
+	 *
+	 * @return the syntax, or null when automatic conversion is unsupported
+	 */
+	public CountSqlSyntax getCountSqlSyntax() {
+		return null;
 	}
 
 	/**

@@ -27,6 +27,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 目的 | 最初に読むもの | 続けて読むもの |
 |---|---|---|
 | sqlappの用途を知る | [用途と出力例](getting-started/use-cases.md) | [はじめに](getting-started/README.md) |
+| 移行ツール、ドキュメント生成ツール、ETLツールとsqlappを比べる | [sqlappを選ぶ理由](getting-started/why-sqlapp.md) | [用途と出力例](getting-started/use-cases.md) |
 | 3つのワークフローと実際の出力を一度に見る | [デモツアー](getting-started/demo-tour.md) | [用途](getting-started/use-cases.md) |
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
 | デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
@@ -72,6 +73,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 
 - [Maven入門](getting-started/maven.md)：Java 25の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。
 - [Java API入門](getting-started/java-api.md)：Schema構築、XML往復、Dialect解決、SQL生成、リソース所有権。
+- [sqlapp-jdbc SQLクライアント](data/sqlapp-jdbc.md)（試験的）：SQLテンプレートの結果をレコードに読み込み、件数取得・ストリーミング・事前評価を行う。
 - [JDBCツリーデータセッション](data/jdbc-tree-data-session.md)：階層データ処理。[COBOL例](data/jdbc-tree-data-cobol-migration-example.md)と[実DB検証](development/jdbc-tree-data-real-db-verification.md)も参照。
 - [Schemaモデル](schema/model.md)：所有権、テーブル、列、制約、インデックス、関係、検索、XML、変更のルール。
 - [Command API入門](getting-started/command-api.md)：Javaからのコマンド実行、DataSource所有権、トランザクション、失敗。
