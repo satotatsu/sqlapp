@@ -27,10 +27,39 @@ class SqlServerModelQueryTest {
 	@Test
 	void rejectsWritesAndMultipleStatementsButNotQuotedKeywords() {
 		for (String query : java.util.List.of("SELECT 1 INTO target", "SELECT 1; DELETE FROM target",
-				"DELETE FROM target", "WITH x AS(SELECT 1 AS id) DELETE FROM target"))
+				"DELETE FROM target", "WITH x AS(SELECT 1 AS id) DELETE FROM target",
+				"SELECT 1 AS id DELETE FROM target", "SELECT 1 AS id DROP TABLE target",
+				"SELECT 1 AS id SET NOCOUNT ON"))
 			assertThrows(IllegalArgumentException.class, () -> SqlServerModelQuery.stage(dialect, query, "[#stage]"));
 		assertTrue(
 				SqlServerModelQuery.stage(dialect, "SELECT N'INTO' AS [INTO]", "[#stage]").contains("INTO [#stage]"));
+	}
+
+	@Test
+	void largeBinaryAndUnicodeKeepModernTypes() {
+		assertEquals("VARBINARY(MAX)",
+				dialect.createSqlBuilder()
+						.addTypeDefinition(
+								new Column("b").setDataType(DataType.VARBINARY).setLength((long) Integer.MAX_VALUE))
+						.toString());
+		assertEquals("NVARCHAR(MAX)",
+				dialect.createSqlBuilder()
+						.addTypeDefinition(
+								new Column("s").setDataType(DataType.NVARCHAR).setLength((long) Integer.MAX_VALUE / 2))
+						.toString());
+	}
+
+	@Test
+	void schemaFactoriesCanForceQuoteReservedAndEscapedIdentifiers() {
+		var table = new Table("Order").setSchemaName("dbo");
+		table.getColumns().add(new Column("a]b").setDataType(DataType.INT));
+		com.sqlapp.data.db.sql.SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(table,
+				SqlType.CREATE);
+		factory.getOptions().setForceQuoteNames(true);
+		assertTrue(factory.getOptions().clone().isForceQuoteNames());
+		String sql = factory.createSql(table).get(0).getSqlText();
+		assertTrue(sql.contains("[Order]"), sql);
+		assertTrue(sql.contains("[a]]b]"), sql);
 	}
 
 	@Test

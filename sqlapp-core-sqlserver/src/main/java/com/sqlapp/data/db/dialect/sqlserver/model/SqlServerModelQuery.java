@@ -13,8 +13,9 @@ final class SqlServerModelQuery {
 	private record Token(String text, int start, int depth, boolean word) {
 	}
 
-	private static final Set<String> STATEMENTS = Set.of("SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "EXEC",
-			"EXECUTE");
+	private static final Set<String> WRITES = Set.of("INSERT", "UPDATE", "DELETE", "MERGE", "EXEC", "EXECUTE", "CREATE",
+			"ALTER", "DROP", "TRUNCATE", "GRANT", "DENY", "REVOKE", "SET", "USE", "BEGIN", "COMMIT", "ROLLBACK",
+			"WAITFOR");
 
 	private SqlServerModelQuery() {
 	}
@@ -37,10 +38,10 @@ final class SqlServerModelQuery {
 				continue;
 			if (token.text().equals("INTO"))
 				throw new IllegalArgumentException("SQL Server model SELECT must not contain INTO");
-			if (!found && STATEMENTS.contains(token.text())) {
-				if (!token.text().equals("SELECT"))
-					throw new IllegalArgumentException(
-							"SQL Server model SQL must return a SELECT, not modify a relation");
+			if (WRITES.contains(token.text()))
+				throw new IllegalArgumentException(
+						"SQL Server model SQL must return a SELECT, not execute another statement");
+			if (token.text().equals("SELECT")) {
 				found = true;
 			}
 		}

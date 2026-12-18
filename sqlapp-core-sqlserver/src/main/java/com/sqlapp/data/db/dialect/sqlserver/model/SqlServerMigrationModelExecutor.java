@@ -99,6 +99,16 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	}
 
 	@Override
+	public String dataTestLiteral(Object value) {
+		return literal(value);
+	}
+
+	@Override
+	public String predicateNotTrue(String expression) {
+		return "CASE WHEN (" + expression + ") THEN 0 ELSE 1 END=1";
+	}
+
+	@Override
 	public void validateModels(Connection connection, List<MigrationModel> models) throws SQLException {
 		validateStorage(models);
 		context = readContext(connection);
@@ -312,8 +322,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 				for (var column : source.getColumns()) {
 					var rawColumn = column.clone().setIdentity(false).setNotNull(false);
 					if (rawColumn.getDataType().isCharacter())
-						rawColumn.setDataType(DataType.NVARCHAR).setDataTypeName(null)
-								.setLength((1L << 30) - 1).setScale(null);
+						rawColumn.setDataType(DataType.NVARCHAR).setDataTypeName(null).setLength((1L << 30) - 1)
+								.setScale(null);
 					if (rawColumn.getDataType().isBinary())
 						rawColumn.setDataType(DataType.VARBINARY).setDataTypeName(null)
 								.setLength((long) Integer.MAX_VALUE).setScale(null);
@@ -489,7 +499,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			default -> Long.MAX_VALUE;
 			};
 			if (length > maximum || length < 0)
-				throw new IllegalArgumentException("SQL Server output length/precision exceeds the type range: " + column.getName());
+				throw new IllegalArgumentException(
+						"SQL Server output length/precision exceeds the type range: " + column.getName());
 		}
 		type(column);
 	}
@@ -500,8 +511,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 
 	private String cast(Column column, String expression) {
 		if (column.getDataType().isCharacter())
-			expression = "CAST(" + expression + " AS nvarchar(max)) COLLATE "
-					+ collation(column);
+			expression = "CAST(" + expression + " AS nvarchar(max)) COLLATE " + collation(column);
 		return "CAST(" + expression + " AS " + type(column) + ")";
 	}
 
@@ -585,7 +595,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 						column.setDataType(DataType.BINARY).setDataTypeName(null).setLength(8L);
 					if (column.getDataType().isCharacter() || column.getDataType().isBinary()) {
 						int width = rows.getInt("max_length");
-						column.setLength(width < 0 ? (base.equalsIgnoreCase("nvarchar") ? (1L << 30) - 1 : (long) Integer.MAX_VALUE)
+						column.setLength(width < 0
+								? (base.equalsIgnoreCase("nvarchar") ? (1L << 30) - 1 : (long) Integer.MAX_VALUE)
 								: (long) width
 										/ (base.equalsIgnoreCase("nvarchar") || base.equalsIgnoreCase("nchar") ? 2
 												: 1));
