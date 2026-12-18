@@ -27,6 +27,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 目的 | 最初に読むもの | 続けて読むもの |
 |---|---|---|
 | sqlappの用途を知る | [用途と出力例](getting-started/use-cases.md) | [はじめに](getting-started/README.md) |
+| 移行ツール、ドキュメント生成ツール、ETLツールとsqlappを比べる | [sqlappを選ぶ理由](getting-started/why-sqlapp.md) | [用途と出力例](getting-started/use-cases.md) |
 | 3つのワークフローと実際の出力を一度に見る | [デモツアー](getting-started/demo-tour.md) | [用途](getting-started/use-cases.md) |
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
 | デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |

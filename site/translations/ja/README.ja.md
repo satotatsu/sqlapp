@@ -1,12 +1,22 @@
 # sqlapp
 
-**Database Migration, Schema Management and Data Engineering Framework**
+**危険なスキーマ変更を適用前に見つけ、データを検証付きで移し、すべてをひとつのSchemaモデルで文書化する。**
 
-sqlappは共通Schemaモデルで、スキーマの調査、変更確認、検証付きデータ移行、SQLベースのデータ加工をつなぐOSSフレームワークです。
-主な入口は`com.sqlapp.db` Gradle Pluginです。Java APIの組み込みや、[Swingの移行支援GUI](sqlapp-swing/README.md)による計画確認もできます。
+sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、そのモデルをドキュメントとER図、差分SQL、変更リスクの確認、データ移行、移行結果の検証のすべてに使います。
+30のDialectに対応し、`com.sqlapp.db` Gradle Plugin、Javaライブラリ、[Swingの移行支援GUI](sqlapp-swing/README.md)から使えます。
 
-[English](README.md) · [公式ドキュメント（日本語）](https://satotatsu.github.io/sqlapp/ja/) ·
-[Live Demo](https://satotatsu.github.io/sqlapp/ja/demos.html) · [対応DB・検証の根拠](docs/compatibility.md)
+[English](README.md) · [公式ドキュメント（日本語）](https://sqlapp.github.io/sqlapp/ja/) ·
+[Live Demo](https://sqlapp.github.io/sqlapp/ja/demos.html) · [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md) · [対応DB・検証の根拠](docs/compatibility.md)
+
+## sqlappを選ぶ理由
+
+- **スキーマ変更の危険を適用前に見つける。** DDLリスク診断が、データが失われる変更や既存の行で失敗しうる変更を報告します。使い捨てのDBでのリハーサル、DBがSchema XMLと一致しているかのドリフト検知もでき、結果はSARIFでプルリクエストに表示できます。
+- **データを移し、結果を証明する。** 関連するテーブルを依存順に転送し、行数と順序付きの行ハッシュで移行元と移行先を比較します。件数が同じでも値の変化を検出します。
+- **レガシーなスキーマを段階的にモダナイズする。** **Schema Modernization with Staged Migration**：作業用DBにレガシーデータを取り込み、Transformのモデルで新しいスキーマを構築・テストしてから移行先へ公開します。
+- **ひとつのモデルで多くの製品を扱う。** 主要なOSS・商用DB、クラウド・分散DBに加え、HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessのように対応ツールの少ない製品も扱えます。
+- **ビルドの中で動く。** Schema XML、生成したSQL、レポートはファイルなので、プルリクエストで確認し、CIで再生成できます。
+
+Flyway、Liquibase、SchemaSpy、dbt、ETLツールとの関係と、sqlappが向かない用途は[sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md)にまとめています。
 
 ## できること
 
@@ -14,13 +24,15 @@ sqlappは共通Schemaモデルで、スキーマの調査、変更確認、検�
 |---|---|
 | DB構造を理解・共有する | Schema XML、HTMLリファレンス、クリック可能なSVG ER図、DDL。[ガイド](docs/schema/html-documentation.md) |
 | スキーマ変更を確認・管理する | 差分SQL、バージョン管理されたSQL移行。[ガイド](docs/gradle-plugin/versioned-migrations.md) |
+| 変更を共有DBに出す前に確かめる | データ消失・失敗リスクの報告、実データの行数確認、使い捨てDBでのリハーサル、ドリフト検知、CI向けSARIF。[ガイド](docs/gradle-plugin/ddl-risk-diagnostics.md) |
 | 関連するデータを移行する | 依存順の転送、明示設定による再開、行数・ハッシュ検証、修復計画。[ガイド](docs/migration/README.md) |
+| レガシーなスキーマをモダナイズする | Schema Modernization with Staged Migration：作業用DBでTransformのモデルにより新しいスキーマを構築・テストしてから移行先へ公開。[ガイド](docs/gradle-plugin/migration-models.md#staged-migration) |
 | データを加工・受け渡しする | Import/Export、形式変換、DuckDBのSQLモデルとテスト。[ガイド](docs/gradle-plugin/migration-models.md) |
+| 日付パーティションを先回りして作る | YAMLのポリシー、読み取りだけの計画、不足パーティションの作成。[ガイド](docs/gradle-plugin/partition-maintenance.md) |
 | テストデータを生成する | Excelルール、ルックアップ、JDBCバッチ挿入。[ガイド](docs/data/test-data-generation.md) |
 | GradleでDB操作を自動化する | コマンドを実行するタスク。[タスクリファレンス](docs/gradle-plugin/task-reference.md) |
 
 Dialectの実装と、特定バージョンでの実機検証は異なります。[Compatibility Matrix](docs/compatibility.md)で制約と検証状況を確認してください。
-Swing GUIは移行支援ツールとして紹介しています。対応範囲はモジュールのREADMEを参照してください。
 
 ## 外部DBなしで試す
 
