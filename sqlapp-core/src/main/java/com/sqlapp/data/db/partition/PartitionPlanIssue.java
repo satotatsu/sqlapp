@@ -55,6 +55,13 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 */
 		BOUND_NOT_ALIGNED,
 		/**
+		 * On a database with upper bounds only, the highest partition ends more
+		 * periods before the current one than the policy keeps; a new partition
+		 * would take all of them, and they are not filled one by one. The table is
+		 * stopped.
+		 */
+		PERIODS_MISSING,
+		/**
 		 * Bounds computed by the database repeat or go backwards. The table is
 		 * stopped.
 		 */

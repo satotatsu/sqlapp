@@ -147,8 +147,8 @@ public class MySqlTableReader extends TableReader {
 		final Partitioning partitioning = table.getPartitioning();
 		partitioning.setPartitioningType(PartitioningType.parse(partitioningType));
 		partitioning.setSubPartitioningType(PartitioningType.parse(subPartitioningType));
-		if (!isEmpty(partitionExpression) && !partitioning.getPartitioningColumns().contains(partitionExpression)) {
-			partitioning.getPartitioningColumns().add(partitionExpression);
+		if (!isEmpty(partitionExpression) && partitioning.getPartitioningColumns().isEmpty()) {
+			addKeyElements(partitioning, getString(rs, "PARTITION_EXPRESSION"), partitionExpression);
 		}
 		Partition partition = partitioning.getPartitions().get(partitionName);
 		if (partition == null) {
@@ -170,6 +170,66 @@ public class MySqlTableReader extends TableReader {
 			}
 			partition.getSubPartitions().add(subPartition);
 		}
+	}
+
+	/**
+	 * Adds the key elements: the columns of {@code RANGE COLUMNS} or
+	 * {@code LIST COLUMNS}, a column, or an expression as MySQL gives it, such as
+	 * {@code to_days(`created`)}.
+	 *
+	 * @param partitioning partitioning
+	 * @param raw          {@code PARTITION_EXPRESSION} as read
+	 * @param unquoted     the same without quotes
+	 */
+	static void addKeyElements(final Partitioning partitioning, final String raw, final String unquoted) {
+		final java.util.List<String> parts = splitTopLevel(raw);
+		final boolean columns = partitioning.getPartitioningType() != null
+				&& partitioning.getPartitioningType().getSqlValue().contains("COLUMNS");
+		if (columns || parts.size() == 1 && isIdentifier(parts.get(0))) {
+			for (final String part : parts) {
+				partitioning.getPartitioningColumns().add(unquoteIdentifier(part));
+			}
+			return;
+		}
+		if (parts.size() == 1) {
+			partitioning.getPartitioningColumns().addExpression(raw.trim());
+			return;
+		}
+		partitioning.getPartitioningColumns().add(unquoted);
+	}
+
+	private static java.util.List<String> splitTopLevel(final String text) {
+		final java.util.List<String> result = new java.util.ArrayList<>();
+		int depth = 0;
+		boolean quoted = false;
+		int start = 0;
+		for (int i = 0; i < text.length(); i++) {
+			final char c = text.charAt(i);
+			if (c == '`') {
+				quoted = !quoted;
+			} else if (!quoted && c == '(') {
+				depth++;
+			} else if (!quoted && c == ')') {
+				depth--;
+			} else if (!quoted && depth == 0 && c == ',') {
+				result.add(text.substring(start, i).trim());
+				start = i + 1;
+			}
+		}
+		result.add(text.substring(start).trim());
+		return result;
+	}
+
+	private static boolean isIdentifier(final String text) {
+		return text.matches("`([^`]|``)+`") || text.matches("[A-Za-z0-9_$]+");
+	}
+
+	private static String unquoteIdentifier(final String text) {
+		final String trimmed = text.trim();
+		if (trimmed.length() >= 2 && trimmed.startsWith("`") && trimmed.endsWith("`")) {
+			return trimmed.substring(1, trimmed.length() - 1).replace("``", "`");
+		}
+		return trimmed;
 	}
 
 	private void setPartitionDetails(final ExResultSet rs, final AbstractPartition<?> partition) throws SQLException {

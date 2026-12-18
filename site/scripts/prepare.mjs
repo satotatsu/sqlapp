@@ -39,7 +39,7 @@ function renderSource(text, relative) {
           return staticLink(`/sqlapp/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
         if (!pathname.endsWith('.md') || !fs.existsSync(target) || !published.has(repositoryPath) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
-          const url = `https://github.com/satotatsu/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
+          const url = `https://github.com/sqlapp/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
           return `${start}${url}${end}`;
         }
         return all;
@@ -80,6 +80,6 @@ for (const name of ['customer-sales.csv', 'models.yaml', 'result.json']) {
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.copyFileSync(source, destination);
 }
-fs.writeFileSync(path.join(publicDir, 'robots.txt'), 'User-agent: *\nAllow: /sqlapp/\nSitemap: https://satotatsu.github.io/sqlapp/sitemap.xml\n');
+fs.writeFileSync(path.join(publicDir, 'robots.txt'), 'User-agent: *\nAllow: /sqlapp/\nSitemap: https://sqlapp.github.io/sqlapp/sitemap.xml\n');
 fs.writeFileSync(path.join(publicDir, '.nojekyll'), '');
 console.log(`Prepared ${sources.length} source documents, Japanese routes and actual demo artifacts.`);

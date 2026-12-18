@@ -22,6 +22,7 @@ package com.sqlapp.data.db.dialect.mysql;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * MaxDB
@@ -84,5 +85,13 @@ public class MaxDb extends MySql {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * SAP MaxDB has no tested count wrapper; automatic conversion is unsupported.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return null;
 	}
 }

@@ -106,7 +106,7 @@ deployments are serialized. Library publication is unaffected.
 In GitHub repository **Settings → Pages → Build and deployment**, select
 **GitHub Actions**. Merge the workflow and sources into `main`, then run
 **Actions → Documentation → Run workflow** if needed. The expected URL is
-<https://satotatsu.github.io/sqlapp/>. Set the repository Website to that URL
+<https://sqlapp.github.io/sqlapp/>. Set the repository Website to that URL
 after successful publication. Review the deployment environment approvals if
 the deploy job is waiting. Do not disable branch protection.
 

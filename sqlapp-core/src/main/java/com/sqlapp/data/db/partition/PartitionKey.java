@@ -38,14 +38,21 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 		/** One column. */
 		COLUMN,
 		/** One recognized expression on one column. */
-		EXPRESSION
+		EXPRESSION,
+		/**
+		 * One expression on one column whose bound values the dialect converts to
+		 * and from the values of the column, such as MySQL
+		 * {@code TO_DAYS(created)}: any interval at or above its unit is planned
+		 * as for a column.
+		 */
+		CONVERTED
 	}
 
 	public PartitionKey {
 		Objects.requireNonNull(kind, "kind");
 		Objects.requireNonNull(columnName, "columnName");
 		Objects.requireNonNull(valueClass, "valueClass");
-		if (kind == Kind.EXPRESSION) {
+		if (kind == Kind.EXPRESSION || kind == Kind.CONVERTED) {
 			Objects.requireNonNull(function, "function");
 			Objects.requireNonNull(unit, "unit");
 		}
@@ -58,6 +65,37 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 	 */
 	public static PartitionKey column(String columnName, Class<?> valueClass) {
 		return new PartitionKey(Kind.COLUMN, columnName, null, valueClass, null, null, null, null);
+	}
+
+	/**
+	 * @param columnName key column
+	 * @param columnType type of the column as the database names it, or
+	 *                   {@code null}
+	 * @param valueClass value class of the bounds as the dialect gives them
+	 * @param function   the expression, such as {@code to_days(created)}
+	 * @param unit       the finest interval that the expression can bound
+	 * @return a converted key
+	 */
+	public static PartitionKey converted(String columnName, String columnType, Class<?> valueClass, String function,
+			PartitionInterval unit) {
+		return new PartitionKey(Kind.CONVERTED, columnName, columnType, valueClass, function, unit, null, null);
+	}
+
+	/**
+	 * Whether a policy interval can be planned on this key: a column takes any; a
+	 * recognized expression only its own unit; a converted key any interval at or
+	 * above its unit, and a key by year only years from January.
+	 *
+	 * @param interval interval of the policy
+	 * @return true when the interval can be planned
+	 */
+	public boolean accepts(PartitionInterval interval) {
+		return switch (kind) {
+		case COLUMN -> true;
+		case EXPRESSION -> unit.equals(interval);
+		case CONVERTED -> interval.unit().compareTo(unit.unit()) >= 0
+				&& (unit.unit() != PartitionInterval.Unit.YEAR || interval.yearStartMonth() == 1);
+		};
 	}
 
 	/**
@@ -82,6 +120,9 @@ public record PartitionKey(Kind kind, String columnName, String columnType, Clas
 	public String describe() {
 		if (kind == Kind.COLUMN) {
 			return columnName;
+		}
+		if (kind == Kind.CONVERTED) {
+			return function;
 		}
 		String unitName = unit.unit().name().toLowerCase(java.util.Locale.ROOT);
 		if (timeZone == null) {
