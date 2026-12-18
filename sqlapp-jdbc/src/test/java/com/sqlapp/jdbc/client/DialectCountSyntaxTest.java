@@ -62,8 +62,8 @@ class DialectCountSyntaxTest {
 				convert(sqlServer, "SELECT [id] FROM [t] ORDER BY [id]").sql());
 		assertEquals("SELECT COUNT_BIG(*) FROM (\nSELECT TOP (?) id FROM t ORDER BY id\n) sqlapp_count",
 				convert(sqlServer, "SELECT TOP (?) id FROM t ORDER BY id").sql());
-		assertEquals(UnsupportedCountStructure.ORDER_BY_NOT_REMOVABLE, refused(sqlServer,
-				"SELECT id FROM t ORDER BY CASE WHEN id = ? THEN 0 END"));
+		assertEquals(UnsupportedCountStructure.ORDER_BY_NOT_REMOVABLE,
+				refused(sqlServer, "SELECT id FROM t ORDER BY CASE WHEN id = ? THEN 0 END"));
 		assertEquals(UnsupportedCountStructure.UNNAMED_COLUMN, refused(sqlServer, "SELECT COUNT(*) FROM t"));
 		assertEquals(UnsupportedCountStructure.COMMON_TABLE_EXPRESSION,
 				refused(sqlServer, "WITH x AS (SELECT 1 a) SELECT a FROM x"));
@@ -84,11 +84,9 @@ class DialectCountSyntaxTest {
 	@Test
 	void postgresMysqlH2AndHsqlUseDerivedTableAlias() {
 		for (final Dialect dialect : new Dialect[] { dialect(() -> new Postgres(() -> null) {
-		}),
-				dialect(() -> new MySql(() -> null) {
+		}), dialect(() -> new MySql(() -> null) {
 		}), dialect(() -> new H2(() -> null) {
-		}),
-				dialect(() -> new Hsql(() -> null) {
+		}), dialect(() -> new Hsql(() -> null) {
 		}) }) {
 			assertEquals("SELECT COUNT(*) FROM (\nSELECT id FROM t\n) sqlapp_count",
 					convert(dialect, "SELECT id FROM t ORDER BY id").sql(), dialect.toString());
@@ -105,8 +103,7 @@ class DialectCountSyntaxTest {
 		}.getCountSqlSyntax());
 		assertNull(new MaxDb(() -> null) {
 		}.getCountSqlSyntax());
-		assertEquals(UnsupportedCountStructure.UNSUPPORTED_DIALECT,
-				refused(new Dialect(() -> null) {
+		assertEquals(UnsupportedCountStructure.UNSUPPORTED_DIALECT, refused(new Dialect(() -> null) {
 		}, "SELECT 1 FROM t"));
 	}
 

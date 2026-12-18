@@ -44,13 +44,13 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  * <pre>{@code
  * var jdbc = SqlappJdbcClient.builder(dataSource).build();
  * var query = jdbc.sql("""
- *     SELECT employee_id, employee_name FROM employee
- *     WHERE 1 = 1
- *     /*if departmentId != null*&#47;
- *       AND department_id = /*departmentId*&#47;0
- *     /*end*&#47;
- *     ORDER BY employee_id
- *     """).param("departmentId", departmentId).query(EmployeeSummary.class);
+ * 		SELECT employee_id, employee_name FROM employee
+ * 		WHERE 1 = 1
+ * 		/*if departmentId != null*&#47;
+ * 		  AND department_id = /*departmentId*&#47;0
+ * 		/*end*&#47;
+ * 		ORDER BY employee_id
+ * 		""").param("departmentId", departmentId).query(EmployeeSummary.class);
  * List<EmployeeSummary> employees = query.list();
  * long count = query.count();
  * }</pre>
@@ -91,8 +91,8 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * A client that acquires a dedicated, owned connection from the data source
-	 * for every operation or open stream.
+	 * A client that acquires a dedicated, owned connection from the data source for
+	 * every operation or open stream.
 	 */
 	public static Builder builder(final DataSource dataSource) {
 		return new Builder(ConnectionProvider.of(dataSource));
@@ -122,9 +122,9 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * Starts a statement from a SQL resource, resolved on the client's class
-	 * loader relative to its resource root. The path is used exactly; no
-	 * extension or dialect variant is inferred.
+	 * Starts a statement from a SQL resource, resolved on the client's class loader
+	 * relative to its resource root. The path is used exactly; no extension or
+	 * dialect variant is inferred.
 	 */
 	public SqlStatement sqlResource(final String resourcePath) {
 		return new SqlStatement(this, SqlSource.resource(resourcePath));
@@ -132,8 +132,8 @@ public final class SqlappJdbcClient {
 
 	/**
 	 * Resolves the retrieval profile that {@link SqlQuery#stream()} would select
-	 * with the default fetch size. Acquires and releases a connection; executes
-	 * no SQL.
+	 * with the default fetch size. Acquires and releases a connection; executes no
+	 * SQL.
 	 */
 	public StreamingProfile streamingProfile() {
 		return withConnection("streamingProfile", lease -> StreamingProfiles.resolve(lease.connection(),
@@ -221,8 +221,8 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * Runs a non-streaming operation on one lease and releases it, preserving
-	 * the primary failure.
+	 * Runs a non-streaming operation on one lease and releases it, preserving the
+	 * primary failure.
 	 */
 	<R> R withConnection(final String sourceIdentity, final LeaseCallback<R> callback) {
 		final ConnectionProvider.ConnectionLease lease;
@@ -318,8 +318,8 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Whether parsed SQL resources are cached per dialect in this client.
-		 * Enabled by default; disable during development to pick up edits.
+		 * Whether parsed SQL resources are cached per dialect in this client. Enabled
+		 * by default; disable during development to pick up edits.
 		 */
 		public Builder cacheSqlResources(final boolean cacheSqlResources) {
 			this.cacheSqlResources = cacheSqlResources;

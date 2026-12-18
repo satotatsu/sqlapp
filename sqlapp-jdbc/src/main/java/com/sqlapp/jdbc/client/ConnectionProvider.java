@@ -49,10 +49,10 @@ public interface ConnectionProvider {
 		Connection connection();
 
 		/**
-		 * True when the client owns the connection and its transaction: it may
-		 * change auto-commit for a read scope, must end that scope and must
-		 * restore settings before {@link #release()}. False for a borrowed
-		 * connection whose settings and transaction the client never changes.
+		 * True when the client owns the connection and its transaction: it may change
+		 * auto-commit for a read scope, must end that scope and must restore settings
+		 * before {@link #release()}. False for a borrowed connection whose settings and
+		 * transaction the client never changes.
 		 */
 		boolean ownsTransaction();
 
@@ -88,8 +88,8 @@ public interface ConnectionProvider {
 	}
 
 	/**
-	 * A borrowed caller connection. The client never commits, rolls back, closes
-	 * or changes its settings.
+	 * A borrowed caller connection. The client never commits, rolls back, closes or
+	 * changes its settings.
 	 */
 	static ConnectionProvider borrowed(final Connection connection) {
 		java.util.Objects.requireNonNull(connection, "connection");

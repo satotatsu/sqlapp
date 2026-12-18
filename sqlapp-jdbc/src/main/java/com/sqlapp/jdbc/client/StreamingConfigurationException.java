@@ -20,8 +20,8 @@
 package com.sqlapp.jdbc.client;
 
 /**
- * Thrown before a streaming query executes when the connection or driver is
- * not configured for cursor-based retrieval.
+ * Thrown before a streaming query executes when the connection or driver is not
+ * configured for cursor-based retrieval.
  */
 public class StreamingConfigurationException extends SqlappJdbcException {
 

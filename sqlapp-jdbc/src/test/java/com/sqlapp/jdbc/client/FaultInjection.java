@@ -47,8 +47,9 @@ final class FaultInjection {
 	 */
 	static Connection wrap(final Connection connection, final String driverName, final String url,
 			final Set<String> failMethods) {
-		return proxy(Connection.class, connection, Map.of("getDriverName", driverName == null ? "" : driverName,
-				"getURL", url == null ? "" : url), failMethods);
+		return proxy(Connection.class, connection,
+				Map.of("getDriverName", driverName == null ? "" : driverName, "getURL", url == null ? "" : url),
+				failMethods);
 	}
 
 	@SuppressWarnings("unchecked")

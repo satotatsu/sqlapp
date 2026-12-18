@@ -42,7 +42,10 @@ public class CountQueryException extends SqlappJdbcException {
 		this.structure = structure;
 	}
 
-	/** Refused structure for an unsupported conversion; null for an invalid count result. */
+	/**
+	 * Refused structure for an unsupported conversion; null for an invalid count
+	 * result.
+	 */
 	public UnsupportedCountStructure getStructure() {
 		return structure;
 	}

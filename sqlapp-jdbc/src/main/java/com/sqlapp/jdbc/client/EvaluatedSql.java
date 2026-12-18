@@ -46,8 +46,7 @@ final class EvaluatedSql implements AutoCloseable {
 	private final SqlParameterCollection parameters;
 	private String sql;
 
-	private EvaluatedSql(final String sourceIdentity, final Dialect dialect,
-			final SqlParameterCollection parameters) {
+	private EvaluatedSql(final String sourceIdentity, final Dialect dialect, final SqlParameterCollection parameters) {
 		this.sourceIdentity = sourceIdentity;
 		this.dialect = dialect;
 		this.parameters = parameters;
@@ -67,8 +66,9 @@ final class EvaluatedSql implements AutoCloseable {
 		if (!context.getMissing().isEmpty()) {
 			closeQuietly(parameters);
 			final List<String> missing = List.copyOf(context.getMissing());
-			throw new SqlTemplateException("Missing SQL parameter(s) " + missing
-					+ "; supply them with param(name, value) (null is allowed)", sourceIdentity, missing);
+			throw new SqlTemplateException(
+					"Missing SQL parameter(s) " + missing + "; supply them with param(name, value) (null is allowed)",
+					sourceIdentity, missing);
 		}
 		return new EvaluatedSql(sourceIdentity, dialect, parameters);
 	}

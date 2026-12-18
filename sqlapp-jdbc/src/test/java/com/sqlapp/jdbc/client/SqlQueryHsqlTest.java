@@ -41,8 +41,9 @@ class SqlQueryHsqlTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		database = TestDatabase.hsql();
-		database.execute("CREATE TABLE employee (employee_id INT PRIMARY KEY, employee_name VARCHAR(30),"
-				+ " department_id INT)",
+		database.execute(
+				"CREATE TABLE employee (employee_id INT PRIMARY KEY, employee_name VARCHAR(30),"
+						+ " department_id INT)",
 				"INSERT INTO employee VALUES (1, 'Alice', 10), (2, 'Bob', 10), (3, 'Carol', 20), (4, 'Dave', NULL)");
 		jdbc = SqlappJdbcClient.builder(database).build();
 	}

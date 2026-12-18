@@ -167,8 +167,7 @@ class SqlQueryStreamTest {
 			final Stream<Integer> failing = borrowed.sql("SELECT id FROM item").<Integer>query((rs, row) -> {
 				throw new IllegalArgumentException("primary");
 			}).stream();
-			final IllegalArgumentException primary = assertThrows(IllegalArgumentException.class,
-					failing::toList);
+			final IllegalArgumentException primary = assertThrows(IllegalArgumentException.class, failing::toList);
 			assertEquals(1, primary.getSuppressed().length, "cleanup failure is attached to the primary failure");
 		}
 	}
@@ -235,9 +234,10 @@ class SqlQueryStreamTest {
 			assertThrows(StreamingConfigurationException.class, () -> jdbc.sql("SELECT id FROM item")
 					.streamingMode(StreamingMode.MYSQL_ROW_BY_ROW).query(Integer.class).stream());
 
-			final SqlappJdbcClient sqlServer = SqlappJdbcClient.builder(FaultInjection.wrap(raw,
-					"Microsoft JDBC Driver 12.8 for SQL Server", "jdbc:sqlserver://db;responseBuffering=full",
-					Set.of())).build();
+			final SqlappJdbcClient sqlServer = SqlappJdbcClient
+					.builder(FaultInjection.wrap(raw, "Microsoft JDBC Driver 12.8 for SQL Server",
+							"jdbc:sqlserver://db;responseBuffering=full", Set.of()))
+					.build();
 			assertThrows(StreamingConfigurationException.class,
 					() -> sqlServer.sql("SELECT id FROM item").query(Integer.class).stream());
 

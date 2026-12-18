@@ -80,8 +80,8 @@ final class ResultCursor<T> implements Spliterator<T> {
 	}
 
 	/**
-	 * Releases remaining resources. Idempotent. Throws when cleanup failed and
-	 * no earlier failure was reported.
+	 * Releases remaining resources. Idempotent. Throws when cleanup failed and no
+	 * earlier failure was reported.
 	 */
 	void close() {
 		final Throwable failure = resources.release();
@@ -143,8 +143,8 @@ final class ResultCursor<T> implements Spliterator<T> {
 		}
 
 		/**
-		 * Releases everything once and returns the first cleanup failure with
-		 * later ones suppressed, or null.
+		 * Releases everything once and returns the first cleanup failure with later
+		 * ones suppressed, or null.
 		 */
 		Throwable release() {
 			if (released) {

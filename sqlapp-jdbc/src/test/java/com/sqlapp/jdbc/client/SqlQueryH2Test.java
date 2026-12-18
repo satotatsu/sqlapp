@@ -107,8 +107,7 @@ class SqlQueryH2Test {
 
 	@Test
 	void listMapsRecordsWithConditionalTemplate() {
-		final SqlQuery<EmployeeSummary> query = jdbc.sql(SEARCH).param("departmentId", 10)
-				.query(EmployeeSummary.class);
+		final SqlQuery<EmployeeSummary> query = jdbc.sql(SEARCH).param("departmentId", 10).query(EmployeeSummary.class);
 		assertEquals(List.of(new EmployeeSummary(1, "Alice"), new EmployeeSummary(2, "Bob")), query.list());
 		final List<EmployeeSummary> all = jdbc.sql(SEARCH).param("departmentId", null).query(EmployeeSummary.class)
 				.list();
@@ -126,8 +125,7 @@ class SqlQueryH2Test {
 		final List<EmployeeRow> rows = jdbc
 				.sql("SELECT employee_id, employee_name, department_id, salary, hired FROM employee ORDER BY 1")
 				.query(EmployeeRow.class).list();
-		assertEquals(new EmployeeRow(1, "Alice", 10, new BigDecimal("100.50"), LocalDate.of(2020, 1, 2)),
-				rows.get(0));
+		assertEquals(new EmployeeRow(1, "Alice", 10, new BigDecimal("100.50"), LocalDate.of(2020, 1, 2)), rows.get(0));
 		assertEquals(new EmployeeRow(4, "Dave", null, null, null), rows.get(3));
 
 		final List<EmployeeBean> beans = jdbc
@@ -167,13 +165,11 @@ class SqlQueryH2Test {
 						.mapColumn("employee_id", "id").mapColumn("employee_name", "code").query(IdAndCode.class)
 						.single());
 		// Both columns map to the same component by convention.
-		assertThrows(ResultMappingException.class,
-				() -> jdbc.sql("SELECT employee_id AS id, department_id AS ID_ FROM employee").query(IdAndCode.class)
-						.list());
+		assertThrows(ResultMappingException.class, () -> jdbc
+				.sql("SELECT employee_id AS id, department_id AS ID_ FROM employee").query(IdAndCode.class).list());
 		// Duplicate labels fail.
-		assertThrows(ResultMappingException.class,
-				() -> jdbc.sql("SELECT employee_id AS id, employee_name AS id FROM employee").query(IdAndCode.class)
-						.list());
+		assertThrows(ResultMappingException.class, () -> jdbc
+				.sql("SELECT employee_id AS id, employee_name AS id FROM employee").query(IdAndCode.class).list());
 		// Missing component fails with the available columns.
 		final ResultMappingException missing = assertThrows(ResultMappingException.class,
 				() -> jdbc.sql("SELECT employee_id AS id FROM employee").query(IdAndCode.class).list());
@@ -293,7 +289,8 @@ class SqlQueryH2Test {
 	void automaticCountSemantics() {
 		assertEquals(0L, count("SELECT employee_id FROM employee WHERE employee_id > 100"));
 		assertEquals(3L, count("SELECT DISTINCT department_id FROM employee"));
-		assertEquals(1L, count("SELECT department_id, COUNT(*) c FROM employee GROUP BY department_id HAVING COUNT(*) > 1"));
+		assertEquals(1L,
+				count("SELECT department_id, COUNT(*) c FROM employee GROUP BY department_id HAVING COUNT(*) > 1"));
 		assertEquals(3L, count("SELECT e.employee_id, d.name FROM employee e JOIN department d"
 				+ " ON e.department_id = d.department_id"));
 		assertEquals(2L, count("SELECT department_id FROM employee WHERE department_id IS NOT NULL"
@@ -354,14 +351,12 @@ class SqlQueryH2Test {
 
 	@Test
 	void countValidatesExactLongResults() {
-		assertEquals(3_000_000_000L,
-				jdbc.sql("SELECT employee_id FROM employee").query(Integer.class)
-						.countSql("SELECT CAST(3000000000 AS BIGINT)").count(),
-				"counts above int range");
+		assertEquals(3_000_000_000L, jdbc.sql("SELECT employee_id FROM employee").query(Integer.class)
+				.countSql("SELECT CAST(3000000000 AS BIGINT)").count(), "counts above int range");
 		final SqlQuery<Integer> base = jdbc.sql("SELECT employee_id FROM employee").query(Integer.class);
 		for (final String invalid : new String[] { "SELECT CAST(NULL AS BIGINT)", "SELECT -1", "SELECT 1.5",
-				"SELECT 1, 2", "SELECT 1 FROM employee WHERE 1 = 0", "SELECT 1 FROM employee",
-				"SELECT 'x'", "SELECT CAST(99999999999999999999 AS DECIMAL(30,0))" }) {
+				"SELECT 1, 2", "SELECT 1 FROM employee WHERE 1 = 0", "SELECT 1 FROM employee", "SELECT 'x'",
+				"SELECT CAST(99999999999999999999 AS DECIMAL(30,0))" }) {
 			assertThrows(CountQueryException.class, () -> base.countSql(invalid).count(), invalid);
 		}
 		assertEquals(database.opened.get(), database.closed.get());
