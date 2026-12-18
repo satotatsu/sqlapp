@@ -1217,13 +1217,28 @@ public class ExplodeOrders implements MigrationTreeStep.Work {
 }
 ```
 
+Write the class in the project's own Java sources, as with the
+[Java extensions](custom-tasks-and-migrations.md) of the data generator, and
+give the task the compiled output of its source set. Gradle compiles the
+sources before the task runs, so an edited class is used by the next run:
+
 ```groovy
+sourceSets { transform }                              // src/transform/java
+
+dependencies {
+    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+}
+
 executeMigrationModels {
-    configurationFile = file('migration/models.yaml')
-    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    configurationFile = file('src/transform/models.yaml')
+    stepClasspath.from(sourceSets.transform.output)   // the step classes
     dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
 }
 ```
+
+The [example project](example-project.md) has a runnable version: a
+`BuildOrders` step in `src/transform/java` that turns flat legacy order lines
+into orders and their lines on PostgreSQL.
 
 - `class` names a public class that implements `MigrationTreeStep.Work` and has
   a public no-argument constructor. `version`, `writes` and `replacement`
@@ -1239,7 +1254,12 @@ executeMigrationModels {
   `error` test rolls back the whole run, the step's rows included.
 - `stepClasspath` (on `executeMigrationModels` and `runMigrationPipeline`)
   lists the directories and jar files of the step classes. They are loaded by a
-  child class loader of sqlapp's, so they must not contain sqlapp classes.
+  child class loader of sqlapp's, so they must not contain sqlapp classes:
+  compile against sqlapp with `compileOnly`, not with `implementation` of the
+  source set. A dialect such as `sqlapp-core-postgres` provides `sqlapp-core`
+  only at run time, so declare `sqlapp-core` for compiling. The task leaves out
+  directories that the build has not created, such as the resources directory of
+  a source set without resources; the command itself rejects a missing entry.
   Classes are checked without initialization, also in a pipeline review; an
   instance is created only when the run builds the step. Without
   `stepClasspath`, the class must be on sqlapp's own class path.

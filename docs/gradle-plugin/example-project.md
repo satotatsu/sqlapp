@@ -53,6 +53,7 @@ data generation.
 | Convert data formats | custom `toExcel`, `toJson`, `toYaml`, `toCsv` | [Format conversion](file-transfer.md) |
 | Generate relational test data | custom `generateDataConfig`, `generateData` | [Data generation](../data/test-data-generation.md) |
 | Customize expressions and Java functions | generator and converter tasks | [MVEL and Java extensions](custom-tasks-and-migrations.md) |
+| Transform data with a Java tree step (PostgreSQL) | `executeMigrationModels` with `src/transform/java` (sqlapp 0.94.0 or later) | [Tree steps in YAML](migration-models.md#tree-steps-in-yaml) |
 
 ## Schema lifecycle used by the example
 

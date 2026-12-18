@@ -30,6 +30,32 @@ DBタスクはこのディレクトリから実行してください。接続設
 ビルドは失敗しません。このタスクは sqlapp 0.94.0 以降で使えます。それより古い
 `sqlappVersion` では設定ブロックは何もしません。
 
+## Javaのツリーステップを使うTransform
+
+`executeMigrationModels` は `src/transform/models.yaml` をPostgreSQLで実行します。
+SQLモデルが架空の旧システムの受注明細から有効な行を選び、Javaのツリーステップ
+`transform.BuildOrders` がsqlappから渡される `JdbcTreeDataSession` で受注と
+その明細を書き込み、別のモデルが受注を集計します。ステップは
+`src/transform/java` にある普通のJavaソースで、`src/main/java` のジェネレーター
+拡張と同じくこのビルドがコンパイルし、コンパイルしたクラスを `stepClasspath`
+でタスクに渡します。`BuildOrders.java` を編集してタスクを再実行すると、Gradleが
+先にコンパイルし直します。ロジックを変えたときはYAMLのステップの `version` も
+変えてください。
+
+1. 使い捨てのPostgreSQLデータベースで `psql -f src/transform/postgres-setup.sql`
+   を実行します。`transform_demo` スキーマを削除して作り直します。
+2. `src/main/config/transform-dataSource.properties.example` を
+   `src/main/config/local/transform-dataSource.properties` にコピーし、URLと
+   ユーザーを合わせます。パスワードは環境変数 `SQLAPP_TRANSFORM_PASSWORD` から
+   読みます。
+3. `./gradlew executeMigrationModels` を実行します。
+
+このタスクは専用のPostgreSQLランタイムを使うので、`db` には依存しません。
+ステップのクラスは `compileOnly` の `sqlapp-core` に対してコンパイルします。
+sqlappのクラスは実行時にsqlappが提供し、`stepClasspath` に含めてはいけない
+ためです。YAMLのツリーステップは sqlapp 0.94.0 以降が必要です。それより古い
+`sqlappVersion` では設定ブロックは何もしません。
+
 ローカル開発版を試す場合は、プラグイン・マーカー・依存ライブラリをMavenローカルへ
 公開した後、`-PuseLocalSqlapp=true -PsqlappVersion=0.90.0` を指定します。
 バージョンは実際に公開したものに合わせてください。

@@ -866,13 +866,27 @@ public class ExplodeOrders implements MigrationTreeStep.Work {
 }
 ```
 
+クラスは、データジェネレーターの[Java拡張](custom-tasks-and-migrations.md)と同じく
+プロジェクト自身のJavaソースに書き、そのソースセットのコンパイル結果をタスクに渡します。
+Gradleがタスクの実行前にソースをコンパイルするので、編集したクラスは次の実行で使われます。
+
 ```groovy
+sourceSets { transform }                              // src/transform/java
+
+dependencies {
+    transformCompileOnly "com.sqlapp:sqlapp-core:$sqlappVersion"   // MigrationTreeStep, JdbcTreeDataSession
+}
+
 executeMigrationModels {
-    configurationFile = file('migration/models.yaml')
-    stepClasspath.from(sourceSets.migration.output)    // the step classes
+    configurationFile = file('src/transform/models.yaml')
+    stepClasspath.from(sourceSets.transform.output)   // the step classes
     dataSource { jdbcUrl = 'jdbc:postgresql://localhost/work' }
 }
 ```
+
+[サンプルプロジェクト](example-project.md)には実行できる例があります。
+`src/transform/java`の`BuildOrders`ステップが、PostgreSQL上で旧システムの平坦な受注明細を
+受注とその明細に変換します。
 
 - `class`には、`MigrationTreeStep.Work`を実装し、引数なしのpublicコンストラクタを持つ
   publicクラスを指定します。`version`、`writes`、`replacement`（`replace`か`append`）は
@@ -886,7 +900,11 @@ executeMigrationModels {
   実行全体をロールバックします。
 - `stepClasspath`（`executeMigrationModels`と`runMigrationPipeline`）には、ステップの
   クラスのディレクトリとjarファイルを指定します。sqlappのクラスローダーを親とする子クラスローダーで
-  読み込むので、sqlappのクラスを含めてはいけません。クラスは初期化せずに検査し、パイプラインの
+  読み込むので、sqlappのクラスを含めてはいけません。sqlappに対しては、ソースセットの
+  `implementation`ではなく`compileOnly`でコンパイルしてください。`sqlapp-core-postgres`などの
+  方言は`sqlapp-core`を実行時にしか提供しないので、コンパイル用に`sqlapp-core`を宣言します。
+  タスクは、ビルドがまだ作っていないディレクトリ（リソースのないソースセットのリソース
+  ディレクトリなど）を除外します。コマンド自体は存在しない項目を拒否します。クラスは初期化せずに検査し、パイプラインの
   レビューでも同じです。インスタンスを作るのは、実行がステップを構築するときだけです。
   `stepClasspath`がないときは、クラスがsqlapp自身のクラスパスにある必要があります。
 - ステップのフィンガープリントは、ステップの定義と`stepClasspath`の全ファイルのダイジェストを
