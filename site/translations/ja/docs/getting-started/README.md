@@ -9,6 +9,7 @@ sqlappの使い方に合わせて入口を選んでください。
 
 | 目的 | ガイド |
 |---|---|
+| ほかのデータベースツールとsqlappの違いを知る | [sqlappを選ぶ理由](why-sqlapp.md) |
 | 大きな業務スキーマの生成結果を見る | [Gradle HTMLサンプル](gradle-html-example.md) |
 | ドキュメント・変更確認・移行をまとめて試す | [デモツアー](demo-tour.md) |
 | DBなしでHTML・ER図・テーブルDDLを見る | [顧客・注文のオフラインデモ](offline-demo.md) |

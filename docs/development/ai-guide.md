@@ -8,7 +8,7 @@ not a complete API inventory or a claim that the listed tests passed.
 
 ## Reading order
 
-1. For repository changes, read the root [AGENTS.md](https://github.com/satotatsu/sqlapp/blob/main/AGENTS.md) and the
+1. For repository changes, read the root [AGENTS.md](https://github.com/sqlapp/sqlapp/blob/main/AGENTS.md) and the
    nearest module instructions first, then [design principles](design-principles.md)
    for agreed decisions and the compatibility policy before 1.0. For library usage, start with the
    [use cases](../getting-started/use-cases.md) and choose the Java, command or
