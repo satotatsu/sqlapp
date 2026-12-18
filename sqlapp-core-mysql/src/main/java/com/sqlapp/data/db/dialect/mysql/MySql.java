@@ -49,6 +49,7 @@ import com.sqlapp.data.db.metadata.CatalogReader;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * MySql
@@ -565,5 +566,15 @@ public class MySql extends Dialect {
 		case BTree, Hash, RTree, FullText, Spatial -> true;
 		default -> false;
 		};
+	}
+
+	/**
+	 * MySQL: derived tables require an alias; backslash escapes, backtick identifiers and
+	 * {@code #} comments are recognized.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
+				.hashLineComments(true).build();
 	}
 }

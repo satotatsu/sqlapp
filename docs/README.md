@@ -97,6 +97,8 @@ the relevant guides.
 - [Java API getting started](getting-started/java-api.md) shows Schema model
   construction, XML round trips, JDBC dialect resolution, SQL generation, and
   resource ownership.
+- [sqlapp-jdbc SQL client](data/sqlapp-jdbc.md) (experimental) runs SQL templates into
+  records with counts, streaming and preparation.
 - [JDBC tree data sessions](data/jdbc-tree-data-session.md) covers hierarchical data
   processing; see the [COBOL example](data/jdbc-tree-data-cobol-migration-example.md)
   and [real-database verification](development/jdbc-tree-data-real-db-verification.md).

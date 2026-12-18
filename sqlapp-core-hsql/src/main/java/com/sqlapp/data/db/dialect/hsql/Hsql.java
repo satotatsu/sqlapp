@@ -31,6 +31,7 @@ import com.sqlapp.data.db.dialect.hsql.util.HsqlSqlBuilder;
 import com.sqlapp.data.db.dialect.hsql.util.HsqlSqlSplitter;
 import com.sqlapp.data.db.metadata.CatalogReader;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * HSQL
@@ -318,5 +319,13 @@ public class Hsql extends Dialect {
 	@Override
 	public String toStringLiteral(final String value) {
 		return toStandardStringLiteral(value);
+	}
+
+	/**
+	 * HyperSQL: standard derived-table count wrapper.
+	 */
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
 	}
 }
