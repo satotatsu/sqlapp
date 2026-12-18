@@ -2,11 +2,12 @@
 
 [Data processing](README.md) · [Specification](../development/sqlapp-jdbc-spec.md)
 
-Status: experimental. Stage 1 of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
-is implemented: SQL text and resources, typed reads, counts, streaming and
-preparation. Schema-backed CRUD, UPSERT, batches, tree adapters and Spring
-integration (stages 2 to 5) are not implemented yet. Class and method names
-may change before 1.0.
+Status: experimental. Stages 1 and 2 of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
+are implemented: SQL text and resources, typed reads, counts, streaming and
+preparation, plus Schema-backed CRUD, native UPSERT, batches and Spring
+integration. Tree adapters, Java schema declarations and a Boot starter
+(stages 3 to 5) are not implemented yet. Class and method names may change
+before 1.0.
 
 `sqlapp-jdbc` runs ordinary SQL written in the existing
 [comment-template syntax](jdbc-sql.md) and maps rows to records, classes with a
@@ -176,9 +177,136 @@ These modes follow driver documentation. Only H2 and HSQLDB execution is tested
 in this repository; PostgreSQL, MySQL, SQL Server and Oracle streaming tests
 against real servers are pending.
 
+## Writing objects
+
+Object writes need the Schema model of the tables and a registered mapping for
+each Java type. The client never reads metadata or runs DDL on its own: load
+the Schema explicitly, for example from Schema XML or an export, and pass it to
+the builder. Mappings are compiled and validated by `build()`.
+
+```java
+var jdbc = SqlappJdbcClient.builder(dataSource)
+    .schema(catalog)
+    .register(Employee.class, OrderLine.class)
+    .build();
+```
+
+A type maps to the table named by `@DbTable`, or by its simple name in
+snake_case (`OrderLine` to `order_line`). Each field maps to the column of the
+same name or its snake_case form; `@DbColumn("employee_name")` overrides it and
+`@DbTransient` excludes it. Names match exactly first, then by a unique
+case-insensitive match; an ambiguous or missing table or column fails at
+`build()`. The Schema primary key is authoritative: `@DbId` is optional and
+must name exactly its columns, and a mapping must cover every key column.
+Identity columns are database-generated; `@DbGenerated` marks other generated
+columns. `EntityMapping.of(Employee.class).table("staff").column("name",
+"staff_name")` is the programmatic equivalent, and overrides annotations.
+
+### Insert and generated values
+
+```java
+var employee = new Employee(null, "E1", "Alice");
+WriteResult<Employee> result = jdbc.insert(employee);
+Long id = employee.getId();
+```
+
+Generated properties must be null (use wrapper types). Their values are read
+with JDBC generated keys, written back to mutable entities and kept in the
+result. Records are never modified: read the values with
+`result.generatedValuesOf(record)`. A supplied value for a generated property
+is rejected unless `WriteOptions.defaults().preserveGeneratedValues()` is set;
+SQL Server, which needs `IDENTITY_INSERT`, is refused for now.
+
+A null property inserts SQL NULL. To let the column default apply instead, use
+`useDatabaseDefault("note")` (omit the column for every input) or
+`defaultWhenNull("note")` (omit it only for inputs whose value is null).
+
+### Update and delete
+
+`update(entity)` writes the full state of every mapped non-key column,
+including nulls, and matches every primary-key column. It is not a patch, and
+it is refused when some writable table column is not mapped. Use
+`updateColumns(entity, "name")` to write only named properties. `delete(entity)`
+matches the primary key. Null key components fail before any SQL runs.
+Changing a primary key and optimistic locking are not supported; use SQL for
+set-based updates and deletes.
+
+Affected counts are reported per input. Zero is a completed result, not an
+error and not proof that the row is missing: drivers that report changed rather
+than matched rows return zero for an unchanged row. A JDBC `SUCCESS_NO_INFO`
+count stays unknown. More than one row for a key write fails. Set
+`WriteOptions.defaults().expectOne()` to require exactly one known affected row
+per input.
+
+### Merge (UPSERT)
+
+`merge(entity)` and `batchMerge(entities)` insert or update with the dialect's
+native single-statement UPSERT on the primary key, or on
+`matchKey("code")`, which must name the columns of a unique constraint. Every
+match-key value must be non-null; use `insert` for new rows with generated
+keys.
+
+| Database | Strategy |
+|---|---|
+| H2 2.x, HSQLDB 2.x | `MERGE` |
+| PostgreSQL 9.5 to 14 | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15+ | `MERGE` |
+| MySQL | `INSERT ... ON DUPLICATE KEY UPDATE` |
+| Oracle 10g+ | `MERGE` |
+| SQL Server 2008+ | `MERGE ... WITH (HOLDLOCK)` |
+
+Other dialects and older versions are refused. There is no
+SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
+violation when a concurrent transaction inserts the same key, and the client
+does not retry. MySQL matches any unique key of the table, so merge is refused
+there when the table has more than one. Merge does not report generated
+values. Only H2 and HSQLDB execution is tested in this repository; the SQL of
+the other products is checked as text.
+
+### Batches
+
+`batchInsert`, `batchUpdate`, `batchDelete` and `batchMerge` run JDBC batches
+of `batchSize` inputs (500 by default) in input order, in one transaction.
+Batch size never sets a commit interval. With `defaultWhenNull`, the SQL shape
+can change per input, and the batch is flushed whenever it does. When a dialect
+cannot map batched generated keys to inputs, such inputs run one statement each,
+and the result says so. The result reports the strategy, statement executions,
+per-input counts and diagnostics.
+
+### Transactions
+
+| Client | Behavior |
+|---|---|
+| `builder(dataSource)` | Each call runs in its own transaction on a dedicated connection: commit on success, roll back on failure. The result outcome is `COMMITTED` |
+| `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
+| `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction and stay `PENDING` until Spring ends it |
+
+A failure raises `WriteException`. Its `getReason()` says why the write failed
+and its `getResult()` holds the entries executed before the failure and the
+transaction outcome.
+
+### Spring
+
+The `sqlapp-jdbc-spring` module (tested with Spring Framework 7.1.1) obtains
+connections through `DataSourceUtils`, so the client shares the connection and
+transaction of `@Transactional` methods, `TransactionTemplate` and
+`JdbcTemplate`. Streams opened inside a transaction must be closed inside it.
+Failures caused by a `SQLException` are translated to Spring's
+`DataAccessException`, so Spring's default rollback rules apply; the original
+sqlapp-jdbc exception, with its result, is attached as a suppressed exception.
+
+```java
+var jdbc = SqlappJdbcSpring.builder(dataSource)
+    .schema(catalog)
+    .register(Employee.class)
+    .build();
+```
+
 ## Failures
 
 All failures are unchecked `SqlappJdbcException` subclasses that name the SQL
 source (`text` or `resource:<path>`). JDBC failures keep the `SQLException` as
 the cause. Cleanup failures are suppressed on the primary failure, or thrown by
-`close()` when there is none.
+`close()` when there is none. Invalid mappings raise `MappingException`, and
+object writes raise `WriteException`. `Builder.exceptionTranslator(...)`
+converts failures before they are thrown.

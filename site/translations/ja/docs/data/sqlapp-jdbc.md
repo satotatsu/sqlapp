@@ -2,10 +2,11 @@
 
 [データ処理](README.md) · [仕様書](../development/sqlapp-jdbc-spec.md)
 
-状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の第1段階
-（SQLテキストとリソース、型付き読み取り、件数取得、ストリーミング、事前評価）を実装済みです。
-Schemaに基づくCRUD、UPSERT、バッチ、ツリーアダプター、Spring連携（第2〜5段階）は
-まだ実装していません。クラス名とメソッド名は1.0までに変わる可能性があります。
+状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の第1段階と第2段階
+（SQLテキストとリソース、型付き読み取り、件数取得、ストリーミング、事前評価に加え、
+Schemaに基づくCRUD、ネイティブUPSERT、バッチ、Spring連携）を実装済みです。
+ツリーアダプター、JavaによるSchema宣言、Bootスターター（第3〜5段階）はまだ実装していません。
+クラス名とメソッド名は1.0までに変わる可能性があります。
 
 `sqlapp-jdbc` は、既存の[コメントテンプレート構文](jdbc-sql.md)で書いた通常のSQLを実行し、
 行をレコード、引数なしコンストラクターを持つクラス、または1列のスカラー値にマッピングします。
@@ -163,8 +164,120 @@ try (Stream<EmployeeSummary> rows = jdbc.sqlResource("employee/search.sql")
 これらのモードはドライバーのドキュメントに従っています。このリポジトリでテスト実行しているのは
 H2とHSQLDBだけで、PostgreSQL、MySQL、SQL Server、Oracleの実サーバーでのストリーミング試験は未実施です。
 
+## オブジェクトの書き込み {#writing-objects}
+
+オブジェクトの書き込みには、テーブルのSchemaモデルと、Java型ごとに登録したマッピングが必要です。
+クライアントが自分でメタデータを読んだりDDLを実行したりすることはありません。Schema XMLや
+エクスポートなどからSchemaを明示的に読み込み、ビルダーに渡してください。マッピングは `build()` で
+コンパイルと検証を行います。
+
+```java
+var jdbc = SqlappJdbcClient.builder(dataSource)
+    .schema(catalog)
+    .register(Employee.class, OrderLine.class)
+    .build();
+```
+
+型は `@DbTable` で指定したテーブル、または単純名をスネークケースにした名前のテーブル
+（`OrderLine` なら `order_line`）に対応します。各フィールドは同名の列またはスネークケースにした名前の列に
+対応し、`@DbColumn("employee_name")` で上書き、`@DbTransient` で除外できます。名前はまず完全一致で探し、
+次に大文字小文字を区別しない一意な一致で探します。テーブルや列が曖昧または見つからない場合は
+`build()` で失敗します。主キーはSchemaの定義が正です。`@DbId` は省略でき、指定する場合はその列と
+完全に一致する必要があります。マッピングはすべてのキー列を含む必要があります。identity列はデータベースが
+生成する値として扱い、それ以外の生成列は `@DbGenerated` で示します。プログラムで指定する場合は
+`EntityMapping.of(Employee.class).table("staff").column("name",
+"staff_name")` を使い、アノテーションより優先されます。
+
+### 挿入と生成値 {#insert-and-generated-values}
+
+```java
+var employee = new Employee(null, "E1", "Alice");
+WriteResult<Employee> result = jdbc.insert(employee);
+Long id = employee.getId();
+```
+
+生成されるプロパティはnullにしておきます（ラッパー型を使ってください）。値はJDBCの生成キーで読み取り、
+変更可能なエンティティに書き戻し、結果にも保持します。レコードは変更しないので、
+`result.generatedValuesOf(record)` で値を取得します。生成されるプロパティに値を指定した場合は、
+`WriteOptions.defaults().preserveGeneratedValues()` を設定しない限り拒否します。`IDENTITY_INSERT` が必要な
+SQL Serverでは、現時点では指定値の挿入を拒否します。
+
+nullのプロパティはSQLのNULLを挿入します。代わりに列のデフォルト値を使うには、
+`useDatabaseDefault("note")`（すべての入力でその列を省略）または
+`defaultWhenNull("note")`（値がnullの入力だけ省略）を使います。
+
+### 更新と削除 {#update-and-delete}
+
+`update(entity)` は、マッピングしたキー以外のすべての列をnullも含めて書き込む全状態の更新で、
+主キーのすべての列で行を特定します。差分更新ではなく、マッピングしていない書き込み可能な列がある場合は
+拒否します。指定したプロパティだけを書き込むには `updateColumns(entity, "name")` を使います。
+`delete(entity)` は主キーで行を特定します。キーの一部がnullの場合は、SQLを実行する前に失敗します。
+主キーの変更と楽観的ロックはサポートしません。集合に対する更新や削除にはSQLを使ってください。
+
+影響行数は入力ごとに報告します。0件は正常に完了した結果で、エラーではなく、行が存在しないことの
+証明でもありません。一致した行ではなく変更された行を数えるドライバーは、値が変わらない行に0を返します。
+JDBCの `SUCCESS_NO_INFO` は不明のまま扱います。キーによる書き込みで2行以上に影響した場合は失敗します。
+入力ごとに影響行数がちょうど1行であることを求めるには `WriteOptions.defaults().expectOne()` を設定します。
+
+### マージ（UPSERT） {#merge-upsert}
+
+`merge(entity)` と `batchMerge(entities)` は、ダイアレクトのネイティブな単一文UPSERTで、主キー
+または `matchKey("code")` によって挿入または更新します。指定する照合キーは一意制約の列と一致する必要が
+あります。照合キーの値はすべて非nullでなければなりません。生成キーを持つ新しい行には `insert` を使ってください。
+
+| データベース | 方式 |
+|---|---|
+| H2 2.x、HSQLDB 2.x | `MERGE` |
+| PostgreSQL 9.5〜14 | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15以降 | `MERGE` |
+| MySQL | `INSERT ... ON DUPLICATE KEY UPDATE` |
+| Oracle 10g以降 | `MERGE` |
+| SQL Server 2008以降 | `MERGE ... WITH (HOLDLOCK)` |
+
+それ以外のダイアレクトや古いバージョンは拒否します。SELECTしてからINSERTする方式や、UPDATEしてから
+INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
+一意制約違反になることがあり、クライアントは再試行しません。MySQLはテーブルのいずれかの一意キーで
+照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
+このリポジトリで実行テストしているのはH2とHSQLDBだけで、他の製品はSQLテキストを確認しています。
+
+### バッチ {#batches}
+
+`batchInsert`、`batchUpdate`、`batchDelete`、`batchMerge` は、`batchSize` 件（既定は500件）ずつの
+JDBCバッチを入力順に、1つのトランザクションで実行します。バッチサイズがコミット間隔になることは
+ありません。`defaultWhenNull` を使うと入力ごとにSQLの形が変わることがあり、変わるたびにバッチを
+送信します。ダイアレクトがバッチの生成キーを入力に対応付けられない場合、その入力は1件ずつ実行し、
+結果にその旨を記録します。結果には方式、文の実行回数、入力ごとの件数、診断情報が含まれます。
+
+### トランザクション {#transactions}
+
+| クライアント | 動作 |
+|---|---|
+| `builder(dataSource)` | 呼び出しごとに専用の接続で独自のトランザクションを実行します。成功時はコミット、失敗時はロールバックし、結果は `COMMITTED` です |
+| `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
+| `SqlappJdbcSpring.builder(dataSource)` | 書き込みは有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
+
+失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を、`getResult()` は失敗までに
+実行したエントリとトランザクションの結果を返します。
+
+### Spring {#spring}
+
+`sqlapp-jdbc-spring` モジュール（Spring Framework 7.1.1でテスト）は `DataSourceUtils` で接続を取得するので、
+クライアントは `@Transactional` メソッド、`TransactionTemplate`、`JdbcTemplate` と同じ接続とトランザクションを
+共有します。トランザクション内で開いたストリームは、そのトランザクション内で閉じてください。
+`SQLException` が原因の失敗はSpringの `DataAccessException` に変換するので、Springの既定のロールバック規則が
+適用されます。元のsqlapp-jdbcの例外は、結果を含めて抑制例外として付きます。
+
+```java
+var jdbc = SqlappJdbcSpring.builder(dataSource)
+    .schema(catalog)
+    .register(Employee.class)
+    .build();
+```
+
 ## 失敗時の扱い {#failures}
 
 失敗はすべて非チェック例外 `SqlappJdbcException` のサブクラスで、SQLの出所
 （`text` または `resource:<path>`）を示します。JDBCの失敗は `SQLException` を原因として保持します。
 後始末の失敗は元の失敗に抑制例外として付き、元の失敗がない場合は `close()` が送出します。
+不正なマッピングは `MappingException`、オブジェクトの書き込みの失敗は `WriteException` です。
+`Builder.exceptionTranslator(...)` を使うと、送出する前に失敗を変換できます。

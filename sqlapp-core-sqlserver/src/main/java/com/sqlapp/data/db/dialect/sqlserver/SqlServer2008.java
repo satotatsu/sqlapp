@@ -30,6 +30,7 @@ import com.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2008SqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.sqlserver.util.SqlServer2008SqlBuilder;
 import com.sqlapp.data.db.dialect.util.GeometryUtils;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.jdbc.sql.CorrelationStrategy;
 
@@ -164,5 +165,13 @@ public class SqlServer2008 extends SqlServer2005 {
 	@Override
 	public boolean supportsPartialIndexes() {
 		return true;
+	}
+
+	/**
+	 * SQL Server 2008+ {@code MERGE ... WITH (HOLDLOCK)}.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
 }

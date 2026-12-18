@@ -37,10 +37,12 @@ final class ResultCursor<T> implements Spliterator<T> {
 	private final String sourceIdentity;
 	private final StreamingProfile profile;
 	private final Thread owner = Thread.currentThread();
+	private final ExceptionTranslator translator;
 	private int rowNumber;
 
 	ResultCursor(final Resources resources, final RowMapper<T> mapper, final String sourceIdentity,
-			final StreamingProfile profile) {
+			final StreamingProfile profile, final ExceptionTranslator translator) {
+		this.translator = translator;
 		this.resources = resources;
 		this.mapper = mapper;
 		this.sourceIdentity = sourceIdentity;
@@ -64,7 +66,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 			if (!resources.resultSet.next()) {
 				final Throwable failure = resources.release();
 				if (failure != null) {
-					throw SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity);
+					throw translator.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
 				}
 				return false;
 			}
@@ -73,7 +75,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 			if (!resources.released) {
 				resources.releaseAfter(failure);
 			}
-			throw SqlappJdbcClient.translate("Stream read failed", failure, sourceIdentity);
+			throw translator.apply(SqlappJdbcClient.translate("Stream read failed", failure, sourceIdentity));
 		}
 		action.accept(value);
 		return true;
@@ -86,7 +88,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 	void close() {
 		final Throwable failure = resources.release();
 		if (failure != null) {
-			throw SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity);
+			throw translator.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
 		}
 	}
 

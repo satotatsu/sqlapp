@@ -46,6 +46,7 @@ import com.sqlapp.data.db.dialect.mysql.util.MySqlSqlBuilder;
 import com.sqlapp.data.db.dialect.mysql.util.MySqlSqlSplitter;
 import com.sqlapp.data.db.dialect.util.SqlTerminator;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
@@ -585,5 +586,13 @@ public class MySql extends Dialect {
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
 				.hashLineComments(true).build();
+	}
+
+	/**
+	 * MySQL {@code INSERT ... ON DUPLICATE KEY UPDATE}, which matches any primary or unique key.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.INSERT_ON_DUPLICATE_KEY;
 	}
 }

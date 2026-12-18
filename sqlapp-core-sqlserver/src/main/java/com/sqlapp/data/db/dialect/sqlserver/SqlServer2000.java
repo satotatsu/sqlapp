@@ -523,4 +523,12 @@ public class SqlServer2000 extends Dialect {
 		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").orderByAllowedInDerivedTable(false)
 				.unnamedColumnsAllowed(false).bracketQuotedIdentifiers(true).build();
 	}
+
+	/**
+	 * Explicit identity values need {@code SET IDENTITY_INSERT table ON}.
+	 */
+	@Override
+	public boolean requiresSessionSettingForExplicitIdentityValues() {
+		return true;
+	}
 }

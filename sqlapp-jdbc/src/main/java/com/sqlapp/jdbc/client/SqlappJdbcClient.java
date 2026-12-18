@@ -24,7 +24,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -33,6 +41,9 @@ import javax.sql.DataSource;
 import com.sqlapp.data.converter.Converters;
 import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.DialectResolver;
+import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.SqlParser;
 import com.sqlapp.jdbc.sql.SqlRegistry;
 import com.sqlapp.jdbc.sql.node.SqlNode;
@@ -53,6 +64,19 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  * 		""").param("departmentId", departmentId).query(EmployeeSummary.class);
  * List<EmployeeSummary> employees = query.list();
  * long count = query.count();
+ * }</pre>
+ * <p>
+ * Object writes use Schema tables and mappings registered on the builder:
+ * </p>
+ *
+ * <pre>{@code
+ * var jdbc = SqlappJdbcClient.builder(dataSource)
+ *     .schema(catalog)
+ *     .register(Employee.class)
+ *     .build();
+ * WriteResult<Employee> inserted = jdbc.insert(employee); // generated id written back
+ * jdbc.update(employee);
+ * jdbc.batchMerge(employees); // native UPSERT only
  * }</pre>
  * <p>
  * The client is immutable and thread-safe after {@link Builder#build()}.
@@ -76,6 +100,10 @@ public final class SqlappJdbcClient {
 	private final Converters converters;
 	private final ConcurrentMap<Class<?>, ResultTypeMetadata> typeMetadata = new ConcurrentHashMap<>();
 	private final ConcurrentMap<ResourceKey, SqlNode> resourceNodes = new ConcurrentHashMap<>();
+	private final ExceptionTranslator exceptionTranslator;
+	private final Map<Class<?>, EntityBinding> bindings;
+	private final ConcurrentMap<Class<?>, EntityBinding> bindingLookup = new ConcurrentHashMap<>();
+	private final EntityWriter writer = new EntityWriter(this);
 
 	private record ResourceKey(String path, Class<?> dialectClass, Dialect dialect) {
 	}
@@ -88,6 +116,12 @@ public final class SqlappJdbcClient {
 		this.cacheSqlResources = builder.cacheSqlResources;
 		this.includeRegistry = builder.includeRegistry;
 		this.converters = builder.converters;
+		this.exceptionTranslator = builder.exceptionTranslator;
+		final Map<Class<?>, EntityBinding> compiled = new LinkedHashMap<>();
+		for (final EntityMapping<?> mapping : builder.mappings.values()) {
+			compiled.put(mapping.type(), EntityBinding.compile(mapping, builder.tables));
+		}
+		this.bindings = Map.copyOf(compiled);
 	}
 
 	/**
@@ -152,7 +186,251 @@ public final class SqlappJdbcClient {
 		return withConnection("dialect", this::dialect);
 	}
 
+	// ---- object writes ---------------------------------------------------------
+
+	/**
+	 * Inserts one entity. Database-generated properties must be null; their
+	 * values are written back to a mutable entity and returned in the result.
+	 */
+	public <T> WriteResult<T> insert(final T entity) {
+		return insert(entity, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> insert(final T entity, final WriteOptions options) {
+		return write(WriteOperation.INSERT, single(entity), options, null);
+	}
+
+	/** Inserts entities in JDBC batches; one transaction for the whole call. */
+	public <T> WriteResult<T> batchInsert(final Collection<? extends T> entities) {
+		return batchInsert(entities, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> batchInsert(final Collection<? extends T> entities, final WriteOptions options) {
+		return write(WriteOperation.INSERT, list(entities), options, null);
+	}
+
+	/**
+	 * Writes the full state of the mapped non-key columns, nulls included,
+	 * matching every primary-key column. It is not a patch: use
+	 * {@link #updateColumns(Object, String...)} for partial changes, and for
+	 * objects that do not hold complete state. Zero affected rows is reported,
+	 * not raised.
+	 */
+	public <T> WriteResult<T> update(final T entity) {
+		return update(entity, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> update(final T entity, final WriteOptions options) {
+		return write(WriteOperation.UPDATE, single(entity), options, null);
+	}
+
+	/** Updates only the named non-key properties, nulls included. */
+	public <T> WriteResult<T> updateColumns(final T entity, final String... properties) {
+		return updateColumns(entity, WriteOptions.defaults(), properties);
+	}
+
+	public <T> WriteResult<T> updateColumns(final T entity, final WriteOptions options, final String... properties) {
+		Objects.requireNonNull(properties, "properties");
+		return write(WriteOperation.UPDATE, single(entity), options, new LinkedHashSet<>(Arrays.asList(properties)));
+	}
+
+	/** Full-state updates in JDBC batches; one transaction for the whole call. */
+	public <T> WriteResult<T> batchUpdate(final Collection<? extends T> entities) {
+		return batchUpdate(entities, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> batchUpdate(final Collection<? extends T> entities, final WriteOptions options) {
+		return write(WriteOperation.UPDATE, list(entities), options, null);
+	}
+
+	/** Deletes by every primary-key column. Zero affected rows is reported. */
+	public <T> WriteResult<T> delete(final T entity) {
+		return delete(entity, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> delete(final T entity, final WriteOptions options) {
+		return write(WriteOperation.DELETE, single(entity), options, null);
+	}
+
+	public <T> WriteResult<T> batchDelete(final Collection<? extends T> entities) {
+		return batchDelete(entities, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> batchDelete(final Collection<? extends T> entities, final WriteOptions options) {
+		return write(WriteOperation.DELETE, list(entities), options, null);
+	}
+
+	/**
+	 * UPSERT with the dialect's native statement on the primary key or
+	 * {@link WriteOptions#matchKey(String...)}. Every match-key value must be
+	 * non-null. Dialects without a verified native strategy are refused; there
+	 * is no SELECT-then-INSERT or UPDATE-then-INSERT fallback.
+	 */
+	public <T> WriteResult<T> merge(final T entity) {
+		return merge(entity, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> merge(final T entity, final WriteOptions options) {
+		return write(WriteOperation.MERGE, single(entity), options, null);
+	}
+
+	/** Batch UPSERT; see {@link #merge(Object)}. */
+	public <T> WriteResult<T> batchMerge(final Collection<? extends T> entities) {
+		return batchMerge(entities, WriteOptions.defaults());
+	}
+
+	public <T> WriteResult<T> batchMerge(final Collection<? extends T> entities, final WriteOptions options) {
+		return write(WriteOperation.MERGE, list(entities), options, null);
+	}
+
+	private static <T> List<T> single(final T entity) {
+		Objects.requireNonNull(entity, "entity");
+		return List.of(entity);
+	}
+
+	private static <T> List<T> list(final Collection<? extends T> entities) {
+		Objects.requireNonNull(entities, "entities");
+		return new ArrayList<>(entities);
+	}
+
+	private <T> WriteResult<T> write(final WriteOperation operation, final List<T> inputs,
+			final WriteOptions options, final Set<String> updateProperties) {
+		Objects.requireNonNull(options, "options");
+		final EntityBinding binding;
+		final EntityWriter.Run<T> run;
+		try {
+			if (inputs.isEmpty()) {
+				throw new WriteException("No inputs", WriteException.Reason.INVALID_INPUT, null, null);
+			}
+			if (inputs.get(0) == null) {
+				throw new WriteException("Input 0 is null", WriteException.Reason.INVALID_INPUT, null, null);
+			}
+			binding = binding(inputs.get(0).getClass());
+			run = new EntityWriter.Run<>(operation, binding);
+			try {
+				EntityWriter.requireSameBinding(inputs, binding);
+				EntityWriter.validateOptions(binding, operation, options, updateProperties);
+			} catch (final EntityWriter.WriteFailure e) {
+				throw new WriteException(e.getMessage(), e.reason, run.result(null), e.getCause());
+			}
+		} catch (final RuntimeException e) {
+			throw exceptionTranslator.apply(e);
+		}
+		final String identity = operation.name().toLowerCase(java.util.Locale.ROOT) + ":" + binding.tableIdentity();
+		final ConnectionProvider.ConnectionLease lease;
+		try {
+			lease = connectionProvider.acquireForWrite();
+		} catch (final SQLException | RuntimeException e) {
+			throw exceptionTranslator.apply(e instanceof SqlappJdbcException ? (SqlappJdbcException) e
+					: new WriteException("Cannot acquire a connection for writing: " + e.getMessage(),
+							WriteException.Reason.TRANSACTION_REQUIRED, run.result(null), e));
+		}
+		final boolean owns = lease.ownsTransaction();
+		Boolean restoreAutoCommit = null;
+		RuntimeException failure = null;
+		try {
+			final Connection connection = lease.connection();
+			if (owns) {
+				if (connection.getAutoCommit()) {
+					connection.setAutoCommit(false);
+					restoreAutoCommit = Boolean.TRUE;
+				}
+			} else if (connection.getAutoCommit()) {
+				throw new EntityWriter.WriteFailure(WriteException.Reason.TRANSACTION_REQUIRED,
+						"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
+								+ " transaction; start a transaction before writing",
+						null);
+			}
+			final Dialect dialect = dialect(lease);
+			writer.execute(run, connection, dialect, inputs, options, updateProperties);
+			if (!owns) {
+				return run.result(TransactionOutcome.PENDING);
+			}
+			try {
+				connection.commit();
+			} catch (final SQLException e) {
+				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
+						WriteException.Reason.COMMIT_FAILED, run.result(TransactionOutcome.UNKNOWN), e);
+				throw failure;
+			}
+			return run.result(TransactionOutcome.COMMITTED);
+		} catch (final WriteException e) {
+			failure = e;
+			throw exceptionTranslator.apply(e);
+		} catch (final Throwable e) {
+			final TransactionOutcome outcome = owns ? rollback(lease, e) : TransactionOutcome.PENDING;
+			final WriteException.Reason reason = e instanceof EntityWriter.WriteFailure
+					? ((EntityWriter.WriteFailure) e).reason
+					: e instanceof MappingException ? WriteException.Reason.GENERATED_VALUES
+							: WriteException.Reason.EXECUTION_FAILED;
+			final Throwable cause = e instanceof EntityWriter.WriteFailure ? e.getCause() : e;
+			if (e instanceof Error) {
+				throw (Error) e;
+			}
+			final WriteException wrapped = new WriteException(
+					(e instanceof EntityWriter.WriteFailure ? e.getMessage() : String.valueOf(e))
+							+ (outcome == TransactionOutcome.PENDING
+									? "; the caller must roll back its transaction" : ""),
+					reason, run.result(outcome), cause);
+			if (e instanceof EntityWriter.WriteFailure) {
+				for (final Throwable suppressed : e.getSuppressed()) {
+					wrapped.addSuppressed(suppressed);
+				}
+			}
+			failure = wrapped;
+			throw exceptionTranslator.apply(wrapped);
+		} finally {
+			if (restoreAutoCommit != null) {
+				try {
+					lease.connection().setAutoCommit(true);
+				} catch (final SQLException | RuntimeException e) {
+					if (failure != null) {
+						failure.addSuppressed(e);
+					}
+				}
+			}
+			try {
+				lease.release();
+			} catch (final SQLException | RuntimeException e) {
+				if (failure != null) {
+					failure.addSuppressed(e);
+				}
+			}
+		}
+	}
+
+	private static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease,
+			final Throwable failure) {
+		try {
+			lease.connection().rollback();
+			return TransactionOutcome.ROLLED_BACK;
+		} catch (final SQLException | RuntimeException e) {
+			failure.addSuppressed(e);
+			return TransactionOutcome.UNKNOWN;
+		}
+	}
+
+	EntityBinding binding(final Class<?> type) {
+		final EntityBinding cached = bindingLookup.get(type);
+		if (cached != null) {
+			return cached;
+		}
+		for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+			final EntityBinding binding = bindings.get(c);
+			if (binding != null) {
+				bindingLookup.putIfAbsent(type, binding);
+				return binding;
+			}
+		}
+		throw new MappingException("No persistence mapping is registered for " + type.getName()
+				+ "; call Builder.register(" + type.getSimpleName() + ".class) with its Schema table");
+	}
+
 	// ---- internal ------------------------------------------------------------
+
+	ExceptionTranslator exceptionTranslator() {
+		return exceptionTranslator;
+	}
 
 	ConnectionProvider connectionProvider() {
 		return connectionProvider;
@@ -229,14 +507,14 @@ public final class SqlappJdbcClient {
 		try {
 			lease = connectionProvider.acquire();
 		} catch (final SQLException e) {
-			throw translate("Cannot acquire a connection", e, sourceIdentity);
+			throw exceptionTranslator.apply(translate("Cannot acquire a connection", e, sourceIdentity));
 		}
-		Throwable primary = null;
+		RuntimeException primary = null;
 		try {
 			return callback.apply(lease);
 		} catch (final Throwable e) {
-			primary = e;
-			throw translate("JDBC operation failed", e, sourceIdentity);
+			primary = translate("JDBC operation failed", e, sourceIdentity);
+			throw primary;
 		} finally {
 			try {
 				lease.release();
@@ -244,8 +522,11 @@ public final class SqlappJdbcClient {
 				if (primary != null) {
 					primary.addSuppressed(e);
 				} else {
-					throw translate("Cannot release the connection", e, sourceIdentity);
+					primary = translate("Cannot release the connection", e, sourceIdentity);
 				}
+			}
+			if (primary != null) {
+				throw exceptionTranslator.apply(primary);
 			}
 		}
 	}
@@ -280,6 +561,9 @@ public final class SqlappJdbcClient {
 		private boolean cacheSqlResources = true;
 		private SqlRegistry includeRegistry;
 		private Converters converters = Converters.getDefault();
+		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
+		private final List<Table> tables = new ArrayList<>();
+		private final Map<Class<?>, EntityMapping<?>> mappings = new LinkedHashMap<>();
 
 		private Builder(final ConnectionProvider connectionProvider) {
 			this.connectionProvider = connectionProvider;
@@ -338,6 +622,74 @@ public final class SqlappJdbcClient {
 			return this;
 		}
 
+		/**
+		 * Translates failures before they are thrown, for example into Spring's
+		 * DataAccessException hierarchy.
+		 */
+		public Builder exceptionTranslator(final ExceptionTranslator translator) {
+			this.exceptionTranslator = Objects.requireNonNull(translator, "translator");
+			return this;
+		}
+
+		/**
+		 * Registers the tables of a catalog for object mappings. No database
+		 * metadata is read; import the Schema explicitly, for example from Schema
+		 * XML.
+		 */
+		public Builder schema(final Catalog catalog) {
+			Objects.requireNonNull(catalog, "catalog");
+			catalog.getSchemas().forEach(this::schema);
+			return this;
+		}
+
+		/** Registers the tables of a schema for object mappings. */
+		public Builder schema(final Schema schema) {
+			Objects.requireNonNull(schema, "schema");
+			schema.getTables().forEach(this::table);
+			return this;
+		}
+
+		/** Registers tables for object mappings. */
+		public Builder schema(final Table... tables) {
+			Objects.requireNonNull(tables, "tables");
+			for (final Table table : tables) {
+				table(table);
+			}
+			return this;
+		}
+
+		private void table(final Table table) {
+			Objects.requireNonNull(table, "table");
+			if (!tables.contains(table)) {
+				tables.add(table);
+			}
+		}
+
+		/**
+		 * Registers entity types mapped by convention and annotations. Mappings
+		 * are compiled and validated by {@link #build()}.
+		 */
+		public Builder register(final Class<?>... types) {
+			Objects.requireNonNull(types, "types");
+			for (final Class<?> type : types) {
+				register(EntityMapping.of(type));
+			}
+			return this;
+		}
+
+		/** Registers a programmatic mapping, replacing one of the same type. */
+		public Builder register(final EntityMapping<?> mapping) {
+			Objects.requireNonNull(mapping, "mapping");
+			mappings.put(mapping.type(), mapping);
+			return this;
+		}
+
+		/**
+		 * Builds the client, compiling registered mappings against the
+		 * registered Schema tables.
+		 *
+		 * @throws MappingException when a mapping does not resolve unambiguously
+		 */
 		public SqlappJdbcClient build() {
 			return new SqlappJdbcClient(this);
 		}

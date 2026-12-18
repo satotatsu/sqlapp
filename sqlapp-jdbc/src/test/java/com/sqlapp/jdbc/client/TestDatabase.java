@@ -44,6 +44,7 @@ final class TestDatabase implements DataSource {
 	final AtomicInteger opened = new AtomicInteger();
 	final AtomicInteger closed = new AtomicInteger();
 	final List<String> events = new ArrayList<>();
+	final List<String> preparedSql = new ArrayList<>();
 	private final Connection keepAlive;
 
 	private TestDatabase(final String url) throws SQLException {
@@ -93,6 +94,7 @@ final class TestDatabase implements DataSource {
 			case "setAutoCommit" -> events.add("setAutoCommit(" + args[0] + ")");
 			case "rollback" -> events.add("rollback");
 			case "commit" -> events.add("commit");
+			case "prepareStatement" -> preparedSql.add((String) args[0]);
 			default -> {
 			}
 			}

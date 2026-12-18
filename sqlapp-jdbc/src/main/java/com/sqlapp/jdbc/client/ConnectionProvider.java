@@ -41,6 +41,15 @@ public interface ConnectionProvider {
 	ConnectionLease acquire() throws SQLException;
 
 	/**
+	 * Acquires a connection for one write operation. Integrations override this
+	 * to refuse writes outside a required transaction; the default is
+	 * {@link #acquire()}.
+	 */
+	default ConnectionLease acquireForWrite() throws SQLException {
+		return acquire();
+	}
+
+	/**
 	 * A connection held for one operation.
 	 */
 	interface ConnectionLease {

@@ -25,6 +25,7 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.postgres.metadata.Postgres95CatalogReader;
 import com.sqlapp.data.db.dialect.postgres.sql.Postgres95SqlFactoryRegistry;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 
 public class Postgres95 extends Postgres94 {
@@ -66,5 +67,13 @@ public class Postgres95 extends Postgres94 {
 	@Override
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Postgres95SqlFactoryRegistry(this);
+	}
+
+	/**
+	 * PostgreSQL 9.5-14 {@code INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE}; 9.4 and older have no native UPSERT.
+	 */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.INSERT_ON_CONFLICT;
 	}
 }

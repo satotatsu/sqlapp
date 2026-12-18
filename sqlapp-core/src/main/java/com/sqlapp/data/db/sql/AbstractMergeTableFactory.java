@@ -55,8 +55,8 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 	}
 
 	protected void addMergeTable(final Table obj, final SqlSignature sqlSignature, final S builder) {
-		final String targetTableAlias = "_target_";
-		final String sourceTableAlias = "_source_";
+		final String targetTableAlias = getTargetTableAlias();
+		final String sourceTableAlias = getSourceTableAlias();
 		builder.merge().into();
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
 		this.addTableComment(obj, builder);
@@ -69,6 +69,20 @@ public abstract class AbstractMergeTableFactory<S extends AbstractSqlBuilder<?>>
 		addMergeTableWhenNotMatched(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
 		addMergeTableWhenNotMatchedBySource(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
 		addMergeTableAfter(obj, sqlSignature, targetTableAlias, sourceTableAlias, builder);
+	}
+
+	/**
+	 * Alias of the MERGE target table.
+	 */
+	protected String getTargetTableAlias() {
+		return "_target_";
+	}
+
+	/**
+	 * Alias of the MERGE source row set.
+	 */
+	protected String getSourceTableAlias() {
+		return "_source_";
 	}
 
 	protected void addUsing(final Table obj, final SqlSignature sqlSignature, String sourceTableAlias,
