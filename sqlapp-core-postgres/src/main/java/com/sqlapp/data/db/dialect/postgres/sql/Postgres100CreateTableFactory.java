@@ -229,8 +229,14 @@ public class Postgres100CreateTableFactory extends Postgres82CreateTableFactory 
 					throw new IllegalArgumentException("Partition key columns are required: " + table.getName());
 				builder._add(type.getSqlValue()).space().brackets(() -> {
 					int index = 0;
-					for (var column : partitioning.getPartitioningColumns())
-						builder.comma(index++ > 0).name(column.getName());
+					for (var column : partitioning.getPartitioningColumns()) {
+						builder.comma(index++ > 0);
+						if (column.isExpression())
+							// an expression element is written in parentheses, which any expression accepts
+							builder._add("(" + column.getExpression() + ")");
+						else
+							builder.name(column.getName());
+					}
 				});
 			}
 		}

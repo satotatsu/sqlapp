@@ -40,7 +40,8 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 				PostgresAlterSchemaFactory.stripExtensionMembers(nativeSchema);
 				var factory = getSqlFactoryRegistry().getSqlFactory(nativeSchema, com.sqlapp.data.db.sql.SqlType.ALTER);
 				factory.setOptions(getOptions().clone());
-				removedSchemaObjects.addAll(factory.createDiffSql(nativeSchema.diff(next, difference.getUsedEqualsHandler())));
+				removedSchemaObjects
+						.addAll(factory.createDiffSql(PostgresAlterSchemaFactory.diff(nativeSchema, next, difference)));
 			}
 			var local = new PostgresSchemaObjectDiff(schema, next, externalValues, getDialect());
 			localDrops.addAll(local.drops);
@@ -78,7 +79,7 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 		if (!partitionWarnings.isEmpty()) {
 			PostgresPartitionChanges.keepOriginal(nativeOriginal, nativeTarget);
 		}
-		var nativeSql = super.createDiffSql(nativeOriginal.diff(nativeTarget, difference.getUsedEqualsHandler()));
+		var nativeSql = super.createDiffSql(PostgresAlterSchemaFactory.diff(nativeOriginal, nativeTarget, difference));
 		nativeSql.addAll(0, removedSchemaObjects);
 		var result = PostgresAlterSchemaFactory.compose(plan, nativeSql);
 		result.addAll(0, partitionWarnings);
