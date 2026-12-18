@@ -1,0 +1,27 @@
+plugins {
+	id ('com.sqlapp.maven-deploy')
+}
+
+dependencies {
+	api project(':sqlapp-core')
+	// Embedded engines and their dialects for facade acceptance tests.
+	testImplementation project(':sqlapp-core-h2')
+	testImplementation project(':sqlapp-core-hsql')
+	// Dialect count syntax assertions; no external database is contacted.
+	testImplementation project(':sqlapp-core-postgres')
+	testImplementation project(':sqlapp-core-mysql')
+	testImplementation project(':sqlapp-core-oracle')
+	testImplementation project(':sqlapp-core-sqlserver')
+	testImplementation('com.h2database:h2:2.3.232')
+	testImplementation('org.hsqldb:hsqldb:2.7.4')
+}
+
+jar {
+	manifest {
+		attributes "Automatic-Module-Name": "com.sqlapp.jdbc"
+	}
+}
+
+javadoc {
+	include '**/jdbc/client/*'
+}

@@ -150,14 +150,64 @@ class PostgresPartitionChangesTest {
 	}
 
 	@Test
+	void leavesPartitionsOutByDefault() {
+		Schema original = schema();
+		// partitions the maintenance added and detached, and a changed bound
+		Table added = original.getTables().get("events_2024_01").clone();
+		added.setName("events_2099_01");
+		added.getPartitionParent().setLowValue("'2099-01-01 00:00:00+09'");
+		added.getPartitionParent().setHighValue("'2099-02-01 00:00:00+09'");
+		original.getTables().add(added);
+		Schema target = schema();
+		target.getTables().remove(target.getTables().get("regions_other"));
+		target.getTables().get("regions_jp").getPartitionParent().setHighValue("'JP', 'KR'");
+		target.getTables().get("events").getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target, new DefaultSchemaEqualsHandler())).stream()
+				.map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
+		assertEquals(1, texts.size(), texts::toString);
+		assertTrue(texts.get(0).startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo VARCHAR(20)"),
+				texts::toString);
+		// a partition key change is still stopped
+		Schema keyChanged = schema();
+		keyChanged.getTables().get("regions").getSpecifics().put("postgres.partitionBy", "LIST (lower(region))");
+		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry()
+				.createSql(schema().diff(keyChanged, new DefaultSchemaEqualsHandler())));
+		assertFalse(DefaultSchemaEqualsHandler.DEFAULT_INSTANCE.isComparePartitions());
+	}
+
+	@Test
+	void comparesPartitionsWhenAsked() {
+		Schema original = schema();
+		Schema target = schema();
+		target.getTables().remove(target.getTables().get("regions_other"));
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target, new DefaultSchemaEqualsHandler().setComparePartitions(true))).stream()
+				.map(SqlOperation::getSqlText).toList();
+		assertEquals(List.of("DROP TABLE IF EXISTS public.regions_other"), texts);
+	}
+
+	@Test
+	void createsANewPartitionedTableWithItsPartitions() {
+		Schema original = new Schema("public");
+		original.setDialect(DIALECT);
+		Schema target = schema();
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target, new DefaultSchemaEqualsHandler())).stream()
+				.map(SqlOperation::getSqlText).toList();
+		assertTrue(texts.stream().anyMatch(t -> t.startsWith("CREATE TABLE public.events_2024_01 PARTITION OF")),
+				texts::toString);
+	}
+
+	@Test
 	void skipsChangesWithWarnings() {
 		Schema original = schema();
 		Schema target = schema();
 		target.getTables().get("regions_jp").getPartitionParent().setHighValue("'JP', 'KR'");
 		target.getTables().get("regions").getSpecifics().put("postgres.partitionBy", "LIST (lower(region))");
 		target.getTables().get("events").getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
-		List<SqlOperation> operations = DIALECT.createSqlFactoryRegistry()
-				.createSql(original.diff(target, new DefaultSchemaEqualsHandler().setSkipPartitionChanges(true)));
+		List<SqlOperation> operations = DIALECT.createSqlFactoryRegistry().createSql(original.diff(target,
+				new DefaultSchemaEqualsHandler().setComparePartitions(true).setSkipPartitionChanges(true)));
 		List<String> texts = operations.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
 		assertEquals(List.of(
 				"COMMENT: -- WARNING: not applied, partitioned table public.regions: PARTITION BY LIST (region)"

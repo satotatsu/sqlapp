@@ -33,9 +33,9 @@ public class MigrationModelTransactionException extends SQLException {
 		ROLLBACK_UNCONFIRMED,
 		/**
 		 * The run committed or rolled back as
-		 * {@link MigrationModelTransactionException#result()} shows, but auto-commit
-		 * could not be restored afterwards. The outcome is known; the connection must
-		 * be discarded.
+		 * {@link MigrationModelTransactionException#result()} shows, but session
+		 * settings or auto-commit could not be restored afterwards. The outcome is
+		 * known; the connection must be discarded.
 		 */
 		CONNECTION_RESTORE_FAILED
 	}
@@ -74,7 +74,7 @@ public class MigrationModelTransactionException extends SQLException {
 				.append(attemptId).append(": ");
 		if (outcome == Outcome.CONNECTION_RESTORE_FAILED) {
 			return message.append(result.committed() ? "the models were committed" : "the run was rolled back")
-					.append(", but auto-commit could not be restored; discard the connection.").toString();
+					.append(", but connection settings could not be restored; discard the connection.").toString();
 		}
 		message.append(outcome == Outcome.COMMIT_UNCERTAIN
 				? "the commit was not acknowledged, so the models may or may not be committed."

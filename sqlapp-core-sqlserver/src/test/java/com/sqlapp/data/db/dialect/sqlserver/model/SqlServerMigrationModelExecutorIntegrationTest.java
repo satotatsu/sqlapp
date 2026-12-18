@@ -166,6 +166,123 @@ class SqlServerMigrationModelExecutorIntegrationTest {
 	}
 
 	@Test
+	void invalidDeclaredPrecisionAndFixedWidthsAreRejected() throws Exception {
+		try (var c = open()) {
+			for (var type : List.of(DataType.DECIMAL, DataType.CHAR, DataType.NCHAR, DataType.BINARY)) {
+				long length = type == DataType.DECIMAL ? 39 : 8001;
+				var model = new MigrationModel("Order", schema, "SELECT 1 AS value",
+						MigrationModel.Materialization.TABLE, Map.of(),
+						List.of(new MigrationModelColumn("value", type, length, null, false)), List.of());
+				assertThrows(IllegalArgumentException.class,
+						() -> MigrationModelExecutorResolver.resolve(c).validateModels(c, List.of(model)));
+			}
+		}
+	}
+
+	@Test
+	void boundStreamsUnicodeAndBinaryAreStagedWithoutMetadataConsumption() throws Exception {
+		try (var c = open()) {
+			String text = "漢字".repeat(3000);
+			byte[] bytes = new byte[] { 1, 0, 2, 0 };
+			var model = new MigrationModel("Order", schema,
+					"SELECT /*text*/'x' AS textValue,/*bytes*/0x00 AS bytesValue", MigrationModel.Materialization.TABLE,
+					Map.of("text", new java.io.StringReader(text), "bytes", new java.io.ByteArrayInputStream(bytes)));
+			run(c, List.of(model), e -> e.materialize(c, model, model.sql()));
+			assertEquals(text, scalar(c, "SELECT textValue FROM " + target()));
+			assertArrayEquals(bytes, (byte[]) scalar(c, "SELECT bytesValue FROM " + target()));
+		}
+	}
+
+	@Test
+	void schemaLockTimeoutRollsBackAndRestoresSession() throws Exception {
+		try (var c = open();
+				var blocker = DriverManager.getConnection(System.getenv("SQLAPP_TEST_SQLSERVER_MODELS_URL"),
+						System.getenv("SQLAPP_TEST_SQLSERVER_MODELS_USER"),
+						System.getenv("SQLAPP_TEST_SQLSERVER_MODELS_PASSWORD"))) {
+			var model = model(MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			long options = number(c, "SELECT @@OPTIONS"), timeout = number(c, "SELECT @@LOCK_TIMEOUT");
+			long schemaId = number(c, "SELECT SCHEMA_ID(N'" + schema + "')");
+			blocker.setAutoCommit(false);
+			sql(blocker,
+					"BEGIN TRANSACTION; DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=N'sqlapp-transform-schema:"
+							+ schemaId
+							+ "',@LockMode='Exclusive',@LockOwner='Transaction'; IF @r<0 THROW 50000,'Test lock failed',1;");
+			var executor = MigrationModelExecutorResolver.resolve(c);
+			c.setAutoCommit(false);
+			try {
+				assertThrows(java.sql.SQLTimeoutException.class,
+						() -> executor.beginRun(c, List.of(model), MigrationModelExecutionSettings.DEFAULT));
+			} finally {
+				c.rollback();
+				executor.endRun(c);
+				c.setAutoCommit(true);
+				blocker.rollback();
+			}
+			assertEquals(options, number(c, "SELECT @@OPTIONS"));
+			assertEquals(timeout, number(c, "SELECT @@LOCK_TIMEOUT"));
+		}
+	}
+
+	@Test
+	void tableAndIncrementalSupportBothStorageModesAndKeysOnly() throws Exception {
+		try (var c = open()) {
+			for (var storage : List.of(MigrationModel.Storage.ROWSTORE, MigrationModel.Storage.COLUMNSTORE)) {
+				var table = model(MigrationModel.Materialization.TABLE, storage);
+				run(c, List.of(table), e -> e.materialize(c, table, table.sql()));
+				run(c, List.of(table), e -> e.materialize(c, table, "SELECT 2 AS id,N'two' AS label"));
+				assertEquals(2, number(c, "SELECT id FROM " + target()));
+				sql(c, "DROP TABLE " + target());
+				var key = new MigrationModel("Order", schema, "SELECT 1 AS id",
+						MigrationModel.Materialization.INCREMENTAL, Map.of(),
+						List.of(new MigrationModelColumn("id", DataType.INT, null, null, true)), List.of("id"),
+						storage);
+				run(c, List.of(key), e -> e.materializeIncremental(c, key, key.sql(), false, "keys"));
+				run(c, List.of(key),
+						e -> e.materializeIncremental(c, key, "SELECT 1 AS id UNION ALL SELECT 2", true, "keys"));
+				assertEquals(2, number(c, "SELECT count(*) FROM " + target()));
+				sql(c, "DROP TABLE " + target());
+			}
+		}
+	}
+
+	@Test
+	void lossyScalarConversionsFailBeforePublication() throws Exception {
+		try (var c = open()) {
+			for (var example : List.of(new Object[] { DataType.INT, null, null, "CAST(1.5 AS decimal(3,1))" },
+					new Object[] { DataType.DECIMAL, 5L, 1, "CAST(1.25 AS decimal(4,2))" },
+					new Object[] { DataType.VARBINARY, 2L, null, "0x010200" },
+					new Object[] { DataType.NVARCHAR, 1L, null, "N'aa'" },
+					new Object[] { DataType.VARCHAR, 8L, null, "N'漢字'" })) {
+				var model = new MigrationModel("Order", schema, "SELECT " + example[3] + " AS value",
+						MigrationModel.Materialization.TABLE, Map.of(), List.of(new MigrationModelColumn("value",
+								(DataType) example[0], (Long) example[1], (Integer) example[2], false)),
+						List.of());
+				assertThrows(Exception.class, () -> run(c, List.of(model), e -> e.materialize(c, model, model.sql())));
+				assertEquals(0,
+						number(c, "SELECT count(*) FROM sys.tables WHERE object_id=OBJECT_ID(N'" + target() + "')"));
+			}
+		}
+	}
+
+	@Test
+	void addedTriggersAndSecurityPoliciesAreRejected() throws Exception {
+		try (var c = open()) {
+			var model = model(MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			run(c, List.of(model), e -> e.materialize(c, model, model.sql()));
+			sql(c, "CREATE TRIGGER [" + schema + "].[block] ON " + target() + " AFTER INSERT AS RETURN");
+			assertThrows(IllegalArgumentException.class,
+					() -> run(c, List.of(model), e -> e.materialize(c, model, model.sql())));
+			sql(c, "DROP TRIGGER [" + schema + "].[block]");
+			sql(c, "CREATE FUNCTION [" + schema
+					+ "].[filter](@id int) RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS allowed WHERE @id=1");
+			sql(c, "CREATE SECURITY POLICY [" + schema + "].[policy] ADD FILTER PREDICATE [" + schema
+					+ "].[filter](id) ON " + target() + " WITH(STATE=ON)");
+			assertThrows(IllegalArgumentException.class,
+					() -> run(c, List.of(model), e -> e.materialize(c, model, model.sql())));
+		}
+	}
+
+	@Test
 	void unmanagedOutputsAndStorageChangesAreRejected() throws Exception {
 		try (var c = open()) {
 			var model = model(MigrationModel.Materialization.TABLE, MigrationModel.Storage.ROWSTORE);

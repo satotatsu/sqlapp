@@ -1,5 +1,91 @@
 # SQL Server dialect
 
+## sqlapp Transform {#sqlapp-transform}
+
+SQL Server 2016+ supports VIEW, TABLE and INCREMENTAL migration models through
+the regular command/Gradle entry point. See the
+[model guide](../docs/gradle-plugin/migration-models.md#sql-server-models) for YAML.
+Older dialect resolution and metadata readers are unchanged.
+
+`storage` defaults to `default` (rowstore); `rowstore` and `columnstore` are optional
+TABLE/INCREMENTAL overrides. Columnstore creates a clustered columnstore index
+and a separate nonclustered primary key. SQL generation now honors explicit
+BTree/Clustered unique-constraint index types; omitted types retain existing DDL.
+No Schema XML format or dependency change is required.
+
+SQL Server 2005+ VARCHAR(MAX)/VARBINARY(MAX) lengths are corrected to 2147483647
+bytes (previously 2147483646). This prevents maximum-length VARBINARY from falling
+back to IMAGE. NVARCHAR(MAX) uses 1073741823 UTF-16 units. Existing serialized
+metadata or fingerprints that explicitly contain the former incorrect MAX length
+may change when reread; the SQL Server 2000 type registration is unchanged.
+
+The executor owns no commit: the model runner commits DDL, rows, lineage and data
+tests together. Output ownership and lineage use the `sqlapp.transform` extended
+property, preserving ordinary comments. Existing managed tables retain object
+identity, indexes, grants and dependent views during compatible refreshes.
+Structural changes require explicit `rebuildStructure`; incremental models also
+require `fullRefresh`. Changes to columns, keys, kind or rowstore/columnstore
+drop and recreate the output in the same transaction. Selected managed dependent
+views are dropped deepest first and recreated later in model order. Unselected,
+unmanaged, schema-bound or encrypted views and other dependent objects refuse
+the rebuild. Existing unsupported table features still refuse the run.
+
+The command review and model result report dependent views and losses: additional
+indexes, check constraints, statistics, permissions, extended properties/comments,
+explicit owners and custom storage/compression options. Only the requested columns,
+primary key, storage mode and sqlapp ownership/lineage are recreated. Query stages
+are validated before dropping anything; later model/data-test failures roll back
+DDL, data, ownership markers and the original grants/indexes together.
+
+Dependency, permission and loss metadata is fetched with three set-based catalog
+queries per snapshot, rather than per dependent object. Known declared changes
+are reviewable before execution; inferred output changes are detected at build
+time and reported in the model result. The inventory covers database-local
+expression dependencies and synonyms, including three-part names targeting the
+current database. Dynamic SQL, incoming references from other databases and
+concurrent external DDL require coordination outside sqlapp. See Microsoft's
+[dependency catalog reference](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-sql-expression-dependencies-transact-sql)
+for the visibility and resolution boundaries.
+
+Rebuilds also require SELECT on `sys.sql_expression_dependencies`, plus ALTER
+on each affected schema or CONTROL on each dropped object (or the corresponding
+DDL administrator role). Creation permissions are still required for the new
+objects. The shared `MigrationModelRebuildPlan` formats refusals/losses for both
+SQL Server and PostgreSQL; PostgreSQL catalog queries and rebuild execution are
+unchanged.
+
+Preflight batches requested objects in groups of 400, then reads columns and keys
+per batch, rather than issuing a catalog query per output. Database VIEW DEFINITION
+is required to see all unsafe dependencies. Inputs are described with
+`sys.sp_describe_first_result_set` without executing the query; the SELECT is then
+executed once into a local raw stage. Unsupported result descriptions fail
+explicitly. Supported scalar outputs include numeric, character, binary, UUID and
+date/time types; vendor JSON, XML, spatial, vector and user-defined types are not
+supported. Binary outputs need an explicit length. Intentional lossy conversions
+belong in the SELECT. Character lengths follow SQL Server byte/UTF-16 semantics.
+
+Fixture unit tests preserve Unicode and bit values. Accepted-values data tests
+render Unicode and boolean literals with T-SQL syntax; expression data tests
+use CASE to reject false and unknown predicates. Model SQL rejects trailing
+write/DDL statements even when they are not separated with semicolons.
+
+Schema application locks serialize sqlapp runs and existing table locks prevent
+concurrent writes while validating/publishing. External DDL should be coordinated
+with the run. Lock timeout defaults to 3000 ms. AUTO replacement resolves to DELETE;
+TRUNCATE is an explicit alternative subject to server restrictions. INCREMENTAL
+uses UPDATE followed by INSERT, including keys-only models. Required SET options
+and LOCK_TIMEOUT are restored only after a confirmed commit/rollback. Transaction
+evidence includes engine/version, replacement and timeout, but no authoritative
+server transaction ID/outcome query; discard connections with uncertain outcomes.
+
+Opt-in tests use `SQLAPP_TEST_SQLSERVER_MODELS_URL`,
+`SQLAPP_TEST_SQLSERVER_MODELS_USER` and `SQLAPP_TEST_SQLSERVER_MODELS_PASSWORD`.
+They create uniquely named schemas and objects in an explicitly authorized test
+database. `SqlServerMigrationModelExecutorIntegrationTest` covers native behavior;
+`SqlServerMigrationModelsIntegrationTest` covers YAML and whole-run rollback.
+The current recorded run uses SQL Server 2022 CU20 (16.0.4205.1); SQL Server 2016
+is the implementation boundary, not a recorded native verification result.
+
 ## System-versioned temporal tables (SQL Server 2016 and later)
 
 Temporal metadata uses the existing shared Schema model; no additional core API

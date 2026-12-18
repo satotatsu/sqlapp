@@ -33,6 +33,527 @@ import com.sqlapp.data.schemas.*;
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
 	@Test
+	void hashAppendCoordinatesIndexAndLobWithoutLosingRows() throws Exception {
+		Assumptions.assumeTrue(System.getenv("HIRDB_HASH_LOB_RDAREA") != null,
+				"Prepare dedicated HD1..3/HI1..3/LOB3 areas and set HIRDB_HASH_LOB_RDAREA");
+		try (var f = new Fixture()) {
+			var t = f.table("HASH_DEP");
+			var p = new Partitioning(PartitioningType.Hash);
+			p.getPartitioningColumns().add("ID");
+			for (int n = 1; n <= 2; n++)
+				p.getPartitions().add(new Partition("P" + n).setTableSpaceName("SQLAPP_HIRDB_HD" + n));
+			t.setPartitioning(p);
+			var b = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+			b.getSpecifics().putAll(Map.of("hirdb.LOB_PARTITION.1", "RLOB1", "hirdb.LOB_PARTITION.2",
+					required("HIRDB_PARTITION_LOB_RDAREA")));
+			t.getColumns().add(b);
+			var ix = new Index("SQLAPP_HIRDB_HASH_DEP_I");
+			ix.getColumns().add("ID");
+			var ip = new Partitioning();
+			for (int n = 1; n <= 2; n++)
+				ip.getPartitions().add(new Partition("I" + n).setTableSpaceName("SQLAPP_HIRDB_HI" + n));
+			ix.setPartitioning(ip);
+			t.getIndexes().add(ix);
+			f.cleanup.push(f.sql(t, SqlType.DROP));
+			for (var op : f.dialect.createSqlFactoryRegistry().createSql(t, SqlType.CREATE))
+				f.execute(op.getSqlText());
+			try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("HASH_DEP") + " VALUES(?,?)")) {
+				for (int n = 0; n < 12; n++) {
+					st.setInt(1, n);
+					st.setBytes(2, new byte[] { (byte) n, 0, -1 });
+					st.addBatch();
+				}
+				assertEquals(12, st.executeBatch().length);
+			}
+			f.connection.commit();
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var original = reader.getAllFull(f.connection).getFirst();
+			f.connection.rollback();
+			var target = original.clone();
+			target.getPartitioning().getPartitions().add(new Partition("P3").setTableSpaceName("SQLAPP_HIRDB_HD3"));
+			target.getIndexes().getFirst().getPartitioning().getPartitions()
+					.add(new Partition("I3").setTableSpaceName("SQLAPP_HIRDB_HI3"));
+			target.getColumns().get("B").getSpecifics().put("hirdb.LOB_PARTITION.3", required("HIRDB_HASH_LOB_RDAREA"));
+			var ops = f.dialect.createSqlFactoryRegistry().getSqlFactory(original, SqlType.ALTER)
+					.createDiffSql(original.diff(target));
+			assertEquals(1, ops.size());
+			f.execute(ops.getFirst().getSqlText());
+			try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("HASH_DEP") + " VALUES(99,?)")) {
+				st.setBytes(1, new byte[] { 99, 0, -1 });
+				st.executeUpdate();
+			}
+			f.connection.commit();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID,B FROM " + f.name("HASH_DEP") + " ORDER BY ID")) {
+				for (int n = 0; n < 12; n++) {
+					assertTrue(rs.next());
+					assertEquals(n, rs.getInt(1));
+					assertArrayEquals(new byte[] { (byte) n, 0, -1 }, rs.getBytes(2));
+				}
+				assertTrue(rs.next());
+				assertEquals(99, rs.getInt(1));
+				assertArrayEquals(new byte[] { 99, 0, -1 }, rs.getBytes(2));
+				assertFalse(rs.next());
+			}
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(3, actual.getPartitioning().getPartitions().size());
+			assertEquals(3, actual.getIndexes().getFirst().getPartitioning().getPartitions().size());
+			assertEquals(required("HIRDB_HASH_LOB_RDAREA"),
+					actual.getColumns().get("B").getSpecifics().get("hirdb.LOB_PARTITION.3"));
+		}
+	}
+
+	@Test
+	void fixHashNativeRebalancePreservesRowsAndNewInsert() throws Exception {
+		String home = nativeHome();
+		Assumptions.assumeTrue(System.getenv("HIRDB_HASH_LOB_RDAREA") != null,
+				"Prepare dedicated HD1..3/HI1..3 areas before native rebalance tests");
+		try (var f = new Fixture()) {
+			var t = f.table("REBALANCE");
+			var p = new Partitioning(PartitioningType.Hash);
+			p.getPartitioningColumns().add("ID");
+			for (int n = 1; n <= 2; n++)
+				p.getPartitions().add(new Partition("P" + n).setTableSpaceName("SQLAPP_HIRDB_HD" + n));
+			t.setPartitioning(p);
+			t.getSpecifics().putAll(Map.of("hirdb.HASH_NAME", "HASHF", "hirdb.FIX_HASH", "Y"));
+			var ix = new Index("SQLAPP_HIRDB_REBAL_I");
+			ix.getColumns().add("ID");
+			var ip = new Partitioning();
+			for (int n = 1; n <= 2; n++)
+				ip.getPartitions().add(new Partition("I" + n).setTableSpaceName("SQLAPP_HIRDB_HI" + n));
+			ix.setPartitioning(ip);
+			t.getIndexes().add(ix);
+			f.cleanup.push(f.sql(t, SqlType.DROP));
+			for (var op : f.dialect.createSqlFactoryRegistry().createSql(t, SqlType.CREATE))
+				f.execute(op.getSqlText());
+			try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("REBALANCE") + " VALUES(?)")) {
+				for (int n = 0; n < 4096; n++) {
+					st.setInt(1, n * 104729);
+					st.addBatch();
+				}
+				assertEquals(4096, st.executeBatch().length);
+			}
+			f.connection.commit();
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var original = reader.getAllFull(f.connection).getFirst();
+			assertEquals("HASHF", original.getSpecifics().get("hirdb.HASH_NAME"));
+			assertEquals("Y", original.getSpecifics().get("hirdb.FIX_HASH"));
+			f.connection.rollback();
+			var target = original.clone();
+			target.getPartitioning().getPartitions().add(new Partition("P3").setTableSpaceName("SQLAPP_HIRDB_HD3"));
+			target.getIndexes().getFirst().getPartitioning().getPartitions()
+					.add(new Partition("I3").setTableSpaceName("SQLAPP_HIRDB_HI3"));
+			var plan = f.dialect.planHashPartitionChange(original, target);
+			assertTrue(plan.requiresRebalance());
+			for (String sql : plan.sql())
+				f.execute(sql);
+			f.connection.commit();
+			var nativePlan = f.dialect.prepareNativeRebalance(target, java.nio.file.Path
+					.of(required("HIRDB_NATIVE_WORK_DIR")).resolve("rebalance-" + java.util.UUID.randomUUID()));
+			var result = nativePlan.execute(java.nio.file.Path.of(home, "BIN", "pdrbal.exe"),
+					nativeEnvironment(f, home), java.time.Duration.ofSeconds(60));
+			assertTrue(result.completed(), "pdrbal failed; inspect " + result.log());
+			String report = java.nio.file.Files.readString(nativePlan.report());
+			var moved = java.util.regex.Pattern.compile("Total\\s+([0-9,]+)\\s+([0-9,]+)").matcher(report);
+			assertTrue(moved.find());
+			assertTrue(Long.parseLong(moved.group(1).replace(",", "")) > 0,
+					"Rebalance must actually move populated groups");
+			assertEquals(moved.group(1), moved.group(2));
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID FROM " + f.name("REBALANCE") + " ORDER BY ID")) {
+				for (int n = 0; n < 4096; n++) {
+					assertTrue(rs.next());
+					assertEquals(n * 104729, rs.getInt(1));
+				}
+				assertFalse(rs.next());
+			}
+			f.execute("INSERT INTO " + f.name("REBALANCE") + " VALUES(2000000000)");
+			f.connection.commit();
+			assertEquals(4097, f.scalar("SELECT COUNT(*) FROM " + f.name("REBALANCE")));
+			assertEquals(3, reader.getAllFull(f.connection).getFirst().getPartitioning().getPartitions().size());
+		}
+	}
+
+	@Test
+	void nativeBlobArrayLoadPreservesBytesNullsAndElementCounts() throws Exception {
+		String home = nativeHome();
+		try (var f = new Fixture()) {
+			var t = f.table("BLOB_ARRAY_LOAD");
+			var b = new Column("B").setDataType(DataType.BLOB).setLength(131072);
+			b.getSpecifics().put("hirdb.LOB_RDAREA", "RLOB1");
+			t.getColumns().add(b);
+			for (var col : List.of(new Column("A").setDataType(DataType.INT),
+					new Column("TXT").setDataType(DataType.VARCHAR).setLength(40))) {
+				col.setArrayDimension(1).setArrayDimensionLowerBound(1).setArrayDimensionUpperBound(4);
+				t.getColumns().add(col);
+			}
+			var key = new UniqueConstraint("PK").setPrimaryKey(true);
+			key.getColumns().add("ID");
+			t.getConstraints().add(key);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			byte[] large = new byte[70000];
+			for (int n = 0; n < large.length; n++)
+				large[n] = (byte) (n % 251);
+			Object[][] input = {
+					{ new byte[] { 0, 1, 127, -128, -1 }, new Integer[] { 1, null, 3, null },
+							new String[] { "日本語, \"引用\"", null, "O'Reilly" } },
+					{ new byte[0], new Integer[0], null },
+					{ null, new Integer[] { null, null }, new String[] { null, "abc", null } },
+					{ large, new Integer[] { -7, 8 }, new String[] { "last" } } };
+			for (int n = 0; n < input.length; n++) {
+				var row = t.getRows().newElement();
+				row.put("ID", n + 1);
+				row.put("B", input[n][0]);
+				row.put("A", input[n][1]);
+				row.put("TXT", input[n][2]);
+				t.getRows().add(row);
+			}
+			var load = f.dialect.prepareNativeLoad(t,
+					java.nio.file.Path.of(required("HIRDB_NATIVE_WORK_DIR"))
+							.resolve("blob-array-" + java.util.UUID.randomUUID()),
+					java.nio.charset.Charset.forName(required("HIRDB_XML_ENCODING")));
+			var result = load.execute(java.nio.file.Path.of(home, "BIN", "pdload.exe"), nativeEnvironment(f, home),
+					java.time.Duration.ofSeconds(60));
+			assertTrue(result.completed(), "pdload failed; inspect " + result.log());
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT B,A,TXT FROM " + f.name("BLOB_ARRAY_LOAD") + " ORDER BY ID")) {
+				for (int n = 0; n < input.length; n++) {
+					assertTrue(rs.next());
+					assertArrayEquals((byte[]) input[n][0], rs.getBytes(1));
+					for (int c = 1; c <= 2; c++) {
+						var col = t.getColumns().get(c + 1);
+						var value = f.dialect.getDbDataTypes().getDbType(col.getDataType()).getJdbcTypeHandler()
+								.getObject(rs, c + 1, col);
+						Object[] expected = (Object[]) input[n][c];
+						if (expected == null || expected.length == 0)
+							assertNull(value);
+						else
+							assertArrayEquals(expected, (Object[]) value);
+					}
+				}
+			}
+			f.connection.commit();
+			assertEquals(4, f.scalar("SELECT COUNT(*) FROM " + f.name("BLOB_ARRAY_LOAD")));
+			f.connection.commit();
+			t.getRows().clear();
+			for (int id : new int[] { 10, 1 }) {
+				var row = t.getRows().newElement();
+				row.put("ID", id);
+				row.put("B", new byte[] { 9, 8, 7 });
+				row.put("A", new Integer[] { id, null });
+				row.put("TXT", new String[] { "rollback" });
+				t.getRows().add(row);
+			}
+			var bad = f.dialect.prepareNativeLoad(t,
+					java.nio.file.Path.of(required("HIRDB_NATIVE_WORK_DIR"))
+							.resolve("blob-array-duplicate-" + java.util.UUID.randomUUID()),
+					java.nio.charset.Charset.forName(required("HIRDB_XML_ENCODING")));
+			var rejected = bad.execute(java.nio.file.Path.of(home, "BIN", "pdload.exe"), nativeEnvironment(f, home),
+					java.time.Duration.ofSeconds(60));
+			assertEquals(8, rejected.exitCode());
+			assertFalse(rejected.timedOut());
+			assertEquals(4, f.scalar("SELECT COUNT(*) FROM " + f.name("BLOB_ARRAY_LOAD")));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("BLOB_ARRAY_LOAD") + " WHERE ID=10"));
+		}
+	}
+
+	private static String nativeHome() {
+		String home = System.getenv("HIRDB_NATIVE_HOME");
+		Assumptions.assumeTrue(home != null && !home.isBlank(),
+				"Native utility execution must be explicitly configured");
+		return home;
+	}
+
+	private static Map<String, String> nativeEnvironment(Fixture f, String home) {
+		return Map.of("PDDIR", home, "PDCONFPATH", java.nio.file.Path.of(home, "CONF").toString(), "PDUSER",
+				required("HIRDB_USER") + "/" + required("HIRDB_PASSWORD"), "PATH",
+				java.nio.file.Path.of(home, "BIN") + java.io.File.pathSeparator + System.getenv("PATH"));
+	}
+
+	@Test
+	void nativePdloadAppendsJapaneseNullsAndRejectsDuplicateBatch() throws Exception {
+		String home = System.getenv("HIRDB_NATIVE_HOME");
+		Assumptions.assumeTrue(home != null && !home.isBlank(),
+				"Native utility execution must be explicitly configured");
+		var directory = java.nio.file.Path.of(required("HIRDB_NATIVE_WORK_DIR"));
+		try (var f = new Fixture()) {
+			var t = f.table("PDLOAD");
+			t.getColumns().add(new Column("TXT").setDataType(DataType.VARCHAR).setLength(100));
+			t.getColumns().add(new Column("N").setDataType(DataType.DECIMAL).setLength(12).setScale(2));
+			var pk = new UniqueConstraint("PK").setPrimaryKey(true);
+			pk.getColumns().add("ID");
+			t.getConstraints().add(pk);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("PDLOAD") + " VALUES (0,'existing',0.00)");
+			f.connection.commit();
+			for (int n = 1; n <= 3; n++) {
+				var row = t.getRows().newElement();
+				row.put("ID", n);
+				row.put("TXT", n == 3 ? null : n == 1 ? "日本語, \"quoted\"" : "  O'Reilly  ");
+				row.put("N", n == 3 ? null : new java.math.BigDecimal(n == 1 ? "12.34" : "-56.78"));
+				t.getRows().add(row);
+			}
+			var load = f.dialect.prepareNativeLoad(t, directory.resolve("success-" + java.util.UUID.randomUUID()),
+					java.nio.charset.Charset.forName(required("HIRDB_XML_ENCODING")));
+			var env = Map.of("PDDIR", home, "PDCONFPATH", java.nio.file.Path.of(home, "CONF").toString(), "PDUSER",
+					required("HIRDB_USER") + "/" + required("HIRDB_PASSWORD"), "PATH",
+					java.nio.file.Path.of(home, "BIN") + java.io.File.pathSeparator + System.getenv("PATH"));
+			var executable = java.nio.file.Path.of(home, "BIN", "pdload.exe");
+			HiRDBNativeLoad.Result result;
+			try {
+				result = load.execute(executable, env, java.time.Duration.ofSeconds(60));
+			} catch (java.io.IOException ex) {
+				if (ex.getMessage().contains("error=740"))
+					Assumptions.assumeTrue(false, "Windows administrator token required by pdload executable");
+				throw ex;
+			}
+			assertTrue(result.completed(), "pdload failed; inspect " + result.log());
+			assertEquals(4, f.scalar("SELECT COUNT(*) FROM " + f.name("PDLOAD")));
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID,TXT,N FROM " + f.name("PDLOAD") + " ORDER BY ID")) {
+				assertTrue(rs.next());
+				assertEquals("existing", rs.getString(2));
+				for (int n = 1; n <= 3; n++) {
+					assertTrue(rs.next());
+					var expected = t.getRows().get(n - 1);
+					assertEquals(expected.get("TXT"), rs.getString(2));
+					assertEquals(expected.get("N"), rs.getBigDecimal(3));
+				}
+			}
+			f.connection.commit();
+			t.getRows().clear();
+			for (int id : new int[] { 10, 1 }) {
+				var row = t.getRows().newElement();
+				row.put("ID", id);
+				row.put("TXT", "duplicate test");
+				row.put("N", java.math.BigDecimal.ZERO.setScale(2));
+				t.getRows().add(row);
+			}
+			var bad = f.dialect.prepareNativeLoad(t, directory.resolve("duplicate-" + java.util.UUID.randomUUID()),
+					java.nio.charset.Charset.forName(required("HIRDB_XML_ENCODING")));
+			var rejected = bad.execute(executable, env, java.time.Duration.ofSeconds(60));
+			assertFalse(rejected.timedOut());
+			assertFalse(rejected.completed());
+			assertEquals(4, f.scalar("SELECT COUNT(*) FROM " + f.name("PDLOAD")));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("PDLOAD") + " WHERE ID=10"));
+		}
+	}
+
+	@Test
+	void indexedLobRangeMaintenanceKeepsSourceUnchangedUntilExplicitExecution() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("RANGE_DEP");
+			var p = new Partitioning(PartitioningType.Range);
+			p.getPartitioningColumns().add("ID");
+			p.getPartitions().add(
+					new Partition("P1").setTableSpaceName("RDDATA10").setHighValue("100").setHighValueInclusive(true));
+			p.getPartitions().add(new Partition("P2").setTableSpaceName("RDINDX10").setHighValue("MAXVALUE")
+					.setHighValueInclusive(true));
+			t.setPartitioning(p);
+			var b = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+			b.getSpecifics().putAll(Map.of("hirdb.LOB_PARTITION.1", "RLOB1", "hirdb.LOB_PARTITION.2",
+					required("HIRDB_PARTITION_LOB_RDAREA")));
+			t.getColumns().add(b);
+			var index = new Index("SQLAPP_HIRDB_RANGE_DEP_I");
+			index.getColumns().add("ID");
+			var ip = new Partitioning();
+			ip.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));
+			ip.getPartitions().add(new Partition("P2").setTableSpaceName("RDINDX10"));
+			index.setPartitioning(ip);
+			t.getIndexes().add(index);
+			f.cleanup.push(f.sql(t, SqlType.DROP));
+			for (var operation : f.dialect.createSqlFactoryRegistry().createSql(t, SqlType.CREATE))
+				f.execute(operation.getSqlText());
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var source = reader.getAllFull(f.connection).getFirst();
+			var target = source.clone();
+			var parts = target.getPartitioning().getPartitions();
+			parts.getFirst().setHighValue("50");
+			parts.add(1, new Partition("PNEW").setTableSpaceName("SIUSER11").setHighValue("100")
+					.setHighValueInclusive(true));
+			var cells = target.getIndexes().getFirst().getPartitioning().getPartitions();
+			cells.add(1, new Partition("PNEW").setTableSpaceName("SIUSER11"));
+			var placement = target.getColumns().get("B").getSpecifics();
+			placement.put("hirdb.LOB_PARTITION.3", placement.get("hirdb.LOB_PARTITION.2"));
+			placement.put("hirdb.LOB_PARTITION.2", "DOCUMENT_ONLY_LOB3");
+			var plan = f.dialect.planRangePartitionChange(source, target);
+			assertEquals(List.of("RLOB1"), plan.purgedDependentRdAreas().get("COLUMN:B"));
+			assertTrue(plan.sql().contains("FOR INDEX SQLAPP_HIRDB_RANGE_DEP_I"));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("RANGE_DEP")));
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(2, actual.getPartitioning().getPartitions().size());
+			assertEquals("RLOB1", actual.getColumns().get("B").getSpecifics().get("hirdb.LOB_PARTITION.1"));
+			assertEquals(2, actual.getIndexes().getFirst().getPartitioning().getPartitions().size());
+			// No CHANGE RDAREA execution: this trial lacks the product option and a third
+			// dedicated LOB area.
+
+		}
+	}
+
+	@Test
+	void largeBinaryXmlJdbcBatchPreservesContentNullAndRollback() throws Exception {
+		try (var f = new Fixture()) {
+			var d = f.dialect.withOptions(Map.of(HiRDB.XML_JDBC_CHARSET_OPTION, required("HIRDB_XML_ENCODING"),
+					HiRDB.XML_JDBC_LIMIT_OPTION, "1048576"));
+			var t = f.table("LARGE_XML_JDBC");
+			var col = new Column("DOC").setDataType(DataType.SQLXML);
+			t.getColumns().add(col);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			var h = d.getDbDataTypes().getDbType(DataType.SQLXML).getJdbcTypeHandler();
+			String content = "日本語 &amp; O'Reilly ".repeat(16000);
+			try (var st = f.connection.prepareStatement(
+					"INSERT INTO " + f.name("LARGE_XML_JDBC") + " VALUES(?," + h.writeExpression("?", col) + ")")) {
+				st.setInt(1, 1);
+				h.setObject(st, 2, "<r>" + content + "</r>", col);
+				st.addBatch();
+				st.setInt(1, 2);
+				h.setObject(st, 2, null, col);
+				st.addBatch();
+				assertEquals(2, st.executeBatch().length);
+			}
+			f.connection.commit();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT " + h.readExpression("DOC", col) + " FROM "
+							+ f.name("LARGE_XML_JDBC") + " ORDER BY ID")) {
+				assertTrue(rs.next());
+				String xml = (String) h.getObject(rs, 1, col);
+				var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+				factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+				var parsed = factory.newDocumentBuilder()
+						.parse(new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+				assertEquals("日本語 & O'Reilly ".repeat(16000), parsed.getDocumentElement().getTextContent());
+				assertTrue(rs.next());
+				assertNull(h.getObject(rs, 1, col));
+			}
+			f.execute("DELETE FROM " + f.name("LARGE_XML_JDBC"));
+			f.connection.rollback();
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("LARGE_XML_JDBC")));
+		}
+	}
+
+	@Test
+	void intervalJdbcExpressionsBatchRoundTripBothSignsBoundsAndNull() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("INTERVAL_JDBC");
+			var y = new Column("Y").setDataType(DataType.INTERVAL_YEAR_TO_DAY);
+			var h = new Column("H").setDataType(DataType.INTERVAL_HOUR_TO_SECOND);
+			t.getColumns().add(y);
+			t.getColumns().add(h);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			var yh = (HiRDBIntervalJdbcTypeHandler) f.dialect.getDbDataTypes().getDbType(y.getDataType())
+					.getJdbcTypeHandler();
+			var hh = (HiRDBIntervalJdbcTypeHandler) f.dialect.getDbDataTypes().getDbType(h.getDataType())
+					.getJdbcTypeHandler();
+			String[][] values = { { "P1Y2M3D", "PT26H4M5S" }, { "P-9999Y-11M-99D", "PT-99H-59M-59S" },
+					{ "P0D", "PT0S" }, { null, null } };
+			try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("INTERVAL_JDBC") + " VALUES(?,"
+					+ yh.writeExpression("?", y) + "," + hh.writeExpression("?", h) + ")")) {
+				for (int n = 0; n < values.length; n++) {
+					st.setInt(1, n + 1);
+					yh.setObject(st, 2, values[n][0]);
+					hh.setObject(st, 3, values[n][1]);
+					st.addBatch();
+				}
+				assertEquals(values.length, st.executeBatch().length);
+			}
+			f.connection.commit();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT " + yh.readExpression("Y", y) + "," + hh.readExpression("H", h)
+							+ " FROM " + f.name("INTERVAL_JDBC") + " ORDER BY ID")) {
+				for (var row : values) {
+					assertTrue(rs.next());
+					var yy = yh.getObject(rs, 1);
+					var hv = hh.getObject(rs, 2);
+					if (row[0] == null) {
+						assertNull(yy);
+						assertNull(hv);
+					} else {
+						assertEquals(yh.encode(row[0]), yh.encode(yy));
+						assertEquals(hh.encode(row[1]), hh.encode(hv));
+					}
+				}
+			}
+			f.execute("DELETE FROM " + f.name("INTERVAL_JDBC"));
+			f.connection.rollback();
+			assertEquals(values.length, f.scalar("SELECT COUNT(*) FROM " + f.name("INTERVAL_JDBC")));
+		}
+	}
+
+	@Test
+	void hashRdAreaAppendPreservesExistingAndNewRows() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("HASH_ALTER");
+			var p = new Partitioning(PartitioningType.Hash);
+			p.getPartitioningColumns().add("ID");
+			p.getPartitions().add(new Partition("P1").setTableSpaceName("RDDATA10"));
+			p.getPartitions().add(new Partition("P2").setTableSpaceName("RDINDX10"));
+			t.setPartitioning(p);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("HASH_ALTER") + " VALUES(7)");
+			f.execute("INSERT INTO " + f.name("HASH_ALTER") + " VALUES(107)");
+			f.connection.commit();
+			var target = t.clone();
+			target.getPartitioning().getPartitions().add(new Partition("P3").setTableSpaceName("SIUSER11"));
+			var factory = f.dialect.createSqlFactoryRegistry().getSqlFactory(t, SqlType.ALTER);
+			for (var op : factory.createDiffSql(t.diff(target)))
+				f.execute(op.getSqlText());
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("HASH_ALTER")));
+			f.execute("INSERT INTO " + f.name("HASH_ALTER") + " VALUES(207)");
+			f.connection.commit();
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var loaded = reader.getAllFull(f.connection).getFirst();
+			assertEquals(List.of("RDDATA10", "RDINDX10", "SIUSER11"),
+					loaded.getPartitioning().getPartitions().stream().map(Partition::getTableSpaceName).toList());
+			assertEquals(3, f.scalar("SELECT COUNT(*) FROM " + f.name("HASH_ALTER")));
+		}
+	}
+
+	@Test
+	void rangeMaintenancePlanExecutesOnlyWithRequiredProductOption() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("RANGE_ALTER");
+			var p = new Partitioning(PartitioningType.Range);
+			p.getPartitioningColumns().add("ID");
+			p.getPartitions().add(
+					new Partition("P1").setTableSpaceName("RDDATA10").setHighValue("100").setHighValueInclusive(true));
+			p.getPartitions().add(new Partition("P2").setTableSpaceName("RDINDX10").setHighValue("MAXVALUE")
+					.setHighValueInclusive(true));
+			t.setPartitioning(p);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var target = t.clone();
+			var parts = target.getPartitioning().getPartitions();
+			parts.clear();
+			parts.add(new Partition("P1").setTableSpaceName("RDDATA10").setHighValue("50").setHighValueInclusive(true));
+			parts.add(
+					new Partition("P2").setTableSpaceName("SIUSER11").setHighValue("100").setHighValueInclusive(true));
+			parts.add(new Partition("P3").setTableSpaceName("RDINDX10").setHighValue("MAXVALUE")
+					.setHighValueInclusive(true));
+			var plan = f.dialect.planRangePartitionChange(t, target);
+			try {
+				f.execute(plan.sql());
+			} catch (SQLException ex) {
+				if (ex.getMessage().contains("KFPA11948-E"))
+					Assumptions.assumeTrue(false, "Advanced High Availability is not installed: " + ex.getMessage());
+				throw ex;
+			}
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			assertEquals(3, reader.getAllFull(f.connection).getFirst().getPartitioning().getPartitions().size());
+		}
+	}
+
+	@Test
 	void repeatingColumnJdbcBatchPreservesNullElementsAndRollback() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("ARRAY_JDBC");

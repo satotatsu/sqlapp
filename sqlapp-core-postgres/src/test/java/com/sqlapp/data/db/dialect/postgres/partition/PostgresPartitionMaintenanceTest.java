@@ -13,7 +13,6 @@ import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
-import java.time.Period;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,7 +86,7 @@ class PostgresPartitionMaintenanceTest {
 
 	private static PartitionPolicy policy() {
 		return new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
-				ZoneId.of("Asia/Tokyo"), 2, Period.ofMonths(3), null);
+				ZoneId.of("Asia/Tokyo"), 2, 3, null);
 	}
 
 	private static PartitionMaintenanceResult plan(Catalog catalog) {

@@ -45,6 +45,8 @@ public class HiRDBCreateTypeFactory extends SimpleSqlFactory<Type, AbstractSqlBu
 		if (!type.getDefinition().isEmpty()) {
 			var factory = new HiRDBDefinitionFactory();
 			factory.setDialect(getDialect());
+			factory.setSqlFactoryRegistry(getSqlFactoryRegistry());
+			factory.setOptions(getOptions());
 			return factory.createSql(type);
 		}
 		if (type.getRemarks() != null)

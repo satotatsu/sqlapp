@@ -13,6 +13,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) | 
  | コピーされた HTML および SVG ナビゲーションを確認します | [生成されたチェック例](build-and-test.md#check-the-saved-gradle-html-example) | 
  | 計画された作業を確認する | [ロードマップ](roadmap.md) | 
+| SQLファーストな永続化の再利用と提案APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
  | 移行 UX とマッピングの優先順位を確認する | [データ移行計画](data-migration-plan.md) | 
  | SELECT で定義されたモデル設計とフォローアップ作業のレビュー | [移行モデルの設計](migration-models-design.md) | 
 | sqlapp Transformの要件と段階的な実装範囲を確認する | [sqlapp Transform仕様](sqlapp-transform-spec.md) |
@@ -31,7 +32,12 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
  | HSQLDB メタデータと DDL の再作成を確認する | [HSQLDB Dialectのカバレッジ](hsqldb-dialect-parity.md) | 
  | ソース データベースに対して Oracle 評価を検証する | [Oracle 評価検証](oracle-assessment-verification.md) | 
  | JDBC ツリーの実エンジン テストを確認または再実行する | [JDBC ツリーの検証](jdbc-tree-data-real-db-verification.md) | 
- | 進行中の移行を追跡し、項目を確認する | [移行 TODO](TODO.md) | 
+ | 進行中の移行を追跡し、項目を確認する | [移行 TODO](TODO.md) |
+| 切り離したパーティションの退避と削除を確認する | [パーティションの引退](partition-retirement.md) |
+| デフォルトパーティションからの行の移動の提案を確認する | [デフォルトパーティションの行](partition-default-rows.md) | 
+| 式 1 つの RANGE キーのパーティションの保守の提案を確認する | [パーティションの式のキー](partition-expression-keys.md) |
+| HOUR と YEAR のパーティションの単位の提案を確認する | [パーティションの単位](partition-intervals.md) |
+| MySQL でのパーティションの保守の提案を確認する | [MySQL でのパーティションの保守](partition-mysql.md) |
  | SQL スプリッターの引用とセッション ポリシーを確認する | [SQL スプリッターのレビュー](sql-splitter-review.md) | 
  | 共有ユーティリティの変更と変換ルールを確認する | [共有ユーティリティの動作](utilities.md) | 
  | デフォルト値の移行提案を確認する | [デフォルト値の移行](default-value-migration.md) | 

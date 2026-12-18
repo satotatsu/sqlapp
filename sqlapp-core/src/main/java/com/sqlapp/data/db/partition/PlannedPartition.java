@@ -17,13 +17,25 @@ import com.sqlapp.data.db.sql.SqlOperation;
  *                      the dialect cannot do it
  * @param transactional {@code true} when the SQL can run in a transaction
  * @param preconditions conditions that must hold when the SQL is applied
+ * @param defaultRowMove the move of rows out of the default partition with the
+ *                      creation, or {@code null}; {@code sql} is then the SQL
+ *                      of its steps
  */
 public record PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
-		List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions) {
+		List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions,
+		DefaultRowMove defaultRowMove) {
 
 	public PlannedPartition {
 		sql = sql == null ? List.of() : List.copyOf(sql);
 		preconditions = preconditions == null ? List.of() : List.copyOf(preconditions);
+	}
+
+	/**
+	 * A partition without a move of rows.
+	 */
+	public PlannedPartition(String schemaName, String name, PartitionBound bound, LocalDateTime periodStart,
+			List<SqlOperation> sql, boolean transactional, List<PartitionPrecondition> preconditions) {
+		this(schemaName, name, bound, periodStart, sql, transactional, preconditions, null);
 	}
 
 	/**

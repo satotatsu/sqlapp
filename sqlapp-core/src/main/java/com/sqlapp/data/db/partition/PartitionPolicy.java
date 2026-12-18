@@ -1,7 +1,6 @@
 package com.sqlapp.data.db.partition;
 
 import java.time.LocalDateTime;
-import java.time.Period;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -22,8 +21,9 @@ import java.util.regex.Pattern;
  *                     result does not depend on the machine that runs it.
  * @param ahead        number of periods to have after the current one;
  *                     {@code null} means 1
- * @param retention    how long partitions are kept, counted back from the start
- *                     of the current period: days for DAY, months for MONTH.
+ * @param retention    how long partitions are kept, as a number of periods
+ *                     counted back from the start of the current period: hours
+ *                     for HOUR, days for DAY, months for MONTH, years for YEAR.
  *                     {@code null} means expired partitions are not looked for.
  *                     It does not allow any operation.
  * @param nameTemplate name of a new partition. {@code {table}} is the table
@@ -33,9 +33,16 @@ import java.util.regex.Pattern;
  *                     gives a default for the interval.
  * @param expiry       what to do with expired partitions, or {@code null} to
  *                     only report them. It needs a retention.
+ * @param defaultPartition what to do with rows of a new partition in the
+ *                     default partition, or {@code null}: such rows are then a
+ *                     planning error
+ * @param maxPartitions most periods to keep, {@code ahead + 1} plus the
+ *                     retention; more stops the table. {@code null} leaves the
+ *                     check to the warning of the dialect
  */
 public record PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
-		ZoneId timeZone, Integer ahead, Period retention, String nameTemplate, PartitionExpiry expiry) {
+		ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+		DefaultRowMovePolicy defaultPartition, Integer maxPartitions) {
 
 	/** Default of {@link #ahead()}. */
 	public static final int DEFAULT_AHEAD = 1;
@@ -62,22 +69,66 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 		}
 		if (nameTemplate == null) {
 			nameTemplate = switch (interval.unit()) {
+			case HOUR -> "{table}_p{start:yyyyMMddHH}";
 			case DAY -> "{table}_p{start:yyyyMMdd}";
 			case MONTH -> "{table}_p{start:yyyyMM}";
+			case YEAR -> "{table}_p{start:yyyy}";
 			};
 		}
 		validateTemplate(nameTemplate);
 		if (expiry != null && retention == null) {
 			throw new IllegalArgumentException("An expiry operation needs a retention: " + id);
 		}
+		if (maxPartitions != null && maxPartitions < 1) {
+			throw new IllegalArgumentException("maxPartitions must be 1 or more: " + maxPartitions);
+		}
+	}
+
+	/**
+	 * A policy without a limit of its own on the number of partitions.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
+			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+			DefaultRowMovePolicy defaultPartition) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
+				null);
+	}
+
+	/**
+	 * @return the retention as text, such as {@code P12M}, or {@code null}
+	 */
+	public String retentionText() {
+		return retention == null ? null : interval.retentionText(retention);
+	}
+
+	/**
+	 * @return the number of periods to keep: {@code ahead + 1} plus the retention
+	 */
+	public long keptPeriods() {
+		return ahead + 1L + (retention == null ? 0 : retention);
+	}
+
+	/**
+	 * A policy that does not move rows out of the default partition.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
+			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, null, null);
+	}
+
+	/**
+	 * @return {@code true} when the policy moves rows out of the default partition
+	 */
+	public boolean movesDefaultRows() {
+		return defaultPartition != null && defaultPartition.moveRows();
 	}
 
 	/**
 	 * A policy that only reports expired partitions.
 	 */
-	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
-			Integer ahead, Period retention, String nameTemplate) {
-		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, null);
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
+			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, null, null, null);
 	}
 
 	private static void validateTemplate(String template) {

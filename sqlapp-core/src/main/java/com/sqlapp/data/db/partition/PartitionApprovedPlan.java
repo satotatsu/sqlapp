@@ -44,11 +44,49 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 		public ApprovedParent {
 			operations = operations == null ? List.of() : List.copyOf(operations);
 		}
+
+		/**
+		 * @return the operations on partitions: finishes, creations and detaches
+		 */
+		public List<ApprovedOperation> partitionOperations() {
+			return operations.stream().filter(o -> !o.operation().isRetirement()).toList();
+		}
+
+		/**
+		 * @return the archives and drops of detached tables
+		 */
+		public List<ApprovedOperation> retirementOperations() {
+			return operations.stream().filter(o -> o.operation().isRetirement()).toList();
+		}
 	}
 
 	/** Operation of a plan. */
 	public enum Operation {
-		CREATE_PARTITION, DETACH_PARTITION, FINALIZE_PARTITION
+		CREATE_PARTITION,
+		/** Create a partition and move the rows of its range out of the default partition. */
+		CREATE_PARTITION_MOVING_DEFAULT_ROWS, DETACH_PARTITION, FINALIZE_PARTITION, ARCHIVE_TABLE, DROP_TABLE;
+
+		/**
+		 * @return {@code true} for a creation of a partition
+		 */
+		public boolean isCreate() {
+			return this == CREATE_PARTITION || this == CREATE_PARTITION_MOVING_DEFAULT_ROWS;
+		}
+
+		/**
+		 * @param partition a partition to create
+		 * @return the operation of its creation
+		 */
+		public static Operation ofCreate(PlannedPartition partition) {
+			return partition.defaultRowMove() != null ? CREATE_PARTITION_MOVING_DEFAULT_ROWS : CREATE_PARTITION;
+		}
+
+		/**
+		 * @return {@code true} for an archive or a drop of a detached table
+		 */
+		public boolean isRetirement() {
+			return this == ARCHIVE_TABLE || this == DROP_TABLE;
+		}
 	}
 
 	/**
@@ -61,13 +99,37 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	 * @param lower         typed lower bound, see {@link #canonical(List)}
 	 * @param upper         typed upper bound, see {@link #canonical(List)}
 	 * @param preconditions status of each precondition, in order
+	 * @param tableId       identifier of the table, for an archive or a drop;
+	 *                      otherwise {@code null}
 	 */
 	public record ApprovedOperation(Operation operation, int order, String schemaName, String name, String lower,
-			String upper, List<PartitionPrecondition.Status> preconditions) {
-
+			String upper, List<PartitionPrecondition.Status> preconditions, Long tableId) {
 		public ApprovedOperation {
 			preconditions = preconditions == null ? List.of() : List.copyOf(preconditions);
 		}
+
+		/**
+		 * An operation on a partition.
+		 */
+		public ApprovedOperation(Operation operation, int order, String schemaName, String name, String lower,
+				String upper, List<PartitionPrecondition.Status> preconditions) {
+			this(operation, order, schemaName, name, lower, upper, preconditions, null);
+		}
+	}
+
+	/**
+	 * @param plan archive and drop of one table
+	 * @return them as approved operations, in the order they run
+	 */
+	public static List<ApprovedOperation> retirements(PartitionRetirement.Plan plan) {
+		List<ApprovedOperation> result = new ArrayList<>();
+		for (PartitionRetirement.Operation operation : plan.operations()) {
+			result.add(new ApprovedOperation(
+					operation.action() == PartitionExpiry.Action.ARCHIVE ? Operation.ARCHIVE_TABLE : Operation.DROP_TABLE,
+					operation.order(), operation.schemaName(), operation.name(), operation.lower(), operation.upper(),
+					List.of(), operation.tableId()));
+		}
+		return result;
 	}
 
 	/**
@@ -128,7 +190,7 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 		List<ApprovedOperation> result = new ArrayList<>();
 		int order = 1;
 		for (PlannedPartition create : plan.creates()) {
-			result.add(operation(Operation.CREATE_PARTITION, order++, create));
+			result.add(operation(Operation.ofCreate(create), order++, create));
 		}
 		return result;
 	}

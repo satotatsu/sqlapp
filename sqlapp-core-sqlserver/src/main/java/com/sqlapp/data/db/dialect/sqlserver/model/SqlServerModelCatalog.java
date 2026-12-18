@@ -37,6 +37,7 @@ final class SqlServerModelCatalog {
 					+ (major >= 16 ? " OR t.ledger_type<>0" : "")
 					+ " OR v.is_schema_bound=1 OR EXISTS(SELECT 1 FROM sys.triggers tr WHERE tr.parent_id=o.object_id)"
 					+ " OR EXISTS(SELECT 1 FROM sys.foreign_keys fk WHERE fk.parent_object_id=o.object_id OR fk.referenced_object_id=o.object_id)"
+					+ " OR EXISTS(SELECT 1 FROM sys.security_predicates p WHERE p.target_object_id=o.object_id)"
 					+ " OR EXISTS(SELECT 1 FROM sys.indexes ix WHERE ix.object_id=o.object_id AND (ix.ignore_dup_key=1 OR ix.is_disabled=1))"
 					+ " THEN 1 ELSE 0 END FROM (VALUES " + values + ")r(n,schema_name,object_name)"
 					+ " LEFT JOIN sys.schemas s ON s.name=r.schema_name LEFT JOIN sys.objects o ON o.schema_id=s.schema_id AND o.name=r.object_name"

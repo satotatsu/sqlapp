@@ -20,7 +20,6 @@
 package com.sqlapp.data.db.dialect.sqlserver;
 
 import static com.sqlapp.util.CommonUtils.LEN_1GB;
-import static com.sqlapp.util.CommonUtils.LEN_2GB;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -169,9 +168,9 @@ public class SqlServer2005 extends SqlServer2000 {
 	protected void registerDataType() {
 		super.registerDataType();
 		// VARCHAR
-		getDbDataTypes().addVarchar(LEN_2GB - 1, type -> {
+		getDbDataTypes().addVarchar((1L << 31) - 1, type -> {
 			type.setPetternColumnTypeMatcher("VARCHAR\\s*\\(\\s*MAX\\s*\\)");
-			type.setDefaultLength(LEN_2GB - 1).setCreateFormat("VARCHAR(MAX)").setFixedLength(false);
+			type.setDefaultLength((1L << 31) - 1).setCreateFormat("VARCHAR(MAX)").setFixedLength(false);
 		});
 		// NCHAR
 		// NVARCHAR
@@ -180,10 +179,10 @@ public class SqlServer2005 extends SqlServer2000 {
 			type.setDefaultLength(LEN_1GB - 1).setCreateFormat("NVARCHAR(MAX)").setFixedLength(false);
 		});
 		// Binary
-		getDbDataTypes().addVarBinary(LEN_2GB - 1, type -> {
+		getDbDataTypes().addVarBinary((1L << 31) - 1, type -> {
 			type.setPetternColumnTypeMatcher("(VARBINARY\\s*\\(\\s*MAX\\s*\\))");
-			type.setDefaultLength(LEN_2GB - 1).setCreateFormat("VARBINARY(MAX)").setFixedLength(false).setLiteral("0x",
-					"");
+			type.setDefaultLength((1L << 31) - 1).setCreateFormat("VARBINARY(MAX)").setFixedLength(false)
+					.setLiteral("0x", "");
 		});
 		// XML
 		getDbDataTypes().addSqlXml("XML", type -> {
@@ -270,7 +269,7 @@ public class SqlServer2005 extends SqlServer2000 {
 		if (column.getDataType() == DataType.VARCHAR) {
 			if (column.getLength() != null
 					&& (column.getLength().longValue() > 8000 || column.getLength().longValue() < 0)) {
-				column.setLength(LEN_2GB - 1);
+				column.setLength((1L << 31) - 1);
 			}
 		}
 		if (column.getDataType() == DataType.NVARCHAR) {
@@ -282,7 +281,7 @@ public class SqlServer2005 extends SqlServer2000 {
 		if (column.getDataType() == DataType.VARBINARY) {
 			if (column.getLength() != null
 					&& (column.getLength().longValue() > 8000 || column.getLength().longValue() < 0)) {
-				column.setLength(LEN_2GB - 1);
+				column.setLength((1L << 31) - 1);
 			}
 		}
 	}

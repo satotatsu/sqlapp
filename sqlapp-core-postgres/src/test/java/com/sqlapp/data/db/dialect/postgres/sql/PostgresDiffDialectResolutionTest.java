@@ -53,8 +53,8 @@ class PostgresDiffDialectResolutionTest {
 		final SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0)
 				.createSqlFactoryRegistry();
 		final DbObjectDifference difference = before.diff(after);
-		return registry.getSqlFactory(difference).createDiffSql(difference).stream()
-				.map(SqlOperation::getSqlText).toList();
+		return registry.getSqlFactory(difference).createDiffSql(difference).stream().map(SqlOperation::getSqlText)
+				.toList();
 	}
 
 	@Test
@@ -95,8 +95,8 @@ class PostgresDiffDialectResolutionTest {
 				.add(new Column("code").setDataType(DataType.VARCHAR).setLength(10));
 		final DefaultSchemaEqualsHandler handler = new DefaultSchemaEqualsHandler()
 				.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
-				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(List.of(
-						new ColumnRenameDeclaration(null, "app", "customer", "legacy_code", "code", null))));
+				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(
+						List.of(new ColumnRenameDeclaration(null, "app", "customer", "legacy_code", "code", null))));
 		final SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0)
 				.createSqlFactoryRegistry();
 		final DbObjectDifference difference = before.diff(after, handler);

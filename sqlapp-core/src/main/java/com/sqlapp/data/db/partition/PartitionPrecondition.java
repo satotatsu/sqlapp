@@ -29,6 +29,10 @@ public record PartitionPrecondition(String description, Status status) {
 		Objects.requireNonNull(status, "status");
 	}
 
+	public static PartitionPrecondition confirmed(String description) {
+		return new PartitionPrecondition(description, Status.CONFIRMED);
+	}
+
 	public static PartitionPrecondition unconfirmed(String description) {
 		return new PartitionPrecondition(description, Status.UNCONFIRMED);
 	}

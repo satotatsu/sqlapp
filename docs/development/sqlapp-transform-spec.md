@@ -588,7 +588,11 @@ JUnit tests.
 
 **Class path.** `executeMigrationModels` and `runMigrationPipeline` get a
 `stepClasspath` property: a `ConfigurableFileCollection` in Gradle and a
-`List<File>` on the command.
+`List<File>` on the command. In Gradle it usually holds the output of a source
+set with the project's step sources, so Gradle compiles them before the run.
+The Gradle tasks pass only the entries that exist, because a source set output
+also lists directories that are created only when they have content; the
+command rejects an entry that does not exist.
 
 - The classes are loaded by a child class loader whose parent is sqlapp's own,
   so the work and sqlapp share the sqlapp types.

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
-import java.time.Period;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +49,7 @@ class PartitionMaintenanceTest {
 	}
 
 	private static PartitionPolicy policy(String id, String schema, String table) {
-		return new PartitionPolicy(id, schema, table, PartitionInterval.MONTH, TOKYO, null, Period.ofMonths(12), null);
+		return new PartitionPolicy(id, schema, table, PartitionInterval.MONTH, TOKYO, null, 12, null);
 	}
 
 	private static PartitionPlanOptions options() {
@@ -110,10 +109,10 @@ class PartitionMaintenanceTest {
 	void separatesPolicyFingerprints() {
 		PartitionPolicy a = policy("events", "sales", "events");
 		PartitionPolicy defaulted = new PartitionPolicy("events", "sales", "events", PartitionInterval.MONTH, TOKYO, 1,
-				Period.ofMonths(12), "{table}_p{start:yyyyMM}");
+				12, "{table}_p{start:yyyyMM}");
 		assertEquals(PartitionMaintenance.policyFingerprint(a), PartitionMaintenance.policyFingerprint(defaulted));
 		PartitionPolicy other = new PartitionPolicy("events", "sales", "events", PartitionInterval.MONTH, TOKYO, 2,
-				Period.ofMonths(12), null);
+				12, null);
 		assertNotEquals(PartitionMaintenance.policyFingerprint(a), PartitionMaintenance.policyFingerprint(other));
 		PartitionMaintenanceResult result = PartitionMaintenance.plan(catalog(), List.of(policy("x", null, "missing")),
 				options());

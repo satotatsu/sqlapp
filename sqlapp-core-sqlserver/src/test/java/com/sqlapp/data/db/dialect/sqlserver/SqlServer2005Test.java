@@ -163,7 +163,7 @@ public class SqlServer2005Test {
 		column.setDataTypeName("varchar( max )");
 		assertEquals(DataType.VARCHAR, column.getDataType());
 		assertEquals(null, column.getDataTypeName());
-		assertEquals(Long.valueOf(CommonUtils.LEN_2GB - 1), column.getLength());
+		assertEquals(Long.valueOf((1L << 31) - 1), column.getLength());
 	}
 
 	@Test

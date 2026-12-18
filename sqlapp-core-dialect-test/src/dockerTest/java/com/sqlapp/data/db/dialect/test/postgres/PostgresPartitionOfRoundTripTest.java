@@ -112,6 +112,88 @@ class PostgresPartitionOfRoundTripTest {
 		}
 	}
 
+	/**
+	 * A key that mixes a column and expressions is read as columns and
+	 * expressions in key order, kept in XML, and created again from the model
+	 * alone, without the key text read from PostgreSQL.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "postgres:10.23-bullseye", "postgres:18.4" })
+	void createsAKeyOfColumnsAndExpressionsAgain(String image) throws Exception {
+		try (var db = new PostgreSQLContainer(image).withDatabaseName("sqlapp_partition").withUsername("sqlapp_test")
+				.withPassword(UUID.randomUUID().toString()).withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
+						.withPortBindings(new PortBinding(Binding.bindIp("127.0.0.1"), new ExposedPort(5432))))) {
+			db.start();
+			try (var connection = db.createConnection(""); var sql = connection.createStatement()) {
+				sql.execute("CREATE SCHEMA src");
+				sql.execute("CREATE SCHEMA dst");
+				sql.execute("CREATE TABLE src.metrics (region text NOT NULL, created timestamp NOT NULL, \"Value\" int)"
+						+ " PARTITION BY RANGE (region, date_trunc('month', created), (\"Value\" % 10))");
+				sql.execute("CREATE TABLE src.metrics_jp PARTITION OF src.metrics"
+						+ " FOR VALUES FROM ('JP', '2024-01-01', 0) TO ('JP', '2025-01-01', 10)");
+				// the same expression twice is two key elements
+				sql.execute("CREATE TABLE src.twice (created timestamp NOT NULL)"
+						+ " PARTITION BY RANGE (date_trunc('month', created), date_trunc('month', created))");
+				// and so is the same column twice
+				sql.execute("CREATE TABLE src.twice_column (created timestamp NOT NULL)"
+						+ " PARTITION BY RANGE (created, created)");
+				Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+				Schema original = read(connection, "src");
+				var key = original.getTables().get("metrics").getPartitioning().getPartitioningColumns();
+				assertEquals(3, key.size(), key::toString);
+				assertEquals("region", key.get(0).getName());
+				assertTrue(!key.get(0).isExpression());
+				assertTrue(key.get(1).isExpression());
+				assertEquals("date_trunc('month'::text, created)", key.get(1).getExpression());
+				assertTrue(key.get(2).isExpression());
+				assertEquals("((\"Value\" % 10))", key.get(2).getExpression());
+				Schema restored = SchemaUtils.readXml(new StringReader(original.asXml()));
+				restored.setDialect(dialect);
+				restored.setName("dst");
+				// created from the model, not from the key text read from PostgreSQL
+				restored.getTables().get("metrics").getSpecifics().remove("postgres.partitionBy");
+				restored.getTables().get("twice").getSpecifics().remove("postgres.partitionBy");
+				assertEquals(2, restored.getTables().get("twice").getPartitioning().getPartitioningColumns().size());
+				restored.getTables().get("twice_column").getSpecifics().remove("postgres.partitionBy");
+				assertEquals(2,
+						restored.getTables().get("twice_column").getPartitioning().getPartitioningColumns().size());
+				var registry = dialect.createSqlFactoryRegistry();
+				registry.getOptions().setDecorateSchemaName(true);
+				for (Table table : Table.TableOrder.CREATE.sort(new ArrayList<>(restored.getTables()))) {
+					for (SqlOperation operation : registry.createSql(table, SqlType.CREATE)) {
+						sql.execute(operation.getSqlText());
+					}
+				}
+				try (var rows = sql.executeQuery("SELECT n.nspname, pg_get_partkeydef(c.oid) FROM pg_class c"
+						+ " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = 'metrics'"
+						+ " ORDER BY n.nspname")) {
+					assertTrue(rows.next());
+					String created = rows.getString(2);
+					assertTrue(rows.next());
+					assertEquals(rows.getString(2), created);
+				}
+				try (var rows = sql.executeQuery("SELECT n.nspname, pg_get_partkeydef(c.oid) FROM pg_class c"
+						+ " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = 'twice'"
+						+ " ORDER BY n.nspname")) {
+					assertTrue(rows.next());
+					String twice = rows.getString(2);
+					assertTrue(rows.next());
+					assertEquals(twice, rows.getString(2));
+				}
+				try (var rows = sql.executeQuery("SELECT n.nspname, pg_get_partkeydef(c.oid) FROM pg_class c"
+						+ " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = 'twice_column'"
+						+ " ORDER BY n.nspname")) {
+					assertTrue(rows.next());
+					assertEquals("RANGE (created, created)", rows.getString(2));
+					assertTrue(rows.next());
+					assertEquals("RANGE (created, created)", rows.getString(2));
+				}
+				assertEquals(summary(original), summary(read(connection, "dst")));
+				sql.execute("INSERT INTO dst.metrics VALUES ('JP', '2024-05-01', 3)");
+			}
+		}
+	}
+
 	private static void createSource(Statement sql, String s, String target, boolean eleven) throws Exception {
 		sql.execute("CREATE SCHEMA " + s);
 		sql.execute("CREATE SCHEMA " + target);
@@ -183,7 +265,8 @@ class PostgresPartitionOfRoundTripTest {
 				error.getMessage());
 
 		var operations = registry.createSql(original.diff(changed,
-				new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setSkipPartitionChanges(true)));
+				new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setComparePartitions(true)
+						.setSkipPartitionChanges(true)));
 		assertEquals(2, operations.stream().filter(o -> o.getSqlType() == SqlType.COMMENT).count(),
 				operations::toString);
 		try (Statement sql = connection.createStatement()) {
