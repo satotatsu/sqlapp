@@ -30,10 +30,11 @@ import com.sqlapp.util.CommonUtils;
 /**
  * Partition changes that no SQL is generated for: a partition whose bound or
  * parent changed (only when partitions are compared, see
- * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}), a table that became or stopped being a partition, and a
- * partitioned table whose partition key changed. DETACH and ATTACH are not
- * generated, so by default the SQL generation stops with an
- * {@link IllegalArgumentException} that lists every change. With
+ * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}), a table
+ * that became or stopped being a partition, and a partitioned table whose
+ * partition key changed. DETACH and ATTACH are not generated, so by default the
+ * SQL generation stops with an {@link IllegalArgumentException} that lists
+ * every change. With
  * {@link DefaultSchemaEqualsHandler#setSkipPartitionChanges(boolean)} the
  * changes are left out and a warning ({@link SqlType#COMMENT}) is written for
  * each.

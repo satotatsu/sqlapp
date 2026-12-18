@@ -42,8 +42,7 @@ public final class PostgresNodeTree {
 		/**
 		 * @param name field name without {@code :}
 		 * @return the single value of the field
-		 * @throws FormatException when the field is missing or has other than one
-		 *                         value
+		 * @throws FormatException when the field is missing or has other than one value
 		 */
 		public Object value(String name) {
 			List<Object> values = fields.get(name);
@@ -51,8 +50,8 @@ public final class PostgresNodeTree {
 				throw new FormatException("The node " + type + " has no field " + name);
 			}
 			if (values.size() != 1) {
-				throw new FormatException("The field " + name + " of the node " + type + " has " + values.size()
-						+ " values");
+				throw new FormatException(
+						"The field " + name + " of the node " + type + " has " + values.size() + " values");
 			}
 			return values.get(0);
 		}
@@ -108,8 +107,8 @@ public final class PostgresNodeTree {
 			return switch (text) {
 			case "true" -> true;
 			case "false" -> false;
-			default -> throw new FormatException(
-					"The field " + name + " of the node " + type + " is not a boolean: " + text);
+			default ->
+				throw new FormatException("The field " + name + " of the node " + type + " is not a boolean: " + text);
 			};
 		}
 
@@ -218,7 +217,8 @@ public final class PostgresNodeTree {
 		Token token = require();
 		while (!token.is("}")) {
 			if (!token.isField()) {
-				throw new FormatException("Expected a field of " + type.text() + " at " + position + ": " + token.raw());
+				throw new FormatException(
+						"Expected a field of " + type.text() + " at " + position + ": " + token.raw());
 			}
 			String name = token.raw().substring(1);
 			if (fields.containsKey(name)) {

@@ -36,8 +36,8 @@ class Postgres100PartitionParentTest {
 		var table = table();
 		table.getPartitioning().getPartitioningColumns().addExpression("abs(id)");
 		table.setDialect(DialectHolder.postgreSQL100);
-		String sql = DialectHolder.postgreSQL100.createSqlFactoryRegistry().createSql(table, SqlType.CREATE)
-				.getFirst().getSqlText();
+		String sql = DialectHolder.postgreSQL100.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst()
+				.getSqlText();
 		assertTrue(sql.contains("PARTITION BY RANGE ( \"Case Key\", (abs(id)) )"), sql);
 	}
 
@@ -48,10 +48,10 @@ class Postgres100PartitionParentTest {
 		table.getPartitioning().getPartitioningColumns().addExpression("date_trunc('month', created)");
 		table.getPartitioning().getPartitioningColumns().addExpression("date_trunc('month', created)");
 		table.setDialect(DialectHolder.postgreSQL100);
-		String sql = DialectHolder.postgreSQL100.createSqlFactoryRegistry().createSql(table, SqlType.CREATE)
-				.getFirst().getSqlText();
-		assertTrue(sql.contains(
-				"PARTITION BY RANGE ((date_trunc('month', created)), (date_trunc('month', created)) )"), sql);
+		String sql = DialectHolder.postgreSQL100.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst()
+				.getSqlText();
+		assertTrue(sql.contains("PARTITION BY RANGE ((date_trunc('month', created)), (date_trunc('month', created)) )"),
+				sql);
 	}
 
 	@Test

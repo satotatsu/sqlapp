@@ -172,8 +172,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	 * bounds.
 	 */
 	@Override
-	public List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values)
-			throws SQLException {
+	public List<Instant> truncate(Connection connection, PartitionKey key, List<Instant> values) throws SQLException {
 		if (!key.databaseBounds() || key.timeZone() == null) {
 			throw new IllegalArgumentException("The key is not computed by the database: " + key.describe());
 		}
@@ -183,8 +182,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 						+ "FROM pg_catalog.unnest(?::pg_catalog.text[]) WITH ORDINALITY t(v, i) ORDER BY t.i")) {
 			statement.setString(1, key.unit().unit().name().toLowerCase(java.util.Locale.ROOT));
 			statement.setString(2, key.timeZone().getId());
-			statement.setArray(3, connection.createArrayOf("text",
-					values.stream().map(Instant::toString).toArray(String[]::new)));
+			statement.setArray(3,
+					connection.createArrayOf("text", values.stream().map(Instant::toString).toArray(String[]::new)));
 			try (ResultSet rs = statement.executeQuery()) {
 				while (rs.next()) {
 					result.add(rs.getObject(1, OffsetDateTime.class).toInstant());
@@ -482,8 +481,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	}
 
 	@Override
-	public Map<Long, TableState> tablesById(Connection connection, java.util.Collection<Long> ids)
-			throws SQLException {
+	public Map<Long, TableState> tablesById(Connection connection, java.util.Collection<Long> ids) throws SQLException {
 		Map<Long, TableState> result = new LinkedHashMap<>();
 		if (ids.isEmpty()) {
 			return result;
@@ -514,11 +512,11 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	 * Reads, in one query: the kind of the default partition, foreign keys whose
 	 * referenced table is the partitioned table or the default partition, user row
 	 * triggers ({@code tgtype & 1}, not {@code tgisinternal}) and rules other than
-	 * {@code _RETURN} of either, the publications of either (all tables, the
-	 * table, and from PostgreSQL 15 its schema), whether one of them publishes
-	 * deletes while the default partition has no replica identity (a primary key
-	 * with {@code DEFAULT}, the index with {@code USING INDEX}, or {@code FULL}),
-	 * and the columns of the partitioned table without generated columns (from
+	 * {@code _RETURN} of either, the publications of either (all tables, the table,
+	 * and from PostgreSQL 15 its schema), whether one of them publishes deletes
+	 * while the default partition has no replica identity (a primary key with
+	 * {@code DEFAULT}, the index with {@code USING INDEX}, or {@code FULL}), and
+	 * the columns of the partitioned table without generated columns (from
 	 * PostgreSQL 12).
 	 */
 	@Override
@@ -543,7 +541,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				+ " WHERE t.tgrelid IN (p.oid, d.oid) AND NOT t.tgisinternal AND (t.tgtype & 1) = 1 ORDER BY 1),"
 				+ " ARRAY(SELECT r.ev_class::regclass::text || '.' || r.rulename FROM pg_catalog.pg_rewrite r"
 				+ " WHERE r.ev_class IN (p.oid, d.oid) AND r.rulename <> '_RETURN' ORDER BY 1),"
-				+ " ARRAY(SELECT pb.pubname::text FROM pg_catalog.pg_publication pb WHERE " + published + " ORDER BY 1),"
+				+ " ARRAY(SELECT pb.pubname::text FROM pg_catalog.pg_publication pb WHERE " + published
+				+ " ORDER BY 1),"
 				+ " ARRAY(SELECT a.attname::text FROM pg_catalog.pg_attribute a WHERE a.attrelid = p.oid AND a.attnum > 0"
 				+ " AND NOT a.attisdropped" + generated + " ORDER BY a.attnum),"
 				+ " EXISTS (SELECT 1 FROM pg_catalog.pg_publication pb WHERE pb.pubdelete AND (" + published + "))"
@@ -607,8 +606,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				+ "AND d.refobjid = ? AND s.relkind = 'S' AND d.deptype IN ('a', 'i')), "
 				+ "types AS (SELECT t.typname AS name FROM pg_catalog.pg_type t WHERE t.typrelid = ? "
 				+ "UNION SELECT a.typname FROM pg_catalog.pg_type t JOIN pg_catalog.pg_type a ON a.oid = t.typarray "
-				+ "WHERE t.typrelid = ?) "
-				+ "SELECT 'relation', c.relname FROM pg_catalog.pg_class c "
+				+ "WHERE t.typrelid = ?) " + "SELECT 'relation', c.relname FROM pg_catalog.pg_class c "
 				+ "WHERE c.relnamespace = ? AND c.relname IN (SELECT name FROM moving) "
 				+ "UNION ALL SELECT 'type', t.typname FROM pg_catalog.pg_type t "
 				+ "WHERE t.typnamespace = ? AND t.typname IN (SELECT name FROM types) ORDER BY 1, 2")) {
@@ -642,8 +640,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 	public PermissionCheck checkRetirePermissions(Connection connection, long tableId, String archiveSchemaName)
 			throws SQLException {
 		Savepoint savepoint = connection.getAutoCommit() ? null : connection.setSavepoint();
-		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
+		try (PreparedStatement statement = connection
+				.prepareStatement("SELECT pg_catalog.pg_has_role(current_user, c.relowner, 'USAGE'), "
 						+ "pg_catalog.has_schema_privilege(c.relnamespace, 'USAGE'), "
 						+ "(SELECT pg_catalog.has_schema_privilege(n.oid, 'CREATE') FROM pg_catalog.pg_namespace n "
 						+ "WHERE n.nspname = ?), n.nspname, c.relname "

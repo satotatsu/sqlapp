@@ -66,8 +66,18 @@ final class HiRDBPartitionSupport {
 		if (table.getSpecifics().containsKey("hirdb.FIX_HASH")
 				&& (!hash || !java.util.Set.of("Y", "N").contains(table.getSpecifics().get("hirdb.FIX_HASH"))))
 			throw new IllegalArgumentException("hirdb.FIX_HASH requires a hash layout and Y/N");
-		if (hash && !"HASH1".equals(table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1")))
-			throw new UnsupportedOperationException("HiRDB HASH generation currently supports HASH1");
+		if (hash && !table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1").matches("HASH(?:1|[ABCF])"))
+			throw new UnsupportedOperationException(
+					"HiRDB numeric HASH generation supports HASH1/HASHA/HASHB/HASHC/HASHF");
+		if (hash && "HASHC".equals(table.getSpecifics().get("hirdb.HASH_NAME")) && layout.getPartitioningColumns()
+				.stream()
+				.anyMatch(c -> !java.util.Set
+						.of(com.sqlapp.data.db.datatype.DataType.INT, com.sqlapp.data.db.datatype.DataType.SMALLINT)
+						.contains(table.getColumns().get(c.getName()).getDataType())))
+			throw new IllegalArgumentException("HASHC requires INTEGER/SMALLINT routing keys");
+		if (hash && table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1").matches("HASH[A-F]")
+				&& layout.getPartitions().size() > 1024)
+			throw new IllegalArgumentException("Rebalancing HASH supports at most 1024 RD areas");
 		String previousArea = null;
 		BigDecimal previous = null;
 		for (int i = 0; i < layout.getPartitions().size(); i++) {
@@ -131,9 +141,8 @@ final class HiRDBPartitionSupport {
 			return;
 		}
 		boolean hash = layout.getPartitioningType() == PartitioningType.Hash;
-		builder._add(hash
-				? "Y".equals(table.getSpecifics().get("hirdb.FIX_HASH")) ? " FIX HASH HASH1 BY " : " HASH HASH1 BY "
-				: " PARTITIONED BY ");
+		builder._add(hash ? ("Y".equals(table.getSpecifics().get("hirdb.FIX_HASH")) ? " FIX HASH " : " HASH ")
+				+ table.getSpecifics().getOrDefault("hirdb.HASH_NAME", "HASH1") + " BY " : " PARTITIONED BY ");
 		for (int i = 0; i < layout.getPartitioningColumns().size(); i++)
 			builder.comma(i > 0).name(layout.getPartitioningColumns().get(i).getName());
 		builder._add(" IN (");

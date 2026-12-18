@@ -54,10 +54,19 @@ transaction ID or authoritative outcome lookup is supplied.
 The connection needs database VIEW DEFINITION and permissions to read inputs,
 create/alter outputs and manage their extended properties. Unmanaged objects,
 triggers, foreign keys, row-level security, temporal/graph/ledger and other
-unsupported output features fail before publication. Schema changes and
-`rebuildStructure` are not supported; preserve or move incompatible outputs aside.
+unsupported output features fail before publication. Structural changes require
+`rebuildStructure`; incremental models also require `fullRefresh`. Only selected
+managed dependent views that are built later may be dropped and recreated.
+Review the reported losses: extra indexes, checks, grants, comments, statistics,
+explicit owners and custom storage settings are not restored. Stages are validated
+before any drop, and data-test failures roll back the old objects and their metadata.
+Dependencies are checked within the current database, including local synonyms
+and current-database three-part references. Coordinate external DDL, cross-database
+callers and dynamic SQL separately; these cannot be comprehensively discovered.
 Use explicit conversions in the SELECT for intentional rounding, encoding changes
 or binary/nonbinary conversions. Lossy implicit output casts are rejected.
+Fixture unit tests and data tests use SQL Server syntax, including Unicode and
+boolean accepted values. Expression tests fail on both false and NULL results.
 See the [dialect reference](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)
 for implementation boundaries and opt-in execution tests.
 
@@ -1065,7 +1074,9 @@ snapshot of the inputs.
 ### Structural rebuild {#structural-rebuild}
 
 Set `rebuildStructure` to let a run drop and recreate an output whose kind or
-structure changed. It is off by default and supported on PostgreSQL only.
+structure changed. It is off by default and supported on PostgreSQL and SQL Server.
+The [SQL Server section](#sql-server-models) lists its dependency and safety boundaries;
+the PostgreSQL-specific catalog examples below remain applicable to PostgreSQL.
 
 ```groovy
 executeMigrationModels {

@@ -73,6 +73,10 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	private Connection active, session;
 	private int originalOptions, originalTimeout, timeout;
 	private MigrationModelExecutionSettings.Replacement replacement;
+	private boolean rebuildAllowed;
+	private final Map<MigrationModel, String> knownRebuilds = new java.util.LinkedHashMap<>();
+	private final Map<MigrationModel, String> notes = new HashMap<>();
+	private final Set<MigrationModel> built = new java.util.HashSet<>();
 
 	public SqlServerMigrationModelExecutor(Dialect dialect) {
 		super(dialect);
@@ -123,6 +127,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 						.setScale(column.scale()));
 		}
 		outputs = SqlServerModelCatalog.read(connection, models, context.schema(), context.major());
+		knownRebuilds.clear();
 		for (var entry : outputs.entrySet()) {
 			var model = entry.getKey();
 			var output = entry.getValue();
@@ -130,18 +135,29 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 				continue;
 			var marker = Marker.parse(output.marker);
 			if (marker == null || !marker.identity().equals(identity(output))
-					|| !output.kind.equals(model.materialization() == MigrationModel.Materialization.VIEW ? "V" : "U"))
+					|| !Set.of("V", "U").contains(output.kind))
 				throw new IllegalArgumentException(
 						"Existing SQL Server output is unmanaged, renamed or has a different kind: " + model.name());
 			if (output.unsafe)
 				throw new IllegalArgumentException(
 						"SQL Server output has unsupported columns, constraints, triggers or table features: "
 								+ model.name());
-			if (model.materialization() != MigrationModel.Materialization.VIEW
-					&& output.columnstore != columnstore(model))
-				throw new IllegalArgumentException(
-						"SQL Server storage changed; preserve or move the output aside before building: "
-								+ model.name());
+			String reason = null;
+			if (!output.kind.equals(model.materialization() == MigrationModel.Materialization.VIEW ? "V" : "U"))
+				reason = "output kind changed";
+			else if (!output.kind.equals("V")) {
+				if (output.columnstore != columnstore(model))
+					reason = "storage changed";
+				else if (model.hasDeclaredColumns()
+						&& !marker.contract().equals(contract(model, desired(model, output, new Table()))))
+					reason = "declared columns or keys changed";
+			}
+			if (reason != null) {
+				if (!rebuildAllowed)
+					throw new IllegalArgumentException("SQL Server " + reason + ": " + model.name()
+							+ "; set rebuildStructure to drop and recreate it after reviewing losses");
+				knownRebuilds.put(model, reason);
+			}
 		}
 	}
 
@@ -149,8 +165,26 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	public List<String> reviewModels(Connection connection, List<MigrationModel> models,
 			MigrationModelExecutionSettings settings) throws SQLException {
 		checkSettings(settings);
-		validateModels(connection, models);
-		return List.of();
+		boolean previous = rebuildAllowed;
+		var previousBuilt = Set.copyOf(built);
+		built.clear();
+		rebuildAllowed = settings.rebuildStructure();
+		try {
+			validateModels(connection, models);
+			if (knownRebuilds.isEmpty())
+				return List.of();
+			var snapshot = SqlServerModelRebuild.read(connection);
+			var lines = new ArrayList<String>();
+			for (var entry : knownRebuilds.entrySet()) {
+				var plan = rebuildPlan(snapshot, entry.getKey());
+				plan.summary().requireAllowed();
+				lines.add(plan.summary().describe(entry.getValue()));
+			}
+			return List.copyOf(lines);
+		} finally {
+			rebuildAllowed = previous;
+			built.addAll(previousBuilt);
+		}
 	}
 
 	private Context readContext(Connection connection) throws SQLException {
@@ -170,10 +204,73 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 		}
 	}
 
+	private record Rebuild(List<SqlServerModelRebuild.Node> dropped,
+			com.sqlapp.jdbc.bulk.MigrationModelRebuildPlan summary) {
+	}
+
+	private Rebuild rebuildPlan(SqlServerModelRebuild snapshot, MigrationModel model) {
+		var output = outputs.get(model);
+		var dropped = snapshot.dependentsFirst(output.id);
+		var refusals = new ArrayList<String>();
+		var losses = new ArrayList<String>();
+		var views = new ArrayList<String>();
+		var selected = new ArrayList<>(outputs.keySet());
+		for (var node : dropped) {
+			String relation = qualified(node.schema(), node.name());
+			if (!node.canDrop())
+				refusals.add("dropping " + relation + " needs ALTER on its schema or CONTROL on the object");
+			if (node.restricted())
+				refusals.add(relation + " is schema-bound or encrypted");
+			if (node.id() != output.id) {
+				MigrationModel dependent = outputs.entrySet().stream()
+						.filter(entry -> identity(entry.getValue()).equals(node.schema() + "\0" + node.name()))
+						.map(Map.Entry::getKey).findFirst().orElse(null);
+				if (!node.kind().equals("V") || dependent == null
+						|| dependent.materialization() != MigrationModel.Materialization.VIEW)
+					refusals.add(relation
+							+ " depends on it but is not a selected managed VIEW; select every managed dependent view");
+				else if (built.contains(dependent) || selected.indexOf(dependent) <= selected.indexOf(model))
+					refusals.add(relation + " must be built after " + target(output) + "; declare its model reference");
+				views.add(relation);
+			}
+			for (String loss : snapshot.losses(node))
+				losses.add(relation + ": " + loss);
+		}
+		return new Rebuild(dropped,
+				new com.sqlapp.jdbc.bulk.MigrationModelRebuildPlan(target(output), views, losses, refusals));
+	}
+
+	private void rebuild(Connection connection, MigrationModel model, String reason) throws SQLException {
+		if (!rebuildAllowed || built.contains(model))
+			throw new IllegalStateException("SQL Server rebuild is not allowed at this point: " + model.name());
+		var plan = rebuildPlan(SqlServerModelRebuild.read(connection), model);
+		plan.summary().requireAllowed();
+		for (var node : plan.dropped()) {
+			execute(connection,
+					"DROP " + (node.kind().equals("V") ? "VIEW " : "TABLE ") + qualified(node.schema(), node.name()),
+					Map.of());
+			for (var entry : outputs.entrySet()) {
+				var output = entry.getValue();
+				if (output.schema.equals(node.schema()) && output.name.equals(node.name())) {
+					output.id = 0;
+					output.kind = null;
+					output.marker = null;
+					output.columns.clear();
+					output.keys.clear();
+					output.columnstore = false;
+					knownRebuilds.remove(entry.getKey());
+				}
+			}
+		}
+		notes.put(model, plan.summary().describe(reason).replaceFirst("^rebuild ", "rebuilt "));
+	}
+
+	@Override
+	public String buildNote(MigrationModel model) {
+		return notes.get(model);
+	}
+
 	private void checkSettings(MigrationModelExecutionSettings settings) {
-		if (settings.rebuildStructure())
-			throw new IllegalArgumentException(
-					"SQL Server Transform does not yet support rebuildStructure; preserve or move incompatible outputs aside");
 		Duration requested = settings.lockTimeout() == null ? Duration.ofSeconds(3) : settings.lockTimeout();
 		if (requested.compareTo(Duration.ofMillis(1)) < 0
 				|| requested.compareTo(Duration.ofMillis(Integer.MAX_VALUE)) > 0
@@ -186,6 +283,9 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	public void beginRun(Connection connection, List<MigrationModel> models, MigrationModelExecutionSettings settings)
 			throws SQLException {
 		active = null;
+		rebuildAllowed = settings.rebuildStructure();
+		notes.clear();
+		built.clear();
 		checkSettings(settings);
 		if (connection.getAutoCommit())
 			throw new IllegalArgumentException("SQL Server Transform requires a caller-owned transaction");
@@ -223,6 +323,11 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 						Map.of());
 		// Recheck features and ownership after acquiring locks against external DDL.
 		validateModels(connection, models);
+		if (!knownRebuilds.isEmpty()) {
+			var snapshot = SqlServerModelRebuild.read(connection);
+			for (var model : knownRebuilds.keySet())
+				rebuildPlan(snapshot, model).summary().requireAllowed();
+		}
 		active = connection;
 	}
 
@@ -275,6 +380,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			var context = new ParametersContext();
 			try (var evaluated = SqlParser.getInstance().parse(dialect, selectSql).eval(context)) {
 				String query = SqlServerModelQuery.select(dialect, evaluated.getSql());
+				if (knownRebuilds.containsKey(model))
+					rebuild(connection, model, knownRebuilds.get(model));
 				execute(connection, (output.id == 0 ? "CREATE" : "ALTER") + " VIEW " + target(output) + " AS\n" + query,
 						Map.of());
 			} catch (java.io.IOException failure) {
@@ -282,6 +389,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			}
 			output.kind = "V";
 			writeMarker(connection, output, "VIEW", null);
+			built.add(model);
 		} else
 			buildTable(connection, model, selectSql, false, null);
 	}
@@ -302,6 +410,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 	private void buildTable(Connection connection, MigrationModel model, String selectSql, boolean incremental,
 			String fingerprint) throws SQLException {
 		var output = requireRun(connection, model);
+		if (incremental && knownRebuilds.containsKey(model))
+			throw new IllegalArgumentException("SQL Server structural rebuild requires fullRefresh: " + model.name());
 		String rawName = stageName(), typedName = stageName(), raw = identifier(rawName), typed = identifier(typedName);
 		var stages = new ArrayList<String>();
 		Throwable failure = null;
@@ -345,7 +455,8 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			var desired = desired(model, output, source);
 			String contract = contract(model, desired);
 			var old = Marker.parse(output.marker);
-			if (old != null && !old.contract().equals(contract))
+			boolean changed = old != null && !old.contract().equals(contract);
+			if (changed && !rebuildAllowed)
 				throw new IllegalArgumentException(
 						"SQL Server output columns or keys changed; fullRefresh does not alter schema: "
 								+ model.name());
@@ -384,14 +495,22 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 					Map.of());
 			var shape = SqlServerModelCatalog.stageColumns(connection, typedName);
 			var keys = keys(desired);
-			if (output.id != 0 && (!Set.copyOf(output.columns).equals(Set.copyOf(shape)) || !output.keys.equals(keys)))
-				throw new IllegalArgumentException(
-						"Existing SQL Server output structure changed; preserve or move it aside: " + model.name());
+			changed |= output.id != 0
+					&& (!Set.copyOf(output.columns).equals(Set.copyOf(shape)) || !output.keys.equals(keys)
+							|| !"U".equals(output.kind) || output.columnstore != columnstore(model));
+			if (changed) {
+				if (!rebuildAllowed || incremental)
+					throw new IllegalArgumentException(
+							"SQL Server output structure changed; use rebuildStructure and fullRefresh: "
+									+ model.name());
+				rebuild(connection, model, "output columns, keys, kind or storage changed");
+			}
 			if (output.id == 0) {
 				if (columnstore(model))
 					desired.getIndexes().add("CCI_" + UUID.randomUUID().toString().replace("-", ""))
 							.setIndexType(IndexType.ClusteredColumnStore);
 				createTable(connection, desired);
+				output.kind = "U";
 			}
 			String target = target(output);
 			if (incremental) {
@@ -428,6 +547,7 @@ public final class SqlServerMigrationModelExecutor extends AbstractMigrationMode
 			output.keys.clear();
 			output.keys.addAll(keys);
 			output.columnstore = columnstore(model);
+			built.add(model);
 		} catch (SQLException | RuntimeException problem) {
 			failure = problem;
 			throw problem;

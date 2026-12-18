@@ -155,9 +155,8 @@ class PostgresPartitionDdlFactoryTest {
 		assertThrows(IllegalArgumentException.class, () -> factory(DialectHolder.postgreSQL130)
 				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE));
 		PartitionDdlFactory factory = factory(DialectHolder.postgreSQL140);
-		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e FINALIZE",
-				factory.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE).getFirst()
-						.getSqlText());
+		assertEquals("ALTER TABLE public.events DETACH PARTITION public.e FINALIZE", factory
+				.detachPartition(parent("RANGE", "id"), partition("e"), DetachMode.FINALIZE).getFirst().getSqlText());
 		assertTrue(factory.requiresNoTransaction(DetachMode.FINALIZE));
 	}
 
@@ -257,15 +256,17 @@ class PostgresPartitionDdlFactoryTest {
 		PartitionKey key = expression(LocalDateTime.class, null);
 		String range = "pg_catalog.date_trunc('month'::pg_catalog.text, created) >= '2026-12-01 00:00:00'::pg_catalog.timestamp"
 				+ " AND pg_catalog.date_trunc('month'::pg_catalog.text, created) < '2027-01-01 00:00:00'::pg_catalog.timestamp";
-		assertEquals("SELECT (SELECT count(*) FROM (SELECT 1 FROM public.events_default WHERE " + range
-				+ " LIMIT 11) s1)",
+		assertEquals(
+				"SELECT (SELECT count(*) FROM (SELECT 1 FROM public.events_default WHERE " + range + " LIMIT 11) s1)",
 				factory(DialectHolder.postgreSQL110).countRows(partition("events_default"), key,
 						List.of(localDecember()), 11));
 		DefaultRowMove.Sql sql = factory(DialectHolder.postgreSQL180).moveDefaultRows(parent("RANGE", "created"),
 				partition("events_p202612"), localDecember(), partition("events_default"), key,
 				List.of("id", "created"));
-		assertEquals("ALTER TABLE public.events_p202612 ADD CONSTRAINT sqlapp_default_rows_bound CHECK (created IS NOT NULL"
-				+ " AND " + range + ")", sql.addCheck().getSqlText());
+		assertEquals(
+				"ALTER TABLE public.events_p202612 ADD CONSTRAINT sqlapp_default_rows_bound CHECK (created IS NOT NULL"
+						+ " AND " + range + ")",
+				sql.addCheck().getSqlText());
 		assertTrue(sql.move().getSqlText().contains("WHERE " + range + " RETURNING"), sql.move().getSqlText());
 	}
 
@@ -276,11 +277,12 @@ class PostgresPartitionDdlFactoryTest {
 				List.of(PartitionBoundValue.of("x", OffsetDateTime.of(2026, 11, 30, 15, 0, 0, 0, ZoneOffset.UTC))),
 				List.of(PartitionBoundValue.of("x", OffsetDateTime.of(2026, 12, 31, 15, 0, 0, 0, ZoneOffset.UTC))),
 				null);
-		assertEquals("SELECT (SELECT count(*) FROM (SELECT 1 FROM public.events_default WHERE"
-				+ " pg_catalog.date_trunc('month'::pg_catalog.text, created, 'Asia/Tokyo'::pg_catalog.text)"
-				+ " >= '2026-11-30 15:00:00+00:00'::pg_catalog.timestamptz AND"
-				+ " pg_catalog.date_trunc('month'::pg_catalog.text, created, 'Asia/Tokyo'::pg_catalog.text)"
-				+ " < '2026-12-31 15:00:00+00:00'::pg_catalog.timestamptz LIMIT 1) s1)",
+		assertEquals(
+				"SELECT (SELECT count(*) FROM (SELECT 1 FROM public.events_default WHERE"
+						+ " pg_catalog.date_trunc('month'::pg_catalog.text, created, 'Asia/Tokyo'::pg_catalog.text)"
+						+ " >= '2026-11-30 15:00:00+00:00'::pg_catalog.timestamptz AND"
+						+ " pg_catalog.date_trunc('month'::pg_catalog.text, created, 'Asia/Tokyo'::pg_catalog.text)"
+						+ " < '2026-12-31 15:00:00+00:00'::pg_catalog.timestamptz LIMIT 1) s1)",
 				factory(DialectHolder.postgreSQL160).countRows(partition("events_default"), key, List.of(bound), 1));
 	}
 }

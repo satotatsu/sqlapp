@@ -147,6 +147,7 @@ class FileRunRecorderTest {
 		assertEquals(2, lookup.problems().size(), lookup.problems().toString());
 		assertTrue(lookup.detaches().isEmpty());
 	}
+
 	private static final String RETIRED = """
 			{"status":"APPLIED",
 			"expiry":{"operation":"DETACH","mode":"NORMAL","parentId":100,"status":"APPLIED",
@@ -174,18 +175,20 @@ class FileRunRecorderTest {
 		PartitionDetachRecords.History history = new FileRunRecorder(runs)
 				.history(new DatabaseIdentity("1", "2", "app"), new ParentTableIdentity(100, "public", "events"));
 		assertEquals(List.of(), history.problems());
-		assertEquals(List.of("events_p202601@2026-03-01T00:00:00Z", "events_p202512@2026-02-01T00:00:00Z",
-				"events_p202608@null"),
+		assertEquals(
+				List.of("events_p202601@2026-03-01T00:00:00Z", "events_p202512@2026-02-01T00:00:00Z",
+						"events_p202608@null"),
 				history.detached().stream().map(d -> d.target().name() + "@" + d.detachedAt()).toList());
-		assertEquals(List.of("ARCHIVE 900 APPLIED", "ARCHIVE 901 COMMIT_UNCERTAIN"), history.events().stream()
-				.map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
+		assertEquals(List.of("ARCHIVE 900 APPLIED", "ARCHIVE 901 COMMIT_UNCERTAIN"),
+				history.events().stream().map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
 	}
 
 	@Test
 	void reportsAnOutcomeWithoutATime() throws IOException {
 		Path runs = directory.resolve("runs");
 		write(runs.resolve("a/run.json"), run("1"));
-		write(runs.resolve("a/events.json"), RETIRED.replace("\"confirmedAt\":\"2026-03-01T00:00:00Z\"", "\"confirmedAt\":null"));
+		write(runs.resolve("a/events.json"),
+				RETIRED.replace("\"confirmedAt\":\"2026-03-01T00:00:00Z\"", "\"confirmedAt\":null"));
 		PartitionDetachRecords.History history = new FileRunRecorder(runs)
 				.history(new DatabaseIdentity("1", "2", "app"), new ParentTableIdentity(100, "public", "events"));
 		assertEquals(1, history.problems().size(), history.problems().toString());
@@ -212,14 +215,14 @@ class FileRunRecorderTest {
 				new PartitionRetirement.Operation(PartitionExpiry.Action.ARCHIVE, 1, 1001, "public", "events_p202601",
 						"archive", "public", "2026-01-01", "2026-02-01", at, List.of(), "runs/old/events.json"));
 		// a run that ends here leaves the archive started, which needs review
-		assertEquals(List.of("ARCHIVE 1001 STARTED"), new FileRunRecorder(runs).history(RUN.identity(), parent)
-				.events().stream().map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
+		assertEquals(List.of("ARCHIVE 1001 STARTED"), new FileRunRecorder(runs).history(RUN.identity(), parent).events()
+				.stream().map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
 		PartitionParentApplyResult table = new PartitionParentApplyResult("events", "public", "events", parent,
 				PartitionParentApplyResult.Status.NO_CHANGE, null, null, null, List.of(), plan, false,
 				PartitionExpiryResult.NONE, PartitionExpiryResult.NONE, archive, null);
 		recorder.parentFinished(RUN, table);
-		assertEquals(List.of("ARCHIVE 1001 APPLIED"), new FileRunRecorder(runs).history(RUN.identity(), parent)
-				.events().stream().map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
+		assertEquals(List.of("ARCHIVE 1001 APPLIED"), new FileRunRecorder(runs).history(RUN.identity(), parent).events()
+				.stream().map(e -> e.operation() + " " + e.tableId() + " " + e.status()).toList());
 		String json = Files.readString(recorder.getRunDirectory().resolve("plan1.json"), StandardCharsets.UTF_8);
 		assertTrue(json.contains("\"confirmedAt\" : \"2026-12-06T10:16:00Z\""), json);
 		recorder.finish(new PartitionApplyResult(RUN, List.of(table), false));

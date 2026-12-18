@@ -89,8 +89,9 @@ HiRDB's `MASTER.XML` maps to `DataType.SQLXML`. The old driver reports all abstr
 types as `ADT`; one additional set-based SQL_COLUMNS query resolves XML columns
 by their actual owner/type. Unknown abstract types and unsupported column plugin
 options fail explicitly. XML text literals use `XMLPARSE(DOCUMENT ...)` and must
-have an encoding declaration compatible with the server. Direct XML JDBC value
-transfer is not implemented; use explicit XMLSERIALIZE/XMLPARSE SQL as appropriate.
+have an encoding declaration compatible with the server. XML JDBC transfer uses typed XMLSERIALIZE/XMLPARSE hooks. Configure the actual
+server charset; limits above 32000 bytes select bounded BINARY transport as
+described below. Generated XMLPARSE expressions preserve whitespace.
 
 Function metadata joins SQL_ROUTINE_PARAMS by schema and specific name in one
 query. Ordered arguments, length/scale, qualified UDT identities and character
@@ -188,14 +189,14 @@ Partitioned and nested LOB placement is implemented as detailed below; reserved/
 
 | Remaining area | Status / limitation |
 | --- | --- |
-| General ALTER | Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
+| General ALTER | Dynamic HASH RD-area append is implemented; numeric RANGE split/merge has an explicit destructive planning API (execution requires Advanced High Availability). Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
 | Temporary tables | GLOBAL TEMPORARY TABLE, basic primary keys and B-tree indexes, lifetime metadata and recreation are implemented. COMMIT/ROLLBACK and session lifetime were verified using a dedicated temporary RD area. CHECK/FK/cluster definitions and specialized table kinds remain unsupported. |
 | Physical metadata | Basic FIX/SHARE FIX definitions, numeric range partitions, table/index physical options, native defaults, generated dates/times, column suppression/compression and single-area BLOB placement are implemented. HASH1 and numeric range tables with explicitly placed B-tree partitions are supported; mixed/matrix and partitioned LOB layouts are document-tested as detailed below; reserved/update-only columns and character-set DDL remain unsupported. |
 | Indexes | Other plugins and partial-structure XML remain unsupported. Divided B-tree indexes retain ordered RD-area placement. |
 | Routine/type metadata | Attribute UDTs, qualified UDT columns and source-backed member methods are implemented. Inherited types and direct BLOB attribute placement are supported; ambiguous nested UDT allocation paths, array function DROP signatures and external runtime variants remain unsupported or unverified. |
 | Sequences / SELECT | Current values/restart and a reliable dummy-table SELECT remain unavailable; no guessed query is emitted. |
-| Administration | Explicit table privileges support bulk reading and GRANT/REVOKE. Catalog, user/RD-area privileges, delegation, role and synonym operations remain unimplemented. |
-| Data transfer | Selected scalar batch and BLOB byte-array transfers were verified. Arrays/XML/interval JDBC transfer, native bulk loading and warning cases remain unverified or unsupported. CREATE/DROP TABLE survive rollback on 10-00. |
+| Administration | Explicit table privileges support bulk reading and GRANT/REVOKE. User DBA/SCHEMA and RD-area privileges are implemented as detailed below; catalog administration, delegation, role and synonym operations remain unimplemented. |
+| Data transfer | Selected scalar batch and BLOB byte-array transfers were verified. Bounded array/XML JDBC transfer is implemented as detailed below; interval JDBC transfer through typed CAST hooks is verified below; native bulk loading and warning cases remain unverified or unsupported. CREATE/DROP TABLE survive rollback on 10-00. |
 | Boundaries | Non-ASCII sources/identifiers, server byte lengths, reserved words and other Version 10 revisions require further tests. |
 
 Procedure parameters now share the function parameter decoder and are fetched in
@@ -386,15 +387,15 @@ DELETEのCOMMIT時消去、PRESERVEのCOMMIT後保持、ROLLBACK、
 セッション間分離、切断後消去を確認しました。
 一時表の基本主キー・通常／UNIQUE索引にも対応しました。明示RDエリア、
 CHECK・外部キー・クラスタキーは拒否し、ALTERも拒否します。
-未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応は含みません。
+未対応範囲は上記の一覧を参照してください。JDBC配列転送の対応範囲は末尾の追記を参照してください。
 
-The latest 10-00 regression run passed 41 selected real-database tests (one additional capacity test skipped),
+The preceding 10-00 regression run passed 44 selected real-database tests (one additional capacity test skipped),
 including the temporary-table data-lifetime test.
 It excluded XML index creation because its dedicated LOB area had already been
 removed; the schema-wide read-only test still included the existing SI_IDX.
 Post-test catalog checks found zero SQLAPP_HIRDB_* tables, routines, sequences
 and triggers in the test schema; SI_IDX remained MASTER.IXXML in SILOB11.
-The offline module check passed 103 tests. SQLAPP_HIRDB_TEMP and its dedicated
+The preceding offline module check passed 108 tests. SQLAPP_HIRDB_TEMP and its dedicated
 32MB file system are intentionally retained for subsequent temporary-data tests.
 
 ## Temporary tables (10-00)
@@ -977,3 +978,421 @@ Post-run catalog verification found no dedicated test tables, types, indexes or
 users and no LOB2 column allocation; LOB2 retains only its initial USER1 grant.
 Existing USER1 DBA/SCHEMA status and sample SI_IDX remain unchanged. The existing
 TEMP/LOB2 areas are intentionally retained; this batch created no storage areas.
+
+## Native ALTER and bounded JDBC array/XML transfer (10-00)
+
+The diff-based ALTER factory now supports `hirdb.ENQ_RESOURCE_SIZE=P/R` through
+CHANGE LOCK PAGE/ROW, direct BLOB `hirdb.RECOVERY_TYPE=A/P/N` through CHANGE
+RECOVERY ALL/PARTIAL/NO, and enabling `hirdb.DEFAULT_COLUMN=Y` through CHANGE
+WITH DEFAULT. Native default enabling requires an eligible NOT NULL column,
+no DEFAULT expression and no removal of an existing native default. Unsupported
+specific changes, including LOB relocation and default removal, fail before SQL;
+preflight validation also catches removals the shared diff treats as omissions.
+End any metadata/DML transaction before executing DDL on HiRDB.
+
+The dictionary stores NULL for row-level locking on permanent base tables. The
+reader now represents that documented value explicitly as R; temporary-table
+NULL remains unset. This changes exported metadata, not the server's locking.
+A real test preserved an existing row, enabled the native zero default on new
+rows, changed BLOB recovery, read every attribute back, and changed ROW back to
+PAGE. Other partition-maintenance, nullability/type and cluster-key-column ALTER
+operations remain outside this batch.
+
+Repeating-column JDBC transfer is now supported through column-aware type
+handlers for INT, SMALLINT, DECIMAL/NUMERIC and CHAR/VARCHAR (including modeled
+MCHAR/MVARCHAR). Supply Column metadata with inclusive array bounds 1..N.
+The handler applies the shared element converters, constructs typed Java arrays,
+and calls setObject with the **element JDBC type**, not Types.ARRAY. Collections
+and primitive arrays are accepted within the modeled bound; nested/oversize
+arrays fail before binding. Empty arrays and NULL both map to the native
+zero-element NULL value. NULL elements inside a nonempty array remain NULL.
+Reads materialize ResultSet.getArray().getArray() while the result set is open.
+The trial implements getArray but rejects Array.free() and createArrayOf(); the
+adapter therefore does not invoke those unsupported methods. Other array element
+types remain unverified; there is no arbitrary UDT-array transfer support.
+
+Real batch tests covered integer, VARCHAR and DECIMAL arrays, Japanese text,
+apostrophes, internal NULL elements, empty/NULL arrays, commit and rollback.
+Scalar calls still delegate to their original type handlers. Use the column-aware
+JdbcTypeHandler overloads; raw Java-class-only binding does not supply array bounds.
+
+XML JDBC transfer uses the existing typed read/write-expression hooks with
+bounded native VARCHAR transport, avoiding raw XML JDBC parameters:
+
+```java
+var configured = ((HiRDB) dialect).withOptions(Map.of(
+    HiRDB.XML_JDBC_CHARSET_OPTION, "Shift_JIS",
+    HiRDB.XML_JDBC_LIMIT_OPTION, "32000"));
+```
+
+`hirdb.xmlJdbcCharset` must identify the actual server XML character encoding for
+writes; no encoding is guessed. `hirdb.xmlJdbcMaxBytes` defaults to 32000 and
+accepts 1..32000. The charset must be ASCII compatible. These options configure
+a new dialect, preserving the shared default and metadataCharset settings.
+Read expressions use XMLSERIALIZE AS VARCHAR INCLUDING XMLDECLARATION; writes
+use XMLPARSE(DOCUMENT CAST(parameter AS VARCHAR)). Values are Java XML strings.
+The handler adjusts/adds the XML declaration to the configured transport charset,
+checks encoding without replacement and checks encoded length including that
+declaration. Oversize or unrepresentable writes fail; oversize reads fail at
+XMLSERIALIZE. There is no silent truncation or claim of unrestricted LOB streaming.
+XML serialization preserves XML content, not original lexical formatting.
+
+A live test transferred Japanese XML and NULL in a batch, read serialized text
+through the handler and checked rollback. Raw binary CAST transport was rejected
+by 10-00; requesting a 2GB BINARY projection also caused the old driver to try an
+invalid array allocation in an isolated probe. The implemented path uses only
+bounded VARCHAR and does not claim large/unbounded XML transfer.
+
+Function DROP retains strict signature validation. The trial rejected
+CREATE FUNCTION with INT ARRAY[3] as a parameter (KFPA11105-E), and the SQL
+reference's DROP signature does not provide an ARRAY qualifier. No array flag
+is silently removed to target a scalar overload. Array-argument function DROP
+remains unsupported on this verified version; it is not reported as an omitted
+feature that can simply be emitted with generic ARRAY syntax. Existing scalar,
+BLOB, UDT and charset-qualified modeled signature generation is preserved.
+
+Direct interval JDBC binding and native bulk loading remain unverified or
+unsupported. This batch changes only sqlapp-core-hirdb, adds optional XML
+configuration constants/handlers and fuller lock metadata, and adds no shared
+API or module dependencies. Older default dialect settings and literal XML
+inserts remain available; XML parameter writes now require the actual charset.
+
+### 2026-12-18 verification before large-transfer/partition continuation
+
+The isolated Gradle module `check` passed 108 offline tests. The selected live
+suite completed 45 tests: 44 passed and one divided XML-plugin capacity test
+was skipped. The legacy standalone XML-storage test was excluded because its
+dedicated RD area had already been removed. The live server was local HiRDB
+10-00 with its native Type4 driver. Final catalog checks found no dedicated
+test tables, types or users; the existing SI_IDX and private RD-area grant
+were preserved. Existing dedicated temporary/LOB RD areas are retained.
+
+今回、LOCK ROW/PAGE、BLOB RECOVERY、WITH DEFAULTのALTERと、配列・容量制限付きXMLのJDBC転送を追加しました。
+オフライン108件、実機44件が成功し、領域容量に依存する分割XML索引1件はスキップしました。
+XML書込みには実際のサーバ文字コードの設定が必要で、最大32000バイトです。
+配列引数付き関数は10-00実機でCREATE自体が拒否されたため、対応済みには含めません。
+共通モジュールのAPI変更はありません。HiRDB固有の設定と、常設表のROWロック情報の明示化が追加されています。
+
+## Large XML, interval JDBC and partition maintenance continuation (10-00)
+
+This section supersedes the earlier 32000-byte XML and unsupported interval
+JDBC limits. Changes are confined to sqlapp-core-hirdb; no shared API,
+dependency or server configuration changes are required.
+
+### XML transfer beyond 32KB
+
+`hirdb.xmlJdbcMaxBytes` now accepts **1..5,000,000 bytes**, including the XML
+declaration; the default remains 32000. Limits above 32000 use
+`XMLPARSE(DOCUMENT ? AS BINARY(n) PRESERVE WHITESPACE)` for writes and
+`XMLSERIALIZE(column AS BINARY(n) INCLUDING XMLDECLARATION)` for reads.
+Set `hirdb.xmlJdbcCharset` to the actual server encoding for both directions
+in BINARY mode. VARCHAR mode still needs it for writes. For example:
+
+```java
+var configured = ((HiRDB) dialect).withOptions(Map.of(
+    HiRDB.XML_JDBC_CHARSET_OPTION, "Shift_JIS",
+    HiRDB.XML_JDBC_LIMIT_OPTION, "1000000"));
+```
+
+The handler encodes Java XML strings without replacement and binds bytes.
+Reads consume the binary stream with an explicit limit and strict decoding.
+Values are materialized in memory, including batch parameters; this is bounded
+large-document transfer, not unrestricted streaming. Oversize reads/writes and
+malformed or unmappable text fail explicitly. The 5,000,000-byte library cap
+stays within the reference's 5MB XMLPARSE document limit; that maximum was not
+live-tested. A large Japanese document, NULL batch, commit and rollback were
+verified with a 1MiB projection.
+
+Live testing found that XMLPARSE defaults to STRIP WHITESPACE, trimming text
+nodes and collapsing whitespace. JDBC expressions and XML literals now emit
+PRESERVE WHITESPACE. This intentionally changes generated SQL and preserves
+spaces that earlier inserts could lose. Native XML processing still normalizes
+line endings and does not preserve DTD, comments, processing instructions or
+original lexical formatting. It is not a byte-for-byte archival format.
+
+### Interval JDBC
+
+Use the column type handler's typed SQL expressions: read YEAR TO DAY as
+`CAST(column AS DECIMAL(8,0))`, and HOUR TO SECOND as DECIMAL(6,0). Write with
+`CAST(CAST(? AS DECIMAL(8,0)) AS INTERVAL YEAR TO DAY)` or the analogous
+HOUR TO SECOND expression. The inner CAST makes the protocol parameter DECIMAL;
+the outer CAST reconstructs the native interval on the server. Direct interval
+parameters/projections remain rejected by the 10-00 driver.
+
+The existing exact packed-decimal codec and canonical interval values are
+retained. Real batch tests cover positive/negative values, 9999 years/11 months/
+99 days, 99:59:59, zero, NULL, commit and rollback. Fractional seconds, mixed
+signs that native intervals cannot represent, and overflow remain errors.
+Canonical negative text signs each component, for example
+`P-9999Y-11M-99D` and `PT-99H-59M-59S`.
+The shared SQL factory consumes these hooks: use `Options.jdbcRead=true` for
+typed SELECT projections and column-aware JdbcTypeHandler calls for values.
+Raw `SELECT intervalColumn` still exposes an unsupported driver type.
+
+### Partition changes
+
+Ordinary diff-based ALTER now appends RD areas to **dynamic one-dimensional
+HASH** tables with unchanged routing keys and existing RD-area order. Each
+additional target partition emits ADD RDAREA. Existing and new rows and the
+three-area metadata layout were live verified. FIX/FIX HASH, removal/reordering,
+and tables with indexes, constraints or LOB/UDT allocation remain rejected;
+these require coordinated storage and possibly native rebalance operations.
+
+For destructive numeric RANGE maintenance, use the explicit high-level API:
+
+```java
+var plan = ((HiRDB) dialect).planRangePartitionChange(originalTable, targetTable);
+plan.sql();                         // one CHANGE RDAREA statement; not executed
+plan.purgedRdAreas();               // table rows deleted by native ALTER
+plan.destinationRdAreas();
+plan.requiresDataReload();          // true
+plan.requiresAdvancedHighAvailability(); // true
+```
+
+Both arguments are canonical Schema Table models. The planner accepts a single
+contiguous 1-to-2..16 split or 2..16-to-1 merge on one numeric RANGE key, preserves
+inclusive boundaries/MAX and unchanged outside partitions, and requires distinct
+RD areas. Other table differences, indexes/constraints, LOB/UDT columns, matrix
+layouts, routing changes and ambiguous purge scopes fail before producing SQL.
+No WITHOUT PURGE or program invalidation is inferred. Ordinary ALTER continues
+to reject RANGE changes, so a migration cannot silently execute a data-deleting
+maintenance statement. Unload affected data before execution, reload it after
+execution, and check external references, dependent programs and replica state.
+The plan does not perform or guarantee that operational procedure.
+
+**Document-based only:** SQL generation, split/merge/MAX boundaries and rejection
+cases were unit-tested against SQL reference CHANGE RDAREA examples (pages
+683-692 and 706-707). An empty dedicated live-table attempt returned
+KFPA11948-E because Advanced High Availability is not installed; the integration
+test records this as a skip. RANGE execution and its deletion/reload behavior
+are therefore not claimed verified on this trial.
+
+Sources: [HiRDB Version 10 SQL reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656190/B0656190.PDF)
+(XMLPARSE/XMLSERIALIZE, CAST, ALTER TABLE ADD RDAREA/CHANGE RDAREA), and the
+[earlier Version 10 XMLPARSE rules](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656140/B0656140.PDF)
+(document size and whitespace behavior).
+
+今回、大容量XML、期間型JDBC、動的HASH分割への領域追加を実機検証しました。
+XMLは設定により最大5,000,000バイトまで受け付けますが、メモリ上に保持する方式です。
+RANGE分割・統合は、削除対象領域と必要な製品オプションを明示する計画APIを追加しました。
+体験版にはAdvanced High Availabilityがないため、RANGEの実行は未検証です。
+XMLPARSEの既定の空白削除を避けるため、生成SQLにPRESERVE WHITESPACEを追加しています。
+
+Remaining limitations include native bulk utilities, unrestricted/archival XML
+transfer, matrix and indexed/LOB partition maintenance, FIX HASH rebalance,
+nullability/general type ALTER, and other server/driver revision coverage.
+
+### Final regression and cleanup (2026-12-18)
+
+Executed Java 25 / Gradle Wrapper commands with isolated output directories:
+
+```powershell
+.\gradlew.bat -I .tmp/hirdb-isolated-build.gradle :sqlapp-core-hirdb:test --tests '*HiRDBLargeTransferPartitionTest' --console=plain
+.\gradlew.bat -I .tmp/hirdb-isolated-build.gradle -I .tmp/hirdb-selected-tests.gradle :sqlapp-core-hirdb:check :sqlapp-core-hirdb:hirdbIntegrationTest '-PhirdbDriverJar=<installed pdjdbc4.jar>' --console=plain
+```
+
+The module check passed **115 offline tests**. The selected live suite completed
+49 tests: **47 passed, 2 skipped** (Advanced High Availability unavailable for
+RANGE maintenance; insufficient dedicated capacity for divided XML indexes).
+The previous standalone XML-storage test remains excluded because its dedicated
+RD area was removed earlier. Initial probes/tests exposed unsupported parameter
+forms, default whitespace stripping and test-fixture issues; the final rerun
+passed after corrections. This is selected 10-00 coverage, not all versions.
+
+Final catalog checks found zero dedicated test tables, indexes, types and users;
+existing SI_IDX and the USER1-only SQLAPP_HIRDB_LOB2 grant were unchanged.
+The dedicated temporary/LOB RD areas remain available for subsequent tests.
+No server options, buffer configuration, sample objects or credentials were
+changed. API additions are HiRDB.planRangePartitionChange and its immutable plan;
+XML limit validation now permits values above the previous 32000-byte cap.
+XML generated SQL intentionally changes to preserve whitespace.
+
+最終回帰はオフライン115件、実機47件が成功しました。実機2件は前提条件不足でスキップし、
+削除済みの旧XML専用領域を使う1件は除外しています。専用テストオブジェクトは後片付け済みです。
+
+## Coordinated matrix/index/LOB maintenance and explicit native DAT loading (2026-12-19)
+
+This continuation is confined to sqlapp-core-hirdb, with no shared-module API
+or dependency changes. It supersedes the earlier rejection of all indexed/LOB
+RANGE maintenance and matrix maintenance. Execution remains separate from
+ordinary diff-based ALTER and is never automatically selected by migration.
+
+### Coordinated partition plans
+
+`HiRDB.planRangePartitionChange(original, target)` now accepts a split or merge
+of either numeric RANGE axis of a two-dimensional RANGE/RANGE matrix, or the
+RANGE axis of a RANGE/HASH matrix. One-dimensional numeric RANGE still works.
+Only one axis changes per statement; one interval splits into 2..16, or 2..16
+contiguous intervals merge into one. HASH-axis changes and routing-key changes
+are rejected. The plan preserves inclusive bounds and MAX; outside table and
+dependent storage must retain their exact placement.
+
+Plans now coordinate every modeled ordinary B-tree index, primary key, cluster
+key (including PRIMARY CLUSTER KEY) and direct BLOB column. Supply complete
+ordered/grid index placement and the existing RDAREA_PARTITION/LOB_PARTITION
+specifics for keys/BLOBs. All layouts must match table dimensions and use
+unambiguous distinct RD areas. Multiple BLOB columns share one native FOR COLUMN
+clause. Index/key definitions, column types/options and unrelated table changes
+must remain unchanged. Plugin indexes, non-primary constraints, abstract-data-type
+columns (including UDTs without LOBs), and incomplete/global placements fail.
+The native SQL reference prohibits abstract-data-type columns for CHANGE RDAREA;
+UDT LOB maintenance is consequently not advertised as a missing generic clause.
+
+`purgedRdAreas()` and `destinationRdAreas()` describe table cells. New immutable
+`purgedDependentRdAreas()` and `destinationDependentRdAreas()` maps describe
+index/key/BLOB areas, keyed by INDEX:name, COLUMN:name, PRIMARY KEY, CLUSTER KEY
+or PRIMARY CLUSTER KEY. **Compatibility:** the public plan record's canonical
+constructor now takes these two additional maps; callers constructing records
+directly must provide them. Prefer the HiRDB planning entry point.
+
+Unit tests cover both matrix axes and reverse merges, mixed RANGE/HASH, all
+storage groups, multiple BLOB columns, primary cluster keys, and rejection of
+outside-cell moves/missing placements. A real two-area indexed/BLOB table was
+created, read back, planned and kept unchanged; its index and LOB source layout
+were checked before cleanup. The generated replacement names in that test are
+**document-only placeholders and are never executed**. Coordinated CHANGE
+RDAREA execution remains unverified: Advanced High Availability is not installed,
+and the trial has only two available ordinary test LOB areas. Ordinary ALTER
+continues to reject destructive RANGE maintenance. External unload/reload,
+reference checks, native product option and dependent-program handling remain
+operational preconditions; the planner does not perform them.
+
+### Native pdload entry point
+
+```java
+var load = ((HiRDB) dialect).prepareNativeLoad(
+    tableWithRows, newPackageDirectory, Charset.forName("Shift_JIS"));
+load.input();
+load.control();
+load.command(installedPdloadExecutable); // argument list; no shell or credentials
+// Explicit native installation environment includes PDDIR and PDUSER.
+var result = load.execute(installedPdloadExecutable, nativeEnvironment,
+                          Duration.ofMinutes(5));
+if (!result.completed()) {
+    // Inspect exitCode/timedOut/log and reconcile the server before any retry.
+}
+```
+
+The destination Schema Table supplies column order/types and rows; add created
+rows to `table.getRows()`. This is a local, explicit native utility path, not a
+JDBC BulkInsertProvider. PDDIR selects the native installation/server; a JDBC URL
+or caller JDBC transaction does not select or contain it. Credentials are passed
+only through the child environment. Windows execution requires an administrator
+token for this installed pdload.exe. There is no automatic elevation or retry.
+
+Preparation writes a new directory containing extended DAT input and control
+files in the explicitly supplied actual server encoding. It supports INT,
+SMALLINT, DECIMAL/NUMERIC and CHAR/VARCHAR scalar columns, with strict byte
+length/precision validation and encoded text without replacement. NULLs are
+explicit empty fields; unset values and row options fail. Strings are quoted and
+embedded quotes doubled. Empty strings, the native null marker `*`, multiline
+or NUL text, arrays, binary/LOB/XML/UDT columns, specialized/temporary tables,
+cluster/plugin indexes and non-primary constraints are currently rejected.
+A record is capped at 1,000,000 encoded bytes. maxreclen is emitted in KB (minimum
+32), not bytes. Directory/files are never overwritten. Partial files from a
+failed preparation are not executable plans and must be inspected/removed by the
+caller. Packages contain input data and should be protected like other exports.
+
+Execution uses append mode (no -d), per-row index maintenance (-i s), full logging
+(-l a), explicit NULL semantics, lengover=err and **dataerr=rollback**. The -e
+switch alone can commit rows before an error; it does not provide rollback.
+The package is fingerprinted and checked before launch, stdout/stderr go to a
+new log, and a second execution is refused once that log exists. Timeouts and
+interrupts stop the local process but do not prove the server stopped/rolled
+back. Nonzero/warning exits are failed results. A zero exit reports native
+completion only; suppliedRows is not an independently verified insertion count.
+Always verify destination values/counts. No crash/timeout transaction guarantee
+or caller-owned JDBC atomicity is claimed.
+
+Unit tests verify Japanese/quoted/NULL DAT encoding, strict unsupported-value
+rejection, KB record lengths, file alteration detection, no credentials in
+arguments, process-failure results and duplicate-execution refusal. The
+initial integration attempt was blocked at CreateProcess error=740. After explicit
+permission, the same test was run in an elevated Java process and **passed** on
+2026-12-19: append/Japanese/NULL and duplicate-key rollback are now live verified
+for the dedicated test table, as detailed below. Unelevated execution still skips
+for that Windows token limitation. Set HIRDB_NATIVE_HOME and HIRDB_NATIVE_WORK_DIR
+in an already elevated Java process; never reuse an old one-shot package after
+an uncertain outcome. No native-load performance or crash-recovery claim is made.
+
+Sources: [HiRDB Version 10 SQL reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656190/B0656190.PDF),
+CHANGE RDAREA pages 683-700 and matrix examples 709-710;
+[Version 10 Windows command reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020655980/B0655980.PDF),
+pdload append/index/log options, source.maxreclen, extdat and option.dataerr
+(pages 628-646, 658-664, 679-681, 701-702 and 713-714).
+
+多次元の片軸分割・統合と、全索引・主キー／クラスタキー・全BLOB列を連動させる計画を追加しました。
+実在する索引／LOB付き表の読戻しと計画作成は確認しましたが、CHANGE RDAREAの実行は製品オプション不足で未検証です。
+pdload用DAT・制御ファイルの作成と明示実行APIも追加しました。最初はWindows管理者トークン不足で止まりましたが、
+2026-12-19に許可を受けた管理者プロセスで実行し、追加転送・値の一致・重複キー時のロールバックを確認しました。
+ネイティブロードはJDBCトランザクションとは独立し、自動選択・自動昇格・自動再試行はしません。
+
+Remaining work includes indexed/LOB HASH ADD coordination and FIX HASH
+rebalance, plugin-index partition maintenance, generic/native binary/LOB/array
+loading and broader Version 10 revision verification.
+
+### Continuation regression and cleanup (2026-12-19)
+
+Executed the focused HiRDBPartitionMaintenanceTest / HiRDBNativeLoadTest /
+HiRDBLargeTransferPartitionTest scopes, the existing HiRDBAdvancedTest UDT
+regression, and the indexed/BLOB real-reader planning test. The final command was:
+
+```powershell
+.\gradlew.bat -I .tmp/hirdb-isolated-build.gradle -I .tmp/hirdb-selected-tests.gradle :sqlapp-core-hirdb:check :sqlapp-core-hirdb:hirdbIntegrationTest '-PhirdbDriverJar=<installed pdjdbc4.jar>' --console=plain
+```
+
+Final result: **126 offline tests passed**; the selected 51-test real-database
+suite had **48 passes and 3 explicit skips** (Advanced High Availability,
+divided-XML capacity and Windows pdload elevation). The old standalone XML-area
+test remains excluded because that area's storage was removed earlier. The
+initial full run found a UDT definition-factory delegation failure after shared
+SQL builder options began to be consumed; HiRDB now forwards its registry and
+options to the delegated factory, and the existing UDT regression passed.
+Javadoc/packaging/license checks passed with the existing SqlSplitter @param
+warning and Lombok/JDK deprecation warnings.
+
+The local target remained HiRDB 10-00 / its native 10-00 Type4 driver on Java 25.
+Final catalogs showed zero dedicated SQLAPP test tables, indexes, types, users,
+routines, triggers, sequences and SQLAPP_HIRDB_LOB2 column placements. SI_IDX,
+USER1 DBA/SCHEMA rights and the USER1-only LOB2 grant were unchanged. Dedicated
+RD areas were retained, and module-local driver trace files were removed.
+Native DAT/control/log packages in the temporary workspace are retained as
+reviewable artifacts; none contains a credential supplied by this API.
+
+最終checkは126件、実機回帰は48件成功・3件スキップです。旧XML専用領域用の1件は引き続き除外しました。
+実機検証用オブジェクトの残存はゼロで、既存SI_IDX・USER1権限・専用RDエリアを保持しています。
+計画recordのコンストラクタに従属配置の2つのMapを追加する互換性変更があります。共通モジュールの変更はありません。
+
+### Elevated pdload verification (2026-12-19)
+
+With explicit permission, the focused test
+`nativePdloadAppendsJapaneseNullsAndRejectsDuplicateBatch` was executed using
+Windows RunAs elevation, Java 25 and the installed HiRDB 10-00 pdload utility:
+
+```powershell
+.\gradlew.bat --no-daemon -I .tmp/hirdb-isolated-build.gradle :sqlapp-core-hirdb:hirdbIntegrationTest --tests '*nativePdloadAppendsJapaneseNullsAndRejectsDuplicateBatch' '-PhirdbDriverJar=<installed pdjdbc4.jar>' --console=plain
+```
+
+**1 test passed, 0 skipped, 0 failures.** This was a focused rerun, not a new full
+51-test suite run. It supersedes the earlier native-elevation skip for this
+scenario. No source or public API change was needed.
+
+- An existing row remained intact; pdload loaded 3 additional rows and exited 0.
+- Japanese text, commas, embedded quotes, apostrophes, leading/trailing spaces,
+  positive/negative DECIMAL and NULL character/numeric values matched exactly.
+- A second package supplied a new valid key followed by a duplicate primary key.
+  pdload exited 8; its error file reported KFPL31008-E (key duplication, line 2)
+  and the log reported KFPL15225-E (rollback called). JDBC verified the original
+  4 rows remained and the first new key from the rejected load was absent.
+
+The elevated process received its test credential through a user-protected
+DPAPI temporary file, which was deleted immediately after reading. Credentials
+were absent from command arguments and generated DAT/control files. The single
+native error file created under Windows TEMP was copied into the workspace for
+review and removed with elevation. DAT/control/native logs and the wrapper
+transcript remain in the temporary workspace. Catalog checks confirmed zero
+SQLAPP test tables/indexes and unchanged SI_IDX and USER1 DBA/SCHEMA rights.
+
+管理者権限でpdload実機テスト1件が成功し、スキップはありません。既存1行を保持して3行を追加し、
+日本語・引用符・前後空白・NULL・DECIMALの一致を確認しました。重複キーロードは終了コード8で、
+先行する正常行もロールバックされ、元の4行だけが保持されました。専用表・索引は後片付け済みです。

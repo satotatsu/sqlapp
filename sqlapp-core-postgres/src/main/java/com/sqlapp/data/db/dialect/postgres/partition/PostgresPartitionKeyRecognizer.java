@@ -20,19 +20,19 @@ import com.sqlapp.data.db.partition.PartitionKey;
  * supports, from the catalog rows of the table. See
  * {@code docs/development/partition-expression-keys.md}. Supported shapes:
  * <ul>
- * <li>{@code date_trunc('hour' | 'day' | 'month' | 'year', column)} on a {@code timestamp}
- * column</li>
- * <li>{@code date_trunc(unit, column AT TIME ZONE 'Area/Location')}
- * on a {@code timestamptz} column</li>
+ * <li>{@code date_trunc('hour' | 'day' | 'month' | 'year', column)} on a
+ * {@code timestamp} column</li>
+ * <li>{@code date_trunc(unit, column AT TIME ZONE 'Area/Location')} on a
+ * {@code timestamptz} column</li>
  * <li>{@code date_trunc(unit, column, 'Area/Location')} on a
  * {@code timestamptz} column, PostgreSQL 16 or later, where the function is
  * {@code IMMUTABLE}</li>
  * </ul>
  * Functions are recognized by the OIDs that the catalog query resolves from
  * their {@code pg_catalog} signatures, and every argument, type, constant and
- * column is checked. Anything else, including an unknown node type or a
- * missing field, is unsupported. PostgreSQL itself rejects many other shapes,
- * such as {@code date_trunc(text, timestamptz)} (not {@code IMMUTABLE}) and the
+ * column is checked. Anything else, including an unknown node type or a missing
+ * field, is unsupported. PostgreSQL itself rejects many other shapes, such as
+ * {@code date_trunc(text, timestamptz)} (not {@code IMMUTABLE}) and the
  * 3-argument form before 16; they are unsupported here too.
  */
 public final class PostgresPartitionKeyRecognizer {
@@ -56,23 +56,23 @@ public final class PostgresPartitionKeyRecognizer {
 	/**
 	 * What the catalog query reads for one partitioned table.
 	 *
-	 * @param strategy         {@code partstrat}
-	 * @param keyAttributes    {@code partattrs} as text, such as {@code 0}
-	 * @param expressions      {@code partexprs} as text, or {@code null}
-	 * @param operatorClass    name of the operator class of the key
-	 * @param defaultClass     {@code opcdefault} of the operator class
-	 * @param classInputType   {@code opcintype} of the operator class
-	 * @param truncLocal       OID of {@code date_trunc(text,timestamp)}
-	 * @param timezone         OID of {@code timezone(text,timestamptz)}
-	 * @param truncZone        OID of {@code date_trunc(text,timestamptz,text)}, or
-	 *                         {@code null} when the server has none
+	 * @param strategy            {@code partstrat}
+	 * @param keyAttributes       {@code partattrs} as text, such as {@code 0}
+	 * @param expressions         {@code partexprs} as text, or {@code null}
+	 * @param operatorClass       name of the operator class of the key
+	 * @param defaultClass        {@code opcdefault} of the operator class
+	 * @param classInputType      {@code opcintype} of the operator class
+	 * @param truncLocal          OID of {@code date_trunc(text,timestamp)}
+	 * @param timezone            OID of {@code timezone(text,timestamptz)}
+	 * @param truncZone           OID of {@code date_trunc(text,timestamptz,text)},
+	 *                            or {@code null} when the server has none
 	 * @param truncZoneVolatility {@code provolatile} of that function, or
-	 *                         {@code null}
-	 * @param textType         OID of {@code text}
-	 * @param timestampType    OID of {@code timestamp}
-	 * @param timestamptzType  OID of {@code timestamptz}
-	 * @param serverVersion    {@code server_version_num}
-	 * @param attributes       columns of the table by number
+	 *                            {@code null}
+	 * @param textType            OID of {@code text}
+	 * @param timestampType       OID of {@code timestamp}
+	 * @param timestamptzType     OID of {@code timestamptz}
+	 * @param serverVersion       {@code server_version_num}
+	 * @param attributes          columns of the table by number
 	 */
 	public record Catalog(String strategy, String keyAttributes, String expressions, String operatorClass,
 			boolean defaultClass, long classInputType, long truncLocal, long timezone, Long truncZone,
@@ -83,7 +83,8 @@ public final class PostgresPartitionKeyRecognizer {
 	private static final Set<String> AREAS = Set.of("Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic",
 			"Australia", "Europe", "Indian", "Pacific");
 
-	private static final Pattern REGION = Pattern.compile("[A-Za-z][A-Za-z0-9_+\\-]*(?:/[A-Za-z][A-Za-z0-9_+\\-]*){1,2}");
+	private static final Pattern REGION = Pattern
+			.compile("[A-Za-z][A-Za-z0-9_+\\-]*(?:/[A-Za-z][A-Za-z0-9_+\\-]*){1,2}");
 
 	/**
 	 * @param catalog catalog rows of the table
@@ -139,9 +140,8 @@ public final class PostgresPartitionKeyRecognizer {
 		if (value instanceof Node node && "VAR".equals(node.type())) {
 			Attribute column = column(catalog, node, catalog.timestampType(), "timestamp without time zone");
 			operatorClass(catalog, catalog.timestampType(), "timestamp_ops");
-			return new PartitionKey(PartitionKey.Kind.EXPRESSION, column.name(), column.typeName(),
-					LocalDateTime.class, "pg_catalog.date_trunc(text,timestamp without time zone)", unit, null,
-					catalog.operatorClass());
+			return new PartitionKey(PartitionKey.Kind.EXPRESSION, column.name(), column.typeName(), LocalDateTime.class,
+					"pg_catalog.date_trunc(text,timestamp without time zone)", unit, null, catalog.operatorClass());
 		}
 		Node shift = node(value, "FUNCEXPR", "the value of date_trunc");
 		if (shift.number("funcid") != catalog.timezone()) {

@@ -56,12 +56,15 @@ public class PlanPartitionMaintenanceCommand extends AbstractDataSourceCommand {
 	/** Time to plan for, or {@code null} for the current time. */
 	private Instant baseTime;
 	/**
-	 * Directory of the apply records, read to plan the archive and drop of
-	 * detached tables, or {@code null} for the default of the apply.
+	 * Directory of the apply records, read to plan the archive and drop of detached
+	 * tables, or {@code null} for the default of the apply.
 	 */
 	private File runDirectory;
 
-	/** Fails when a policy is UNSUPPORTED or VALIDATION_FAILED, or an archive or drop has an error. */
+	/**
+	 * Fails when a policy is UNSUPPORTED or VALIDATION_FAILED, or an archive or
+	 * drop has an error.
+	 */
 	private boolean failOnProblems = true;
 
 	private PartitionMaintenanceResult result;

@@ -22,8 +22,37 @@ may change when reread; the SQL Server 2000 type registration is unchanged.
 The executor owns no commit: the model runner commits DDL, rows, lineage and data
 tests together. Output ownership and lineage use the `sqlapp.transform` extended
 property, preserving ordinary comments. Existing managed tables retain object
-identity, indexes, grants and dependent views during refresh. Structural changes
-are rejected even with full refresh; `rebuildStructure` is not implemented.
+identity, indexes, grants and dependent views during compatible refreshes.
+Structural changes require explicit `rebuildStructure`; incremental models also
+require `fullRefresh`. Changes to columns, keys, kind or rowstore/columnstore
+drop and recreate the output in the same transaction. Selected managed dependent
+views are dropped deepest first and recreated later in model order. Unselected,
+unmanaged, schema-bound or encrypted views and other dependent objects refuse
+the rebuild. Existing unsupported table features still refuse the run.
+
+The command review and model result report dependent views and losses: additional
+indexes, check constraints, statistics, permissions, extended properties/comments,
+explicit owners and custom storage/compression options. Only the requested columns,
+primary key, storage mode and sqlapp ownership/lineage are recreated. Query stages
+are validated before dropping anything; later model/data-test failures roll back
+DDL, data, ownership markers and the original grants/indexes together.
+
+Dependency, permission and loss metadata is fetched with three set-based catalog
+queries per snapshot, rather than per dependent object. Known declared changes
+are reviewable before execution; inferred output changes are detected at build
+time and reported in the model result. The inventory covers database-local
+expression dependencies and synonyms, including three-part names targeting the
+current database. Dynamic SQL, incoming references from other databases and
+concurrent external DDL require coordination outside sqlapp. See Microsoft's
+[dependency catalog reference](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-sql-expression-dependencies-transact-sql)
+for the visibility and resolution boundaries.
+
+Rebuilds also require SELECT on `sys.sql_expression_dependencies`, plus ALTER
+on each affected schema or CONTROL on each dropped object (or the corresponding
+DDL administrator role). Creation permissions are still required for the new
+objects. The shared `MigrationModelRebuildPlan` formats refusals/losses for both
+SQL Server and PostgreSQL; PostgreSQL catalog queries and rebuild execution are
+unchanged.
 
 Preflight batches requested objects in groups of 400, then reads columns and keys
 per batch, rather than issuing a catalog query per output. Database VIEW DEFINITION

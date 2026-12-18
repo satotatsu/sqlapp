@@ -899,9 +899,9 @@ public class Postgres extends Dialect {
 	}
 
 	/**
-	 * PostgreSQL: derived tables require an alias; dollar-quoted strings, E'...' escape
-	 * strings and nested block comments are recognized. PostgreSQL-compatible dialects inherit
-	 * this declaration.
+	 * PostgreSQL: derived tables require an alias; dollar-quoted strings, E'...'
+	 * escape strings and nested block comments are recognized.
+	 * PostgreSQL-compatible dialects inherit this declaration.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {

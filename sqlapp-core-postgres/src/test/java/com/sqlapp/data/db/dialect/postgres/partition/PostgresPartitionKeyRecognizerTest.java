@@ -24,13 +24,19 @@ import com.sqlapp.data.db.partition.PartitionKey;
  */
 class PostgresPartitionKeyRecognizerTest {
 
-	/** {@code date_trunc('month', created)} on a timestamp column, PostgreSQL 10. */
+	/**
+	 * {@code date_trunc('month', created)} on a timestamp column, PostgreSQL 10.
+	 */
 	static final String MONTH_10 = "({FUNCEXPR :funcid 2020 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location 75 :constvalue 9 [ 36 0 0 0 109 111 110 116 104 ]} {VAR :varno 1 :varattno 2 :vartype 1114 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnoold 1 :varoattno 2 :location 84}) :location 64})";
-	/** {@code date_trunc('day', created AT TIME ZONE 'Asia/Tokyo')}, PostgreSQL 10. */
+	/**
+	 * {@code date_trunc('day', created AT TIME ZONE 'Asia/Tokyo')}, PostgreSQL 10.
+	 */
 	static final String DAY_TOKYO_10 = "({FUNCEXPR :funcid 2020 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location 77 :constvalue 7 [ 28 0 0 0 100 97 121 ]} {FUNCEXPR :funcid 1159 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location 105 :constvalue 14 [ 56 0 0 0 65 115 105 97 47 84 111 107 121 111 ]} {VAR :varno 1 :varattno 2 :vartype 1184 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnoold 1 :varoattno 2 :location 84}) :location 92}) :location 66})";
 	/** {@code date_trunc('month', created)}, PostgreSQL 18. */
 	static final String MONTH_18 = "({FUNCEXPR :funcid 2020 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location -1 :constvalue 9 [ 36 0 0 0 109 111 110 116 104 ]} {VAR :varno 1 :varattno 2 :vartype 1114 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1}) :location -1})";
-	/** {@code date_trunc('day', created AT TIME ZONE 'Asia/Tokyo')}, PostgreSQL 18. */
+	/**
+	 * {@code date_trunc('day', created AT TIME ZONE 'Asia/Tokyo')}, PostgreSQL 18.
+	 */
 	static final String DAY_TOKYO_18 = "({FUNCEXPR :funcid 2020 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location -1 :constvalue 7 [ 28 0 0 0 100 97 121 ]} {FUNCEXPR :funcid 1159 :funcresulttype 1114 :funcretset false :funcvariadic false :funcformat 3 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location -1 :constvalue 14 [ 56 0 0 0 65 115 105 97 47 84 111 107 121 111 ]} {VAR :varno 1 :varattno 2 :vartype 1184 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1}) :location -1}) :location -1})";
 	/** {@code date_trunc('month', created, 'Asia/Tokyo')}, PostgreSQL 16. */
 	static final String MONTH_ZONED_16 = "({FUNCEXPR :funcid 1284 :funcresulttype 1184 :funcretset false :funcvariadic false :funcformat 0 :funccollid 0 :inputcollid 100 :args ({CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location 77 :constvalue 9 [ 36 0 0 0 109 111 110 116 104 ]} {VAR :varno 1 :varattno 2 :vartype 1184 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varnosyn 1 :varattnosyn 2 :location 86} {CONST :consttype 25 :consttypmod -1 :constcollid 100 :constlen -1 :constbyval false :constisnull false :location 95 :constvalue 14 [ 56 0 0 0 65 115 105 97 47 84 111 107 121 111 ]}) :location 66})";
@@ -101,8 +107,8 @@ class PostgresPartitionKeyRecognizerTest {
 	@Test
 	void rejectsTheZonedFormBefore16OrWhenNotImmutable() {
 		assertTrue(reason(catalog(MONTH_ZONED_16, 150020, ZONED, "timestamptz_ops", 1184)).contains("16 or later"));
-		Catalog stable = new Catalog("r", "0", MONTH_ZONED_18, "timestamptz_ops", true, 1184, 2020, 1159, 1284L,
-				"s", 25, 1114, 1184, 180004, ZONED);
+		Catalog stable = new Catalog("r", "0", MONTH_ZONED_18, "timestamptz_ops", true, 1184, 2020, 1159, 1284L, "s",
+				25, 1114, 1184, 180004, ZONED);
 		assertTrue(reason(stable).contains("not IMMUTABLE"));
 	}
 
@@ -127,10 +133,12 @@ class PostgresPartitionKeyRecognizerTest {
 	void recognizesHoursAndYears() {
 		String hour = MONTH_18.replace(":constvalue 9 [ 36 0 0 0 109 111 110 116 104 ]",
 				":constvalue 8 [ 32 0 0 0 104 111 117 114 ]");
-		assertEquals(PartitionInterval.HOUR, PostgresPartitionKeyRecognizer.recognize(local(hour, 180004, LOCAL)).unit());
+		assertEquals(PartitionInterval.HOUR,
+				PostgresPartitionKeyRecognizer.recognize(local(hour, 180004, LOCAL)).unit());
 		String year = MONTH_18.replace(":constvalue 9 [ 36 0 0 0 109 111 110 116 104 ]",
 				":constvalue 8 [ 32 0 0 0 121 101 97 114 ]");
-		assertEquals(PartitionInterval.YEAR, PostgresPartitionKeyRecognizer.recognize(local(year, 180004, LOCAL)).unit());
+		assertEquals(PartitionInterval.YEAR,
+				PostgresPartitionKeyRecognizer.recognize(local(year, 180004, LOCAL)).unit());
 	}
 
 	@Test
@@ -171,8 +179,8 @@ class PostgresPartitionKeyRecognizerTest {
 		assertTrue(reason(local(MONTH_18, 180004, ZONED)).contains("not timestamp without time zone"));
 		assertTrue(reason(local(MONTH_18.replace(":varattno 2", ":varattno 3"), 180004, LOCAL))
 				.contains("column number 3"));
-		assertTrue(reason(local(MONTH_18.replace(":varno 1", ":varno 2"), 180004, LOCAL))
-				.contains("other than a column"));
+		assertTrue(
+				reason(local(MONTH_18.replace(":varno 1", ":varno 2"), 180004, LOCAL)).contains("other than a column"));
 		assertTrue(reason(local(MONTH_18.replace(":vartype 1114", ":vartype 1184"), 180004, LOCAL))
 				.contains("not timestamp without time zone"));
 	}
@@ -194,8 +202,8 @@ class PostgresPartitionKeyRecognizerTest {
 		assertTrue(reason(local(MONTH_18.replace(" :funcresulttype 1114", ""), 180004, LOCAL))
 				.contains("no field funcresulttype"));
 		assertTrue(reason(local(MONTH_18.substring(0, 40), 180004, LOCAL)).contains("cannot be read"));
-		Catalog twoElements = new Catalog("r", "0 0", MONTH_18, "timestamp_ops", true, 1114, 2020, 1159, 1284L, "i",
-				25, 1114, 1184, 180004, LOCAL);
+		Catalog twoElements = new Catalog("r", "0 0", MONTH_18, "timestamp_ops", true, 1114, 2020, 1159, 1284L, "i", 25,
+				1114, 1184, 180004, LOCAL);
 		assertTrue(reason(twoElements).contains("not one expression"));
 		Catalog list = new Catalog("l", "0", MONTH_18, "timestamp_ops", true, 1114, 2020, 1159, 1284L, "i", 25, 1114,
 				1184, 180004, LOCAL);

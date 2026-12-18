@@ -505,9 +505,9 @@ public class SqlServer2000 extends Dialect {
 	}
 
 	/**
-	 * SQL Server: COUNT_BIG(*) returns a bigint count; ORDER BY is illegal in a derived
-	 * table without TOP/OFFSET and derived columns must be named; bracket identifiers are
-	 * recognized.
+	 * SQL Server: COUNT_BIG(*) returns a bigint count; ORDER BY is illegal in a
+	 * derived table without TOP/OFFSET and derived columns must be named; bracket
+	 * identifiers are recognized.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
