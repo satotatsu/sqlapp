@@ -2,12 +2,12 @@
 
 [Data processing](README.md) · [Specification](../development/sqlapp-jdbc-spec.md)
 
-Status: experimental. Stages 1 and 2 of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
+Status: experimental. Stages 1 to 3 of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
 are implemented: SQL text and resources, typed reads, counts, streaming and
-preparation, plus Schema-backed CRUD, native UPSERT, batches and Spring
-integration. Tree adapters, Java schema declarations and a Boot starter
-(stages 3 to 5) are not implemented yet. Class and method names may change
-before 1.0.
+preparation, Schema-backed CRUD, native UPSERT, batches and Spring
+integration, plus object-tree inserts and a tree session with typed traversal.
+Java schema declarations and a Boot starter (stages 4 and 5) are not
+implemented yet. Class and method names may change before 1.0.
 
 `sqlapp-jdbc` runs ordinary SQL written in the existing
 [comment-template syntax](jdbc-sql.md) and maps rows to records, classes with a
@@ -302,11 +302,121 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
     .build();
 ```
 
+## Object trees
+
+A tree is a root type and the child types below it, each child linked to its
+parent by exactly one foreign key of the Schema model. Declare the children on
+the parent with a `@DbChildren` collection, or with
+`EntityMapping.of(Order.class).child(OrderNote.class)` when the parent has no
+collection. When a child table has several foreign keys to the parent, name
+one with `@DbChildren(foreignKey = "fk_line_order")`. Each table may appear
+once in a tree, and every child type must be registered. Tree writes insert
+every column, so each tree type must map every writable column of its table
+except the foreign-key columns supplied by the parent. Only identity columns
+are supported as generated values.
+
+### Inserting a tree
+
+```java
+var order = new Order("alice", new OrderDetail("pen", 2), new OrderDetail("ink", 1));
+TreeWriteResult result = jdbc.insertTree(order);
+Long orderId = order.getOrderId();
+```
+
+`insertTree(root)` and `batchInsertTree(roots)` insert parents before their
+children. Generated parent keys are propagated to the child rows and written
+back to mutable entities whose property is null; records stay unchanged, so
+read their values with `result.generatedValuesOf(record)`. Leave generated
+keys and foreign keys null: a supplied foreign key must equal the parent key.
+A null child collection inserts no children. The same instance may appear only
+once. `WriteOptions.defaults().batchSize(n)` sets how many roots are buffered
+and executed together; it never sets a commit interval.
+
+### Tree session
+
+`execute(rootType, session -> ...)` runs a callback with an `EntitySession`
+for one tree and then executes everything it registered, in one transaction.
+`newEntity(supplier)` registers a new root and `newEntity(parent, supplier)` a
+child; the entity can be filled after `newEntity` returns. Starting the next
+root seals the previous one: its values are captured, and later changes are
+not written. Do not rely on a generated key inside the callback.
+
+```java
+jdbc.execute(Order.class, session -> {
+    Order order = session.newEntity(Order::new);
+    order.setCustomer("alice");
+    OrderDetail detail = session.newEntity(order, OrderDetail::new);
+    detail.setProduct("pen");
+});
+```
+
+The session can also traverse existing rows. `select(Order.class, sql,
+parameters)` registers the root query, and `select(OrderDetail.class)` reads
+the children of each root batch through the Schema model; without SQL, the
+root query reads the whole table in primary-key order. Register every select
+before the first `next` or `newEntity`, and select every ancestor of a
+selected type.
+
+```java
+jdbc.execute(Order.class, session -> {
+    session.select(Order.class, """
+        SELECT order_id, customer, status FROM orders
+        WHERE status = /*status*/'READY' ORDER BY order_id
+        """, Map.of("status", "READY"));
+    session.select(OrderDetail.class);
+    while (session.next(Order.class)) {
+        Order order = session.getEntity(Order.class);
+        while (session.next(OrderDetail.class)) {
+            OrderDetail detail = session.getEntity(OrderDetail.class);
+            detail.setQty(detail.getQty() * 2);
+            session.update(detail);
+        }
+        order.setStatus("DONE");
+        session.update(order);
+    }
+});
+```
+
+`next(type)` advances that type's cursor; a child cursor enumerates the
+children of its parent's current row. `getEntity(type)` returns the same
+instance until the cursor moves, and fails when no row is current. Selected
+rows are written only when marked:
+
+| Call | Effect |
+|---|---|
+| `update(entity)` | UPDATE of the mapped non-key columns, with the values the entity has when it is sealed |
+| `update(original, replacement)` | For records: UPDATE with the replacement's non-key values, captured now |
+| `delete(entity)` | DELETE by the original primary key |
+| `newEntity(parent, supplier)` | INSERT of a new child below a selected row |
+
+Advancing a cursor seals the entity being left and its descendants, so a
+parent stays editable while its children are traversed. Sealed entities can no
+longer be marked. Primary keys and parent relationship columns cannot be
+changed. Child deletes run before parent deletes, whatever the marking order;
+children are never deleted implicitly, so a foreign key can reject a parent
+delete, and that SQL failure is reported. A query that leaves out a column
+gives read-only rows: they can be traversed but not updated. New roots cannot
+be created while the root type is selected.
+
+Typed traversal keeps the root cursor open while child queries and writes run
+on the same connection, which needs a verified driver profile. It is available
+for embedded H2 and in-process HSQLDB with the driver versions of this
+repository; other drivers and the H2 and HSQLDB server protocols are refused
+before any cursor opens. The selected profile is listed in
+`result.getDiagnostics()`. Use the query and write methods above for other
+databases.
+
+Transactions follow the table in [Transactions](#transactions): a borrowed
+connection or Spring transaction stays `PENDING`. A failure raises
+`TreeWriteException` with the execution evidence in `getResult()`; an
+exception thrown by the callback itself propagates unchanged after the owned
+transaction is rolled back.
+
 ## Failures
 
 All failures are unchecked `SqlappJdbcException` subclasses that name the SQL
 source (`text` or `resource:<path>`). JDBC failures keep the `SQLException` as
 the cause. Cleanup failures are suppressed on the primary failure, or thrown by
 `close()` when there is none. Invalid mappings raise `MappingException`, and
-object writes raise `WriteException`. `Builder.exceptionTranslator(...)`
+object writes raise `WriteException` and tree writes `TreeWriteException`. `Builder.exceptionTranslator(...)`
 converts failures before they are thrown.

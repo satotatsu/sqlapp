@@ -57,6 +57,8 @@ public final class EntityMapping<T> {
 	private final Set<String> ids = new LinkedHashSet<>();
 	private final Set<String> generated = new LinkedHashSet<>();
 	private final Set<String> excluded = new LinkedHashSet<>();
+	private final Map<String, String> children = new LinkedHashMap<>();
+	private final Map<Class<?>, String> childTypes = new LinkedHashMap<>();
 
 	private EntityMapping(final Class<T> type) {
 		this.type = Objects.requireNonNull(type, "type");
@@ -110,6 +112,44 @@ public final class EntityMapping<T> {
 	public EntityMapping<T> exclude(final String... properties) {
 		excluded.addAll(names(properties));
 		return this;
+	}
+
+	/**
+	 * Declares a collection property holding child entities, like
+	 * {@link DbChildren}; the child table must have exactly one foreign key to
+	 * this table.
+	 */
+	public EntityMapping<T> children(final String property) {
+		return children(property, "");
+	}
+
+	/** Declares a child collection property using the named foreign key. */
+	public EntityMapping<T> children(final String property, final String foreignKey) {
+		children.put(requireName(property, "property"), java.util.Objects.requireNonNull(foreignKey, "foreignKey"));
+		return this;
+	}
+
+	/**
+	 * Declares a child entity type without a collection property, for entity
+	 * sessions that create children with {@code newEntity(parent, ...)}.
+	 */
+	public EntityMapping<T> child(final Class<?> childType) {
+		return child(childType, "");
+	}
+
+	/** Declares a child entity type using the named foreign key. */
+	public EntityMapping<T> child(final Class<?> childType, final String foreignKey) {
+		childTypes.put(java.util.Objects.requireNonNull(childType, "childType"),
+				java.util.Objects.requireNonNull(foreignKey, "foreignKey"));
+		return this;
+	}
+
+	Map<String, String> childrenProperties() {
+		return Collections.unmodifiableMap(children);
+	}
+
+	Map<Class<?>, String> childTypes() {
+		return Collections.unmodifiableMap(childTypes);
 	}
 
 	Class<T> type() {

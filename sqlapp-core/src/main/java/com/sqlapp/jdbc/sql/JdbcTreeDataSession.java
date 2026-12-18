@@ -134,6 +134,22 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		this.afterRootBatchHandler = afterRootBatchHandler;
 	}
 
+	private SQLConsumer<List<Row>> afterTreeBatchHandler = rows -> {
+	};
+
+	/**
+	 * Runs after a root batch and all its descendant rows were executed, before
+	 * the batch commits (when periodic commits apply) and before its rows are
+	 * released. Generated keys are assigned to the rows at this point. A failure
+	 * fails the execution.
+	 *
+	 * @param afterTreeBatchHandler receives the root rows of the batch
+	 */
+	public void setAfterTreeBatchHandler(SQLConsumer<List<Row>> afterTreeBatchHandler) {
+		this.afterTreeBatchHandler = java.util.Objects.requireNonNull(afterTreeBatchHandler,
+				"afterTreeBatchHandler");
+	}
+
 	public void setBeforeCommitEveryRootBatchesHandler(BiConsumer<Long, Row> beforeCommitEveryRootBatchesHandler) {
 		this.beforeCommitEveryRootBatchesHandler = beforeCommitEveryRootBatchesHandler;
 	}
@@ -611,6 +627,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 			handleAsBatch(childTableRelation, false, modes);// 再帰的に子供をBATCH UPDATE
 		}
 		if (root) {
+			afterTreeBatchHandler.accept(tableRelation.getRows());
 			Row row = CommonUtils.last(tableRelation.getRows());
 			executionTracker.completedBatches++;
 			boolean checkpointed = false;
