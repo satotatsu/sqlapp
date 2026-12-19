@@ -108,6 +108,24 @@ class LeaseCleanupH2Test {
 	}
 
 	@Test
+	void failedRollbackAfterACallbackTreeWriteExceptionDiscardsTheConnection() {
+		database.failing.add("rollback");
+		final TreeWriteException failure = new TreeWriteException("thrown by the callback",
+				WriteException.Reason.INVALID_INPUT, null, null);
+		final TreeWriteException thrown = assertThrows(TreeWriteException.class,
+				() -> jdbc.execute(Order.class, WriteOptions.defaults().batchSize(1), session -> {
+					session.newEntity(() -> new Order("a"));
+					session.newEntity(() -> new Order("b"));
+					throw failure;
+				}));
+		assertSame(failure, thrown);
+		assertTrue(database.events.contains("abort"), database.events::toString);
+		assertFalse(database.events.contains("setAutoCommit(true)"), database.events::toString);
+		database.failing.clear();
+		assertEquals(0, count("orders"), "the executed root batch must not be committed");
+	}
+
+	@Test
 	void failedRollbackOfAStreamReadScopeDiscardsTheConnection() {
 		final Stream<Long> stream = jdbc.sql("SELECT COUNT(*) FROM \"employee\"").query(Long.class).stream();
 		assertEquals(List.of(0L), stream.limit(1).toList());

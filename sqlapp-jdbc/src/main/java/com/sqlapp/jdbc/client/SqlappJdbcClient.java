@@ -438,8 +438,12 @@ public final class SqlappJdbcClient {
 			unconfirmed = false;
 			return completed;
 		} catch (final TreeWriteException e) {
-			// Raised before the tree execution starts: nothing has been written.
-			unconfirmed = false;
+			// Raised before the tree execution starts, or by the callback; the
+			// attached execution evidence, when present, tells how the transaction
+			// ended.
+			unconfirmed = com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure.result(e)
+					.map(execution -> outcome(execution.remainingTransaction()) == TransactionOutcome.UNKNOWN)
+					.orElse(false);
 			failure = e;
 			throw exceptionTranslator.apply(e);
 		} catch (final SQLException | RuntimeException e) {
