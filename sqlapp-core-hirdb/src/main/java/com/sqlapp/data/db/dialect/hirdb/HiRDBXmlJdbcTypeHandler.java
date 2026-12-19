@@ -89,15 +89,7 @@ public final class HiRDBXmlJdbcTypeHandler implements JdbcTypeHandler {
 		}
 	}
 
-	@Override
-	public void setObject(PreparedStatement s, int index, Object value) throws SQLException {
-		Charset charset = charset();
-		if (value == null) {
-			s.setNull(index, binary() ? Types.VARBINARY : Types.VARCHAR);
-			return;
-		}
-		if (!(value instanceof String text))
-			throw new SQLException("HiRDB XML transport requires Java XML text");
+	static String withEncoding(String text, Charset charset) {
 		var match = DECL.matcher(text);
 		if (match.find()) {
 			String declaration = match.group();
@@ -107,6 +99,19 @@ public final class HiRDBXmlJdbcTypeHandler implements JdbcTypeHandler {
 			text = declaration + text.substring(match.end());
 		} else
 			text = "<?xml version=\"1.0\" encoding=\"" + charset.name() + "\"?>" + text;
+		return text;
+	}
+
+	@Override
+	public void setObject(PreparedStatement s, int index, Object value) throws SQLException {
+		Charset charset = charset();
+		if (value == null) {
+			s.setNull(index, binary() ? Types.VARBINARY : Types.VARCHAR);
+			return;
+		}
+		if (!(value instanceof String text))
+			throw new SQLException("HiRDB XML transport requires Java XML text");
+		text = withEncoding(text, charset);
 		try {
 			ByteBuffer bytes = charset.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
 					.onUnmappableCharacter(CodingErrorAction.REPORT).encode(CharBuffer.wrap(text));

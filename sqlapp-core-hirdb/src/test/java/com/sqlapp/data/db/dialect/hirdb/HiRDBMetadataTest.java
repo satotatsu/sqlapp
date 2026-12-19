@@ -50,6 +50,32 @@ class HiRDBMetadataTest {
 	}
 
 	@Test
+	void readsPartialXmlPathsInOneAdditionalQueryAcrossTables() {
+		var first = index("A", "T", "IX", "DOC", null, "A");
+		first.put("N_PARTIAL_STRUCTURE_PATHS", 1);
+		first.put("USING_UNIQUE_TAG", "Y");
+		var second = index("A", "U", "IY", "DOC", null, "D");
+		second.put("N_PARTIAL_STRUCTURE_PATHS", 1);
+		var connection = FakeJdbc.connection(calls, queries, sql -> sql.contains("SQL_INDEX_XMLINF")
+				? List.of(
+						row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "INDEX_NAME", "IX", "PARTIAL_STRUCTURE_PATH_ORDER",
+								1, "PARTIAL_STRUCTURE_PATH", "/r/@id", "DATA_TYPE", "INTEGER", "DATA_LENGTH", null),
+						row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "INDEX_NAME", "IY", "PARTIAL_STRUCTURE_PATH_ORDER",
+								1, "PARTIAL_STRUCTURE_PATH", "/r/value", "DATA_TYPE", "DECIMAL", "DATA_LENGTH", "(10, 2)"))
+				: List.of(first, second));
+		var indexes = indexReader().getAll(connection);
+		assertEquals(2, calls.get());
+		assertEquals(2, indexes.size());
+		assertEquals(IndexType.Xml, indexes.getFirst().getIndexType());
+		assertEquals("/r/@id", indexes.getFirst().getSpecifics().get("hirdb.PARTIAL_PATH"));
+		assertEquals("DECIMAL(10,2)", indexes.getLast().getSpecifics().get("hirdb.PARTIAL_TYPE"));
+		assertEquals(Order.Desc, indexes.getLast().getColumns().getFirst().getOrder());
+		for (var index : indexes)
+			assertTrue(DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(index, SqlType.CREATE)
+					.getFirst().getSqlText().contains("KEY "));
+	}
+
+	@Test
 	void readsClusterAndPrimaryClusterKeysWithoutExtraQueries() {
 		var cluster = index("A", "T", "(CLUSTER1)", "C", null, "D");
 		cluster.put("CLUSTER_KEY", "Y");
@@ -193,6 +219,19 @@ class HiRDBMetadataTest {
 		}
 		typeRows.getFirst().put("UDT_NAME", "OTHER_TYPE");
 		assertThrows(RuntimeException.class, () -> reader.getAll(connection, context));
+		var generic = typeRows.getFirst();
+		generic.put("PLUGIN_TYPE_NAME", "OTHER_TYPE");
+		generic.put("PLUGIN_DESCRIPTION", "OPT='value'");
+		generic.put("UDT_LOB_COUNT", 0);
+		generic.put("UDT_LARGE_BINARY_COUNT", 0);
+		generic.put("UDT_ADT_COUNT", 0);
+		calls.set(0);
+		var pluginColumns = reader.getAll(connection, context);
+		assertEquals(2, calls.get(), "Generic plugin lookup must stay set-based");
+		var plugin = pluginColumns.stream().filter(c -> "T".equals(c.getTableName())).findFirst().orElseThrow();
+		assertEquals(com.sqlapp.data.db.datatype.DataType.OTHER, plugin.getDataType());
+		assertEquals("Y", plugin.getSpecifics().get("hirdb.PLUGIN_TYPE"));
+		assertEquals("OPT='value'", plugin.getSpecifics().get("hirdb.PLUGIN_DESCRIPTION"));
 	}
 
 	@Test
@@ -205,11 +244,11 @@ class HiRDBMetadataTest {
 						column("B", "U", "TEXT", "MVARCHAR", java.sql.Types.VARCHAR, 100)));
 			}
 			return switch (method.getName()) {
-			case "getDatabaseProductName" -> "HiRDB";
-			case "getDatabaseProductVersion" -> "10.08";
-			case "getDatabaseMajorVersion" -> 10;
-			case "getDatabaseMinorVersion" -> 8;
-			default -> FakeJdbc.fallback(method.getReturnType());
+				case "getDatabaseProductName" -> "HiRDB";
+				case "getDatabaseProductVersion" -> "10.08";
+				case "getDatabaseMajorVersion" -> 10;
+				case "getDatabaseMinorVersion" -> 8;
+				default -> FakeJdbc.fallback(method.getReturnType());
 			};
 		});
 		var base = FakeJdbc.connection(calls, queries, sql -> List.of());
@@ -278,7 +317,7 @@ class HiRDBMetadataTest {
 				return List.of(index("A", "T", "PK_T", "C", "Y", "A"), index("A", "U", "IX_U", "C", null, "A"));
 			if (sql.contains("MASTER.SQL_CHECKS") && includeChecks.get())
 				return List.of(row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "CONSTRAINT_NAME", "CK_U", "CHK_SOURCE_LEN",
-						5, "CHK_SOURCE", new byte[] { 67, 32, 62, 32, 48 }, "CHECK_PEND2", null));
+						5, "CHK_SOURCE", new byte[]{67, 32, 62, 32, 48}, "CHECK_PEND2", null));
 			return List.of();
 		});
 		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {

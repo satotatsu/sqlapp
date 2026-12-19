@@ -63,6 +63,7 @@ public class HiRDBSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Index.class, SqlType.CREATE, HiRDBCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, HiRDBDropIndexFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, HiRDBCreateViewFactory.class);
+        registerSqlFactory(View.class, SqlType.DROP, HiRDBDropViewFactory.class);
 		registerSqlFactory(Table.class, SqlType.SET_COMMENT, HiRDBSetCommentFactory.class);
 		registerSqlFactory(Column.class, SqlType.SET_COMMENT, HiRDBSetCommentFactory.class);
 		for (Class<?> type : new Class<?>[] { Table.class, Schema.class, Catalog.class }) {

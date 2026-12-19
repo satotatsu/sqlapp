@@ -37,7 +37,7 @@ var sql = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
 
 - テーブルの別名は `target_` と `source_` です。マージの条件や値に独自の `TableOptions` の式を使う場合は、
   この名前を使う必要があります。
-- Db2、Firebird、Informix、SAP ASE、Verticaではバインド値に型が必要なため、列の型にキャストします。
+- PostgreSQL 15以降、Db2、Firebird、Informix、SAP ASE、Verticaではバインド値に型が必要なため、列の型にキャストします。
 - 列より長い値は、切り詰めずに拒否します。ただし、ANSI準拠でないInformixデータベースと、
   `string_rtruncation` を有効にしていないSAP ASEは例外です。この場合は `INSERT` と同じくサーバーが切り詰めます。
 - Spannerは主キーだけで照合し、挿入時と更新時に同じ値を書き込みます。そのため、別のマージキー、

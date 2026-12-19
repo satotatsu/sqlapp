@@ -75,7 +75,7 @@ final class SqliteTableSource {
 				if (expression != null && !expression.equals(column.getName()))
 					builder._add(expression);
 				else
-					builder._add("_source_.").name(column);
+					builder._add("source_.").name(column);
 			};
 			if (column.getDefaultValue() == null)
 				value.run();
@@ -85,6 +85,6 @@ final class SqliteTableSource {
 					builder.comma()._add(column.getDefaultValue());
 				});
 		}
-		builder.lineBreak().from().name(source, true)._add(" AS _source_");
+		builder.lineBreak().from().name(source, true)._add(" AS source_");
 	}
 }

@@ -38,8 +38,9 @@ import com.sqlapp.jdbc.ExResultSet;
 public class HiRDBIndexReader extends IndexReader {
 	/**
 	 * Creates this HiRDB component.
-	 * 
-	 * @param dialect owning dialect
+	 *
+	 * @param dialect
+	 *            owning dialect
 	 */
 	public HiRDBIndexReader(Dialect dialect) {
 		super(dialect);
@@ -48,6 +49,7 @@ public class HiRDBIndexReader extends IndexReader {
 	@Override
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		Map<List<String>, Index> result = new LinkedHashMap<>();
+		var partial = new java.util.HashSet<Index>();
 		var partitioned = new java.util.HashSet<Index>();
 		var shapes = new java.util.IdentityHashMap<Index, int[]>();
 		var counts = new java.util.IdentityHashMap<Index, Integer>();
@@ -70,13 +72,23 @@ public class HiRDBIndexReader extends IndexReader {
 				index.setUnique("U".equals(getString(rs, "UNIQUE_TYPE")));
 				index.setTableSpaceName(getString(rs, "RDAREA_NAME"));
 				index.setIndexType("Y".equals(getString(rs, "CLUSTER_KEY")) ? IndexType.Clustered : null);
+				if (rs.getInt("N_PARTIAL_STRUCTURE_PATHS") > 0) {
+					if (rs.getInt("N_PARTIAL_STRUCTURE_PATHS") != 1)
+						throw new SQLException("Expected one HiRDB partial XML path");
+					partial.add(index);
+					index.setIndexType(IndexType.Xml);
+					String tag = getString(rs, "USING_UNIQUE_TAG");
+					if (tag != null)
+						index.getSpecifics().put("hirdb.PARTIAL_UNIQUE_TAG", tag);
+				}
 				String pluginType = getString(rs, "INDEX_TYPE_NAME");
 				if (pluginType != null) {
-					if (!"IXXML".equals(pluginType) || !"MASTER".equals(getString(rs, "INDEX_TYPE_OWNER"))
-							|| rs.getInt("N_PARTIAL_STRUCTURE_PATHS") > 0)
+					if (getString(rs, "INDEX_TYPE_OWNER") == null || rs.getInt("N_PARTIAL_STRUCTURE_PATHS") > 0)
 						throw new SQLException("Unsupported HiRDB plugin index: " + name + " / " + pluginType);
-					index.setIndexType(IndexType.Xml);
-					index.getSpecifics().put("hirdb.INDEX_TYPE_OWNER", "MASTER");
+					index.setIndexType("MASTER".equals(getString(rs, "INDEX_TYPE_OWNER")) && "IXXML".equals(pluginType)
+							? IndexType.Xml
+							: IndexType.Other);
+					index.getSpecifics().put("hirdb.INDEX_TYPE_OWNER", getString(rs, "INDEX_TYPE_OWNER"));
 					index.getSpecifics().put("hirdb.INDEX_TYPE_NAME", pluginType);
 					String options = rs.getString("PLUGIN_DESCRIPTION");
 					if (options != null)
@@ -93,7 +105,7 @@ public class HiRDBIndexReader extends IndexReader {
 					excludedColumnCounts.put(index, rs.getInt("COLUMN_COUNT"));
 				}
 				String order = getString(rs, "ASC_DESC");
-				if (index.getIndexType() != IndexType.Xml) {
+				if (pluginType == null) {
 					Object free = rs.getObject("FREE_AREA");
 					if (free != null)
 						index.getSpecifics().put("hirdb.FREE_AREA", free.toString());
@@ -107,6 +119,40 @@ public class HiRDBIndexReader extends IndexReader {
 						.setOrder("D".equals(order) ? Order.Desc : Order.Asc));
 			}
 		});
+		if (!partial.isEmpty()) {
+			execute(connection, getSqlNodeCache().getString("index-xml-paths.sql"), context,
+					new HiRDBResultSetNextHandler() {
+						@Override
+						public void handleResultSetNext(ExResultSet rs) throws SQLException {
+							var index = result.get(List.of(getString(rs, "TABLE_SCHEMA"), getString(rs, "TABLE_NAME"),
+									getString(rs, "INDEX_NAME")));
+							if (index == null || !partial.contains(index))
+								return;
+							if (rs.getInt("PARTIAL_STRUCTURE_PATH_ORDER") != 1
+									|| index.getSpecifics().containsKey("hirdb.PARTIAL_PATH"))
+								throw new SQLException("Unexpected HiRDB partial XML path count");
+							String path = rs.getString("PARTIAL_STRUCTURE_PATH");
+							if (path == null || path.isBlank())
+								throw new SQLException("Missing HiRDB partial XML path");
+							index.getSpecifics().put("hirdb.PARTIAL_PATH", path);
+							String type = getString(rs, "DATA_TYPE"), length = getString(rs, "DATA_LENGTH");
+							if ("DECIMAL".equals(type)) {
+								if (length == null || !length.matches("\\([0-9]+(?:, *[0-9]+)?\\)"))
+									throw new SQLException("Invalid HiRDB partial decimal length: " + length);
+								type += length.replace(" ", "");
+							} else if ("VARCHAR".equals(type)) {
+								if (length == null || !length.trim().matches("[0-9]+"))
+									throw new SQLException("Invalid HiRDB partial character length: " + length);
+								type += "(" + length.trim() + ")";
+							} else if (!"INTEGER".equals(type) && !"FLOAT".equals(type))
+								throw new SQLException("Unknown HiRDB partial XML key type: " + type);
+							index.getSpecifics().put("hirdb.PARTIAL_TYPE", type);
+						}
+					});
+			for (var index : partial)
+				if (!index.getSpecifics().containsKey("hirdb.PARTIAL_PATH"))
+					throw new IllegalStateException("Missing HiRDB partial XML metadata: " + index.getName());
+		}
 		if (!partitioned.isEmpty())
 			execute(connection, getSqlNodeCache().getString("index-partitions.sql"), context,
 					new HiRDBResultSetNextHandler() {
@@ -124,7 +170,7 @@ public class HiRDBIndexReader extends IndexReader {
 								if (width < 2 || width != rs.getInt("MIN_MATRIX_WIDTH") || count < 4
 										|| count % width != 0)
 									throw new SQLException("Incomplete HiRDB matrix index shape");
-								var previous = shapes.putIfAbsent(index, new int[] { count / width, width });
+								var previous = shapes.putIfAbsent(index, new int[]{count / width, width});
 								if (previous != null && (previous[0] != count / width || previous[1] != width))
 									throw new SQLException("Inconsistent HiRDB matrix index shape");
 							}

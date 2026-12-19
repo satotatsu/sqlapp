@@ -61,5 +61,6 @@ include(
 , 'sqlapp-elk-svg'
 , 'sqlapp-jdbc'
 , 'sqlapp-jdbc-spring'
+, 'sqlapp-jdbc-spring-boot-starter'
 , 'sqlapp-swing'
 )

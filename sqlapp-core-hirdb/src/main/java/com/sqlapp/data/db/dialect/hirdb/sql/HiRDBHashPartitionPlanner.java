@@ -19,7 +19,6 @@
 package com.sqlapp.data.db.dialect.hirdb.sql;
 
 import java.util.*;
-import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.hirdb.*;
 import com.sqlapp.data.schemas.*;
 
@@ -31,10 +30,13 @@ public final class HiRDBHashPartitionPlanner {
 	/**
 	 * Plans appended RD areas while preserving all logical definitions and old
 	 * placement.
-	 * 
-	 * @param dialect  identifier quoting dialect
-	 * @param original current complete table
-	 * @param target   target complete table
+	 *
+	 * @param dialect
+	 *            identifier quoting dialect
+	 * @param original
+	 *            current complete table
+	 * @param target
+	 *            target complete table
 	 * @return ordered SQL and explicit rebalance requirement
 	 */
 	public static HiRDBHashPartitionChangePlan plan(HiRDB dialect, Table original, Table target) {
@@ -48,13 +50,13 @@ public final class HiRDBHashPartitionPlanner {
 			HiRDBPartitionSupport.validate(t);
 			var p = t.getPartitioning();
 			if (p == null || p.getPartitioningType() != PartitioningType.Hash || p.getSubPartitioningType() != null)
-				throw new UnsupportedOperationException("HASH append requires one HASH dimension");
-			for (var c : t.getColumns()) {
-				if (Set.of(DataType.STRUCT, DataType.OTHER, DataType.SQLXML).contains(c.getDataType())
-						|| c.getSpecifics().containsKey("hirdb.UDT_NAME"))
-					throw new UnsupportedOperationException("HASH UDT/plugin LOB append is not implemented");
+				throw new UnsupportedOperationException(
+						"HiRDB ADD RDAREA requires a one-dimensional HASH table; matrix HASH axes cannot be expanded by this operation");
+			for (var c : t.getColumns())
 				HiRDBSqlSupport.validateColumn(c);
-			}
+			for (var index : t.getIndexes())
+				if (index.getIndexType() == IndexType.Xml || index.getIndexType() == IndexType.Other)
+					dialect.createSqlFactoryRegistry().createSql(index, com.sqlapp.data.db.sql.SqlType.CREATE);
 		}
 		var before = original.getPartitioning();
 		var after = target.getPartitioning();
@@ -91,8 +93,29 @@ public final class HiRDBHashPartitionPlanner {
 			var b = builders.get();
 			b._add("ALTER TABLE ").name(target, decorateSchemaName)._add(" ADD RDAREA ").name(newAreas.get(n));
 			boolean columns = false, indexes = false;
+			for (var column : target.getColumns()) {
+				var attributes = HiRDBColumnSupport.attributePartitions(column);
+				if (attributes.isEmpty())
+					continue;
+				b._add(columns ? ", " : " FOR COLUMN ").name(column.getName())._add(" ALLOCATE(");
+				columns = true;
+				int attribute = 0;
+				for (var entry : attributes.entrySet()) {
+					b.comma(attribute++ > 0);
+					int level = 0;
+					for (String component : entry.getKey().split("\\.\\.")) {
+						if (level++ > 0)
+							b._add("..");
+						b.name(component);
+					}
+					b._add(" IN (").name(entry.getValue().get(n))._add(")");
+				}
+				b._add(")");
+			}
 			for (var e : newStorage.entrySet()) {
 				String key = e.getKey();
+				if (key.startsWith("ATTRIBUTE:"))
+					continue;
 				if (key.startsWith("COLUMN:")) {
 					b._add(columns ? ", " : " FOR COLUMN ").name(key.substring(7));
 					columns = true;

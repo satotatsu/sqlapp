@@ -82,7 +82,7 @@ public class HiRDBTableReader extends TableReader {
 				if (checkCount > 0 && ((HiRDB) getDialect()).getMetadataCharset() == null)
 					throw new SQLException("Set " + HiRDB.METADATA_CHARSET_OPTION + " to read binary CHECK source for "
 							+ schema + "." + table.getName());
-				for (String field : List.of("FIX_TABLE", "DCOLUMN_NAME", "SHARED")) {
+				for (String field : List.of("FIX_TABLE", "DCOLUMN_NAME", "SHARED", "INSERT_ONLY", "DELETE_PROHIBIT_TERM_TYPE", "DELETE_PROHIBIT_TERM")) {
 					String value = getString(rs, field);
 					if (value != null && !value.isBlank())
 						table.getSpecifics().put("hirdb." + field, value);

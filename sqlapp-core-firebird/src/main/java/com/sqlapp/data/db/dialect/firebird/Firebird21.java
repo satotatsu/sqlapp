@@ -31,6 +31,11 @@ public class Firebird21 extends Firebird20 {
 	}
 
 	@Override
+	public boolean supportsMerge() {
+		return true;
+	}
+
+	@Override
 	public boolean equals(final Object obj) {
 		if (!super.equals(obj)) {
 			return false;

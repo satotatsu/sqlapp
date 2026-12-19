@@ -67,25 +67,25 @@ public class Postgres150MergeSqlFactoryTest extends AbstractPostgresSqlFactoryTe
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO "tableA" /*テーブル名_tableA*/AS _target_
+				MERGE INTO "tableA" /*テーブル名_tableA*/AS target_
 				USING (
 					VALUES (
-						  /*cola*/0
-						, /*colb*/''
-						, CURRENT_TIMESTAMP
-						, COALESCE(/*updated_at*/CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-						, 0
+						  CAST(/*cola*/0 AS INT)
+						, CAST(/*colb*/'' AS VARCHAR)
+						, CAST(CURRENT_TIMESTAMP AS TIMESTAMP)
+						, CAST(COALESCE(/*updated_at*/CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) AS TIMESTAMP)
+						, CAST(0 AS INT)
 					)
 				)
-				AS _source_ ( cola, colb, created_at, updated_at, lock_version )
+				AS source_ ( cola, colb, created_at, updated_at, lock_version )
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = COALESCE( _target_.lock_version, 0 ) + 1
+						SET colb = source_.colb
+						, updated_at = source_.updated_at
+						, lock_version = COALESCE( target_.lock_version, 0 ) + 1
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -97,11 +97,11 @@ public class Postgres150MergeSqlFactoryTest extends AbstractPostgresSqlFactoryTe
 					)
 					VALUES
 					(
-						_source_.cola
-						, _source_.colb
-						, _source_.created_at
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.cola
+						, source_.colb
+						, source_.created_at
+						, source_.updated_at
+						, source_.lock_version
 					)
 				""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
@@ -114,25 +114,25 @@ public class Postgres150MergeSqlFactoryTest extends AbstractPostgresSqlFactoryTe
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO "tableA" /*テーブル名_tableA*/AS _target_
+				MERGE INTO "tableA" /*テーブル名_tableA*/AS target_
 				USING (
 					VALUES (
-						  /*cola*/0
-						, /*colb*/''
-						, CURRENT_TIMESTAMP
-						, CURRENT_TIMESTAMP
-						, 0
+						  CAST(/*cola*/0 AS INT)
+						, CAST(/*colb*/'' AS VARCHAR)
+						, CAST(CURRENT_TIMESTAMP AS TIMESTAMP)
+						, CAST(CURRENT_TIMESTAMP AS TIMESTAMP)
+						, CAST(0 AS INT)
 					)
 				)
-				AS _source_ ( cola, colb, created_at, updated_at, lock_version )
+				AS source_ ( cola, colb, created_at, updated_at, lock_version )
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = _target_.lock_version + 1
+						SET colb = source_.colb
+						, updated_at = source_.updated_at
+						, lock_version = target_.lock_version + 1
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -144,11 +144,11 @@ public class Postgres150MergeSqlFactoryTest extends AbstractPostgresSqlFactoryTe
 					)
 					VALUES
 					(
-						_source_.cola
-						, _source_.colb
-						, _source_.created_at
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.cola
+						, source_.colb
+						, source_.created_at
+						, source_.updated_at
+						, source_.lock_version
 					)
 					""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());

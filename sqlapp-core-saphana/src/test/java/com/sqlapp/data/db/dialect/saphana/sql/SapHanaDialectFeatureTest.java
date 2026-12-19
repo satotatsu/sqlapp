@@ -95,8 +95,8 @@ class SapHanaDialectFeatureTest {
 			assertFalse(merge.contains("PRICE * 2"), merge);
 			assertFalse(merge.contains("AS TOTAL"), merge);
 			assertTrue(merge.contains("/*ID*/0 AS ID"), merge);
-			assertFalse(merge.contains("_source_ ("), merge);
-			assertFalse(merge.contains("_target_.TOTAL"), merge);
+			assertFalse(merge.contains("source_ ("), merge);
+			assertFalse(merge.contains("target_.TOTAL"), merge);
 			String ddl = registry.createSql(table, SqlType.CREATE).getFirst().getSqlText();
 			assertTrue(ddl.contains("GENERATED ALWAYS AS (PRICE * 2)"), ddl);
 		}

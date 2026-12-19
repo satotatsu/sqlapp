@@ -40,15 +40,75 @@ public final class HiRDBNativeLoad {
 
 	/**
 	 * Writes an append-only extended-DAT package for a native local server utility.
+	 * XML String values use the server charset with a matching declaration; encoded
+	 * XML byte arrays are preserved.
 	 *
-	 * @param table         complete destination model with input rows in column
-	 *                      order
-	 * @param directory     new package directory (must not exist)
-	 * @param serverCharset actual local server's input character encoding
+	 * @param table
+	 *            complete destination model with input rows in column order
+	 * @param directory
+	 *            new package directory (must not exist)
+	 * @param serverCharset
+	 *            actual local server's input character encoding
 	 * @return one-shot native execution plan with reviewable files
-	 * @throws IOException on file, encoding or data validation failures
+	 * @throws IOException
+	 *             on file, encoding or data validation failures
 	 */
 	public static Plan prepare(Table table, Path directory, Charset serverCharset) throws IOException {
+		return prepareRows(table, () -> table.getRows().stream().<Values>map(row -> column -> {
+			if (row.isUnset(column))
+				throw new IOException("Explicit native value required: " + column.getName());
+			if (row.getOption(column) != null)
+				throw new IOException("Native DAT does not accept row value options: " + column.getName());
+			return row.get(column);
+		}).iterator(), directory, serverCharset);
+	}
+
+	/**
+	 * Prepares rows lazily without Schema Row's eager value conversion. Keys must
+	 * exactly name every canonical column. Each consumed stream is closed; values
+	 * in unconsumed rows remain owned by the caller.
+	 *
+	 * @param table
+	 *            canonical destination columns and constraints
+	 * @param rows
+	 *            lazy raw values, including BLOB streams and XML readers
+	 * @param directory
+	 *            new package directory
+	 * @param serverCharset
+	 *            actual server input encoding
+	 * @return reviewable one-shot plan
+	 * @throws IOException
+	 *             on input, encoding or file failures
+	 */
+	public static Plan prepare(Table table, Iterable<? extends Map<String, ?>> rows, Path directory,
+			Charset serverCharset) throws IOException {
+		Objects.requireNonNull(rows);
+		return prepareRows(table, () -> new Iterator<Values>() {
+			private final Iterator<? extends Map<String, ?>> source = rows.iterator();
+			public boolean hasNext() {
+				return source.hasNext();
+			}
+			public Values next() {
+				var row = Objects.requireNonNull(source.next(), "Native input row");
+				for (String name : row.keySet())
+					if (name == null || !table.getColumns().contains(name))
+						throw new IllegalArgumentException("Unknown native input column: " + name);
+				return column -> {
+					if (!row.containsKey(column.getName()))
+						throw new IOException("Explicit native value required: " + column.getName());
+					return row.get(column.getName());
+				};
+			}
+		}, directory, serverCharset);
+	}
+
+	@FunctionalInterface
+	private interface Values {
+		Object get(Column column) throws IOException;
+	}
+
+	private static Plan prepareRows(Table table, Iterable<Values> inputRows, Path directory, Charset serverCharset)
+			throws IOException {
 		Objects.requireNonNull(table);
 		Objects.requireNonNull(serverCharset);
 		if (!Arrays.equals("abc".getBytes(serverCharset), new byte[] { 97, 98, 99 }))
@@ -60,13 +120,16 @@ public final class HiRDBNativeLoad {
 			throw new IllegalArgumentException("pdload requires a permanent table with columns");
 		for (var col : table.getColumns()) {
 			if (!Set.of(DataType.INT, DataType.SMALLINT, DataType.DECIMAL, DataType.NUMERIC, DataType.CHAR,
-					DataType.VARCHAR, DataType.BLOB).contains(col.getDataType())
-					|| col.getSpecifics().containsKey("hirdb.UDT_NAME")
+					DataType.VARCHAR, DataType.NCHAR, DataType.NVARCHAR, DataType.REAL, DataType.DOUBLE, DataType.FLOAT,
+					DataType.DATE, DataType.TIME, DataType.TIMESTAMP, DataType.BINARY, DataType.VARBINARY,
+					DataType.INTERVAL_YEAR_TO_DAY, DataType.INTERVAL_HOUR_TO_SECOND, DataType.BLOB, DataType.SQLXML)
+					.contains(col.getDataType()) || col.getSpecifics().containsKey("hirdb.UDT_NAME")
 					|| col.getSpecifics().containsKey("hirdb.SYSTEM_GENERATED"))
 				throw new UnsupportedOperationException("Native DAT column is not supported: " + col.getName());
 			if (col.getArrayDimension() != 0 && (col.getArrayDimension() != 1 || col.getArrayDimensionLowerBound() != 1
 					|| col.getArrayDimensionUpperBound() < 2 || col.getArrayDimensionUpperBound() > 30000
-					|| col.getDataType() == DataType.BLOB))
+					|| Set.of(DataType.BLOB, DataType.SQLXML, DataType.BINARY, DataType.VARBINARY)
+							.contains(col.getDataType())))
 				throw new UnsupportedOperationException(
 						"Native DAT arrays require supported scalar elements and inclusive bounds 1..N");
 			if (col.getDataType() == DataType.BLOB && (col.getLength() == null || col.getLength() < 1))
@@ -77,9 +140,12 @@ public final class HiRDBNativeLoad {
 				throw new UnsupportedOperationException(
 						"Native load requires separate verification of non-primary constraints");
 		for (var index : table.getIndexes())
-			if (index.getIndexType() != null && index.getIndexType() != IndexType.BTree)
-				throw new UnsupportedOperationException(
-						"Native DAT loading of cluster/plugin indexes is not implemented");
+			if (index.getIndexType() != null && index.getIndexType() != IndexType.BTree
+					&& index.getIndexType() != IndexType.Xml
+					&& !(index.getIndexType() == IndexType.Other
+							&& "MASTER".equals(index.getSpecifics().get("hirdb.INDEX_TYPE_OWNER"))
+							&& "IXXML".equals(index.getSpecifics().get("hirdb.INDEX_TYPE_NAME"))))
+				throw new UnsupportedOperationException("Native DAT loading supports B-tree and IXXML indexes only");
 		directory = directory.toAbsolutePath().normalize();
 		String sourcePath = directory.resolve("input.dat").toString();
 		if (sourcePath.chars().anyMatch(ch -> ch == '"' || ch == '\r' || ch == '\n' || ch == 0))
@@ -90,36 +156,47 @@ public final class HiRDBNativeLoad {
 		int maximum = 1;
 		var artifacts = new LinkedHashMap<Path, byte[]>();
 		boolean hasBlob = table.getColumns().stream().anyMatch(c -> c.getDataType() == DataType.BLOB);
+		boolean hasXml = table.getColumns().stream().anyMatch(c -> c.getDataType() == DataType.SQLXML);
 		boolean hasArray = table.getColumns().stream().anyMatch(c -> c.getArrayDimension() > 0);
-		try (var out = Files.newBufferedWriter(input, serverCharset, StandardOpenOption.CREATE_NEW)) {
-			for (var row : table.getRows()) {
-				var line = new StringJoiner(",");
+		try (var out = Files.newOutputStream(input, StandardOpenOption.CREATE_NEW)) {
+			for (var row : inputRows) {
+				var line = new ByteArrayOutputStream();
+				int ordinal = 0;
 				for (var col : table.getColumns()) {
-					if (row.isUnset(col))
-						throw new IOException("Explicit native value required: " + col.getName());
-					if (row.getOption(col) != null)
-						throw new IOException("Native DAT does not accept row value options: " + col.getName());
+					if (ordinal++ > 0)
+						line.write(',');
 					Object value = row.get(col);
-					if (col.getDataType() == DataType.BLOB && value != null) {
-						if (!(value instanceof byte[] bytes))
-							throw new IOException("Native BLOB requires byte[]: " + col.getName());
-						if (bytes.length > col.getLength())
-							throw new IOException("Native BLOB length exceeded: " + col.getName());
-						Path file = directory.resolve("lob-" + rows + "-" + col.getOrdinal() + ".bin");
-						Files.write(file, bytes, StandardOpenOption.CREATE_NEW);
-						artifacts.put(file, digest(file));
-						line.add("\"" + file + "\"");
-					} else if (col.getArrayDimension() > 0)
-						line.add(array(value, col, serverCharset));
-					else
-						line.add(value(value, col, serverCharset));
+					if ((col.getDataType() == DataType.SQLXML || col.getDataType() == DataType.BLOB) && value != null) {
+						Path file = directory.resolve((col.getDataType() == DataType.SQLXML ? "xml-" : "lob-") + rows
+								+ "-" + col.getOrdinal() + (col.getDataType() == DataType.SQLXML ? ".xml" : ".bin"));
+						artifacts.put(file, HiRDBNativeLobWriter.write(value, col.getDataType(), col.getLength(), file,
+								serverCharset));
+						line.write(encode("\"" + file + "\"", serverCharset));
+					} else if (value != null
+							&& (col.getDataType() == DataType.BINARY || col.getDataType() == DataType.VARBINARY)) {
+						if (!(value instanceof byte[] bytes) || col.getLength() == null
+								|| bytes.length > col.getLength() || bytes.length > 1_000_000 || bytes.length == 0)
+							throw new IOException(
+									"Native BINARY requires nonempty byte[] within declared length; empty DAT binary maps to NULL");
+						line.write('"');
+						for (byte item : bytes) {
+							line.write(item);
+							if (item == '"')
+								line.write(item);
+						}
+						line.write('"');
+					} else
+						line.write(encode(col.getArrayDimension() > 0
+								? array(value, col, serverCharset)
+								: value(value, col, serverCharset), serverCharset));
+					if (line.size() > 1_000_000)
+						throw new IOException("Native DAT record exceeds 1000000 bytes");
 				}
-				String text = line + "\n";
-				int length = encode(text, serverCharset).length;
-				if (length > 1_000_000)
+				line.write('\n');
+				if (line.size() > 1_000_000)
 					throw new IOException("Native DAT record exceeds 1000000 bytes");
-				maximum = Math.max(maximum, length);
-				out.write(text);
+				maximum = Math.max(maximum, line.size());
+				line.writeTo(out);
 				rows++;
 			}
 		}
@@ -127,11 +204,13 @@ public final class HiRDBNativeLoad {
 		String text = "source \"" + sourcePath + "\" error=\"" + directory.resolve("error.log") + "\" maxreclen="
 				+ Math.max(32, (maximum + 1023) / 1024) + "\n" + "extdat\n" + (hasArray ? "array elmtype=vv\n" : "")
 				+ (hasBlob ? "lobdata\nlobmid localhost:\"" + directory.resolve("lob.mid") + "\"\n" : "")
-				+ "option null_string=null dataerr=rollback lengover=err\n";
+				+ "option null_string=null dataerr=rollback lengover=err" + (hasXml ? " whitespace=preserve" : "")
+				+ "\n";
 		Files.write(control, encode(text, serverCharset), StandardOpenOption.CREATE_NEW);
 		artifacts.put(input, digest(input));
 		artifacts.put(control, digest(control));
-		return new Plan(table.getSchemaName() + "." + table.getName(), input, control, rows, artifacts, hasBlob);
+		return new Plan(table.getSchemaName() + "." + table.getName(), input, control, rows, artifacts, hasBlob,
+				hasXml);
 	}
 
 	private static String array(Object value, Column column, Charset charset) throws IOException {
@@ -148,14 +227,26 @@ public final class HiRDBNativeLoad {
 			throw new IOException("Empty native array maps to NULL: " + column.getName());
 		var scalar = column.clone().setArrayDimension(0).setArrayDimensionLowerBound(0).setArrayDimensionUpperBound(0)
 				.setNotNull(false);
-		var result = new StringJoiner(",");
-		result.add(Integer.toString(size));
-		if (value instanceof Collection<?> values)
-			for (Object element : values)
-				result.add(element(element, scalar, charset));
-		else
-			for (int n = 0; n < size; n++)
-				result.add(element(java.lang.reflect.Array.get(value, n), scalar, charset));
+		var result = new StringBuilder(Integer.toString(size));
+		long bytes = result.length();
+		Iterator<?> elements = value instanceof Collection<?> collection
+				? collection.iterator()
+				: new Iterator<Object>() {
+					int position;
+					public boolean hasNext() {
+						return position < size;
+					}
+					public Object next() {
+						return java.lang.reflect.Array.get(value, position++);
+					}
+				};
+		while (elements.hasNext()) {
+			String item = element(elements.next(), scalar, charset);
+			bytes += 1 + encode(item, charset).length;
+			if (bytes > 1_000_000)
+				throw new IOException("Native DAT array exceeds maximum record length");
+			result.append(',').append(item);
+		}
 		return result.toString();
 	}
 
@@ -186,17 +277,88 @@ public final class HiRDBNativeLoad {
 			return "";
 		}
 		try {
-			if (col.getDataType() == DataType.CHAR || col.getDataType() == DataType.VARCHAR) {
+			if (Set.of(DataType.CHAR, DataType.VARCHAR, DataType.NCHAR, DataType.NVARCHAR)
+					.contains(col.getDataType())) {
 				String text = Converters.getDefault().convertObject(value, String.class);
 				if (text == null || text.isEmpty() || text.equals("*")
 						|| text.chars().anyMatch(c -> c == 0 || c == '\r' || c == '\n'))
 					throw new IOException(
 							"Native DAT cannot preserve empty, null-marker or multiline text in this mode: "
 									+ col.getName());
-				if (col.getLength() == null || encode(text, charset).length > col.getLength())
+				if (col.getLength() == null
+						|| (col.getDataType() == DataType.NCHAR || col.getDataType() == DataType.NVARCHAR
+								? text.codePointCount(0, text.length())
+								: encode(text, charset).length) > col.getLength())
 					throw new IOException("Native character byte length exceeded: " + col.getName());
 				return "\"" + text.replace("\"", "\"\"") + "\"";
 			}
+			if (col.getDataType() == DataType.DATE) {
+				java.time.LocalDate date = value instanceof java.time.LocalDate d
+						? d
+						: value instanceof java.sql.Date d
+								? d.toLocalDate()
+								: value instanceof String text
+										? java.time.LocalDate.parse(text)
+										: Converters.getDefault().convertObject(value, java.sql.Date.class)
+												.toLocalDate();
+				if (date.getYear() < 1 || date.getYear() > 9999)
+					throw new IOException("Native DATE year must be 1..9999");
+				return "\"" + date + "\"";
+			}
+			if (col.getDataType() == DataType.TIME) {
+				java.time.LocalTime time = value instanceof java.time.LocalTime t
+						? t
+						: value instanceof java.sql.Time t
+								? t.toLocalTime()
+								: value instanceof String text
+										? java.time.LocalTime.parse(text)
+										: Converters.getDefault().convertObject(value, java.sql.Time.class)
+												.toLocalTime();
+				if (time.getNano() != 0)
+					throw new IOException("Native TIME cannot preserve fractional seconds");
+				return "\"" + time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)) + "\"";
+			}
+			if (col.getDataType() == DataType.TIMESTAMP) {
+				java.time.LocalDateTime time = value instanceof java.time.LocalDateTime t
+						? t
+						: value instanceof java.sql.Timestamp t
+								? t.toLocalDateTime()
+								: value instanceof String text
+										? java.time.LocalDateTime.parse(text.replace(' ', 'T'))
+										: Converters.getDefault().convertObject(value, java.sql.Timestamp.class)
+												.toLocalDateTime();
+				int precision = col.getLength() == null ? 0 : col.getLength().intValue();
+				if (!Set.of(0, 2, 4, 6).contains(precision) || time.getYear() < 1 || time.getYear() > 9999)
+					throw new IOException("Native TIMESTAMP requires year 1..9999 and precision 0,2,4,6");
+				int unit = (int) Math.pow(10, 9 - precision);
+				if (time.getNano() % unit != 0)
+					throw new IOException("Native TIMESTAMP fractional precision would be lost");
+				String text = time
+						.format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT));
+				if (precision > 0)
+					text += "." + String.format(Locale.ROOT, "%09d", time.getNano()).substring(0, precision);
+				return "\"" + text + "\"";
+			}
+			if (Set.of(DataType.REAL, DataType.DOUBLE, DataType.FLOAT).contains(col.getDataType())) {
+				if (col.getDataType() == DataType.REAL) {
+					float number = Converters.getDefault().convertObject(value, Float.class);
+					rejectUnderflow(value, number);
+					if (!Float.isFinite(number) || number != 0 && Math.abs(number) < Float.MIN_NORMAL)
+						throw new IOException("Native SMALLFLT requires finite normal values or zero");
+					// pdload compares the decimal against SMALLFLT's maximum before
+					// rounding. Float.toString(MAX_VALUE) is slightly above that
+					// limit; widening preserves the exact float at parse time.
+					return Double.toString((double) number);
+				}
+				double number = Converters.getDefault().convertObject(value, Double.class);
+				rejectUnderflow(value, number);
+				if (!Double.isFinite(number) || number != 0 && Math.abs(number) < Double.MIN_NORMAL)
+					throw new IOException("Native FLOAT requires finite normal values or zero");
+				return Double.toString(number);
+			}
+			if (col.getDataType() == DataType.INTERVAL_YEAR_TO_DAY
+					|| col.getDataType() == DataType.INTERVAL_HOUR_TO_SECOND)
+				return new HiRDBIntervalJdbcTypeHandler(col.getDataType()).literal(value);
 			BigDecimal decimal = Converters.getDefault().convertObject(value, BigDecimal.class);
 			if (decimal == null)
 				throw new IOException("Cannot convert native numeric value: " + col.getName());
@@ -212,8 +374,16 @@ public final class HiRDBNativeLoad {
 			if (col.getLength() == null || decimal.precision() > col.getLength())
 				throw new IOException("Native DECIMAL precision exceeded: " + col.getName());
 			return decimal.toPlainString();
-		} catch (IllegalArgumentException | ArithmeticException ex) {
+		} catch (RuntimeException ex) {
 			throw new IOException("Invalid native value for " + col.getName(), ex);
+		}
+	}
+
+	private static void rejectUnderflow(Object value, double converted) throws IOException {
+		if (converted == 0) {
+			BigDecimal original = Converters.getDefault().convertObject(value, BigDecimal.class);
+			if (original != null && original.signum() != 0)
+				throw new IOException("Native floating input underflows to zero");
 		}
 	}
 
@@ -223,11 +393,15 @@ public final class HiRDBNativeLoad {
 
 	/**
 	 * Native completion information; nonzero exits may require server recovery.
-	 * 
-	 * @param exitCode     observed exit code, or -1 for timeout
-	 * @param timedOut     whether the wait bound expired (server outcome uncertain)
-	 * @param log          captured native output
-	 * @param suppliedRows input row count, not a verified database count
+	 *
+	 * @param exitCode
+	 *            observed exit code, or -1 for timeout
+	 * @param timedOut
+	 *            whether the wait bound expired (server outcome uncertain)
+	 * @param log
+	 *            captured native output
+	 * @param suppliedRows
+	 *            input row count, not a verified database count
 	 */
 	public record Result(int exitCode, boolean timedOut, Path log, long suppliedRows) {
 		/**
@@ -249,15 +423,17 @@ public final class HiRDBNativeLoad {
 		private final Path input, control;
 		private final long rows;
 		private final Map<Path, byte[]> artifacts;
-		private final boolean hasBlob;
+		private final boolean hasBlob, hasXml;
 
-		private Plan(String table, Path input, Path control, long rows, Map<Path, byte[]> artifacts, boolean hasBlob) {
+		private Plan(String table, Path input, Path control, long rows, Map<Path, byte[]> artifacts, boolean hasBlob,
+				boolean hasXml) {
 			this.table = table;
 			this.input = input;
 			this.control = control;
 			this.rows = rows;
 			this.artifacts = Map.copyOf(artifacts);
 			this.hasBlob = hasBlob;
+			this.hasXml = hasXml;
 		}
 
 		/**
@@ -299,7 +475,8 @@ public final class HiRDBNativeLoad {
 		/**
 		 * Builds an argument vector, without shell interpolation or credentials.
 		 *
-		 * @param executable explicit local pdload executable
+		 * @param executable
+		 *            explicit local pdload executable
 		 * @return append mode, per-row index update and full logging arguments
 		 */
 		public List<String> command(Path executable) {
@@ -308,6 +485,8 @@ public final class HiRDBNativeLoad {
 				result.add("-k");
 				result.add("f");
 			}
+			if (hasXml)
+				result.addAll(List.of("-K", "f", "-G", "xml"));
 			result.add(table);
 			result.add(control.toString());
 			return List.copyOf(result);
@@ -317,14 +496,18 @@ public final class HiRDBNativeLoad {
 		 * Executes once on the explicitly configured local server. Any abnormal result
 		 * requires reconciliation; never retry automatically.
 		 *
-		 * @param executable  explicit local pdload executable
-		 * @param environment native PDDIR/PDUSER and other installation variables;
-		 *                    credentials are passed only in the child environment
-		 * @param timeout     positive process wait bound
+		 * @param executable
+		 *            explicit local pdload executable
+		 * @param environment
+		 *            native PDDIR/PDUSER and other installation variables; credentials
+		 *            are passed only in the child environment
+		 * @param timeout
+		 *            positive process wait bound
 		 * @return exit/log information; callers must verify loaded values/counts
-		 * @throws IOException          for changed artifacts, invalid environment or
-		 *                              launch failures
-		 * @throws InterruptedException when interrupted (completion then uncertain)
+		 * @throws IOException
+		 *             for changed artifacts, invalid environment or launch failures
+		 * @throws InterruptedException
+		 *             when interrupted (completion then uncertain)
 		 */
 		public Result execute(Path executable, Map<String, String> environment, Duration timeout)
 				throws IOException, InterruptedException {

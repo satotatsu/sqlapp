@@ -35,7 +35,7 @@ final class HiRDBColumnSupport {
 		return "Y".equals(value);
 	}
 
-	private static java.util.Map<String, java.util.List<String>> attributePartitions(Column column) {
+	static java.util.Map<String, java.util.List<String>> attributePartitions(Column column) {
 		String prefix = "hirdb.LOB_ATTRIBUTE_PARTITION.";
 		var paths = new java.util.TreeSet<String>();
 		for (String key : column.getSpecifics().keySet())
@@ -54,6 +54,12 @@ final class HiRDBColumnSupport {
 	static void validate(Column column) {
 		var type = column.getDataType();
 		var values = column.getSpecifics();
+		if (values.containsKey("hirdb.PLUGIN_TYPE")
+				&& (!enabled(column, "PLUGIN_TYPE") || type != DataType.OTHER && type != DataType.STRUCT))
+			throw new IllegalArgumentException("PLUGIN_TYPE=Y requires a qualified abstract column");
+		if (values.containsKey("hirdb.PLUGIN_DESCRIPTION") && type != DataType.SQLXML
+				&& !enabled(column, "PLUGIN_TYPE"))
+			throw new IllegalArgumentException("Column PLUGIN_DESCRIPTION requires a plugin-provided type");
 		boolean defaults = enabled(column, "DEFAULT_COLUMN"), generated = enabled(column, "SYSTEM_GENERATED");
 		if (defaults && (!column.isNotNull() || column.getDefaultValue() != null || column.getArrayDimension() != 0
 				|| Set.of(DataType.SQLXML, DataType.OTHER, DataType.STRUCT).contains(type)))
@@ -139,13 +145,22 @@ final class HiRDBColumnSupport {
 		} else if (values.containsKey("hirdb.COMPRESS_PARTITION_BYTES")) {
 			throw new IllegalArgumentException("Compression partition bytes require COMPRESS_COLUMN=Y");
 		}
-		for (String name : Set.of("UPDATABLE", "RESERVED_COLUMN"))
-			if (values.containsKey("hirdb." + name))
-				throw new UnsupportedOperationException("HiRDB " + name + " generation is not implemented");
+        String update=values.get("hirdb.UPDATABLE"),reserved=values.get("hirdb.RESERVED_COLUMN");
+        if(update!=null && !Set.of("U","N").contains(update)) throw new IllegalArgumentException("UPDATABLE must be U (UPDATE) or N (UPDATE ONLY FROM NULL)");
+        if(reserved!=null && (!"R".equals(reserved) || type!=DataType.CHAR || column.getCharacterSet()!=null
+                || column.getTable()==null || !HiRDBPhysicalSupport.fixed(column.getTable()) || update!=null
+                || column.getDefaultValue()!=null || defaults || generated || column.getCheckConstraint()!=null || column.getArrayDimension()!=0))
+            throw new IllegalArgumentException("RESERVED_COLUMN=R requires a plain CHAR column in a FIX table without defaults, UPDATE or constraints");
+        if("N".equals(update) && (column.isNotNull() || type==DataType.BLOB
+                || Set.of(DataType.BINARY,DataType.VARBINARY).contains(type) && column.getLength()!=null && column.getLength()>32000
+                || column.getTable()!=null && HiRDBPhysicalSupport.fixed(column.getTable())))
+            throw new IllegalArgumentException("UPDATE ONLY FROM NULL requires a nullable non-FIX column without BLOB or large BINARY");
 	}
 
 	static void addStorage(Column column, AbstractSqlBuilder<?> builder) {
 		var values = column.getSpecifics();
+        if("R".equals(values.get("hirdb.RESERVED_COLUMN"))) builder._add(" FOR RESERVED");
+        if(values.get("hirdb.UPDATABLE")!=null) builder._add("N".equals(values.get("hirdb.UPDATABLE"))?" UPDATE ONLY FROM NULL":" UPDATE");
 		if (enabled(column, "SUPPRESS_INF"))
 			builder._add(" SUPPRESS");
 		var attributes = new java.util.TreeMap<String, String>();
@@ -190,6 +205,9 @@ final class HiRDBColumnSupport {
 				builder._add(")");
 			}
 		}
+		if (values.containsKey("hirdb.PLUGIN_DESCRIPTION"))
+			builder._add(" PLUGIN '")._add(values.get("hirdb.PLUGIN_DESCRIPTION").replace("'", "''"))._add("'");
+
 		if (enabled(column, "COMPRESS_COLUMN")) {
 			builder._add(" COMPRESSED");
 			if (values.get("hirdb.COMPRESS_PARTITION_BYTES") != null)

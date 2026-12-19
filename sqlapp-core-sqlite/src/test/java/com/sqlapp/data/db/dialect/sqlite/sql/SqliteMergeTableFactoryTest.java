@@ -75,7 +75,7 @@ class SqliteMergeTableFactoryTest {
 			var source = read(connection, "other", "source rows");
 			var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 			registry.getTableOptions().setInsertTableColumnValue(
-					c -> c.getName().equals("value") ? "_source_.incoming * 2" : c.getName());
+					c -> c.getName().equals("value") ? "source_.incoming * 2" : c.getName());
 			var factory = (SqliteMergeTableFactory) registry.getSqlFactory(target, SqlType.MERGE_TABLE);
 			String sql = factory.createSql(target, source).get(0).getSqlText();
 			assertEquals(0, statement.executeUpdate(sql));

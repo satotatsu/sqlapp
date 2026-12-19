@@ -187,6 +187,9 @@ Partitioned and nested LOB placement is implemented as detailed below; reserved/
 
 ## Remaining work before claiming server support
 
+The authoritative fixed baseline is [BACKLOG.md](BACKLOG.md). The table below
+is historical context and is superseded by that list and later verification.
+
 | Remaining area | Status / limitation |
 | --- | --- |
 | General ALTER | Dynamic HASH RD-area append is implemented; numeric RANGE split/merge has an explicit destructive planning API (execution requires Advanced High Availability). Nullability/type changes, cluster column/order changes and table rebuilding remain unimplemented. Standalone CHECK/FK changes have no corresponding 10-00 ALTER syntax. |
@@ -1396,3 +1399,316 @@ SQLAPP test tables/indexes and unchanged SI_IDX and USER1 DBA/SCHEMA rights.
 管理者権限でpdload実機テスト1件が成功し、スキップはありません。既存1行を保持して3行を追加し、
 日本語・引用符・前後空白・NULL・DECIMALの一致を確認しました。重複キーロードは終了コード8で、
 先行する正常行もロールバックされ、元の4行だけが保持されました。専用表・索引は後片付け済みです。
+
+### HASH expansion, native rebalance and BLOB/array loading (2026-12-19)
+
+This continuation supersedes the earlier remaining-work entries for ordinary
+indexed/BLOB HASH expansion, FIX HASH rebalance and native BLOB/scalar arrays.
+The affected module is sqlapp-core-hirdb; no shared-module or dependency change
+was needed. Public APIs are additive: HiRDB.planHashPartitionChange,
+HiRDB.prepareNativeRebalance and HiRDBHashPartitionChangePlan. Existing
+prepareNativeLoad now accepts direct BLOB byte arrays and supported scalar arrays.
+
+- Ordinary one-dimensional HASH ADD RDAREA coordinates table, index, primary/
+  cluster key and direct BLOB placements in one operation. Existing placement
+  prefixes must remain unchanged. ALTER preserves identifier quoting and schema
+  decoration options. Unsupported layouts fail before executing SQL.
+- Numeric HASH routing supports HASH1, HASHA, HASHB, HASHC and HASHF; HASHC requires
+  INTEGER/SMALLINT. Metadata retains the function and FIX HASH setting. Rebalancing
+  functions require an explicit change plan followed by native maintenance;
+  ordinary ALTER does not silently run pdrbal. Catalog retrieval remains set-based.
+- prepareNativeRebalance creates a reviewable, fingerprinted one-shot package.
+  Execution uses exclusive pdrbal, full logging, per-row index maintenance and
+  commit unit 100000. Installed HiRDB 10-00 rejected commit unit 0. Execution is
+  independent of a caller JDBC transaction; timeout/failure can leave an uncertain
+  server outcome and must not trigger an automatic retry.
+- Native pdload writes fingerprinted BLOB sidecars and VV scalar arrays. Empty
+  BLOB and NULL BLOB are distinct. A zero-element array maps to native NULL;
+  nonempty arrays retain NULL elements, including trailing NULLs. Nested/BLOB
+  arrays, unsupported scalar types and values outside declared bounds are rejected.
+  Native loading is local/single-server and does not stream BLOB input. Control
+  files place lobmid, error and rebalance reports inside their dedicated packages.
+
+Java 25 / HiRDB 10-00 verification: **130 offline tests passed**. The selected
+54-test live suite had **52 passes and 2 skips** (Advanced High Availability
+option and divided-XML capacity). The old removed-XML-area test remains excluded.
+The full elevated check/integration command above passed; a subsequent quoting
+fix passed its focused four-test scope and the final module check again passed.
+Existing Javadoc/Lombok warnings remain.
+
+Live tests confirmed coordinated indexed/BLOB HASH expansion without value loss;
+FIX HASH HASHF rebalance physically moved **1371 of 4096 rows**, retained every
+value and accepted a later INSERT. Native loading verified 70KB BLOB contents,
+empty/NULL BLOBs, Japanese arrays and NULL element counts. A duplicate-key batch
+exited 8 and rolled back its preceding valid row.
+
+Dedicated test objects and all seven newly prepared HASH/LOB RD areas were
+removed; catalog placement counts were zero. Existing SI_IDX, TEMP, LOB2 and
+USER1 privileges were retained. The unreferenced 64MB file
+.tmp/hirdb-hash-storage/fs remains locked by HiRDB after RD-area removal; its
+physical deletion is pending handle release. No server stop/restart was performed.
+Reviewable native packages/logs remain in .tmp; the temporary DPAPI credential
+handoff file was deleted.
+
+Remaining scope includes plugin-index partition maintenance, multidimensional
+HASH expansion/rebalance, UDT-LOB expansion, native XML/general types and streaming
+BLOB input, plus broader Version 10 revision coverage. Numeric HASH support does
+not establish DATE/TIME HASHD/HASHE support. Crash recovery and transactional
+atomicity across DDL/native commands are not claimed.
+
+索引・LOB付きHASH領域追加、FIX HASHの明示リバランス、ネイティブBLOB・配列ロードを追加しました。
+オフライン130件、実機52件が成功し、2件は製品オプション・容量制約でスキップしました。
+1371行の実移動、4096行の一致、追加INSERT、70KB BLOBと配列、重複キー時のロールバックを確認しました。
+専用オブジェクトと新規RDエリア7個は削除済みです。HiRDBが保持している未参照64MBファイルの物理削除は残っています。
+
+
+### Plugin and nested-UDT HASH expansion (2026-12-19)
+
+The existing high-level `planHashPartitionChange(original, target)` and ordinary
+ALTER factory now support **one-dimensional HASH ADD RDAREA** with:
+
+- MASTER.IXXML plugin indexes, using each index's modeled physical partitions;
+- UDT BLOB attributes, including nested paths such as `A..B`, using existing
+  `hirdb.LOB_ATTRIBUTE_PARTITION.<path>.<ordinal>` column specifics;
+- multiple UDT attributes and direct BLOB columns in the same FOR COLUMN clause.
+
+Supply complete original/target table models. Append the table partition and
+matching index/LOB placements, preserving the existing ordered prefix. The
+planner reuses column and plugin CREATE validation and the shared dependent
+placement validator. Logical/type/plugin-option changes, missing placements,
+changed attribute sets and moved old placements are rejected. Nested identifiers
+are quoted separately. Existing definitions and metadata query counts are
+unchanged; no N+1 catalog queries or shared-module changes were added. Public
+signatures are unchanged; previously rejected valid HASH append models now work.
+Other plugin implementations are not inferred from arbitrary type names.
+
+For example, after appending the new table/index partitions to a cloned model:
+
+```java
+target.getColumns().get("V").getSpecifics()
+    .put("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.3", "NEW_LOB_AREA");
+var plan = dialect.planHashPartitionChange(original, target);
+// Review plan.sql() and plan.requiresRebalance() before executing.
+```
+
+The SQL grammar supports FOR COLUMN ... ALLOCATE(attribute IN (...)) and FOR
+INDEX placements in ADD RDAREA. **CHANGE RDAREA forbids tables with abstract-type
+columns and cannot change a matrix HASH axis.** Consequently, XML/plugin RANGE
+split/merge, UDT RANGE split/merge and multidimensional HASH-axis expansion are
+not enabled by this change. RANGE-axis maintenance with an unchanged HASH axis
+continues through the existing RANGE planner and requires the appropriate product
+option. There is no automatic export/drop/recreate fallback. These are native
+operation boundaries rather than pending syntax-generation work.
+Source: [HiRDB Version 10 SQL reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656190/B0656190.PDF),
+ADD RDAREA pages 667-672 and CHANGE RDAREA pages 683-684. The reference covers later
+V10 revisions; execution below was checked separately on installed **10-00**.
+
+Verification used Java 25 and the installed local trial database:
+
+- Focused HiRDBHashNativeExtensionTest: **7 passed**. Initial new assertions
+  assumed SQL whitespace formatting; they were corrected to normalize whitespace.
+- Module `:sqlapp-core-hirdb:check`: **133 offline tests passed**, including
+  mixed direct/UDT LOB clauses, multiple attributes, plugin validation, changed
+  prefix refusal and matrix-HASH refusal. Javadoc/package/license checks passed
+  with the pre-existing SqlSplitter/Lombok warnings.
+- Selected live integration regression: **7 passed, 0 skipped**. New tests read
+  actual metadata, append a third HASH partition, preserve existing rows, insert
+  another row and read the new nested-UDT/IXXML placement back. The UDT test also
+  verifies that the ordinary ALTER factory emits the explicit plan unchanged.
+- The earlier capacity-limited divided XML index recreate/search test now passed
+  with adequately sized dedicated LOB areas. Nested-UDT recreation, indexed/BLOB
+  RANGE planning, divided indexes and composite HASH/PK regressions also passed.
+
+Commands used the repository wrapper, `.tmp/hirdb-isolated-build.gradle`,
+`:sqlapp-core-hirdb:test --tests '*HiRDBHashNativeExtensionTest'`, then
+`:sqlapp-core-hirdb:check :sqlapp-core-hirdb:hirdbIntegrationTest` with the seven
+explicit method filters and `-PhirdbDriverJar=<installed pdjdbc4.jar>`. This was a
+selected live regression, not a new execution of every historical live test.
+Set HIRDB_EXTENSION_RDAREAS=true only after preparing dedicated
+SQLAPP_HIRDB_EXTLOB1..3 (64MB each in a 256MB filesystem). The extra XML regression
+uses HIRDB_XML_PARTITION_RDAREA_1/2; existing UDT regression uses
+HIRDB_PARTITION_LOB_RDAREA=SQLAPP_HIRDB_LOB2. Without these explicit opt-ins,
+storage-dependent tests skip. All tests create and remove only SQLAPP objects.
+
+Remaining implementation scope includes generic plugin types beyond IXXML,
+native XML/general-type transfer and streaming BLOB input, plus broader revision
+coverage. Unsupported native partition transformations need an explicit data
+rebuild workflow rather than an invented ALTER statement. FIX HASH native
+rebalancing with the newly supported UDT/plugin combinations was not exercised
+in this batch; the new live tests use dynamic HASH1.
+
+
+Cleanup for this continuation: catalog checks found zero dedicated test tables,
+types, indexes or EXTLOB placements. SQLAPP_HIRDB_EXTLOB1..3 were held/closed and
+removed successfully, and a second catalog check found zero remaining EXTLOB
+areas. Existing SI_IDX/SILOB11, USER1 DBA/SCHEMA rights and TEMP/LOB2 remained.
+Identified prior native utility temporary files and module driver traces were
+cleaned. The new 256MB filesystem and prior unreferenced 64MB filesystem remain
+open in HiRDB and could not be physically deleted (320MB total); no server
+stop/restart was performed. Exact paths and cleanup transcripts are retained in
+.tmp/hirdb-extension-storage and .tmp/hirdb-hash-storage. Their RD-area definitions
+have been removed, so a future storage-dependent rerun must prepare areas again.
+
+
+### Generic plugins, native XML and plugin rebalance (2026-12-19)
+
+This continuation affects sqlapp-core-hirdb / HiRDB Version 10. Public method
+signatures and module dependencies are unchanged.
+
+Generic plugin data columns use DataType.OTHER with hirdb.UDT_OWNER,
+hirdb.UDT_NAME and hirdb.PLUGIN_TYPE=Y. Existing LOB attribute placement specifics
+remain applicable. Column hirdb.PLUGIN_DESCRIPTION is retained and SQL-escaped.
+Generic plugin indexes use IndexType.Other with explicit hirdb.INDEX_TYPE_OWNER
+and hirdb.INDEX_TYPE_NAME; MASTER.IXXML continues to read as IndexType.Xml.
+Their ordered physical placements also participate in HASH append planning.
+The column reader distinguishes registered plugins through a SQL_PLUGINS join
+in the existing bulk query; type/LOB graph retrieval includes MASTER when needed.
+No per-column/index queries were added. Plugin binaries and registration are
+installation prerequisites: the TypeReader does not invent SQL CREATE TYPE DDL
+for registered provider implementations. Partial-structure indexes remain gated.
+Only XML/IXXML is installed locally; other providers are document/mock verified.
+
+prepareNativeRebalance now rejects SQL-defined UDT columns before creating an
+execution package. This tightens a previously permissive preparation path that
+could only fail at native execution. HiRDB 10-00 independently returned
+KFPL33501-E for a dedicated SQL-defined UDT table. Plugin columns instead use
+paired hirdb.REBALANCE_UNLOAD_FUNCTION / hirdb.REBALANCE_RELOAD_FUNCTION signatures,
+for example UNSGMLTEXT(SGMLTEXT) and SGMLTEXT(BLOB). Calls are syntax-validated,
+deduplicated by qualified type and fingerprinted in the native control file;
+conflicting pairs are rejected. Builtin argument names use native lowercase
+spellings (INT maps to integer); plugin type identifiers remain qualified.
+XML supplies EXTRACTS(XML) / XML(BINARY), using functions present in the installed
+provider's registration definition. Generic signatures must be selected from the
+provider's own documentation; they are not inferred from attribute names.
+
+prepareNativeLoad supports SQLXML as file-path input using pdload -K f -G xml.
+String documents are encoded in the supplied server charset with a matching XML
+declaration, sharing the existing JDBC declaration normalization. byte[] values
+must already contain XML encoded for that server and are preserved exactly.
+Empty input is rejected; NULL is distinct. XML sidecars are fingerprinted with
+DAT/control artifacts. XML loads explicitly request whitespace=preserve, because
+native defaults normalize text whitespace. XML arrays and streaming input remain
+unsupported. B-tree and IXXML indexes are supported on native XML destinations;
+IndexType.Other with explicit MASTER.IXXML is recognized as the same provider.
+The native parser validates documents; full logging and dataerr=rollback remain
+in force. No automatic native transport selection, elevation or retry was added.
+
+References: [V10 Windows command reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020655980/B0655980.PDF),
+pdload XML file input and whitespace, pdrbal ADT restrictions and paired function
+control statements; [V10 SQL reference](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656190/B0656190.PDF),
+plugin column/index definitions. Later V10 documentation is checked separately
+against installed 10-00 behavior; it is not a claim of all-revision compatibility.
+
+Local environment recovery: an initial 4096-row XML/index batch exhausted trial
+system-log space and caused shutdown. All six original log filesystems and the
+server configuration were preserved and hashes checked. Native pdfbkup/pdfrstr
+restored the log contents into new 512MB filesystems; originals remain archived.
+With explicit user authorization, pd_log_auto_expand_size changed from
+4100,82000 to 4100,524000. Configuration validation passed, the stopped Windows
+service was started and restart recovery completed. Server ACTIVE, rollback of
+the interrupted batch to zero rows, and subsequent syncpoints were confirmed.
+The interrupted dedicated table was removed; SI_IDX and USER1 privileges remained.
+XML rebalance tests now commit every 16 rows and use 512 distributed keys.
+These are local evaluation-environment changes, not behavior of the dialect API.
+Recovery scripts/transcripts, originals and snapshots remain under the dedicated
+temporary recovery workspace and HiRDB area directory; do not discard recovery
+logs or rerun initializers as a cleanup shortcut.
+
+Final verification on 2026-12-19: **137 offline tests and 10 selected live tests
+passed, with zero failures and zero skips**. The command combined
+`:sqlapp-core-hirdb:check` and `:sqlapp-core-hirdb:hirdbIntegrationTest` with
+explicit filters for the three native scenarios and seven related XML/UDT/HASH
+regressions, the installed driver and the existing isolated-build init script.
+This is a selected live regression, not a rerun of every historical live scenario.
+
+Native XML loading verified four rows including a Japanese XML document with 8000 repeated text fragments,
+NULL, server-encoded byte input and an empty root element. Every character,
+including embedded whitespace, matched after reading through XMLSERIALIZE.
+Duplicate-key and malformed-XML packages each returned 8, rolled back the valid
+preceding row and left the original four rows intact. No retry reused a package.
+
+IXXML FIX HASH HASHF rebalance moved **172 of 512 rows**, with the native report
+showing matching moved/inserted totals and exit 0. All 512 XML values and IDs
+matched; a subsequent INSERT and indexed XMLEXISTS search found 513 rows, and
+metadata retained all three index placements. The post-rebalance INSERT uses
+the configured XML JDBC binding, including its matching server encoding.
+SQL-defined UDT native refusal independently returned KFPL33501-E, matching the
+preparation-time guard. Other providers beyond installed XML/IXXML remain
+verified through documentation and mocks; their binaries were not registered.
+
+Final cleanup: dedicated tables, indexes, types and all dependent placements were
+zero before RD-area removal. HD1..3 and EXTLOB1..3 were held/closed and removed
+successfully; a second catalog check confirmed zero remaining dedicated areas.
+A normal shutdown then released handles to the unreferenced 64MB and 256MB test
+filesystems, and both files were deleted. The subsequent normal restart returned
+ACTIVE; a fresh JDBC check again confirmed zero dedicated objects/placements and
+unchanged SI_IDX/SILOB11, USER1 DBA/SCHEMA rights and the existing TEMP/LOB2 areas.
+The recovered log capacity remains in effect. Original log files, verified
+snapshots and native backups are retained for recovery review; native test
+packages/reports and cleanup transcripts remain in the ignored temporary workspace.
+Encrypted credential handoff files and module-local driver traces were removed.
+
+XML転送とIXXML付きFIX HASHの実機検証を完了しました。オフライン137件・実機10件が成功し、
+512行中172行の移動、全XML内容の一致、追加INSERTと513行の索引検索を確認しました。
+専用RDエリア6個と未参照ファイル320MBを削除し、正常再起動後の残存ゼロも確認済みです。
+
+## Fixed transfer and special-index batch
+
+The authoritative remaining-work baseline is [BACKLOG.md](BACKLOG.md). Its IDs
+separate unfinished implementation, missing execution environments and documented
+product restrictions.
+
+`prepareNativeLoad(table, rows, directory, serverCharset)` accepts a lazy
+`Iterable<? extends Map<String, ?>>`. Map keys must exactly match every canonical
+Schema column name; explicitly supply nulls. This overload avoids eager Schema
+Row conversion and uses the same validators and one-shot native plan as the
+existing overload. No shared Schema conversion semantics change.
+
+```java
+Iterable<Map<String, ?>> rows = List.of(Map.of(
+    "ID", 1,
+    "B", Path.of("payload.bin"),
+    "DOC", Files.newBufferedReader(Path.of("document.xml"), StandardCharsets.UTF_8)));
+var plan = ((HiRDB) dialect).prepareNativeLoad(
+    table, rows, Path.of("new-load-package"), Charset.forName("Shift_JIS"));
+// Review plan.input()/control(); execute explicitly with local native credentials.
+```
+
+BLOB accepts byte[], InputStream, Path or Blob. XML accepts String, Reader, Clob,
+byte[], InputStream or Path. Character XML is encoded incrementally and its XML
+declaration is normalized to the server charset. Raw XML bytes/paths are preserved
+exactly: callers must provide a matching XML encoding declaration (the installed
+XML provider rejects an omitted declaration for Shift_JIS). Each consumed input
+stream/reader is closed; unopened inputs in unconsumed rows remain caller-owned.
+Blob/Clob objects themselves are not freed by sqlapp. Sidecars use 8KB buffers,
+byte limits and streaming SHA-256 fingerprints. Rows are consumed one at a time;
+DAT records/arrays are capped at 1,000,000 bytes. Preparation writes a reviewable
+package rather than piping directly into pdload. A failed preparation leaves an
+incomplete package for inspection; discard it and prepare into a new directory.
+
+Native scalar DAT additionally supports DATE, TIME, TIMESTAMP(0/2/4/6), finite
+normal SMALLFLT/FLOAT values or zero, NCHAR/NVARCHAR, BINARY/VARBINARY and both
+HiRDB interval kinds. Timestamp precision loss is rejected. BINARY uses quoted
+raw bytes with doubled quote bytes; empty binary is rejected because DAT would
+map it to NULL. Supported scalar types can also be used in one-dimensional
+arrays, except BINARY/VARBINARY and LOB/XML arrays. NULL elements are explicit;
+empty arrays retain native NULL semantics. Native utility execution remains
+independent of the caller JDBC transaction.
+
+Partial-structure XML indexes use IndexType.Xml plus hirdb.PARTIAL_PATH and
+hirdb.PARTIAL_TYPE (INTEGER, FLOAT, DECIMAL(p,s), VARCHAR(n)); optional
+hirdb.PARTIAL_UNIQUE_TAG=Y requests USING UNIQUE TAG. UNIQUE implies that promise.
+These generate KEY FROM ... AS ... and use ordinary user RD areas. They are
+distinct from plugin indexes with USING TYPE MASTER.IXXML and LOB RD areas.
+Namespace declarations and paths are preserved as escaped SQL string literals;
+the server validates native path syntax. The reader fetches partial paths with
+one additional SQL_INDEX_XMLINF query for the complete selected object set.
+
+The fixed batch passed 147 offline tests (`:sqlapp-core-hirdb:check`) and eight
+selected local trial tests (`:sqlapp-core-hirdb:hirdbIntegrationTest`), including
+full-byte BINARY, nine added array kinds, float boundaries, partial XML index
+recreation/uniqueness/DESC, BTree NULL exclusion, streaming LOB rollback and the
+previous BLOB/array and IXXML/XML transfer regressions. The IXXML regression now
+requires HIRDB_XML_INDEX_RDAREA rather than a removed hardcoded test area. A
+short-lived 64MB dedicated area supplied the capacity needed for that check.
+See BACKLOG.md for exact coverage, document-only limits and cleanup evidence.

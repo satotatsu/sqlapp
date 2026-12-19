@@ -288,9 +288,44 @@ public class HiRDB extends Dialect {
 		return HiRDBNativeLoad.prepare(table, directory, serverCharset);
 	}
 
+    /** Plans general table replacement, preserving the original as a named backup. */
+    public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+            com.sqlapp.data.schemas.Table original,com.sqlapp.data.schemas.Table target,
+            String stagingName,String backupName) {
+        return planTableRebuild(original,target,stagingName,backupName,java.util.Map.of());
+    }
+    /** Adds explicit native expressions for changed/new copy columns. Never executes the plan. */
+    public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+            com.sqlapp.data.schemas.Table original,com.sqlapp.data.schemas.Table target,
+            String stagingName,String backupName,java.util.Map<String,String> expressions) {
+        return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this,original,target,stagingName,backupName,expressions);
+    }
+
+    /** Copies public SQL-defined UDT rows in an owned destination transaction. */
+    public HiRDBUdtTransfer.Result copyUdtRows(java.sql.Connection source,java.sql.Connection destination,
+            com.sqlapp.data.schemas.Table sourceTable,com.sqlapp.data.schemas.Table targetTable,
+            java.util.Collection<com.sqlapp.data.schemas.Type> types) throws java.sql.SQLException {
+        return HiRDBUdtTransfer.copy(this,source,destination,sourceTable,targetTable,types);
+    }
+
 	/**
-	 * Plans HASH RD-area append and coordinated index/key/BLOB storage.
-	 * 
+	 * Prepares lazy native input, including bounded-memory BLOB/XML streams.
+	 * @param table canonical destination model
+	 * @param rows raw rows keyed by canonical column names; consumed streams close
+	 * @param directory new package directory
+	 * @param serverCharset actual server charset
+	 * @return reviewable one-shot plan
+	 * @throws java.io.IOException on input or file failures
+	 */
+	public HiRDBNativeLoad.Plan prepareNativeLoad(com.sqlapp.data.schemas.Table table,
+			Iterable<? extends java.util.Map<String, ?>> rows, java.nio.file.Path directory,
+			java.nio.charset.Charset serverCharset) throws java.io.IOException {
+		return HiRDBNativeLoad.prepare(table, rows, directory, serverCharset);
+	}
+
+	/**
+	 * Plans HASH RD-area append and coordinated index/key/BLOB/UDT attribute storage.
+	 *
 	 * @param original complete current table
 	 * @param target   complete desired table
 	 * @return SQL with an explicit pdrbal requirement for rebalancing hashes

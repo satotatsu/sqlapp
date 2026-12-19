@@ -109,7 +109,7 @@ class SqlServerReviewRegressionTest {
 		t.getColumns().add(new Column("other").setDataType(DataType.INT));
 		t.getColumns().add(new Column("value").setDataType(DataType.INT));
 		t.setPrimaryKey(t.getColumns().get(0), t.getColumns().get(1));
-		assertTrue(create(dialect(16), t, SqlType.MERGE_ROWS).contains("OUTPUT _source_.id, _source_.other, $action;"));
+		assertTrue(create(dialect(16), t, SqlType.MERGE_ROWS).contains("OUTPUT source_.id, source_.other, $action;"));
 	}
 
 	@Test

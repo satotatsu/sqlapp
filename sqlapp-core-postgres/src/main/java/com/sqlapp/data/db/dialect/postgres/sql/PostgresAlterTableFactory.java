@@ -21,6 +21,7 @@ package com.sqlapp.data.db.dialect.postgres.sql;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.sqlapp.data.converter.Converters;
 import com.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
@@ -33,6 +34,7 @@ import com.sqlapp.data.schemas.DbObjectDifference;
 import com.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import com.sqlapp.data.schemas.DbObjectPropertyDifference;
 import com.sqlapp.data.schemas.Difference;
+import com.sqlapp.data.schemas.IdentityGenerationType;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.SchemaObjectProperties;
 import com.sqlapp.data.schemas.SchemaProperties;
@@ -123,67 +125,100 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 		}
 	}
 
+	private static final Set<String> TYPE_PROPERTIES = Set.of(SchemaProperties.DATA_TYPE.getLabel(),
+			SchemaProperties.DATA_TYPE_NAME.getLabel(), SchemaProperties.LENGTH.getLabel(),
+			SchemaProperties.OCTET_LENGTH.getLabel(), SchemaProperties.SCALE.getLabel(),
+			SchemaProperties.ARRAY_DIMENSION.getLabel(), SchemaProperties.ARRAY_DIMENSION_LOWER_BOUND.getLabel(),
+			SchemaProperties.ARRAY_DIMENSION_UPPER_BOUND.getLabel(), "domainName", "domain",
+			SchemaProperties.COLLATION.getLabel());
+
 	@Override
 	protected void addAlterColumn(Table originalTable, Table table, Column oldColumn, Column column,
 			DbObjectDifference diff, List<SqlOperation> result) {
 		if (commentOnly(diff))
 			return;
-		boolean changeNotNull = diff.getChangedProperties().containsKey(SchemaProperties.NOT_NULL.getLabel());
-		boolean changeDefault = diff.getChangedProperties().containsKey(SchemaProperties.DEFAULT_VALUE.getLabel());
+		Map<String, Difference<?>> changed = diff.getChangedProperties();
+		boolean changeType = changed.keySet().stream().anyMatch(TYPE_PROPERTIES::contains);
+		boolean changeNotNull = changed.containsKey(SchemaProperties.NOT_NULL.getLabel());
+		boolean changeDefault = changed.containsKey(SchemaProperties.DEFAULT_VALUE.getLabel());
+		boolean changeIdentity = changed.containsKey(SchemaProperties.IDENTITY.getLabel())
+				|| changed.containsKey(SchemaProperties.IDENTITY_GENERATION_TYPE.getLabel());
 		String _default = column.getDefaultValue();
 		boolean notNull = column.isNotNull();
-		try {
-			if (column.isNotNull()) {
-				column.setDefaultValue(null);
-				column.setNotNull(false);
-			}
+		if (changeType) {
+			Column typeOnly = column.clone();
+			typeOnly.setDefaultValue(null);
+			typeOnly.setNotNull(false);
+			typeOnly.setIdentity(false);
+			typeOnly.setIdentityGenerationType((IdentityGenerationType) null);
+			typeOnly.setCheck(null);
+			typeOnly.setRemarks(null);
 			PostgresSqlBuilder builder = createSqlBuilder();
 			builder.alter().table();
 			builder.name(table, this.getOptions().isDecorateSchemaName());
 			builder.alterColumn();
 			builder.name(column);
-			builder.space().definitionForAlterColumn(column);
+			builder._add(" TYPE ").definitionForAlterColumn(typeOnly);
 			add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
-			if (changeDefault) {
-				builder = createSqlBuilder();
-				builder.alter().table();
-				builder.name(table, this.getOptions().isDecorateSchemaName());
-				builder.alter().column();
-				builder.name(column);
-				if (_default != null) {
-					builder.set().default_().space()._add(_default);
-					add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
-					if (notNull) {
-						//
-						builder = createSqlBuilder();
-						builder.update().space().name(table, this.getOptions().isDecorateSchemaName());
-						builder.lineBreak();
-						builder.set().space().name(column).eq().space()._add(_default);
-						builder.lineBreak();
-						builder.where().space().name(column).is().null_();
-						add(result, createOperation(builder.toString(), SqlType.UPDATE_TABLE, null, column));
-					}
-				} else {
-					builder.drop().default_();
-					add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
-				}
+		}
+		if (changeIdentity) {
+			PostgresSqlBuilder builder = createSqlBuilder();
+			builder.alter().table();
+			builder.name(table, this.getOptions().isDecorateSchemaName());
+			builder.alter().column();
+			builder.name(column);
+			if (!oldColumn.isIdentity() && column.isIdentity()) {
+				String gen = column.getIdentityGenerationType() == IdentityGenerationType.Always ? "ALWAYS"
+						: "BY DEFAULT";
+				builder._add(" ADD GENERATED ")._add(gen)._add(" AS IDENTITY");
+				add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
+			} else if (oldColumn.isIdentity() && !column.isIdentity()) {
+				builder._add(" DROP IDENTITY");
+				add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
+			} else if (oldColumn.isIdentity() && column.isIdentity()
+					&& changed.containsKey(SchemaProperties.IDENTITY_GENERATION_TYPE.getLabel())) {
+				String gen = column.getIdentityGenerationType() == IdentityGenerationType.Always ? "ALWAYS"
+						: "BY DEFAULT";
+				builder._add(" SET GENERATED ")._add(gen);
+				add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
 			}
-			if (changeNotNull) {
-				builder = createSqlBuilder();
-				builder.alter().table();
-				builder.name(table, this.getOptions().isDecorateSchemaName());
-				builder.alter().column();
+		}
+		if (changeDefault) {
+			PostgresSqlBuilder builder = createSqlBuilder();
+			builder.alter().table();
+			builder.name(table, this.getOptions().isDecorateSchemaName());
+			builder.alter().column();
+			builder.name(column);
+			if (_default != null) {
+				builder.set().default_().space()._add(_default);
+				add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
 				if (notNull) {
-					builder.set().not().null_();
-					add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
-				} else {
-					builder.drop().not().null_();
-					add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
+					builder = createSqlBuilder();
+					builder.update().space().name(table, this.getOptions().isDecorateSchemaName());
+					builder.lineBreak();
+					builder.set().space().name(column).eq().space()._add(_default);
+					builder.lineBreak();
+					builder.where().space().name(column).is().null_();
+					add(result, createOperation(builder.toString(), SqlType.UPDATE_TABLE, null, column));
 				}
+			} else {
+				builder.drop().default_();
+				add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
 			}
-		} finally {
-			column.setDefaultValue(_default);
-			column.setNotNull(notNull);
+		}
+		if (changeNotNull) {
+			PostgresSqlBuilder builder = createSqlBuilder();
+			builder.alter().table();
+			builder.name(table, this.getOptions().isDecorateSchemaName());
+			builder.alter().column();
+			builder.name(column);
+			if (notNull) {
+				builder.set().not().null_();
+				add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
+			} else {
+				builder.drop().not().null_();
+				add(result, createOperation(builder.toString(), SqlType.ALTER, null, column));
+			}
 		}
 	}
 

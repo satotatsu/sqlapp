@@ -19,27 +19,9 @@
 
 package com.sqlapp.data.db.dialect.oracle.sql;
 
-import java.util.List;
-
 import com.sqlapp.data.db.dialect.oracle.util.OracleSqlBuilder;
 import com.sqlapp.data.db.sql.AbstractMergeFactory;
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.schemas.Table;
 
+/** Oracle MERGE of one row. */
 public class OracleMergeFactory extends AbstractMergeFactory<OracleSqlBuilder> {
-
-	@Override
-	protected void addUsingColumnNameAlias(Column column, final OracleSqlBuilder builder) {
-		if (!this.getDialect().supportsValues()) {
-			builder.as().name(column);
-		}
-	}
-
-	@Override
-	protected void addUsingSourceColumns(final Table obj, List<Column> columns, final OracleSqlBuilder builder) {
-		if (this.getDialect().supportsValues()) {
-			super.addUsingSourceColumns(obj, columns, builder);
-		}
-	}
-
 }

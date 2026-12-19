@@ -35,7 +35,7 @@ class Postgres170MergeSqlFactoryTest extends AbstractPostgresSqlFactoryTest {
 
 		factory.getTableOptions().setMergeTableWithReturning(true);
 		String returningSql = factory.createSql(table).get(0).getSqlText().replace("\"", "").replaceAll("\\s+", " ");
-		assertTrue(returningSql.contains("RETURNING _target_.ID"), returningSql);
+		assertTrue(returningSql.contains("RETURNING target_.ID"), returningSql);
 	}
 
 	@Test

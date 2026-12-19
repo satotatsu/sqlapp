@@ -151,7 +151,8 @@ class CountSqlConverterTest {
 
 	@Test
 	void theLastWordOfAnExpressionIsNotAnAlias() {
-		for (final String item : new String[] { "CASE WHEN a = 1 THEN 0 END", "a IS NULL", "a OR b" }) {
+		for (final String item : new String[] { "CASE WHEN a = 1 THEN 0 END", "a IS NULL", "a OR b", "NULL", "TRUE",
+				"FALSE" }) {
 			final String sql = "SELECT " + item + ", " + item + " FROM t";
 			try {
 				convert(sql);

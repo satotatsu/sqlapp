@@ -241,6 +241,17 @@ public class Sybase extends Dialect {
 	}
 
 	@Override
+	public boolean supportsMerge() {
+		return true;
+	}
+
+	/** A SELECT needs no FROM clause. */
+	@Override
+	public String getSelectDummyTableName() {
+		return null;
+	}
+
+	@Override
 	public boolean supportsIdentity() {
 		return true;
 	}

@@ -29,18 +29,21 @@ final class HiRDBPartitionMaintenanceSupport {
 
 	static Map<String, List<String>> storage(Table t) {
 		var result = new LinkedHashMap<String, List<String>>();
-		for (var c : t.getColumns())
+		for (var c : t.getColumns()) {
 			if (c.getDataType() == DataType.BLOB)
 				result.put("COLUMN:" + c.getName(),
 						HiRDBPlacementSupport.areas(c.getSpecifics(), "hirdb.LOB_PARTITION."));
+			HiRDBColumnSupport.attributePartitions(c)
+					.forEach((path, areas) -> result.put("ATTRIBUTE:" + c.getName() + ":" + path, areas));
+		}
 		for (var i : t.getIndexes()) {
 			if (t.getConstraints().getUniqueConstraints().stream()
 					.anyMatch(k -> Objects.equals(k.getIndexName(), i.getName())))
 				continue;
 			if (i.getIndexType() != null && i.getIndexType() != IndexType.BTree
-					&& i.getIndexType() != IndexType.Clustered)
+					&& i.getIndexType() != IndexType.Clustered && i.getIndexType() != IndexType.Xml && i.getIndexType() != IndexType.Other)
 				throw new UnsupportedOperationException(
-						"Partition maintenance for plugin/specialized indexes is not implemented");
+						"Partition maintenance supports only B-tree, cluster and MASTER.IXXML index placement");
 			HiRDBIndexPlacementSupport.validate(i, t);
 			var areas = new ArrayList<String>();
 			for (var row : i.getPartitioning().getPartitions())
@@ -74,7 +77,8 @@ final class HiRDBPartitionMaintenanceSupport {
 		var copy = t.clone();
 		copy.setPartitioning(null);
 		for (var c : copy.getColumns())
-			c.getSpecifics().keySet().removeIf(k -> k.startsWith("hirdb.LOB_PARTITION."));
+			c.getSpecifics().keySet().removeIf(
+					k -> k.startsWith("hirdb.LOB_PARTITION.") || k.startsWith("hirdb.LOB_ATTRIBUTE_PARTITION."));
 		for (var i : copy.getIndexes())
 			if (i.getPartitioning() != null) {
 				i.getPartitioning().getPartitions().clear();

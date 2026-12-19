@@ -109,7 +109,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 		HiRDBColumnSupport.addStorage(column, builder);
 		if (column.getDefaultValue() != null)
 			builder._add(" DEFAULT ")._add(column.getDefaultValue());
-		if (column.isNotNull())
+		if (column.isNotNull() && !"R".equals(column.getSpecifics().get("hirdb.RESERVED_COLUMN")))
 			builder._add(" NOT NULL");
 		HiRDBColumnSupport.addDefault(column, builder);
 		if (column.getCheckConstraint() != null) {

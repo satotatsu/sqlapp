@@ -48,7 +48,10 @@ public class HiRDBUserReader extends UserReader {
 					throw new SQLException("Unknown HiRDB user privilege flags");
 				var user = new User(getString(rs, "USER_ID")).setAdmin("Y".equals(dba));
 				user.getSpecifics().put("hirdb.SCHEMA_PRIVILEGE", schema);
-				String os = getString(rs, "OS_AUTH");
+				String audit=getString(rs,"AUDIT_PRIVILEGE");
+                if(audit!=null && !Set.of("Y","N").contains(audit))throw new SQLException("Unknown audit privilege flag");
+                if(audit!=null)user.getSpecifics().put("hirdb.AUDIT_PRIVILEGE",audit);
+                String os = getString(rs, "OS_AUTH");
 				if (os != null)
 					user.getSpecifics().put("hirdb.OS_AUTH", os);
 				result.add(user);

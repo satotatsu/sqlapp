@@ -66,6 +66,9 @@ dependencies {
 	nmcpAggregation(project(":sqlapp-core-hsql"))
 	nmcpAggregation(project(":sqlapp-gradle-plugin"))
 	nmcpAggregation(project(":sqlapp-elk-svg"))
+	nmcpAggregation(project(":sqlapp-jdbc"))
+	nmcpAggregation(project(":sqlapp-jdbc-spring"))
+	nmcpAggregation(project(":sqlapp-jdbc-spring-boot-starter"))
 }
 
 subprojects {

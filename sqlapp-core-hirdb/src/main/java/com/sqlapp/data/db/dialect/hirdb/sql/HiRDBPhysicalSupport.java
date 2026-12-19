@@ -48,6 +48,15 @@ final class HiRDBPhysicalSupport {
 
 	static void validateTable(Table table) {
 		var values = table.getSpecifics();
+        String insertOnly=values.get("hirdb.INSERT_ONLY");
+        if(insertOnly!=null && !Set.of("Y","N").contains(insertOnly)) throw new IllegalArgumentException("INSERT_ONLY must be Y or N");
+        if(values.containsKey("hirdb.DELETE_PROHIBIT_TERM") || values.containsKey("hirdb.DELETE_PROHIBIT_TERM_TYPE"))
+            throw new UnsupportedOperationException("Timed INSERT ONLY retention requires a dedicated policy; permanent INSERT ONLY is supported");
+        if("Y".equals(insertOnly) && (table.getTableType()==Table.TableType.Temporary
+                || table.getConstraints().stream().anyMatch(c->!(c instanceof com.sqlapp.data.schemas.UniqueConstraint))
+                || table.getColumns().stream().allMatch(c->c.getSpecifics().containsKey("hirdb.UPDATABLE"))
+                || table.getColumns().stream().anyMatch(c->c.getSpecifics().containsKey("hirdb.RESERVED_COLUMN"))))
+            throw new IllegalArgumentException("INSERT ONLY requires a permanent table, immutable column and no reserved/CHECK/FK columns");
 		String shared = values.get("hirdb.SHARED");
 		if (shared != null && !"S".equals(shared))
 			throw new IllegalArgumentException("hirdb.SHARED must be S");
@@ -95,6 +104,7 @@ final class HiRDBPhysicalSupport {
 			builder._add("P".equals(values.get("hirdb.ENQ_RESOURCE_SIZE")) ? " LOCK PAGE" : " LOCK ROW");
 		if (table.isCompression())
 			builder._add(" SUPPRESS DECIMAL");
+        if("Y".equals(values.get("hirdb.INSERT_ONLY"))) builder._add(" INSERT ONLY");
 	}
 
 	static void validateIndex(Map<String, String> values) {

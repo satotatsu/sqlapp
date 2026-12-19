@@ -43,6 +43,7 @@ public class SpannerSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(Table.class, SqlType.MERGE, SpannerMergeFactory.class);
 		registerSqlFactory(Catalog.class, SqlType.ALTER, SpannerAlterCatalogFactory.class);
 		registerSqlFactory(Role.class, SqlType.CREATE, SpannerCreateRoleFactory.class);
 		registerSqlFactory(Role.class, SqlType.DROP, SpannerDropRoleFactory.class);

@@ -58,6 +58,7 @@ public class Db2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(com.sqlapp.data.schemas.Table.class, SqlType.MERGE, Db2MergeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Type.class, SqlType.CREATE, Db2CreateTypeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Type.class, SqlType.DROP, Db2DropTypeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Type.class, SqlType.ALTER, Db2AlterTypeFactory.class);

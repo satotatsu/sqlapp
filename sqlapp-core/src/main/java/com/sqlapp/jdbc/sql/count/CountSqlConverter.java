@@ -321,7 +321,7 @@ public final class CountSqlConverter {
 			return null;
 		}
 		if (item.size() == 1) {
-			return normalizedName(last);
+			return last.type == TokenType.WORD && EXPRESSION_ENDS.contains(last.upper) ? null : normalizedName(last);
 		}
 		final Token previous = item.get(item.size() - 2);
 		if (previous.isWord("AS")) {

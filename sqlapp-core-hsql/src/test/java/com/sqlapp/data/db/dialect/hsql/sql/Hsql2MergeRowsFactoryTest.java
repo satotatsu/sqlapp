@@ -68,17 +68,17 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 					, "lock_version"
 				FROM FINAL TABLE
 				(
-					MERGE INTO "tableA" AS _target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS _source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					MERGE INTO "tableA" AS target_
+					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
-						_target_."cola" = _source_."cola"
+						target_."cola" = source_."cola"
 					)
 					WHEN MATCHED
 						THEN UPDATE
-							SET _target_."colb" = _source_."colb"
-							, _target_."colc" = _source_."colc"
-							, _target_."updated_at" = _source_."updated_at"
-							, _target_."lock_version" = COALESCE( _target_."lock_version", 0 ) + 1
+							SET "colb" = source_."colb"
+							, "colc" = source_."colc"
+							, "updated_at" = source_."updated_at"
+							, "lock_version" = COALESCE( target_."lock_version", 0 ) + 1
 					WHEN NOT MATCHED
 						THEN INSERT
 						(
@@ -91,12 +91,12 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 						)
 						VALUES
 						(
-							_source_."cola"
-							, _source_."colb"
-							, _source_."colc"
-							, COALESCE( _source_."created_at", CURRENT_TIMESTAMP )
-							, _source_."updated_at"
-							, _source_."lock_version"
+							source_."cola"
+							, source_."colb"
+							, source_."colc"
+							, COALESCE( source_."created_at", CURRENT_TIMESTAMP )
+							, source_."updated_at"
+							, source_."lock_version"
 						)
 				)
 								""";
@@ -119,16 +119,16 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 					, "lock_version"
 				FROM FINAL TABLE
 				(
-					MERGE INTO "tableA" AS _target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS _source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					MERGE INTO "tableA" AS target_
+					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
-						_target_."colc" = _source_."colc"
+						target_."colc" = source_."colc"
 					)
 					WHEN MATCHED
 						THEN UPDATE
-							SET _target_."colb" = _source_."colb"
-							, _target_."updated_at" = _source_."updated_at"
-							, _target_."lock_version" = _target_."lock_version" + 1
+							SET "colb" = source_."colb"
+							, "updated_at" = source_."updated_at"
+							, "lock_version" = target_."lock_version" + 1
 					WHEN NOT MATCHED
 						THEN INSERT
 						(
@@ -141,12 +141,12 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 						)
 						VALUES
 						(
-							_source_."cola"
-							, _source_."colb"
-							, _source_."colc"
-							, COALESCE( _source_."created_at", CURRENT_TIMESTAMP )
-							, _source_."updated_at"
-							, _source_."lock_version"
+							source_."cola"
+							, source_."colb"
+							, source_."colc"
+							, COALESCE( source_."created_at", CURRENT_TIMESTAMP )
+							, source_."updated_at"
+							, source_."lock_version"
 						)
 				)
 						""";
@@ -172,17 +172,17 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 					, "lock_version"
 				FROM FINAL TABLE
 				(
-					MERGE INTO "tableA" AS _target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS _source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					MERGE INTO "tableA" AS target_
+					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
-						_target_."cola" = _source_."cola"
+						target_."cola" = source_."cola"
 					)
 					WHEN MATCHED
 						THEN UPDATE
-							SET _target_."colb" = _source_."colb"
-							, _target_."colc" = _source_."colc"
-							, _target_."updated_at" = _source_."updated_at"
-							, _target_."lock_version" = _target_."lock_version" + 1
+							SET "colb" = source_."colb"
+							, "colc" = source_."colc"
+							, "updated_at" = source_."updated_at"
+							, "lock_version" = target_."lock_version" + 1
 					WHEN NOT MATCHED
 						THEN INSERT
 						(
@@ -194,11 +194,11 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 						)
 						VALUES
 						(
-							_source_."colb"
-							, _source_."colc"
-							, COALESCE( _source_."created_at", CURRENT_TIMESTAMP )
-							, _source_."updated_at"
-							, _source_."lock_version"
+							source_."colb"
+							, source_."colc"
+							, COALESCE( source_."created_at", CURRENT_TIMESTAMP )
+							, source_."updated_at"
+							, source_."lock_version"
 						)
 				)
 					""";
@@ -236,17 +236,17 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 					, "lock_version"
 				FROM FINAL TABLE
 				(
-					MERGE INTO "tableA" AS _target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS _source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					MERGE INTO "tableA" AS target_
+					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
-						_target_."cola" = _source_."cola"
+						target_."cola" = source_."cola"
 					)
 					WHEN MATCHED
 						THEN UPDATE
-							SET _target_."colb" = _source_."colb"
-							, _target_."colc" = _source_."colc"
-							, _target_."updated_at" =/*update_updated_at*/
-							, _target_."lock_version" = _target_."lock_version" + 1
+							SET "colb" = source_."colb"
+							, "colc" = source_."colc"
+							, "updated_at" =/*update_updated_at*/
+							, "lock_version" = target_."lock_version" + 1
 					WHEN NOT MATCHED
 						THEN INSERT
 						(
@@ -258,11 +258,11 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 						)
 						VALUES
 						(
-							_source_."colb"
-							, _source_."colc"
+							source_."colb"
+							, source_."colc"
 							, COALESCE(/*insert_created_at*/, CURRENT_TIMESTAMP )
-							, _source_."updated_at"
-							, _source_."lock_version"
+							, source_."updated_at"
+							, source_."lock_version"
 						)
 				)
 				""";

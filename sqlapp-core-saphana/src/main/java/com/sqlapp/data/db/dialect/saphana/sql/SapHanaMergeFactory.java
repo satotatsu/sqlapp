@@ -19,29 +19,9 @@
 
 package com.sqlapp.data.db.dialect.saphana.sql;
 
-import java.util.List;
-
 import com.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
 import com.sqlapp.data.db.sql.AbstractMergeFactory;
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.schemas.Table;
 
-/**
- * SAP HANA MERGE INTO factory.
- * <p>
- * SAP HANA rejects a derived column list on the USING subquery
- * ({@code AS _source_ (A, B)}, SQL error 257), so each source value is named
- * with a column alias instead.
- */
+/** SAP HANA MERGE INTO of one row. */
 public class SapHanaMergeFactory extends AbstractMergeFactory<SapHanaSqlBuilder> {
-
-	@Override
-	protected void addUsingColumnNameAlias(final Column column, final SapHanaSqlBuilder builder) {
-		builder.as().name(column);
-	}
-
-	@Override
-	protected void addUsingSourceColumns(final Table obj, final List<Column> columns, final SapHanaSqlBuilder builder) {
-		// Column aliases are already part of the USING subquery.
-	}
 }

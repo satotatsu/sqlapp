@@ -35,6 +35,7 @@ public class VerticaSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(Table.class, SqlType.MERGE, VerticaMergeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Schema.class, SqlType.CREATE, VerticaCreateSchemaFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Projection.class, SqlType.DROP, VerticaDropProjectionFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Projection.class, SqlType.ALTER,

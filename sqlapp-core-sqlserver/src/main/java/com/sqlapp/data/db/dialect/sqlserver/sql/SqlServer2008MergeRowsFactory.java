@@ -30,7 +30,7 @@ public class SqlServer2008MergeRowsFactory extends AbstractMergeRowsFactory<SqlS
 
 	@Override
 	protected void addTableAlias(final String alias, final SqlServerSqlBuilder builder) {
-		if ("_target_".equals(alias))
+		if (getTargetTableAlias().equals(alias))
 			builder.with().space().brackets(builder::holdlock);
 		super.addTableAlias(alias, builder);
 	}

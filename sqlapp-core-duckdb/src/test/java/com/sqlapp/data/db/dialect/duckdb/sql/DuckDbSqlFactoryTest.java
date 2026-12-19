@@ -142,8 +142,8 @@ class DuckDbSqlFactoryTest {
 	void mergeRequiresDuckDb14AndUsesUnqualifiedSetColumns() {
 		final String merge = registry.createSql(parent(), SqlType.MERGE).get(0).getSqlText();
 		assertTrue(merge.startsWith("MERGE INTO s1.parent"), merge);
-		assertTrue(merge.contains("SET name = _source_.name"), merge);
+		assertTrue(merge.contains("SET name = source_.name"), merge);
 		final SqlFactoryRegistry old = DialectHolder.duckdb12.createSqlFactoryRegistry();
-		assertThrows(IllegalArgumentException.class, () -> old.createSql(parent(), SqlType.MERGE));
+		assertThrows(UnsupportedOperationException.class, () -> old.createSql(parent(), SqlType.MERGE));
 	}
 }

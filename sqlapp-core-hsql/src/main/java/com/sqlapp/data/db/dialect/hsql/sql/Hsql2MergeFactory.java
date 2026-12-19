@@ -27,14 +27,4 @@ import com.sqlapp.data.db.sql.AbstractMergeFactory;
  * with an underscore, so the target and source aliases have none.
  */
 public class Hsql2MergeFactory extends AbstractMergeFactory<HsqlSqlBuilder> {
-
-	@Override
-	protected String getTargetTableAlias() {
-		return "target_";
-	}
-
-	@Override
-	protected String getSourceTableAlias() {
-		return "source_";
-	}
 }

@@ -111,9 +111,9 @@ class OracleDialectCorrectnessTest {
 		for (Dialect dialect : List.of(DialectHolder.oracle11gDialect, DialectHolder.oracle19cDialect,
 				DialectHolder.oracle23aiDialect)) {
 			String sql = sql(dialect, simpleTable(), SqlType.MERGE);
-			assertFalse(sql.contains("AS _target_"), sql);
-			assertFalse(sql.contains("AS _source_"), sql);
-			assertTrue(sql.contains("_target_"), sql);
+			assertFalse(sql.contains("AS target_"), sql);
+			assertFalse(sql.contains("AS source_"), sql);
+			assertTrue(sql.contains("target_"), sql);
 		}
 	}
 

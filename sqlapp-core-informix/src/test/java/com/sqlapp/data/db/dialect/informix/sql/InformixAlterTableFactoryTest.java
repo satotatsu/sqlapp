@@ -39,7 +39,16 @@ class InformixAlterTableFactoryTest {
 	}
 
 	private java.util.List<String> sql(Table original, Table target) {
-		return DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(original.diff(target, new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)), SqlType.ALTER)
+		return sql(original, target, false);
+	}
+
+	private java.util.List<String> sql(Table original, Table target, boolean comparePartitions) {
+		return DialectHolder.defaultDialect.createSqlFactoryRegistry()
+				.createSql(original.diff(target,
+						new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+								.setColumnRenameDetection(com.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+								.setComparePartitions(comparePartitions)),
+						SqlType.ALTER)
 				.stream().map(o -> o.getSqlText().replaceAll("\\s+", " ").strip()).toList();
 	}
 
@@ -91,9 +100,9 @@ class InformixAlterTableFactoryTest {
 		original.setPartitioning(partitioning);
 		final var target = original.clone();
 		target.getPartitioning().getPartitions().get(0).getSpecifics().put(INFORMIX_FRAGMENT_EXPRESSION, "id < 200");
-		assertThrows(UnsupportedOperationException.class, () -> sql(original, target));
-		assertThrows(UnsupportedOperationException.class, () -> sql(target, original));
-		assertTrue(sql(original, original.clone()).isEmpty());
+		assertThrows(UnsupportedOperationException.class, () -> sql(original, target, true));
+		assertThrows(UnsupportedOperationException.class, () -> sql(target, original, true));
+		assertTrue(sql(original, original.clone(), true).isEmpty());
 		assertThrows(UnsupportedOperationException.class, () -> sql(table(), table().setTableSpaceName("new_space")));
 	}
 

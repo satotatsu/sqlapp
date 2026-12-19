@@ -33,6 +33,9 @@ public class Firebird20SqlFactoryRegistry extends FirebirdSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		if (getDialect().supportsMerge()) {
+			registerSqlFactory(Table.class, SqlType.MERGE, Firebird21MergeFactory.class);
+		}
 		//
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, Firebird20CreateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, Firebird20TruncateTemporaryTableFactory.class);

@@ -39,8 +39,8 @@ null values included, on a real server in the opt-in Docker tests
 
 - The table aliases are `target_` and `source_`. A custom `TableOptions`
   expression for a merge condition or value must use these names.
-- Db2, Firebird, Informix, SAP ASE and Vertica need a type for a bound value, so
-  the statement casts it to the column type.
+- PostgreSQL 15+, Db2, Firebird, Informix, SAP ASE and Vertica need a type for
+  a bound value, so the statement casts it to the column type.
 - A value longer than its column is rejected, not cut, except on Informix
   databases that are not ANSI compliant and on SAP ASE without
   `string_rtruncation`. There the server cuts it, as in an `INSERT`.

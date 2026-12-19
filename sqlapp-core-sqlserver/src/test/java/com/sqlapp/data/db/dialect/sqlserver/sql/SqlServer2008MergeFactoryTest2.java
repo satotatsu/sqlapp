@@ -61,7 +61,7 @@ public class SqlServer2008MergeFactoryTest2 extends AbstractSqlServer11SqlFactor
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO tableA WITH ( HOLDLOCK ) AS _target_
+				MERGE INTO tableA WITH ( HOLDLOCK ) AS target_
 				USING (
 					VALUES (
 						  ${colA}
@@ -71,15 +71,15 @@ public class SqlServer2008MergeFactoryTest2 extends AbstractSqlServer11SqlFactor
 						, 0
 					)
 				)
-				AS _source_ ( col_a, col_b, created_at, updated_at, lock_version )
+				AS source_ ( col_a, col_b, created_at, updated_at, lock_version )
 				ON (
-					_target_.col_a = _source_.col_a
+					target_.col_a = source_.col_a
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.col_b = _source_.col_b
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = COALESCE( _target_.lock_version, 0 ) + 1
+						SET col_b = source_.col_b
+						, updated_at = source_.updated_at
+						, lock_version = COALESCE( target_.lock_version, 0 ) + 1
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -91,11 +91,11 @@ public class SqlServer2008MergeFactoryTest2 extends AbstractSqlServer11SqlFactor
 					)
 					VALUES
 					(
-						_source_.col_a
-						, _source_.col_b
-						, _source_.created_at
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.col_a
+						, source_.col_b
+						, source_.created_at
+						, source_.updated_at
+						, source_.lock_version
 					);
 								""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());

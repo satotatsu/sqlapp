@@ -19,9 +19,49 @@
 
 package com.sqlapp.data.db.dialect.postgres.sql;
 
+import java.util.Locale;
+
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
 import com.sqlapp.data.db.sql.AbstractMergeFactory;
+import com.sqlapp.data.schemas.Column;
+import com.sqlapp.util.CommonUtils;
 
 public class Postgres150MergeFactory extends AbstractMergeFactory<PostgresSqlBuilder> {
+
+	/**
+	 * A VALUES list in USING takes a null or otherwise untyped parameter for text,
+	 * which does not convert to the column, so each value states its type: the
+	 * column type without length or precision, because an explicit cast to
+	 * varchar(5) would cut a longer value silently instead of failing.
+	 */
+	@Override
+	protected String getSourceValueType(final Column column) {
+		final DataType dataType = column.getDataType();
+		if (dataType == null || dataType == DataType.DOMAIN || column.getDomainName() != null
+				|| column.getTypeStructure() != null
+				|| dataType.isOther() && CommonUtils.isEmpty(column.getDataTypeName())) {
+			return null;
+		}
+		final PostgresSqlBuilder builder = createSqlBuilder();
+		builder.typeDefinition(dataType, column.getDataTypeName(), column.getLength(), column.getScale());
+		final String definition = builder.toString().trim();
+		String name = definition.contains("\"") ? definition : definition.replaceAll("\\s*\\([^)]*\\)", "");
+		if (column.getArrayDimension() > 0) {
+			while (name.endsWith("[]")) {
+				name = name.substring(0, name.length() - 2).trim();
+			}
+		}
+		final String type = switch (name.toUpperCase(Locale.ROOT)) {
+		case "" -> null;
+		case "CHAR", "CHARACTER" -> "BPCHAR";
+		case "BIT" -> "VARBIT";
+		case "SMALLSERIAL" -> "SMALLINT";
+		case "SERIAL" -> "INTEGER";
+		case "BIGSERIAL" -> "BIGINT";
+		default -> name;
+		};
+		return type == null ? null : type + "[]".repeat(column.getArrayDimension());
+	}
 
 }

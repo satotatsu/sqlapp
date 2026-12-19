@@ -18,6 +18,7 @@
  */
 package com.sqlapp.data.db.dialect.hirdb.sql;
 
+import java.util.Set;
 import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.util.AbstractSqlBuilder;
@@ -55,7 +56,12 @@ final class HiRDBSqlSupport {
 		}
 		if (storage)
 			HiRDBColumnSupport.validate(column);
-		if (column.getCollation() != null || column.getCharacterSet() != null)
+		if (column.getCharacterSet()!=null && (!Set.of(DataType.CHAR,DataType.VARCHAR).contains(column.getDataType())
+                || column.getDataTypeName()!=null && column.getDataTypeName().matches("M(?:VAR)?CHAR")
+                || !Set.of("EBCDIK","UTF16").contains(column.getCharacterSet())
+                || !"MASTER".equals(column.getSpecifics().getOrDefault("hirdb.CHARSET_SCHEMA","MASTER"))))
+            throw new IllegalArgumentException("HiRDB CHARACTER SET requires CHAR/VARCHAR and MASTER.EBCDIK or MASTER.UTF16");
+        if (column.getCollation() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB character set/collation generation is not implemented: " + column.getName());
 		if (column.getOnUpdate() != null)
@@ -130,7 +136,8 @@ final class HiRDBSqlSupport {
 		} else {
 			builder.typeDefinition(type, column.getDataTypeName(), column.getLength(), column.getScale());
 		}
-		if (column.getArrayDimension() == 1)
+		if (column.getCharacterSet()!=null) builder._add(" CHARACTER SET MASTER.").name(column.getCharacterSet());
+        if (column.getArrayDimension() == 1)
 			builder._add(" ARRAY[")._add(Integer.toString(column.getArrayDimensionUpperBound()))._add("]");
 	}
 }

@@ -1,5 +1,44 @@
 # sqlapp Swing RDB transfer
 
+`sqlapp-swing` is a desktop GUI for database migration, data transfer, and
+schema comparison built on the shared sqlapp Schema model. Use it when you want
+to inspect connections, preview plans, and run transfers visually—without
+writing Gradle scripts or YAML job files first.
+
+## What you can do
+
+- **Transfer directly between databases without YAML**: choose source and target
+  connections, review tables and mappings, and run dependency-ordered transfers
+  with row/hash verification ([Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml)).
+- **Export or import CSV, TSV, and JSONL packages**: package tables into
+  portable files, preview packaged rows before import, and check export/import
+  eligibility ([CSV transfer](#csv-transfer-without-preparing-yaml)).
+- **Migrate Microsoft Access (`MDB` / `ACCDB`) databases**: inspect Access
+  tables and plan migration to target RDBs ([Access migration](#access-mdb--accdb-migration)).
+- **Compare schemas and review/apply migration plans**: diff Schema XML or live
+  databases, preview SQL statement boundaries, and apply reviewed migration
+  plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
+- **Manage JDBC drivers and reusable profiles**: download JDBC drivers from
+  Maven (saved under `~/.sqlapp/drivers`) or load local JARs, and reuse named
+  connection profiles ([Download JDBC drivers](#download-jdbc-drivers-from-maven),
+  [Named connections](#named-connections)).
+- **Inspect saved reports and pause safely**: view table/chunk verification
+  results, execution progress, and diagnostics across screens
+  ([Saved migration reports](#saved-migration-reports)).
+
+## Quick launch (from source)
+
+Run on a Java 25 graphical desktop from the repository root:
+
+```powershell
+.\gradlew.bat :sqlapp-swing:run
+```
+
+On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package a standalone
+Windows portable ZIP (with Java bundled) or installer for machines without
+Java/Gradle, see [Windows distribution (Java included)](#windows-distribution-java-included)
+below.
+
 ## Windows distribution (Java included)
 
 Build a portable ZIP on Windows with a Java 25 JDK, from the repository root:

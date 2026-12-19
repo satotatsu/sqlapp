@@ -20,6 +20,7 @@ public class InformixSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(Table.class, SqlType.MERGE, InformixMergeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.ALTER, InformixAlterCatalogFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.CREATE, InformixCreateCatalogFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Schema.class, SqlType.CREATE, InformixCreateSchemaFactory.class);

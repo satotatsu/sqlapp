@@ -100,6 +100,22 @@ class Postgres190Test {
 	}
 
 	@Test
+	void aTypeTheDatabaseDoesNotHaveBindsAsTheTypeOfItsDdl() throws Exception {
+		var column = new Column("name").setDataType(DataType.NVARCHAR).setLength(20);
+		Object[] bound = new Object[1];
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
+					if (method.getName().startsWith("set"))
+						bound[0] = args[1];
+					return null;
+				});
+		JdbcParameterBinder.bindColumn(statement, DialectHolder.postgreSQL190, column, 1, "日本語");
+		assertEquals("日本語", bound[0]);
+		JdbcParameterBinder.bind(statement, DialectHolder.postgreSQL190, DataType.NVARCHAR, 1, "text");
+		assertEquals("text", bound[0]);
+	}
+
+	@Test
 	void nativeDatabaseNameSurvivesXmlWithDialectAttached() throws Exception {
 		var table = new Table("identifiers");
 		table.setDialect(DialectHolder.postgreSQL190);

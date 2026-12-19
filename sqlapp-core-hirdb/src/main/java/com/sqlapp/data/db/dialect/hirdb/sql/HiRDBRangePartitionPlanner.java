@@ -35,9 +35,12 @@ public final class HiRDBRangePartitionPlanner {
 	/**
 	 * Plans a single-axis split/merge and all modeled dependent placements.
 	 *
-	 * @param dialect  identifier quoting dialect
-	 * @param original complete current table model
-	 * @param target   desired layout, with unchanged logical definitions
+	 * @param dialect
+	 *            identifier quoting dialect
+	 * @param original
+	 *            complete current table model
+	 * @param target
+	 *            desired layout, with unchanged logical definitions
 	 * @return SQL and exact table/dependent data deletion and destination scope
 	 */
 	public static HiRDBRangePartitionChangePlan plan(HiRDB dialect, Table original, Table target) {
@@ -56,7 +59,8 @@ public final class HiRDBRangePartitionPlanner {
 		else
 			throw new UnsupportedOperationException("RANGE maintenance changes exactly one axis by split or merge");
 		if (axis == 1 && original.getPartitioning().getSubPartitioningType() == PartitioningType.Hash)
-			throw new UnsupportedOperationException("Cannot split or merge the HASH axis");
+			throw new UnsupportedOperationException(
+					"HiRDB CHANGE RDAREA cannot split or merge a HASH axis (Version 10 SQL reference, page 684)");
 		var oldShape = original.getPartitioning().clone();
 		var newShape = target.getPartitioning().clone();
 		oldShape.getPartitions().clear();

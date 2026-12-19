@@ -130,7 +130,7 @@ class SqliteInsertSelectFactoryTest {
 			var source = read(connection, "other", "staged");
 			var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 			registry.getTableOptions().setInsertableColumn(c -> !c.isIdentity());
-			registry.getTableOptions().setInsertTableColumnValue(c -> "_source_.incoming * 2");
+			registry.getTableOptions().setInsertTableColumnValue(c -> "source_.incoming * 2");
 			var factory = (SqliteInsertSelectTableFactory) registry.getSqlFactory(table, SqlType.INSERT_SELECT_TABLE);
 			String sql = factory.createSql(table, source).get(0).getSqlText();
 			assertEquals(2, statement.executeUpdate(sql));

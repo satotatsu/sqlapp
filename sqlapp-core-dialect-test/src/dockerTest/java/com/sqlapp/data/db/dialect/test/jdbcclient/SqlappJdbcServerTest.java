@@ -1,0 +1,245 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package com.sqlapp.data.db.dialect.test.jdbcclient;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.testcontainers.containers.JdbcDatabaseContainer;
+
+import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import com.sqlapp.data.db.sql.SqlOperation;
+import com.sqlapp.data.db.sql.SqlType;
+import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.client.DbColumn;
+import com.sqlapp.jdbc.client.DbForeignKey;
+import com.sqlapp.jdbc.client.DbGenerated;
+import com.sqlapp.jdbc.client.DbId;
+import com.sqlapp.jdbc.client.DbNullability;
+import com.sqlapp.jdbc.client.DbTable;
+import com.sqlapp.jdbc.client.DbUnique;
+import com.sqlapp.jdbc.client.SchemaDeclaration;
+import com.sqlapp.jdbc.client.SqlappJdbcClient;
+import com.sqlapp.jdbc.client.TransactionOutcome;
+import com.sqlapp.jdbc.client.WriteException;
+import com.sqlapp.jdbc.client.WriteOptions;
+import com.sqlapp.jdbc.client.WriteResult;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
+/**
+ * The sqlapp-jdbc client on real servers, in disposable containers. The tables
+ * come from the Java schema declaration, so its DDL is executed as well.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+abstract class SqlappJdbcServerTest {
+
+	@DbTable("JC_DEPT")
+	public record Dept(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {
+	}
+
+	@DbTable("JC_EMP")
+	@DbUnique(name = "UK_JC_EMP_CODE", properties = "code")
+	@DbForeignKey(name = "FK_JC_EMP_DEPT", properties = "deptId", references = Dept.class)
+	public static class Emp {
+		@DbId
+		@DbGenerated(identity = true)
+		public Long id;
+		@DbColumn(length = 10, nullable = DbNullability.NOT_NULL)
+		public String code;
+		@DbColumn(type = DataType.NVARCHAR, length = 50)
+		public String name;
+		public Integer deptId;
+		@DbColumn(length = 12, scale = 2)
+		public BigDecimal salary;
+		@DbColumn(scale = 6)
+		public LocalDateTime hiredAt;
+
+		public Emp() {
+		}
+
+		Emp(final Long id, final String code, final String name) {
+			this.id = id;
+			this.code = code;
+			this.name = name;
+			this.deptId = 1;
+			this.salary = new BigDecimal("1234.50");
+			this.hiredAt = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123456000);
+		}
+	}
+
+	protected HikariDataSource dataSource;
+	protected SqlappJdbcClient client;
+	private JdbcDatabaseContainer<?> container;
+
+	/** One pooled connection, so that every test sees leftover session state. */
+	protected void start(final JdbcDatabaseContainer<?> container) throws Exception {
+		this.container = container;
+		ReusableTestcontainers.start(container);
+		final HikariConfig config = new HikariConfig();
+		config.setJdbcUrl(container.getJdbcUrl());
+		config.setUsername(container.getUsername());
+		config.setPassword(container.getPassword());
+		config.setMaximumPoolSize(1);
+		dataSource = new HikariDataSource(config);
+		final String product;
+		final int major;
+		final int minor;
+		try (Connection connection = dataSource.getConnection()) {
+			final DatabaseMetaData metadata = connection.getMetaData();
+			product = metadata.getDatabaseProductName();
+			major = metadata.getDatabaseMajorVersion();
+			minor = metadata.getDatabaseMinorVersion();
+		}
+		final Catalog catalog = (Catalog) SchemaDeclaration.builder().declare(Dept.class, Emp.class)
+				.database(product, major, minor).nameCase(SchemaDeclaration.NameCase.UPPER).build().compile()
+				.candidate();
+		client = SqlappJdbcClient.builder(dataSource).schema(catalog).register(Dept.class, Emp.class).build();
+		final var registry = client.dialect().createSqlFactoryRegistry();
+		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			for (final Table table : catalog.getSchemas().get(0).getTables()) {
+				for (final SqlOperation operation : registry.createSql(table, SqlType.CREATE)) {
+					statement.execute(operation.getSqlText());
+				}
+			}
+			if (!connection.getAutoCommit()) {
+				connection.commit();
+			}
+		}
+		client.insert(new Dept(1, "Sales"));
+	}
+
+	@AfterAll
+	void stop() {
+		if (dataSource != null) {
+			dataSource.close();
+		}
+		if (container != null) {
+			ReusableTestcontainers.stop(container);
+		}
+	}
+
+	protected Emp find(final String code) {
+		return client.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " = /*code*/'x'")
+				.param("code", code).query(Emp.class).optional().orElse(null);
+	}
+
+	private String quoted(final String name) {
+		return client.dialect().quote(name);
+	}
+
+	@Test
+	void crudRoundTrip() {
+		final Emp emp = new Emp(null, "C1", "日本語");
+		client.insert(emp);
+		assertNotNull(emp.id);
+		final Emp read = find("C1");
+		assertEquals(emp.id, read.id);
+		assertEquals("日本語", read.name);
+		assertEquals(0, emp.salary.compareTo(read.salary));
+		assertEquals(emp.hiredAt, read.hiredAt);
+		read.name = "changed";
+		client.update(read, WriteOptions.defaults().expectOne());
+		assertEquals("changed", find("C1").name);
+		client.delete(read, WriteOptions.defaults().expectOne());
+		assertNull(find("C1"));
+	}
+
+	@Test
+	void batchReturnsKeysInInputOrder() {
+		final List<Emp> emps = new ArrayList<>(
+				IntStream.range(0, 25).mapToObj(i -> new Emp(null, "B" + i, "name" + i)).toList());
+		final WriteResult<Emp> result = client.batchInsert(emps, WriteOptions.defaults().batchSize(10));
+		assertEquals(25, result.getEntries().size());
+		for (final Emp emp : emps) {
+			assertEquals(emp.id, find(emp.code).id);
+		}
+		try (var stream = client
+				.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " LIKE 'B%' ORDER BY "
+						+ quoted("ID"))
+				.fetchSize(5).query(Emp.class).stream()) {
+			assertEquals(emps.stream().map(e -> e.id).toList(), stream.map(e -> e.id).toList());
+		}
+		assertEquals(25, client.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " LIKE 'B%'")
+				.query(Emp.class).count());
+		client.batchDelete(emps);
+	}
+
+	@Test
+	void mergeInsertsThenUpdates() {
+		client.merge(new Dept(7, "first"));
+		client.batchMerge(List.of(new Dept(7, "second"), new Dept(8, "new")));
+		final List<Dept> depts = client.sql("SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
+				+ " > 5 ORDER BY " + quoted("ID")).query(Dept.class).list();
+		assertEquals(List.of(new Dept(7, "second"), new Dept(8, "new")), depts);
+	}
+
+	@Test
+	void mergeOnAUniqueKeyWithNullValues() {
+		final WriteOptions byCode = WriteOptions.defaults().matchKey("code");
+		final Emp emp = new Emp(null, "U1", null);
+		emp.deptId = null;
+		emp.salary = null;
+		emp.hiredAt = null;
+		client.merge(emp, byCode);
+		final Emp inserted = find("U1");
+		assertNotNull(inserted.id);
+		assertNull(inserted.salary);
+		client.merge(new Emp(null, "U1", "filled"), byCode);
+		final Emp filled = find("U1");
+		assertEquals(inserted.id, filled.id);
+		assertEquals("filled", filled.name);
+		assertEquals(1, filled.deptId);
+		client.merge(emp, byCode);
+		assertNull(find("U1").deptId);
+		assertNull(find("U1").hiredAt);
+		final WriteException e = assertThrows(WriteException.class,
+				() -> client.merge(new Emp(null, "LONGER THAN TEN", "a"), byCode));
+		assertEquals(WriteException.Reason.EXECUTION_FAILED, e.getReason());
+	}
+
+	@Test
+	void failedBatchRollsBack() {
+		final WriteException e = assertThrows(WriteException.class,
+				() -> client.batchInsert(List.of(new Emp(null, "D1", "a"), new Emp(null, "D1", "duplicate"))));
+		assertEquals(WriteException.Reason.EXECUTION_FAILED, e.getReason());
+		assertEquals(TransactionOutcome.ROLLED_BACK, e.getResult().getTransactionOutcome());
+		assertInstanceOf(SQLException.class, e.getCause());
+		assertFalse(client.sql("SELECT * FROM " + quoted("JC_EMP") + " WHERE " + quoted("CODE") + " = 'D1'")
+				.query(Emp.class).optional().isPresent());
+	}
+
+	@Test
+	void explicitIdentityValues() throws SQLException {
+		final WriteOptions preserve = WriteOptions.defaults().preserveGeneratedValues();
+		final Emp generated = new Emp(null, "P2", "generated");
+		// The generated value may become 5002, because the server continues after 5001.
+		client.batchInsert(List.of(new Emp(5001L, "P1", "explicit"), generated, new Emp(5100L, "P3", "explicit")),
+				preserve);
+		assertEquals(5001L, find("P1").id);
+		assertEquals(generated.id, find("P2").id);
+		assertEquals(5100L, find("P3").id);
+		final Emp after = new Emp(null, "P4", "the connection still generates");
+		client.insert(after);
+		assertTrue(after.id != null && after.id != 5001L);
+	}
+}

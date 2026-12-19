@@ -33,6 +33,7 @@ public class SybaseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(Table.class, SqlType.MERGE, SybaseMergeFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Trigger.class, SqlType.CREATE, SybaseCreateDefinitionFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.Procedure.class, SqlType.CREATE,
 				SybaseCreateDefinitionFactory.class);

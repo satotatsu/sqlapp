@@ -77,7 +77,7 @@ class HiRDBNativeExtensionTest {
 	}
 
 	@Test
-	void readsXmlIndexInOneQueryAndRejectsOtherPlugins() {
+	void readsXmlAndGenericPluginIndexesInOneQuery() {
 		var record = row("TABLE_SCHEMA", "APP", "TABLE_NAME", "T", "INDEX_NAME", "IX", "COLUMN_NAME", "DOC",
 				"PRIMARY_KEY", null, "UNIQUE_TYPE", "N", "CLUSTER_KEY", "N", "EXCEPT_VALUES", "N", "INDEX_TYPE_OWNER",
 				"MASTER", "INDEX_TYPE_NAME", "IXXML", "PLUGIN_DESCRIPTION", "SAMECASE=ON", "RDAREA_NAME", "LOB1",
@@ -92,6 +92,11 @@ class HiRDBNativeExtensionTest {
 		assertEquals(IndexType.Xml, indexes.getFirst().getIndexType());
 		assertTrue(sql(indexes.getFirst(), SqlType.CREATE).contains("PLUGIN 'SAMECASE=ON'"));
 		record.put("INDEX_TYPE_NAME", "OTHER_PLUGIN");
+		var generic = reader.getAll(connection).getFirst();
+		assertEquals(IndexType.Other, generic.getIndexType());
+		table().getIndexes().add(generic);
+		assertTrue(sql(generic, SqlType.CREATE).contains("USING TYPE MASTER.OTHER_PLUGIN"));
+		record.put("N_PARTIAL_STRUCTURE_PATHS", 1);
 		assertThrows(RuntimeException.class, () -> reader.getAll(connection));
 	}
 

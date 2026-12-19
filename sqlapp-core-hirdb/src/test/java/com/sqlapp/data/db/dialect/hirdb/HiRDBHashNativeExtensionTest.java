@@ -64,6 +64,51 @@ class HiRDBHashNativeExtensionTest {
 	}
 
 	@Test
+	void hashAppendAllocatesNestedUdtAttributesAndPreservesPrefixes() {
+		var old = hash(false);
+		var v = new Column("V").setDataType(DataType.STRUCT);
+		v.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", "APP", "hirdb.UDT_NAME", "U",
+				"hirdb.LOB_ATTRIBUTE_PARTITION.A..B.1", "L1", "hirdb.LOB_ATTRIBUTE_PARTITION.A..B.2", "L2"));
+		v.getSpecifics()
+				.putAll(Map.of("hirdb.LOB_ATTRIBUTE_PARTITION.Z.1", "M1", "hirdb.LOB_ATTRIBUTE_PARTITION.Z.2", "M2"));
+		old.getColumns().add(v);
+		var blob = new Column("B").setDataType(DataType.BLOB).setLength(1024);
+		blob.getSpecifics().putAll(Map.of("hirdb.LOB_PARTITION.1", "B1", "hirdb.LOB_PARTITION.2", "B2"));
+		old.getColumns().add(blob);
+		var target = append(old);
+		target.getColumns().get("V").getSpecifics().put("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.3", "L3");
+		target.getColumns().get("V").getSpecifics().put("hirdb.LOB_ATTRIBUTE_PARTITION.Z.3", "M3");
+		target.getColumns().get("B").getSpecifics().put("hirdb.LOB_PARTITION.3", "B3");
+		assertTrue(dialect.planHashPartitionChange(old, target).sql().getFirst().replaceAll("\\s+", "")
+				.contains("FORCOLUMNVALLOCATE(A..BIN(L3),ZIN(M3)),BIN(B3)FORINDEXIXIN(I3)"));
+		target.getColumns().get("V").getSpecifics().put("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.1", "WRONG");
+		assertThrows(IllegalArgumentException.class, () -> dialect.planHashPartitionChange(old, target));
+	}
+
+	@Test
+	void hashAppendCoordinatesXmlPluginStorageAndChecksPluginDefinition() {
+		var old = hash(false);
+		old.getColumns().add(new Column("DOC").setDataType(DataType.SQLXML));
+		var index = old.getIndexes().getFirst();
+		index.setIndexType(IndexType.Xml);
+		index.getColumns().clear();
+		index.getColumns().add("DOC");
+		var target = append(old);
+		assertTrue(dialect.planHashPartitionChange(old, target).sql().getFirst().replaceAll("\\s+", "")
+				.contains("FORINDEXIXIN(I3)"));
+		index.getSpecifics().put("hirdb.INDEX_TYPE_NAME", "UNKNOWN");
+		assertThrows(UnsupportedOperationException.class, () -> dialect.planHashPartitionChange(old, target));
+	}
+
+	@Test
+	void matrixHashAxisChangeIsRejectedAsNativeProductRestriction() {
+		var old = HiRDBPartitionMaintenanceTest.matrix(true, -1);
+		var target = HiRDBPartitionMaintenanceTest.matrix(true, 1);
+		assertThrows(UnsupportedOperationException.class, () -> dialect.planRangePartitionChange(old, target));
+		assertThrows(UnsupportedOperationException.class, () -> dialect.planHashPartitionChange(old, target));
+	}
+
+	@Test
 	void dynamicHashAppendCoordinatesIndexAndLobWithoutRebuilding() {
 		var old = hash(false);
 		var blob = new Column("B").setDataType(DataType.BLOB).setLength(1024);

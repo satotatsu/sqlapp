@@ -58,16 +58,16 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO tableA WITH ( HOLDLOCK ) AS _target_
-				USING tableA_temp AS _source_
+				MERGE INTO tableA WITH ( HOLDLOCK ) AS target_
+				USING tableA_temp AS source_
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = COALESCE( _target_.lock_version, 0 ) + 1
+						SET colb = source_.colb
+						, updated_at = source_.updated_at
+						, lock_version = COALESCE( target_.lock_version, 0 ) + 1
 				WHEN NOT MATCHED BY TARGET
 					THEN INSERT
 					(
@@ -79,11 +79,11 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 					)
 					VALUES
 					(
-						_source_.cola
-						, _source_.colb
-						, COALESCE( _source_.created_at, CURRENT_TIMESTAMP )
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.cola
+						, source_.colb
+						, COALESCE( source_.created_at, CURRENT_TIMESTAMP )
+						, source_.updated_at
+						, source_.lock_version
 					);
 					""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
@@ -96,16 +96,16 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO tableA WITH ( HOLDLOCK ) AS _target_
-				USING tableA_temp AS _source_
+				MERGE INTO tableA WITH ( HOLDLOCK ) AS target_
+				USING tableA_temp AS source_
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = _target_.lock_version + 1
+						SET colb = source_.colb
+						, updated_at = source_.updated_at
+						, lock_version = target_.lock_version + 1
 				WHEN NOT MATCHED BY TARGET
 					THEN INSERT
 					(
@@ -117,11 +117,11 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 					)
 					VALUES
 					(
-						_source_.cola
-						, _source_.colb
-						, COALESCE( _source_.created_at, CURRENT_TIMESTAMP )
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.cola
+						, source_.colb
+						, COALESCE( source_.created_at, CURRENT_TIMESTAMP )
+						, source_.updated_at
+						, source_.lock_version
 					);
 						""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
@@ -136,16 +136,16 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO tableA WITH ( HOLDLOCK ) AS _target_
-				USING tableA_temp AS _source_
+				MERGE INTO tableA WITH ( HOLDLOCK ) AS target_
+				USING tableA_temp AS source_
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at = _source_.updated_at
-						, _target_.lock_version = _target_.lock_version + 1
+						SET colb = source_.colb
+						, updated_at = source_.updated_at
+						, lock_version = target_.lock_version + 1
 				WHEN NOT MATCHED BY TARGET
 					THEN INSERT
 					(
@@ -156,10 +156,10 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 					)
 					VALUES
 					(
-						_source_.colb
-						, COALESCE( _source_.created_at, CURRENT_TIMESTAMP )
-						, _source_.updated_at
-						, _source_.lock_version
+						source_.colb
+						, COALESCE( source_.created_at, CURRENT_TIMESTAMP )
+						, source_.updated_at
+						, source_.lock_version
 					)
 				WHEN NOT MATCHED BY SOURCE
 					THEN DELETE;
@@ -188,16 +188,16 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 		final List<SqlOperation> operations = sqlFactory.createSql(table1);
 		final SqlOperation operation = CommonUtils.first(operations);
 		final String expected = """
-				MERGE INTO tableA WITH ( HOLDLOCK ) AS _target_
-				USING tableA_temp AS _source_
+				MERGE INTO tableA WITH ( HOLDLOCK ) AS target_
+				USING tableA_temp AS source_
 				ON (
-					_target_.cola = _source_.cola
+					target_.cola = source_.cola
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_.colb = _source_.colb
-						, _target_.updated_at =/*update_updated_at*/
-						, _target_.lock_version = _target_.lock_version + 1
+						SET colb = source_.colb
+						, updated_at =/*update_updated_at*/
+						, lock_version = target_.lock_version + 1
 				WHEN NOT MATCHED BY TARGET
 					THEN INSERT
 					(
@@ -208,10 +208,10 @@ public class SqlServer2008MergeTableFactoryTest extends AbstractSqlServer11SqlFa
 					)
 					VALUES
 					(
-						_source_.colb
+						source_.colb
 						, COALESCE(/*insert_created_at*/, CURRENT_TIMESTAMP )
-						, _source_.updated_at
-						, _source_.lock_version
+						, source_.updated_at
+						, source_.lock_version
 					)
 				WHEN NOT MATCHED BY SOURCE
 					THEN DELETE;

@@ -42,7 +42,8 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 	/**
 	 * Creates this HiRDB component.
 	 *
-	 * @param dialect owning dialect
+	 * @param dialect
+	 *            owning dialect
 	 */
 	public HiRDBColumnReader(Dialect dialect) {
 		super(dialect);
@@ -112,8 +113,11 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 									column.setIdentity(false);
 								}
 								String charset = getString(rs, "CHARSET_NAME");
-								if (charset != null)
-									column.setCharacterSet(charset);
+								if (charset != null) {
+                                    column.setCharacterSet(charset);
+                                    String owner=getString(rs,"CHARSET_SCHEMA");
+                                    if(owner!=null)column.getSpecifics().put("hirdb.CHARSET_SCHEMA",owner);
+                                }
 								if (getString(rs, "COMPRESS_PARTITION_SIZE") != null)
 									column.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", Long.toString(
 											byteSize(rs, "COMPRESS_PARTITION_SIZE", "COMPRESS_PARTITION_SIZE_TYPE")));
@@ -153,15 +157,23 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								if (!unresolved.containsKey(key))
 									return;
 								String owner = getString(rs, "UDT_OWNER"), name = getString(rs, "UDT_NAME");
-								if (owner != null && !"MASTER".equals(owner) && name != null
-										&& rs.getString("PLUGIN_DESCRIPTION") == null) {
+								boolean plugin = getString(rs, "PLUGIN_TYPE_NAME") != null;
+								String description = rs.getString("PLUGIN_DESCRIPTION");
+								if (description != null)
+									column.getSpecifics().put("hirdb.PLUGIN_DESCRIPTION", description);
+								if (owner != null && name != null && !("MASTER".equals(owner) && "XML".equals(name))
+										&& (plugin || !"MASTER".equals(owner))) {
 									Object lobCount = rs.getObject("UDT_LOB_COUNT");
 									if (lobCount == null || rs.getInt("UDT_LARGE_BINARY_COUNT") > 0)
 										throw new SQLException(
 												"Nested, large-binary or unresolved HiRDB UDT columns are not implemented: "
 														+ key);
-									column.setDataType(com.sqlapp.data.db.datatype.DataType.STRUCT)
-											.setDataTypeName(name).setLength((Long) null).setScale((Integer) null);
+									if (plugin)
+										column.getSpecifics().put("hirdb.PLUGIN_TYPE", "Y");
+									column.setDataType(plugin
+											? com.sqlapp.data.db.datatype.DataType.OTHER
+											: com.sqlapp.data.db.datatype.DataType.STRUCT).setDataTypeName(name)
+											.setLength((Long) null).setScale((Integer) null);
 									column.getSpecifics().put("hirdb.UDT_LOB_COUNT", lobCount.toString());
 									if (rs.getInt("UDT_ADT_COUNT") > 0 || getString(rs, "UDT_PARENT_NAME") != null)
 										nested.add(column);
@@ -170,8 +182,7 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 									unresolved.remove(key);
 									return;
 								}
-								if (!"MASTER".equals(owner) || !"XML".equals(name)
-										|| rs.getString("PLUGIN_DESCRIPTION") != null)
+								if (!"MASTER".equals(owner) || !"XML".equals(name))
 									throw new SQLException("Unsupported HiRDB abstract column type/options: " + key
 											+ " / " + owner + "." + name);
 								getDialect().setDbType("XML", null, null, column);
@@ -309,7 +320,11 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 			selection = names.size() == 1 ? names.iterator().next() : null;
 		if (selection == null || "".equals(selection))
 			return null;
-		String name = selection.toString(), escape = metadata.getSearchStringEscape();
+		String name = selection.toString();
+        // Installed 10-00 JDBC getColumns loses multi-byte exact-name matches.
+        // Fetch one broader result set and retain exact canonical matches above.
+        if(name.codePoints().anyMatch(c->c>127))return null;
+        String escape = metadata.getSearchStringEscape();
 		if (escape == null || escape.isEmpty())
 			return name.contains("_") || name.contains("%") ? null : name;
 		return name.replace(escape, escape + escape).replace("_", escape + "_").replace("%", escape + "%");
