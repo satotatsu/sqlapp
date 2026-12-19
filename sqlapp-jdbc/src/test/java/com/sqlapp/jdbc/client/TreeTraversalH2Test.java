@@ -184,6 +184,32 @@ class TreeTraversalH2Test {
 	}
 
 	@Test
+	void executedRootBatchesAreReleased() {
+		final List<Order> extra = new ArrayList<>();
+		for (int i = 0; i < 96; i++) {
+			extra.add(order("c" + i, "READY", new OrderDetail("p", i)));
+		}
+		jdbc.batchInsertTree(extra);
+		final int[] maxRetained = new int[1];
+		final List<Order> visited = new ArrayList<>();
+		jdbc.execute(Order.class, WriteOptions.defaults().batchSize(2), session -> {
+			session.select(Order.class);
+			session.select(OrderDetail.class);
+			while (session.next(Order.class)) {
+				visited.add(session.getEntity(Order.class));
+				while (session.next(OrderDetail.class)) {
+					session.getEntity(OrderDetail.class);
+				}
+				maxRetained[0] = Math.max(maxRetained[0], session.retainedEntityCount());
+			}
+			assertTrue(assertThrows(RuntimeException.class, () -> session.update(visited.getFirst())).getMessage()
+					.contains("sealed and executed in an earlier root batch"));
+		});
+		assertEquals(100, visited.size());
+		assertTrue(maxRetained[0] <= 6, "at most two roots with their children are retained, was " + maxRetained[0]);
+	}
+
+	@Test
 	void childDeletesRunBeforeParentDeletesWhateverTheMarkingOrder() {
 		jdbc.execute(Order.class, session -> {
 			session.select(Order.class);
@@ -437,7 +463,7 @@ class TreeTraversalH2Test {
 			session.select(Order.class);
 			session.next(Order.class);
 			session.delete(new Order("detached"));
-		}).getMessage().contains("only entities of this session"));
+		}).getMessage().contains("only active entities of this session"));
 		assertTrue(failure(Order.class, session -> {
 			session.select(Order.class);
 			session.next(Order.class);

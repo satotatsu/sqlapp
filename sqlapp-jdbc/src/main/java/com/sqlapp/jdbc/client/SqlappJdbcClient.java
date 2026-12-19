@@ -395,6 +395,10 @@ public final class SqlappJdbcClient {
 		boolean restoreAutoCommit = false;
 		RuntimeException failure = null;
 		EntitySession session = null;
+		// Until the outcome is known, an owned connection is discarded rather than
+		// restored: restoring auto-commit would commit pending work.
+		boolean unconfirmed = true;
+		TreeWriteResult completed = null;
 		try {
 			final Connection connection = lease.connection();
 			if (connection.getAutoCommit()) {
@@ -428,9 +432,18 @@ public final class SqlappJdbcClient {
 			};
 			final com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult execution = owns ? tree.execute(treeWork)
 					: tree.executeInTransaction(treeWork);
-			return new TreeWriteResult(root, entitySession.generated(), entitySession.entityCount(),
-					entitySession.rootCount(), entitySession.updateCount(), entitySession.deleteCount(), execution, outcome(execution.remainingTransaction()), diagnostics);
+			completed = new TreeWriteResult(root, entitySession.generated(), entitySession.entityCount(),
+					entitySession.rootCount(), entitySession.updateCount(), entitySession.deleteCount(), execution,
+					outcome(execution.remainingTransaction()), diagnostics);
+			unconfirmed = false;
+			return completed;
 		} catch (final TreeWriteException e) {
+			// Raised before the tree execution starts, or by the callback; the
+			// attached execution evidence, when present, tells how the transaction
+			// ended.
+			unconfirmed = com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure.result(e)
+					.map(execution -> outcome(execution.remainingTransaction()) == TransactionOutcome.UNKNOWN)
+					.orElse(false);
 			failure = e;
 			throw exceptionTranslator.apply(e);
 		} catch (final SQLException | RuntimeException e) {
@@ -438,6 +451,7 @@ public final class SqlappJdbcClient {
 					.result(e).orElse(null);
 			final TransactionOutcome outcome = execution != null ? outcome(execution.remainingTransaction())
 					: owns ? TransactionOutcome.ROLLED_BACK : TransactionOutcome.PENDING;
+			unconfirmed = outcome == TransactionOutcome.UNKNOWN;
 			final TreeWriteResult partial = session == null ? null
 					: new TreeWriteResult(root, session.generated(), session.entityCount(), session.rootCount(),
 							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
@@ -462,20 +476,14 @@ public final class SqlappJdbcClient {
 			failure = (RuntimeException) e;
 			throw failure;
 		} finally {
-			if (restoreAutoCommit) {
-				try {
-					lease.connection().setAutoCommit(true);
-				} catch (final SQLException | RuntimeException e) {
-					if (failure != null) {
-						failure.addSuppressed(e);
-					}
-				}
-			}
-			try {
-				lease.release();
-			} catch (final SQLException | RuntimeException e) {
+			final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
+			if (cleanup != null) {
 				if (failure != null) {
-					failure.addSuppressed(e);
+					failure.addSuppressed(cleanup);
+				} else if (completed != null) {
+					throw exceptionTranslator.apply(new TreeWriteException("The tree write completed with transaction"
+							+ " outcome " + completed.getTransactionOutcome() + ", but cleaning up the connection failed: "
+							+ cleanup, WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
 				}
 			}
 		}
@@ -537,6 +545,9 @@ public final class SqlappJdbcClient {
 		final boolean owns = lease.ownsTransaction();
 		Boolean restoreAutoCommit = null;
 		RuntimeException failure = null;
+		Throwable primary = null;
+		boolean unconfirmed = false;
+		WriteResult<T> completed = null;
 		try {
 			final Connection connection = lease.connection();
 			if (owns) {
@@ -553,21 +564,27 @@ public final class SqlappJdbcClient {
 			final Dialect dialect = dialect(lease);
 			writer.execute(run, connection, dialect, inputs, options, updateProperties);
 			if (!owns) {
-				return run.result(TransactionOutcome.PENDING);
+				completed = run.result(TransactionOutcome.PENDING);
+				return completed;
 			}
 			try {
 				connection.commit();
 			} catch (final SQLException e) {
+				unconfirmed = true;
 				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
 						WriteException.Reason.COMMIT_FAILED, run.result(TransactionOutcome.UNKNOWN), e);
 				throw failure;
 			}
-			return run.result(TransactionOutcome.COMMITTED);
+			completed = run.result(TransactionOutcome.COMMITTED);
+			return completed;
 		} catch (final WriteException e) {
 			failure = e;
+			primary = e;
 			throw exceptionTranslator.apply(e);
 		} catch (final Throwable e) {
+			primary = e;
 			final TransactionOutcome outcome = owns ? rollback(lease, e) : TransactionOutcome.PENDING;
+			unconfirmed = outcome == TransactionOutcome.UNKNOWN;
 			final WriteException.Reason reason = e instanceof EntityWriter.WriteFailure
 					? ((EntityWriter.WriteFailure) e).reason
 					: e instanceof MappingException ? WriteException.Reason.GENERATED_VALUES
@@ -587,25 +604,56 @@ public final class SqlappJdbcClient {
 				}
 			}
 			failure = wrapped;
+			primary = wrapped;
 			throw exceptionTranslator.apply(wrapped);
 		} finally {
-			if (restoreAutoCommit != null) {
-				try {
-					lease.connection().setAutoCommit(true);
-				} catch (final SQLException | RuntimeException e) {
-					if (failure != null) {
-						failure.addSuppressed(e);
-					}
-				}
-			}
-			try {
-				lease.release();
-			} catch (final SQLException | RuntimeException e) {
-				if (failure != null) {
-					failure.addSuppressed(e);
+			final Throwable cleanup = endLease(lease, restoreAutoCommit != null, unconfirmed);
+			if (cleanup != null) {
+				if (primary != null) {
+					primary.addSuppressed(cleanup);
+				} else if (completed != null) {
+					throw exceptionTranslator.apply(new WriteException("The write completed with transaction outcome "
+							+ completed.getTransactionOutcome() + ", but cleaning up the connection failed: " + cleanup,
+							WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
 				}
 			}
 		}
+	}
+
+	/**
+	 * Ends a lease after a write. An owned connection whose transaction end is
+	 * unconfirmed is discarded without restoring auto-commit, which would commit
+	 * pending work; otherwise auto-commit is restored when the client changed it
+	 * and the lease is released. Returns the first cleanup failure, or null.
+	 */
+	static Throwable endLease(final ConnectionProvider.ConnectionLease lease, final boolean restoreAutoCommit,
+			final boolean unconfirmed) {
+		if (lease.ownsTransaction() && unconfirmed) {
+			try {
+				lease.discard();
+				return null;
+			} catch (final SQLException | RuntimeException e) {
+				return e;
+			}
+		}
+		Throwable failure = null;
+		if (restoreAutoCommit) {
+			try {
+				lease.connection().setAutoCommit(true);
+			} catch (final SQLException | RuntimeException e) {
+				failure = e;
+			}
+		}
+		try {
+			lease.release();
+		} catch (final SQLException | RuntimeException e) {
+			if (failure == null) {
+				failure = e;
+			} else {
+				failure.addSuppressed(e);
+			}
+		}
+		return failure;
 	}
 
 	private static TransactionOutcome rollback(final ConnectionProvider.ConnectionLease lease,

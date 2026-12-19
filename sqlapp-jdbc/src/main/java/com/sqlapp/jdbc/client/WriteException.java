@@ -45,7 +45,12 @@ public class WriteException extends SqlappJdbcException {
 		/** The transaction prerequisite of the connection is not met. */
 		TRANSACTION_REQUIRED,
 		/** Commit failed; the final transaction state is unknown. */
-		COMMIT_FAILED
+		COMMIT_FAILED,
+		/**
+		 * The write itself completed, but restoring or releasing the connection
+		 * failed afterwards; the result keeps the transaction outcome.
+		 */
+		CLEANUP_FAILED
 	}
 
 	private final Reason reason;
