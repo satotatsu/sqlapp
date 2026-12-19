@@ -15,8 +15,7 @@ public final class OracleMigrationModelExecutorProvider implements MigrationMode
 	@Override
 	public MigrationModelExecutor create(Dialect dialect) {
 		if (!(dialect instanceof com.sqlapp.data.db.dialect.oracle.Oracle12c))
-			throw new IllegalArgumentException(
-					"Oracle Transform requires Oracle Database 12.2 or later");
+			throw new IllegalArgumentException("Oracle Transform requires Oracle Database 12.2 or later");
 		return new OracleMigrationModelExecutor(dialect);
 	}
 }

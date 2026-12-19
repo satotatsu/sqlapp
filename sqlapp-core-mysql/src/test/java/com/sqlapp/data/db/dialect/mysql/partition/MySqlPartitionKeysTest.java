@@ -85,8 +85,7 @@ class MySqlPartitionKeysTest {
 		Key key = key("timestamp", "unix_timestamp(`created`)");
 		assertEquals(OffsetDateTime.class, key.valueClass());
 		assertEquals("1704067200", key.toSql(OffsetDateTime.of(2024, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)));
-		assertEquals("1704067200",
-				key.toSql(OffsetDateTime.of(2024, 1, 1, 9, 0, 0, 0, ZoneOffset.ofHours(9))));
+		assertEquals("1704067200", key.toSql(OffsetDateTime.of(2024, 1, 1, 9, 0, 0, 0, ZoneOffset.ofHours(9))));
 		assertEquals("2024-01-01 00:00:00+00", key.toLiteral("1704067200"));
 		assertThrows(IllegalArgumentException.class, () -> key.toSql(LocalDate.of(2024, 1, 1)));
 		// a DATETIME column depends on no time zone: UNIX_TIMESTAMP on it is not kept

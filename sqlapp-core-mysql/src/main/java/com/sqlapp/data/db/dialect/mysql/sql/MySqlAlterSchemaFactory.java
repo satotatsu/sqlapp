@@ -41,6 +41,26 @@ import com.sqlapp.data.schemas.State;
 public class MySqlAlterSchemaFactory extends AbstractAlterSchemaFactory<MySqlSqlBuilder> {
 
 	@Override
+	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
+		Schema original = difference.getOriginal(Schema.class);
+		Schema target = difference.getTarget(Schema.class);
+		MySqlPartitionChanges.Resolution partitions = MySqlPartitionChanges.resolve(difference,
+				MySqlPartitionChanges.find(original, target), getDialect());
+		if (!partitions.handled()) {
+			return super.createDiffSql(difference);
+		}
+		Schema clonedOriginal = original.clone();
+		Schema clonedTarget = target.clone();
+		clonedOriginal.setDialect(getDialect());
+		clonedTarget.setDialect(getDialect());
+		MySqlPartitionChanges.keepOriginal(clonedOriginal, clonedTarget);
+		List<SqlOperation> result = new java.util.ArrayList<>(
+				super.createDiffSql(MySqlPartitionChanges.diff(clonedOriginal, clonedTarget, difference)));
+		result.addAll(0, partitions.comments());
+		return result;
+	}
+
+	@Override
 	protected void addAlterSchema(DbObjectDifference difference, Map<String, Difference<?>> allDiff,
 			List<SqlOperation> sqlList) {
 		if (difference.getState() != State.Modified) {

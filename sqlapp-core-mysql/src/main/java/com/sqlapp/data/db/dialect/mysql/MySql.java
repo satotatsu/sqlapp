@@ -570,7 +570,8 @@ public class MySql extends Dialect {
 	}
 
 	/**
-	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters (MySQL 4.1 and later).
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count characters (MySQL 4.1 and
+	 * later).
 	 */
 	@Override
 	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(
@@ -579,17 +580,18 @@ public class MySql extends Dialect {
 	}
 
 	/**
-	 * MySQL: derived tables require an alias; backslash escapes, backtick identifiers and
-	 * {@code #} comments are recognized.
+	 * MySQL: derived tables require an alias; backslash escapes, backtick
+	 * identifiers and {@code #} comments are recognized.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
-				.hashLineComments(true).build();
+		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true).hashLineComments(true)
+				.build();
 	}
 
 	/**
-	 * MySQL {@code INSERT ... ON DUPLICATE KEY UPDATE}, which matches any primary or unique key.
+	 * MySQL {@code INSERT ... ON DUPLICATE KEY UPDATE}, which matches any primary
+	 * or unique key.
 	 */
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {

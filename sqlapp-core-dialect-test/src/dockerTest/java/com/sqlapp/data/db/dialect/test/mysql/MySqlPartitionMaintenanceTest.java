@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +23,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,12 +36,21 @@ import org.testcontainers.mysql.MySQLContainer;
 
 import com.mysql.cj.jdbc.MysqlDataSource;
 import com.sqlapp.data.db.command.partition.ApplyPartitionMaintenanceCommand;
+import com.sqlapp.data.db.command.partition.FileRunRecorder;
+import com.sqlapp.data.db.command.partition.PartitionCatalogReader;
+import com.sqlapp.data.db.command.partition.PartitionPolicyFile;
 import com.sqlapp.data.db.command.partition.PlanPartitionMaintenanceCommand;
+import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.DialectResolver;
 import com.sqlapp.data.db.dialect.mysql.partition.MySqlPartitionApplySupport;
+import com.sqlapp.data.db.partition.DatabaseIdentity;
+import com.sqlapp.data.db.partition.PartitionApplier;
+import com.sqlapp.data.db.partition.PartitionApplyOptions;
 import com.sqlapp.data.db.partition.PartitionApplySupport.FailureKind;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult;
 import com.sqlapp.data.db.partition.PartitionParentApplyResult.Status;
 import com.sqlapp.data.db.partition.PartitionPlanIssue;
+import com.sqlapp.data.db.partition.PartitionPolicy;
 import com.sqlapp.data.db.partition.PartitionPolicyResult;
 import com.sqlapp.exceptions.CommandException;
 
@@ -481,6 +493,157 @@ class MySqlPartitionMaintenanceTest {
 			assertEquals(0, support.resolveParent(connection, "test", table).id());
 			assertEquals(0, support.resolveParent(rootConnection, "test", table).id());
 			assertEquals(null, support.resolveParent(connection, "test", table + "_missing"));
+		}
+	}
+
+	/**
+	 * Applies with a connection proxy that injects a connection-loss error
+	 * ({@code 08S01}) on the Nth {@code ALTER TABLE} statement, either after
+	 * executing it ({@code executeBeforeFail = true}) or before executing it
+	 * ({@code executeBeforeFail = false}).
+	 */
+	private PartitionParentApplyResult applyWithLostConnectionOnDdl(MysqlDataSource dataSource, File policy,
+			int failOnAlterIndex, boolean executeBeforeFail) throws Exception {
+		Connection real = dataSource.getConnection();
+		AtomicInteger alterCount = new AtomicInteger();
+		Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+					if (method.getName().equals("createStatement") && (args == null || args.length == 0)) {
+						Statement realStmt = real.createStatement();
+						return Proxy.newProxyInstance(getClass().getClassLoader(),
+								new Class<?>[] { Statement.class }, (sProxy, sMethod, sArgs) -> {
+									if (sMethod.getName().equals("execute") && sArgs != null && sArgs.length >= 1
+											&& sArgs[0] instanceof String sql
+											&& sql.toUpperCase(java.util.Locale.ROOT).contains("ALTER TABLE")) {
+										int idx = alterCount.incrementAndGet();
+										if (idx == failOnAlterIndex) {
+											if (executeBeforeFail) {
+												realStmt.execute(sql);
+											}
+											throw new SQLException("connection lost during DDL", "08S01");
+										}
+									}
+									try {
+										return sMethod.invoke(realStmt, sArgs);
+									} catch (InvocationTargetException e) {
+										throw e.getCause();
+									}
+								});
+					}
+					try {
+						return method.invoke(real, args);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
+		Dialect dialect = DialectResolver.getInstance().getDialect(real);
+		List<PartitionPolicy> policies = PartitionPolicyFile.read(policy);
+		PartitionApplyOptions options = new PartitionApplyOptions(null, Duration.ofSeconds(1), null, null, null, null,
+				null, false);
+		try {
+			return new PartitionApplier().apply(connection, dataSource::getConnection, dialect, policies, options,
+					(c, p) -> PartitionCatalogReader.read(c, dialect, p),
+					new FileRunRecorder(directory.resolve("runs"))).results().getFirst();
+		} finally {
+			if (!real.isClosed()) {
+				real.close();
+			}
+		}
+	}
+
+	@Test
+	void verifiesPartitionsWhenConnectionIsLostDuringDdl() throws Exception {
+		MysqlDataSource dataSource = dataSource(main);
+		try (Connection connection = dataSource.getConnection()) {
+			LocalDate month = thisMonth();
+
+			// 1. DDL applied on server, then connection lost -> VERIFIED_APPLIED
+			String applied = createTable(connection, "date", "created", month, month.plusMonths(1), false);
+			PartitionParentApplyResult verifiedApplied = applyWithLostConnectionOnDdl(dataSource,
+					policy(applied, "MONTH", 1, ""), 1, true);
+			assertEquals(Status.VERIFIED_APPLIED, verifiedApplied.status(), verifiedApplied.message());
+			assertEquals(months(applied, month, 2), partitions(connection, applied));
+
+			// 2. Connection lost before DDL executed -> VERIFIED_NOT_APPLIED
+			String notApplied = createTable(connection, "date", "created", month, month.plusMonths(1), false);
+			PartitionParentApplyResult verifiedNotApplied = applyWithLostConnectionOnDdl(dataSource,
+					policy(notApplied, "MONTH", 1, ""), 1, false);
+			assertEquals(Status.VERIFIED_NOT_APPLIED, verifiedNotApplied.status(), verifiedNotApplied.message());
+			assertEquals(months(notApplied, month, 1), partitions(connection, notApplied));
+
+			// 3. Partial apply (1st ALTER succeeds, 2nd fails with connection loss before
+			// execution) -> NEEDS_REVIEW
+			String partial = createTable(connection, "date", "created", month, month.plusMonths(1), false);
+			PartitionParentApplyResult needsReview = applyWithLostConnectionOnDdl(dataSource,
+					policy(partial, "MONTH", 2, ""), 2, false);
+			assertEquals(Status.NEEDS_REVIEW, needsReview.status(), needsReview.message());
+			assertEquals(months(partial, month, 2), partitions(connection, partial));
+		}
+	}
+
+	@Test
+	void identifiesGroupReplicationByGroupName() throws Exception {
+		String groupName = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+		try (MySQLContainer gr = new MySQLContainer("mysql:8.4")
+				.withCommand("--default-time-zone=+00:00",
+						"--server-id=1",
+						"--gtid-mode=ON",
+						"--enforce-gtid-consistency=ON",
+						"--binlog-checksum=NONE",
+						"--log-bin=binlog",
+						"--log-replica-updates=ON")
+				.withUrlParam("connectionTimeZone", "UTC")
+				.withUrlParam("forceConnectionTimeZoneToSession", "true")) {
+			gr.start();
+			MysqlDataSource root = dataSource(gr);
+			root.setUser("root");
+			MySqlPartitionApplySupport support = new MySqlPartitionApplySupport();
+			try (Connection conn = root.getConnection(); Statement sql = conn.createStatement()) {
+				// Before Group Replication starts, identity uses @@server_uuid
+				DatabaseIdentity before = support.identify(conn);
+				assertTrue(before.isComplete(), before.toString());
+				assertTrue(before.systemIdentifier().startsWith("mysql-server:"), before.toString());
+
+				sql.execute("INSTALL PLUGIN group_replication SONAME 'group_replication.so'");
+				sql.execute("SET GLOBAL group_replication_group_name = '" + groupName + "'");
+				sql.execute("SET GLOBAL group_replication_local_address = '127.0.0.1:33061'");
+				sql.execute("SET GLOBAL group_replication_group_seeds = '127.0.0.1:33061'");
+				sql.execute("SET GLOBAL group_replication_bootstrap_group = ON");
+				sql.execute("START GROUP_REPLICATION");
+				sql.execute("SET GLOBAL group_replication_bootstrap_group = OFF");
+
+				// Once ONLINE in the group, identity uses mysql-group:<group_name>
+				DatabaseIdentity online = support.identify(conn);
+				assertEquals("mysql-group:" + groupName, online.systemIdentifier());
+				assertEquals(groupName, online.databaseId());
+				assertEquals("mysql", online.databaseName());
+
+				// Plan and apply with approvedPlanFile succeed using the group identity
+				LocalDate month = thisMonth();
+				String table = createTable(conn, "date", "created", month, month.plusMonths(1), false);
+				File policyFile = policy(table, "MONTH", 1, "");
+				File planFile = directory.resolve("gr-plan.json").toFile();
+
+				PlanPartitionMaintenanceCommand planCmd = new PlanPartitionMaintenanceCommand();
+				planCmd.setDataSource(root);
+				planCmd.setPolicyFile(policyFile);
+				planCmd.setOutputFile(planFile);
+				planCmd.setRunDirectory(directory.resolve("gr-runs").toFile());
+				planCmd.run();
+				String planJson = Files.readString(planFile.toPath(), StandardCharsets.UTF_8);
+				assertTrue(planJson.contains("\"mysql-group:" + groupName + "\""), planJson);
+
+				ApplyPartitionMaintenanceCommand applyCmd = new ApplyPartitionMaintenanceCommand();
+				applyCmd.setDataSource(root);
+				applyCmd.setPolicyFile(policyFile);
+				applyCmd.setApprovedPlanFile(planFile);
+				applyCmd.setRunDirectory(directory.resolve("gr-runs").toFile());
+				applyCmd.run();
+				PartitionParentApplyResult applied = applyCmd.getResult().results().getFirst();
+				assertEquals(Status.APPLIED, applied.status(), applied.message());
+				assertEquals("mysql-group:" + groupName,
+						applyCmd.getResult().run().identity().systemIdentifier());
+			}
 		}
 	}
 }

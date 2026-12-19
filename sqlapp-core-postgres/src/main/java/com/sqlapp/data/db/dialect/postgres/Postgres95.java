@@ -70,7 +70,8 @@ public class Postgres95 extends Postgres94 {
 	}
 
 	/**
-	 * PostgreSQL 9.5-14 {@code INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE}; 9.4 and older have no native UPSERT.
+	 * PostgreSQL 9.5-14 {@code INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE};
+	 * 9.4 and older have no native UPSERT.
 	 */
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {

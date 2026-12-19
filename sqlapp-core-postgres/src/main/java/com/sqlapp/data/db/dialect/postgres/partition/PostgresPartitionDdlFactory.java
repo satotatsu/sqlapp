@@ -117,7 +117,8 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	/**
-	 * Writes {@code ALTER TABLE parent DETACH PARTITION partition [CONCURRENTLY | FINALIZE]}.
+	 * Writes
+	 * {@code ALTER TABLE parent DETACH PARTITION partition [CONCURRENTLY | FINALIZE]}.
 	 * Shared with the schema difference ({@code PostgresPartitionChanges}), which
 	 * detaches a table that stops being a partition.
 	 *

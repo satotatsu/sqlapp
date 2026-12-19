@@ -79,7 +79,8 @@ public class MySqlSchemaReader extends AbstractISSchemaReader {
 			String mode = getStringValue(connection, "SELECT CAST(@@lower_case_table_names AS CHAR)");
 			if (!Set.of("0", "1", "2").contains(mode))
 				throw new IllegalStateException("Cannot establish MySQL table-name case semantics");
-			for (var schema : schemas) schema.setCaseSensitive("0".equals(mode));
+			for (var schema : schemas)
+				schema.setCaseSensitive("0".equals(mode));
 		}
 		return schemas;
 	}

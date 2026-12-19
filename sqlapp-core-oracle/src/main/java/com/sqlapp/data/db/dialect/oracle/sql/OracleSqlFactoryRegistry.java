@@ -70,8 +70,11 @@ public class OracleSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 				OracleValidateConstraintFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.View.class, SqlType.CREATE, OracleCreateViewFactory.class);
 		registerSqlFactory(com.sqlapp.data.schemas.View.class, SqlType.ALTER, OracleCreateViewFactory.class);
+		// Catalog
+		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.ALTER, OracleAlterCatalogFactory.class);
 		// Schema
 		registerSqlFactory(Schema.class, SqlType.CREATE, OracleCreateSchemaFactory.class);
+		registerSqlFactory(Schema.class, SqlType.ALTER, OracleAlterSchemaFactory.class);
 		// Table
 		registerSqlFactory(Table.class, SqlType.CREATE, OracleCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, OracleCreateTemporaryTableFactory.class);

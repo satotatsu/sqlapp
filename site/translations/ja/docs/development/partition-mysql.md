@@ -154,4 +154,4 @@ ALTER TABLE shop.orders LOCK=SHARED,
 
 第 2 段階（2026-12-18）：期限切れ。Docker で確認しました（`MySqlPartitionExpiryTest`、8 件）。8.0、8.4、9 での後の実行にわたる切り離し、退避、削除（行、インデックス、`TABLE_ID` が保たれ、ロックが残らない）、保持されたメタデータロックで交換の前に止まった切り離しが保留として報告され、`finalizePending` か `FINALIZE` の許可がなければ拒否され、その後に完了すること、交換の後で止まった切り離しが削除だけで完了すること、両方の表に行がある場合は完了しないこと、`PROCESS` のないユーザー、削除を止めるビュー。
 
-未確認：実際のサーバーでの DDL 文の途中の接続切断と、Group Replication の識別。
+MySQL 8.4 Docker での追加確認（2026-12-19、`MySqlPartitionMaintenanceTest`）：JDBC 境界のフォールトインジェクションによる DDL 実行中の接続切断（`VERIFIED_APPLIED`、`VERIFIED_NOT_APPLIED`、`NEEDS_REVIEW`）、および Group Replication の識別子（`START GROUP_REPLICATION` 前の `mysql-server:<uuid>`、`ONLINE` 後の `mysql-group:<group_name>`、および `approvedPlanFile` との照合）。

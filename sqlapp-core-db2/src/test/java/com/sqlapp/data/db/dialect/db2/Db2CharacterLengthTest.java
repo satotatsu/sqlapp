@@ -13,7 +13,9 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 
-/** Character-counted lengths from another product are declared as CODEUNITS32. */
+/**
+ * Character-counted lengths from another product are declared as CODEUNITS32.
+ */
 class Db2CharacterLengthTest {
 
 	private static Column oracleColumn(final DataType type, final long length) {
@@ -47,9 +49,11 @@ class Db2CharacterLengthTest {
 
 	@Test
 	void db2Before105CountsBytesAndIsReported() {
-		assertEquals(CharacterLengthSupport.BYTES, DialectHolder.Db2_970Dialect.getCharacterLengthSupport(DataType.VARCHAR));
+		assertEquals(CharacterLengthSupport.BYTES,
+				DialectHolder.Db2_970Dialect.getCharacterLengthSupport(DataType.VARCHAR));
 		final Column column = oracleColumn(DataType.VARCHAR, 10);
-		assertEquals("VARCHAR(10)", DialectHolder.Db2_970Dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		assertEquals("VARCHAR(10)",
+				DialectHolder.Db2_970Dialect.createSqlBuilder().addTypeDefinition(column).toString());
 		final var result = CharacterLengths.convert(column, null, DialectHolder.Db2_970Dialect);
 		assertEquals(CharacterLengths.Treatment.NOT_REPRESENTABLE, result.treatment());
 		assertTrue(result.message().contains("lengths count bytes"), result.message());
@@ -59,6 +63,7 @@ class Db2CharacterLengthTest {
 	@Test
 	void byteLengthsAreKept() {
 		final Column column = oracleColumn(DataType.VARCHAR, 10).setCharacterSemantics(CharacterSemantics.Byte);
-		assertEquals("VARCHAR(10)", DialectHolder.Db2_1210Dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		assertEquals("VARCHAR(10)",
+				DialectHolder.Db2_1210Dialect.createSqlBuilder().addTypeDefinition(column).toString());
 	}
 }

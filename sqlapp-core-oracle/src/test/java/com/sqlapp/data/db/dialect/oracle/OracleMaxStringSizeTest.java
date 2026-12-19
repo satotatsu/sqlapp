@@ -81,8 +81,8 @@ class OracleMaxStringSizeTest {
 			var restored = (com.sqlapp.data.schemas.Schema) com.sqlapp.data.schemas.SchemaUtils
 					.readXml(new java.io.StringReader(schema.asXml()));
 			assertSame(dialect, restored.getDialect());
-			assertSame(dialect, com.sqlapp.data.schemas.SchemaUtils.getDialect(
-					(com.sqlapp.data.schemas.properties.ProductProperties<?>) restored));
+			assertSame(dialect, com.sqlapp.data.schemas.SchemaUtils
+					.getDialect((com.sqlapp.data.schemas.properties.ProductProperties<?>) restored));
 			restored.getSpecifics().put("sqlapp.dialect.option.oracle.maxStringSize", "INVALID");
 			assertThrows(IllegalArgumentException.class, restored::getDialect);
 		}

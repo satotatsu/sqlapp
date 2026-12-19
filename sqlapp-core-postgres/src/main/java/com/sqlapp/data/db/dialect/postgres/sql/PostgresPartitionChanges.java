@@ -34,8 +34,8 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.CommonUtils;
 
 /**
- * Partition changes of a schema difference. Partitions take part only when
- * they are compared (see
+ * Partition changes of a schema difference. Partitions take part only when they
+ * are compared (see
  * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}).
  * <ul>
  * <li>A table that becomes a partition is attached
@@ -43,9 +43,9 @@ import com.sqlapp.util.CommonUtils;
  * bound of the model), after the other changes; one that stops being a
  * partition is detached ({@code ALTER TABLE parent DETACH PARTITION table}),
  * before them. See {@link #resolve}.</li>
- * <li>No SQL is generated for a partition whose bound or parent changed, nor for
- * a partitioned table whose partition key changed: DETACH and ATTACH with a new
- * bound would check every row and lock the default partition, so by default
+ * <li>No SQL is generated for a partition whose bound or parent changed, nor
+ * for a partitioned table whose partition key changed: DETACH and ATTACH with a
+ * new bound would check every row and lock the default partition, so by default
  * the SQL generation stops with an {@link IllegalArgumentException} that lists
  * every change. With
  * {@link DefaultSchemaEqualsHandler#setSkipPartitionChanges(boolean)} the
@@ -70,14 +70,16 @@ public final class PostgresPartitionChanges {
 	/**
 	 * A change that no SQL is generated for.
 	 *
-	 * @param table  partition or partitioned table, with its schema
-	 * @param parent parent table before and after, with its schema, or {@code null}
-	 *               for a partition key change
-	 * @param before bound or partition key before
-	 * @param after  bound or partition key after
-	 * @param kind   what is generated for the change
-	 * @param original table before, for an {@link Kind#ATTACH} or {@link Kind#DETACH}
-	 * @param target   table after, for an {@link Kind#ATTACH} or {@link Kind#DETACH}
+	 * @param table    partition or partitioned table, with its schema
+	 * @param parent   parent table before and after, with its schema, or
+	 *                 {@code null} for a partition key change
+	 * @param before   bound or partition key before
+	 * @param after    bound or partition key after
+	 * @param kind     what is generated for the change
+	 * @param original table before, for an {@link Kind#ATTACH} or
+	 *                 {@link Kind#DETACH}
+	 * @param target   table after, for an {@link Kind#ATTACH} or
+	 *                 {@link Kind#DETACH}
 	 */
 	public record Change(String table, String parent, String before, String after, Kind kind, Table original,
 			Table target) {
@@ -109,12 +111,12 @@ public final class PostgresPartitionChanges {
 	/**
 	 * SQL for the partition changes of a difference.
 	 *
-	 * @param first     warnings and detaches, to run before the other changes
-	 * @param last      attaches, to run after the other changes
-	 * @param handled   {@code true} when a change was generated or skipped, so
-	 *                  that the partition definitions of the original tables are
-	 *                  to be kept ({@link #keepOriginal}) before the other changes
-	 *                  are generated
+	 * @param first   warnings and detaches, to run before the other changes
+	 * @param last    attaches, to run after the other changes
+	 * @param handled {@code true} when a change was generated or skipped, so that
+	 *                the partition definitions of the original tables are to be
+	 *                kept ({@link #keepOriginal}) before the other changes are
+	 *                generated
 	 */
 	public record Resolution(List<SqlOperation> first, List<SqlOperation> last, boolean handled) {
 	}
@@ -171,8 +173,8 @@ public final class PostgresPartitionChanges {
 	private static Table parentTable(Table partition) {
 		PartitionParent partitionParent = partition.getPartitionParent();
 		Table parent = new Table(partitionParent.getTableName());
-		parent.setSchemaName(partitionParent.getSchemaName() != null ? partitionParent.getSchemaName()
-				: partition.getSchemaName());
+		parent.setSchemaName(
+				partitionParent.getSchemaName() != null ? partitionParent.getSchemaName() : partition.getSchemaName());
 		return parent;
 	}
 

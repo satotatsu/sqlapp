@@ -7,9 +7,9 @@ import com.sqlapp.data.db.sql.AbstractMergeFactory;
 import com.sqlapp.data.schemas.Column;
 
 /**
- * Informix MERGE of one row. A select list accepts a parameter only with a type.
- * A long character value is cut like in an INSERT, unless the database is ANSI
- * compliant.
+ * Informix MERGE of one row. A select list accepts a parameter only with a
+ * type. A long character value is cut like in an INSERT, unless the database is
+ * ANSI compliant.
  */
 public class InformixMergeFactory extends AbstractMergeFactory<InformixSqlBuilder> {
 

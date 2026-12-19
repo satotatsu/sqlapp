@@ -91,7 +91,8 @@ public class Db2_1050 extends Db2_1010 {
 	}
 
 	/**
-	 * {@code VARCHAR(n CODEUNITS32)} declares a character length (Db2 10.5 and later, Unicode databases).
+	 * {@code VARCHAR(n CODEUNITS32)} declares a character length (Db2 10.5 and
+	 * later, Unicode databases).
 	 */
 	@Override
 	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(

@@ -290,5 +290,9 @@ exchange by a held metadata lock, reported as pending, refused without
 after the exchange, finished by the drop only; both tables with rows, not
 finished; a user without `PROCESS`; a view that stops the drop.
 
-Not checked: a lost connection during a DDL statement on a real server, and
-the Group Replication identity.
+Additional Docker checks on MySQL 8.4 (2026-12-19,
+`MySqlPartitionMaintenanceTest`): lost connection during DDL via JDBC-boundary
+fault injection (`VERIFIED_APPLIED`, `VERIFIED_NOT_APPLIED`, `NEEDS_REVIEW`),
+and Group Replication identity (`mysql-server:<uuid>` before
+`START GROUP_REPLICATION`, `mysql-group:<group_name>` once `ONLINE`, including
+`approvedPlanFile` matching).

@@ -6,10 +6,17 @@ import com.sqlapp.data.db.dialect.mysql.MySql8019;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutor;
 import com.sqlapp.jdbc.bulk.MigrationModelExecutorProvider;
 
-/** MySQL 8.0.19+ only; compatible products require their own verified providers. */
+/**
+ * MySQL 8.0.19+ only; compatible products require their own verified providers.
+ */
 public class MySqlMigrationModelExecutorProvider implements MigrationModelExecutorProvider {
 	@Override
-	public boolean supports(Dialect dialect) { return dialect instanceof MySql8019 && "MySQL".equalsIgnoreCase(dialect.getProductName()); }
+	public boolean supports(Dialect dialect) {
+		return dialect instanceof MySql8019 && "MySQL".equalsIgnoreCase(dialect.getProductName());
+	}
+
 	@Override
-	public MigrationModelExecutor create(Dialect dialect) { return new MySqlMigrationModelExecutor(dialect); }
+	public MigrationModelExecutor create(Dialect dialect) {
+		return new MySqlMigrationModelExecutor(dialect);
+	}
 }

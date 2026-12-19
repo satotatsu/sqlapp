@@ -1216,6 +1216,12 @@ public class PartitionApplier {
 			try {
 				PartitionApplySupport.PartitionState state = support.partitionState(connection, parent,
 						target.schemaName(), target.name());
+				if (target.id() == 0L && state.id() != null && state.id() != 0L
+						&& state.kind() == PartitionApplySupport.PartitionState.Kind.DETACHED) {
+					target = new PartitionRunRecorder.DetachTarget(target.schemaName(), target.name(), state.id(),
+							target.lower(), target.upper());
+					targets.set(i, target);
+				}
 				if (state.id() == null || state.id() != target.id()
 						|| state.kind() != PartitionApplySupport.PartitionState.Kind.DETACHED) {
 					return new PartitionExpiryResult(PartitionExpiryResult.Status.NEEDS_REVIEW, null, null,

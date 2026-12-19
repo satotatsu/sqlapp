@@ -14,10 +14,10 @@ import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Table;
 
 /**
- * The SQL of partition maintenance on MySQL 8.0 and later. A RANGE partition has
- * only an upper bound, so partitions are added above the highest bound, and a
- * partition up to {@code MAXVALUE} is split. Each statement commits on its own.
- * See {@code docs/development/partition-mysql.md}.
+ * The SQL of partition maintenance on MySQL 8.0 and later. A RANGE partition
+ * has only an upper bound, so partitions are added above the highest bound, and
+ * a partition up to {@code MAXVALUE} is split. Each statement commits on its
+ * own. See {@code docs/development/partition-mysql.md}.
  */
 public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 
@@ -108,8 +108,8 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 	 * <li>{@code UNLOCK TABLES}</li>
 	 * </ol>
 	 * {@link DetachMode#FINALIZE} gives the same statements; the apply runs the
-	 * ones that an interrupted run did not finish, checking the tables between
-	 * them ({@code MySqlPartitionApplySupport#executeDetach}).
+	 * ones that an interrupted run did not finish, checking the tables between them
+	 * ({@code MySqlPartitionApplySupport#executeDetach}).
 	 */
 	@Override
 	public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
@@ -138,8 +138,8 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 
 	/**
 	 * {@code DROP TABLE}. MySQL ignores {@code RESTRICT}; a table that another
-	 * table refers to with a foreign key is not dropped, and the apply checks
-	 * views before ({@code MySqlPartitionApplySupport#checkRetirePermissions}).
+	 * table refers to with a foreign key is not dropped, and the apply checks views
+	 * before ({@code MySqlPartitionApplySupport#checkRetirePermissions}).
 	 */
 	@Override
 	public List<SqlOperation> dropTable(Table table) {
@@ -158,8 +158,8 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 		try {
 			key = MySqlPartitionKeys.recognize(parent);
 		} catch (com.sqlapp.data.db.partition.PartitionKey.UnsupportedKeyException e) {
-			throw new IllegalArgumentException("The partition key of " + parent.getName() + " is not supported: "
-					+ e.getMessage(), e);
+			throw new IllegalArgumentException(
+					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
 		}
 		return "PARTITION " + quote(name) + " VALUES LESS THAN (" + key.toSql(upper.value()) + ")";
 	}

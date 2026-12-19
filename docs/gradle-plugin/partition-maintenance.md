@@ -650,33 +650,133 @@ The design is in [partition-mysql.md](../development/partition-mysql.md).
 
 SQL Server 2016 SP1 and later (verified in Docker on 2017, 2019, 2022 and 2025)
 supports planning, creation, detach by `SWITCH PARTITION` + `MERGE RANGE`,
-archive (`ALTER SCHEMA ... TRANSFER`) and drop (`DROP TABLE`).
+archive (`ALTER SCHEMA ... TRANSFER`) and drop (`DROP TABLE`). Name the table
+`schema.table`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: dbo.orders
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    fileGroup: FG_ORDERS
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      archive:
+        schema: archive
+      drop:
+        after:
+          months: 3
+```
 
 - Only `RANGE RIGHT` partition functions on a single `date`, `datetime`,
   `datetime2` or `datetimeoffset` column are supported. `RANGE LEFT`,
   `smalldatetime`, computed columns, and partition functions shared by more than
   one scheme or table (`PARTITION_FUNCTION_SHARED`) are reported as
   `UNSUPPORTED`.
-- Each new boundary runs `ALTER PARTITION SCHEME ... NEXT USED` (using
-  `fileGroup` if set, otherwise the last partition's filegroup) followed by
-  `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)`. Rows at or above the new
-  boundary in the last partition are counted with `TOP (maxRows + 1)`; without
-  `defaultPartition.moveRows` they stop the table
-  (`DEFAULT_PARTITION_HAS_ROWS`).
-- Expiry runs in one transaction (`mode: NORMAL`): creates staging table
+- Each new boundary is added above the highest existing boundary with
+  `ALTER PARTITION SCHEME ... NEXT USED` (using `fileGroup` if set, otherwise
+  the last partition's filegroup) followed by
+  `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)`. Missing periods below the
+  highest boundary are reported (`PERIODS_MISSING`) and not filled.
+- The last partition holds every value at or above the highest boundary. Rows at
+  or above the new boundary are counted with `TOP (maxRows + 1)`; without
+  `defaultPartition.moveRows`, `maxRows` and `allowDefaultRowMove`, non-empty
+  splits stop the table (`DEFAULT_PARTITION_HAS_ROWS`).
+- Expiry runs in one transaction (`mode: NORMAL`; `CONCURRENTLY` and `FINALIZE`
+  are not offered because there is no pending state): creates staging table
   `<table>_x<boundary>` on the partition's filegroup with aligned indexes, runs
   `ALTER TABLE ... SWITCH PARTITION n TO staging`, and merges the empty
-  partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`. Tables with
-  non-aligned indexes report `NOT_SWITCHABLE` for expiry while creation still
-  runs.
+  partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`. After the
+  lowest partition is merged, the first partition takes older values. Tables
+  with non-aligned indexes, indexed views or unaligned columnstore indexes
+  report `NOT_SWITCHABLE` for expiry while creation still runs.
 - Run lock uses `sp_getapplock` (`Exclusive`, `Transaction`), `lockTimeout` sets
   `SET LOCK_TIMEOUT` (restored afterwards; error `1222` is `LOCK_TIMEOUT`), and
-  `statementTimeout` uses the JDBC query timeout. Database identity uses
-  `database_guid` + `DB_NAME()` so records survive Always On Availability Group
-  failover. Azure SQL Database and Managed Instance stay disabled until
-  verified.
+  `statementTimeout` uses the JDBC query timeout. Clock uses
+  `SYSDATETIMEOFFSET()`, identifier names are checked against the 128-character
+  `sysname` limit, and permissions (`ALTER` on table/scheme/function,
+  `CREATE TABLE` / `ALTER` on schema) are checked with `HAS_PERMS_BY_NAME`.
+- Database identity uses `database_guid` + `DB_NAME()` so records survive
+  Always On Availability Group failover. Azure SQL Database and Managed Instance
+  stay disabled until verified.
 
 The design is in [partition-sqlserver.md](../development/partition-sqlserver.md).
+
+## Oracle
+
+Oracle 18c (12.2+ dialect model) and later (verified in Docker on Oracle 18c XE
+18.4 and Oracle Free 23ai/26ai) supports planning, creation, detach by
+`EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE` recovery, and `DROP`
+retirement (`DROP TABLE ... PURGE`). Name the table `SCHEMA.TABLE`.
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "ORDERS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      finalizePending: true
+      drop:
+        after:
+          months: 3
+```
+
+- Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` (without time
+  zone) is supported. Composite partitioning (subpartitions), interval-partitioned
+  tables (managed automatically by Oracle), expression keys, multi-column keys,
+  `TIMESTAMP WITH [LOCAL] TIME ZONE` and table-level compressed partitioned
+  tables are reported as `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.
+- Partitions have upper bounds only (`VALUES LESS THAN`). New partitions are
+  added above the highest bound via `ALTER TABLE ... ADD PARTITION`, reusing
+  Oracle's partition maintenance DDL path.
+- With a `MAXVALUE` partition, new partitions are created via
+  `ALTER TABLE ... SPLIT PARTITION` (maintaining local indexes with
+  `UPDATE INDEXES`, or `UPDATE GLOBAL INDEXES` on index-organized tables). Rows
+  in the `MAXVALUE` partition are counted with `ROWNUM <= maxRows + 1`; when
+  rows are present, `defaultPartition.moveRows`, `maxRows` and
+  `allowDefaultRowMove` are required (`DEFAULT_PARTITION_HAS_ROWS` otherwise).
+- Each Oracle DDL statement auto-commits, so creation and detach run outside a
+  database transaction.
+- `expiry` supports `mode: NORMAL` only (`CONCURRENTLY` is not offered) and
+  `DROP` retirement (`DROP TABLE ... PURGE`). `ARCHIVE` is not supported because
+  Oracle has no cross-schema table rename.
+- Detach runs in three auto-committing steps:
+  1. `CREATE TABLE schema.p FOR EXCHANGE WITH TABLE schema.parent`
+  2. `ALTER TABLE schema.parent EXCHANGE PARTITION p WITH TABLE schema.p WITH VALIDATION UPDATE [GLOBAL] INDEXES`
+  3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
+  An interrupted detach leaves a standalone table with the partition's name
+  while the partition still exists (`DETACH_PENDING`). With
+  `finalizePending: true` and `FINALIZE` allowed, the next run checks live state
+  and finishes only the remaining steps from run records (stopping if both the
+  partition and the standalone table contain rows).
+- Detached tables are tracked by `DATA_OBJECT_ID` (falling back to `OBJECT_ID`)
+  for `DROP` retirement.
+- Run lock uses `DBMS_LOCK` when granted, falling back to an in-JVM cooperative
+  lock otherwise. `lockTimeout` sets
+  `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` (restored afterwards;
+  `ORA-00054`, `ORA-04021` and `ORA-30006` are `LOCK_TIMEOUT`), and
+  `statementTimeout` uses the JDBC query timeout (`ORA-01013` is
+  `STATEMENT_TIMEOUT`).
+- Database identity uses `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` and
+  `CON_NAME`; parent identity uses `ALL_OBJECTS.OBJECT_ID`; clock uses
+  `SYSTIMESTAMP`. Identifiers are checked against Oracle's 128-byte UTF-8 limit,
+  and policies above 1,000 partitions warn (`MANY_PARTITIONS`).
+- The connection user must own the table's schema or hold `ALTER ANY TABLE`
+  (creation), `CREATE ANY TABLE` (detach) and `DROP ANY TABLE` (drop).
 
 ## Supported databases and limits
 
@@ -687,6 +787,7 @@ The design is in [partition-sqlserver.md](../development/partition-sqlserver.md)
 | Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
 | MySQL | 8.0 and later, checked on 8.0, 8.4 and 9: creation, detach by exchange, archive and drop. See [MySQL](#mysql). |
 | SQL Server | 2016 SP1 and later (checked in Docker on 2017, 2019, 2022 and 2025): `RANGE RIGHT` creation (`NEXT USED` + `SPLIT RANGE`), detach (`SWITCH PARTITION` + `MERGE RANGE`), archive and drop. See [SQL Server](#sql-server). |
+| Oracle | 18c (12.2+ dialect model) and later (checked in Docker on 18c XE and Free 23ai/26ai): `RANGE` creation (`ADD` / `SPLIT PARTITION`), detach (`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE`) and `DROP TABLE ... PURGE` retirement (no `ARCHIVE`). See [Oracle](#oracle). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

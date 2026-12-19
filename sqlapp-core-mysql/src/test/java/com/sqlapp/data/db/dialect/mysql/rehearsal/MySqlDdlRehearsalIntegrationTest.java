@@ -129,7 +129,8 @@ class MySqlDdlRehearsalIntegrationTest {
 	}
 
 	private static long schemaCount() throws SQLException {
-		try (Connection connection = connect(); Statement statement = connection.createStatement();
+		try (Connection connection = connect();
+				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery(
 						"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = '" + SCHEMA + "'")) {
 			rs.next();
@@ -195,9 +196,8 @@ class MySqlDdlRehearsalIntegrationTest {
 			s.getTables().add(invoice);
 		});
 		final DdlRehearsalResult result = DdlRehearsal.run(before, after, DdlRehearsalOptions.of(DATA_SOURCE));
-		assertEquals(DdlRehearsalResult.Status.PASSED, result.status(),
-				() -> result.reason() + " " + result.firstFailure() + " "
-						+ (result.drift() == null ? "" : result.drift().findings()));
+		assertEquals(DdlRehearsalResult.Status.PASSED, result.status(), () -> result.reason() + " "
+				+ result.firstFailure() + " " + (result.drift() == null ? "" : result.drift().findings()));
 		assertEquals(DdlRehearsalResult.Cleanup.DROPPED, result.cleanup(), result.cleanupMessage());
 		assertEquals(0, schemaCount());
 	}
@@ -207,18 +207,19 @@ class MySqlDdlRehearsalIntegrationTest {
 		final int major = major();
 		final Catalog before = wide(major, s -> {
 		});
-		final Catalog after = wide(major, s -> s.getTables().get("customer").getColumns().get("code")
-				.setName("customer_code"));
+		final Catalog after = wide(major,
+				s -> s.getTables().get("customer").getColumns().get("code").setName("customer_code"));
 		final DefaultSchemaEqualsHandler handler = new DefaultSchemaEqualsHandler()
 				.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
-				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(List.of(
-						new ColumnRenameDeclaration(null, SCHEMA, "customer", "code", "customer_code", null))));
+				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(
+						List.of(new ColumnRenameDeclaration(null, SCHEMA, "customer", "code", "customer_code", null))));
 		final DdlRehearsalResult result = DdlRehearsal.run(before, after,
 				DdlRehearsalOptions.of(DATA_SOURCE).withEqualsHandler(handler));
-		assertEquals(DdlRehearsalResult.Status.PASSED, result.status(),
-				() -> result.reason() + " " + result.firstFailure() + " "
-						+ (result.drift() == null ? "" : result.drift().findings()));
-		assertTrue(result.statements().stream().anyMatch(statement -> statement.sql().contains("customer_code") && !statement.sql().contains("DROP")),
+		assertEquals(DdlRehearsalResult.Status.PASSED, result.status(), () -> result.reason() + " "
+				+ result.firstFailure() + " " + (result.drift() == null ? "" : result.drift().findings()));
+		assertTrue(
+				result.statements().stream().anyMatch(
+						statement -> statement.sql().contains("customer_code") && !statement.sql().contains("DROP")),
 				() -> result.statements().toString());
 		assertEquals(0, schemaCount());
 	}

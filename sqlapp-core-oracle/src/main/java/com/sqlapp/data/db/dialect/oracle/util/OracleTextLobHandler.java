@@ -28,8 +28,7 @@ public class OracleTextLobHandler extends DefaultJdbcTypeHandler {
 	}
 
 	@Override
-	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x)
-			throws SQLException {
+	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x) throws SQLException {
 		if (x == null) {
 			stmt.setNull(parameterIndex, national ? java.sql.Types.NCLOB : java.sql.Types.CLOB);
 		} else if (national && x instanceof NClob value) {

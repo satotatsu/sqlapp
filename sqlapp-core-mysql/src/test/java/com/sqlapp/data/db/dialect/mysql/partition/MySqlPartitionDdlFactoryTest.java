@@ -58,21 +58,24 @@ class MySqlPartitionDdlFactoryTest {
 
 	@Test
 	void detachesByExchangeIntoATableOfTheSameName() {
-		List<String> sql = factory.detachPartition(parent(), new Table("orders_p202401"),
-				com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL).stream()
-				.map(com.sqlapp.data.db.sql.SqlOperation::getSqlText).toList();
+		List<String> sql = factory
+				.detachPartition(parent(), new Table("orders_p202401"),
+						com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL)
+				.stream().map(com.sqlapp.data.db.sql.SqlOperation::getSqlText).toList();
 		assertEquals(List.of("CREATE TABLE `shop`.`orders_p202401` LIKE `shop`.`orders`",
 				"ALTER TABLE `shop`.`orders_p202401` REMOVE PARTITIONING",
 				"LOCK TABLES `shop`.`orders` WRITE, `shop`.`orders_p202401` WRITE",
 				"ALTER TABLE `shop`.`orders` EXCHANGE PARTITION `orders_p202401` WITH TABLE `shop`.`orders_p202401`",
 				"ALTER TABLE `shop`.`orders` DROP PARTITION `orders_p202401`", "UNLOCK TABLES"), sql);
 		// the finish of an interrupted detach lists the same statements
-		assertEquals(sql, factory.detachPartition(parent(), new Table("orders_p202401"),
-				com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.FINALIZE).stream()
-				.map(com.sqlapp.data.db.sql.SqlOperation::getSqlText).toList());
+		assertEquals(sql,
+				factory.detachPartition(parent(), new Table("orders_p202401"),
+						com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.FINALIZE).stream()
+						.map(com.sqlapp.data.db.sql.SqlOperation::getSqlText).toList());
 		assertThrows(IllegalArgumentException.class, () -> factory.detachPartition(parent(), new Table("p"),
 				com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.CONCURRENTLY));
-		assertEquals(true, factory.requiresNoTransaction(com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL));
+		assertEquals(true,
+				factory.requiresNoTransaction(com.sqlapp.data.db.partition.PartitionDdlFactory.DetachMode.NORMAL));
 		assertEquals(true, factory.finishesPendingDetaches());
 	}
 
@@ -119,7 +122,8 @@ class MySqlPartitionDdlFactoryTest {
 	void lockNamesFitMySql() {
 		String name = MySqlPartitionApplySupport.lockName(new ParentTableIdentity(1, "s".repeat(64), "t".repeat(64)));
 		assertEquals(57, name.length());
-		assertEquals(name, MySqlPartitionApplySupport.lockName(new ParentTableIdentity(2, "s".repeat(64), "t".repeat(64))));
+		assertEquals(name,
+				MySqlPartitionApplySupport.lockName(new ParentTableIdentity(2, "s".repeat(64), "t".repeat(64))));
 		assertEquals("ord@0040ers_1@3042", MySqlPartitionApplySupport.innodbName("ord@ers_1\u3042"));
 		assertEquals(1, MySqlPartitionApplySupport.seconds(java.time.Duration.ofMillis(10)));
 		assertEquals(3, MySqlPartitionApplySupport.seconds(java.time.Duration.ofMillis(2001)));

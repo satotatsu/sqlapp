@@ -387,14 +387,76 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 
 ## SQL Server {#sql-server}
 
-SQL Server 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）で、計画、作成、`SWITCH PARTITION` + `MERGE RANGE` による切り離し、退避（`ALTER SCHEMA ... TRANSFER`）、削除（`DROP TABLE`）ができます。
+SQL Server 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）で、計画、作成、`SWITCH PARTITION` + `MERGE RANGE` による切り離し、退避（`ALTER SCHEMA ... TRANSFER`）、削除（`DROP TABLE`）ができます。表は `schema.table` と書きます。
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: dbo.orders
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    fileGroup: FG_ORDERS
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      archive:
+        schema: archive
+      drop:
+        after:
+          months: 3
+```
 
 - 対象は `date`、`datetime`、`datetime2`、`datetimeoffset` のいずれか 1 列に対する `RANGE RIGHT` パーティション関数のみです。`RANGE LEFT`、`smalldatetime`、計算列、複数の構成や表で共有されたパーティション関数（`PARTITION_FUNCTION_SHARED`）は `UNSUPPORTED` になります。
-- 新しい境界ごとに `ALTER PARTITION SCHEME ... NEXT USED`（`fileGroup` 指定時はそのファイルグループ、省略時は最後のパーティションのファイルグループ）と `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)` を実行します。最後のパーティションにある新境界以上の行は `TOP (maxRows + 1)` で数え、`defaultPartition.moveRows` がない場合は表を止めます（`DEFAULT_PARTITION_HAS_ROWS`）。
-- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION n TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。非整合索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します。
-- 実行ロックは `sp_getapplock`（`Exclusive`, `Transaction`）、`lockTimeout` は `SET LOCK_TIMEOUT`（終了後に復元、エラー `1222` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います。DB 識別子に `database_guid` + `DB_NAME()` を使うため Always On 可用性グループのフェイルオーバー後も記録を引き継げます。Azure SQL Database / Managed Instance は未確認のため無効です。
+- 新しい境界は既存の最も高い境界より上に追加し、境界ごとに `ALTER PARTITION SCHEME ... NEXT USED`（`fileGroup` 指定時はそのファイルグループ、省略時は最後のパーティションのファイルグループ）と `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)` を実行します。最も高い境界より下に抜けている区間は `PERIODS_MISSING` として報告し、補いません。
+- 最後のパーティションは最も高い境界以上のすべての値を受け取ります。新境界以上の行は `TOP (maxRows + 1)` で数え、`defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` がない場合は行のある分割で表を止めます（`DEFAULT_PARTITION_HAS_ROWS`）。
+- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`、保留状態が生じないため `CONCURRENTLY` と `FINALIZE` は提供しません）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION n TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。最も低いパーティションを統合した後は、先頭のパーティションがそれより古い値を受け取ります。非整合索引、インデックス付きビュー、非整合列ストア索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します。
+- 実行ロックは `sp_getapplock`（`Exclusive`, `Transaction`）、`lockTimeout` は `SET LOCK_TIMEOUT`（終了後に復元、エラー `1222` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います。時計は `SYSDATETIMEOFFSET()`、識別子名は 128 文字の `sysname` 上限で確認し、権限（表・構成・関数への `ALTER`、スキーマへの `CREATE TABLE` / `ALTER`）は `HAS_PERMS_BY_NAME` で確認します。
+- DB 識別子に `database_guid` + `DB_NAME()` を使うため Always On 可用性グループのフェイルオーバー後も記録を引き継げます。Azure SQL Database / Managed Instance は未確認のため無効です。
 
 設計は [partition-sqlserver.md](../development/partition-sqlserver.md) にあります。
+
+## Oracle {#oracle}
+
+Oracle 18c（12.2 以降の Dialect モデル）以降（Docker で Oracle 18c XE 18.4 および Oracle Free 23ai/26ai を確認済み）で、計画、作成、`EXCHANGE PARTITION` + `DROP PARTITION` による切り離しと `FINALIZE` 再開、および `DROP` による退役（`DROP TABLE ... PURGE`）ができます。表は `SCHEMA.TABLE` と書きます。
+
+```yaml
+policies:
+  - id: orders-monthly
+    table: APP.ORDERS
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 3
+    nameTemplate: "ORDERS_P{start:yyyyMM}"
+    retention:
+      months: 24
+    expiry:
+      action: DETACH
+      mode: NORMAL
+      maxPerRun: 1
+      finalizePending: true
+      drop:
+        after:
+          months: 3
+```
+
+- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション（サブパーティション）、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
+- パーティションは上限のみを持ちます（`VALUES LESS THAN`）。新しいパーティションは Oracle のパーティション保守 DDL パスを再利用して、最も高い上限より上に `ALTER TABLE ... ADD PARTITION` で追加します。
+- `MAXVALUE` パーティションがある場合は `ALTER TABLE ... SPLIT PARTITION` で新しいパーティションを作成します（ローカル索引は `UPDATE INDEXES`、索引構成表では `UPDATE GLOBAL INDEXES` で維持します）。`MAXVALUE` パーティション内の行は `ROWNUM <= maxRows + 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`allowDefaultRowMove` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
+- Oracle の DDL 文はそれぞれ自動コミットするため、作成と切り離しはデータベーストランザクションの外で実行します。
+- `expiry` は `mode: NORMAL` のみ（`CONCURRENTLY` は提供しません）と `DROP` 退役（`DROP TABLE ... PURGE`）に対応します。Oracle にはスキーマをまたぐ表のリネームがないため、`ARCHIVE` には対応しません。
+- 切り離しは次の 3 つの自動コミット段階で実行します。
+  1. `CREATE TABLE schema.p FOR EXCHANGE WITH TABLE schema.parent`
+  2. `ALTER TABLE schema.parent EXCHANGE PARTITION p WITH TABLE schema.p WITH VALIDATION UPDATE [GLOBAL] INDEXES`
+  3. `ALTER TABLE schema.parent DROP PARTITION p UPDATE [GLOBAL] INDEXES`
+  途中で中断した切り離しは、パーティションが残ったまま同じ名前の独立した表を残します（`DETACH_PENDING`）。`finalizePending: true` と `FINALIZE` の許可があれば、次の実行が現在の状態を確認し、実行記録から未完了の段階だけを実行して完了させます（パーティションと独立した表の両方に行がある場合は停止します）。
+- 切り離した表は `DATA_OBJECT_ID`（未設定時は `OBJECT_ID`）で追跡し、`DROP` 退役を行います。
+- 実行ロックは権限があれば `DBMS_LOCK` を使い、ない場合は JVM 内の協調ロックにフォールバックします。`lockTimeout` は `ALTER SESSION SET DDL_LOCK_TIMEOUT = <seconds>` に設定し（終了後に復元、`ORA-00054`、`ORA-04021`、`ORA-30006` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（`ORA-01013` は `STATEMENT_TIMEOUT`）。
+- DB 識別子は `SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME')` と `CON_NAME`、親表の識別子は `ALL_OBJECTS.OBJECT_ID`、時計は `SYSTIMESTAMP` を使います。識別子は Oracle の 128 バイト UTF-8 上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
+- 接続ユーザーは表のスキーマを所有しているか、`ALTER ANY TABLE`（作成）、`CREATE ANY TABLE`（切り離し）、`DROP ANY TABLE`（削除）の権限が必要です。
 
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
@@ -405,6 +467,7 @@ SQL Server 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済�
 | PostgreSQL をもとにしたその他の製品 | Aurora、AlloyDB（クラウドと Omni）、EDB は有効にしていません。確認できず、AlloyDB Omni はクラウドの AlloyDB と確実に見分けられないためです。CockroachDB には対応していません。これらは `UNSUPPORTED` として報告します。 |
 | MySQL | 8.0 以降で、8.0、8.4、9 で確認済みです。作成、交換による切り離し、退避、削除。[MySQL](#mysql) を参照してください。 |
 | SQL Server | 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）。`RANGE RIGHT` の作成（`NEXT USED` + `SPLIT RANGE`）、切り離し（`SWITCH PARTITION` + `MERGE RANGE`）、退避、削除。[SQL Server](#sql-server) を参照してください。 |
+| Oracle | 18c（12.2 以降の Dialect モデル）以降（Docker で 18c XE および Free 23ai/26ai を確認済み）。`RANGE` の作成（`ADD` / `SPLIT PARTITION`）、切り離し（`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION`、`FINALIZE` 対応）、`DROP TABLE ... PURGE` による退役（`ARCHIVE` は非対応）。[Oracle](#oracle) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
 | 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |

@@ -8,7 +8,13 @@ package com.sqlapp.data.db.dialect.oracle;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.oracle.partition.OraclePartitionApplySupport;
+import com.sqlapp.data.db.dialect.oracle.partition.OraclePartitionDdlFactory;
+import com.sqlapp.data.db.dialect.oracle.partition.OraclePartitionInspector;
 import com.sqlapp.data.db.dialect.oracle.sql.Oracle18cSqlFactoryRegistry;
+import com.sqlapp.data.db.partition.PartitionApplySupport;
+import com.sqlapp.data.db.partition.PartitionDdlFactory;
+import com.sqlapp.data.db.partition.PartitionInspector;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 
 /**
@@ -29,5 +35,20 @@ public class Oracle18c extends Oracle12c {
 	@Override
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Oracle18cSqlFactoryRegistry(this);
+	}
+
+	@Override
+	public PartitionInspector createPartitionInspector() {
+		return new OraclePartitionInspector();
+	}
+
+	@Override
+	public PartitionDdlFactory createPartitionDdlFactory() {
+		return new OraclePartitionDdlFactory(this);
+	}
+
+	@Override
+	public PartitionApplySupport createPartitionApplySupport() {
+		return new OraclePartitionApplySupport();
 	}
 }

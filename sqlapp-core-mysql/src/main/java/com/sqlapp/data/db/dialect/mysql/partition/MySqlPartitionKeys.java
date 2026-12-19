@@ -43,8 +43,7 @@ public final class MySqlPartitionKeys {
 	private static final Pattern YEAR_MONTH = Pattern
 			.compile("(?i)^\\s*extract\\s*\\(\\s*year_month\\s+from\\s+`?([^`()\\s]+)`?\\s*\\)\\s*$");
 
-	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss",
-			Locale.ROOT);
+	private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
 
 	/** A key function of MySQL. */
 	public enum Function {
@@ -67,9 +66,8 @@ public final class MySqlPartitionKeys {
 	 *
 	 * @param function   the function, or {@link Function#COLUMN}
 	 * @param column     the key column
-	 * @param valueClass value class of the bounds as dates:
-	 *                   {@link LocalDate}, {@link LocalDateTime} or
-	 *                   {@link OffsetDateTime}
+	 * @param valueClass value class of the bounds as dates: {@link LocalDate},
+	 *                   {@link LocalDateTime} or {@link OffsetDateTime}
 	 * @param expression the expression as MySQL gives it, or {@code null} for a
 	 *                   column
 	 */
@@ -140,7 +138,8 @@ public final class MySqlPartitionKeys {
 			case YEAR_MONTH -> {
 				requireLocal(local, value);
 				if (local.getDayOfMonth() != 1 || !local.toLocalTime().equals(java.time.LocalTime.MIDNIGHT)) {
-					throw new IllegalArgumentException("EXTRACT(YEAR_MONTH) bounds only the start of a month: " + value);
+					throw new IllegalArgumentException(
+							"EXTRACT(YEAR_MONTH) bounds only the start of a month: " + value);
 				}
 				yield Integer.toString(local.getYear() * 100 + local.getMonthValue());
 			}
@@ -173,8 +172,8 @@ public final class MySqlPartitionKeys {
 					yield DATE_TIME.format(LocalDate.ofEpochDay(days - TO_DAYS_EPOCH).atStartOfDay()
 							.plusSeconds(Math.floorMod(seconds, 86400L)));
 				}
-				case UNIX_TIMESTAMP -> DATE_TIME
-						.format(LocalDateTime.ofEpochSecond(Long.parseLong(text), 0, ZoneOffset.UTC)) + "+00";
+				case UNIX_TIMESTAMP ->
+					DATE_TIME.format(LocalDateTime.ofEpochSecond(Long.parseLong(text), 0, ZoneOffset.UTC)) + "+00";
 				case YEAR -> LocalDate.of(Integer.parseInt(text), 1, 1).toString();
 				case YEAR_MONTH -> {
 					int value = Integer.parseInt(text);
@@ -208,8 +207,8 @@ public final class MySqlPartitionKeys {
 	 *
 	 * @param table table with its columns and partitioning
 	 * @return the key
-	 * @throws PartitionKey.UnsupportedKeyException with the reason, when the key
-	 *                                              is not one that is kept
+	 * @throws PartitionKey.UnsupportedKeyException with the reason, when the key is
+	 *                                              not one that is kept
 	 */
 	public static Key recognize(Table table) {
 		Partitioning partitioning = table.getPartitioning();

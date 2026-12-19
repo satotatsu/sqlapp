@@ -2,7 +2,6 @@
 package com.sqlapp.data.db.dialect.oracle.sql;
 
 import java.util.List;
-import com.sqlapp.data.db.sql.AlterCatalogFactory;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.DbObjectDifference;
@@ -13,7 +12,7 @@ import com.sqlapp.data.schemas.Catalog;
  * Orders cross-schema domain additions and removals around their prerequisites
  * and consumers.
  */
-public class Oracle23aiAlterCatalogFactory extends AlterCatalogFactory {
+public class Oracle23aiAlterCatalogFactory extends OracleAlterCatalogFactory {
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		var operations = super.createDiffSql(difference);

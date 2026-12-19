@@ -90,6 +90,24 @@ public class OracleAlterTableFactory extends AbstractAlterTableFactory<OracleSql
 
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
+		Table rawBefore = difference.getOriginal(Table.class), rawAfter = difference.getTarget(Table.class);
+		OraclePartitionChanges.Resolution partitions = OraclePartitionChanges.resolve(difference,
+				OraclePartitionChanges.find(rawBefore, rawAfter), getDialect(), getOptions().isDecorateSchemaName());
+		if (partitions.handled() && rawBefore != null && rawAfter != null) {
+			Table clonedBefore = rawBefore.clone();
+			Table clonedAfter = rawAfter.clone();
+			OraclePartitionChanges.keepOriginal(List.of(clonedBefore), List.of(clonedAfter));
+			DbObjectDifference rest = OraclePartitionChanges.diff(clonedBefore, clonedAfter, difference);
+			List<SqlOperation> result = new java.util.ArrayList<>(
+					rest.getState().isChanged() ? createDiffSqlInternal(rest) : List.of());
+			result.addAll(0, partitions.first());
+			result.addAll(partitions.last());
+			return result;
+		}
+		return createDiffSqlInternal(difference);
+	}
+
+	private List<SqlOperation> createDiffSqlInternal(DbObjectDifference difference) {
 		Table before = difference.getOriginal(Table.class), after = difference.getTarget(Table.class);
 		if (onlinePartitionMaintenance && (before == null || after == null
 				|| java.util.Objects.equals(before.getPartitioning(), after.getPartitioning())))

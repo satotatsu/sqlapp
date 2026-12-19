@@ -44,7 +44,8 @@ public class MySqlPartitionInspector implements PartitionInspector {
 		} catch (PartitionKey.UnsupportedKeyException e) {
 			key = null;
 		}
-		// a table with the name of a partition is the table of a detach that did not finish
+		// a table with the name of a partition is the table of a detach that did not
+		// finish
 		java.util.Set<String> names = new java.util.HashSet<>();
 		for (Table table : tables) {
 			if (java.util.Objects.equals(table.getSchemaName(), parent.getSchemaName())) {

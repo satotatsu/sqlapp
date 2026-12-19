@@ -16,8 +16,8 @@ import com.sqlapp.data.db.partition.PartitionKey;
  * Partition maintenance on YugabyteDB YSQL. It is the PostgreSQL support with
  * the differences checked on YugabyteDB 2025.2 and 2026.1:
  * <ul>
- * <li>An apply changes nothing unless DDL runs in the transaction of the
- * apply, which needs {@code yb_ddl_transaction_block_enabled} on (the
+ * <li>An apply changes nothing unless DDL runs in the transaction of the apply,
+ * which needs {@code yb_ddl_transaction_block_enabled} on (the
  * {@code ysql_yb_ddl_transaction_block_enabled} flag of the tablet servers).
  * Without it a failed run can leave a part of its DDL.</li>
  * <li>Archive and drop lock the table with {@code LOCK TABLE ... IN ACCESS
@@ -28,8 +28,8 @@ import com.sqlapp.data.db.partition.PartitionKey;
  * {@code XX000} after about two seconds (2026.1 ends it at {@code lock_timeout}
  * with {@code 55P03}). The wait of {@link #lock} therefore tries the lock
  * repeatedly instead of waiting for it.</li>
- * <li>Identity: each node of a cluster has its own {@code system_identifier}
- * in {@code pg_control_system()}, so the cluster is identified by the
+ * <li>Identity: each node of a cluster has its own {@code system_identifier} in
+ * {@code pg_control_system()}, so the cluster is identified by the
  * {@code universe_uuid} of {@code yb_servers()}, the same on every node
  * (checked on a cluster of three nodes of 2026.1, and on 2025.2). A plan, an
  * apply and the records of earlier runs then match through any node.</li>
@@ -52,8 +52,8 @@ public class YugabytePartitionApplySupport extends PostgresPartitionApplySupport
 
 	/**
 	 * The {@code universe_uuid} of the cluster in place of the
-	 * {@code system_identifier} of the node; {@code null} when the cluster does
-	 * not give exactly one.
+	 * {@code system_identifier} of the node; {@code null} when the cluster does not
+	 * give exactly one.
 	 */
 	@Override
 	public DatabaseIdentity identify(Connection connection) {

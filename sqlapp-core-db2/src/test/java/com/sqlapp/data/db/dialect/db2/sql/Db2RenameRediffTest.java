@@ -56,8 +56,7 @@ class Db2RenameRediffTest {
 		assertEquals(List.of(RENAME), sql(registry, catalogDifference));
 		final Schema before = catalog("LEGACY_CODE").getSchemas().get("APP");
 		final Schema after = catalog("CODE").getSchemas().get("APP");
-		assertEquals(List.of(RENAME),
-				sql(registry, before.diff(after, handler)));
+		assertEquals(List.of(RENAME), sql(registry, before.diff(after, handler)));
 	}
 
 	private static List<String> sql(final SqlFactoryRegistry registry, final DbObjectDifference difference) {

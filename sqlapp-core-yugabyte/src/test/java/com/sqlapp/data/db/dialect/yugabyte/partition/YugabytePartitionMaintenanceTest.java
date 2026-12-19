@@ -78,10 +78,10 @@ class YugabytePartitionMaintenanceTest {
 	@Test
 	void theClusterIsIdentifiedByItsUniverse() {
 		YugabytePartitionApplySupport support = new YugabytePartitionApplySupport();
-		DatabaseIdentity identity = support.identify(answering(sql -> sql.contains("yb_servers()")
-				? "8e37aac4-4dee-4636-b29f-96534fb46ed5"
-				: sql.contains("pg_control_system()") ? "7718453503974654159"
-						: sql.contains("pg_database") ? "13665" : "yugabyte"));
+		DatabaseIdentity identity = support
+				.identify(answering(sql -> sql.contains("yb_servers()") ? "8e37aac4-4dee-4636-b29f-96534fb46ed5"
+						: sql.contains("pg_control_system()") ? "7718453503974654159"
+								: sql.contains("pg_database") ? "13665" : "yugabyte"));
 		assertEquals(new DatabaseIdentity("yb-universe:8e37aac4-4dee-4636-b29f-96534fb46ed5", "13665", "yugabyte"),
 				identity);
 		// no single universe: the identity is incomplete and matches nothing
@@ -90,7 +90,9 @@ class YugabytePartitionMaintenanceTest {
 		assertFalse(unknown.isSameAs(unknown));
 	}
 
-	/** A connection in auto-commit whose queries answer {@code answer} of the SQL. */
+	/**
+	 * A connection in auto-commit whose queries answer {@code answer} of the SQL.
+	 */
 	private static Connection answering(Function<String, String> answer) {
 		return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> switch (method.getName()) {

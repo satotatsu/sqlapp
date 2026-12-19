@@ -58,11 +58,24 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
-		final Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
+		final Table rawOriginal = difference.getOriginal(Table.class);
+		final Table rawTarget = difference.getTarget(Table.class);
+		final MySqlPartitionChanges.Resolution partitions = MySqlPartitionChanges.resolve(difference,
+				MySqlPartitionChanges.find(rawOriginal, rawTarget), getDialect());
+		DbObjectDifference effectiveDifference = difference;
+		if (partitions.handled() && rawOriginal != null && rawTarget != null) {
+			final Table clonedOriginal = rawOriginal.clone();
+			final Table clonedTarget = rawTarget.clone();
+			MySqlPartitionChanges.keepOriginal(List.of(clonedOriginal), List.of(clonedTarget));
+			effectiveDifference = MySqlPartitionChanges.diff(clonedOriginal, clonedTarget, difference);
+		}
+		final Map<String, Difference<?>> allDiff = effectiveDifference.toDifference()
+				.getChangedProperties(this.getDialect());
 		final List<SqlOperation> result = CommonUtils.list();
+		result.addAll(partitions.comments());
 		final MySqlSqlBuilder builder = createSqlBuilder();
-		final Table originalTable = difference.getOriginal(Table.class);
-		final Table table = difference.getTarget(Table.class);
+		final Table originalTable = effectiveDifference.getOriginal(Table.class);
+		final Table table = effectiveDifference.getTarget(Table.class);
 		validateSchemaExtensionChanges(originalTable, table, allDiff);
 		addAlterTable(originalTable, builder);
 		//
@@ -119,12 +132,12 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			add(result, operation);
 		}
 		if (consDiff != null) {
-			final List<SqlOperation> commands = getAddForeignKeyConstraintDefinitions(originalTable, table, difference,
-					consDiff);
+			final List<SqlOperation> commands = getAddForeignKeyConstraintDefinitions(originalTable, table,
+					effectiveDifference, consDiff);
 			result.addAll(commands);
 		}
 		if (colsDiff != null) {
-			operation = getAutoIncrementStart(difference, colsDiff);
+			operation = getAutoIncrementStart(effectiveDifference, colsDiff);
 			if (operation != null) {
 				add(result, operation);
 			}

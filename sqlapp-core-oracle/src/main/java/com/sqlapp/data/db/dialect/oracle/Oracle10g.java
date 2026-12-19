@@ -90,7 +90,8 @@ public class Oracle10g extends Oracle {
 	}
 
 	/**
-	 * Oracle 10g+ {@code MERGE INTO ... USING (SELECT ... FROM DUAL)}; 9i requires both MERGE branches.
+	 * Oracle 10g+ {@code MERGE INTO ... USING (SELECT ... FROM DUAL)}; 9i requires
+	 * both MERGE branches.
 	 */
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {

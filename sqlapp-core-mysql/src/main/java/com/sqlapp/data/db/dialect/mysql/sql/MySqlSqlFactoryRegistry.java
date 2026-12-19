@@ -77,6 +77,8 @@ public class MySqlSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		}
 		registerSqlFactory(RoutinePrivilege.class, SqlType.GRANT, MySqlGrantRoutinePrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.REVOKE, MySqlRevokeRoutinePrivilegeFactory.class);
+		// Catalog
+		registerSqlFactory(com.sqlapp.data.schemas.Catalog.class, SqlType.ALTER, MySqlAlterCatalogFactory.class);
 		// Schema
 		registerSqlFactory(Schema.class, SqlType.CREATE, MySqlCreateSchemaFactory.class);
 		registerSqlFactory(Schema.class, SqlType.ALTER, MySqlAlterSchemaFactory.class);

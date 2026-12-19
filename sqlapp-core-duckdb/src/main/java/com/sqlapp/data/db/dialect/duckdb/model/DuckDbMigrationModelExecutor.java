@@ -179,7 +179,8 @@ public final class DuckDbMigrationModelExecutor extends AbstractMigrationModelEx
 				parameters);
 		try {
 			final Map<String, String> resultTypes = resultTypes(connection);
-			com.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(resultTypes.keySet()), false);
+			com.sqlapp.jdbc.bulk.MigrationModelOutputColumns.validate(model, new ArrayList<>(resultTypes.keySet()),
+					false);
 			checkLosslessConversion(connection, model, resultTypes);
 		} catch (final SQLException | RuntimeException e) {
 			dropStageAfter(connection, e);
