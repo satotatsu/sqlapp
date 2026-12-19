@@ -1,8 +1,9 @@
 # Partition maintenance: SQL Server
 
-Status: approved (2026-12-19). Decisions 1 to 7 are made by the maintainer
-(see [Decisions](#decisions)). The SQL Server facts below are marked "to check"
-until they are checked in Docker. Builds on the
+Status: implemented and verified (2026-12-19). Decisions 1 to 7 are made by the
+maintainer (see [Decisions](#decisions)), and the implementation is verified in
+Docker on SQL Server 2017, 2019, 2022 and 2025
+(`SqlServerPartitionMaintenanceDockerTest`). Builds on the
 [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md),
 [partition intervals](partition-intervals.md) and the

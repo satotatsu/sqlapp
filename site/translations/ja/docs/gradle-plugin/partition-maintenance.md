@@ -72,6 +72,7 @@ CREATE TABLE public.events (
 | `expiry` | 任意。期限切れのパーティションをどうするかです。`retention` が必要です。[期限切れのパーティションを切り離す](#detaching-expired-partitions)を参照してください。 |
 | `maxPartitions` | 任意。保持する区間（`ahead + 1` と `retention` の合計）の上限です。超えるポリシーはその表を止めます（`MANY_PARTITIONS`）。数えるのはポリシーの区間で、実在するパーティション数ではありません。デフォルトパーティション、ポリシー外のパーティション、まだ切り離していないパーティションは数えません。指定しない場合、PostgreSQL ではパーティションが多いと計画が遅くなるため、1,000 を超えると警告します。 |
 | `defaultPartition` | 任意。`moveRows: true` と `maxRows: n` で、新しいパーティションの行をデフォルトパーティションから移します。[デフォルトパーティションからの行の移動](#moving-rows-out-of-the-default-partition)を参照してください。 |
+| `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED` に使うファイルグループです。省略時は最後のパーティションと同じファイルグループを使います。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
 パーティションのキーとその型は表から決まり、ポリシーでは指定しません。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
@@ -384,6 +385,17 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 
 設計は [partition-mysql.md](../development/partition-mysql.md) にあります。
 
+## SQL Server {#sql-server}
+
+SQL Server 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）で、計画、作成、`SWITCH PARTITION` + `MERGE RANGE` による切り離し、退避（`ALTER SCHEMA ... TRANSFER`）、削除（`DROP TABLE`）ができます。
+
+- 対象は `date`、`datetime`、`datetime2`、`datetimeoffset` のいずれか 1 列に対する `RANGE RIGHT` パーティション関数のみです。`RANGE LEFT`、`smalldatetime`、計算列、複数の構成や表で共有されたパーティション関数（`PARTITION_FUNCTION_SHARED`）は `UNSUPPORTED` になります。
+- 新しい境界ごとに `ALTER PARTITION SCHEME ... NEXT USED`（`fileGroup` 指定時はそのファイルグループ、省略時は最後のパーティションのファイルグループ）と `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)` を実行します。最後のパーティションにある新境界以上の行は `TOP (maxRows + 1)` で数え、`defaultPartition.moveRows` がない場合は表を止めます（`DEFAULT_PARTITION_HAS_ROWS`）。
+- 期限切れの切り離しは 1 トランザクション内（`mode: NORMAL`）で実行します。パーティションと同じファイルグループに整合索引付きのステージング表 `<table>_x<boundary>` を作り、`ALTER TABLE ... SWITCH PARTITION n TO staging` の後、`ALTER PARTITION FUNCTION ... MERGE RANGE (...)` で空パーティションを統合します。非整合索引がある表は切り離しのみ `NOT_SWITCHABLE` となり、作成は続行します。
+- 実行ロックは `sp_getapplock`（`Exclusive`, `Transaction`）、`lockTimeout` は `SET LOCK_TIMEOUT`（終了後に復元、エラー `1222` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います。DB 識別子に `database_guid` + `DB_NAME()` を使うため Always On 可用性グループのフェイルオーバー後も記録を引き継げます。Azure SQL Database / Managed Instance は未確認のため無効です。
+
+設計は [partition-sqlserver.md](../development/partition-sqlserver.md) にあります。
+
 ## 対応するデータベースと制限 {#supported-databases-and-limits}
 
 | 項目 | 対応 |
@@ -392,6 +404,7 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 | YugabyteDB | YSQL 15 で、2025.2.0.0 と 2026.1.2.0 で確認済みです。`yb_ddl_transaction_block_enabled` がオンでない限り、適用は何も変更しません。退避、削除、デフォルトパーティションからの行の移動にはテーブル単位のロック（`enable_object_locking_for_table_locks`）も必要です。`CONCURRENTLY` と `FINALIZE` は提供しません。2025.2 では、ロック待ちは `lockTimeout` にかかわらず約 2 秒で `XX000` になります。クラスタは `universe_uuid` で識別し、3 ノードで確認済みです。YSQL 11 は有効にしていません。 |
 | PostgreSQL をもとにしたその他の製品 | Aurora、AlloyDB（クラウドと Omni）、EDB は有効にしていません。確認できず、AlloyDB Omni はクラウドの AlloyDB と確実に見分けられないためです。CockroachDB には対応していません。これらは `UNSUPPORTED` として報告します。 |
 | MySQL | 8.0 以降で、8.0、8.4、9 で確認済みです。作成、交換による切り離し、退避、削除。[MySQL](#mysql) を参照してください。 |
+| SQL Server | 2016 SP1 以降（Docker で 2017、2019、2022、2025 を確認済み）。`RANGE RIGHT` の作成（`NEXT USED` + `SPLIT RANGE`）、切り離し（`SWITCH PARTITION` + `MERGE RANGE`）、退避、削除。[SQL Server](#sql-server) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
 | 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
 | 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |

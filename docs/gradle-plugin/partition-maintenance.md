@@ -83,6 +83,7 @@ CREATE TABLE public.events (
 | `expiry` | Optional. What to do with expired partitions; needs `retention`. See [Detaching expired partitions](#detaching-expired-partitions). |
 | `maxPartitions` | Optional. Most periods to keep, `ahead + 1` plus `retention`; a policy that keeps more stops its table (`MANY_PARTITIONS`). It counts the periods of the policy, not the partitions that exist: a default partition, partitions outside the policy and partitions not yet detached are not counted. Without it, PostgreSQL warns above 1,000, because planning gets slower with many partitions. |
 | `defaultPartition` | Optional. `moveRows: true` with `maxRows: n` moves the rows of a new partition out of the default partition. See [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition). |
+| `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED`. When omitted, the filegroup of the last partition is reused. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
 The partition key and its type come from the table; they are not set in the
@@ -645,6 +646,38 @@ Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
 
 The design is in [partition-mysql.md](../development/partition-mysql.md).
 
+## SQL Server
+
+SQL Server 2016 SP1 and later (verified in Docker on 2017, 2019, 2022 and 2025)
+supports planning, creation, detach by `SWITCH PARTITION` + `MERGE RANGE`,
+archive (`ALTER SCHEMA ... TRANSFER`) and drop (`DROP TABLE`).
+
+- Only `RANGE RIGHT` partition functions on a single `date`, `datetime`,
+  `datetime2` or `datetimeoffset` column are supported. `RANGE LEFT`,
+  `smalldatetime`, computed columns, and partition functions shared by more than
+  one scheme or table (`PARTITION_FUNCTION_SHARED`) are reported as
+  `UNSUPPORTED`.
+- Each new boundary runs `ALTER PARTITION SCHEME ... NEXT USED` (using
+  `fileGroup` if set, otherwise the last partition's filegroup) followed by
+  `ALTER PARTITION FUNCTION ... SPLIT RANGE (...)`. Rows at or above the new
+  boundary in the last partition are counted with `TOP (maxRows + 1)`; without
+  `defaultPartition.moveRows` they stop the table
+  (`DEFAULT_PARTITION_HAS_ROWS`).
+- Expiry runs in one transaction (`mode: NORMAL`): creates staging table
+  `<table>_x<boundary>` on the partition's filegroup with aligned indexes, runs
+  `ALTER TABLE ... SWITCH PARTITION n TO staging`, and merges the empty
+  partition with `ALTER PARTITION FUNCTION ... MERGE RANGE (...)`. Tables with
+  non-aligned indexes report `NOT_SWITCHABLE` for expiry while creation still
+  runs.
+- Run lock uses `sp_getapplock` (`Exclusive`, `Transaction`), `lockTimeout` sets
+  `SET LOCK_TIMEOUT` (restored afterwards; error `1222` is `LOCK_TIMEOUT`), and
+  `statementTimeout` uses the JDBC query timeout. Database identity uses
+  `database_guid` + `DB_NAME()` so records survive Always On Availability Group
+  failover. Azure SQL Database and Managed Instance stay disabled until
+  verified.
+
+The design is in [partition-sqlserver.md](../development/partition-sqlserver.md).
+
 ## Supported databases and limits
 
 | Item | Support |
@@ -653,6 +686,7 @@ The design is in [partition-mysql.md](../development/partition-mysql.md).
 | YugabyteDB | YSQL 15, checked on 2025.2.0.0 and 2026.1.2.0. An apply changes nothing unless `yb_ddl_transaction_block_enabled` is on; archive, drop and moving rows out of the default partition also need table-level locks (`enable_object_locking_for_table_locks`). `CONCURRENTLY` and `FINALIZE` are not offered. On 2025.2 a lock wait ends after about 2 seconds with `XX000` whatever `lockTimeout` is. The cluster is identified by its `universe_uuid`, checked on three nodes. YSQL 11 is not enabled. |
 | Other products built on PostgreSQL | Aurora, AlloyDB (cloud and Omni) and EDB are not enabled: they could not be checked, and AlloyDB Omni cannot be told apart from cloud AlloyDB reliably. CockroachDB is not supported. They are reported as `UNSUPPORTED`. |
 | MySQL | 8.0 and later, checked on 8.0, 8.4 and 9: creation, detach by exchange, archive and drop. See [MySQL](#mysql). |
+| SQL Server | 2016 SP1 and later (checked in Docker on 2017, 2019, 2022 and 2025): `RANGE RIGHT` creation (`NEXT USED` + `SPLIT RANGE`), detach (`SWITCH PARTITION` + `MERGE RANGE`), archive and drop. See [SQL Server](#sql-server). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
 | Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
 | Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |

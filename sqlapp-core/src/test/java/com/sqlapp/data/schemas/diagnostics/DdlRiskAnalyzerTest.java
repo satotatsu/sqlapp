@@ -271,7 +271,7 @@ class DdlRiskAnalyzerTest {
 		assertEquals(RuleOutcome.RISK_DETECTED, evaluation.outcome());
 		assertEquals(DiagnosticSeverity.WARNING, result.findings().getFirst().defaultSeverity());
 		assertEquals("CHECK_CONSTRAINT", result.findings().getFirst().target().type());
-		assertEquals(3, result.rulesetVersion());
+		assertEquals(4, result.rulesetVersion());
 		assertFalse(result.coverage().uncheckedCategories().contains("CHECK_CONSTRAINT_ADDITION"));
 		assertFalse(result.coverage().uncheckedCategories().contains("FOREIGN_KEY_ADDITION"));
 	}
@@ -590,5 +590,53 @@ class DdlRiskAnalyzerTest {
 		final DdlRiskResult parentAdded = DdlRiskAnalyzer.analyze(withoutParent, partitioned(true));
 		assertTrue(parentAdded.findings().stream().noneMatch(f -> f.ruleId().equals("DDL009")),
 				() -> parentAdded.findings().toString());
+	}
+
+	@Test
+	void sharingAPartitionFunctionThroughOneOrTwoSchemesIsAWarning() {
+		final Catalog before = catalog(t -> {
+			t.toPartitioning().getPartitioning().setPartitionSchemeName("ps_shared");
+		});
+		final com.sqlapp.data.schemas.PartitionScheme ps1 = new com.sqlapp.data.schemas.PartitionScheme("ps_shared");
+		ps1.setPartitionFunctionName("pf_shared");
+		before.getPartitionSchemes().add(ps1);
+
+		// 1. New table on a second scheme referencing the same partition function
+		final Catalog after = before.clone();
+		final com.sqlapp.data.schemas.PartitionScheme ps2 = new com.sqlapp.data.schemas.PartitionScheme("ps_shared_2");
+		ps2.setPartitionFunctionName("pf_shared");
+		after.getPartitionSchemes().add(ps2);
+		final Table orders = new Table("orders");
+		orders.getColumns().add(new Column("id").setDataType(DataType.INT).setNotNull(true));
+		orders.toPartitioning().getPartitioning().setPartitionSchemeName("ps_shared_2");
+		after.getSchemas().getFirst().getTables().add(orders);
+
+		final DdlRiskResult added = DdlRiskAnalyzer.analyze(before, after);
+		assertEquals(List.of("DDL011"), added.findings().stream().map(DiagnosticFinding::ruleId).toList());
+		assertEquals(DiagnosticSeverity.WARNING, added.findings().getFirst().effectiveSeverity());
+		assertEquals(new DiagnosticTarget("app", "public", "TABLE", null, "orders"),
+				added.findings().getFirst().target());
+		assertTrue(added.changes().stream().anyMatch(c -> c.kind() == SchemaChangeKind.SHARE_PARTITION_FUNCTION));
+
+		// 2. Unrelated change on an already-shared table does not re-emit DDL011
+		final Catalog unrelated = after.clone();
+		unrelated.getSchemas().getFirst().getTables().get("orders").getColumns()
+				.add(new Column("note").setDataType(DataType.VARCHAR).setLength(20));
+		final DdlRiskResult noRepeat = DdlRiskAnalyzer.analyze(after, unrelated);
+		assertTrue(noRepeat.findings().stream().noneMatch(f -> f.ruleId().equals("DDL011")),
+				() -> noRepeat.findings().toString());
+
+		// 3. New table on its own dedicated partition function emits no DDL011
+		final Catalog dedicated = before.clone();
+		final com.sqlapp.data.schemas.PartitionScheme psOwn = new com.sqlapp.data.schemas.PartitionScheme("ps_own");
+		psOwn.setPartitionFunctionName("pf_own");
+		dedicated.getPartitionSchemes().add(psOwn);
+		final Table invoices = new Table("invoices");
+		invoices.getColumns().add(new Column("id").setDataType(DataType.INT).setNotNull(true));
+		invoices.toPartitioning().getPartitioning().setPartitionSchemeName("ps_own");
+		dedicated.getSchemas().getFirst().getTables().add(invoices);
+		final DdlRiskResult ownResult = DdlRiskAnalyzer.analyze(before, dedicated);
+		assertTrue(ownResult.findings().stream().noneMatch(f -> f.ruleId().equals("DDL011")),
+				() -> ownResult.findings().toString());
 	}
 }

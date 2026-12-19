@@ -195,7 +195,8 @@ public class SqlServerPartitionInspector implements PartitionInspector {
 	 * _x<boundary>} for a partition starting at {@code lowerLiteral}.
 	 */
 	static String stagingName(String tableName, String lowerLiteral) {
-		String compact = lowerLiteral == null ? "" : lowerLiteral.replaceAll("[^0-9]", "");
+		String normalized = lowerLiteral == null ? "" : lowerLiteral.replaceFirst("\\.0+(?=$|[+-]|Z)", "");
+		String compact = normalized.replaceAll("[^0-9]", "");
 		return tableName + "_x" + compact;
 	}
 

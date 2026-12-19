@@ -11,5 +11,7 @@ public enum SchemaChangeKind {
 	/** An existing table becomes a partition of a partitioned table. */
 	ATTACH_PARTITION,
 	/** A partition becomes a table of its own. */
-	DETACH_PARTITION
+	DETACH_PARTITION,
+	/** A table is placed on a partition function shared with another table. */
+	SHARE_PARTITION_FUNCTION
 }
