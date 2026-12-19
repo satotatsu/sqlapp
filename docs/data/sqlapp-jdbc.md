@@ -285,6 +285,14 @@ A failure raises `WriteException`. Its `getReason()` says why the write failed
 and its `getResult()` holds the entries executed before the failure and the
 transaction outcome.
 
+When the client owns the connection and cannot confirm how its transaction
+ended (a failed rollback or commit, outcome `UNKNOWN`), it does not restore
+auto-commit, which would commit pending work; it aborts the connection with
+`Connection.abort`, so a pool evicts it, and releases it. A failure while
+restoring or releasing the connection after a completed write raises
+`CLEANUP_FAILED`, and `getResult()` keeps the outcome, for example
+`COMMITTED`.
+
 ### Spring
 
 The `sqlapp-jdbc-spring` module (tested with Spring Framework 7.1.1) obtains
@@ -391,7 +399,9 @@ rows are written only when marked:
 
 Advancing a cursor seals the entity being left and its descendants, so a
 parent stays editable while its children are traversed. Sealed entities can no
-longer be marked. Primary keys and parent relationship columns cannot be
+longer be marked, and the session forgets them once their root batch has
+executed, so memory follows the root batch size rather than the number of
+rows; a repeated instance is therefore detected only within one root batch. Primary keys and parent relationship columns cannot be
 changed. Child deletes run before parent deletes, whatever the marking order;
 children are never deleted implicitly, so a foreign key can reject a parent
 delete, and that SQL failure is reported. A query that leaves out a column

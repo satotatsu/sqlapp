@@ -175,6 +175,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 					failure = add(failure, e);
 				}
 			}
+			boolean ended = true;
 			if (ownedReadScope) {
 				final Connection connection = lease.connection();
 				try {
@@ -182,8 +183,9 @@ final class ResultCursor<T> implements Spliterator<T> {
 					connection.rollback();
 				} catch (final SQLException | RuntimeException e) {
 					failure = add(failure, e);
+					ended = false;
 				}
-				if (restoreAutoCommit) {
+				if (restoreAutoCommit && ended) {
 					try {
 						connection.setAutoCommit(true);
 					} catch (final SQLException | RuntimeException e) {
@@ -192,7 +194,12 @@ final class ResultCursor<T> implements Spliterator<T> {
 				}
 			}
 			try {
-				lease.release();
+				if (ended) {
+					lease.release();
+				} else {
+					// Restoring auto-commit would commit whatever the scope left pending.
+					lease.discard();
+				}
 			} catch (final SQLException | RuntimeException e) {
 				failure = add(failure, e);
 			}

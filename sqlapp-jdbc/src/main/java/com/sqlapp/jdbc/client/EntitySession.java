@@ -507,6 +507,28 @@ public final class EntitySession {
 			}
 		}
 		pendingWriteBack.clear();
+		release();
+	}
+
+	/**
+	 * Forgets the sealed entities and rows of the executed root batch, so that
+	 * memory stays bounded by the root batch instead of growing with every
+	 * processed row. Only the generated values kept for the result remain.
+	 */
+	private void release() {
+		nodes.values().removeIf(node -> {
+			if (!node.sealed) {
+				return false;
+			}
+			insertedRows.remove(node.row);
+			node.children.clear();
+			return true;
+		});
+	}
+
+	/** Entities and rows still referenced by the session; for tests. */
+	int retainedEntityCount() {
+		return nodes.size();
 	}
 
 	// ---- internal -------------------------------------------------------------------
@@ -587,8 +609,9 @@ public final class EntitySession {
 		Objects.requireNonNull(entity, "entity");
 		final Node node = nodes.get(entity);
 		if (node == null) {
-			throw invalid(operation + " accepts only entities of this session; use the client's " + operation
-					+ " method for a detached " + entity.getClass().getSimpleName());
+			throw invalid(operation + " accepts only active entities of this session; this "
+					+ entity.getClass().getSimpleName() + " is detached or was sealed and executed in an earlier root"
+					+ " batch. Use the client's " + operation + " method for a detached entity");
 		}
 		if (node.sealed) {
 			throw invalid("This " + entity.getClass().getSimpleName()
