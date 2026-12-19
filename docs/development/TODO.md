@@ -110,10 +110,11 @@ Open:
   of the model, while `PostgresPartitionDdlFactory` writes typed bounds with
   their offsets; MySQL generates `ADD PARTITION` only in
   `MySqlPartitionDdlFactory`. They stay separate.
-- [ ] Partition maintenance on SQL Server 2016 SP1 and later: draft spec
-  [partition-sqlserver.md](partition-sqlserver.md) (2026-12-19). Decided:
-  `RANGE RIGHT` only (`RANGE LEFT` is `UNSUPPORTED`), and a partition function
-  shared with other tables is `UNSUPPORTED`. Open questions 3 to 7 to review.
+- [x] Partition maintenance on SQL Server 2016 SP1 and later: approved spec
+  [partition-sqlserver.md](partition-sqlserver.md) (2026-12-19). Implemented
+  and verified in Docker on SQL Server 2017, 2019, 2022 and 2025
+  (`SqlServerPartitionMaintenanceDockerTest`), reusing
+  `SqlServer2005AlterPartitionFunctionFactory` for `SPLIT` and `MERGE RANGE`.
 - [x] Schema diff: generate ATTACH and DETACH for a change of membership only
   (agreed, implemented, reviewed and verified on PostgreSQL 10, 14, 18 and
   YugabyteDB 2025.2 on 2026-12-19; MySQL/Oracle follow-ups remain open). Add `ATTACH_PARTITION`
@@ -127,11 +128,9 @@ Open:
   `UNSUPPORTED`; Oracle maps to its EXCHANGE path. Add DDL risk rules: ATTACH
   (row scan, default partition lock) and DETACH (ACCESS EXCLUSIVE, whether
   CONCURRENTLY can be used).
-- [ ] SQL Server lint: warn about a partition function shared by several tables
-  (through one or more schemes). The maintainer does not recommend it: updating
-  the tables while the function is maintained causes deadlocks. Place it with
-  the DDL risk diagnostics (a change that puts a table on a function already
-  in use) and in a schema lint once one exists.
+- [x] SQL Server lint (DDL risk diagnostics `DDL011`, 2026-12-19): warn about
+  a partition function shared by several tables (through one or more schemes).
+  Also add to a standalone schema lint once one exists.
 - Not verified, accepted by the maintainer: TCP failure and failover during
   apply (only JDBC-boundary fault injection was used) and OS clock changes.
   Detailed apply cases ran on PostgreSQL 18.4 only.

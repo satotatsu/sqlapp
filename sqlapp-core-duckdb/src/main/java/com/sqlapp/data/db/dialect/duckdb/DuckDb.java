@@ -83,6 +83,11 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
+	public com.sqlapp.jdbc.sql.count.CountSqlSyntax getCountSqlSyntax() {
+		return com.sqlapp.jdbc.sql.count.CountSqlSyntax.standard();
+	}
+
+	@Override
 	protected void registerDataType() {
 		// VARCHAR (DuckDB ignores declared lengths)
 		getDbDataTypes().addVarchar("VARCHAR", LEN_2GB, type -> {

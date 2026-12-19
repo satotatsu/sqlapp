@@ -647,9 +647,13 @@ final class EntityWriter {
 				flush(options);
 				closeStatement();
 				switchIdentityInsert(plan.identityInsert());
-				statement = returnsKeys
-						? connection.prepareStatement(sql, generatedKeyNames(run.binding.table(), plan, dialect))
-						: connection.prepareStatement(sql);
+				if (returnsKeys) {
+					final String[] keyNames = generatedKeyNames(run.binding.table(), plan, dialect);
+					statement = keyNames != null ? connection.prepareStatement(sql, keyNames)
+							: connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+				} else {
+					statement = connection.prepareStatement(sql);
+				}
 				statementSql = sql;
 				statementReturnsKeys = returnsKeys;
 			}
@@ -874,8 +878,11 @@ final class EntityWriter {
 		if (plan.generatedToRead().size() == 1) {
 			final Column column = plan.generatedToRead().get(0).column();
 			final String[] names = dialect.getGeneratedKeyColumnNames(table, column);
-			if (names != null) {
+			if (names != null && names.length > 0) {
 				return names;
+			}
+			if (column.isIdentity()) {
+				return null;
 			}
 		}
 		return plan.generatedToRead().stream().map(p -> p.column().getName()).toArray(String[]::new);

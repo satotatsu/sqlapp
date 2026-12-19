@@ -101,12 +101,4 @@ public class Yugabyte15 extends Postgres150 {
 			}
 		};
 	}
-
-	/**
-	 * Not verified for YugabyteDB; its own MERGE factory is not inherited from PostgreSQL.
-	 */
-	@Override
-	public NativeUpsertStrategy getNativeUpsertStrategy() {
-		return null;
-	}
 }

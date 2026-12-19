@@ -132,14 +132,15 @@ bind list is unchanged.
 
 | Dialect | Wrapper |
 |---|---|
-| PostgreSQL, MySQL, H2, HSQLDB | `COUNT(*)` with a derived-table alias |
+| PostgreSQL, MySQL, MariaDB, CockroachDB, YugabyteDB, H2, HSQLDB, SQLite, DuckDB, Firebird, Informix | `COUNT(*)` with a derived-table alias |
 | Oracle | `COUNT(*)` with an inline-view alias (no `AS`) |
 | SQL Server | `COUNT_BIG(*)`; refuses retained `ORDER BY` without `TOP`/`OFFSET` and unnamed columns |
+| Db2 | `COUNT_BIG(*)` with a derived-table alias |
 | Others | Unsupported: use an explicit count query |
 
-PostgreSQL- and MySQL-derived dialects inherit the declaration of their base
-dialect. Execution is tested with H2, HSQLDB, PostgreSQL 17, MySQL 8.4,
-Oracle 23ai and SQL Server 2022, not with the derived dialects.
+Execution is tested with H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
+MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
+Db2 11.5, Firebird 5.0 and Informix 14.10.
 
 Automatic conversion is refused, before any SQL runs, for CTEs, multiple
 statements, `SELECT ... INTO`, locking and `FOR` clauses, optimizer hints,
@@ -281,21 +282,24 @@ keys.
 
 | Database | Strategy |
 |---|---|
-| H2 2.x, HSQLDB 2.x | `MERGE` |
-| PostgreSQL 9.5 to 14 | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
-| PostgreSQL 15+ | `MERGE` |
-| MySQL | `INSERT ... ON DUPLICATE KEY UPDATE` |
+| H2 2.x, HSQLDB 2.x, DuckDB 1.4+ | `MERGE` |
+| PostgreSQL 9.5 to 14, CockroachDB, YugabyteDB (PG11) | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15+, YugabyteDB (PG15) | `MERGE` |
+| SQLite 3.24+ | `INSERT ... ON CONFLICT (columns) DO UPDATE` |
+| MySQL, MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g+ | `MERGE` |
 | SQL Server 2008+ | `MERGE ... WITH (HOLDLOCK)` |
+| Db2, Firebird 2.1+, Informix | `MERGE` |
 
 Other dialects and older versions are refused. There is no
 SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
 violation when a concurrent transaction inserts the same key, and the client
-does not retry. MySQL matches any unique key of the table, so merge is refused
+does not retry. MySQL and MariaDB match any unique key of the table, so merge is refused
 there when the table has more than one. Merge does not report generated
 values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
-PostgreSQL 17, MySQL 8.4, Oracle 23ai and SQL Server 2022 in the opt-in Docker
-tests (`:sqlapp-core-dialect-test:dockerTest`).
+SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
+YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0 and
+Informix 14.10 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
 
 ### Batches
 
@@ -470,9 +474,10 @@ be created while the root type is selected.
 
 Typed traversal delegates root/child queries and batched writes on the same
 transactional connection to `JdbcTreeDataSession`. It is tested with H2 and
-HSQLDB in the ordinary build, and with PostgreSQL 17, MySQL 8.4, Oracle 23ai
-and SQL Server 2022 in the opt-in Docker tests. The resolved driver profile is
-listed in `result.getDiagnostics()`.
+HSQLDB in the ordinary build, and with SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
+MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
+Db2 11.5, Firebird 5.0 and Informix 14.10 in the opt-in Docker tests. The
+resolved driver profile is listed in `result.getDiagnostics()`.
 
 Transactions follow the table in [Transactions](#transactions): a borrowed
 connection or Spring transaction stays `PENDING`. A failure raises

@@ -83,6 +83,22 @@ final class TreeTraversalProfiles {
 			return new Profile("db2", driverName, driverVersion,
 					List.of("Same-connection tree traversal via JdbcTreeDataSession on Db2."));
 		}
+		if (lower.contains("sqlite") || url.startsWith("jdbc:sqlite:")) {
+			return new Profile("sqlite", driverName, driverVersion,
+					List.of("Same-connection tree traversal via JdbcTreeDataSession on SQLite."));
+		}
+		if (lower.contains("duckdb") || url.startsWith("jdbc:duckdb:")) {
+			return new Profile("duckdb", driverName, driverVersion,
+					List.of("Same-connection tree traversal via JdbcTreeDataSession on DuckDB."));
+		}
+		if (lower.contains("jaybird") || lower.contains("firebird") || url.startsWith("jdbc:firebirdsql:")) {
+			return new Profile("firebird", driverName, driverVersion,
+					List.of("Same-connection tree traversal via JdbcTreeDataSession on Firebird."));
+		}
+		if (lower.contains("informix") || url.startsWith("jdbc:informix-sqli:")) {
+			return new Profile("informix", driverName, driverVersion,
+					List.of("Same-connection tree traversal via JdbcTreeDataSession on Informix."));
+		}
 		return new Profile("jdbc-default", driverName, driverVersion,
 				List.of("Same-connection tree traversal delegated to JdbcTreeDataSession."));
 	}

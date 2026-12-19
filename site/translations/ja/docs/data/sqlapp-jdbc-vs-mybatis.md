@@ -24,19 +24,85 @@ MyBatisは実績のあるSQLファーストなライブラリですが、高ス�
 
 Javaで数千〜数百万件の登録・更新スループットを出すには、JDBCバッチ（`addBatch` / `executeBatch`）の活用が不可欠です。MyBatisにも `ExecutorType.BATCH` は用意されていますが、実務で安全に使うには以下の落とし穴があります。
 
-- **セッションの分離が必要：** 通常の `SIMPLE` 用 `SqlSessionTemplate` のままバッチ実行はできず、`ExecutorType.BATCH` 用の `SqlSessionTemplate`（または別 `SqlSession`）を別途用意し、同一トランザクション内で参照と更新が混ざる場合は `flushStatements()` のタイミングを自前で制御する必要があります。
+- **セッションの分離とトランザクション衝突：** 既定の `SIMPLE` 用 `SqlSessionTemplate` のままバッチ実行はできず、別系統の `ExecutorType.BATCH` 用 `SqlSessionTemplate`（または別 `SqlSession`）を登録する必要があります。MyBatis-Springでは、同一の `@Transactional` メソッド内で先に `SIMPLE` マッパーを1回でも実行した後に `BATCH` の `SqlSessionTemplate` を呼ぶと、`MyBatisSystemException`（`Cannot change the ExecutorType when there is an existing transaction`）が発生します。
 - **SQL切り替えによる暗黙のバッチ分断：** MyBatisの `BatchExecutor` は、**連続する同一の `MappedStatement` と同一SQL文字列**だけを1つのバッチにまとめます。間に別のSQLが1回でも挟まると `BatchExecutor` が即座にフラッシュし、意図せず1件ずつの往復実行へ劣化します。
 - **生成キーの遅延とダミー件数：** `ExecutorType.BATCH` では `useGeneratedKeys` の値が `flushStatements()` または `commit()` まで確定せず、各呼び出しの戻り値も実際の更新件数ではなく `BatchExecutor.BATCH_UPDATE_RETURN_VALUE`（`-2147482646`）になります。
 
-### `sqlapp-jdbc` での改善 {#how-sqlapp-jdbc-solves-it}
-
-`batchInsert`、`batchUpdate`、`batchDelete`、`batchMerge` は、通常の検索と同じ `SqlappJdbcClient` のメソッドとして提供され、同じ接続や Spring の `@Transactional` をそのまま共有できます（別系統の `ExecutorType.BATCH` テンプレートは不要です）。
+### 4つの欠陥がひと目で分かる MyBatis + Spring のサンプルコード {#concrete-mybatis-spring-example-showing-all-four-defects}
 
 ```java
-WriteResult<Employee> result = jdbc.batchInsert(
-    employees,
-    WriteOptions.defaults().batchSize(500)
-);
+@Configuration
+class MyBatisBatchConfig {
+    @Bean("batchSqlSessionTemplate")
+    SqlSessionTemplate batchSqlSessionTemplate(SqlSessionFactory factory) {
+        return new SqlSessionTemplate(factory, ExecutorType.BATCH);
+    }
+}
+
+@Service
+class OrderImportService {
+    private final CustomerMapper customerMapper;          // default SIMPLE SqlSessionTemplate
+    private final SqlSessionTemplate batchSqlSession;     // separate BATCH SqlSessionTemplate
+
+    OrderImportService(CustomerMapper customerMapper,
+            @Qualifier("batchSqlSessionTemplate") SqlSessionTemplate batchSqlSession) {
+        this.customerMapper = customerMapper;
+        this.batchSqlSession = batchSqlSession;
+    }
+
+    @Transactional
+    public void importOrders(List<OrderInput> inputs) {
+        // Defect 1: Running a normal SIMPLE mapper in the same @Transactional binds
+        // ExecutorType.SIMPLE to the transaction. Calling batchSqlSession below then throws:
+        // MyBatisSystemException: Cannot change the ExecutorType when there is an existing transaction
+        Customer customer = customerMapper.findByCode(inputs.getFirst().customerCode());
+
+        OrderMapper orderMapper = batchSqlSession.getMapper(OrderMapper.class);
+        OrderDetailMapper detailMapper = batchSqlSession.getMapper(OrderDetailMapper.class);
+
+        for (OrderInput input : inputs) {
+            Order order = new Order(null, customer.getId());
+            int count = orderMapper.insert(order);
+            // Defect 2: count is BatchExecutor.BATCH_UPDATE_RETURN_VALUE (-2147482646), not 1.
+            // Defect 3: order.getId() is STILL null until batchSqlSession.flushStatements()!
+
+            for (LineInput line : input.lines()) {
+                // Defect 4: Switching ORDER -> ORDER_DETAIL -> ORDER flushes BatchExecutor
+                // on every switch, silently losing JDBC batching.
+                detailMapper.insert(new OrderDetail(order.getId(), line.product(), line.qty()));
+            }
+        }
+    }
+}
+```
+
+### `sqlapp-jdbc` での改善 {#how-sqlapp-jdbc-solves-it}
+
+`batchInsert`、`batchUpdate`、`batchDelete`、`batchMerge` と通常の検索は、`SqlappJdbcSpring` で構成した同じ `SqlappJdbcClient` のメソッドとして提供され、有効な Spring `@Transactional` の接続をそのまま共有します。別系統の `ExecutorType.BATCH` テンプレートも、ExecutorTypeの衝突もありません。
+
+```java
+@Service
+class OrderImportService {
+    private final SqlappJdbcClient jdbc; // SqlappJdbcSpring.builder(dataSource).schema(catalog)...build()
+
+    @Transactional
+    public void importOrders(List<OrderInput> inputs) {
+        // Ordinary SELECT and batched writes share the exact same @Transactional connection.
+        Customer customer = jdbc.sql("""
+                SELECT customer_id, customer_code FROM customer
+                WHERE customer_code = /*code*/'C001'
+                """)
+            .param("code", inputs.getFirst().customerCode())
+            .query(Customer.class)
+            .single();
+
+        // Single-table JDBC batch: explicit batchSize, real per-input counts in WriteResult.
+        WriteResult<Employee> result = jdbc.batchInsert(
+            employees,
+            WriteOptions.defaults().batchSize(500)
+        );
+    }
+}
 ```
 
 `WriteResult` から実行方式、ステートメント実行回数、入力ごとの件数、診断情報をそのまま取得できます。`defaultWhenNull` によって入力ごとにSQL形状が変わる場合も、`sqlapp-jdbc` は境界で決定的にフラッシュして結果を記録します。

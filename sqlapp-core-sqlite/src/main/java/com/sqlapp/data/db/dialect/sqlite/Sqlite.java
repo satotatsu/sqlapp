@@ -30,11 +30,13 @@ import com.sqlapp.data.db.dialect.sqlite.sql.SqliteSqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.sqlite.util.SqliteJdbcTypeHandlers;
 import com.sqlapp.data.db.dialect.sqlite.util.SqliteSqlBuilder;
 import com.sqlapp.data.db.dialect.sqlite.util.SqliteSqlSplitter;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.schemas.CascadeRule;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.sql.CorrelationStrategy;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * SQLite
@@ -209,6 +211,16 @@ public class Sqlite extends Dialect {
 
 	public boolean supportsUpsert() {
 		return false;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return supportsUpsert() ? NativeUpsertStrategy.INSERT_ON_CONFLICT_COLUMNS : null;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().bracketQuotedIdentifiers(true).backtickQuotedIdentifiers(true).build();
 	}
 
 	public boolean supportsRenameColumn() {

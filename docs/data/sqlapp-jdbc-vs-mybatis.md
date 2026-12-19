@@ -33,11 +33,12 @@ In Java, JDBC batching (`addBatch` / `executeBatch`) is essential for
 throughput when inserting or updating thousands of rows. MyBatis *does* provide
 `ExecutorType.BATCH`, but using it safely in real applications has sharp edges:
 
-- **Separate session lifecycle:** You cannot simply call a batch method on the
-  normal `SIMPLE` `SqlSessionTemplate`; you have to wire a second
-  `ExecutorType.BATCH` `SqlSessionTemplate` (or open a dedicated `SqlSession`)
-  and coordinate `flushStatements()` when mixing reads and writes in one
-  transaction.
+- **Separate session lifecycle and transaction clash:** You cannot simply call
+  a batch method on the default `SIMPLE` `SqlSessionTemplate`; you must register
+  a second `ExecutorType.BATCH` `SqlSessionTemplate` (or open a dedicated
+  `SqlSession`). In MyBatis-Spring, if a `SIMPLE` mapper has already executed in
+  the same `@Transactional` method, calling a `BATCH` `SqlSessionTemplate`
+  throws `MyBatisSystemException` (`Cannot change the ExecutorType when there is an existing transaction`).
 - **Silent batch-break on SQL switches:** MyBatis's `BatchExecutor` only
   accumulates *consecutive* calls to the exact same `MappedStatement` and SQL
   string. The moment another SQL statement runs in between, `BatchExecutor`
@@ -48,18 +49,85 @@ throughput when inserting or updating thousands of rows. MyBatis *does* provide
   `BatchExecutor.BATCH_UPDATE_RETURN_VALUE` (`-2147482646`) instead of real row
   counts.
 
+### Concrete MyBatis + Spring example showing all four defects
+
+```java
+@Configuration
+class MyBatisBatchConfig {
+    @Bean("batchSqlSessionTemplate")
+    SqlSessionTemplate batchSqlSessionTemplate(SqlSessionFactory factory) {
+        return new SqlSessionTemplate(factory, ExecutorType.BATCH);
+    }
+}
+
+@Service
+class OrderImportService {
+    private final CustomerMapper customerMapper;          // default SIMPLE SqlSessionTemplate
+    private final SqlSessionTemplate batchSqlSession;     // separate BATCH SqlSessionTemplate
+
+    OrderImportService(CustomerMapper customerMapper,
+            @Qualifier("batchSqlSessionTemplate") SqlSessionTemplate batchSqlSession) {
+        this.customerMapper = customerMapper;
+        this.batchSqlSession = batchSqlSession;
+    }
+
+    @Transactional
+    public void importOrders(List<OrderInput> inputs) {
+        // Defect 1: Running a normal SIMPLE mapper in the same @Transactional binds
+        // ExecutorType.SIMPLE to the transaction. Calling batchSqlSession below then throws:
+        // MyBatisSystemException: Cannot change the ExecutorType when there is an existing transaction
+        Customer customer = customerMapper.findByCode(inputs.getFirst().customerCode());
+
+        OrderMapper orderMapper = batchSqlSession.getMapper(OrderMapper.class);
+        OrderDetailMapper detailMapper = batchSqlSession.getMapper(OrderDetailMapper.class);
+
+        for (OrderInput input : inputs) {
+            Order order = new Order(null, customer.getId());
+            int count = orderMapper.insert(order);
+            // Defect 2: count is BatchExecutor.BATCH_UPDATE_RETURN_VALUE (-2147482646), not 1.
+            // Defect 3: order.getId() is STILL null until batchSqlSession.flushStatements()!
+
+            for (LineInput line : input.lines()) {
+                // Defect 4: Switching ORDER -> ORDER_DETAIL -> ORDER flushes BatchExecutor
+                // on every switch, silently losing JDBC batching.
+                detailMapper.insert(new OrderDetail(order.getId(), line.product(), line.qty()));
+            }
+        }
+    }
+}
+```
+
 ### How `sqlapp-jdbc` solves it
 
 Batch operations (`batchInsert`, `batchUpdate`, `batchDelete`, `batchMerge`)
-are regular methods on the same `SqlappJdbcClient` and share the same
-connection or Spring `@Transactional` scope as ordinary queries—no separate
-`ExecutorType.BATCH` template is needed:
+and ordinary queries are regular methods on the same `SqlappJdbcClient`
+configured via `SqlappJdbcSpring`, sharing the active Spring `@Transactional`
+connection—no separate `ExecutorType.BATCH` template and no executor-type
+conflict:
 
 ```java
-WriteResult<Employee> result = jdbc.batchInsert(
-    employees,
-    WriteOptions.defaults().batchSize(500)
-);
+@Service
+class OrderImportService {
+    private final SqlappJdbcClient jdbc; // SqlappJdbcSpring.builder(dataSource).schema(catalog)...build()
+
+    @Transactional
+    public void importOrders(List<OrderInput> inputs) {
+        // Ordinary SELECT and batched writes share the exact same @Transactional connection.
+        Customer customer = jdbc.sql("""
+                SELECT customer_id, customer_code FROM customer
+                WHERE customer_code = /*code*/'C001'
+                """)
+            .param("code", inputs.getFirst().customerCode())
+            .query(Customer.class)
+            .single();
+
+        // Single-table JDBC batch: explicit batchSize, real per-input counts in WriteResult.
+        WriteResult<Employee> result = jdbc.batchInsert(
+            employees,
+            WriteOptions.defaults().batchSize(500)
+        );
+    }
+}
 ```
 
 `WriteResult` reports the execution strategy, statement execution count,

@@ -135,8 +135,11 @@ public class StatementHolder implements Closeable {
 		final int columnSize = caluculateParameterCount(sqlSignature);
 		final PreparedStatement statement;
 		if (sqlNode.getSqlType().isSelect()) {
+			final ResultSetHoldability holdability = supportsHoldCursorsOverCommit(connection)
+					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
+					: null;
 			statement = sqlParameters.createStatementForQuery(connection, ResultSetType.TYPE_FORWARD_ONLY,
-					ResultSetConcurrency.CONCUR_READ_ONLY, ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT);
+					ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
 		} else if (!CommonUtils.isEmpty(generatedKeyColumnNames)) {
 			statement = connection.prepareStatement(sqlParameters.getSql(), generatedKeyColumnNames);
 		} else {
@@ -145,6 +148,15 @@ public class StatementHolder implements Closeable {
 		setSqlParameters(sqlSignature.getStatementCacheKey(), rowSize, sqlParameters, statement);
 		sqlParameters.setBind(statement);
 		return statement;
+	}
+
+	private static boolean supportsHoldCursorsOverCommit(final Connection connection) {
+		try {
+			return connection.getMetaData()
+					.supportsResultSetHoldability(java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT);
+		} catch (final SQLException | RuntimeException e) {
+			return true;
+		}
 	}
 
 	public int getParameterCount(SqlSignature sqlSignature, Object obj) {

@@ -668,13 +668,13 @@ public class SqlParameterCollection implements Serializable, Closeable, Cloneabl
 	 */
 	public PreparedStatement createStatementForQuery(final Connection connection, ResultSetType resultSetType,
 			ResultSetConcurrency resultSetConcurrency, ResultSetHoldability resultSetHoldability) throws SQLException {
-		final PreparedStatement statement = connection.prepareStatement(this.getSql(),
-				resultSetType != null ? resultSetType.getValue() : ResultSetType.getDefault().getValue(),
-				resultSetConcurrency != null ? resultSetConcurrency.getValue()
-						: ResultSetConcurrency.getDefault().getValue(),
-				resultSetHoldability != null ? resultSetHoldability.getValue()
-						: ResultSetHoldability.getDefault().getValue());
-		return statement;
+		final int type = resultSetType != null ? resultSetType.getValue() : ResultSetType.getDefault().getValue();
+		final int concurrency = resultSetConcurrency != null ? resultSetConcurrency.getValue()
+				: ResultSetConcurrency.getDefault().getValue();
+		if (resultSetHoldability == null) {
+			return connection.prepareStatement(this.getSql(), type, concurrency);
+		}
+		return connection.prepareStatement(this.getSql(), type, concurrency, resultSetHoldability.getValue());
 	}
 
 	/**

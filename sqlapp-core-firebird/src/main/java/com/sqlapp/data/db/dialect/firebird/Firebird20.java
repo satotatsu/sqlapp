@@ -26,6 +26,7 @@ import com.sqlapp.data.db.dialect.firebird.metadata.Firebird20CatalogReader;
 import com.sqlapp.data.db.dialect.firebird.sql.Firebird20SqlFactoryRegistry;
 import com.sqlapp.data.db.metadata.CatalogReader;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * Firebird固有情報クラス
@@ -82,5 +83,10 @@ public class Firebird20 extends Firebird {
 	@Override
 	public boolean isTemporaryTableSessionDrop() {
 		return false;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
 	}
 }

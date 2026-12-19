@@ -8,6 +8,7 @@ package com.sqlapp.data.db.dialect.firebird;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 
 /**
  * Firebird 2.1 dialect.
@@ -33,6 +34,11 @@ public class Firebird21 extends Firebird20 {
 	@Override
 	public boolean supportsMerge() {
 		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
 
 	@Override

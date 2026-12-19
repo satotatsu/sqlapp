@@ -72,6 +72,7 @@ pull requests.
 | `DDL008` | CHECK constraint added to an existing table, or its expression changed | WARNING | Fails on rows for which the expression is false |
 | `DDL009` | Existing table becomes a partition (only when partitions are compared) | WARNING | Every row is checked against the bound and the attach fails on a row outside it; the partitioned table is locked, and on some products a default partition is scanned |
 | `DDL010` | Partition becomes a table of its own (only when partitions are compared) | WARNING | Its rows are kept but no longer read or written through the partitioned table; the partitioned table is locked |
+| `DDL011` | Table is placed on a partition function already used by another table | WARNING | Maintaining the shared partition function (`SPLIT` / `MERGE RANGE`) modifies every table on it, and concurrent updates cause deadlocks |
 
 Rule IDs never change or get reused. Each rule evaluation of an in-scope change
 has one of three outcomes:

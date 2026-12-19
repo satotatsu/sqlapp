@@ -173,12 +173,4 @@ public class CockroachDB extends Postgres110 {
 	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
 		return null;
 	}
-
-	/**
-	 * Not verified for CockroachDB; its own MERGE factory is not inherited from PostgreSQL.
-	 */
-	@Override
-	public NativeUpsertStrategy getNativeUpsertStrategy() {
-		return null;
-	}
 }

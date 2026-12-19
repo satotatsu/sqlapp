@@ -486,9 +486,8 @@ class TreeTraversalH2Test {
 		assertEquals("db2",
 				TreeTraversalProfiles.resolve(connection("IBM Data Server Driver for JDBC and SQLJ", "jdbc:db2://db:50000/test"))
 						.mode());
-		as uals("h2-server",
-		
-						TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhostde());
+		assertEquals("h2-server",
+				TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhost/x")).mode());
 		assertEquals("hsqldb-server",
 				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x"))
 						.mode());

@@ -28,7 +28,9 @@ import com.sqlapp.data.db.dialect.informix.metadata.InformixCatalogReader;
 import com.sqlapp.data.db.dialect.informix.sql.InformixSqlFactoryRegistry;
 import com.sqlapp.data.db.dialect.informix.util.InformixSqlBuilder;
 import com.sqlapp.data.db.metadata.CatalogReader;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import com.sqlapp.util.AbstractSqlBuilder;
 
 /**
@@ -217,6 +219,16 @@ public class Informix extends Dialect {
 	@Override
 	public boolean supportsMerge() {
 		return true;
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.standard();
 	}
 
 	@Override

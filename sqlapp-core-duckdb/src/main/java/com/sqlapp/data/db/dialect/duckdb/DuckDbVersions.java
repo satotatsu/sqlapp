@@ -8,6 +8,7 @@ package com.sqlapp.data.db.dialect.duckdb;
 import java.util.function.Supplier;
 
 import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 
 /**
  * DuckDB capability boundaries; each version inherits its nearest supported
@@ -59,6 +60,11 @@ public final class DuckDbVersions {
 		@Override
 		public boolean supportsMerge() {
 			return true;
+		}
+
+		@Override
+		public NativeUpsertStrategy getNativeUpsertStrategy() {
+			return NativeUpsertStrategy.MERGE_STATEMENT;
 		}
 	}
 

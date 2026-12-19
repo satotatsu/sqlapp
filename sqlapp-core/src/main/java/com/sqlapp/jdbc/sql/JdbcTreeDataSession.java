@@ -1484,11 +1484,33 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					preparedStatementBeforeExecuteHandler.accept(statement);
 					try (ResultSet resultSet = statement.executeQuery()) {
 						final ResultSetMetaData metaData = resultSet.getMetaData();
-						final Set<String> resultSetColumnNames = DbUtils.getColumnNames(metaData);
+						final int columnCount = metaData.getColumnCount();
+						final Column[] resolvedColumns = new Column[columnCount];
+						for (int i = 1; i <= columnCount; i++) {
+							final String columnName = metaData.getColumnLabel(i);
+							Column column = table.getColumns().get(columnName);
+							if (column == null && columnName != null) {
+								Column match = null;
+								for (final Column candidate : table.getColumns()) {
+									if (columnName.equalsIgnoreCase(candidate.getName())) {
+										if (match != null) {
+											match = null;
+											break;
+										}
+										match = candidate;
+									}
+								}
+								column = match;
+							}
+							resolvedColumns[i - 1] = column;
+						}
 						while (resultSet.next()) {
 							final Row row = table.newRow();
-							for (String columnName : resultSetColumnNames) {
-								row.put(columnName, resultSet.getObject(columnName));
+							for (int i = 1; i <= columnCount; i++) {
+								final Column column = resolvedColumns[i - 1];
+								if (column != null) {
+									row.put(column, resultSet.getObject(i));
+								}
 							}
 							resultSetRows.add(row);
 						}

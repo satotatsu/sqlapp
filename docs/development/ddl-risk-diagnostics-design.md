@@ -700,3 +700,19 @@ is 3.
 - Partitions left out of the comparison (the default) are not diagnosed.
 - A changed bound or parent stays out of the SQL generation and is not covered
   by these rules.
+
+## 17. Shared partition function (2026-12-19)
+
+Status: implemented 2026-12-19. Placing a new or modified table on a partition
+function that is already used by another table (through the same partition
+scheme or another scheme referencing the same function, as on SQL Server) is
+diagnosed by `DDL011`; the ruleset version is 4.
+
+| ruleId | Condition | Default severity | Meaning of the static diagnosis |
+|---|---|---|---|
+| `DDL011` | Table is placed on a partition function already used by another table | WARNING | Maintaining the shared partition function (`SPLIT` / `MERGE RANGE`) changes every table on it, and concurrent updates cause deadlocks |
+
+- Static rule (`requiresLiveData` false, no live check).
+- The change is `SHARE_PARTITION_FUNCTION` (`SchemaChangeKind`).
+- Unrelated edits to a table that was already on the shared function do not
+  re-emit `DDL011`.

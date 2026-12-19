@@ -23,6 +23,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 
 import com.sqlapp.data.db.datatype.DataType;
@@ -92,16 +93,26 @@ abstract class SqlappJdbcServerTest {
 
 	protected HikariDataSource dataSource;
 	protected SqlappJdbcClient client;
-	private JdbcDatabaseContainer<?> container;
+	private GenericContainer<?> container;
 
 	/** One pooled connection, so that every test sees leftover session state. */
 	protected void start(final JdbcDatabaseContainer<?> container) throws Exception {
 		this.container = container;
 		ReusableTestcontainers.start(container);
+		start(container.getJdbcUrl(), container.getUsername(), container.getPassword());
+	}
+
+	protected void start(final GenericContainer<?> container, final String jdbcUrl, final String username,
+			final String password) throws Exception {
+		this.container = container;
+		start(jdbcUrl, username, password);
+	}
+
+	protected void start(final String jdbcUrl, final String username, final String password) throws Exception {
 		final HikariConfig config = new HikariConfig();
-		config.setJdbcUrl(container.getJdbcUrl());
-		config.setUsername(container.getUsername());
-		config.setPassword(container.getPassword());
+		config.setJdbcUrl(jdbcUrl);
+		config.setUsername(username);
+		config.setPassword(password);
 		config.setMaximumPoolSize(1);
 		dataSource = new HikariDataSource(config);
 		final String product;

@@ -444,6 +444,19 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 					for (int i = 1; i <= count; i++) {
 						String name = metadata.getColumnLabel(i);
 						Column column = table.getColumns().get(name);
+						if (column == null && name != null) {
+							Column match = null;
+							for (Column candidate : table.getColumns()) {
+								if (name.equalsIgnoreCase(candidate.getName())) {
+									if (match != null) {
+										match = null;
+										break;
+									}
+									match = candidate;
+								}
+							}
+							column = match;
+						}
 						resultSetColumns.add(column);
 					}
 				}

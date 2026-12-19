@@ -1,12 +1,16 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.db2.sql;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 import com.sqlapp.data.db.datatype.DataType;
+import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.dialect.DialectResolver;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
@@ -34,5 +38,13 @@ class Db2MergeFactoryTest {
 		assertTrue(sql.contains("CAST(/*ID*/0 AS BIGINT)"), sql);
 		assertTrue(sql.contains("CAST(/*CODE*/'' AS VARCHAR(10))"), sql);
 		assertTrue(sql.contains("target_.ID = source_.ID"), sql);
+	}
+
+	@Test
+	void declaresNativeUpsertAndCountSyntax() {
+		final Dialect dialect = DialectResolver.getInstance().getDialect("DB2", 11, 5);
+		assertEquals(NativeUpsertStrategy.MERGE_STATEMENT, dialect.getNativeUpsertStrategy());
+		assertNotNull(dialect.getCountSqlSyntax());
+		assertEquals("COUNT_BIG(*)", dialect.getCountSqlSyntax().getCountExpression());
 	}
 }

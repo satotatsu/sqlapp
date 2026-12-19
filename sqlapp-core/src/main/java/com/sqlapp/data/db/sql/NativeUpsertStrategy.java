@@ -42,6 +42,11 @@ public enum NativeUpsertStrategy {
 	 */
 	INSERT_ON_CONFLICT(false, true),
 	/**
+	 * {@code INSERT ... ON CONFLICT (columns) DO UPDATE}; targets the match-key
+	 * columns directly and does not require a named constraint.
+	 */
+	INSERT_ON_CONFLICT_COLUMNS(false, true),
+	/**
 	 * {@code INSERT ... ON DUPLICATE KEY UPDATE}. The database matches any primary
 	 * or unique key of the table, not a selected one, and reports 1 for an insert,
 	 * 2 for an update and 0 for an unchanged row by default.

@@ -123,13 +123,15 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 
 | ダイアレクト | 包み方 |
 |---|---|
-| PostgreSQL、MySQL、H2、HSQLDB | 導出表の別名付きで `COUNT(*)` |
+| PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、H2、HSQLDB、SQLite、DuckDB、Firebird、Informix | 導出表の別名付きで `COUNT(*)` |
 | Oracle | インラインビューの別名付き（`AS` なし）で `COUNT(*)` |
 | SQL Server | `COUNT_BIG(*)`。`TOP`/`OFFSET` なしで残る `ORDER BY` と名前のない列は拒否 |
+| Db2 | 導出表の別名付きで `COUNT_BIG(*)` |
 | その他 | 未対応。明示的な件数SQLを使う |
 
-PostgreSQL系・MySQL系の派生ダイアレクトは元のダイアレクトの宣言を継承します。実行テストの対象は
-H2、HSQLDB、PostgreSQL 17、MySQL 8.4、Oracle 23ai、SQL Server 2022で、派生ダイアレクトは含みません。
+実行テストの対象は H2、HSQLDB、SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、
+CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
+Informix 14.10 です。
 
 CTE、複数文、`SELECT ... INTO`、ロックや `FOR` 句、オプティマイザーヒント、射影の名前の重複、
 括弧などの不整合があるSQLは、SQLを実行する前に自動変換を拒否します。理由は
@@ -254,19 +256,22 @@ JDBCの `SUCCESS_NO_INFO` は不明のまま扱います。キーによる書き
 
 | データベース | 方式 |
 |---|---|
-| H2 2.x、HSQLDB 2.x | `MERGE` |
-| PostgreSQL 9.5〜14 | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
-| PostgreSQL 15以降 | `MERGE` |
-| MySQL | `INSERT ... ON DUPLICATE KEY UPDATE` |
+| H2 2.x、HSQLDB 2.x、DuckDB 1.4以降 | `MERGE` |
+| PostgreSQL 9.5〜14、CockroachDB、YugabyteDB（PG11互換） | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15以降、YugabyteDB（PG15互換） | `MERGE` |
+| SQLite 3.24以降 | `INSERT ... ON CONFLICT (列リスト) DO UPDATE` |
+| MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g以降 | `MERGE` |
 | SQL Server 2008以降 | `MERGE ... WITH (HOLDLOCK)` |
+| Db2、Firebird 2.1以降、Informix | `MERGE` |
 
 それ以外のダイアレクトや古いバージョンは拒否します。SELECTしてからINSERTする方式や、UPDATEしてから
 INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
-一意制約違反になることがあり、クライアントは再試行しません。MySQLはテーブルのいずれかの一意キーで
+一意制約違反になることがあり、クライアントは再試行しません。MySQLとMariaDBはテーブルのいずれかの一意キーで
 照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
 通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
-PostgreSQL 17、MySQL 8.4、Oracle 23ai、SQL Server 2022で、実行をテストしています。
+SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10 で実行をテストしています。
 
 ### バッチ {#batches}
 
@@ -422,7 +427,8 @@ jdbc.execute(Order.class, session -> {
 
 型付き走査は、同一トランザクション接続での親子クエリーとバッチ書き込みを
 `JdbcTreeDataSession` に委譲します。通常のビルドではH2とHSQLDBで、任意実行のDockerテストでは
-PostgreSQL 17、MySQL 8.4、Oracle 23ai、SQL Server 2022で検証しています。検出されたドライバープロファイルは
+SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10 で検証しています。検出されたドライバープロファイルは
 `result.getDiagnostics()` に記録されます。
 
 トランザクションは[トランザクション](#transactions)の表に従います。借りた接続やSpringの
