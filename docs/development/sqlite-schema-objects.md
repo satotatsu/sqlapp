@@ -1154,7 +1154,7 @@ identity input is rejected. Key validation, collation-aware conflict targets and
 update selection use the same implementation as MERGE and MERGE_ROWS.
 
 `insertTableColumnValue` optionally maps input expressions; the source alias is
-`_source_`. Nullable source expressions are wrapped with COALESCE when the target
+`source_`. Nullable source expressions are wrapped with COALESCE when the target
 column has a default, matching the shared table-merge convention. SQLite's
 INSERT SELECT ambiguity is avoided with `WHERE 1=1` before ON CONFLICT. The source
 is retained, and target rows missing from the source are retained. Duplicate

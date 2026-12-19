@@ -219,11 +219,15 @@ on PostgreSQL 10 or later.
   reverse order.
 - Partitions of a partitioned table on both sides are left out of a schema
   comparison unless `comparePartitions` is set on `DefaultSchemaEqualsHandler`;
-  partitions are maintained with a partition policy. With it, a changed bound or
-  parent of a partition and a table that became or stopped being a partition,
-  and always a changed partition key, stop the SQL generation of a schema
+  partitions are maintained with a partition policy. With it, a table that
+  becomes a partition is attached (`ATTACH PARTITION` with the bound of the
+  model, after the other changes) and a partition that becomes a table of its own
+  is detached (`DETACH PARTITION`, before them; the SQL is shared with
+  `PostgresPartitionDdlFactory`), both as `SqlType.ATTACH_PARTITION` and
+  `SqlType.DETACH_PARTITION`. A changed bound or parent of a partition, and
+  always a changed partition key, stop the SQL generation of a schema
   comparison with an `IllegalArgumentException` that lists every such change.
-  DETACH and ATTACH are not generated. Bounds are compared by meaning: they are
+  Bounds are compared by meaning: they are
   parsed with `PostgresPartitionBoundParser` and read with the key column types,
   so the same instant read with `+09` or `+00` is not a change; expression keys,
   unreadable bounds and unknown types are compared as normalized text. Set

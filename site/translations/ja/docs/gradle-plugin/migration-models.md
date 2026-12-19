@@ -6,31 +6,6 @@
 
 **SQL Server 2016以降** はVIEW／TABLE／INCREMENTALをトランザクション内で構築できます。既定はrowstoreで、任意でcolumnstoreを指定できます。[SQL Serverモデル](#sql-server-models)を参照してください。
 
-## SQL Serverモデル {#sql-server-models}
-
-実行時クラスパスに `sqlapp-core-sqlserver` を追加し、SQL ServerのJDBC接続を使用します。通常のモデルコマンドとGradleタスクが実行エンジンを選択します。通常のテーブルはrowstoreです。クラスター化columnstoreインデックスを使用するには、TABLEまたはINCREMENTALモデルに `storage: columnstore` を指定します。
-
-```yaml
-models:
-  - name: sales
-    schema: mart
-    materialized: incremental
-    storage: columnstore
-    columns:
-      - {name: id, type: BIGINT, notNull: true}
-      - {name: amount, type: DECIMAL(18,2)}
-    primaryKey: [id]
-    query: SELECT id, amount FROM dbo.raw_sales
-```
-
-スキーマは事前に作成してください。`storage` は `default`、`rowstore`、`columnstore` を受け付け、省略時は従来の計画フィンガープリントを維持します。明示的なストレージ指定に対応しないエンジンやVIEWモデルでは拒否します。columnstoreの主キーは別の非クラスター化B-treeインデックスを使用します。分析処理を対象に実測して選択してください。少量の更新が頻繁に発生する場合はrowstoreが適することがあります。SQL Server 2016のcolumnstoreではMAX長の文字列／バイナリ列を拒否します。
-
-データテストの失敗を含め、DDL・行・差分フィンガープリントは実行全体でコミットまたはロールバックします。既存の出力にはsqlappの所有権拡張プロパティが必要です。TABLEの既定はDELETE／INSERTで、TRUNCATEも明示指定できます。INCREMENTALは排他的なテーブルロックの下でUPDATEの後にINSERTを実行します。スキーマのアプリケーションロックでsqlapp間の実行を直列化し、テーブルロックで通常の書き込みを待機させます。ロックの待機時間は既定で3秒です。必要なセッションSETオプションと待機時間は、コミットまたはロールバックの確定後に復元します。結果が不明な場合は接続を破棄してください。サーバートランザクションIDや確定的な結果照会は提供しません。
-
-接続にはデータベースのVIEW DEFINITION、および入力の読み取り、出力の作成／変更、拡張プロパティ管理の権限が必要です。未管理のオブジェクト、トリガー、外部キー、行レベルセキュリティ、temporal／graph／ledgerなど未対応の出力機能は公開前に拒否します。構造変更には `rebuildStructure` の明示指定が必要で、差分モデルでは `fullRefresh` も必要です。削除・再作成できる依存ビューは、今回選択されていて後から構築する管理対象のビューだけです。追加索引、CHECK制約、権限、コメント、統計情報、明示的な所有者、独自のストレージ設定は復元しないため、報告される損失を確認してください。ステージの検証を終えてからDROPし、データテストの失敗時は元のオブジェクトとメタデータへロールバックします。依存関係の確認範囲は現在のデータベース内で、ローカルのシノニムと現在のDBを指定した3部名も含みます。外部DDL、別DBからの参照、動的SQLは網羅的に検出できないため、別途調整してください。意図的な丸め、文字コードの変更、バイナリと非バイナリの相互変換はSELECT内に明示してください。情報が失われる暗黙の出力キャストは拒否します。実装の範囲と任意実行のテストについては[Dialectリファレンス](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)を参照してください。
-
-fixtureを使った単体テストとデータテストはSQL Serverの構文を使用し、Unicodeと真偽値の許容値に対応します。条件式テストはfalseとNULLの両方を失敗として扱います。
-
 ## Staged Migration {#staged-migration}
 
 Schema Modernization with Staged Migration（段階移行によるスキーマのモダナイゼーション）は、作業用DBを経由して、既存のスキーマから新しいスキーマへデータを移します。次の3段階で進めます。
@@ -70,7 +45,7 @@ Java プラグインを使用しないビルドでは、[はじめに](getting-s
 
 タスクは最初に単体テストを実行し、すべてのテストに合格した場合にのみモデルを構築してから、構築されたモデルの [データテスト](#data-tests) を実行します。
 
- | プロパティ | 種類 | 必須 | 大会 | 説明 | 
+ | プロパティ | 種類 | 必須 | 既定 | 説明 | 
 |---|---|---:|---|---|
  | `configurationFile` | `RegularFileProperty` | はい | — | 型式 YAML | 
  | `dataSource` | データソースブロック | はい | — | モデルを構築するエンジン。DuckDB、ClickHouse、PostgreSQL |
@@ -525,7 +500,7 @@ runMigrationPipeline {
 }
 ```
 
- | プロパティ | 種類 | 必須 | 大会 | 説明 | 
+ | プロパティ | 種類 | 必須 | 既定 | 説明 | 
 |---|---|---:|---|---|
  | `configurationFile` | `RegularFileProperty` | はい | — | パイプラインファイル | 
  | `dataSource` | データソースブロック | はい | — | エンジン。DuckDB、ClickHouse、PostgreSQLデータベース |
@@ -974,6 +949,31 @@ executeMigrationModels {
 Gradle Wrapper。各サーバーで、Executorの単体テスト8件、Executorの統合テスト11件、
 コマンド／パイプラインの統合テスト6件が、スキップなしで成功しました。第1a段階では他の
 メジャーバージョンは実行していません。
+
+## SQL Serverモデル {#sql-server-models}
+
+実行時クラスパスに `sqlapp-core-sqlserver` を追加し、SQL ServerのJDBC接続を使用します。通常のモデルコマンドとGradleタスクが実行エンジンを選択します。通常のテーブルはrowstoreです。クラスター化columnstoreインデックスを使用するには、TABLEまたはINCREMENTALモデルに `storage: columnstore` を指定します。
+
+```yaml
+models:
+  - name: sales
+    schema: mart
+    materialized: incremental
+    storage: columnstore
+    columns:
+      - {name: id, type: BIGINT, notNull: true}
+      - {name: amount, type: DECIMAL(18,2)}
+    primaryKey: [id]
+    query: SELECT id, amount FROM dbo.raw_sales
+```
+
+スキーマは事前に作成してください。`storage` は `default`、`rowstore`、`columnstore` を受け付け、省略時は従来の計画フィンガープリントを維持します。明示的なストレージ指定に対応しないエンジンやVIEWモデルでは拒否します。columnstoreの主キーは別の非クラスター化B-treeインデックスを使用します。分析処理を対象に実測して選択してください。少量の更新が頻繁に発生する場合はrowstoreが適することがあります。SQL Server 2016のcolumnstoreではMAX長の文字列／バイナリ列を拒否します。
+
+データテストの失敗を含め、DDL・行・差分フィンガープリントは実行全体でコミットまたはロールバックします。既存の出力にはsqlappの所有権拡張プロパティが必要です。TABLEの既定はDELETE／INSERTで、TRUNCATEも明示指定できます。INCREMENTALは排他的なテーブルロックの下でUPDATEの後にINSERTを実行します。スキーマのアプリケーションロックでsqlapp間の実行を直列化し、テーブルロックで通常の書き込みを待機させます。ロックの待機時間は既定で3秒です。必要なセッションSETオプションと待機時間は、コミットまたはロールバックの確定後に復元します。結果が不明な場合は接続を破棄してください。サーバートランザクションIDや確定的な結果照会は提供しません。
+
+接続にはデータベースのVIEW DEFINITION、および入力の読み取り、出力の作成／変更、拡張プロパティ管理の権限が必要です。未管理のオブジェクト、トリガー、外部キー、行レベルセキュリティ、temporal／graph／ledgerなど未対応の出力機能は公開前に拒否します。構造変更には `rebuildStructure` の明示指定が必要で、差分モデルでは `fullRefresh` も必要です。削除・再作成できる依存ビューは、今回選択されていて後から構築する管理対象のビューだけです。追加索引、CHECK制約、権限、コメント、統計情報、明示的な所有者、独自のストレージ設定は復元しないため、報告される損失を確認してください。ステージの検証を終えてからDROPし、データテストの失敗時は元のオブジェクトとメタデータへロールバックします。依存関係の確認範囲は現在のデータベース内で、ローカルのシノニムと現在のDBを指定した3部名も含みます。外部DDL、別DBからの参照、動的SQLは網羅的に検出できないため、別途調整してください。意図的な丸め、文字コードの変更、バイナリと非バイナリの相互変換はSELECT内に明示してください。情報が失われる暗黙の出力キャストは拒否します。実装の範囲と任意実行のテストについては[Dialectリファレンス](../../sqlapp-core-sqlserver/README.md#sqlapp-transform)を参照してください。
+
+fixtureを使った単体テストとデータテストはSQL Serverの構文を使用し、Unicodeと真偽値の許容値に対応します。条件式テストはfalseとNULLの両方を失敗として扱います。
 
 ## HSQLDBでの実行 {#hsqldb-execution}
 

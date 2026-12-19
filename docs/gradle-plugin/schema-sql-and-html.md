@@ -161,10 +161,14 @@ tasks.named('generateDiffSql') {
 }
 ```
 
-PostgreSQL partition changes that no SQL is generated for (a changed partition
-key, and with `comparePartitions` a changed bound or parent of a partition or a
-table that became or stopped being a partition) stop the SQL generation with an
-error that lists every such change. DETACH and ATTACH are not generated. Bounds are compared by meaning,
+With `comparePartitions`, a PostgreSQL table that becomes a partition is
+attached (`ALTER TABLE parent ATTACH PARTITION table FOR VALUES ...`, with the
+bound of the schema, after the other changes), and a partition that becomes a
+table of its own is detached (`ALTER TABLE parent DETACH PARTITION table`,
+before them). The other partition changes (a changed partition key, and with
+`comparePartitions` a changed bound or parent of a partition) stop the SQL
+generation with an error that lists every such change: a new bound by DETACH
+and ATTACH would check every row and lock a default partition. Bounds are compared by meaning,
 so a bound read in another time zone (`+09` and `+00` for the same instant) is not
 a change. To leave the changes out and generate the rest, set:
 

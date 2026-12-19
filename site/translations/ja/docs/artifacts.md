@@ -13,11 +13,13 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
  | Schema モデルおよび共有ユーティリティでのみ動作します | `sqlapp-core` | 
  | メタデータを読み取るか、データベースの SQL を生成します | `sqlapp-core` と 1 つの `sqlapp-core-{db}` Dialectおよび JDBC ドライバー | 
  | Java からファイル、HTML、データ、または移行コマンドを呼び出します | `sqlapp-command` と必要なDialectおよび JDBC ドライバー | 
+ | Java から SQL とオブジェクトの書き込みを実行します (実験的) | `sqlapp-jdbc` と必要なDialectおよび JDBC ドライバー | 
+ | Spring または Spring Boot アプリケーションで同じことを行います | `sqlapp-jdbc-spring` または `sqlapp-jdbc-spring-boot-starter` | 
  | Gradle タスクを使用する | `com.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 | 
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
-`sqlapp-command` は、`sqlapp-core` と `sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
+`sqlapp-command` は、`sqlapp-core`、`sqlapp-jdbc`、`sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
 
 ## モジュール用に公開されたファイル {#files-published-for-a-module}
 
@@ -34,7 +36,7 @@ sqlapp は、Maven グループ `com.sqlapp` で、用途ごとに分かれた�
 
 ソースと Javadoc アーカイブは添付ファイルであり、実行時に必要な依存関係ではありません。 IDE は通常、オンデマンドでそれらをダウンロードします。通常の JAR は、Dialectとプロバイダーの検出に使用される `META-INF/services` リソースを保持します。
 
-リポジトリのセントラル ポータルの集約には、コア、コマンド、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+リポジトリのセントラル ポータルの集約には、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
 
 ### Gradle プラグインの公開 {#gradle-plugin-publication}
 
@@ -123,7 +125,10 @@ dependencies {
  | 成果物 | 目的 | 重要な推移的な sqlapp 依存関係 | 
 |---|---|---|
  | `sqlapp-core` | Schema モデル、共通コンバータ、JDBC および SQL 基盤 | なし | 
- | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-elk-svg` | 
+ | `sqlapp-command` | ファイル処理、HTML、データ、生成、同期、移行コマンド | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` | 
+ | `sqlapp-jdbc` | [SQLクライアント](data/sqlapp-jdbc.md)と Java による Schema 宣言 (実験的) | `sqlapp-core` | 
+ | `sqlapp-jdbc-spring` | `sqlapp-jdbc` 用の Spring トランザクションと例外変換 | `sqlapp-jdbc` | 
+ | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
  | `sqlapp-gradle-plugin` | ID `com.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます | 
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 

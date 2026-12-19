@@ -10,6 +10,7 @@ change review, verified data migration, and hierarchical business processing.
 
 | Goal | Guide |
 |---|---|
+| Copy-paste end-to-end recipes for common team workflows | [Practical recipes (Cookbook)](cookbook.md) |
 | See what sqlapp does differently from other database tools | [Why sqlapp](why-sqlapp.md) |
 | Browse a larger generated business schema | [Gradle HTML example](gradle-html-example.md) |
 | Try documentation, change review, and migration together | [Guided demo tour](demo-tour.md) |

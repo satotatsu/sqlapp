@@ -15,31 +15,54 @@ configuration, and a complete Schema XML to HTML workflow. Examples use the
 Groovy DSL (`build.gradle`) and describe the implementation in this checkout;
 use a plugin release that contains the tasks you need.
 
+### Setup and reference
+
 | Guide | Contents |
 |---|---|
 | [Getting started](getting-started.md) | Plugin setup, JDBC runtime, credentials, task dependencies, troubleshooting |
 | [Kotlin DSL](kotlin-dsl.md) | Typed `build.gradle.kts` setup, lazy properties, DataSource files, and task registration |
-| [Troubleshooting](troubleshooting.md) | Task discovery, classpath, dialect, DataSource files, paths, outputs, and diagnostic commands |
-| [Runnable example project](example-project.md) | How the companion project is organized and which task demonstrates each workflow |
 | [Task reference](task-reference.md) | Registered names, task classes, primary inputs/outputs, database effects, and common properties |
-| [CSV package transfer](file-transfer.md) | Shared transfer job, source-only export, target-only import, verification and audit results |
-| [Direct JDBC transfer](direct-transfer.md) | Shared transfer job, two runtime connections, review-only default, explicit copy/verification and audits |
-| [Schema, SQL and HTML](schema-sql-and-html.md) | XML export, comparison, SQL generation, documentation properties and outputs |
-| [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records and cron use |
-| [Test-data generation](../data/test-data-generation.md) | Excel templates, generation expressions, lookups, JDBC batches, and scale planning |
-| [Custom tasks](custom-tasks-and-migrations.md) | Data export, file conversion, SQL execution and task registration |
-| [Versioned SQL migrations](versioned-migrations.md) | Migration extension, planning, concurrency, recovery, checksums and environment comparison |
-| [Normalization and legacy migration](normalization-and-legacy-migration.md) | Normalization, PL/I import, extraction contracts and hierarchy loading |
-| [Database migration assessment](database-migration-assessment.md) | Generic Access migration diagnosis, mapping, data checks, DDL preview and verification |
-| [Access to Oracle](access-oracle-migration-assessment.md) | Oracle-specific mapping, review points and deployment-ready DDL verification |
-| [Access to SQL Server](access-sqlserver-migration-assessment.md) | SQL Server-specific mapping, review points and deployment-ready DDL verification |
-| [Oracle migration assessment](oracle-migration-assessment.md) | Offline preflight, object inventory, evidence and manual checks for a 26ai target |
+| [Runnable example project](example-project.md) | How the companion project is organized and which task demonstrates each workflow |
+| [Troubleshooting](troubleshooting.md) | Task discovery, classpath, dialect, DataSource files, paths, outputs, and diagnostic commands |
 
-- [Bulk migration tasks](bulk-migration.md): jobs, approval gates, leases, verification, and repair.
-- [Snapshot task](snapshot.md): SCD2 configuration and execution reports.
-- [Migration models](migration-models.md): SELECT-defined models, unit tests and selective builds on DuckDB.
-- [Migration reports](migration-reports.md): operational and repair-plan reports.
-- [Migration concepts and Java APIs](../migration/README.md): shared workflow reference.
+### Documentation, test data, and data files
+
+| Guide | Contents |
+|---|---|
+| [HTML database documentation](../schema/html-documentation.md) | Offline HTML site, clickable SVG ER diagrams, RDB-specific objects, viewpoints, and Mermaid export |
+| [Schema, SQL and HTML](schema-sql-and-html.md) | XML export, comparison, DDL generation, dictionaries, and documentation tasks |
+| [Test-data generation](../data/test-data-generation.md) | Excel rule templates, FK-aware lookups, MVEL expressions, JDBC batches, and native bulk loading |
+| [Custom tasks](custom-tasks-and-migrations.md) | Data export, file conversion, SQL execution, and task registration |
+
+### Data migration, models, and legacy assessment
+
+| Guide | Contents |
+|---|---|
+| [Migration concepts and Java APIs](../migration/README.md) | Shared workflow overview for bulk migration, verification, repair, and cutover |
+| [Bulk migration tasks](bulk-migration.md) | Multi-table jobs, approval gates, leases, verification, and repair |
+| [Migration models & Staged Migration](migration-models.md) | Staged Migration (Load → Transform → Publish), SELECT-defined models, unit/data tests on DuckDB, PostgreSQL, ClickHouse, and SQL Server |
+| [Direct JDBC transfer](direct-transfer.md) | Shared transfer job, two runtime connections, review-only default, explicit copy/verification and audits |
+| [CSV package transfer](file-transfer.md) | Shared transfer job, source-only export, target-only import, verification and audit results |
+| [Migration reports](migration-reports.md) | Operational and repair-plan reports |
+| [Snapshot task](snapshot.md) | SCD2 configuration and execution reports |
+| [Normalization and legacy migration](normalization-and-legacy-migration.md) | Normalization, PL/I import, extraction contracts, and hierarchy loading |
+| [Database migration assessment](database-migration-assessment.md) | Generic Access migration diagnosis, mapping, data checks, DDL preview, and verification |
+| [Access to Oracle](access-oracle-migration-assessment.md) | Oracle-specific mapping, review points, and deployment-ready DDL verification |
+| [Access to SQL Server](access-sqlserver-migration-assessment.md) | SQL Server-specific mapping, review points, and deployment-ready DDL verification |
+| [Oracle migration assessment](oracle-migration-assessment.md) | Offline preflight, object inventory, evidence, and manual checks for a 26ai target |
+
+### Schema changes, CI diagnostics, and maintenance
+
+| Guide | Contents |
+|---|---|
+| [Versioned SQL migrations](versioned-migrations.md) | Migration extension, planning, concurrency, recovery, checksums, and environment comparison |
+| [DDL risk diagnostics](ddl-risk-diagnostics.md) | Detect data-loss and existing-row failure risks before deploy, with policy suppressions and live-data checks |
+| [Schema drift match check](schema-drift.md) | Verify whether a live database or snapshot still matches its expected Schema XML |
+| [DDL rehearsal](ddl-rehearsal.md) | Apply candidate schema changes on an empty, disposable database first |
+| [SARIF reports for CI](ci-sarif.md) | Publish DDL risk and schema drift findings to GitHub code scanning / pull requests |
+| [Java schema declarations](java-schema.md) | Declare tables with annotated Java classes and generate reviewed change SQL |
+| [Column rename declarations](column-renames.md) | Declare intended column renames so diff SQL and risk diagnostics distinguish renames from drop+add |
+| [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |
 
 ## Applying the plugin
 

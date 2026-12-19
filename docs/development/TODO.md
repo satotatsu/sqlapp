@@ -101,11 +101,37 @@ Open:
   cloud AlloyDB reliably, so it is not enabled either. Enable each in
   `Postgres100#PARTITION_MAINTENANCE_DIALECTS` once checked. CockroachDB has no
   PARTITION OF and is not supported.
-- [ ] When partition maintenance is extended beyond PostgreSQL, reuse the
-  existing dialect partition ALTER paths (ADD/DROP PARTITION) instead of
-  duplicating DDL generation.
-- [ ] Pending decision: SQL Server RANGE LEFT/RIGHT against the half-open
-  `PartitionBound` rule, when SQL Server is supported.
+- [ ] When partition maintenance is extended to Oracle or SQL Server, reuse the
+  existing ALTER paths of the dialect instead of duplicating DDL generation:
+  `OracleTablePartitionMaintenance` (ADD, DROP, SPLIT and MERGE PARTITION, used
+  by `OracleAlterTableFactory`) and `SqlServer2005AlterPartitionFunctionFactory`
+  (SPLIT and MERGE RANGE). Checked 2026-12-19: PostgreSQL and MySQL have no such
+  path to reuse: `Postgres100CreateTableFactory` writes `PARTITION OF` from the textual bounds
+  of the model, while `PostgresPartitionDdlFactory` writes typed bounds with
+  their offsets; MySQL generates `ADD PARTITION` only in
+  `MySqlPartitionDdlFactory`. They stay separate.
+- [ ] Partition maintenance on SQL Server 2016 SP1 and later: draft spec
+  [partition-sqlserver.md](partition-sqlserver.md) (2026-12-19). Decided:
+  `RANGE RIGHT` only (`RANGE LEFT` is `UNSUPPORTED`), and a partition function
+  shared with other tables is `UNSUPPORTED`. Open questions 3 to 7 to review.
+- [x] Schema diff: generate ATTACH and DETACH for a change of membership only
+  (agreed, implemented, reviewed and verified on PostgreSQL 10, 14, 18 and
+  YugabyteDB 2025.2 on 2026-12-19; MySQL/Oracle follow-ups remain open). Add `ATTACH_PARTITION`
+  and `DETACH_PARTITION` to `SqlType` in sqlapp-core. PostgreSQL and
+  YugabyteDB generate them where `PostgresPartitionChanges` now stops: a table
+  that becomes a partition (ATTACH, with the textual bound of the model, as
+  `PARTITION OF` does) or stops being one (DETACH, sharing
+  `PostgresPartitionDdlFactory.detachPartition`). A changed bound stays an
+  error (DETACH plus ATTACH scans the rows and locks the default partition),
+  at most behind an explicit option. MySQL has no detach and reports
+  `UNSUPPORTED`; Oracle maps to its EXCHANGE path. Add DDL risk rules: ATTACH
+  (row scan, default partition lock) and DETACH (ACCESS EXCLUSIVE, whether
+  CONCURRENTLY can be used).
+- [ ] SQL Server lint: warn about a partition function shared by several tables
+  (through one or more schemes). The maintainer does not recommend it: updating
+  the tables while the function is maintained causes deadlocks. Place it with
+  the DDL risk diagnostics (a change that puts a table on a function already
+  in use) and in a schema lint once one exists.
 - Not verified, accepted by the maintainer: TCP failure and failover during
   apply (only JDBC-boundary fault injection was used) and OS clock changes.
   Detailed apply cases ran on PostgreSQL 18.4 only.

@@ -33,6 +33,31 @@ The [runnable example project](example-project.md) configures `diagnoseDdlRisk`
 for a fictional change in `examples/gradle/src/main/ddl-risk/`, with a policy that
 accepts the two intended drops.
 
+## Example output
+
+For a schema change that drops `customer.fax_number`, narrows `customer_name`
+from `VARCHAR(200)` to `VARCHAR(100)`, and makes `email` `NOT NULL`, the console
+summary highlights the policy verdict and every finding:
+
+```text
+DDL risk diagnostics (sqlapp.ddl-risk v1, PostgreSQL)
+  policy: FAILED - unsuppressed ERROR finding(s): 1 (failOnSeverity=ERROR)
+  changes: 3 (in scope 3, out of scope 0)
+  rule evaluations: 3 (risk 3, no risk detected 0, indeterminate 0)
+  findings: 3 (error 1, warning 2, info 0, suppressed 0)
+  hand-written SQL: NOT_ANALYZED
+  live data: NOT_PERFORMED
+  ERROR DDL002 COLUMN shop.sales.customer.fax_number: Column dropped; existing values will be lost.
+  WARNING DDL003 COLUMN shop.sales.customer.customer_name: Column length narrows from 200 to 100.
+  WARNING DDL004 COLUMN shop.sales.customer.email: Column becomes NOT NULL; fails if NULL values exist.
+```
+
+The Markdown report (`markdownReportFile`) adds a summary table, recommended
+action, and a ready-to-paste `policy.suppressions` YAML block for each
+unsuppressed finding so reviewers can accept intentional drops with a recorded
+reason. See [SARIF reports for CI](ci-sarif.md) to surface these findings on
+pull requests.
+
 ## Rules
 
 | Rule | Change | Default severity | Meaning |
@@ -45,6 +70,8 @@ accepts the two intended drops.
 | `DDL006` | NOT NULL column added to an existing table | WARNING | Needs a value for existing rows |
 | `DDL007` | Foreign key added to an existing table, or its columns, referenced table or match option changed | WARNING | Fails on rows whose key has no referenced row |
 | `DDL008` | CHECK constraint added to an existing table, or its expression changed | WARNING | Fails on rows for which the expression is false |
+| `DDL009` | Existing table becomes a partition (only when partitions are compared) | WARNING | Every row is checked against the bound and the attach fails on a row outside it; the partitioned table is locked, and on some products a default partition is scanned |
+| `DDL010` | Partition becomes a table of its own (only when partitions are compared) | WARNING | Its rows are kept but no longer read or written through the partitioned table; the partitioned table is locked |
 
 Rule IDs never change or get reused. Each rule evaluation of an in-scope change
 has one of three outcomes:

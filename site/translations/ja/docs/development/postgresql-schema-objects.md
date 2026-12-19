@@ -123,9 +123,12 @@ CREATE ステートメントと `PostgresSchemaObjects.dropSql(owner)` は引き
 - 表は多段でも親から順に作成し、逆順に削除します。
 - 両側にあるパーティション分割された表のパーティションは、`DefaultSchemaEqualsHandler` に
   `comparePartitions` を設定しない限りスキーマ比較から外します。パーティションはパーティションポリシーで
-  保守するためです。設定したときは子パーティションの境界や親表の変更、パーティションになった表や
-  パーティションでなくなった表が、また常にパーティション キーの変更が、スキーマ比較の SQL 生成を、該当する変更をすべて並べた
-  `IllegalArgumentException` で止めます。DETACH と ATTACH は生成しません。境界は意味で比較します。
+  保守するためです。設定したときは、パーティションになった表を ATTACH し (モデルの境界で
+  `ATTACH PARTITION`。ほかの変更の後)、パーティションでなくなった表を DETACH します
+  (`DETACH PARTITION`。ほかの変更の前。SQL は `PostgresPartitionDdlFactory` と共通)。どちらも
+  `SqlType.ATTACH_PARTITION` と `SqlType.DETACH_PARTITION` です。子パーティションの境界や親表の変更と、
+  常にパーティション キーの変更は、スキーマ比較の SQL 生成を、該当する変更をすべて並べた
+  `IllegalArgumentException` で止めます。境界は意味で比較します。
   `PostgresPartitionBoundParser` で解析し、キー列の型で読むため、同じ時刻を `+09` と `+00` で
   読んだ境界は変更になりません。式のキー、解析できない境界、型が分からない場合は、正規化した
   文字列で比較します。`DefaultSchemaEqualsHandler` の `skipPartitionChanges` を設定すると、

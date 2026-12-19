@@ -41,6 +41,26 @@ unsuppressed finding is `ERROR` (the default policy). The database product and
 version come from the inputs; set `databaseProduct` and `databaseVersion` when the
 expected Schema XML does not record them.
 
+## Example output
+
+When an actual database is missing an expected column and has an unexpected
+index, the console summary reports the policy status, object counts, and each
+drifted object:
+
+```text
+Schema drift match check (sqlapp.schema-drift v1, PostgreSQL)
+  policy: FAILED - unsuppressed ERROR finding(s): 1 (failOnSeverity=ERROR)
+  objects: 12 (matched 10, different 0, missing 1, extra 1, name differs 0, out of scope 0)
+  rule evaluations: 12 (drift 2, no drift detected 10, indeterminate 0)
+  findings: 2 (error 1, warning 1, info 0, suppressed 0)
+  ERROR DRIFT001 COLUMN shop.sales.customer.email: Expected column is missing from the actual database.
+  WARNING DRIFT002 INDEX shop.sales.customer.idx_tmp_support: Unexpected index exists in the actual database.
+```
+
+The Markdown report (`markdownReportFile`) lists each finding with a
+ready-to-paste `policy.suppressions` YAML snippet, plus separate sections for
+`INDETERMINATE` expressions and out-of-scope object types.
+
 ## Rules
 
 | Rule | Condition | Default severity |

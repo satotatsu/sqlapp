@@ -2,7 +2,9 @@
 
 [開発一覧](README.md) · [設計方針](design-principles.md)
 
-Status: proposed。製品としては未承認・未実装。更新日: 2026-12-18。
+状態: 第1〜5段階を試験的なクライアントとして実装済み。更新日: 2026-12-19。
+現在の動作は[利用ガイド](../data/sqlapp-jdbc.md)にあります。このページは当初の提案と受け入れ条件を残したもので、
+以下の「提案」は未実装という意味ではありません。
 
 **SQLは自由に。定型CRUDは自動で。**
 
@@ -697,7 +699,7 @@ HTML、ER図、テストデータ生成は解決済みSchemaを消費します�
 | 4 | Javaスキーマ宣言と開発ツール連携 | 管理範囲・削除・リネーム、補足情報の矛盾、成果物の決定性、既存移行検証器、HTML・ER生成、再現可能なテストデータ連携 |
 | 5 | 任意のBoot starterと追加アダプター | 利用者定義クライアントの優先、複数DataSource・曖昧な設定、起動時DDL・ネットワーク経由のメタデータ探索なし |
 
-この文書の追加によって各段階が実装済みになるわけではありません。Java 25とGradle Wrapperを使い、
+すべての段階を実装済みです。変更するときは、Java 25とGradle Wrapperを使い、
 変更テストクラス、対象モジュール、直接依存モジュールの順に検証します。
 既存の出発点には[SQL評価テスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java)、
 [借用トランザクションテスト](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)、

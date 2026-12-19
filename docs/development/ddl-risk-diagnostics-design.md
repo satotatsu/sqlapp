@@ -677,3 +677,26 @@ missing table as an execution failure.
 - No change to command, Gradle or the JSON report format: the new rules and checks
   use the existing fields.
 - Tests use in-memory HSQLDB (core). No external database was used.
+
+## 16. Partition attach and detach (2026-12-19)
+
+Status: implemented and verified 2026-12-19 (reviewed and verified on
+PostgreSQL 10, 14, 18 and YugabyteDB 2025.2). The schema diff of PostgreSQL
+and YugabyteDB now generates `ATTACH PARTITION` for a table that becomes a
+partition and `DETACH PARTITION` for one that stops being one, when partitions
+are compared (`comparePartitions`). Two rules cover them; the ruleset version
+is 3.
+
+| ruleId | Condition | Default severity | Meaning of the static diagnosis |
+|---|---|---|---|
+| `DDL009` | An existing table becomes a partition | WARNING | Every row is checked against the bound and the attach fails on a row outside it; the partitioned table is locked, and on some products a default partition is scanned for rows of the bound |
+| `DDL010` | A partition becomes a table of its own | WARNING | The rows are kept but no longer read or written through the partitioned table; the partitioned table is locked |
+
+- Both are static (`requiresLiveData` false, no live check): counting the rows
+  outside a bound needs the typed bound, which the core does not read.
+- The change is `ATTACH_PARTITION` or `DETACH_PARTITION`
+  (`SchemaChangeKind`); the partition parent property is not reported again as
+  an unsupported object.
+- Partitions left out of the comparison (the default) are not diagnosed.
+- A changed bound or parent stays out of the SQL generation and is not covered
+  by these rules.

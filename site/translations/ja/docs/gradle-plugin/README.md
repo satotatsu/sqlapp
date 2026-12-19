@@ -6,31 +6,54 @@
 
 依存関係、接続構成、および完全な Schema XML から HTML のワークフローについては、[はじめに](getting-started.md) から始めます。例では Groovy DSL (`build.gradle`) を使用し、このチェックアウトでの実装について説明します。必要なタスクが含まれるプラグイン リリースを使用してください。
 
- | ガイド | 内容 | 
-|---|---|
- | [はじめに](getting-started.md) | プラグインのセットアップ、JDBC ランタイム、認証情報、タスクの依存関係、トラブルシューティング | 
- | [コトリン DSL](kotlin-dsl.md) | 入力された `build.gradle.kts` セットアップ、遅延プロパティ、DataSource ファイル、およびタスク登録 | 
- | [トラブルシューティング](troubleshooting.md) | タスク検出、クラスパス、Dialect、DataSource ファイル、パス、出力、および診断コマンド | 
- | [実行可能なサンプルプロジェクト](example-project.md) | コンパニオン プロジェクトの編成方法と各ワークフローを示すタスク | 
- | [タスクリファレンス](task-reference.md) | 登録名、タスク クラス、主な入出力、データベース効果、および共通プロパティ | 
- | [CSV パッケージ転送](file-transfer.md) | 共有転送ジョブ、ソースのみのエクスポート、ターゲットのみのインポート、検証および監査結果 | 
- | [JDBC 直接転送](direct-transfer.md) | 共有転送ジョブ、2 つのランタイム接続、レビューのみのデフォルト、明示的なコピー/検証および監査 | 
- | [Schema、SQL、HTML](schema-sql-and-html.md) | XML エクスポート、比較、SQL 生成、ドキュメントのプロパティと出力 | 
- | [パーティションの保守](partition-maintenance.md) | 日付パーティションのポリシー、計画、足りないパーティションの適用、実行記録、cron での利用 | 
- | [テストデータの生成](../data/test-data-generation.md) | Excel テンプレート、生成式、ルックアップ、JDBC バッチ、スケール プランニング | 
- | [カスタムタスク](custom-tasks-and-migrations.md) | データエクスポート、ファイル変換、SQL実行、タスク登録 | 
- | [バージョン付きの SQL 移行](versioned-migrations.md) | 移行の拡張、計画、同時実行、リカバリ、チェックサム、および環境の比較 | 
- | [正規化とレガシー移行](normalization-and-legacy-migration.md) | 正規化、PL/I インポート、抽出コントラクト、階層ロード | 
- | [データベース移行の評価](database-migration-assessment.md) | Generic Access の移行診断、マッピング、データ チェック、DDL のプレビューと検証 | 
- | [Oracleへのアクセス](access-oracle-migration-assessment.md) | Oracle 固有のマッピング、レビュー ポイント、展開準備完了の DDL 検証 | 
- | [SQL Serverへのアクセス](access-sqlserver-migration-assessment.md) | SQL Server 固有のマッピング、レビュー ポイント、展開準備完了の DDL 検証 | 
- | [Oracle 移行評価](oracle-migration-assessment.md) | 26ai ターゲットのオフライン プリフライト、オブジェクト インベントリ、証拠および手動チェック | 
+### セットアップとリファレンス {#setup-and-reference}
 
-- [バルク移行タスク](bulk-migration.md): ジョブ、承認ゲート、リース、検証、および修理。
-- [スナップショットタスク](snapshot.md): SCD2 の構成および実行レポート。
-- [移行モデル](migration-models.md): SELECT で定義されたモデル、単体テスト、および DuckDB での選択的ビルド。
-- [移行レポート](migration-reports.md): 運用および修理計画のレポート。
-- [移行の概念と Java API](../migration/README.md): 共有ワークフロー リファレンス。
+| ガイド | 内容 |
+|---|---|
+| [はじめに](getting-started.md) | プラグインのセットアップ、JDBC ランタイム、認証情報、タスクの依存関係、トラブルシューティング |
+| [Kotlin DSL](kotlin-dsl.md) | 型付きの `build.gradle.kts` セットアップ、遅延プロパティ、DataSource ファイル、タスク登録 |
+| [タスクリファレンス](task-reference.md) | 登録名、タスク クラス、主な入出力、データベース効果、共通プロパティ |
+| [実行可能なサンプルプロジェクト](example-project.md) | コンパニオン プロジェクトの構成と各ワークフローを示すタスク |
+| [トラブルシューティング](troubleshooting.md) | タスク検出、クラスパス、Dialect、DataSource ファイル、パス、出力、診断コマンド |
+
+### ドキュメント、テストデータ、データファイル {#documentation-test-data-and-data-files}
+
+| ガイド | 内容 |
+|---|---|
+| [HTMLデータベースドキュメント](../schema/html-documentation.md) | オフライン HTML サイト、クリック可能な SVG ER 図、RDB 固有オブジェクト、観点、Mermaid 出力 |
+| [Schema、SQL、HTML](schema-sql-and-html.md) | XML エクスポート、比較、DDL 生成、辞書、ドキュメント生成タスク |
+| [テストデータの生成](../data/test-data-generation.md) | Excel ルールテンプレート、FK 対応ルックアップ、MVEL 式、JDBC バッチ、ネイティブバルク投入 |
+| [カスタムタスク](custom-tasks-and-migrations.md) | データエクスポート、ファイル変換、SQL 実行、タスク登録 |
+
+### データ移行、モデル、レガシー評価 {#data-migration-models-and-legacy-assessment}
+
+| ガイド | 内容 |
+|---|---|
+| [移行の概念と Java API](../migration/README.md) | バルク移行、検証、修復、切り替えの共通ワークフロー概要 |
+| [バルク移行タスク](bulk-migration.md) | 複数テーブルジョブ、承認ゲート、リース、検証、修復 |
+| [移行モデルと Staged Migration](migration-models.md) | Staged Migration（Load → Transform → Publish）、SELECT 定義モデル、DuckDB・PostgreSQL・ClickHouse・SQL Server 上の単体・データテスト |
+| [JDBC 直接転送](direct-transfer.md) | 共有転送ジョブ、2 つのランタイム接続、レビューのみの既定動作、明示的なコピー・検証と監査 |
+| [CSV パッケージ転送](file-transfer.md) | 共有転送ジョブ、ソースのみのエクスポート、ターゲットのみのインポート、検証と監査結果 |
+| [移行レポート](migration-reports.md) | 運用レポートおよび修復計画レポート |
+| [スナップショットタスク](snapshot.md) | SCD2 の構成と実行レポート |
+| [正規化とレガシー移行](normalization-and-legacy-migration.md) | 正規化、PL/I インポート、抽出契約、階層ロード |
+| [データベース移行の評価](database-migration-assessment.md) | Access 移行の汎用診断、マッピング、データチェック、DDL プレビューと検証 |
+| [Access から Oracle へ](access-oracle-migration-assessment.md) | Oracle 固有のマッピング、レビューポイント、展開準備完了の DDL 検証 |
+| [Access から SQL Server へ](access-sqlserver-migration-assessment.md) | SQL Server 固有のマッピング、レビューポイント、展開準備完了の DDL 検証 |
+| [Oracle 移行評価](oracle-migration-assessment.md) | 26ai ターゲット向けオフライン事前点検、オブジェクト一覧、根拠、手動確認 |
+
+### スキーマ変更、CI 診断、保守 {#schema-changes-ci-diagnostics-and-maintenance}
+
+| ガイド | 内容 |
+|---|---|
+| [バージョン付きの SQL 移行](versioned-migrations.md) | 移行拡張、計画、同時実行、リカバリ、チェックサム、環境比較 |
+| [DDL リスク診断](ddl-risk-diagnostics.md) | 適用前にデータ消失や既存行での失敗リスクを検出。ポリシー抑止や実データ検査に対応 |
+| [スキーマドリフトの一致検査](schema-drift.md) | 実 DB またはスナップショットが期待する Schema XML と一致しているか検証 |
+| [DDL リハーサル](ddl-rehearsal.md) | 空の使い捨て DB で候補のスキーマ変更を事前に試行 |
+| [CI 向け SARIF レポート](ci-sarif.md) | DDL リスク診断とスキーマドリフトの結果を GitHub コードスキャンやプルリクエストに表示 |
+| [JavaによるSchema宣言](java-schema.md) | アノテーション付きのJavaクラスでテーブルを宣言し、確認用の変更SQLを生成 |
+| [列のリネーム宣言](column-renames.md) | 意図した列名変更を宣言し、差分 SQL やリスク診断で削除＋追加と区別 |
+| [パーティションの保守](partition-maintenance.md) | 日付パーティションのポリシー、計画、不足パーティションの作成、実行記録、cron 利用 |
 
 ## プラグインの適用 {#applying-the-plugin}
 

@@ -38,6 +38,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the proposal for partition maintenance of a RANGE key of one expression | [Partition expression keys](partition-expression-keys.md) |
 | Review the proposal for HOUR and YEAR partition intervals | [Partition intervals](partition-intervals.md) |
 | Review the proposal for partition maintenance on MySQL | [Partition maintenance on MySQL](partition-mysql.md) |
+| Review the draft for partition maintenance on SQL Server | [Partition maintenance on SQL Server](partition-sqlserver.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |

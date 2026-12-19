@@ -19,11 +19,13 @@ in Maven XML); replace it with a released version.
 | Work only with the Schema model and shared utilities | `sqlapp-core` |
 | Read metadata or generate SQL for a database | `sqlapp-core` plus one `sqlapp-core-{db}` dialect and the JDBC driver |
 | Invoke file, HTML, data, or migration commands from Java | `sqlapp-command` plus the required dialect and JDBC driver |
+| Run SQL and object writes from Java (experimental) | `sqlapp-jdbc` plus the required dialect and JDBC driver |
+| The same in a Spring or Spring Boot application | `sqlapp-jdbc-spring`, or `sqlapp-jdbc-spring-boot-starter` |
 | Use Gradle tasks | Apply `com.sqlapp.db`, then add the required dialect and JDBC driver to the task runtime classpath |
 | Generate current ELK-based ER diagrams directly | `sqlapp-elk-svg` |
 | Reuse sqlapp test helpers | `sqlapp-core-test` in the test configuration only |
 
-`sqlapp-command` exposes `sqlapp-core` and `sqlapp-elk-svg` transitively.
+`sqlapp-command` exposes `sqlapp-core`, `sqlapp-jdbc` and `sqlapp-elk-svg` transitively.
 The Gradle plugin exposes `sqlapp-command` and includes the Access/MDB,
 SQLite, DuckDB and ClickHouse dialects as implementation dependencies. Other target database dialects
 must be selected by the consuming build.
@@ -47,8 +49,8 @@ The sources and Javadoc archives are attachments, not dependencies required at
 runtime. IDEs normally download them on demand. The ordinary JAR retains
 `META-INF/services` resources used for dialect and provider discovery.
 
-The repository's Central Portal aggregation includes core, command, test
-support, database dialects, renderers, and `sqlapp-gradle-plugin`. The internal
+The repository's Central Portal aggregation includes core, command,
+`sqlapp-jdbc` and its Spring modules, test support, database dialects, renderers, and `sqlapp-gradle-plugin`. The internal
 `sqlapp-core-dialect-test` integration project is deliberately excluded.
 
 ### Gradle plugin publication
@@ -160,7 +162,10 @@ application runtime classpath.
 | Artifact | Purpose | Important transitive sqlapp dependency |
 |---|---|---|
 | `sqlapp-core` | Schema model, common converters, JDBC and SQL foundations | None |
-| `sqlapp-command` | File handling, HTML, data, generation, synchronization, and migration commands | `sqlapp-core`, `sqlapp-elk-svg` |
+| `sqlapp-command` | File handling, HTML, data, generation, synchronization, and migration commands | `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-elk-svg` |
+| `sqlapp-jdbc` | [SQL client](data/sqlapp-jdbc.md) and Java schema declarations (experimental) | `sqlapp-core` |
+| `sqlapp-jdbc-spring` | Spring transactions and exception translation for `sqlapp-jdbc` | `sqlapp-jdbc` |
+| `sqlapp-jdbc-spring-boot-starter` | Spring Boot auto-configuration of the client | `sqlapp-jdbc-spring` |
 | `sqlapp-gradle-plugin` | Plugin implementation for ID `com.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |

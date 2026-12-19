@@ -2,7 +2,10 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: proposed; not approved or implemented as a product. Updated: 2026-12-18.
+Status: stages 1 to 5 are implemented as an experimental client. Updated:
+2026-12-19. The [user guide](../data/sqlapp-jdbc.md) describes the current
+behavior; this page keeps the original proposal and its acceptance criteria, so
+"proposed" below does not mean missing.
 
 **Write SQL freely. Automate routine CRUD.**
 
@@ -894,7 +897,7 @@ evidence that Java entity generation already exists.
 | 4 | Java schema declarations and development-tool integration | Explicit ownership/removal/rename cases, supplemental metadata conflicts, deterministic artifacts, existing migration validators, generated HTML/ER and reproducible fixture integration |
 | 5 | Optional Boot starter and further adapters | Backoff with user-defined clients, multiple DataSources/ambiguous configuration, no startup DDL or network metadata discovery |
 
-No stage is implemented by adding this document. Start with changed test classes,
+All stages have an implementation. For changes, start with changed test classes,
 then affected modules and direct dependents using Java 25 and the Gradle Wrapper.
 Existing evidence anchors include [SQL evaluation tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcSqlEvaluationOrderTest.java),
 [borrowed transaction tests](../../sqlapp-core/src/test/java/com/sqlapp/jdbc/sql/JdbcTreeDataSessionBorrowedTransactionTest.java)

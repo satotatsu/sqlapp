@@ -23,7 +23,7 @@ purpose. Use `gradlew tasks --group "sqlapp migration"` to show one group.
 
 | Group | Tasks |
 |---|---|
-| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` |
+| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `rehearseDdl`, `generateSql`, `planPartitionMaintenance`, `applyPartitionMaintenance`, `generateHtmlDocs` |
 | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` |
 | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` |
 | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `assessAccessOracleMigration`, `verifyDatabaseMigrationDdlPhases` |
@@ -84,6 +84,7 @@ one.
 | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads Access file |
 | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads SQLite file |
 | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Logged schema differences | No database access |
+| `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `columnRenamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
 | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`, `targetFile`, SQL output properties, `withVersionDown`; optional `columnRenameDetection` and `columnRenamesFile` ([column rename declarations](column-renames.md)) | Versioned difference SQL or console SQL | No database access |
 | `generateSql` | `GenerateSqlTask` | `targetFile`, SQL type/options and output properties | Generated SQL files or console SQL | No database access |
 | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`, `outputDirectory`, optional dictionaries/viewpoints/foreign keys | HTML and ER diagrams | No database access |

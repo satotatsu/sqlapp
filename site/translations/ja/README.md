@@ -1,9 +1,10 @@
 # sqlapp {#sqlapp}
 
-**危険なスキーマ変更を適用前に見つけ、データを検証付きで移し、すべてをひとつのSchemaモデルで文書化します。**
+**どんなデータベースも深く文書化し、リレーションを考慮した大量テストデータを生成し、検証付きでデータを移行する——すべてをひとつのSchemaモデルで。**
 
-sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、そのモデルをドキュメントとER図、変更SQL、変更リスクの確認、データ移行、データの検証のすべてに使います。
-`com.sqlapp.db` Gradle Plugin、Javaライブラリ、[Swingの移行支援GUI](sqlapp-swing/README.md)として、30のDialectで動きます。
+sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、そのモデルをすべての作業に再利用します。
+クリック可能なER図とRDB固有オブジェクトまで収録したオフラインHTMLドキュメント、リレーション整合性のあるテストデータ生成、検証付きデータ移行、差分SQL、適用前のスキーマ変更リスク確認までカバーします。
+`com.sqlapp.db` Gradle Plugin、Javaライブラリ（実験的な`sqlapp-jdbc` SQLクライアントを含む）、または[Swingデスクトップアプリ](sqlapp-swing/README.md)として、30のDialectで動きます。
 
 [公式ドキュメント](https://sqlapp.github.io/sqlapp/) ·
 [日本語](README.ja.md) ·
@@ -16,40 +17,45 @@ sqlappはデータベースを一度だけ読み取って共通のSchemaモデ�
 
 ## sqlappを選ぶ理由 {#why-sqlapp}
 
-- **スキーマ変更の危険を適用前に見つけます。** DDLリスク診断は、データが失われる変更や既存の行で失敗しうる変更を報告します。
-  リハーサルは使い捨てのデータベースで変更を実行し、ドリフト検知はデータベースがまだSchema XMLと一致しているかを教えます。
-  結果はSARIFとしてプルリクエストに表示できます。
-- **データを移し、結果を証明します。** 関連するテーブルを依存関係の順に転送し、行数と順序付きの行ハッシュで比べます。
-  そのため、件数が同じでも値の変化を見つけられます。
-- **レガシーなスキーマを段階的にモダナイズします。** **Schema Modernization with Staged
-  Migration**は、レガシーデータを作業用データベースに取り込み、Transformのモデルで新しいスキーマを構築・テストしてから、移行先へ公開します。
-- **ひとつのモデルで多くの製品を扱えます。** 主要なOSSと商用のデータベース、クラウドと分散データベースに加え、
-  HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessのように対応するツールが少ない製品も扱えます。
-- **ビルドの中で動きます。** Schema XML、生成したSQL、レポートはファイルなので、プルリクエストで確認し、CIで生成し直せます。
+- **RDB固有オブジェクトまで網羅したHTMLドキュメントと操作できるER図を生成します。**
+  テーブルと外部キーだけに留まらず、パーティション、継承、表領域、シーケンス、ビュー、マテリアライズドビュー、トリガー、Dialect固有の`CREATE` DDLまでオフラインHTMLに収録します。
+  SVG ER図のテーブル見出しをクリックすれば定義詳細へ直接移動でき、物理名・論理名の切替、観点（viewpoint）による大規模スキーマの絞り込み、Mermaid `.mmd` の書き出しにも対応します。
+- **Excelルールからリレーション整合性のある大量テストデータを生成します。**
+  データベースのメタデータからExcelのルール用ワークブックを自動生成し、SQLまたはファイルルックアップで親子・参照関係を保ったまま、Excelに全行を並べることなくJDBCバッチやネイティブバルク挿入（`COPY`、`LOAD DATA`、SQL Server bulk copy）で数百万件規模のデータ投入を設計できます。
+- **データを移し、結果を証明します。**
+  関連するテーブルを依存関係の順に転送し、行数と順序付きの行ハッシュで移行元と移行先を比較します。そのため、件数が同じでも値の変化を見つけられます。
+  レガシーなスキーマの段階的刷新には **Schema Modernization with Staged Migration**（作業用データベースへLoad → SQLモデルとテストでTransform → 移行先へPublish）が使えます。
+- **ひとつのモデルで30製品を扱い、Gradle・Java・デスクトップGUIから使えます。**
+  主要なOSS・商用・クラウドDBに加え、HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessのように対応ツールの少ない製品もカバーします。
+  [sqlapp-swing](sqlapp-swing/README.md)でGUIから転送を実行することも、JavaアプリにSchema APIや実験的な[`sqlapp-jdbc`](docs/data/sqlapp-jdbc.md)（2-way SQL・オブジェクトツリー書き込みクライアント）を組み込むこともできます。
+- **スキーマ変更の危険を適用前に見つけます。**
+  Dialect固有の差分SQLを生成し、DDLリスク診断でデータ消失や既存行での失敗リスクを報告します。
+  使い捨てDBでのリハーサル、スキーマドリフト検知、プルリクエストへのSARIF表示にも対応します。
 
-[Flyway、Liquibase、SchemaSpy、dbt、ETLツールとの関係](docs/getting-started/why-sqlapp.md#how-sqlapp-relates-to-other-tools)と、
+[SchemaSpy、tbls、Flyway、Liquibase、dbt、MyBatis、ETLツールとの比較](docs/getting-started/why-sqlapp.md#how-sqlapp-relates-to-other-tools)と、
 [sqlappが向かない用途](docs/getting-started/why-sqlapp.md#when-sqlapp-is-not-the-right-tool)も参照してください。
 
 ## できること {#what-you-can-do}
 
 | 目的 | 得られるもの | 始め方 |
 |---|---|---|
-| 既存のデータベースを理解し、共有する | 保存したSchema XMLスナップショット、閲覧できるHTML、クリックできるER図、テーブルのDDL | [データベースのドキュメントを生成する](docs/getting-started/use-cases.md#understand-and-share-a-database) |
-| スキーマ変更を確認し、管理する | スナップショットの比較、データベースに合わせた変更SQL、バージョン管理されたSQL移行タスク | [スキーマ変更を確認する](docs/getting-started/use-cases.md#review-and-manage-schema-changes) |
-| 共有データベースに出す前に変更を確かめる | データ消失と失敗のリスクの報告、任意の実データの行数確認、使い捨てデータベースでのリハーサル、ドリフト検知、CI向けのSARIF | [DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) |
-| 関連するデータを移し、結果を確かめる | 依存関係の順に並べた移行、必要に応じた再開、行数・ハッシュによる検証、確認できる修復計画 | [データを移して検証する](docs/getting-started/use-cases.md#move-related-data-and-verify-it) |
-| レガシーなスキーマをモダナイズする | 移行元を作業用データベースへ取り込み、Transformのモデルで新しいスキーマを構築・テストしてから、移行先へ公開します | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
+| 既存のデータベースを理解し、共有する | Schema XMLスナップショット、RDB固有オブジェクト（パーティション、表領域、ビュー、DDL）を含むオフラインHTML、クリック可能なSVG ER図、観点、Mermaid出力 | [HTML・ER図ドキュメント](docs/schema/html-documentation.md) |
+| リレーション整合性のある大量テストデータを生成する | DBメタデータからのExcelルールテンプレート、FK対応のSQL・ファイルルックアップ、MVEL値生成ルール、JDBCバッチおよびネイティブバルク投入 | [テストデータ生成](docs/data/test-data-generation.md) |
+| 関連するデータを移し、結果を確かめる | 依存関係の順に並べた移行、必要に応じた再開、行数・順序付き行ハッシュによる検証、確認できる修復計画 | [データを移して検証する](docs/getting-started/use-cases.md#move-related-data-and-verify-it) |
+| レガシーなスキーマを段階的にモダナイズする | レガシーデータを作業用DBに取り込み、TransformのSQLモデルで新スキーマを構築・テストしてから移行先へ公開 | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
+| GUIで転送・比較を行う | YAMLを書かずに実行できる直接JDBC転送、CSV/TSV/JSONL・Access移行、スキーマ比較 | [デスクトップGUI（sqlapp-swing）](sqlapp-swing/README.md) |
+| Javaから2-way SQL・Schema連携CRUD・ツリー書き込みを行う *(実験的)* | そのまま実行できるコメントテンプレートSQL、組み込みの`count()`/`stream()`、SchemaベースのネイティブUPSERT、親子オブジェクトツリーの挿入・セッション | [sqlapp-jdbc SQLクライアント](docs/data/sqlapp-jdbc.md) |
+| スキーマ変更を確認し、CIでリスクを検知する | スナップショット差分SQL、バージョン管理移行、DDLリスク診断、実データ確認、使い捨てDBリハーサル、ドリフト検知、PR向けSARIF | [DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) |
 
-データベースの対応範囲とトランザクションの保証は、Dialectとワークフローによって異なります。
-テスト済みのバージョンは[互換性の根拠](docs/compatibility.md)を参照してください。
+データベースの対応範囲やトランザクションの保証はDialectとワークフローによって異なります。
+テスト済みのバージョンは[対応DBと検証の根拠](docs/compatibility.md)を参照してください。
 
 ## 出力を見る {#see-the-outputs}
 
-以下のプレビューは、架空のデータとHSQLDBを使った顧客・注文のデモで生成したものです。
-出力の形式を示すもので、対応範囲はDialectによって異なります。
+以下のプレビューは、架空データとHSQLDBを使った顧客・注文デモで生成したものです。出力形式の例であり、データベースの対応範囲はDialectごとに異なります。
 
-**構造を理解する。** 生成したMermaid図は、顧客と注文の間の外部キーを表しています。
-HTMLドキュメントには、クリックできるSVGの図、テーブルの詳細、DDLも含まれます。
+**構造を理解する。** 生成したMermaid図は顧客と注文の外部キーを示します。
+HTMLドキュメントには各テーブルの詳細・DDLページへ直接遷移できるクリック可能なSVG図も含まれ、パーティションや表領域、ベンダー固有のメタデータがある場合は専用タブに表示されます。
 
 <!-- demo-preview:diagram:start -->
 
@@ -69,11 +75,10 @@ erDiagram
     t0 ||..o{ t1 : "FK_ORDER_CUSTOMER"
 ```
 
-
 <!-- demo-preview:diagram:end -->
 
-**変更を確認する。** NULLを許すメールアドレス列を追加すると、次の変更SQLが生成されます。
-デモは確認用にSQLを生成するだけで、実行はしません。
+**変更を確認する。** NULLを許容するemail列を追加すると、次の変更SQLが生成されます。
+デモは確認用に生成するだけで、実行はしません。
 
 <!-- demo-preview:sql:start -->
 
@@ -82,11 +87,9 @@ erDiagram
 ALTER TABLE PUBLIC.CUSTOMER ADD COLUMN EMAIL VARCHAR(254);
 ```
 
-
 <!-- demo-preview:sql:end -->
 
-**移したデータを確かめる。** 最初の移行では一致し、その後で顧客名を変えると、行数が同じままでも不一致を検出します。
-修復は実行しません。
+**転送したデータを確認する。** 最初の移行では一致し、その後に顧客名を変更すると、行数が同じでも不一致を検出します。修復は実行しません。
 
 <!-- demo-preview:migration:start -->
 
@@ -96,53 +99,47 @@ After changing CUSTOMER name: MISMATCH; 1 table; 5 source rows; 5 target rows
 Detection uses ordered row hashes as well as counts. No repair was executed.
 ```
 
-
 <!-- demo-preview:migration:end -->
 
-[図のソース](docs/examples/previews/customer-order.mmd)、
-[変更SQL](docs/examples/previews/change.sql)、
-[移行結果の要約](docs/examples/previews/migration-summary.txt)はテキストファイルとして保存しています。
-HTMLとJSONのレポート全体を見るには、次のツアーを実行してください。
+[図のソース](docs/examples/previews/customer-order.mmd)、[変更SQL](docs/examples/previews/change.sql)、
+[移行の要約](docs/examples/previews/migration-summary.txt)はテキストファイルとして保存してあります。
+完全なHTMLとJSONレポートを閲覧するには、下のデモを実行してください。
 
-もっと大きな例として、[生成した業務データベースのリファレンス](docs/getting-started/gradle-html-example.md)もあります。
-20テーブル分の、スキーマ全体と注文の観点のER図、テーブルの詳細、DDLを見られます。
+より大きな例として、[生成した業務データベースのリファレンス](docs/getting-started/gradle-html-example.md)も確認できます。
+20テーブルに対するスキーマ全体と注文の観点の図、テーブル詳細、DDLが含まれています。
 
 ## sqlappを試す {#try-sqlapp}
 
-Java 25で、このリポジトリから顧客・注文の3つのデモをまとめて実行します。
+このリポジトリでJava 25を使って、3つの顧客・注文デモをまとめて実行できます。
 
 ```shell
 ./gradlew --init-script docs/examples/offline-html/demo.init.gradle demoSqlapp
 ```
 
+`build/docs/demo/index.html`を開くと、生成したHTMLとER図、スキーマ変更とそのSQLの比較、実際の移行検証と意図的に検出した不一致を確認できます。外部データベースは不要です。
 
-`build/docs/demo/index.html`を開くと、生成したHTMLとER図、スキーマ変更とそのSQL、実際の移行検証と、わざと起こした不一致の検出を確認できます。
-外部のデータベースは要りません。
+Windowsでは`./gradlew`の代わりに`.\gradlew.bat`を使います。依存関係、個別のデモ、結果の読み方は[ガイド付きデモツアー](docs/getting-started/demo-tour.md)を参照してください。
 
-Windowsでは、`./gradlew`の代わりに`.\gradlew.bat`を使います。
-必要なもの、デモを個別に動かす方法、結果の読み方は、[デモツアー](docs/getting-started/demo-tour.md)を参照してください。
+自分のデータベースで試す場合は、下のクイックスタートに沿ってメタデータをエクスポートし、HTMLサイトを生成して`index.html`を開きます。
+すでにSchema XMLファイルがある場合は、データベース接続が不要な[HTMLだけのワークフロー](docs/gradle-plugin/getting-started.md#3-generate-html-from-the-xml)を使えます。
 
-自分のデータベースで試すときは、次のクイックスタートに沿って、メタデータを出力し、HTMLサイトを生成して、その`index.html`を開きます。
-Schema XMLファイルがすでにあれば、[HTMLだけを生成する手順](docs/gradle-plugin/getting-started.md#3-generate-html-from-the-xml)はデータベースに接続しません。
+## 同じモデルのそのほかの使い方 {#more-ways-to-use-the-same-model}
 
-## 同じモデルのほかの使い方 {#more-ways-to-use-the-same-model}
-
-| やりたいこと | sqlappが提供するもの | ガイド |
+| こういうときに | sqlappが提供するもの | ガイド |
 |---|---|---|
-| 親子関係のある業務処理をJavaに移す | レコード単位のループ、子レコードのまとめ読み、バッファ付きの書き込み、実行結果 | [階層データの処理](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
-| データを移す前に、Accessからの移行を評価する | オフラインの評価、確認済みの移行先マッピング、対応するOracle/SQL Server向けのDDL検証 | [移行の評価](docs/gradle-plugin/database-migration-assessment.md) |
-| レガシーデータを取り出し、形を整える | 正規化の計画、PL/Iの取り込み、抽出の取り決め、階層データの投入 | [レガシー移行の手順](docs/gradle-plugin/normalization-and-legacy-migration.md) |
-| 日付パーティションを先回りして作る | YAMLのポリシー、読み取りだけの計画、不足しているパーティションの作成 | [パーティション保守](docs/gradle-plugin/partition-maintenance.md) |
-| 大量のリレーショナルなテストデータを作る | Excelのルールテンプレート、SQLやファイルからのルックアップ、JDBCのバッチ挿入 | [テストデータ生成](docs/data/test-data-generation.md) |
-| データファイルをやり取りする | インポート・エクスポートと形式変換 | [データタスクのガイド](docs/gradle-plugin/custom-tasks-and-migrations.md) |
-| 大きなスキーマを話し合いやすくする | 論理名、仮想の外部キー、名前付きのテーブルの観点(viewpoint) | [HTMLとER図のドキュメント](docs/schema/html-documentation.md#viewpoints-and-dictionaries) |
+| 大きなスキーマを議論しやすくしたい | 論理名、仮想の外部キー、名前付きのテーブル観点 | [HTMLとERドキュメント](docs/schema/html-documentation.md#viewpoints-and-dictionaries) |
+| 親子レコードの業務処理をJavaに移植したい | 子レコードのまとめ読み、書き込みのバッファリング、実行結果を備えたレコード指向ループ | [階層処理](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
+| データ投入の前にAccessの置き換えを評価したい | オフライン評価、確認可能な移行先マッピング、対応するOracle・SQL Server向けのDDL検証 | [移行アセスメント](docs/gradle-plugin/database-migration-assessment.md) |
+| レガシーデータを抽出して整形したい | 正規化計画、PL/I取り込み、抽出契約、階層ロード | [レガシーワークフロー](docs/gradle-plugin/normalization-and-legacy-migration.md) |
+| 日付パーティションを先回りして作りたい | YAMLポリシー、読み取りだけの計画、不足パーティションの作成 | [パーティション保守](docs/gradle-plugin/partition-maintenance.md) |
+| データファイルをやり取りしたい | インポート・エクスポートと形式変換 | [データタスクガイド](docs/gradle-plugin/custom-tasks-and-migrations.md) |
 
-高度な移行オプションを選ぶ前に、[ワークフローどうしの関係](docs/getting-started/use-cases.md#choose-the-operation-you-actually-need)を確認してください。
+高度な移行オプションを選ぶ前に、[ワークフロー全体のつながり](docs/getting-started/use-cases.md#choose-the-operation-you-actually-need)を確認してください。
 
-## Gradle Pluginのクイックスタート {#gradle-plugin-quick-start}
+## Gradle Pluginクイックスタート {#gradle-plugin-quick-start}
 
-次のGroovy DSLの例は、PostgreSQLのメタデータを出力し、閲覧できるデータベースリファレンスを生成します。
-出力するのは構造だけです(`dumpRows = false`)。JDBCドライバーのバージョンと接続情報は、自分の環境に合わせて置き換えてください。
+次のGroovy DSLの例は、PostgreSQLのメタデータをエクスポートし、閲覧できるデータベースリファレンスを生成します。
+構造だけをエクスポートします(`dumpRows = false`)。JDBCドライバーのバージョンと接続設定は自分の環境に合わせて置き換えてください。
 
 ```groovy
 plugins {
@@ -179,65 +176,64 @@ tasks.named('generateHtmlDocs') {
 }
 ```
 
-
 プロジェクトのWrapperで実行します。
 
 ```shell
 ./gradlew generateHtmlDocs
 ```
 
-
 Windows PowerShellでは`.\gradlew.bat generateHtmlDocs`を使います。
-`build/docs/database/index.html`を開くとテーブルとそのDDLを閲覧でき、`relationships.html`ではクリックできるER図を見られます。
-メタデータのスナップショットは`build/schema/Catalog.xml`に保存されます。これを残しておけば、もう一度出力しなくてもサイトを作り直せます。
-図の内容は、モデルに取り込まれた関連によって決まります。
+`build/docs/database/index.html`を開くとテーブルとそのDDLを閲覧でき、`relationships.html`ではクリック可能なER図を確認できます。
+メタデータのスナップショットは`build/schema/Catalog.xml`に保存されます。これを残しておけば、再エクスポートせずにサイトを生成し直せます。図の内容はモデルに取り込まれたリレーションに依存します。
 
-接続情報は、環境変数、バージョン管理しないローカルのプロパティファイル、その他の秘密情報の管理手段から渡してください。ビルドスクリプトにコミットしないでください。
+認証情報は環境変数、Gitで追跡しないローカルのプロパティファイル、またはシークレットプロバイダーから渡してください。ビルドスクリプトにコミットしないでください。
 
-保存したXMLからHTMLドキュメントやSQLを生成する方法は、[Gradle Plugin入門](docs/gradle-plugin/getting-started.md)に続きます。
-そのまま動く設定一式は[`sqlapp-gradle-example`](examples/gradle/README.md)にあります。
+保存したXMLからHTMLドキュメントやSQLを生成する手順は[Gradle Plugin入門](docs/gradle-plugin/getting-started.md)に続きます。
+そのまま実行できる設定例は[`sqlapp-gradle-example`](examples/gradle/README.md)にあります。
 
-## 必要なものと依存関係 {#requirements-and-dependencies}
+## 要件と依存関係 {#requirements-and-dependencies}
 
 - Java 25
 - 接続するデータベースのJDBCドライバー。バージョンを自分で管理できるよう、明示的に宣言してください
-- データベース固有のメタデータとSQLの動作を受け持つ、対応する`sqlapp-core-{db}` Dialectモジュール
-- Gradle Pluginを使う場合はGradle(できればGradle Wrapper経由)
+- データベースごとのメタデータとSQLの動作を提供する、対応する`sqlapp-core-{db}` Dialectモジュール
+- Gradle Pluginを使う場合はGradle（Gradle Wrapperの利用を推奨）
 
 モジュールは`com.sqlapp`グループで公開しています。バージョンは揃えてください。
-Javaライブラリを使うときのGradleとMavenの宣言、Dialectの成果物名、JDBC依存関係の現在の扱いは[公開している成果物と依存関係の選び方](docs/artifacts.md)を、
+JavaライブラリのGradle・Maven宣言、Dialectの成果物名、現在のJDBC依存関係の扱いは[成果物と依存関係](docs/artifacts.md)を、
 SchemaモデルとSQL APIを直接使う方法は[Java API入門](docs/getting-started/java-api.md)を参照してください。
 
 ## 対応データベース {#supported-databases}
 
-リポジトリには、Db2(LUW)、ClickHouse、Databricks、DuckDB、Firebird、H2、HSQLDB、Informix、Access/MDB、MariaDB、MySQL、Oracle、Phoenix、PostgreSQL、AlloyDB / AlloyDB Omni、YugabyteDB YSQL、CockroachDB、SAP HANA、Cloud Spanner、SQLite、SQL Server、Sybase ASE、VerticaのDialectモジュールがあります。
-実験的なモジュールとして、Db2 for i、Db2 for z/OS、Dr.Sum、HiRDB、Aurora PostgreSQL、Aurora MySQL、EDB Postgres Advanced Serverもあります。
+このリポジトリには、Db2 (LUW)、ClickHouse、Databricks、DuckDB、Firebird、H2、HSQLDB、Informix、Access/MDB、MariaDB、MySQL、Oracle、Phoenix、PostgreSQL、AlloyDB / AlloyDB Omni、YugabyteDB YSQL、CockroachDB、SAP HANA、Cloud Spanner、SQLite、SQL Server、Sybase ASE、VerticaのDialectモジュールがあります。
+実験的なモジュールとして、Db2 for i、Db2 for z/OS、Dr.Sum、HiRDB、Aurora PostgreSQL、Aurora MySQL、EDB Postgres Advanced Serverがあります。
 
-モジュールがあっても、すべてのサーバーバージョンですべての機能が使えるとは限りません。
-[互換性と検証のマトリックス](docs/compatibility.md)に、バージョンの境界、実エンジンでのテストの根拠、クラウド製品と実験的なモジュールそれぞれの範囲を記録しています。
+モジュールがあるからといって、すべてのサーバーバージョンですべての機能が動作する保証はありません。
+バージョン境界、実機テストの根拠、クラウド向けおよび実験的モジュールの範囲は[対応状況と検証マトリクス](docs/compatibility.md)に記録しています。
 
 ## ドキュメント {#documentation}
 
-- [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md): ほかと何が違うか、ほかのツールとどう関係するか。
-- [ユースケースと出力例](docs/getting-started/use-cases.md): 各ワークフローで何が得られるかを確認します。
-- [ドキュメント一覧](docs/README.md): 目的からガイドを選びます。
-- [Gradle Plugin](docs/gradle-plugin/README.md): 設定、タスク、ワークフロー。
-- [Java API入門](docs/getting-started/java-api.md): SchemaモデルとSQL API。
-- [データの移動と移行](docs/migration/README.md): 評価、投入、検証、復旧。
-- [互換性](docs/compatibility.md): バージョンの境界と検証の根拠。
+- [sqlappを選ぶ理由](docs/getting-started/why-sqlapp.md)：ほかのツールとの違いと関係。
+- [ユースケースと出力例](docs/getting-started/use-cases.md)：各ワークフローが生成するもの。
+- [ドキュメント一覧](docs/README.md)：目的からガイドを選ぶ。
+- [HTML・ER図ドキュメント](docs/schema/html-documentation.md)：オフラインリファレンス、クリック可能なER図、観点、RDB固有オブジェクト。
+- [テストデータ生成](docs/data/test-data-generation.md)：Excelルールテンプレート、ルックアップ、バッチ・バルク投入。
+- [データ移動と移行](docs/migration/README.md)：評価、ロード、検証、リカバリ。
+- [Gradle Plugin](docs/gradle-plugin/README.md)：設定、タスク、ワークフロー。
+- [Java API入門](docs/getting-started/java-api.md)：Schemaモデル、SQL API、および[sqlapp-jdbc](docs/data/sqlapp-jdbc.md)。
+- [対応状況](docs/compatibility.md)：バージョン境界と検証の根拠。
 
-あわせて使う[`sqlapp-gradle-example`](examples/gradle/README.md)には、スキーマの出力、スキーマ比較、SQL生成、移行、HTMLドキュメント、辞書、論理外部キー、データのインポート・エクスポート、形式変換、テストデータ生成の、そのまま動く設定があります。
+付属の[`sqlapp-gradle-example`](examples/gradle/README.md)には、スキーマエクスポート、スキーマ比較、SQL生成、移行、HTMLドキュメント、辞書、論理外部キー、データのインポート・エクスポート、形式変換、テストデータ生成の実行可能な設定が含まれています。
 
-## 貢献 {#contributing}
+## コントリビュート {#contributing}
 
-開発とテストのルールは[CONTRIBUTING.md](CONTRIBUTING.md)と[ビルドとテスト](docs/development/build-and-test.md)を参照してください。
-ビルドにはJava 25とリポジトリにあるWrapperを使います(`./gradlew build`、Windowsでは`.\gradlew.bat build`)。
-バグ報告や的を絞ったプルリクエストには、関係するモジュール、(該当する場合)データベース製品とバージョン、期待する動作、実際の動作、最小の再現手順を含めてください。
+このリポジトリの開発とテストのルールは[CONTRIBUTING.md](CONTRIBUTING.md)と[ビルドとテスト](docs/development/build-and-test.md)を参照してください。
+Java 25とチェックイン済みのWrapperでビルドします（`./gradlew build`、Windowsでは`.\gradlew.bat build`）。
+バグ報告や範囲を絞ったプルリクエストには、対象モジュール、関係するデータベース製品とバージョン、期待する動作、実際の動作、最小の再現手順を含めてください。
 
 ## ライセンス {#license}
 
 Copyright © 2007–2026 Tatsuo Satoh.
 
-sqlappは[GNU Lesser General Public License version 3以降](LICENSE.md)のもとで公開しているフリーソフトウェアです。
-各モジュールには、ライセンス表示と、GNU LGPLおよびGPLの条文の写しが含まれます。
-無保証です。詳しくはライセンスの条文を参照してください。
+sqlappは[GNU Lesser General Public License, version 3 or later](LICENSE.md)のもとでライセンスされたフリーソフトウェアです。
+各モジュールにはライセンス表記とGNU LGPLおよびGPLの全文が含まれています。
+無保証です。詳細はライセンス条項を参照してください。

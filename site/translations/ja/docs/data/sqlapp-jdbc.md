@@ -2,16 +2,35 @@
 
 [データ処理](README.md) · [仕様書](../development/sqlapp-jdbc-spec.md)
 
-状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の第1〜3段階
+状態：試験的。[仕様書](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)の全5段階
 （SQLテキストとリソース、型付き読み取り、件数取得、ストリーミング、事前評価、
-Schemaに基づくCRUD、ネイティブUPSERT、バッチ、Spring連携に加え、オブジェクトツリーの挿入と
-型付き走査を備えたツリーセッション）を実装済みです。
-JavaによるSchema宣言とBootスターター（第4・5段階）はまだ実装していません。
+Schemaに基づくCRUD、ネイティブUPSERT、バッチ、Spring連携、オブジェクトツリーの挿入と
+型付き走査を備えたツリーセッション、[JavaによるSchema宣言](../gradle-plugin/java-schema.md)、
+[Spring Bootスターター](#spring-boot)）を実装済みです。
 クラス名とメソッド名は1.0までに変わる可能性があります。
 
 `sqlapp-jdbc` は、既存の[コメントテンプレート構文](jdbc-sql.md)で書いた通常のSQLを実行し、
 行をレコード、引数なしコンストラクターを持つクラス、または1列のスカラー値にマッピングします。
 依存するのは `sqlapp-core` と、使用するデータベースのダイアレクトモジュールだけです。
+
+## MyBatisとの比較 {#compared-with-mybatis}
+
+`sqlapp-jdbc` は現在も試験的・1.0未満のため、成熟したマッパーであるMyBatisをそのまま置き換えるものではありません。
+一方で、SQLファーストなJava開発チームにとってより簡潔で安全に扱えるよう次の点を重視しています。
+
+| 観点 | 一般的なMyBatisのワークフロー | `sqlapp-jdbc`（試験的） |
+|---|---|---|
+| 動的SQL | XMLマッパーのタグ（`<if>`、`<where>`、`<foreach>`）やJava SQLビルダー。SQLクライアントでそのまま実行できない | **2-way SQLコメントテンプレート**（`/*if ...*/`、`/*param*/0`）。サンプル値付きのままSQLエディターで直接実行できる |
+| 件数取得・ストリーミング・事前確認 | 別立ての`COUNT`クエリ、独自の`ResultHandler`、バインド済みSQL確認のための外部ログ設定 | 同じ`SqlQuery`から**`count()`、`stream()`、`prepare()`**を呼び出せ、ストリーミング前にドライバー前提条件を検査する |
+| マッピングと定型コード | マッパーインターフェースに加え、XMLの`resultMap`やCRUD向けコード生成 | Javaの`record`やクラスへ自動マッピングし、オブジェクト書き込みは`build()`時に検証する |
+| CRUDとネイティブUPSERT | テーブルごとに`<insert>` / `<update>` / `<delete>`やDB固有の`MERGE` SQLを手書き | 共有Schemaモデルに基づく**Schema連携CRUDとネイティブ単文の`merge()` / `batchMerge()`**（`MERGE`、`ON CONFLICT`、`ON DUPLICATE KEY UPDATE`） |
+| 親子テーブルへの書き込み | 親のINSERT、生成キーの詰め替え、子のループ（またはN+1の子クエリ）を手動実装 | **`insertTree()`と`execute()`ツリーセッション**が親の生成キーを子へ自動伝播し、メモリ使用量を抑えたルート単位バッチで階層を走査・更新する |
+
+MyBatisが備えていて `sqlapp-jdbc` が意図的に持たない機能として、
+マッパーインターフェースのプロキシ、2次キャッシュ、任意の多表JOINに対する`<association>` / `<collection>`の`resultMap`ネストがあります。
+
+JDBCバッチ、親子ツリーのINSERT、XMLとテキストブロックの比較、2-way SQLの図解付き詳細解説は
+[MyBatisの課題と sqlapp-jdbc の優位点](sqlapp-jdbc-vs-mybatis.md)を参照してください。
 
 ## 行の読み取り {#reading-rows}
 
@@ -58,6 +77,7 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
 - List、Set、Map、配列はクエリー定義時にコピーされます。
 - `InputStream` と `Reader` は1回しか読めないため `param` では拒否されます。
   呼び出しごとに新しい値を作るには `paramSupplier(name, supplier)` を使います。
+  サプライヤーが返したクローズ可能な値は、テンプレートで使われなくても、呼び出しの後に閉じます。
 - スカラー値はJDBCバインドになります。識別子やSQLの置換は既存テンプレートの意味のままで、
   信頼できるSQL構造にだけ使ってください。
 
@@ -73,7 +93,8 @@ list、count、streamはそれぞれ別のSQLです。結果の一貫性が必�
   別名で解消してください。
 - プリミティブ型への SQL `NULL` は失敗します。値は共通の[値コンバーター](converters.md)で変換し、
   `java.time` 型はまずドライバーの型指定 `getObject` を使います。
-- `String.class` や `Long.class` のようなスカラー型はちょうど1列が必要です。
+- `String.class` や `Long.class` のようなスカラー型はちょうど1列が必要で、
+  `mapColumn` と `excludeProperty` は指定できません。
   それ以外の生成方法には `RowMapper` を指定します。
 
 ## SQLリソース {#sql-resources}
@@ -107,8 +128,8 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 | SQL Server | `COUNT_BIG(*)`。`TOP`/`OFFSET` なしで残る `ORDER BY` と名前のない列は拒否 |
 | その他 | 未対応。明示的な件数SQLを使う |
 
-PostgreSQL系・MySQL系の派生ダイアレクトは元のダイアレクトの宣言を継承します。テストで実行を
-確認しているのはH2とHSQLDBだけです。
+PostgreSQL系・MySQL系の派生ダイアレクトは元のダイアレクトの宣言を継承します。実行テストの対象は
+H2、HSQLDB、PostgreSQL 17、MySQL 8.4、Oracle 23ai、SQL Server 2022で、派生ダイアレクトは含みません。
 
 CTE、複数文、`SELECT ... INTO`、ロックや `FOR` 句、オプティマイザーヒント、射影の名前の重複、
 括弧などの不整合があるSQLは、SQLを実行する前に自動変換を拒否します。理由は
@@ -162,8 +183,8 @@ try (Stream<EmployeeSummary> rows = jdbc.sqlResource("employee/search.sql")
 | Oracle | 前方専用フェッチ |
 | H2、HSQLDB、その他 | 遅延マッピング。ドライバー側のバッファ量の上限は保証しない |
 
-これらのモードはドライバーのドキュメントに従っています。このリポジトリでテスト実行しているのは
-H2とHSQLDBだけで、PostgreSQL、MySQL、SQL Server、Oracleの実サーバーでのストリーミング試験は未実施です。
+これらのモードはドライバーのドキュメントに従っています。ストリーミングの結果は、H2、HSQLDB、PostgreSQL 17、
+MySQL 8.4（カーソルフェッチ）、Oracle 23ai、SQL Server 2022でテストしています。ドライバーのメモリ使用量は測定していません。
 
 ## オブジェクトの書き込み {#writing-objects}
 
@@ -200,8 +221,13 @@ Long id = employee.getId();
 生成されるプロパティはnullにしておきます（ラッパー型を使ってください）。値はJDBCの生成キーで読み取り、
 変更可能なエンティティに書き戻し、結果にも保持します。レコードは変更しないので、
 `result.generatedValuesOf(record)` で値を取得します。生成されるプロパティに値を指定した場合は、
-`WriteOptions.defaults().preserveGeneratedValues()` を設定しない限り拒否します。`IDENTITY_INSERT` が必要な
-SQL Serverでは、現時点では指定値の挿入を拒否します。
+`WriteOptions.defaults().preserveGeneratedValues()` を設定しない限り拒否します。
+
+SQL Serverで識別列の値を指定するには `SET IDENTITY_INSERT` が必要です。クライアントは、必要な文の前後だけでこれをONにし、
+失敗した場合も含めてOFFに戻します。1つのセッションでONにできるテーブルは1つだけで、クライアントからはその状態が見えません。
+そのため、クライアントが所有しない接続（`builder(connection)` やSpring）では書き込みを拒否します。セッションでONにしていないことを
+`identityInsertInitiallyOff()` で宣言すれば書き込めます。OFFに戻せなかった場合は `SESSION_STATE` で失敗します。
+このとき、所有する接続は破棄しますが、借りた接続は呼び出し側で破棄してください。
 
 nullのプロパティはSQLのNULLを挿入します。代わりに列のデフォルト値を使うには、
 `useDatabaseDefault("note")`（すべての入力でその列を省略）または
@@ -239,7 +265,8 @@ JDBCの `SUCCESS_NO_INFO` は不明のまま扱います。キーによる書き
 INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
 一意制約違反になることがあり、クライアントは再試行しません。MySQLはテーブルのいずれかの一意キーで
 照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
-このリポジトリで実行テストしているのはH2とHSQLDBだけで、他の製品はSQLテキストを確認しています。
+通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
+PostgreSQL 17、MySQL 8.4、Oracle 23ai、SQL Server 2022で、実行をテストしています。
 
 ### バッチ {#batches}
 
@@ -255,7 +282,7 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 |---|---|
 | `builder(dataSource)` | 呼び出しごとに専用の接続で独自のトランザクションを実行します。成功時はコミット、失敗時はロールバックし、結果は `COMMITTED` です |
 | `builder(connection)` | 呼び出し元の接続は自動コミットを無効にしておく必要があります。クライアントはコミットもロールバックもせず、結果は `PENDING` です。失敗した場合は呼び出し元がロールバックします |
-| `SqlappJdbcSpring.builder(dataSource)` | 書き込みは有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
+| `SqlappJdbcSpring.builder(dataSource)` | 書き込みは、同じデータソースの有効な読み書き可能なSpringトランザクション内で実行する必要があり、Springがトランザクションを終えるまで `PENDING` です |
 
 失敗すると `WriteException` を送出します。`getReason()` は失敗の理由を、`getResult()` は失敗までに
 実行したエントリとトランザクションの結果を返します。
@@ -263,7 +290,7 @@ JDBCバッチを入力順に、1つのトランザクションで実行します
 クライアントが所有する接続で、トランザクションの終わり方を確認できない場合（ロールバックまたは
 コミットが失敗し、結果が `UNKNOWN` の場合）、auto-commit は戻しません。戻すと保留中の書き込みが
 コミットされるためです。代わりに `Connection.abort` で接続を破棄し（プールからも除外されます）、
-解放します。書き込みの完了後に接続の復元や解放が失敗した場合は `CLEANUP_FAILED` となり、
+解放します。自動コミットの復元に失敗した場合も同じです。書き込みの完了後に接続の復元や解放が失敗した場合は `CLEANUP_FAILED` となり、
 `getResult()` には `COMMITTED` などの結果が残ります。
 
 ### Spring {#spring}
@@ -280,6 +307,26 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
     .register(Employee.class)
     .build();
 ```
+
+### Spring Boot {#spring-boot}
+
+`sqlapp-jdbc-spring-boot-starter`（Spring Boot 4.2.1でテスト）を使うと、Springのトランザクションに参加する
+`SqlappJdbcClient` を注入できます。SQLの実行だけなら設定は不要です。オブジェクトの書き込みには、Schemaとエンティティの型を指定します。
+
+```properties
+sqlapp.jdbc.schema-locations=classpath:schema.xml
+sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
+```
+
+| 任意の設定 | 意味 |
+|---|---|
+| `sqlapp.jdbc.resource-root` | SQLリソースのパスに付けるクラスパス上の接頭辞 |
+| `sqlapp.jdbc.enabled` | `false` にするとクライアントを作りません |
+| `SqlappJdbcClientCustomizer` のBean | コンバーターの追加など、クライアントのビルダーを変更します |
+
+独自の `SqlappJdbcClient` を定義した場合と、DataSourceが複数あってprimaryがない場合、スターターはクライアントを作りません。
+後者では `SqlappJdbcSpring.builder(dataSource)` でクライアントを定義してください。アプリケーションの起動時に、
+クライアントのために接続を開くこと、メタデータを読むこと、DDLを実行することはありません。
 
 ## オブジェクトツリー {#object-trees}
 
@@ -314,7 +361,8 @@ Long orderId = order.getOrderId();
 `newEntity(supplier)` は新しいルートを、`newEntity(parent, supplier)` は子を登録します。
 エンティティには `newEntity` が戻った後で値を設定できます。次のルートを始めると前のルートは
 封印されます。その時点の値が取り込まれ、それ以降の変更は書き込まれません。
-コールバックの中で生成キーが使えることを前提にしないでください。
+コールバックの中で生成キーが使えることを前提にしないでください。また、サプライヤーの中で
+セッションを使わないでください。
 
 ```java
 jdbc.execute(Order.class, session -> {
@@ -365,10 +413,11 @@ jdbc.execute(Order.class, session -> {
 カーソルを進めると、離れるエンティティとその子孫が封印されます。そのため、子を走査している間も
 親は編集できます。封印されたエンティティにはマークできません。また、ルートのバッチを実行し終えると
 セッションはそのエンティティを保持しなくなるため、メモリはルートのバッチサイズに比例し、行数には
-比例しません。そのため、同じインスタンスの重複を検出できるのは1つのルートのバッチの中だけです。主キーと親との関係を表す列は
+比例しません。それでも、アプリケーションがまだ保持している作成済みのインスタンスは、再び登録すると
+検出して拒否します。主キーと親との関係を表す列は
 変更できません。子のDELETEは、マークの順序に関係なく親のDELETEより先に実行されます。
 子が暗黙に削除されることはないため、外部キーが親の削除を拒否することがあり、そのSQLの失敗は
-そのまま報告されます。列を省いたクエリーの行は読み取り専用で、走査はできますが更新はできません。
+そのまま報告されます。削除のマークが付いたエンティティの下では、更新も追加もできません。列を省いたクエリーの行は読み取り専用で、走査はできますが更新はできません。
 ルートの型を選択している間は、新しいルートを作れません。
 
 型付き走査は、子のクエリーと書き込みを同じ接続で実行する間、ルートのカーソルを開いたままにするため、

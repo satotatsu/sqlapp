@@ -113,7 +113,7 @@ tasks.named('generateDiffSql') {
 }
 ```
 
-PostgreSQL のパーティションの変更のうち SQL を生成できないもの (パーティション キーの変更と、`comparePartitions` のときは子パーティションの境界や親表の変更、パーティションになった表やパーティションでなくなった表) は、該当する変更をすべて並べたエラーで SQL の生成を止めます。DETACH と ATTACH は生成されません。境界は意味で比較するため、別のタイムゾーンで読んだ境界 (同じ時刻の `+09` と `+00`) は変更になりません。これらの変更を除いて残りの SQL を生成するには、次のように設定します。
+`comparePartitions` のとき、PostgreSQL でパーティションになった表は ATTACH します (`ALTER TABLE parent ATTACH PARTITION table FOR VALUES ...`。境界はスキーマのもので、ほかの変更の後に実行します)。パーティションでなくなった表は DETACH します (`ALTER TABLE parent DETACH PARTITION table`。ほかの変更の前に実行します)。そのほかのパーティションの変更 (パーティション キーの変更と、`comparePartitions` のときは子パーティションの境界や親表の変更) は、該当する変更をすべて並べたエラーで SQL の生成を止めます。新しい境界を DETACH と ATTACH で付け直すと、すべての行を検査し、デフォルトパーティションをロックするためです。境界は意味で比較するため、別のタイムゾーンで読んだ境界 (同じ時刻の `+09` と `+00`) は変更になりません。これらの変更を除いて残りの SQL を生成するには、次のように設定します。
 
 ```groovy
 tasks.named('generateDiffSql') {

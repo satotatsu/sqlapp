@@ -32,6 +32,25 @@ diagnoseDdlRisk {
 `examples/gradle/src/main/ddl-risk/` にある架空の変更に対して `diagnoseDdlRisk` を
 設定しています。ポリシーで、意図した2件の削除を許可しています。
 
+## 出力の例 {#example-output}
+
+`customer.fax_number` の削除、`customer_name` の `VARCHAR(200)` から `VARCHAR(100)` への縮小、`email` の `NOT NULL` 化を含むスキーマ変更では、コンソール要約にポリシー判定とすべての finding が表示されます。
+
+```text
+DDL risk diagnostics (sqlapp.ddl-risk v1, PostgreSQL)
+  policy: FAILED - unsuppressed ERROR finding(s): 1 (failOnSeverity=ERROR)
+  changes: 3 (in scope 3, out of scope 0)
+  rule evaluations: 3 (risk 3, no risk detected 0, indeterminate 0)
+  findings: 3 (error 1, warning 2, info 0, suppressed 0)
+  hand-written SQL: NOT_ANALYZED
+  live data: NOT_PERFORMED
+  ERROR DDL002 COLUMN shop.sales.customer.fax_number: Column dropped; existing values will be lost.
+  WARNING DDL003 COLUMN shop.sales.customer.customer_name: Column length narrows from 200 to 100.
+  WARNING DDL004 COLUMN shop.sales.customer.email: Column becomes NOT NULL; fails if NULL values exist.
+```
+
+Markdown レポート（`markdownReportFile`）には、要約テーブル、推奨アクションに加え、抑止されていない各 finding に対してそのまま貼り付けられる `policy.suppressions` の YAML ブロックが含まれるため、意図した削除を理由付きで承認できます。プルリクエスト上に結果を表示するには[CI 向け SARIF レポート](ci-sarif.md)を参照してください。
+
 ## ルール {#rules}
 
 | ルール | 変更 | 既定の重要度 | 意味 |
@@ -44,6 +63,8 @@ diagnoseDdlRisk {
 | `DDL006` | 既存テーブルへの NOT NULL 列の追加 | WARNING | 既存の行に値が必要 |
 | `DDL007` | 既存テーブルへの外部キーの追加、またはその列・参照先テーブル・MATCH オプションの変更 | WARNING | 参照先の行がないキーを持つ行があると失敗する |
 | `DDL008` | 既存テーブルへの CHECK 制約の追加、またはその式の変更 | WARNING | 式が偽になる行があると失敗する |
+| `DDL009` | 既存テーブルがパーティションになる (パーティションを比較するときだけ) | WARNING | すべての行を境界に照らして検査し、外れる行があると失敗する。パーティション分割された表をロックし、製品によってはデフォルトパーティションも読む |
+| `DDL010` | パーティションが単独の表になる (パーティションを比較するときだけ) | WARNING | 行は残るが、パーティション分割された表からは読み書きされなくなる。パーティション分割された表をロックする |
 
 ルール ID は変更も再利用もしません。対象内の変更に対する各ルールの評価は、次の
 3つのいずれかになります。

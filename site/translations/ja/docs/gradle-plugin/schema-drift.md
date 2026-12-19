@@ -39,6 +39,22 @@ checkSchemaDrift {
 ビルドを失敗させます（既定のポリシー）。DB 製品とバージョンは入力から取得します。
 期待側の Schema XML に記録がない場合は `databaseProduct` と `databaseVersion` を設定します。
 
+## 出力の例 {#example-output}
+
+実 DB に期待する列が欠落しており、想定外の索引が存在する場合、コンソール概要にはポリシー判定、オブジェクト件数、差分が見つかった各オブジェクトが表示されます。
+
+```text
+Schema drift match check (sqlapp.schema-drift v1, PostgreSQL)
+  policy: FAILED - unsuppressed ERROR finding(s): 1 (failOnSeverity=ERROR)
+  objects: 12 (matched 10, different 0, missing 1, extra 1, name differs 0, out of scope 0)
+  rule evaluations: 12 (drift 2, no drift detected 10, indeterminate 0)
+  findings: 2 (error 1, warning 1, info 0, suppressed 0)
+  ERROR DRIFT001 COLUMN shop.sales.customer.email: Expected column is missing from the actual database.
+  WARNING DRIFT002 INDEX shop.sales.customer.idx_tmp_support: Unexpected index exists in the actual database.
+```
+
+Markdown レポート（`markdownReportFile`）には、各 finding ごとにそのまま貼り付けられる `policy.suppressions` の YAML スニペットが出力され、`INDETERMINATE` の式や範囲外のオブジェクト種別も独立したセクションに一覧化されます。
+
 ## 規則 {#rules}
 
 | 規則 | 条件 | 既定の重要度 |

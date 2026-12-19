@@ -2,17 +2,39 @@
 
 [Data processing](README.md) · [Specification](../development/sqlapp-jdbc-spec.md)
 
-Status: experimental. Stages 1 to 3 of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
+Status: experimental. All five stages of the [specification](../development/sqlapp-jdbc-spec.md#delivery-and-acceptance)
 are implemented: SQL text and resources, typed reads, counts, streaming and
 preparation, Schema-backed CRUD, native UPSERT, batches and Spring
-integration, plus object-tree inserts and a tree session with typed traversal.
-Java schema declarations and a Boot starter (stages 4 and 5) are not
-implemented yet. Class and method names may change before 1.0.
+integration, object-tree inserts and a tree session with typed traversal,
+[Java schema declarations](../gradle-plugin/java-schema.md) and a
+[Spring Boot starter](#spring-boot). Class and method names may change before 1.0.
 
 `sqlapp-jdbc` runs ordinary SQL written in the existing
 [comment-template syntax](jdbc-sql.md) and maps rows to records, classes with a
 no-argument constructor or single-column scalar values. It depends only on
 `sqlapp-core` and the dialect module of your database.
+
+## Compared with MyBatis
+
+`sqlapp-jdbc` is still experimental and pre-1.0, so it is not a drop-in
+replacement for a mature mapper like MyBatis. Where it aims to feel simpler and
+safer for SQL-first Java teams:
+
+| Area | Typical MyBatis workflow | `sqlapp-jdbc` (experimental) |
+|---|---|---|
+| Dynamic SQL | XML mapper tags (`<if>`, `<where>`, `<foreach>`) or Java SQL builders that cannot be run directly in a SQL client | **2-way SQL comment templates** (`/*if ...*/`, `/*param*/0`) that stay directly executable in any SQL editor with their sample values |
+| Count, streaming & dry-run | Separate `COUNT` query, custom `ResultHandler`, and external logging to inspect bound SQL | **`count()`, `stream()`, and `prepare()`** on the same `SqlQuery`, with driver-prerequisite checks before streaming |
+| Mapping & boilerplate | Mapper interfaces plus XML `resultMap` or code generators for CRUD | Automatic mapping to Java `record`s and classes, validated at `build()` time for object writes |
+| CRUD & native UPSERT | Hand-written `<insert>` / `<update>` / `<delete>` / vendor-specific `MERGE` SQL per table | **Schema-backed CRUD and native single-statement `merge()` / `batchMerge()`** (`MERGE`, `ON CONFLICT`, `ON DUPLICATE KEY UPDATE`) driven by the shared Schema model |
+| Parent/child writes | Manual parent insert, key copy, and child loop (or N+1 child reads) | **`insertTree()` and `execute()` tree sessions** propagate generated parent keys automatically and traverse/update hierarchies in memory-bounded root batches |
+
+What MyBatis offers that `sqlapp-jdbc` intentionally does not: mapper interface
+proxies, second-level caching, and arbitrary multi-table join
+`<association>` / `<collection>` `resultMap` nesting.
+
+For diagrams and a detailed breakdown of JDBC batching, parent/child tree
+inserts, XML vs text blocks, and runnable 2-way SQL, see
+[Why sqlapp-jdbc instead of MyBatis](sqlapp-jdbc-vs-mybatis.md).
 
 ## Reading rows
 
@@ -59,7 +81,8 @@ database isolation when their results must be consistent.
 - Lists, sets, maps and arrays are copied when the query is defined.
 - `InputStream` and `Reader` values are rejected by `param`, because they can be
   read only once. Use `paramSupplier(name, supplier)` to create a fresh value for
-  each call.
+  each call. A closeable value from a supplier is closed after the call, even
+  when the template does not use it.
 - Scalar values are JDBC binds. Identifier or SQL replacement keeps its existing
   template meaning and is only for trusted SQL structure.
 
@@ -77,7 +100,8 @@ Column labels map to record components or properties in this order: explicit
   [value converters](converters.md); `java.time` targets first use the driver's
   typed `getObject`.
 - A scalar target such as `String.class` or `Long.class` requires exactly one
-  column. Supply a `RowMapper` for any other construction path.
+  column and accepts no `mapColumn` or `excludeProperty`. Supply a `RowMapper`
+  for any other construction path.
 
 ## SQL resources
 
@@ -114,7 +138,8 @@ bind list is unchanged.
 | Others | Unsupported: use an explicit count query |
 
 PostgreSQL- and MySQL-derived dialects inherit the declaration of their base
-dialect; only H2 and HSQLDB execution is covered by tests.
+dialect. Execution is tested with H2, HSQLDB, PostgreSQL 17, MySQL 8.4,
+Oracle 23ai and SQL Server 2022, not with the derived dialects.
 
 Automatic conversion is refused, before any SQL runs, for CTEs, multiple
 statements, `SELECT ... INTO`, locking and `FOR` clauses, optimizer hints,
@@ -173,9 +198,9 @@ Known driver prerequisites are checked before execution, without SQL. Use
 | Oracle | Forward-only fetch |
 | H2, HSQLDB, others | Lazy mapping; bounded driver buffering is not certified |
 
-These modes follow driver documentation. Only H2 and HSQLDB execution is tested
-in this repository; PostgreSQL, MySQL, SQL Server and Oracle streaming tests
-against real servers are pending.
+These modes follow driver documentation. Streamed results are tested with H2,
+HSQLDB, PostgreSQL 17, MySQL 8.4 (cursor fetch), Oracle 23ai and SQL Server 2022;
+the driver's memory use is not measured.
 
 ## Writing objects
 
@@ -214,8 +239,16 @@ Generated properties must be null (use wrapper types). Their values are read
 with JDBC generated keys, written back to mutable entities and kept in the
 result. Records are never modified: read the values with
 `result.generatedValuesOf(record)`. A supplied value for a generated property
-is rejected unless `WriteOptions.defaults().preserveGeneratedValues()` is set;
-SQL Server, which needs `IDENTITY_INSERT`, is refused for now.
+is rejected unless `WriteOptions.defaults().preserveGeneratedValues()` is set.
+
+On SQL Server, an explicit identity value needs `SET IDENTITY_INSERT`. The client
+turns it on only around the statements that need it and off again, also after a
+failure. A session can have it on for one table only, and the client cannot see
+that state. On a connection that it does not own (`builder(connection)` or
+Spring) the write is therefore refused, unless you state with
+`identityInsertInitiallyOff()` that your session has not turned it on. When the
+setting cannot be turned off again, the write fails with `SESSION_STATE`; an
+owned connection is then discarded, and a borrowed one must be discarded by you.
 
 A null property inserts SQL NULL. To let the column default apply instead, use
 `useDatabaseDefault("note")` (omit the column for every input) or
@@ -260,8 +293,9 @@ SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
 violation when a concurrent transaction inserts the same key, and the client
 does not retry. MySQL matches any unique key of the table, so merge is refused
 there when the table has more than one. Merge does not report generated
-values. Only H2 and HSQLDB execution is tested in this repository; the SQL of
-the other products is checked as text.
+values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
+PostgreSQL 17, MySQL 8.4, Oracle 23ai and SQL Server 2022 in the opt-in Docker
+tests (`:sqlapp-core-dialect-test:dockerTest`).
 
 ### Batches
 
@@ -279,7 +313,7 @@ per-input counts and diagnostics.
 |---|---|
 | `builder(dataSource)` | Each call runs in its own transaction on a dedicated connection: commit on success, roll back on failure. The result outcome is `COMMITTED` |
 | `builder(connection)` | The caller's connection must have auto-commit disabled. The client never commits or rolls back, and the outcome is `PENDING`; after a failure the caller must roll back |
-| `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction and stay `PENDING` until Spring ends it |
+| `SqlappJdbcSpring.builder(dataSource)` | Writes must run inside an active read-write Spring transaction of the same data source and stay `PENDING` until Spring ends it |
 
 A failure raises `WriteException`. Its `getReason()` says why the write failed
 and its `getResult()` holds the entries executed before the failure and the
@@ -288,7 +322,8 @@ transaction outcome.
 When the client owns the connection and cannot confirm how its transaction
 ended (a failed rollback or commit, outcome `UNKNOWN`), it does not restore
 auto-commit, which would commit pending work; it aborts the connection with
-`Connection.abort`, so a pool evicts it, and releases it. A failure while
+`Connection.abort`, so a pool evicts it, and releases it. It does the same when
+restoring auto-commit fails. A failure while
 restoring or releasing the connection after a completed write raises
 `CLEANUP_FAILED`, and `getResult()` keeps the outcome, for example
 `COMMITTED`.
@@ -309,6 +344,28 @@ var jdbc = SqlappJdbcSpring.builder(dataSource)
     .register(Employee.class)
     .build();
 ```
+
+### Spring Boot
+
+With `sqlapp-jdbc-spring-boot-starter` (tested with Spring Boot 4.2.1), inject a
+`SqlappJdbcClient` that takes part in Spring transactions. SQL needs no settings.
+Object writes need the Schema and the entity types:
+
+```properties
+sqlapp.jdbc.schema-locations=classpath:schema.xml
+sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
+```
+
+| Optional setting | Meaning |
+|---|---|
+| `sqlapp.jdbc.resource-root` | Class path prefix of SQL resource paths |
+| `sqlapp.jdbc.enabled` | `false` turns the client off |
+| `SqlappJdbcClientCustomizer` beans | Change the client builder, for example to add converters |
+
+The starter backs off when you define your own `SqlappJdbcClient`, and when there
+are several DataSources and none is primary; define the clients with
+`SqlappJdbcSpring.builder(dataSource)` then. Starting the application opens no
+connection for the client, reads no metadata and runs no DDL.
 
 ## Object trees
 
@@ -347,7 +404,8 @@ for one tree and then executes everything it registered, in one transaction.
 `newEntity(supplier)` registers a new root and `newEntity(parent, supplier)` a
 child; the entity can be filled after `newEntity` returns. Starting the next
 root seals the previous one: its values are captured, and later changes are
-not written. Do not rely on a generated key inside the callback.
+not written. Do not rely on a generated key inside the callback, and do not use
+the session inside a supplier.
 
 ```java
 jdbc.execute(Order.class, session -> {
@@ -401,10 +459,12 @@ Advancing a cursor seals the entity being left and its descendants, so a
 parent stays editable while its children are traversed. Sealed entities can no
 longer be marked, and the session forgets them once their root batch has
 executed, so memory follows the root batch size rather than the number of
-rows; a repeated instance is therefore detected only within one root batch. Primary keys and parent relationship columns cannot be
+rows. A created instance that the application still holds is nevertheless
+recognized and rejected when it is registered again. Primary keys and parent relationship columns cannot be
 changed. Child deletes run before parent deletes, whatever the marking order;
 children are never deleted implicitly, so a foreign key can reject a parent
-delete, and that SQL failure is reported. A query that leaves out a column
+delete, and that SQL failure is reported. Nothing below an entity marked for
+delete can be updated or added. A query that leaves out a column
 gives read-only rows: they can be traversed but not updated. New roots cannot
 be created while the root type is selected.
 
