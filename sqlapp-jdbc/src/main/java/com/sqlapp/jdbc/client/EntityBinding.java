@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.lang.reflect.Field;
@@ -161,8 +160,10 @@ final class EntityBinding {
 			}
 			return entity;
 		} catch (final NoSuchMethodException e) {
-			throw new MappingException(type.getName() + " needs " + (record ? "its canonical constructor"
-					: "a no-argument constructor") + " to be created from a selected row", e);
+			throw new MappingException(
+					type.getName() + " needs " + (record ? "its canonical constructor" : "a no-argument constructor")
+							+ " to be created from a selected row",
+					e);
 		} catch (final InvocationTargetException e) {
 			throw new MappingException("Constructor of " + type.getName() + " failed: " + e.getCause(), e.getCause());
 		} catch (final ReflectiveOperationException e) {
@@ -277,7 +278,48 @@ final class EntityBinding {
 
 	// ---- compilation -----------------------------------------------------------
 
-	private record Candidate(String name, Class<?> type, Accessor accessor, java.lang.reflect.AnnotatedElement element) {
+	/** A property that a mapping may use, before its column is resolved. */
+	record Candidate(String name, Class<?> type, Accessor accessor, java.lang.reflect.AnnotatedElement element) {
+
+		boolean isExcluded(final EntityMapping<?> mapping) {
+			return mapping.excluded().contains(name) || element.isAnnotationPresent(DbTransient.class);
+		}
+
+		boolean isChildren(final EntityMapping<?> mapping) {
+			return mapping.childrenProperties().containsKey(name) || element.isAnnotationPresent(DbChildren.class);
+		}
+
+		boolean isId(final EntityMapping<?> mapping) {
+			return mapping.ids().contains(name) || element.isAnnotationPresent(DbId.class);
+		}
+
+		boolean isGenerated(final EntityMapping<?> mapping) {
+			return mapping.generated().contains(name) || element.isAnnotationPresent(DbGenerated.class);
+		}
+
+		/** The column name stated by the mapping or annotation, or null. */
+		String statedColumn(final EntityMapping<?> mapping) {
+			final String name = mapping.columns().get(this.name);
+			if (name != null) {
+				return name;
+			}
+			final DbColumn annotation = element.getAnnotation(DbColumn.class);
+			return annotation == null || annotation.value().isEmpty() ? null : annotation.value();
+		}
+	}
+
+	/** The stated table, schema and catalog names; null where not stated. */
+	record TableName(String catalog, String schema, String name) {
+		static TableName of(final EntityMapping<?> mapping) {
+			final DbTable annotation = mapping.type().getAnnotation(DbTable.class);
+			return new TableName(stated(mapping.catalog(), annotation == null ? "" : annotation.catalog()),
+					stated(mapping.schema(), annotation == null ? "" : annotation.schema()),
+					stated(mapping.table(), annotation == null ? "" : annotation.value()));
+		}
+
+		private static String stated(final String mapped, final String annotated) {
+			return mapped != null ? mapped : annotated.isEmpty() ? null : annotated;
+		}
 	}
 
 	static EntityBinding compile(final EntityMapping<?> mapping, final List<Table> tables) {
@@ -301,26 +343,18 @@ final class EntityBinding {
 		final Set<String> declaredIds = new HashSet<>();
 		final List<DeclaredChildren> declaredChildren = new ArrayList<>();
 		for (final Candidate candidate : candidates) {
-			if (mapping.excluded().contains(candidate.name())
-					|| candidate.element().isAnnotationPresent(DbTransient.class)) {
+			if (candidate.isExcluded(mapping)) {
 				continue;
 			}
-			final DbChildren childrenAnnotation = candidate.element().getAnnotation(DbChildren.class);
-			if (childrenAnnotation != null || mapping.childrenProperties().containsKey(candidate.name())) {
+			if (candidate.isChildren(mapping)) {
 				final String foreignKey = mapping.childrenProperties().containsKey(candidate.name())
 						? mapping.childrenProperties().get(candidate.name())
-						: childrenAnnotation.foreignKey();
-				declaredChildren.add(new DeclaredChildren(candidate.name(), elementType(type, candidate),
-						foreignKey, candidate.accessor()));
+						: candidate.element().getAnnotation(DbChildren.class).foreignKey();
+				declaredChildren.add(new DeclaredChildren(candidate.name(), elementType(type, candidate), foreignKey,
+						candidate.accessor()));
 				continue;
 			}
-			String columnName = mapping.columns().get(candidate.name());
-			if (columnName == null) {
-				final DbColumn annotation = candidate.element().getAnnotation(DbColumn.class);
-				if (annotation != null) {
-					columnName = annotation.value();
-				}
-			}
+			final String columnName = candidate.statedColumn(mapping);
 			final Column column = columnName != null ? resolveColumn(table, columnName, type, candidate.name())
 					: resolveColumnByConvention(table, candidate.name(), type);
 			if (!usedColumns.add(column.getName())) {
@@ -328,11 +362,10 @@ final class EntityBinding {
 						+ " is mapped by more than one property of " + type.getName());
 			}
 			final boolean key = pkColumns.contains(column.getName());
-			if (mapping.ids().contains(candidate.name()) || candidate.element().isAnnotationPresent(DbId.class)) {
+			if (candidate.isId(mapping)) {
 				declaredIds.add(column.getName());
 			}
-			final boolean generated = column.isIdentity() || mapping.generated().contains(candidate.name())
-					|| candidate.element().isAnnotationPresent(DbGenerated.class);
+			final boolean generated = column.isIdentity() || candidate.isGenerated(mapping);
 			final boolean writable = column.getFormula() == null;
 			properties.add(new PropertyBinding(candidate.name(), candidate.type(), column, candidate.accessor(), key,
 					generated, writable));
@@ -371,36 +404,25 @@ final class EntityBinding {
 	}
 
 	private static Table resolveTable(final EntityMapping<?> mapping, final List<Table> tables) {
-		final DbTable annotation = mapping.type().getAnnotation(DbTable.class);
-		String name = mapping.table();
-		String schema = mapping.schema();
-		String catalog = mapping.catalog();
-		if (annotation != null) {
-			if (name == null && !annotation.value().isEmpty()) {
-				name = annotation.value();
-			}
-			if (schema == null && !annotation.schema().isEmpty()) {
-				schema = annotation.schema();
-			}
-			if (catalog == null && !annotation.catalog().isEmpty()) {
-				catalog = annotation.catalog();
-			}
-		}
+		final TableName stated = TableName.of(mapping);
+		final String name = stated.name();
+		final String schema = stated.schema();
+		final String catalog = stated.catalog();
 		final List<String> names = name != null ? List.of(name)
 				: List.of(snakeCase(mapping.type().getSimpleName()), mapping.type().getSimpleName());
 		for (final String candidate : names) {
-			final Table table = findTable(tables, candidate, schema, catalog, mapping.type());
+			final Table table = findTable(tables, candidate, schema, catalog, mapping.type().getName());
 			if (table != null) {
 				return table;
 			}
 		}
-		throw new MappingException("No registered Schema table matches " + mapping.type().getName() + " (tried "
-				+ names + (schema != null ? " in schema " + schema : "") + "); register the Schema table or set"
+		throw new MappingException("No registered Schema table matches " + mapping.type().getName() + " (tried " + names
+				+ (schema != null ? " in schema " + schema : "") + "); register the Schema table or set"
 				+ " @DbTable / EntityMapping.table(...)");
 	}
 
-	private static Table findTable(final List<Table> tables, final String name, final String schema,
-			final String catalog, final Class<?> type) {
+	static Table findTable(final List<Table> tables, final String name, final String schema, final String catalog,
+			final String label) {
 		List<Table> matches = tables.stream()
 				.filter(t -> name.equals(t.getName()) && (schema == null || schema.equals(t.getSchemaName()))
 						&& (catalog == null || catalog.equals(t.getCatalogName())))
@@ -413,7 +435,7 @@ final class EntityBinding {
 					.toList();
 		}
 		if (matches.size() > 1) {
-			throw new MappingException("Table name " + name + " for " + type.getName() + " is ambiguous: "
+			throw new MappingException("Table name " + name + " for " + label + " is ambiguous: "
 					+ matches.stream().map(t -> t.getSchemaName() + "." + t.getName()).toList()
 					+ "; set the schema or catalog");
 		}
@@ -422,7 +444,7 @@ final class EntityBinding {
 
 	private static Column resolveColumn(final Table table, final String name, final Class<?> type,
 			final String property) {
-		final Column column = findColumn(table, name, type, property);
+		final Column column = findColumn(table, name, type.getName() + "." + property);
 		if (column == null) {
 			throw new MappingException("Column " + name + " mapped by " + type.getName() + "." + property
 					+ " does not exist in table " + table.getName());
@@ -432,7 +454,7 @@ final class EntityBinding {
 
 	private static Column resolveColumnByConvention(final Table table, final String property, final Class<?> type) {
 		for (final String name : List.of(property, snakeCase(property))) {
-			final Column column = findColumn(table, name, type, property);
+			final Column column = findColumn(table, name, type.getName() + "." + property);
 			if (column != null) {
 				return column;
 			}
@@ -441,19 +463,16 @@ final class EntityBinding {
 				+ table.getName() + "; map it with @DbColumn or exclude it with @DbTransient");
 	}
 
-	private static Column findColumn(final Table table, final String name, final Class<?> type,
-			final String property) {
-		final Column exact = table.getColumns().stream().filter(c -> name.equals(c.getName())).findFirst()
-				.orElse(null);
+	static Column findColumn(final Table table, final String name, final String label) {
+		final Column exact = table.getColumns().stream().filter(c -> name.equals(c.getName())).findFirst().orElse(null);
 		if (exact != null) {
 			return exact;
 		}
 		final List<Column> matches = table.getColumns().stream().filter(c -> name.equalsIgnoreCase(c.getName()))
 				.toList();
 		if (matches.size() > 1) {
-			throw new MappingException("Column name " + name + " for " + type.getName() + "." + property
-					+ " is ambiguous in table " + table.getName() + ": "
-					+ matches.stream().map(Column::getName).toList());
+			throw new MappingException("Column name " + name + " for " + label + " is ambiguous in table "
+					+ table.getName() + ": " + matches.stream().map(Column::getName).toList());
 		}
 		return matches.isEmpty() ? null : matches.get(0);
 	}
@@ -476,7 +495,7 @@ final class EntityBinding {
 		return builder.toString().toLowerCase(Locale.ROOT);
 	}
 
-	private static List<Candidate> candidates(final Class<?> type) {
+	static List<Candidate> candidates(final Class<?> type) {
 		final List<Candidate> list = new ArrayList<>();
 		if (type.isRecord()) {
 			for (final RecordComponent component : type.getRecordComponents()) {
@@ -499,21 +518,33 @@ final class EntityBinding {
 					continue;
 				}
 				if (!seen.add(field.getName())) {
+					if (field.isAnnotationPresent(DbTransient.class)) {
+						continue;
+					}
+					if (list.removeIf(other -> other.name().equals(field.getName())
+							&& other.element().isAnnotationPresent(DbTransient.class))) {
+						list.add(candidate(type, field));
+						continue;
+					}
 					throw new MappingException("Field " + field.getName() + " of " + type.getName()
 							+ " hides a superclass field; rename it or mark one with @DbTransient");
 				}
-				final Method getter = findMethod(type, accessorName(field, "get"))
-						.or(() -> field.getType() == boolean.class ? findMethod(type, accessorName(field, "is"))
-								: java.util.Optional.empty())
-						.orElse(null);
-				final Method setter = findMethod(type, accessorName(field, "set"), field.getType()).orElse(null);
-				if (getter == null || setter == null) {
-					field.setAccessible(true);
-				}
-				list.add(new Candidate(field.getName(), field.getType(), new Accessor(getter, setter, field), field));
+				list.add(candidate(type, field));
 			}
 		}
 		return list;
+	}
+
+	private static Candidate candidate(final Class<?> type, final Field field) {
+		final Method getter = findMethod(type, accessorName(field, "get"))
+				.or(() -> field.getType() == boolean.class ? findMethod(type, accessorName(field, "is"))
+						: java.util.Optional.empty())
+				.orElse(null);
+		final Method setter = findMethod(type, accessorName(field, "set"), field.getType()).orElse(null);
+		if (getter == null || setter == null) {
+			field.setAccessible(true);
+		}
+		return new Candidate(field.getName(), field.getType(), new Accessor(getter, setter, field), field);
 	}
 
 	private static String accessorName(final Field field, final String prefix) {

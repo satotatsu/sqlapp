@@ -64,7 +64,8 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		final List<String> labels = new ArrayList<>(columnCount);
 		final Map<String, Integer> seen = new HashMap<>();
 		for (int i = 1; i <= columnCount; i++) {
-			final String label = resultMetaData.getColumnLabel(i);
+			final String reported = resultMetaData.getColumnLabel(i);
+			final String label = reported == null ? "" : reported;
 			final Integer previous = seen.put(label.toLowerCase(Locale.ROOT), i);
 			if (previous != null) {
 				throw new ResultMappingException("Duplicate result column label '" + label + "' (columns " + previous
@@ -77,6 +78,12 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 				throw new ResultMappingException(
 						"Scalar result type " + metadata.type().getName()
 								+ " requires exactly one column but the query returned " + columnCount,
+						sourceIdentity, null);
+			}
+			if (!explicitColumns.isEmpty() || !excludedProperties.isEmpty()) {
+				throw new ResultMappingException(
+						"Scalar result type " + metadata.type().getName()
+								+ " has no properties; remove the column mappings and excluded properties",
 						sourceIdentity, null);
 			}
 			return new ResultMappingPlan<>(metadata, converters, sourceIdentity, List.of());

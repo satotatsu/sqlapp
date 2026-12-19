@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -99,9 +98,9 @@ class SqlWriteHsqlTest {
 		jdbc.insert(employee);
 		jdbc.merge(new Employee(null, "U1", "b", 2, "x"), WriteOptions.defaults().matchKey("code"));
 		jdbc.merge(new Employee(null, "U2", "c", 3, null), WriteOptions.defaults().matchKey("code"));
-		assertEquals(List.of("b", "c"), jdbc.sql("SELECT \"name\" FROM \"employee\" ORDER BY \"code\"")
-				.query(String.class).list());
-		assertEquals(employee.getId(), jdbc.sql("SELECT \"id\" FROM \"employee\" WHERE \"code\" = 'U1'")
-				.query(Long.class).single());
+		assertEquals(List.of("b", "c"),
+				jdbc.sql("SELECT \"name\" FROM \"employee\" ORDER BY \"code\"").query(String.class).list());
+		assertEquals(employee.getId(),
+				jdbc.sql("SELECT \"id\" FROM \"employee\" WHERE \"code\" = 'U1'").query(Long.class).single());
 	}
 }

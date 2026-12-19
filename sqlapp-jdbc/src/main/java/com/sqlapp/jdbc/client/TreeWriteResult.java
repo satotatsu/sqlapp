@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.util.Collections;
@@ -33,8 +32,8 @@ import com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult;
  * <p>
  * Generated keys and propagated foreign keys are written back to mutable
  * entities; records are never modified, so read their values with
- * {@link #generatedValuesOf(Object)}. A caller- or Spring-managed transaction is
- * {@link TransactionOutcome#PENDING}: executed does not mean committed.
+ * {@link #generatedValuesOf(Object)}. A caller- or Spring-managed transaction
+ * is {@link TransactionOutcome#PENDING}: executed does not mean committed.
  * </p>
  */
 public final class TreeWriteResult {
@@ -51,8 +50,8 @@ public final class TreeWriteResult {
 
 	TreeWriteResult(final String root, final Map<Object, Map<String, Object>> generated, final int entityCount,
 			final int rootCount, final int updateCount, final int deleteCount,
-			final JdbcTreeDataExecutionResult execution,
-			final TransactionOutcome transactionOutcome, final List<String> diagnostics) {
+			final JdbcTreeDataExecutionResult execution, final TransactionOutcome transactionOutcome,
+			final List<String> diagnostics) {
 		this.root = root;
 		final Map<Object, Map<String, Object>> copy = new IdentityHashMap<>();
 		generated.forEach((entity, values) -> copy.put(entity, Collections.unmodifiableMap(values)));
@@ -103,8 +102,8 @@ public final class TreeWriteResult {
 	}
 
 	/**
-	 * Per-table and per-operation counts, root batches and commits reported by
-	 * the tree executor; null when execution did not start.
+	 * Per-table and per-operation counts, root batches and commits reported by the
+	 * tree executor; null when execution did not start.
 	 */
 	public JdbcTreeDataExecutionResult getExecution() {
 		return execution;
@@ -121,7 +120,7 @@ public final class TreeWriteResult {
 
 	@Override
 	public String toString() {
-		return "TreeWriteResult[root=" + root + ", entities=" + entityCount + ", roots=" + rootCount
-				+ ", updates=" + updateCount + ", deletes=" + deleteCount + ", transactionOutcome=" + transactionOutcome + "]";
+		return "TreeWriteResult[root=" + root + ", entities=" + entityCount + ", roots=" + rootCount + ", updates="
+				+ updateCount + ", deletes=" + deleteCount + ", transactionOutcome=" + transactionOutcome + "]";
 	}
 }

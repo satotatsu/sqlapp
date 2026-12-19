@@ -17,11 +17,11 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -38,7 +38,7 @@ public final class WriteOptions {
 	public static final int DEFAULT_BATCH_SIZE = 500;
 
 	private static final WriteOptions DEFAULTS = new WriteOptions(DEFAULT_BATCH_SIZE, false, Set.of(), Set.of(), false,
-			List.of());
+			List.of(), false);
 
 	private final int batchSize;
 	private final boolean expectOne;
@@ -46,15 +46,18 @@ public final class WriteOptions {
 	private final Set<String> defaultWhenNull;
 	private final boolean preserveGeneratedValues;
 	private final List<String> matchKey;
+	private final boolean identityInsertInitiallyOff;
 
 	private WriteOptions(final int batchSize, final boolean expectOne, final Set<String> useDatabaseDefault,
-			final Set<String> defaultWhenNull, final boolean preserveGeneratedValues, final List<String> matchKey) {
+			final Set<String> defaultWhenNull, final boolean preserveGeneratedValues, final List<String> matchKey,
+			final boolean identityInsertInitiallyOff) {
 		this.batchSize = batchSize;
 		this.expectOne = expectOne;
 		this.useDatabaseDefault = Set.copyOf(useDatabaseDefault);
 		this.defaultWhenNull = Set.copyOf(defaultWhenNull);
 		this.preserveGeneratedValues = preserveGeneratedValues;
 		this.matchKey = List.copyOf(matchKey);
+		this.identityInsertInitiallyOff = identityInsertInitiallyOff;
 	}
 
 	/** The defaults. */
@@ -63,54 +66,56 @@ public final class WriteOptions {
 	}
 
 	/**
-	 * Maximum inputs per JDBC batch. It never changes the transaction boundary:
-	 * one operation commits once.
+	 * Maximum inputs per JDBC batch. It never changes the transaction boundary: one
+	 * operation commits once.
 	 */
 	public WriteOptions batchSize(final int batchSize) {
 		if (batchSize < 1) {
 			throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
 		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey);
+				matchKey, identityInsertInitiallyOff);
 	}
 
 	/**
-	 * Requires exactly one known affected row per input. Zero, more than one or
-	 * an unknown count fails the operation and rolls back an owned transaction.
-	 * It is a count assertion, not optimistic locking.
+	 * Requires exactly one known affected row per input. Zero, more than one or an
+	 * unknown count fails the operation and rolls back an owned transaction. It is
+	 * a count assertion, not optimistic locking.
 	 */
 	public WriteOptions expectOne() {
-		return new WriteOptions(batchSize, true, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				matchKey);
+		return new WriteOptions(batchSize, true, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues, matchKey,
+				identityInsertInitiallyOff);
 	}
 
 	/**
-	 * Omits these properties from INSERT so the database default applies, for
-	 * every input (fixed SQL shape).
+	 * Omits these properties from INSERT so the database default applies, for every
+	 * input (fixed SQL shape).
 	 */
 	public WriteOptions useDatabaseDefault(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, union(useDatabaseDefault, properties), defaultWhenNull,
-				preserveGeneratedValues, matchKey);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff);
 	}
 
 	/**
 	 * Omits these properties from INSERT only for inputs whose value is null, so
-	 * the database default applies; other inputs insert their value. Batches
-	 * flush when the resulting SQL shape changes (dynamic shape). Without this
-	 * option a null property inserts SQL NULL.
+	 * the database default applies; other inputs insert their value. Batches flush
+	 * when the resulting SQL shape changes (dynamic shape). Without this option a
+	 * null property inserts SQL NULL.
 	 */
 	public WriteOptions defaultWhenNull(final String... properties) {
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, union(defaultWhenNull, properties),
-				preserveGeneratedValues, matchKey);
+				preserveGeneratedValues, matchKey, identityInsertInitiallyOff);
 	}
 
 	/**
-	 * Inserts supplied values of database-generated properties instead of
-	 * rejecting them. Dialects that need a session setting for explicit identity
-	 * values (SQL Server IDENTITY_INSERT) are refused.
+	 * Inserts supplied values of database-generated properties instead of rejecting
+	 * them. On SQL Server the client enables {@code IDENTITY_INSERT} for the target
+	 * table only while such inputs run; a connection it does not own also needs
+	 * {@link #identityInsertInitiallyOff()}.
 	 */
 	public WriteOptions preserveGeneratedValues() {
-		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, true, matchKey);
+		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, true, matchKey,
+				identityInsertInitiallyOff);
 	}
 
 	/**
@@ -122,8 +127,23 @@ public final class WriteOptions {
 		if (properties.length == 0) {
 			throw new IllegalArgumentException("matchKey requires at least one property");
 		}
+		if (new HashSet<>(Arrays.asList(properties)).size() != properties.length) {
+			throw new IllegalArgumentException("matchKey names a property twice: " + Arrays.toString(properties));
+		}
 		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
-				Arrays.asList(properties));
+				Arrays.asList(properties), identityInsertInitiallyOff);
+	}
+
+	/**
+	 * Declares that SQL Server {@code IDENTITY_INSERT} is OFF for every table in
+	 * the session of a caller- or Spring-managed connection. Explicit identity
+	 * values need that setting, only one table per session can have it enabled, and
+	 * the client cannot see the caller's setting. It is not needed for connections
+	 * the client owns, and ignored by dialects without the setting.
+	 */
+	public WriteOptions identityInsertInitiallyOff() {
+		return new WriteOptions(batchSize, expectOne, useDatabaseDefault, defaultWhenNull, preserveGeneratedValues,
+				matchKey, true);
 	}
 
 	public int getBatchSize() {
@@ -144,6 +164,10 @@ public final class WriteOptions {
 
 	public boolean isPreserveGeneratedValues() {
 		return preserveGeneratedValues;
+	}
+
+	public boolean isIdentityInsertInitiallyOff() {
+		return identityInsertInitiallyOff;
 	}
 
 	/** Merge match-key properties; empty means the primary key. */

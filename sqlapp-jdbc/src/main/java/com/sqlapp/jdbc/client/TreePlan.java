@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.util.ArrayList;
@@ -96,8 +95,8 @@ final class TreePlan {
 	}
 
 	/**
-	 * Resolves the relationship of one declaration against the Schema foreign
-	 * keys of the child table.
+	 * Resolves the relationship of one declaration against the Schema foreign keys
+	 * of the child table.
 	 */
 	static Relationship resolve(final EntityBinding parent, final EntityBinding child,
 			final EntityBinding.DeclaredChildren declaration) {
@@ -107,9 +106,9 @@ final class TreePlan {
 		if (candidates.size() != 1) {
 			throw new MappingException("Relationship " + parent.type().getSimpleName() + " -> "
 					+ child.type().getSimpleName() + " needs exactly one foreign key of " + child.tableIdentity()
-					+ " to " + parent.tableIdentity() + (declaration.foreignKey().isEmpty() ? ""
-							: " named " + declaration.foreignKey())
-					+ " but found " + candidates.stream().map(ForeignKeyConstraint::getName).toList()
+					+ " to " + parent.tableIdentity()
+					+ (declaration.foreignKey().isEmpty() ? "" : " named " + declaration.foreignKey()) + " but found "
+					+ candidates.stream().map(ForeignKeyConstraint::getName).toList()
 					+ (candidates.size() > 1 ? "; name one with foreignKey" : ""));
 		}
 		return new Relationship(parent, child, candidates.get(0), declaration);
@@ -142,16 +141,16 @@ final class TreePlan {
 		for (final EntityBinding binding : order) {
 			final Relationship parent = parentOf.get(binding);
 			final Set<String> fkColumns = parent == null ? Set.of() : new HashSet<>(parent.childColumns());
-			final List<String> unmapped = binding.unmappedWritableColumns().stream()
-					.filter(c -> !fkColumns.contains(c)).toList();
+			final List<String> unmapped = binding.unmappedWritableColumns().stream().filter(c -> !fkColumns.contains(c))
+					.toList();
 			if (!unmapped.isEmpty()) {
 				throw new MappingException("Tree writes insert every column of " + binding.tableIdentity() + ", but "
 						+ binding.type().getSimpleName() + " does not map " + unmapped);
 			}
 			for (final EntityBinding.PropertyBinding property : binding.properties()) {
 				if (property.generated() && !property.column().isIdentity()) {
-					throw new MappingException("Tree writes support identity columns only as generated values;"
-							+ " " + binding.type().getSimpleName() + "." + property.name() + " is marked generated");
+					throw new MappingException("Tree writes support identity columns only as generated values;" + " "
+							+ binding.type().getSimpleName() + "." + property.name() + " is marked generated");
 				}
 			}
 		}

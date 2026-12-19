@@ -1,0 +1,35 @@
+{
+  "groups": [
+    {
+      "name": "sqlapp.jdbc",
+      "type": "com.sqlapp.jdbc.spring.boot.SqlappJdbcProperties",
+      "sourceType": "com.sqlapp.jdbc.spring.boot.SqlappJdbcProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "sqlapp.jdbc.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to create the SqlappJdbcClient.",
+      "defaultValue": true
+    },
+    {
+      "name": "sqlapp.jdbc.schema-locations",
+      "type": "java.util.List<org.springframework.core.io.Resource>",
+      "description": "Schema XML files that describe the tables of object operations, such as classpath:schema.xml.",
+      "sourceType": "com.sqlapp.jdbc.spring.boot.SqlappJdbcProperties"
+    },
+    {
+      "name": "sqlapp.jdbc.entities",
+      "type": "java.util.List<java.lang.Class<?>>",
+      "description": "Entity types to register; they need schema-locations.",
+      "sourceType": "com.sqlapp.jdbc.spring.boot.SqlappJdbcProperties"
+    },
+    {
+      "name": "sqlapp.jdbc.resource-root",
+      "type": "java.lang.String",
+      "description": "Class path prefix of SQL resource paths, such as sql/.",
+      "sourceType": "com.sqlapp.jdbc.spring.boot.SqlappJdbcProperties"
+    }
+  ]
+}

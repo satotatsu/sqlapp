@@ -34,7 +34,15 @@ final class TrackingParametersContext extends ParametersContext {
 
 	private static final long serialVersionUID = 1L;
 
-	private final Set<String> missing = new LinkedHashSet<>();
+	private final Set<String> missing;
+
+	TrackingParametersContext() {
+		this(new LinkedHashSet<>());
+	}
+
+	private TrackingParametersContext(final Set<String> missing) {
+		this.missing = missing;
+	}
 
 	@Override
 	public Object get(final String key) {
@@ -54,8 +62,12 @@ final class TrackingParametersContext extends ParametersContext {
 		return missing;
 	}
 
+	/** A copy for a loop body; names missing there are reported here too. */
 	@Override
 	public TrackingParametersContext clone() {
-		throw new UnsupportedOperationException("clone");
+		final TrackingParametersContext copy = new TrackingParametersContext(missing);
+		copy.getInternalMap().putAll(getInternalMap());
+		copy.getOperatorMap().putAll(getOperatorMap());
+		return copy;
 	}
 }

@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.util.Collections;
@@ -29,8 +28,8 @@ import java.util.OptionalLong;
 import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 
 /**
- * Observable result of an object write: per-input affected counts and
- * generated values, the executed strategy and the transaction outcome.
+ * Observable result of an object write: per-input affected counts and generated
+ * values, the executed strategy and the transaction outcome.
  * <p>
  * An affected count of zero is a completed outcome, not "not found": drivers
  * that report changed rather than matched rows return zero for an unchanged
@@ -55,9 +54,9 @@ public final class WriteResult<T> {
 	private final TransactionOutcome transactionOutcome;
 	private final Map<T, Entry<T>> byInput;
 
-	WriteResult(final WriteOperation operation, final String table, final String dialect,
-			final WriteStrategy strategy, final NativeUpsertStrategy upsertStrategy, final List<String> matchKey,
-			final List<Entry<T>> entries, final int statementExecutions, final List<String> diagnostics,
+	WriteResult(final WriteOperation operation, final String table, final String dialect, final WriteStrategy strategy,
+			final NativeUpsertStrategy upsertStrategy, final List<String> matchKey, final List<Entry<T>> entries,
+			final int statementExecutions, final List<String> diagnostics,
 			final TransactionOutcome transactionOutcome) {
 		this.operation = operation;
 		this.table = table;
@@ -118,15 +117,18 @@ public final class WriteResult<T> {
 		return entries;
 	}
 
-	/** The entry of this exact input instance, or null. */
+	/**
+	 * The entry of this exact input instance, or null. For an instance passed more
+	 * than once it is the last one; {@link #getEntries()} has all of them.
+	 */
 	public Entry<T> entryOf(final T input) {
 		return byInput.get(input);
 	}
 
 	/**
-	 * Generated column values of this input instance, keyed by column name;
-	 * empty when none were generated or returned. Use this for records, which
-	 * the client never modifies.
+	 * Generated column values of this input instance, keyed by column name; empty
+	 * when none were generated or returned. Use this for records, which the client
+	 * never modifies.
 	 */
 	public Map<String, Object> generatedValuesOf(final T input) {
 		final Entry<T> entry = byInput.get(input);

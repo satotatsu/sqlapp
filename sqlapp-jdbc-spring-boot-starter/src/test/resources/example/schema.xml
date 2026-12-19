@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="PUBLIC" productName="H2" productMajorVersion="2" productMinorVersion="3">
+	<tables>
+		<table name="ITEM">
+			<columns>
+				<column name="ID" dataType="INT" notNull="true"/>
+				<column name="NAME" dataType="VARCHAR" length="20"/>
+			</columns>
+			<constraints>
+				<uniqueConstraint name="PK_ITEM" primaryKey="true">
+					<columns><column name="ID"/></columns>
+				</uniqueConstraint>
+			</constraints>
+		</table>
+	</tables>
+</schema>

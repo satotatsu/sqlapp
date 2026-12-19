@@ -11,9 +11,9 @@ import org.gradle.api.file.FileCollection;
  * source set output such as {@code sourceSets.transform.output} also lists
  * directories that its build has not created, for example
  * {@code build/resources/transform} without resources or the classes directory
- * of another JVM language. Like Gradle's own class paths, such an entry holds no
- * classes, so it is left out instead of failing the run. Entries that exist keep
- * their order.
+ * of another JVM language. Like Gradle's own class paths, such an entry holds
+ * no classes, so it is left out instead of failing the run. Entries that exist
+ * keep their order.
  */
 public final class StepClasspathFiles {
 

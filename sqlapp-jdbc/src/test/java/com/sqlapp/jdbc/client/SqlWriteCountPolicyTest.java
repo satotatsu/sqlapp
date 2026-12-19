@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,8 +66,9 @@ class SqlWriteCountPolicyTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		database = TestDatabase.h2();
-		database.execute("CREATE TABLE \"order_line\" (\"order_id\" INT NOT NULL, \"line_no\" INT NOT NULL,"
-				+ " \"item\" VARCHAR(20), \"qty\" INT, PRIMARY KEY (\"order_id\", \"line_no\"))",
+		database.execute(
+				"CREATE TABLE \"order_line\" (\"order_id\" INT NOT NULL, \"line_no\" INT NOT NULL,"
+						+ " \"item\" VARCHAR(20), \"qty\" INT, PRIMARY KEY (\"order_id\", \"line_no\"))",
 				"CREATE TABLE \"loose\" (\"id\" INT, \"name\" VARCHAR(20))",
 				"INSERT INTO \"loose\" VALUES (1, 'a'), (1, 'b')");
 		connection = database.rawConnection();
@@ -145,8 +145,9 @@ class SqlWriteCountPolicyTest {
 		assertEquals(2, result.getUnknownCountEntries());
 		assertEquals(0L, result.getKnownAffectedCount());
 		assertFalse(result.getEntries().get(0).isCountKnown());
-		final WriteException e = assertThrows(WriteException.class, () -> jdbc.batchUpdate(
-				List.of(new OrderLine(1, 1, "x", 2), new OrderLine(1, 2, "y", 2)), WriteOptions.defaults().expectOne()));
+		final WriteException e = assertThrows(WriteException.class,
+				() -> jdbc.batchUpdate(List.of(new OrderLine(1, 1, "x", 2), new OrderLine(1, 2, "y", 2)),
+						WriteOptions.defaults().expectOne()));
 		assertEquals(WriteException.Reason.UNEXPECTED_COUNT, e.getReason());
 		assertTrue(e.getMessage().contains("unknown number"), e.getMessage());
 	}

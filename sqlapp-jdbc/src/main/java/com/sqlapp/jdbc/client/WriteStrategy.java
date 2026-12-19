@@ -17,25 +17,26 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 /** How the client executed an object write. */
 public enum WriteStrategy {
-	/** One statement execution per input, without generated keys. */
+	/**
+	 * One statement for an operation of one input, also when it reads generated
+	 * keys.
+	 */
 	SINGLE_STATEMENT,
 	/** JDBC batches of one fixed SQL shape. */
 	JDBC_BATCH,
 	/**
-	 * JDBC batches flushed when the per-row SQL shape changes, keeping input
-	 * order.
+	 * JDBC batches flushed when the per-row SQL shape changes, keeping input order.
 	 */
 	DYNAMIC_SHAPE_BATCH,
 	/** JDBC batches whose generated keys are read after each batch. */
 	JDBC_BATCH_WITH_GENERATED_KEYS,
 	/**
-	 * One execution per input because generated keys must be read and the
-	 * dialect cannot map batched keys to inputs safely.
+	 * One execution per input because generated keys must be read and the dialect
+	 * cannot map batched keys to inputs safely.
 	 */
 	PER_ROW_GENERATED_KEYS
 }

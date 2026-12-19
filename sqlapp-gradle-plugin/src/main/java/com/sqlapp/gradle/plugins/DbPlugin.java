@@ -51,6 +51,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Exports a SQLite database file to Schema XML.");
 		registerTask(project, "diffSchemaXml", DiffSchemaXmlTask.class, GROUP_SCHEMA,
 				"Logs the differences between two Schema XML files.");
+		registerTask(project, "generateJavaSchema", GenerateJavaSchemaTask.class, GROUP_SCHEMA,
+				"Compiles annotated Java classes to Schema XML and the SQL that changes the baseline to it.");
 		registerTask(project, "generateDiffSql", GenerateDiffSqlTask.class, GROUP_SCHEMA,
 				"Generates SQL for the differences between two Schema XML files.");
 		registerTask(project, "diagnoseDdlRisk", DiagnoseDdlRiskTask.class, GROUP_SCHEMA,

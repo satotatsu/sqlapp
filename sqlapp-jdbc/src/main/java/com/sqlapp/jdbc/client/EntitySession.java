@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.sql.Connection;
@@ -46,11 +45,11 @@ import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
  * <b>Creating trees.</b> {@link #newEntity(Supplier)} registers a new root and
  * {@link #newEntity(Object, Supplier)} a child of a parent of this session;
  * neither runs SQL immediately. The application may fill the current root and
- * its descendants after {@code newEntity} returns. Starting the next root
- * seals the previous one: its mapped values are captured, and later changes to
- * it are not written. Roots are executed in batches by the tree executor,
- * parent first, with generated parent keys propagated to children. Do not rely
- * on a generated key being available inside the callback.
+ * its descendants after {@code newEntity} returns. Starting the next root seals
+ * the previous one: its mapped values are captured, and later changes to it are
+ * not written. Roots are executed in batches by the tree executor, parent
+ * first, with generated parent keys propagated to children. Do not rely on a
+ * generated key being available inside the callback.
  * </p>
  * <p>
  * <b>Traversing trees.</b> {@link #select(Class, String, Map)} registers the
@@ -70,7 +69,9 @@ import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
  */
 public final class EntitySession {
 
-	/** Validation failure inside the session; becomes a {@link TreeWriteException}. */
+	/**
+	 * Validation failure inside the session; becomes a {@link TreeWriteException}.
+	 */
 	static final class SessionFailure extends RuntimeException {
 		private static final long serialVersionUID = 1L;
 		final WriteException.Reason reason;
@@ -117,6 +118,8 @@ public final class EntitySession {
 	private final List<String> diagnostics;
 	private final Thread owner = Thread.currentThread();
 	private final Map<Object, Node> nodes = new IdentityHashMap<>();
+	/** Entities of executed root batches, which must not be registered again. */
+	private final WeakIdentitySet executed = new WeakIdentitySet();
 	private final Set<Row> insertedRows = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final List<Node> pendingWriteBack = new ArrayList<>();
 	private final Map<Object, Map<String, Object>> generated = new IdentityHashMap<>();
@@ -124,6 +127,7 @@ public final class EntitySession {
 	private final Map<EntityBinding, Node> current = new IdentityHashMap<>();
 	private Node currentRoot;
 	private boolean active;
+	private boolean supplying;
 	private boolean started;
 	private boolean profileChecked;
 	private int rootCount;
@@ -140,12 +144,13 @@ public final class EntitySession {
 		this.diagnostics = diagnostics;
 	}
 
-	// ---- creation -----------------------------------------------------------------
+	// ---- creation
+	// -----------------------------------------------------------------
 
 	/**
-	 * Calls the supplier once and registers the returned entity as a new root
-	 * for insertion, sealing the previous root. Not available while the root
-	 * type is selected for traversal.
+	 * Calls the supplier once and registers the returned entity as a new root for
+	 * insertion, sealing the previous root. Not available while the root type is
+	 * selected for traversal.
 	 */
 	public <T> T newEntity(final Supplier<T> supplier) {
 		requireActive();
@@ -159,8 +164,8 @@ public final class EntitySession {
 		final T entity = supplied(supplier);
 		final EntityBinding binding = binding(entity);
 		if (binding != plan.root()) {
-			throw invalid(binding.type().getSimpleName() + " is not the root "
-					+ plan.root().type().getSimpleName() + " of this session; pass its parent to newEntity(parent, ...)");
+			throw invalid(binding.type().getSimpleName() + " is not the root " + plan.root().type().getSimpleName()
+					+ " of this session; pass its parent to newEntity(parent, ...)");
 		}
 		sealCurrentRoot();
 		final Row row = newRow(binding);
@@ -171,10 +176,10 @@ public final class EntitySession {
 	}
 
 	/**
-	 * Calls the supplier once and registers the returned entity as a child of
-	 * the parent for insertion. The parent must belong to this session and still
-	 * be active: created below the current root, or a selected row on the
-	 * current traversal path that is not marked for delete.
+	 * Calls the supplier once and registers the returned entity as a child of the
+	 * parent for insertion. The parent must belong to this session and still be
+	 * active: created below the current root, or a selected row on the current
+	 * traversal path that is not marked for delete.
 	 */
 	public <T> T newEntity(final Object parent, final Supplier<T> supplier) {
 		requireActive();
@@ -189,9 +194,12 @@ public final class EntitySession {
 			throw invalid("The parent " + parent.getClass().getSimpleName()
 					+ " belongs to a sealed root; children can be added only below the current root");
 		}
-		if (parentNode.mark == Mark.DELETE) {
-			throw invalid("The parent " + parent.getClass().getSimpleName()
-					+ " is marked for delete; children cannot be added to it");
+		for (Node ancestor = parentNode; ancestor != null; ancestor = ancestor.parent) {
+			if (ancestor.mark == Mark.DELETE) {
+				throw invalid((ancestor == parentNode ? "The parent " : "The ancestor ")
+						+ ancestor.binding.type().getSimpleName() + " is marked for delete; children cannot be added"
+						+ " below it");
+			}
 		}
 		final T entity = supplied(supplier);
 		final EntityBinding binding = binding(entity);
@@ -206,7 +214,8 @@ public final class EntitySession {
 		return entity;
 	}
 
-	// ---- traversal ----------------------------------------------------------------
+	// ---- traversal
+	// ----------------------------------------------------------------
 
 	/**
 	 * Registers the root query, a comment-SQL template evaluated once with a
@@ -249,8 +258,8 @@ public final class EntitySession {
 
 	/**
 	 * Advances the cursor of the type. A child cursor enumerates the children of
-	 * the current row of its parent type, which must be active. Before moving,
-	 * the entity being left and its descendants are sealed.
+	 * the current row of its parent type, which must be active. Before moving, the
+	 * entity being left and its descendants are sealed.
 	 *
 	 * @return true when a row is current; then {@link #getEntity(Class)} returns
 	 *         its entity
@@ -273,9 +282,9 @@ public final class EntitySession {
 		final TreePlan.Relationship relationship = plan.parentOf(binding);
 		final Node parent = relationship == null ? null : current.get(relationship.parent());
 		if (relationship != null && parent == null) {
-			throw invalid("next(" + type.getSimpleName() + ") needs a current " + relationship.parent().type()
-					.getSimpleName() + "; call next(" + relationship.parent().type().getSimpleName()
-					+ ".class) first and check that it returned true");
+			throw invalid("next(" + type.getSimpleName() + ") needs a current "
+					+ relationship.parent().type().getSimpleName() + "; call next("
+					+ relationship.parent().type().getSimpleName() + ".class) first and check that it returned true");
 		}
 		final Node leaving = current.remove(binding);
 		if (leaving != null) {
@@ -308,8 +317,8 @@ public final class EntitySession {
 	}
 
 	/**
-	 * Returns the entity of the current row of the type; the same instance on
-	 * every call until the cursor moves.
+	 * Returns the entity of the current row of the type; the same instance on every
+	 * call until the cursor moves.
 	 *
 	 * @throws TreeWriteException via the execution when no row is current
 	 */
@@ -324,13 +333,14 @@ public final class EntitySession {
 		return type.cast(node.entity);
 	}
 
-	// ---- explicit writes ----------------------------------------------------------
+	// ---- explicit writes
+	// ----------------------------------------------------------
 
 	/**
 	 * Marks a selected mutable entity for UPDATE of its mapped non-key columns;
 	 * values are captured when it is sealed. Repeated marking is idempotent. A
-	 * newly created entity keeps its INSERT. Keys and parent relationship
-	 * columns must not change.
+	 * newly created entity keeps its INSERT. Keys and parent relationship columns
+	 * must not change.
 	 */
 	public void update(final Object entity) {
 		final Node node = activeNode(entity, "update");
@@ -345,33 +355,35 @@ public final class EntitySession {
 	}
 
 	/**
-	 * Marks a selected record for UPDATE with the non-key values of a
-	 * replacement of the same type, captured now. The complete primary key and
-	 * parent relationship values must be unchanged. Both records stay unchanged;
-	 * repeated replacement replaces the pending values.
+	 * Marks a selected record for UPDATE with the non-key values of a replacement
+	 * of the same type, captured now. The complete primary key and parent
+	 * relationship values must be unchanged. Both records stay unchanged; repeated
+	 * replacement replaces the pending values.
 	 */
 	public <T extends Record> void update(final T original, final T replacement) {
 		Objects.requireNonNull(replacement, "replacement");
 		final Node node = activeNode(original, "update");
 		if (!node.selected) {
-			throw invalid("update(original, replacement) applies to selected records; " + node.binding.type()
-					.getSimpleName() + " was created in this session, so construct it with its final values");
+			throw invalid(
+					"update(original, replacement) applies to selected records; " + node.binding.type().getSimpleName()
+							+ " was created in this session, so construct it with its final values");
 		}
 		if (replacement.getClass() != original.getClass()) {
-			throw invalid("The replacement of a " + original.getClass().getSimpleName() + " must have the same type, not "
-					+ replacement.getClass().getSimpleName());
+			throw invalid("The replacement of a " + original.getClass().getSimpleName()
+					+ " must have the same type, not " + replacement.getClass().getSimpleName());
 		}
 		if (nodes.containsKey(replacement) && replacement != original) {
 			throw invalid("The replacement must not be an entity of this session");
 		}
-		node.replacement = capture(node, replacement);
+		final Map<String, Object> values = capture(node, replacement);
 		markUpdate(node);
+		node.replacement = values;
 	}
 
 	/**
-	 * Marks a selected entity for DELETE by its original primary key; non-key
-	 * edits are not written. Supersedes a pending update. Children are not
-	 * deleted implicitly: mark them too, or the database foreign key decides.
+	 * Marks a selected entity for DELETE by its original primary key; non-key edits
+	 * are not written. Supersedes a pending update. Children are not deleted
+	 * implicitly: mark them too, or the database foreign key decides.
 	 */
 	public void delete(final Object entity) {
 		final Node node = activeNode(entity, "delete");
@@ -379,23 +391,10 @@ public final class EntitySession {
 			throw invalid("This " + node.binding.type().getSimpleName()
 					+ " was created in this session and has not been inserted; omit its creation instead of deleting it");
 		}
-		final UniqueConstraint primaryKey = node.binding.table().getPrimaryKeyConstraint();
-		if (primaryKey == null || primaryKey.getColumns().isEmpty()) {
-			throw new SessionFailure(WriteException.Reason.UNSUPPORTED, "Cannot delete a "
-					+ node.binding.type().getSimpleName() + ": " + node.binding.table().getName()
-					+ " has no primary key to match the row", null);
-		}
-		for (final var column : primaryKey.getColumns()) {
-			if (!present(node.row, column.getName()) || node.row.get(column.getName()) == null) {
-				throw invalid("Cannot delete a " + node.binding.type().getSimpleName() + ": its selected row has no"
-						+ " value for the primary-key column " + column.getName());
-			}
-		}
-		for (final Node child : node.children) {
-			if (!child.selected) {
-				throw invalid("Cannot delete a " + node.binding.type().getSimpleName()
-						+ " after adding children to it in this session");
-			}
+		requirePrimaryKey(node, "delete");
+		if (hasCreatedDescendant(node)) {
+			throw invalid("Cannot delete a " + node.binding.type().getSimpleName()
+					+ " after adding children to it or below it in this session");
 		}
 		if (node.mark == Mark.UPDATE) {
 			updateCount--;
@@ -407,9 +406,32 @@ public final class EntitySession {
 		node.replacement = null;
 	}
 
-	// ---- graph insertion ----------------------------------------------------------
+	private static void requirePrimaryKey(final Node node, final String operation) {
+		final UniqueConstraint primaryKey = node.binding.table().getPrimaryKeyConstraint();
+		if (primaryKey == null || primaryKey.getColumns().isEmpty()) {
+			throw new SessionFailure(WriteException.Reason.UNSUPPORTED,
+					"Cannot " + operation + " a " + node.binding.type().getSimpleName() + ": "
+							+ node.binding.table().getName() + " has no primary key to match the row",
+					null);
+		}
+		for (final var column : primaryKey.getColumns()) {
+			if (!present(node.row, column.getName()) || node.row.get(column.getName()) == null) {
+				throw invalid("Cannot " + operation + " a " + node.binding.type().getSimpleName()
+						+ ": its selected row has no value for the primary-key column " + column.getName());
+			}
+		}
+	}
 
-	/** Registers a root and every descendant reachable through declared collections. */
+	private static boolean hasCreatedDescendant(final Node node) {
+		return node.children.stream().anyMatch(child -> !child.selected || hasCreatedDescendant(child));
+	}
+
+	// ---- graph insertion
+	// ----------------------------------------------------------
+
+	/**
+	 * Registers a root and every descendant reachable through declared collections.
+	 */
 	void insertGraph(final Object root) {
 		final Object registered = newEntity(() -> root);
 		addChildren(registered);
@@ -437,7 +459,8 @@ public final class EntitySession {
 		}
 	}
 
-	// ---- lifecycle ----------------------------------------------------------------
+	// ---- lifecycle
+	// ----------------------------------------------------------------
 
 	void open() {
 		active = true;
@@ -474,8 +497,8 @@ public final class EntitySession {
 
 	/**
 	 * Writes generated keys and propagated foreign keys of executed rows back to
-	 * mutable entities and records them for the result. Called by the tree
-	 * executor after each root batch.
+	 * mutable entities and records them for the result. Called by the tree executor
+	 * after each root batch.
 	 */
 	void writeBack() {
 		for (final Node node : pendingWriteBack) {
@@ -521,6 +544,7 @@ public final class EntitySession {
 				return false;
 			}
 			insertedRows.remove(node.row);
+			executed.add(node.entity);
 			node.children.clear();
 			return true;
 		});
@@ -531,7 +555,8 @@ public final class EntitySession {
 		return nodes.size();
 	}
 
-	// ---- internal -------------------------------------------------------------------
+	// ---- internal
+	// -------------------------------------------------------------------
 
 	private void requireActive() {
 		if (!active) {
@@ -539,6 +564,9 @@ public final class EntitySession {
 		}
 		if (Thread.currentThread() != owner) {
 			throw new IllegalStateException("The entity session must be used on the thread that started it");
+		}
+		if (supplying) {
+			throw new IllegalStateException("The entity session must not be used inside a newEntity supplier");
 		}
 	}
 
@@ -583,8 +611,14 @@ public final class EntitySession {
 		}
 	}
 
-	private static <T> T supplied(final Supplier<T> supplier) {
-		final T entity = supplier.get();
+	private <T> T supplied(final Supplier<T> supplier) {
+		final T entity;
+		supplying = true;
+		try {
+			entity = supplier.get();
+		} finally {
+			supplying = false;
+		}
 		if (entity == null) {
 			throw invalid("newEntity supplier returned null");
 		}
@@ -597,7 +631,7 @@ public final class EntitySession {
 			throw invalid(entity.getClass().getSimpleName() + " is not part of the tree of "
 					+ plan.root().type().getSimpleName());
 		}
-		if (nodes.containsKey(entity)) {
+		if (nodes.containsKey(entity) || executed.contains(entity)) {
 			throw invalid("This " + entity.getClass().getSimpleName()
 					+ " instance is already registered; shared or repeated instances are not supported");
 		}
@@ -631,10 +665,12 @@ public final class EntitySession {
 			}
 		}
 		if (!missing.isEmpty()) {
-			throw new SessionFailure(WriteException.Reason.UNSUPPORTED, "The selection of "
-					+ node.binding.table().getName() + " lacks the columns " + missing
-					+ ", so its rows are read-only; select every column to update them", null);
+			throw new SessionFailure(WriteException.Reason.UNSUPPORTED,
+					"The selection of " + node.binding.table().getName() + " lacks the columns " + missing
+							+ ", so its rows are read-only; select every column to update them",
+					null);
 		}
+		requirePrimaryKey(node, "update");
 		if (node.mark == Mark.NONE) {
 			updateCount++;
 		}
@@ -645,7 +681,9 @@ public final class EntitySession {
 		return row.getValues() != null && !row.isUnset(row.getTable().getColumns().get(column));
 	}
 
-	/** Reads the writable values of an entity for an UPDATE, rejecting key changes. */
+	/**
+	 * Reads the writable values of an entity for an UPDATE, rejecting key changes.
+	 */
 	private Map<String, Object> capture(final Node node, final Object source) {
 		final List<String> fkColumns = foreignKeyColumns(node.binding);
 		final Map<String, Object> values = new LinkedHashMap<>();
@@ -657,9 +695,10 @@ public final class EntitySession {
 				final Object converted = original == null ? null
 						: client.converters().convertObject(original, EntityBinding.boxed(property.javaType()));
 				if (!Objects.equals(converted, value)) {
-					throw invalid(node.binding.type().getSimpleName() + "." + property.name() + " changed from "
-							+ converted + " to " + value + "; " + (property.key() ? "primary-key" : "parent relationship")
-							+ " columns cannot be updated through the session");
+					throw invalid(
+							node.binding.type().getSimpleName() + "." + property.name() + " changed from " + converted
+									+ " to " + value + "; " + (property.key() ? "primary-key" : "parent relationship")
+									+ " columns cannot be updated through the session");
 				}
 				continue;
 			}
@@ -711,11 +750,20 @@ public final class EntitySession {
 		}
 		for (final Node child : node.children) {
 			seal(child);
-			if (node.mark == Mark.DELETE && child.mark == Mark.UPDATE) {
+		}
+		if (node.mark == Mark.DELETE) {
+			rejectUpdatesBelow(node, node);
+		}
+	}
+
+	private static void rejectUpdatesBelow(final Node deleted, final Node node) {
+		for (final Node child : node.children) {
+			if (child.mark == Mark.UPDATE) {
 				throw invalid("A " + child.binding.type().getSimpleName() + " is marked for update below a "
-						+ node.binding.type().getSimpleName() + " marked for delete; the update would not run."
+						+ deleted.binding.type().getSimpleName() + " marked for delete; the update would not run."
 						+ " Mark the child for delete or do not delete its parent");
 			}
+			rejectUpdatesBelow(deleted, child);
 		}
 	}
 
@@ -737,7 +785,10 @@ public final class EntitySession {
 		return relationship == null ? List.of() : relationship.childColumns();
 	}
 
-	/** Captures the mapped values of a created node into its row and marks it for INSERT. */
+	/**
+	 * Captures the mapped values of a created node into its row and marks it for
+	 * INSERT.
+	 */
 	private void snapshot(final Node node) {
 		final TreePlan.Relationship relationship = plan.parentOf(node.binding);
 		final List<String> fkColumns = foreignKeyColumns(node.binding);
@@ -769,19 +820,39 @@ public final class EntitySession {
 		if (value == null) {
 			return;
 		}
-		final Column parentColumn = relationship.foreignKey().getRelatedColumns().get(index).getColumn();
-		final String parentColumnName = parentColumn != null ? parentColumn.getName()
-				: relationship.foreignKey().getRelatedColumns().get(index).getName();
-		final Object parentValue = node.parent.row.get(parentColumnName);
+		final String parentColumnName = relatedColumn(relationship, index);
+		final Object parentValue = keyValue(node.parent, parentColumnName);
 		if (parentValue == null) {
 			throw invalid(node.binding.type().getSimpleName() + "." + property.name() + " is set, but the parent key "
-					+ parentColumnName + " is generated; leave the foreign key null, the parent association supplies it");
+					+ parentColumnName
+					+ " is generated; leave the foreign key null, the parent association supplies it");
 		}
-		final Object converted = client.converters().convertObject(parentValue, EntityBinding.boxed(property.javaType()));
+		final Object converted = client.converters().convertObject(parentValue,
+				EntityBinding.boxed(property.javaType()));
 		if (!Objects.equals(converted, value)) {
 			throw invalid(node.binding.type().getSimpleName() + "." + property.name() + " = " + value
 					+ " does not match its parent key " + parentColumnName + " = " + parentValue);
 		}
+	}
+
+	/**
+	 * Value of a key column of a node. The key of an identifying relationship comes
+	 * from the parent, so the row of a created node has it only after the
+	 * execution.
+	 */
+	private Object keyValue(final Node node, final String column) {
+		final Object value = node.row.get(column);
+		final TreePlan.Relationship relationship = plan.parentOf(node.binding);
+		if (value != null || relationship == null || node.parent == null) {
+			return value;
+		}
+		final int index = relationship.childColumns().indexOf(column);
+		return index < 0 ? null : keyValue(node.parent, relatedColumn(relationship, index));
+	}
+
+	private static String relatedColumn(final TreePlan.Relationship relationship, final int index) {
+		final var related = relationship.foreignKey().getRelatedColumns().get(index);
+		return related.getColumn() != null ? related.getColumn().getName() : related.getName();
 	}
 
 	static SessionFailure invalid(final String message) {

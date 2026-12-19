@@ -19,12 +19,14 @@
 
 package com.sqlapp.jdbc.client;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -44,17 +46,52 @@ final class EvaluatedSql implements AutoCloseable {
 	private final String sourceIdentity;
 	private final Dialect dialect;
 	private final SqlParameterCollection parameters;
+	/** Streams and readers that parameter suppliers created for this call. */
+	private final List<Closeable> supplied;
 	private String sql;
 
-	private EvaluatedSql(final String sourceIdentity, final Dialect dialect, final SqlParameterCollection parameters) {
+	private EvaluatedSql(final String sourceIdentity, final Dialect dialect, final SqlParameterCollection parameters,
+			final List<Closeable> supplied) {
+		this.supplied = supplied;
 		this.sourceIdentity = sourceIdentity;
 		this.dialect = dialect;
 		this.parameters = parameters;
 		this.sql = parameters.getSql();
 	}
 
-	static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values, final String sourceIdentity,
+	/**
+	 * Calls the parameter suppliers and evaluates the template. A resource that a
+	 * supplier creates belongs to the result, or is closed here on failure, even
+	 * when the template does not use it.
+	 */
+	static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> parameters, final String sourceIdentity,
 			final Dialect dialect) {
+		final List<Closeable> supplied = new ArrayList<>();
+		try {
+			final Map<String, Object> values = new LinkedHashMap<>();
+			parameters.forEach((name, value) -> {
+				if (value instanceof final SqlStatement.ParameterSupplier supplier) {
+					final Object created = supplier.supplier().get();
+					if (created instanceof final Closeable closeable) {
+						supplied.add(closeable);
+					}
+					values.put(name, created);
+				} else {
+					values.put(name, value);
+				}
+			});
+			return evaluate(node, values, supplied, sourceIdentity, dialect);
+		} catch (final RuntimeException | Error e) {
+			final IOException cleanup = closeAll(supplied);
+			if (cleanup != null) {
+				e.addSuppressed(cleanup);
+			}
+			throw e;
+		}
+	}
+
+	private static EvaluatedSql evaluate(final SqlNode node, final Map<String, Object> values,
+			final List<Closeable> supplied, final String sourceIdentity, final Dialect dialect) {
 		final TrackingParametersContext context = new TrackingParametersContext();
 		context.putAll(values);
 		final SqlParameterCollection parameters;
@@ -64,21 +101,28 @@ final class EvaluatedSql implements AutoCloseable {
 			throw new SqlTemplateException("Cannot evaluate the SQL template: " + e.getMessage(), sourceIdentity, e);
 		}
 		if (!context.getMissing().isEmpty()) {
-			closeQuietly(parameters);
 			final List<String> missing = List.copyOf(context.getMissing());
 			throw new SqlTemplateException(
 					"Missing SQL parameter(s) " + missing + "; supply them with param(name, value) (null is allowed)",
 					sourceIdentity, missing);
 		}
-		return new EvaluatedSql(sourceIdentity, dialect, parameters);
+		return new EvaluatedSql(sourceIdentity, dialect, parameters, supplied);
 	}
 
-	private static void closeQuietly(final SqlParameterCollection parameters) {
-		try {
-			parameters.close();
-		} catch (final IOException | RuntimeException ignore) {
-			// Evaluation already failed.
+	private static IOException closeAll(final List<Closeable> resources) {
+		IOException failure = null;
+		for (final Closeable resource : resources) {
+			try {
+				resource.close();
+			} catch (final IOException | RuntimeException e) {
+				if (failure == null) {
+					failure = e instanceof final IOException io ? io : new IOException(e);
+				} else {
+					failure.addSuppressed(e);
+				}
+			}
 		}
+		return failure;
 	}
 
 	String sourceIdentity() {
@@ -145,6 +189,9 @@ final class EvaluatedSql implements AutoCloseable {
 
 	@Override
 	public void close() throws IOException {
-		parameters.close();
+		final IOException failure = closeAll(supplied);
+		if (failure != null) {
+			throw failure;
+		}
 	}
 }

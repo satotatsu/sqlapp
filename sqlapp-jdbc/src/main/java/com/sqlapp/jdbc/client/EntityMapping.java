@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.util.Arrays;
@@ -33,16 +32,14 @@ import java.util.Set;
  * Programmatic persistence mapping of a Java type to a registered Schema table.
  * <p>
  * Annotations ({@link DbTable}, {@link DbColumn}, {@link DbId},
- * {@link DbGenerated}, {@link DbTransient}) and this builder compile to the same
- * binding and validation. Settings made here override the annotations of the
- * type. The Schema table, its columns and primary key stay authoritative.
+ * {@link DbGenerated}, {@link DbTransient}) and this builder compile to the
+ * same binding and validation. Settings made here override the annotations of
+ * the type. The Schema table, its columns and primary key stay authoritative.
  * </p>
  *
  * <pre>{@code
- * EntityMapping.of(Employee.class)
- *     .table("employee").schema("hr")
- *     .column("name", "employee_name")
- *     .exclude("displayLabel");
+ * EntityMapping.of(Employee.class).table("employee").schema("hr").column("name", "employee_name")
+ * 		.exclude("displayLabel");
  * }</pre>
  *
  * @param <T> the entity type
@@ -116,8 +113,8 @@ public final class EntityMapping<T> {
 
 	/**
 	 * Declares a collection property holding child entities, like
-	 * {@link DbChildren}; the child table must have exactly one foreign key to
-	 * this table.
+	 * {@link DbChildren}; the child table must have exactly one foreign key to this
+	 * table.
 	 */
 	public EntityMapping<T> children(final String property) {
 		return children(property, "");
@@ -142,6 +139,15 @@ public final class EntityMapping<T> {
 		childTypes.put(java.util.Objects.requireNonNull(childType, "childType"),
 				java.util.Objects.requireNonNull(foreignKey, "foreignKey"));
 		return this;
+	}
+
+	/** Everything stated by this mapping, for fingerprints. */
+	String describe() {
+		final Map<String, String> childNames = new LinkedHashMap<>();
+		childTypes.forEach((child, foreignKey) -> childNames.put(child.getName(), foreignKey));
+		return java.util.Arrays
+				.asList(type.getName(), table, schema, catalog, columns, ids, generated, excluded, children, childNames)
+				.toString();
 	}
 
 	Map<String, String> childrenProperties() {

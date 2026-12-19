@@ -25,6 +25,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Spliterator;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -58,24 +59,25 @@ final class ResultCursor<T> implements Spliterator<T> {
 		if (Thread.currentThread() != owner) {
 			throw new IllegalStateException("A sqlapp-jdbc stream must be consumed on the thread that opened it");
 		}
-		if (resources.released) {
+		if (resources.released.get()) {
 			return false;
 		}
-		final T value;
+		final boolean found;
+		T value = null;
 		try {
-			if (!resources.resultSet.next()) {
-				final Throwable failure = resources.release();
-				if (failure != null) {
-					throw translator.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
-				}
-				return false;
+			found = resources.resultSet.next();
+			if (found) {
+				value = mapper.mapRow(resources.resultSet, rowNumber++);
 			}
-			value = mapper.mapRow(resources.resultSet, rowNumber++);
 		} catch (final Throwable failure) {
-			if (!resources.released) {
+			if (!resources.released.get()) {
 				resources.releaseAfter(failure);
 			}
 			throw translator.apply(SqlappJdbcClient.translate("Stream read failed", failure, sourceIdentity));
+		}
+		if (!found) {
+			close();
+			return false;
 		}
 		action.accept(value);
 		return true;
@@ -88,7 +90,8 @@ final class ResultCursor<T> implements Spliterator<T> {
 	void close() {
 		final Throwable failure = resources.release();
 		if (failure != null) {
-			throw translator.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
+			throw translator
+					.apply(SqlappJdbcClient.translate("Cannot release stream resources", failure, sourceIdentity));
 		}
 	}
 
@@ -117,7 +120,7 @@ final class ResultCursor<T> implements Spliterator<T> {
 		ResultSet resultSet;
 		private boolean ownedReadScope;
 		private boolean restoreAutoCommit;
-		boolean released;
+		final AtomicBoolean released = new AtomicBoolean();
 
 		Resources(final ConnectionProvider.ConnectionLease lease) {
 			this.lease = lease;
@@ -149,10 +152,9 @@ final class ResultCursor<T> implements Spliterator<T> {
 		 * ones suppressed, or null.
 		 */
 		Throwable release() {
-			if (released) {
+			if (!released.compareAndSet(false, true)) {
 				return null;
 			}
-			released = true;
 			Throwable failure = null;
 			if (resultSet != null) {
 				try {
@@ -189,7 +191,9 @@ final class ResultCursor<T> implements Spliterator<T> {
 					try {
 						connection.setAutoCommit(true);
 					} catch (final SQLException | RuntimeException e) {
+						// A pool must not hand out a connection left in this state.
 						failure = add(failure, e);
+						ended = false;
 					}
 				}
 			}
@@ -197,7 +201,8 @@ final class ResultCursor<T> implements Spliterator<T> {
 				if (ended) {
 					lease.release();
 				} else {
-					// Restoring auto-commit would commit whatever the scope left pending.
+					// Restoring auto-commit would commit whatever the scope left pending,
+					// or it has already failed.
 					lease.discard();
 				}
 			} catch (final SQLException | RuntimeException e) {

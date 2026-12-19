@@ -96,9 +96,8 @@ public abstract class ApplyPartitionMaintenanceTask extends AbstractDbTask<Apply
 	public abstract Property<String> getMaxClockSkew();
 
 	/**
-	 * Allows moving the rows of a new partition out of the default partition when
-	 * a policy asks for it with {@code defaultPartition.moveRows}; false by
-	 * default.
+	 * Allows moving the rows of a new partition out of the default partition when a
+	 * policy asks for it with {@code defaultPartition.moveRows}; false by default.
 	 */
 	@Input
 	public abstract Property<Boolean> getAllowDefaultRowMove();

@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -218,8 +217,8 @@ class TreeInsertH2Test {
 		assertEquals(9, result.getEntityCount());
 		assertEquals(2, result.getExecution().completedRootBatches());
 		assertEquals(6, details().size());
-		assertEquals(3, jdbc.sql("SELECT COUNT(*) FROM \"orders\" WHERE \"status\" = 'NEW'").query(Long.class)
-				.single());
+		assertEquals(3,
+				jdbc.sql("SELECT COUNT(*) FROM \"orders\" WHERE \"status\" = 'NEW'").query(Long.class).single());
 		created.forEach(o -> assertNotNull(o.getOrderId()));
 	}
 
@@ -241,21 +240,22 @@ class TreeInsertH2Test {
 			session.newEntity(Order::new).setCustomer("second");
 			order.setCustomer("after sealing");
 		});
-		assertEquals(List.of("before", "second"), jdbc.sql("SELECT \"customer\" FROM \"orders\" ORDER BY \"order_id\"")
-				.query(String.class).list());
+		assertEquals(List.of("before", "second"),
+				jdbc.sql("SELECT \"customer\" FROM \"orders\" ORDER BY \"order_id\"").query(String.class).list());
 	}
 
 	@Test
 	void sessionRejectsInvalidRegistrations() {
 		final Order outsider = new Order("x");
-		assertTrue(assertThrows(TreeWriteException.class, () -> jdbc.execute(Order.class,
-				session -> session.newEntity(outsider, OrderDetail::new))).getMessage().contains("not created"));
+		assertTrue(assertThrows(TreeWriteException.class,
+				() -> jdbc.execute(Order.class, session -> session.newEntity(outsider, OrderDetail::new))).getMessage()
+				.contains("not created"));
 		assertTrue(assertThrows(TreeWriteException.class,
 				() -> jdbc.execute(Order.class, session -> session.newEntity(() -> null))).getMessage()
-						.contains("returned null"));
+				.contains("returned null"));
 		assertTrue(assertThrows(TreeWriteException.class,
 				() -> jdbc.execute(Order.class, session -> session.newEntity(OrderDetail::new))).getMessage()
-						.contains("not the root"));
+				.contains("not the root"));
 		assertTrue(assertThrows(TreeWriteException.class, () -> jdbc.execute(Order.class, session -> {
 			final Order order = session.newEntity(Order::new);
 			session.newEntity(order, DetailNote::new);
@@ -269,8 +269,8 @@ class TreeInsertH2Test {
 	@Test
 	void callbackFailurePropagatesAndRollsBack() {
 		final IllegalStateException failure = new IllegalStateException("business rule");
-		final RuntimeException thrown = assertThrows(RuntimeException.class, () -> jdbc.execute(Order.class,
-				WriteOptions.defaults().batchSize(1), session -> {
+		final RuntimeException thrown = assertThrows(RuntimeException.class,
+				() -> jdbc.execute(Order.class, WriteOptions.defaults().batchSize(1), session -> {
 					session.newEntity(Order::new).setCustomer("a");
 					session.newEntity(Order::new).setCustomer("b");
 					session.newEntity(Order::new).setCustomer("c");
@@ -328,18 +328,20 @@ class TreeInsertH2Test {
 
 	@Test
 	void treeMappingErrors() {
-		assertTrue(assertThrows(MappingException.class,
-				() -> SqlappJdbcClient.builder(database).schema(catalog).register(OrderWithUnregisteredChild.class).build())
+		assertTrue(
+				assertThrows(MappingException.class,
+						() -> SqlappJdbcClient.builder(database).schema(catalog)
+								.register(OrderWithUnregisteredChild.class).build())
 						.getMessage().contains("not registered"));
 		final SqlappJdbcClient partial = SqlappJdbcClient.builder(database).schema(catalog)
 				.register(OrderWithPartialDetails.class, PartialDetail.class).build();
 		assertTrue(assertThrows(MappingException.class, () -> partial.insertTree(new OrderWithPartialDetails()))
 				.getMessage().contains("does not map [qty]"));
-		assertTrue(assertThrows(MappingException.class,
-				() -> SqlappJdbcClient.builder(database).schema(catalog)
+		assertTrue(
+				assertThrows(MappingException.class, () -> SqlappJdbcClient.builder(database).schema(catalog)
 						.register(EntityMapping.of(Invoice.class).child(Order.class))
-						.register(EntityMapping.of(Order.class).exclude("details")).register(InvoiceLine.class)
-						.build()).getMessage().contains("exactly one foreign key"),
+						.register(EntityMapping.of(Order.class).exclude("details")).register(InvoiceLine.class).build())
+						.getMessage().contains("exactly one foreign key"),
 				"relationships are resolved when the client is built");
 	}
 }

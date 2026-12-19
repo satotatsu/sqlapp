@@ -107,7 +107,13 @@ public final class SqlQuery<T> {
 	 * before returning.
 	 */
 	public List<T> list() {
-		return read(Integer.MAX_VALUE, (rows, more) -> rows);
+		return read((resultSet, mapper) -> {
+			final List<T> rows = new ArrayList<>();
+			while (resultSet.next()) {
+				rows.add(mapper.mapRow(resultSet, rows.size()));
+			}
+			return rows;
+		});
 	}
 
 	/**
@@ -116,11 +122,11 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException when more than one row is returned
 	 */
 	public Optional<T> optional() {
-		return read(2, (rows, more) -> {
-			if (rows.size() > 1) {
-				throw new IncorrectResultSizeException("0 or 1", rows.size(), source.identity());
+		return read((resultSet, mapper) -> {
+			if (!resultSet.next()) {
+				return Optional.empty();
 			}
-			return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.get(0));
+			return Optional.ofNullable(onlyRow(resultSet, mapper, "0 or 1"));
 		});
 	}
 
@@ -130,32 +136,37 @@ public final class SqlQuery<T> {
 	 * @throws IncorrectResultSizeException for zero or more than one row
 	 */
 	public T single() {
-		return read(2, (rows, more) -> {
-			if (rows.size() != 1) {
-				throw new IncorrectResultSizeException("exactly 1", rows.size(), source.identity());
+		return read((resultSet, mapper) -> {
+			if (!resultSet.next()) {
+				throw new IncorrectResultSizeException("exactly 1", 0, source.identity());
 			}
-			return rows.get(0);
+			return onlyRow(resultSet, mapper, "exactly 1");
 		});
 	}
 
-	@FunctionalInterface
-	private interface RowsHandler<T, R> {
-		R handle(List<T> rows, boolean more);
+	/**
+	 * Maps the current row and fails, without mapping it, when another one follows.
+	 */
+	private T onlyRow(final ResultSet resultSet, final RowMapper<T> mapper, final String expected) throws SQLException {
+		final T row = mapper.mapRow(resultSet, 0);
+		if (resultSet.next()) {
+			throw new IncorrectResultSizeException(expected, 2, source.identity());
+		}
+		return row;
 	}
 
-	private <R> R read(final int maxRows, final RowsHandler<T, R> handler) {
+	@FunctionalInterface
+	private interface RowsReader<T, R> {
+		R read(ResultSet resultSet, RowMapper<T> mapper) throws SQLException;
+	}
+
+	private <R> R read(final RowsReader<T, R> reader) {
 		return client.withConnection(source.identity(), lease -> {
 			final Dialect dialect = client.dialect(lease);
 			try (EvaluatedSql evaluated = evaluate(source, dialect);
 					PreparedStatement statement = evaluated.prepareQuery(lease.connection(), fetchSize, queryTimeout);
 					ResultSet resultSet = statement.executeQuery()) {
-				final RowMapper<T> mapper = mapper(resultSet);
-				final List<T> rows = new ArrayList<>();
-				int row = 0;
-				while (row < maxRows && resultSet.next()) {
-					rows.add(mapper.mapRow(resultSet, row++));
-				}
-				return handler.handle(rows, row >= maxRows);
+				return reader.read(resultSet, mapper(resultSet));
 			} catch (final IOException e) {
 				throw new SqlappJdbcException("Cannot release evaluated bind resources", source.identity(), e);
 			}
@@ -189,7 +200,8 @@ public final class SqlQuery<T> {
 		try {
 			lease = client.connectionProvider().acquire();
 		} catch (final SQLException e) {
-			throw client.exceptionTranslator().apply(SqlappJdbcClient.translate("Cannot acquire a connection", e, identity));
+			throw client.exceptionTranslator()
+					.apply(SqlappJdbcClient.translate("Cannot acquire a connection", e, identity));
 		}
 		final ResultCursor.Resources resources = new ResultCursor.Resources(lease);
 		try {
@@ -438,19 +450,7 @@ public final class SqlQuery<T> {
 		} else {
 			node = client.parse(sqlSource.text(), dialect, sqlSource.identity());
 		}
-		return EvaluatedSql.evaluate(node, resolveParameters(), sqlSource.identity(), dialect);
-	}
-
-	private Map<String, Object> resolveParameters() {
-		final Map<String, Object> values = new LinkedHashMap<>();
-		parameters.forEach((name, value) -> {
-			if (value instanceof SqlStatement.ParameterSupplier supplier) {
-				values.put(name, supplier.supplier().get());
-			} else {
-				values.put(name, value);
-			}
-		});
-		return values;
+		return EvaluatedSql.evaluate(node, parameters, sqlSource.identity(), dialect);
 	}
 
 	private RowMapper<T> mapper(final ResultSet resultSet) throws SQLException {

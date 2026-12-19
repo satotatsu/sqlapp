@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,16 +80,17 @@ class TreeTraversalH2Test {
 		WriteFixture.create(database, SqlappJdbcClient.builder(database).build().dialect(), catalog);
 		jdbc = SqlappJdbcClient.builder(database).schema(catalog)
 				.register(Order.class, OrderDetail.class, DetailNote.class, Invoice.class, InvoiceLine.class).build();
-		// alice READY (pen 2 with a note, ink 1), bob READY (cup 3), carol HOLD (tea 4), dave READY (none)
+		// alice READY (pen 2 with a note, ink 1), bob READY (cup 3), carol HOLD (tea
+		// 4), dave READY (none)
 		final Order alice = order("alice", "READY", new OrderDetail("pen", 2, new DetailNote("fragile")),
 				new OrderDetail("ink", 1));
 		final Order bob = order("bob", "READY", new OrderDetail("cup", 3));
 		final Order carol = order("carol", "HOLD", new OrderDetail("tea", 4));
 		final Order dave = order("dave", "READY");
 		jdbc.batchInsertTree(List.of(alice, bob, carol, dave));
-		jdbc.batchInsertTree(List.of(
-				new Invoice(1, "first", List.of(new InvoiceLine(null, 1, "a"), new InvoiceLine(null, 2, "b"))),
-				new Invoice(2, "second", List.of(new InvoiceLine(null, 1, "c")))));
+		jdbc.batchInsertTree(
+				List.of(new Invoice(1, "first", List.of(new InvoiceLine(null, 1, "a"), new InvoiceLine(null, 2, "b"))),
+						new Invoice(2, "second", List.of(new InvoiceLine(null, 1, "c")))));
 		database.events.clear();
 	}
 
@@ -349,15 +349,16 @@ class TreeTraversalH2Test {
 					if (line.lineNo() == 2) {
 						session.delete(line);
 					} else {
-						session.update(line, new InvoiceLine(line.invoiceNo(), line.lineNo(), line.item().toUpperCase()));
+						session.update(line,
+								new InvoiceLine(line.invoiceNo(), line.lineNo(), line.item().toUpperCase()));
 					}
 				}
 			}
 		});
 		assertEquals(4, result.getUpdateCount(), "two invoices and two lines");
 		assertEquals(1, result.getDeleteCount());
-		assertEquals(List.of("first?", "second?"), jdbc.sql("SELECT \"title\" FROM \"invoice\" ORDER BY \"invoice_no\"")
-				.query(String.class).list());
+		assertEquals(List.of("first?", "second?"),
+				jdbc.sql("SELECT \"title\" FROM \"invoice\" ORDER BY \"invoice_no\"").query(String.class).list());
 		assertEquals(List.of(new LineRow(1, 1, "A"), new LineRow(2, 1, "C")), lines());
 		assertTrue(failure(Invoice.class, session -> {
 			session.select(Invoice.class);
@@ -482,8 +483,8 @@ class TreeTraversalH2Test {
 				() -> TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhost/x")));
 		assertThrows(EntitySession.SessionFailure.class, () -> TreeTraversalProfiles
 				.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x")));
-		assertEquals("hsqldb-in-process", TreeTraversalProfiles
-				.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:mem:x")).mode());
+		assertEquals("hsqldb-in-process",
+				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:mem:x")).mode());
 	}
 
 	static Connection connection(final String driverName, final String url) {

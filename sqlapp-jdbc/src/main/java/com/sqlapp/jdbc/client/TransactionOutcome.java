@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 /** Transaction state of a write when the client returned or failed. */
@@ -34,8 +33,8 @@ public enum TransactionOutcome {
 	/** The client owned the transaction but nothing was written to commit. */
 	NOT_REQUIRED,
 	/**
-	 * The client owned the transaction but commit or rollback failed, so the
-	 * final state is unknown.
+	 * The client owned the transaction but commit or rollback failed, so the final
+	 * state is unknown.
 	 */
 	UNKNOWN
 }

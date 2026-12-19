@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.sql.Connection;
@@ -76,8 +75,8 @@ final class TreeTraversalProfiles {
 							"Root rows are processed in batches of the root batch size; child rows are loaded"
 									+ " per root batch."));
 		}
-		throw unsupported("Typed tree traversal (select/next) has no verified same-connection profile for "
-				+ driverName + "; it is available for embedded H2 and in-process HSQLDB. Use the query API"
+		throw unsupported("Typed tree traversal (select/next) has no verified same-connection profile for " + driverName
+				+ "; it is available for embedded H2 and in-process HSQLDB. Use the query API"
 				+ " (sql(...).stream()) and the client write methods instead");
 	}
 

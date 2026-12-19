@@ -22,6 +22,7 @@ package com.sqlapp.jdbc.spring;
 
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import javax.sql.DataSource;
 
@@ -29,6 +30,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
+import org.springframework.util.function.SingletonSupplier;
 
 import com.sqlapp.jdbc.client.ExceptionTranslator;
 
@@ -42,14 +44,21 @@ import com.sqlapp.jdbc.client.ExceptionTranslator;
  */
 public final class SpringExceptionTranslator implements ExceptionTranslator {
 
-	private final SQLExceptionTranslator translator;
+	private final Supplier<SQLExceptionTranslator> translator;
 
+	/**
+	 * Translates with the error codes of the database. The database is asked for
+	 * its product name at the first failure, not here: creating a client uses no
+	 * connection.
+	 */
 	public SpringExceptionTranslator(final DataSource dataSource) {
-		this(new SQLErrorCodeSQLExceptionTranslator(Objects.requireNonNull(dataSource, "dataSource")));
+		Objects.requireNonNull(dataSource, "dataSource");
+		this.translator = SingletonSupplier.of(() -> new SQLErrorCodeSQLExceptionTranslator(dataSource));
 	}
 
 	public SpringExceptionTranslator(final SQLExceptionTranslator translator) {
-		this.translator = Objects.requireNonNull(translator, "translator");
+		Objects.requireNonNull(translator, "translator");
+		this.translator = () -> translator;
 	}
 
 	@Override
@@ -61,7 +70,7 @@ public final class SpringExceptionTranslator implements ExceptionTranslator {
 		if (sqlException == null) {
 			return failure;
 		}
-		DataAccessException translated = translator.translate("sqlapp-jdbc", null, sqlException);
+		DataAccessException translated = translator.get().translate("sqlapp-jdbc", null, sqlException);
 		if (translated == null) {
 			translated = new UncategorizedSQLException("sqlapp-jdbc", null, sqlException);
 		}

@@ -20,14 +20,18 @@
 
 package com.sqlapp.jdbc.spring;
 
+import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
 
 import javax.sql.DataSource;
 
+import org.springframework.jdbc.datasource.ConnectionHolder;
 import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.ReflectionUtils;
 
 import com.sqlapp.jdbc.client.ConnectionProvider;
 import com.sqlapp.jdbc.client.WriteException;
@@ -48,6 +52,39 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 
 	public SpringConnectionProvider(final DataSource dataSource) {
 		this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
+	}
+
+	/**
+	 * Whether the transaction manager of the active transaction has bound a
+	 * connection of the DataSource. A holder alone does not prove it: while a
+	 * transaction of another DataSource is active, {@link DataSourceUtils} binds a
+	 * plain connection, whose changes nobody commits.
+	 */
+	private boolean isManagedByTransaction() {
+		DataSource target = dataSource;
+		while (target != null) {
+			if (TransactionSynchronizationManager.getResource(target) instanceof final ConnectionHolder holder) {
+				// DataSourceUtils marks its own holders as synchronized; JPA and Hibernate
+				// transaction managers do not. A JDBC transaction manager also marks them,
+				// and is recognized by the active transaction.
+				return !holder.isSynchronizedWithTransaction() || isTransactionActive(holder);
+			}
+			if (target instanceof final TransactionAwareDataSourceProxy proxy) {
+				target = proxy.getTargetDataSource();
+			} else {
+				break;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isTransactionActive(final ConnectionHolder holder) {
+		final Method method = ReflectionUtils.findMethod(ConnectionHolder.class, "isTransactionActive");
+		if (method == null) {
+			return false;
+		}
+		ReflectionUtils.makeAccessible(method);
+		return Boolean.TRUE.equals(ReflectionUtils.invokeMethod(method, holder));
 	}
 
 	public DataSource getDataSource() {
@@ -73,14 +110,12 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 			throw new WriteException("The current Spring transaction is read-only",
 					WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 		}
-		final Connection connection = getConnection();
-		if (!DataSourceUtils.isConnectionTransactional(connection, dataSource)) {
-			DataSourceUtils.releaseConnection(connection, dataSource);
+		if (!isManagedByTransaction()) {
 			throw new WriteException("The active Spring transaction does not manage this DataSource;"
 					+ " use a transaction manager for the client's DataSource",
 					WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 		}
-		return lease(connection, false);
+		return lease(getConnection(), false);
 	}
 
 	private Connection getConnection() throws SQLException {
@@ -109,6 +144,15 @@ public final class SpringConnectionProvider implements ConnectionProvider {
 			@Override
 			public void release() {
 				DataSourceUtils.releaseConnection(connection, dataSource);
+			}
+
+			@Override
+			public void discard() throws SQLException {
+				if (owns) {
+					ConnectionLease.super.discard();
+				} else {
+					release();
+				}
 			}
 		};
 	}

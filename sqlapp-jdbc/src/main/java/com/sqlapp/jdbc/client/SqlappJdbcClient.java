@@ -70,10 +70,7 @@ import com.sqlapp.jdbc.sql.node.SqlNode;
  * </p>
  *
  * <pre>{@code
- * var jdbc = SqlappJdbcClient.builder(dataSource)
- *     .schema(catalog)
- *     .register(Employee.class)
- *     .build();
+ * var jdbc = SqlappJdbcClient.builder(dataSource).schema(catalog).register(Employee.class).build();
  * WriteResult<Employee> inserted = jdbc.insert(employee); // generated id written back
  * jdbc.update(employee);
  * jdbc.batchMerge(employees); // native UPSERT only
@@ -204,8 +201,8 @@ public final class SqlappJdbcClient {
 	// ---- object writes ---------------------------------------------------------
 
 	/**
-	 * Inserts one entity. Database-generated properties must be null; their
-	 * values are written back to a mutable entity and returned in the result.
+	 * Inserts one entity. Database-generated properties must be null; their values
+	 * are written back to a mutable entity and returned in the result.
 	 */
 	public <T> WriteResult<T> insert(final T entity) {
 		return insert(entity, WriteOptions.defaults());
@@ -225,11 +222,11 @@ public final class SqlappJdbcClient {
 	}
 
 	/**
-	 * Writes the full state of the mapped non-key columns, nulls included,
-	 * matching every primary-key column. It is not a patch: use
+	 * Writes the full state of the mapped non-key columns, nulls included, matching
+	 * every primary-key column. It is not a patch: use
 	 * {@link #updateColumns(Object, String...)} for partial changes, and for
-	 * objects that do not hold complete state. Zero affected rows is reported,
-	 * not raised.
+	 * objects that do not hold complete state. Zero affected rows is reported, not
+	 * raised.
 	 */
 	public <T> WriteResult<T> update(final T entity) {
 		return update(entity, WriteOptions.defaults());
@@ -278,8 +275,8 @@ public final class SqlappJdbcClient {
 	/**
 	 * UPSERT with the dialect's native statement on the primary key or
 	 * {@link WriteOptions#matchKey(String...)}. Every match-key value must be
-	 * non-null. Dialects without a verified native strategy are refused; there
-	 * is no SELECT-then-INSERT or UPDATE-then-INSERT fallback.
+	 * non-null. Dialects without a verified native strategy are refused; there is
+	 * no SELECT-then-INSERT or UPDATE-then-INSERT fallback.
 	 */
 	public <T> WriteResult<T> merge(final T entity) {
 		return merge(entity, WriteOptions.defaults());
@@ -298,11 +295,12 @@ public final class SqlappJdbcClient {
 		return write(WriteOperation.MERGE, list(entities), options, null);
 	}
 
-	// ---- object trees -------------------------------------------------------------
+	// ---- object trees
+	// -------------------------------------------------------------
 
 	/**
-	 * Inserts a root entity and every descendant reachable through declared
-	 * child collections ({@link DbChildren}), parent first. Generated parent keys
+	 * Inserts a root entity and every descendant reachable through declared child
+	 * collections ({@link DbChildren}), parent first. Generated parent keys
 	 * propagate to the children. A null or absent child collection inserts no
 	 * children; it never deletes anything.
 	 */
@@ -323,28 +321,28 @@ public final class SqlappJdbcClient {
 		Objects.requireNonNull(roots, "roots");
 		final List<Object> list = new ArrayList<>(roots);
 		if (list.isEmpty() || list.get(0) == null) {
-			throw exceptionTranslator.apply(new TreeWriteException("No root entity", WriteException.Reason.INVALID_INPUT,
-					null, null));
+			throw exceptionTranslator
+					.apply(new TreeWriteException("No root entity", WriteException.Reason.INVALID_INPUT, null, null));
 		}
 		return executeTree(list.get(0).getClass(), options, session -> list.forEach(session::insertGraph));
 	}
 
 	/**
 	 * Runs the callback with an entity session for the tree below the root type,
-	 * then executes every registered insertion and every explicit update or
-	 * delete mark in root batches and commits once (or leaves a caller/Spring
-	 * transaction pending). The session can create new trees with
+	 * then executes every registered insertion and every explicit update or delete
+	 * mark in root batches and commits once (or leaves a caller/Spring transaction
+	 * pending). The session can create new trees with
 	 * {@link EntitySession#newEntity(java.util.function.Supplier)} or traverse
 	 * selected rows with {@link EntitySession#select(Class)} and
-	 * {@link EntitySession#next(Class)}; traversal needs a verified driver
-	 * profile (embedded H2, in-process HSQLDB).
+	 * {@link EntitySession#next(Class)}; traversal needs a verified driver profile
+	 * (embedded H2, in-process HSQLDB).
 	 *
 	 * <pre>{@code
 	 * jdbc.execute(Order.class, session -> {
-	 *     Order order = session.newEntity(Order::new);
-	 *     order.setCustomerId(customerId);
-	 *     OrderLine line = session.newEntity(order, OrderLine::new);
-	 *     line.setQuantity(1);
+	 * 	Order order = session.newEntity(Order::new);
+	 * 	order.setCustomerId(customerId);
+	 * 	OrderLine line = session.newEntity(order, OrderLine::new);
+	 * 	line.setQuantity(1);
 	 * });
 	 * }</pre>
 	 */
@@ -393,7 +391,9 @@ public final class SqlappJdbcClient {
 		}
 		final boolean owns = lease.ownsTransaction();
 		boolean restoreAutoCommit = false;
-		RuntimeException failure = null;
+		Throwable failure = null;
+		// A failure of the application's callback propagates unchanged.
+		boolean callbackFailure = false;
 		EntitySession session = null;
 		// Until the outcome is known, an owned connection is discarded rather than
 		// restored: restoring auto-commit would commit pending work.
@@ -403,15 +403,16 @@ public final class SqlappJdbcClient {
 			final Connection connection = lease.connection();
 			if (connection.getAutoCommit()) {
 				if (!owns) {
-					throw new TreeWriteException("Writes on a borrowed connection require auto-commit disabled so the"
-							+ " caller controls the transaction", WriteException.Reason.TRANSACTION_REQUIRED, null,
-							null);
+					throw new TreeWriteException(
+							"Writes on a borrowed connection require auto-commit disabled so the"
+									+ " caller controls the transaction",
+							WriteException.Reason.TRANSACTION_REQUIRED, null, null);
 				}
 				connection.setAutoCommit(false);
 				restoreAutoCommit = true;
 			}
 			final com.sqlapp.jdbc.sql.JdbcTreeDataSession tree = new com.sqlapp.jdbc.sql.JdbcTreeDataSession(connection,
-					plan.tables(), plan::selects);
+					plan.tables(), plan::selects, dialect(lease));
 			tree.setRootBatchSize(options.getBatchSize());
 			tree.setTableOperationMode(com.sqlapp.jdbc.sql.JdbcTreeDataSession.TableOperationMode.NONE);
 			final var tableOptions = tree.getTableOptions();
@@ -436,7 +437,6 @@ public final class SqlappJdbcClient {
 					entitySession.rootCount(), entitySession.updateCount(), entitySession.deleteCount(), execution,
 					outcome(execution.remainingTransaction()), diagnostics);
 			unconfirmed = false;
-			return completed;
 		} catch (final TreeWriteException e) {
 			// Raised before the tree execution starts, or by the callback; the
 			// attached execution evidence, when present, tells how the transaction
@@ -445,13 +445,14 @@ public final class SqlappJdbcClient {
 					.map(execution -> outcome(execution.remainingTransaction()) == TransactionOutcome.UNKNOWN)
 					.orElse(false);
 			failure = e;
-			throw exceptionTranslator.apply(e);
 		} catch (final SQLException | RuntimeException e) {
 			final com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult execution = com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure
 					.result(e).orElse(null);
 			final TransactionOutcome outcome = execution != null ? outcome(execution.remainingTransaction())
 					: owns ? TransactionOutcome.ROLLED_BACK : TransactionOutcome.PENDING;
 			unconfirmed = outcome == TransactionOutcome.UNKNOWN;
+			final boolean commitFailed = owns && execution != null && execution.failure() != null
+					&& execution.failure().phase() == com.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.Phase.COMMIT;
 			final TreeWriteResult partial = session == null ? null
 					: new TreeWriteResult(root, session.generated(), session.entityCount(), session.rootCount(),
 							session.updateCount(), session.deleteCount(), execution, outcome, diagnostics);
@@ -461,32 +462,58 @@ public final class SqlappJdbcClient {
 				for (final Throwable suppressed : e.getSuppressed()) {
 					failure.addSuppressed(suppressed);
 				}
-				throw exceptionTranslator.apply(failure);
-			}
-			if (e instanceof SQLException || e instanceof SqlappJdbcException) {
-				failure = new TreeWriteException("Tree execution failed: " + e.getMessage()
-						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
+			} else if (commitFailed) {
+				failure = new TreeWriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
+						WriteException.Reason.COMMIT_FAILED, partial, e);
+			} else if (e instanceof SQLException || e instanceof SqlappJdbcException) {
+				failure = new TreeWriteException(
+						"Tree execution failed: " + e.getMessage()
+								+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction"
+										: ""),
 						e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
 								: WriteException.Reason.EXECUTION_FAILED,
 						partial, e);
-				throw exceptionTranslator.apply(failure);
+			} else {
+				// The tree execution evidence is attached as a suppressed exception.
+				failure = e;
+				callbackFailure = true;
 			}
-			// A failure of the application's callback propagates unchanged, with the
-			// tree execution evidence attached as a suppressed exception.
-			failure = (RuntimeException) e;
-			throw failure;
-		} finally {
-			final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
-			if (cleanup != null) {
-				if (failure != null) {
-					failure.addSuppressed(cleanup);
-				} else if (completed != null) {
-					throw exceptionTranslator.apply(new TreeWriteException("The tree write completed with transaction"
-							+ " outcome " + completed.getTransactionOutcome() + ", but cleaning up the connection failed: "
-							+ cleanup, WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
-				}
-			}
+		} catch (final Error e) {
+			unconfirmed = com.sqlapp.jdbc.sql.JdbcTreeDataExecutionFailure.result(e)
+					.map(execution -> outcome(execution.remainingTransaction()) == TransactionOutcome.UNKNOWN)
+					.orElse(true);
+			failure = e;
 		}
+		final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
+		if (failure != null) {
+			throw callbackFailure ? (RuntimeException) withCleanup(failure, cleanup) : thrown(failure, cleanup);
+		}
+		if (cleanup != null) {
+			throw exceptionTranslator.apply(new TreeWriteException(
+					"The tree write completed with transaction" + " outcome " + completed.getTransactionOutcome()
+							+ ", but cleaning up the connection failed: " + cleanup,
+					WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
+		}
+		return completed;
+	}
+
+	private static Throwable withCleanup(final Throwable failure, final Throwable cleanup) {
+		if (cleanup != null && cleanup != failure) {
+			failure.addSuppressed(cleanup);
+		}
+		return failure;
+	}
+
+	/**
+	 * The exception to throw for a failure. The cleanup failure is attached before
+	 * the translation, which may replace the exception. An Error is thrown as is.
+	 */
+	private RuntimeException thrown(final Throwable failure, final Throwable cleanup) {
+		withCleanup(failure, cleanup);
+		if (failure instanceof final Error error) {
+			throw error;
+		}
+		return exceptionTranslator.apply((RuntimeException) failure);
 	}
 
 	private static TransactionOutcome outcome(
@@ -510,8 +537,8 @@ public final class SqlappJdbcClient {
 		return new ArrayList<>(entities);
 	}
 
-	private <T> WriteResult<T> write(final WriteOperation operation, final List<T> inputs,
-			final WriteOptions options, final Set<String> updateProperties) {
+	private <T> WriteResult<T> write(final WriteOperation operation, final List<T> inputs, final WriteOptions options,
+			final Set<String> updateProperties) {
 		Objects.requireNonNull(options, "options");
 		final EntityBinding binding;
 		final EntityWriter.Run<T> run;
@@ -525,7 +552,7 @@ public final class SqlappJdbcClient {
 			binding = binding(inputs.get(0).getClass());
 			run = new EntityWriter.Run<>(operation, binding);
 			try {
-				EntityWriter.requireSameBinding(inputs, binding);
+				EntityWriter.requireSameBinding(inputs, binding, this::binding);
 				EntityWriter.validateOptions(binding, operation, options, updateProperties);
 			} catch (final EntityWriter.WriteFailure e) {
 				throw new WriteException(e.getMessage(), e.reason, run.result(null), e.getCause());
@@ -543,88 +570,78 @@ public final class SqlappJdbcClient {
 							WriteException.Reason.TRANSACTION_REQUIRED, run.result(null), e));
 		}
 		final boolean owns = lease.ownsTransaction();
-		Boolean restoreAutoCommit = null;
-		RuntimeException failure = null;
-		Throwable primary = null;
+		boolean restoreAutoCommit = false;
 		boolean unconfirmed = false;
+		boolean committing = false;
+		Throwable failure = null;
 		WriteResult<T> completed = null;
 		try {
 			final Connection connection = lease.connection();
-			if (owns) {
-				if (connection.getAutoCommit()) {
-					connection.setAutoCommit(false);
-					restoreAutoCommit = Boolean.TRUE;
+			if (connection.getAutoCommit()) {
+				if (!owns) {
+					throw new EntityWriter.WriteFailure(WriteException.Reason.TRANSACTION_REQUIRED,
+							"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
+									+ " transaction; start a transaction before writing",
+							null);
 				}
-			} else if (connection.getAutoCommit()) {
-				throw new EntityWriter.WriteFailure(WriteException.Reason.TRANSACTION_REQUIRED,
-						"Writes on a borrowed connection require auto-commit disabled so the caller controls the"
-								+ " transaction; start a transaction before writing",
-						null);
+				connection.setAutoCommit(false);
+				restoreAutoCommit = true;
 			}
-			final Dialect dialect = dialect(lease);
-			writer.execute(run, connection, dialect, inputs, options, updateProperties);
-			if (!owns) {
-				completed = run.result(TransactionOutcome.PENDING);
-				return completed;
-			}
-			try {
+			writer.execute(run, connection, dialect(lease), inputs, options, updateProperties, owns);
+			if (owns) {
+				committing = true;
 				connection.commit();
-			} catch (final SQLException e) {
+			}
+			completed = run.result(owns ? TransactionOutcome.COMMITTED : TransactionOutcome.PENDING);
+		} catch (final SQLException | RuntimeException e) {
+			if (committing) {
 				unconfirmed = true;
 				failure = new WriteException("Commit failed; the transaction outcome is unknown: " + e.getMessage(),
 						WriteException.Reason.COMMIT_FAILED, run.result(TransactionOutcome.UNKNOWN), e);
-				throw failure;
+			} else {
+				final EntityWriter.WriteFailure writeFailure = e instanceof final EntityWriter.WriteFailure f ? f
+						: null;
+				final WriteException.Reason reason = writeFailure != null ? writeFailure.reason
+						: e instanceof MappingException ? WriteException.Reason.INVALID_INPUT
+								: WriteException.Reason.EXECUTION_FAILED;
+				final TransactionOutcome outcome = owns ? rollback(lease, e)
+						: reason == WriteException.Reason.TRANSACTION_REQUIRED ? TransactionOutcome.NOT_REQUIRED
+								: TransactionOutcome.PENDING;
+				// An unrestored session setting makes the connection unsafe to reuse.
+				unconfirmed = outcome == TransactionOutcome.UNKNOWN || run.sessionStateUnknown;
+				failure = new WriteException((writeFailure != null ? e.getMessage() : String.valueOf(e))
+						+ (outcome == TransactionOutcome.PENDING ? "; the caller must roll back its transaction" : ""),
+						reason, run.result(outcome), writeFailure != null ? e.getCause() : e);
+				if (writeFailure != null) {
+					for (final Throwable suppressed : e.getSuppressed()) {
+						failure.addSuppressed(suppressed);
+					}
+				}
 			}
-			completed = run.result(TransactionOutcome.COMMITTED);
-			return completed;
-		} catch (final WriteException e) {
+		} catch (final Error e) {
 			failure = e;
-			primary = e;
-			throw exceptionTranslator.apply(e);
-		} catch (final Throwable e) {
-			primary = e;
-			final TransactionOutcome outcome = owns ? rollback(lease, e) : TransactionOutcome.PENDING;
-			unconfirmed = outcome == TransactionOutcome.UNKNOWN;
-			final WriteException.Reason reason = e instanceof EntityWriter.WriteFailure
-					? ((EntityWriter.WriteFailure) e).reason
-					: e instanceof MappingException ? WriteException.Reason.GENERATED_VALUES
-							: WriteException.Reason.EXECUTION_FAILED;
-			final Throwable cause = e instanceof EntityWriter.WriteFailure ? e.getCause() : e;
-			if (e instanceof Error) {
-				throw (Error) e;
-			}
-			final WriteException wrapped = new WriteException(
-					(e instanceof EntityWriter.WriteFailure ? e.getMessage() : String.valueOf(e))
-							+ (outcome == TransactionOutcome.PENDING
-									? "; the caller must roll back its transaction" : ""),
-					reason, run.result(outcome), cause);
-			if (e instanceof EntityWriter.WriteFailure) {
-				for (final Throwable suppressed : e.getSuppressed()) {
-					wrapped.addSuppressed(suppressed);
-				}
-			}
-			failure = wrapped;
-			primary = wrapped;
-			throw exceptionTranslator.apply(wrapped);
-		} finally {
-			final Throwable cleanup = endLease(lease, restoreAutoCommit != null, unconfirmed);
-			if (cleanup != null) {
-				if (primary != null) {
-					primary.addSuppressed(cleanup);
-				} else if (completed != null) {
-					throw exceptionTranslator.apply(new WriteException("The write completed with transaction outcome "
-							+ completed.getTransactionOutcome() + ", but cleaning up the connection failed: " + cleanup,
-							WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
-				}
-			}
+			unconfirmed = committing || owns && rollback(lease, e) == TransactionOutcome.UNKNOWN
+					|| run.sessionStateUnknown;
 		}
+		final Throwable cleanup = endLease(lease, restoreAutoCommit, unconfirmed);
+		if (failure != null) {
+			throw thrown(failure, cleanup);
+		}
+		if (cleanup != null) {
+			throw exceptionTranslator.apply(new WriteException(
+					"The write completed with transaction outcome " + completed.getTransactionOutcome()
+							+ ", but cleaning up the connection failed: " + cleanup,
+					WriteException.Reason.CLEANUP_FAILED, completed, cleanup));
+		}
+		return completed;
 	}
 
 	/**
 	 * Ends a lease after a write. An owned connection whose transaction end is
 	 * unconfirmed is discarded without restoring auto-commit, which would commit
 	 * pending work; otherwise auto-commit is restored when the client changed it
-	 * and the lease is released. Returns the first cleanup failure, or null.
+	 * and the lease is released, or discarded when that fails. Returns the first
+	 * cleanup failure, or null.
 	 */
 	static Throwable endLease(final ConnectionProvider.ConnectionLease lease, final boolean restoreAutoCommit,
 			final boolean unconfirmed) {
@@ -645,7 +662,12 @@ public final class SqlappJdbcClient {
 			}
 		}
 		try {
-			lease.release();
+			if (failure == null) {
+				lease.release();
+			} else {
+				// A pool must not hand out a connection left without auto-commit.
+				lease.discard();
+			}
 		} catch (final SQLException | RuntimeException e) {
 			if (failure == null) {
 				failure = e;
@@ -766,26 +788,29 @@ public final class SqlappJdbcClient {
 		} catch (final SQLException e) {
 			throw exceptionTranslator.apply(translate("Cannot acquire a connection", e, sourceIdentity));
 		}
-		RuntimeException primary = null;
+		R result = null;
+		Throwable failure = null;
 		try {
-			return callback.apply(lease);
-		} catch (final Throwable e) {
-			primary = translate("JDBC operation failed", e, sourceIdentity);
-			throw primary;
-		} finally {
-			try {
-				lease.release();
-			} catch (final SQLException | RuntimeException e) {
-				if (primary != null) {
-					primary.addSuppressed(e);
-				} else {
-					primary = translate("Cannot release the connection", e, sourceIdentity);
-				}
-			}
-			if (primary != null) {
-				throw exceptionTranslator.apply(primary);
-			}
+			result = callback.apply(lease);
+		} catch (final Error e) {
+			failure = e;
+		} catch (final SQLException | RuntimeException e) {
+			failure = translate("JDBC operation failed", e, sourceIdentity);
 		}
+		Throwable cleanup = null;
+		try {
+			lease.release();
+		} catch (final SQLException | RuntimeException e) {
+			cleanup = e;
+		}
+		if (failure == null && cleanup != null) {
+			failure = translate("Cannot release the connection", cleanup, sourceIdentity);
+			cleanup = null;
+		}
+		if (failure != null) {
+			throw thrown(failure, cleanup);
+		}
+		return result;
 	}
 
 	static RuntimeException translate(final String message, final Throwable failure, final String sourceIdentity) {
@@ -889,9 +914,8 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Registers the tables of a catalog for object mappings. No database
-		 * metadata is read; import the Schema explicitly, for example from Schema
-		 * XML.
+		 * Registers the tables of a catalog for object mappings. No database metadata
+		 * is read; import the Schema explicitly, for example from Schema XML.
 		 */
 		public Builder schema(final Catalog catalog) {
 			Objects.requireNonNull(catalog, "catalog");
@@ -923,8 +947,8 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Registers entity types mapped by convention and annotations. Mappings
-		 * are compiled and validated by {@link #build()}.
+		 * Registers entity types mapped by convention and annotations. Mappings are
+		 * compiled and validated by {@link #build()}.
 		 */
 		public Builder register(final Class<?>... types) {
 			Objects.requireNonNull(types, "types");
@@ -942,8 +966,8 @@ public final class SqlappJdbcClient {
 		}
 
 		/**
-		 * Builds the client, compiling registered mappings against the
-		 * registered Schema tables.
+		 * Builds the client, compiling registered mappings against the registered
+		 * Schema tables.
 		 *
 		 * @throws MappingException when a mapping does not resolve unambiguously
 		 */

@@ -93,6 +93,24 @@ class SqlappJdbcSpringTest {
 	}
 
 	@Test
+	void aTransactionOfAnotherDataSourceIsNotEnoughForAWrite() {
+		final DriverManagerDataSource other = new DriverManagerDataSource(
+				"jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "SA", "");
+		final TransactionTemplate otherTransaction = new TransactionTemplate(new DataSourceTransactionManager(other));
+		final WriteException direct = assertThrows(WriteException.class,
+				() -> otherTransaction.executeWithoutResult(status -> jdbc.insert(new Item(1, "a"))));
+		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, direct.getReason());
+		final WriteException afterRead = assertThrows(WriteException.class,
+				() -> otherTransaction.executeWithoutResult(status -> {
+					// The read binds a connection that no transaction manager commits.
+					template.queryForList("SELECT 1");
+					jdbc.insert(new Item(1, "a"));
+				}));
+		assertEquals(WriteException.Reason.TRANSACTION_REQUIRED, afterRead.getReason());
+		assertEquals(List.of(), names());
+	}
+
+	@Test
 	void writesParticipateAndSpringCommits() {
 		final WriteResult<Item> result = transaction.execute(status -> {
 			final WriteResult<Item> inserted = jdbc.insert(new Item(1, "a"));

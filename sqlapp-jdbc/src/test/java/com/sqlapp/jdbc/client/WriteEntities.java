@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 /** Entities used by the write tests. */
@@ -37,8 +36,7 @@ final class WriteEntities {
 		public Employee() {
 		}
 
-		public Employee(final Long id, final String code, final String name, final Integer deptId,
-				final String note) {
+		public Employee(final Long id, final String code, final String name, final Integer deptId, final String note) {
 			this.id = id;
 			this.code = code;
 			this.name = name;

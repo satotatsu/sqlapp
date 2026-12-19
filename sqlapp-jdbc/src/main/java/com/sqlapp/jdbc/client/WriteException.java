@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 /**
@@ -42,13 +41,19 @@ public class WriteException extends SqlappJdbcException {
 		EXECUTION_FAILED,
 		/** Generated values could not be read or written back. */
 		GENERATED_VALUES,
+		/**
+		 * A session setting the client changed, SQL Server IDENTITY_INSERT, could not
+		 * be restored. An owned connection was discarded; the owner of a borrowed
+		 * connection must reset or discard it.
+		 */
+		SESSION_STATE,
 		/** The transaction prerequisite of the connection is not met. */
 		TRANSACTION_REQUIRED,
 		/** Commit failed; the final transaction state is unknown. */
 		COMMIT_FAILED,
 		/**
-		 * The write itself completed, but restoring or releasing the connection
-		 * failed afterwards; the result keeps the transaction outcome.
+		 * The write itself completed, but restoring or releasing the connection failed
+		 * afterwards; the result keeps the transaction outcome.
 		 */
 		CLEANUP_FAILED
 	}

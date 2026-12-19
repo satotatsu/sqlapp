@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.sql.BatchUpdateException;
@@ -35,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -42,6 +42,7 @@ import com.sqlapp.data.db.dialect.Dialect;
 import com.sqlapp.data.db.sql.ColumnSelectionStrategy;
 import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
+import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Index;
@@ -76,7 +77,14 @@ final class EntityWriter {
 
 	/** SQL of one operation and column shape. */
 	private record Plan(Table projection, SqlNode node, List<PropertyBinding> written,
-			List<PropertyBinding> generatedToRead) {
+			List<PropertyBinding> generatedToRead, IdentityInsert identityInsert) {
+	}
+
+	/**
+	 * Session statements around explicit identity values, for dialects that need
+	 * them (SQL Server).
+	 */
+	private record IdentityInsert(String on, String off) {
 	}
 
 	/** Resolved, validated request: what every input writes. */
@@ -103,6 +111,8 @@ final class EntityWriter {
 		String dialect;
 		int executions;
 		int inputCount;
+		/** A session setting changed by the client could not be restored. */
+		boolean sessionStateUnknown;
 
 		Run(final WriteOperation operation, final EntityBinding binding) {
 			this.operation = operation;
@@ -110,8 +120,8 @@ final class EntityWriter {
 		}
 
 		WriteResult<T> result(final TransactionOutcome outcome) {
-			return new WriteResult<>(operation, binding.tableIdentity(), dialect, strategy(), upsert, matchKey,
-					entries, executions, diagnostics, outcome);
+			return new WriteResult<>(operation, binding.tableIdentity(), dialect, strategy(), upsert, matchKey, entries,
+					executions, diagnostics, outcome);
 		}
 
 		private WriteStrategy strategy() {
@@ -141,8 +151,8 @@ final class EntityWriter {
 
 	// ---- validation independent of the dialect --------------------------------
 
-	static void validateOptions(final EntityBinding binding, final WriteOperation operation,
-			final WriteOptions options, final Set<String> updateProperties) {
+	static void validateOptions(final EntityBinding binding, final WriteOperation operation, final WriteOptions options,
+			final Set<String> updateProperties) {
 		for (final String property : options.getUseDatabaseDefault()) {
 			requireProperty(binding, property, "useDatabaseDefault");
 		}
@@ -179,8 +189,8 @@ final class EntityWriter {
 			final String option) {
 		final PropertyBinding found = binding.property(property);
 		if (found == null) {
-			throw invalid(option + " names unknown or unmapped property " + property + " of "
-					+ binding.type().getName());
+			throw invalid(
+					option + " names unknown or unmapped property " + property + " of " + binding.type().getName());
 		}
 		return found;
 	}
@@ -188,7 +198,8 @@ final class EntityWriter {
 	// ---- execution --------------------------------------------------------------
 
 	<T> void execute(final Run<T> run, final Connection connection, final Dialect dialect, final List<T> inputs,
-			final WriteOptions options, final Set<String> updateProperties) throws SQLException {
+			final WriteOptions options, final Set<String> updateProperties, final boolean ownsConnection)
+			throws SQLException {
 		final EntityBinding binding = run.binding;
 		run.dialect = dialect.toString();
 		run.inputCount = inputs.size();
@@ -198,6 +209,15 @@ final class EntityWriter {
 			shapes.add(shape(run, binding, dialect, inputs.get(i), i, options, updateProperties, keyProperties));
 		}
 		countDiagnostics(run, dialect);
+		if (shapes.stream().anyMatch(s -> needsIdentityInsert(run.operation, dialect, s.written()))) {
+			if (!ownsConnection && !options.isIdentityInsertInitiallyOff()) {
+				throw unsupported(dialect + " needs IDENTITY_INSERT for explicit identity values, and the session state"
+						+ " of a caller- or Spring-managed connection is unknown; make sure it is OFF for every table"
+						+ " and set WriteOptions.identityInsertInitiallyOff()");
+			}
+			run.diagnostics.add("IDENTITY_INSERT is ON for " + binding.tableIdentity()
+					+ " only while inputs with explicit identity values run");
+		}
 		final boolean single = inputs.size() == 1;
 		final boolean needsKeys = shapes.stream().anyMatch(s -> !s.generatedToRead().isEmpty());
 		if (needsKeys && dialect.requiresExplicitIdentityValuesForGeneratedKeys()) {
@@ -221,9 +241,9 @@ final class EntityWriter {
 		final boolean dynamic = !options.getDefaultWhenNull().isEmpty()
 				|| (options.isPreserveGeneratedValues() && binding.properties().stream().anyMatch(p -> p.generated()));
 		if (!single) {
-			run.diagnostics.add("Effective batch size " + batchSize + (dynamic
-					? "; batches flush when the per-row SQL shape changes, keeping input order"
-					: "; fixed SQL shape"));
+			run.diagnostics.add("Effective batch size " + batchSize
+					+ (dynamic ? "; batches flush when the per-row SQL shape changes, keeping input order"
+							: "; fixed SQL shape"));
 		}
 		final Batch<T> batch = new Batch<>(run, connection, dialect, batchSize);
 		try {
@@ -245,9 +265,15 @@ final class EntityWriter {
 				batch.add(i, input, plan, parameters, single || perRowKeys, options);
 			}
 			batch.flush(options);
-		} finally {
-			batch.close();
+		} catch (final SQLException | RuntimeException | Error e) {
+			try {
+				batch.close();
+			} catch (final SQLException | RuntimeException cleanup) {
+				e.addSuppressed(cleanup);
+			}
+			throw e;
 		}
+		batch.close();
 	}
 
 	private static List<PropertyBinding> keyProperties(final Run<?> run, final EntityBinding binding,
@@ -289,8 +315,7 @@ final class EntityWriter {
 						+ " constraint of " + binding.tableIdentity());
 			}
 			if (upsert == NativeUpsertStrategy.INSERT_ON_CONFLICT && constraint.getName() == null) {
-				throw unsupported("INSERT ON CONFLICT needs the name of constraint " + matchColumns
-						+ " in the Schema");
+				throw unsupported("INSERT ON CONFLICT needs the name of constraint " + matchColumns + " in the Schema");
 			}
 			if (upsert.matchesAnyUniqueKey()) {
 				final int keys = uniqueKeyCount(table);
@@ -311,19 +336,14 @@ final class EntityWriter {
 				throw unsupported("expectOne cannot be checked for " + upsert
 						+ ", whose affected count encodes the insert or update branch");
 			}
-			if (dialect.requiresSessionSettingForExplicitIdentityValues()
-					&& match.stream().anyMatch(p -> p.column().isIdentity())) {
-				throw unsupported(dialect + " needs IDENTITY_INSERT for explicit identity match-key values,"
-						+ " which the client does not manage yet");
-			}
 			if (!binding.unmappedWritableColumns().isEmpty()) {
 				throw invalid("merge writes the full state of " + binding.type().getName()
 						+ " but these columns are not mapped: " + binding.unmappedWritableColumns());
 			}
 			run.matchKey = match.stream().map(p -> p.column().getName()).toList();
-			run.diagnostics.add("Native UPSERT " + upsert + " on " + (constraint.isPrimaryKey() ? "primary key"
-					: "unique constraint " + constraint.getName()) + " " + run.matchKey
-					+ "; generated values are not reported for merge");
+			run.diagnostics.add("Native UPSERT " + upsert + " on "
+					+ (constraint.isPrimaryKey() ? "primary key" : "unique constraint " + constraint.getName()) + " "
+					+ run.matchKey + "; generated values are not reported for merge");
 			if (upsert == NativeUpsertStrategy.MERGE_STATEMENT) {
 				run.diagnostics.add("MERGE can raise a unique violation when a concurrent transaction inserts"
 						+ " the same key; the client does not retry");
@@ -361,21 +381,22 @@ final class EntityWriter {
 					+ " than matched rows, an unchanged row");
 		}
 		if (run.upsert == NativeUpsertStrategy.INSERT_ON_DUPLICATE_KEY) {
-			run.diagnostics.add("Affected counts follow " + run.upsert
-					+ ": 1 inserted, 2 updated, 0 unchanged (driver defaults)");
+			run.diagnostics.add(
+					"Affected counts follow " + run.upsert + ": 1 inserted, 2 updated, 0 unchanged (driver defaults)");
 		}
 	}
 
-	private static <T> Shape shape(final Run<T> run, final EntityBinding binding, final Dialect dialect,
-			final T input, final int ordinal, final WriteOptions options, final Set<String> updateProperties,
+	private static <T> Shape shape(final Run<T> run, final EntityBinding binding, final Dialect dialect, final T input,
+			final int ordinal, final WriteOptions options, final Set<String> updateProperties,
 			final List<PropertyBinding> keyProperties) {
 		if (input == null) {
 			throw invalid("Input " + ordinal + " is null");
 		}
 		for (final PropertyBinding key : keyProperties) {
 			if (key.get(input) == null) {
-				throw invalid("Input " + ordinal + " has a null " + (run.operation == WriteOperation.MERGE
-						? "merge match-key" : "primary-key") + " property " + key.name()
+				throw invalid("Input " + ordinal + " has a null "
+						+ (run.operation == WriteOperation.MERGE ? "merge match-key" : "primary-key") + " property "
+						+ key.name()
 						+ (run.operation == WriteOperation.MERGE ? "; use insert for new rows with generated keys"
 								: ""));
 			}
@@ -385,7 +406,13 @@ final class EntityWriter {
 		switch (run.operation) {
 		case INSERT:
 			for (final PropertyBinding property : binding.properties()) {
-				if (!property.writable() || options.getUseDatabaseDefault().contains(property.name())) {
+				if (!property.writable()) {
+					continue;
+				}
+				if (options.getUseDatabaseDefault().contains(property.name())) {
+					if (property.generated()) {
+						generatedToRead.add(property);
+					}
 					continue;
 				}
 				final Object value = property.get(input);
@@ -401,10 +428,6 @@ final class EntityWriter {
 					if (!options.isPreserveGeneratedValues()) {
 						throw invalid("Input " + ordinal + " supplies generated property " + property.name()
 								+ "; leave it null or set WriteOptions.preserveGeneratedValues()");
-					}
-					if (property.column().isIdentity() && dialect.requiresSessionSettingForExplicitIdentityValues()) {
-						throw unsupported(dialect + " needs IDENTITY_INSERT for explicit identity values,"
-								+ " which the client does not manage yet");
 					}
 					written.add(property);
 					continue;
@@ -467,15 +490,16 @@ final class EntityWriter {
 		final PlanKey planKey = new PlanKey(binding, operation, columns, key, dialect);
 		final Plan cached = plans.get(planKey);
 		if (cached != null) {
-			return new Plan(cached.projection(), cached.node(), shape.written(), shape.generatedToRead());
+			return new Plan(cached.projection(), cached.node(), shape.written(), shape.generatedToRead(),
+					cached.identityInsert());
 		}
 		final Plan plan = createPlan(binding, operation, dialect, shape, keyProperties);
 		plans.putIfAbsent(planKey, plan);
 		return plan;
 	}
 
-	private static Plan createPlan(final EntityBinding binding, final WriteOperation operation,
-			final Dialect dialect, final Shape shape, final List<PropertyBinding> keyProperties) {
+	private static Plan createPlan(final EntityBinding binding, final WriteOperation operation, final Dialect dialect,
+			final Shape shape, final List<PropertyBinding> keyProperties) {
 		final Table table = binding.table();
 		final Table projection = new Table(table.getName());
 		projection.setSchemaName(table.getSchemaName());
@@ -533,7 +557,27 @@ final class EntityWriter {
 			throw unsupported(dialect + " generated " + nodes.size() + " statements for " + sqlType + " of "
 					+ binding.tableIdentity() + "; exactly one is required");
 		}
-		return new Plan(projection, nodes.get(0), shape.written(), shape.generatedToRead());
+		final IdentityInsert identityInsert = needsIdentityInsert(operation, dialect, shape.written())
+				? new IdentityInsert(sessionSql(registry, projection, SqlType.IDENTITY_ON, dialect),
+						sessionSql(registry, projection, SqlType.IDENTITY_OFF, dialect))
+				: null;
+		return new Plan(projection, nodes.get(0), shape.written(), shape.generatedToRead(), identityInsert);
+	}
+
+	private static boolean needsIdentityInsert(final WriteOperation operation, final Dialect dialect,
+			final List<PropertyBinding> written) {
+		return (operation == WriteOperation.INSERT || operation == WriteOperation.MERGE)
+				&& dialect.requiresSessionSettingForExplicitIdentityValues()
+				&& written.stream().anyMatch(p -> p.column().isIdentity());
+	}
+
+	private static String sessionSql(final SqlFactoryRegistry registry, final Table table, final SqlType sqlType,
+			final Dialect dialect) {
+		final List<SqlOperation> operations = registry.createSql(table, sqlType);
+		if (operations.size() != 1) {
+			throw unsupported(dialect + " cannot generate " + sqlType + " for " + table.getName());
+		}
+		return operations.get(0).getSqlText();
 	}
 
 	// ---- batches ----------------------------------------------------------------
@@ -550,6 +594,8 @@ final class EntityWriter {
 		private PreparedStatement statement;
 		private String statementSql;
 		private boolean statementReturnsKeys;
+		/** The setting that is currently ON, or null. */
+		private IdentityInsert identityInsert;
 
 		Batch(final Run<T> run, final Connection connection, final Dialect dialect, final int batchSize) {
 			this.run = run;
@@ -560,23 +606,14 @@ final class EntityWriter {
 
 		void add(final int ordinal, final T input, final Plan plan, final SqlParameterCollection parameters,
 				final boolean immediate, final WriteOptions options) throws SQLException {
-			final String sql = parameters.getSql();
-			final boolean returnsKeys = !plan.generatedToRead().isEmpty();
-			if (statement == null || !sql.equals(statementSql) || returnsKeys != statementReturnsKeys) {
-				flush(options);
-				closeStatement();
-				statement = returnsKeys
-						? connection.prepareStatement(sql, generatedKeyNames(run.binding.table(), plan, dialect))
-						: connection.prepareStatement(sql);
-				statementSql = sql;
-				statementReturnsKeys = returnsKeys;
-			}
 			try {
+				prepare(plan, parameters, options);
 				JdbcHandlerUtils.setBind(statement, dialect, parameters);
-			} catch (final SQLException | RuntimeException e) {
+			} catch (final SQLException | RuntimeException | Error e) {
 				closeParameters(parameters);
 				throw e;
 			}
+			final boolean returnsKeys = statementReturnsKeys;
 			if (immediate) {
 				final int count;
 				try {
@@ -588,15 +625,33 @@ final class EntityWriter {
 				} finally {
 					closeParameters(parameters);
 				}
-				final Map<String, Object> generated = returnsKeys ? readKeys(List.of(new Pending<>(ordinal, input,
-						plan, parameters))).get(0) : Map.of();
+				final Map<String, Object> generated = returnsKeys
+						? readKeys(List.of(new Pending<>(ordinal, input, plan, parameters))).get(0)
+						: Map.of();
 				record(ordinal, input, count, generated, options);
 				return;
 			}
-			statement.addBatch();
 			pending.add(new Pending<>(ordinal, input, plan, parameters));
+			statement.addBatch();
 			if (pending.size() >= batchSize) {
 				flush(options);
+			}
+		}
+
+		/** Makes the statement match the plan, flushing a batch of another shape. */
+		private void prepare(final Plan plan, final SqlParameterCollection parameters, final WriteOptions options)
+				throws SQLException {
+			final String sql = parameters.getSql();
+			final boolean returnsKeys = !plan.generatedToRead().isEmpty();
+			if (statement == null || !sql.equals(statementSql) || returnsKeys != statementReturnsKeys) {
+				flush(options);
+				closeStatement();
+				switchIdentityInsert(plan.identityInsert());
+				statement = returnsKeys
+						? connection.prepareStatement(sql, generatedKeyNames(run.binding.table(), plan, dialect))
+						: connection.prepareStatement(sql);
+				statementSql = sql;
+				statementReturnsKeys = returnsKeys;
 			}
 		}
 
@@ -614,24 +669,26 @@ final class EntityWriter {
 				final int[] partial = e.getUpdateCounts() == null ? new int[0] : e.getUpdateCounts();
 				for (int i = 0; i < partial.length && i < rows.size(); i++) {
 					if (partial[i] == Statement.EXECUTE_FAILED) {
-						break;
+						// A driver may go on after a failure, so later counts are valid.
+						continue;
 					}
 					addEntry(rows.get(i).ordinal(), rows.get(i).input(), partial[i], Map.of());
 				}
 				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED, "Batch of inputs "
-						+ rows.get(0).ordinal() + ".." + rows.get(rows.size() - 1).ordinal() + " failed after "
-						+ partial.length + " reported counts; the other inputs of the batch have unknown outcome: "
-						+ e.getMessage(), e);
+						+ rows.get(0).ordinal() + ".." + rows.get(rows.size() - 1).ordinal() + " failed;"
+						+ " the result has an entry for each input that the driver reported as executed, and the"
+						+ " outcome of the others is unknown: " + e.getMessage(), e);
 			} catch (final SQLException e) {
-				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED, "Batch of inputs "
-						+ rows.get(0).ordinal() + ".." + rows.get(rows.size() - 1).ordinal() + " failed: "
-						+ e.getMessage(), e);
+				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED,
+						"Batch of inputs " + rows.get(0).ordinal() + ".." + rows.get(rows.size() - 1).ordinal()
+								+ " failed: " + e.getMessage(),
+						e);
 			} finally {
 				rows.forEach(r -> closeParameters(r.parameters()));
 			}
 			if (counts.length != rows.size()) {
-				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED, "Driver returned " + counts.length
-						+ " batch counts for " + rows.size() + " inputs", null);
+				throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED,
+						"Driver returned " + counts.length + " batch counts for " + rows.size() + " inputs", null);
 			}
 			for (final int count : counts) {
 				if (count == Statement.EXECUTE_FAILED) {
@@ -646,8 +703,7 @@ final class EntityWriter {
 			}
 		}
 
-		private void addEntry(final int ordinal, final T input, final int count,
-				final Map<String, Object> generated) {
+		private void addEntry(final int ordinal, final T input, final int count, final Map<String, Object> generated) {
 			run.entries.add(new WriteResult.Entry<>(ordinal, input,
 					count == Statement.SUCCESS_NO_INFO ? OptionalLong.empty() : OptionalLong.of(count), generated));
 		}
@@ -657,13 +713,15 @@ final class EntityWriter {
 			addEntry(ordinal, input, count, generated);
 			final boolean rowCount = run.upsert == null || run.upsert.affectedCountIsRowCount();
 			if (rowCount && count > 1) {
-				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT, "Input " + ordinal + " affected "
-						+ count + " rows; a primary-key write must affect at most one", null);
+				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT, "Input " + ordinal + " affected " + count
+						+ " rows; a primary-key write must affect at most one", null);
 			}
 			if (options.isExpectOne() && count != 1) {
-				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT, "Input " + ordinal + " affected "
-						+ (count == Statement.SUCCESS_NO_INFO ? "an unknown number of" : String.valueOf(count))
-						+ " rows; expectOne requires exactly one", null);
+				throw new WriteFailure(WriteException.Reason.UNEXPECTED_COUNT,
+						"Input " + ordinal + " affected "
+								+ (count == Statement.SUCCESS_NO_INFO ? "an unknown number of" : String.valueOf(count))
+								+ " rows; expectOne requires exactly one",
+						null);
 			}
 		}
 
@@ -682,15 +740,24 @@ final class EntityWriter {
 					for (final PropertyBinding property : row.plan().generatedToRead()) {
 						final int column = keyColumn(metaData, property, row.plan().generatedToRead().size());
 						final Object raw = rs.getObject(column);
-						final Object value = raw == null ? null
-								: client.converters().convertObject(raw, boxed(property.javaType()));
+						final Object value;
+						try {
+							value = raw == null ? null
+									: client.converters().convertObject(raw, boxed(property.javaType()));
+						} catch (final RuntimeException e) {
+							throw new WriteFailure(
+									WriteException.Reason.GENERATED_VALUES, "Cannot convert the generated "
+											+ property.name() + " of input " + row.ordinal() + ": " + e.getMessage(),
+									e);
+						}
 						values.put(property.column().getName(), value);
 						if (!run.binding.isRecord()) {
 							try {
 								property.set(row.input(), value);
 							} catch (final RuntimeException e) {
 								throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Cannot write generated "
-										+ property.name() + " back to input " + row.ordinal() + ": " + e.getMessage(), e);
+										+ property.name() + " back to input " + row.ordinal() + ": " + e.getMessage(),
+										e);
 							}
 						}
 					}
@@ -698,8 +765,8 @@ final class EntityWriter {
 				}
 			}
 			if (list.size() != rows.size()) {
-				throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Driver returned " + list.size()
-						+ " generated-key rows for " + rows.size() + " inputs", null);
+				throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
+						"Driver returned " + list.size() + " generated-key rows for " + rows.size() + " inputs", null);
 			}
 			return list;
 		}
@@ -707,7 +774,67 @@ final class EntityWriter {
 		void close() throws SQLException {
 			pending.forEach(r -> closeParameters(r.parameters()));
 			pending.clear();
-			closeStatement();
+			Exception failure = null;
+			try {
+				closeStatement();
+			} catch (final SQLException | RuntimeException e) {
+				failure = e;
+			}
+			try {
+				switchIdentityInsert(null);
+			} catch (final SQLException | RuntimeException e) {
+				if (failure != null) {
+					e.addSuppressed(failure);
+				}
+				failure = e;
+			}
+			if (failure instanceof SQLException e) {
+				throw e;
+			}
+			if (failure instanceof RuntimeException e) {
+				throw e;
+			}
+		}
+
+		/**
+		 * Turns the setting on, or off with null. It is sent as a plain statement: a
+		 * SET inside a prepared statement ends with that statement's scope.
+		 */
+		private void switchIdentityInsert(final IdentityInsert wanted) throws SQLException {
+			if (java.util.Objects.equals(identityInsert, wanted)) {
+				return;
+			}
+			if (identityInsert != null) {
+				final IdentityInsert current = identityInsert;
+				identityInsert = null;
+				try {
+					executeSessionSql(current.off());
+				} catch (final SQLException | RuntimeException e) {
+					run.sessionStateUnknown = true;
+					run.diagnostics.add("IDENTITY_INSERT could not be turned OFF; the session state is unknown."
+							+ " The owner of a borrowed connection must reset or discard it");
+					throw new WriteFailure(WriteException.Reason.SESSION_STATE,
+							"Cannot restore the session with " + current.off() + ": " + e.getMessage(), e);
+				}
+			}
+			if (wanted != null) {
+				try {
+					executeSessionSql(wanted.on());
+				} catch (final SQLException e) {
+					// A timeout or lost reply can leave it ON, so an owned connection is discarded.
+					run.sessionStateUnknown = true;
+					throw new WriteFailure(WriteException.Reason.EXECUTION_FAILED,
+							"Cannot enable explicit identity" + " values with " + wanted.on() + ": " + e.getMessage(),
+							e);
+				}
+				identityInsert = wanted;
+			}
+		}
+
+		private void executeSessionSql(final String sql) throws SQLException {
+			try (Statement session = connection.createStatement()) {
+				session.execute(sql);
+			}
 		}
 
 		private void closeParameters(final SqlParameterCollection parameters) {
@@ -738,8 +865,9 @@ final class EntityWriter {
 		if (count == 1 && expected == 1) {
 			return 1;
 		}
-		throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Generated-key result has no column "
-				+ property.column().getName() + " and its order is ambiguous", null);
+		throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
+				"Generated-key result has no column " + property.column().getName() + " and its order is ambiguous",
+				null);
 	}
 
 	private static String[] generatedKeyNames(final Table table, final Plan plan, final Dialect dialect) {
@@ -770,15 +898,21 @@ final class EntityWriter {
 		};
 	}
 
-	static <T> void requireSameBinding(final List<T> inputs, final EntityBinding binding) {
+	static <T> void requireSameBinding(final List<T> inputs, final EntityBinding binding,
+			final Function<Class<?>, EntityBinding> bindings) {
 		for (int i = 0; i < inputs.size(); i++) {
 			final T input = inputs.get(i);
 			if (input == null) {
 				throw invalid("Input " + i + " is null");
 			}
-			if (!Objects.equals(input.getClass(), binding.type()) && !binding.type().isInstance(input)) {
-				throw invalid("Input " + i + " is a " + input.getClass().getName() + ", not "
-						+ binding.type().getName());
+			if (!binding.type().isInstance(input)) {
+				throw invalid(
+						"Input " + i + " is a " + input.getClass().getName() + ", not " + binding.type().getName());
+			}
+			final EntityBinding own = bindings.apply(input.getClass());
+			if (own != binding) {
+				throw invalid("Input " + i + " is a " + input.getClass().getName() + ", which is mapped to "
+						+ own.tableIdentity() + ", not to " + binding.tableIdentity() + "; write it separately");
 			}
 		}
 	}

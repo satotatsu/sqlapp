@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.lang.annotation.Documented;
@@ -43,4 +42,13 @@ public @interface DbTable {
 
 	/** Catalog name; empty means any catalog with a unique match. */
 	String catalog() default "";
+
+	/**
+	 * Primary-key constraint name for a {@link SchemaDeclaration}; empty means
+	 * {@code PK_} and the table name for a new key.
+	 */
+	String primaryKeyName() default "";
+
+	/** Comment of the table for a {@link SchemaDeclaration}. */
+	String remarks() default "";
 }

@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,9 +41,9 @@ import com.sqlapp.jdbc.client.TreeFixture.OrderDetail;
 import com.sqlapp.jdbc.client.WriteEntities.Employee;
 
 /**
- * Connection cleanup of owned connections on H2: a connection whose
- * transaction end is unconfirmed is aborted instead of having auto-commit
- * restored, and cleanup failures after a completed write are reported.
+ * Connection cleanup of owned connections on H2: a connection whose transaction
+ * end is unconfirmed is aborted instead of having auto-commit restored, and
+ * cleanup failures after a completed write are reported.
  */
 class LeaseCleanupH2Test {
 
@@ -80,9 +79,8 @@ class LeaseCleanupH2Test {
 	@Test
 	void failedRollbackOfAWriteDiscardsTheConnectionInsteadOfCommitting() {
 		database.failing.add("rollback");
-		final WriteException e = assertThrows(WriteException.class,
-				() -> jdbc.batchInsert(List.of(new Employee(null, "R1", "a", null, null),
-						new Employee(null, "R1", "duplicate", null, null))));
+		final WriteException e = assertThrows(WriteException.class, () -> jdbc.batchInsert(
+				List.of(new Employee(null, "R1", "a", null, null), new Employee(null, "R1", "duplicate", null, null))));
 		assertEquals(TransactionOutcome.UNKNOWN, e.getResult().getTransactionOutcome());
 		assertTrue(database.events.contains("abort"), database.events::toString);
 		assertFalse(database.events.contains("setAutoCommit(true)"), database.events::toString);

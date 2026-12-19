@@ -45,7 +45,9 @@ final class TestDatabase implements DataSource {
 	final AtomicInteger closed = new AtomicInteger();
 	final List<String> events = new ArrayList<>();
 	final List<String> preparedSql = new ArrayList<>();
-	/** Connection methods that throw an injected SQLException instead of running. */
+	/**
+	 * Connection methods that throw an injected SQLException instead of running.
+	 */
 	final java.util.Set<String> failing = new java.util.HashSet<>();
 	private final Connection keepAlive;
 

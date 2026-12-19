@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import java.sql.SQLException;
@@ -78,8 +77,7 @@ final class WriteFixture {
 		return catalog;
 	}
 
-	static void create(final TestDatabase database, final Dialect dialect, final Catalog catalog)
-			throws SQLException {
+	static void create(final TestDatabase database, final Dialect dialect, final Catalog catalog) throws SQLException {
 		final SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
 		final List<String> ddl = new ArrayList<>();
 		for (final Schema schema : catalog.getSchemas()) {

@@ -73,7 +73,8 @@ public abstract class ClassLoaderCacheService implements BuildService<BuildServi
 
 	/**
 	 * Creates a class loader for the classpath, keeping classpath order. The
-	 * sqlapp-core and sqlapp-command jars are left to the plugin class loader.
+	 * sqlapp-core, sqlapp-jdbc and sqlapp-command jars are left to the plugin class
+	 * loader.
 	 *
 	 * @param files runtime classpath in classpath order
 	 * @return a new class loader; the caller must close it

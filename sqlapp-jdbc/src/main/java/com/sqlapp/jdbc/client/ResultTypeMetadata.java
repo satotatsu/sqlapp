@@ -35,6 +35,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -108,18 +109,30 @@ final class ResultTypeMetadata {
 					+ " needs a no-argument constructor or must be a record; use a RowMapper for other construction paths");
 		}
 		final Map<String, Property> properties = new LinkedHashMap<>();
-		for (final Method method : type.getMethods()) {
-			if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 1
-					|| !method.getName().startsWith("set") || method.getName().length() <= 3) {
-				continue;
+		for (final boolean bridge : new boolean[] { false, true }) {
+			final Set<String> declared = Set.copyOf(properties.keySet());
+			for (final Method method : type.getMethods()) {
+				if (method.isBridge() != bridge || !isSetter(method)) {
+					continue;
+				}
+				final String name = propertyName(type, method.getName().substring(3));
+				if (declared.contains(name)) {
+					// The bridge of a setter that overrides a generic one.
+					continue;
+				}
+				if (properties.containsKey(name)) {
+					throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for "
+							+ name + "; use an explicit RowMapper");
+				}
+				try {
+					// A public method of a class that is not public needs this.
+					method.setAccessible(true);
+				} catch (final RuntimeException ignore) {
+					// A public method of an exported class works without it.
+				}
+				properties.put(name, new Property(name, method.getParameterTypes()[0],
+						method.getGenericParameterTypes()[0], -1, method, null));
 			}
-			final String name = Character.toLowerCase(method.getName().charAt(3)) + method.getName().substring(4);
-			if (properties.containsKey(name)) {
-				throw new ResultMappingException("Result type " + type.getName() + " has overloaded setters for " + name
-						+ "; use an explicit RowMapper");
-			}
-			properties.put(name, new Property(name, method.getParameterTypes()[0], method.getGenericParameterTypes()[0],
-					-1, method, null));
 		}
 		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
 			for (final Field field : current.getDeclaredFields()) {
@@ -143,8 +156,37 @@ final class ResultTypeMetadata {
 		return new ResultTypeMetadata(type, Kind.BEAN, constructor, Collections.unmodifiableMap(properties));
 	}
 
+	private static boolean isSetter(final Method method) {
+		final String name = method.getName();
+		return !Modifier.isStatic(method.getModifiers()) && method.getParameterCount() == 1 && name.length() > 3
+				&& name.startsWith("set") && !Character.isLowerCase(name.charAt(3));
+	}
+
+	/**
+	 * Property of a setter: the field of that name, ignoring case as in
+	 * {@code setURL} for {@code url}, or the decapitalized name.
+	 */
+	private static String propertyName(final Class<?> type, final String suffix) {
+		final String name = Character.toLowerCase(suffix.charAt(0)) + suffix.substring(1);
+		String found = null;
+		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+			for (final Field field : current.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
+					continue;
+				}
+				if (field.getName().equals(name)) {
+					return name;
+				}
+				if (found == null && field.getName().equalsIgnoreCase(name)) {
+					found = field.getName();
+				}
+			}
+		}
+		return found == null ? name : found;
+	}
+
 	static boolean isScalar(final Class<?> type) {
-		return type.isPrimitive() || type == String.class || Number.class.isAssignableFrom(type)
+		return type.isPrimitive() && type != void.class || type == String.class || Number.class.isAssignableFrom(type)
 				|| type == Boolean.class || type == Character.class || type == BigDecimal.class
 				|| type == BigInteger.class || Temporal.class.isAssignableFrom(type)
 				|| Date.class.isAssignableFrom(type) || type == UUID.class || type == byte[].class || type.isEnum()

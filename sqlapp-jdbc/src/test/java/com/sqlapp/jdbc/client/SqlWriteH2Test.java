@@ -17,7 +17,6 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,8 +66,8 @@ class SqlWriteH2Test {
 	}
 
 	private SqlappJdbcClient client(final SqlappJdbcClient.Builder builder) {
-		return builder.schema(catalog).register(Employee.class, EmployeeRecord.class, EmployeeName.class,
-				OrderLine.class).build();
+		return builder.schema(catalog)
+				.register(Employee.class, EmployeeRecord.class, EmployeeName.class, OrderLine.class).build();
 	}
 
 	@AfterEach
@@ -132,8 +131,7 @@ class SqlWriteH2Test {
 				WriteOptions.defaults().useDatabaseDefault("note"));
 		jdbc.insert(new Employee(null, "N3", "default when null", null, null),
 				WriteOptions.defaults().defaultWhenNull("note"));
-		jdbc.insert(new Employee(null, "N4", "value", null, "given"),
-				WriteOptions.defaults().defaultWhenNull("note"));
+		jdbc.insert(new Employee(null, "N4", "value", null, "given"), WriteOptions.defaults().defaultWhenNull("note"));
 		final List<Row> rows = rows();
 		assertNull(rows.get(0).note());
 		assertEquals("n/a", rows.get(1).note());
@@ -259,8 +257,8 @@ class SqlWriteH2Test {
 
 	@Test
 	void compositeKeyUpdateAndDelete() {
-		jdbc.batchInsert(List.of(new OrderLine(1, 1, "pen", 2), new OrderLine(1, 2, "ink", 1),
-				new OrderLine(2, 1, "pad", 5)));
+		jdbc.batchInsert(
+				List.of(new OrderLine(1, 1, "pen", 2), new OrderLine(1, 2, "ink", 1), new OrderLine(2, 1, "pad", 5)));
 		final WriteResult<OrderLine> updated = jdbc.update(new OrderLine(1, 2, "ink", 3));
 		assertEquals(List.of("order_id", "line_no"), updated.getMatchKey());
 		assertEquals(1L, updated.getKnownAffectedCount());
@@ -292,15 +290,17 @@ class SqlWriteH2Test {
 		assertEquals(1L, updated.getKnownAffectedCount());
 		assertEquals(List.of(new Line(5, 1, "pencil", 4)), lines());
 		assertTrue(database.preparedSql.stream().anyMatch(s -> s.startsWith("MERGE INTO")));
-		assertFalse(database.preparedSql.stream().anyMatch(s -> s.startsWith("SELECT") && s.contains("order_line")
-				&& !s.contains("ORDER BY")), "no SELECT-then-INSERT");
+		assertFalse(
+				database.preparedSql.stream()
+						.anyMatch(s -> s.startsWith("SELECT") && s.contains("order_line") && !s.contains("ORDER BY")),
+				"no SELECT-then-INSERT");
 	}
 
 	@Test
 	void batchMergeMixesInsertAndUpdateBranches() {
 		jdbc.insert(new OrderLine(1, 1, "old", 1));
-		final WriteResult<OrderLine> result = jdbc.batchMerge(List.of(new OrderLine(1, 1, "new", 2),
-				new OrderLine(1, 2, "added", 3)));
+		final WriteResult<OrderLine> result = jdbc
+				.batchMerge(List.of(new OrderLine(1, 1, "new", 2), new OrderLine(1, 2, "added", 3)));
 		assertEquals(2, result.getEntries().size());
 		assertEquals(List.of(new Line(1, 1, "new", 2), new Line(1, 2, "added", 3)), lines());
 	}
@@ -350,8 +350,8 @@ class SqlWriteH2Test {
 
 	@Test
 	void mysqlUpsertRefusesTablesWithSeveralUniqueKeys() {
-		final SqlappJdbcClient mysql = client(SqlappJdbcClient.builder(database)
-				.dialect(DialectResolver.getInstance().getDialect("MySQL", 8, 0)));
+		final SqlappJdbcClient mysql = client(
+				SqlappJdbcClient.builder(database).dialect(DialectResolver.getInstance().getDialect("MySQL", 8, 0)));
 		database.preparedSql.clear();
 		final WriteException e = assertThrows(WriteException.class,
 				() -> mysql.merge(new Employee(1L, "M1", "a", null, null)));
@@ -383,7 +383,8 @@ class SqlWriteH2Test {
 		assertEquals(List.of(), rows());
 	}
 
-	// ---- mapping validation ------------------------------------------------------
+	// ---- mapping validation
+	// ------------------------------------------------------
 
 	public static class NoTable {
 		public Long id;

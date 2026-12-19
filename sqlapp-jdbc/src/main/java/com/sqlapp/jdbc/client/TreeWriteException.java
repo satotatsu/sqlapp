@@ -17,14 +17,13 @@
  * along with sqlapp-jdbc.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-
 package com.sqlapp.jdbc.client;
 
 /**
  * Failure of a tree insert or entity session. The result keeps generated values
  * already written back, the tree execution evidence and the transaction
- * outcome. Values already assigned to mutable entities are not restored after
- * a rollback: discard or reconcile those entities before retrying.
+ * outcome. Values already assigned to mutable entities are not restored after a
+ * rollback: discard or reconcile those entities before retrying.
  */
 public class TreeWriteException extends SqlappJdbcException {
 
