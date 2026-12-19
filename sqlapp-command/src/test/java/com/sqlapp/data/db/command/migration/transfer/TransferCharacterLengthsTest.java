@@ -30,8 +30,8 @@ class TransferCharacterLengthsTest {
 		final Table table = new Table("T");
 		schema.getTables().add(table);
 		table.getColumns().add(new Column("NAME").setDataType(DataType.VARCHAR).setLength(10));
-		table.getColumns().add(
-				new Column("CODE").setDataType(DataType.CHAR).setLength(3).setCharacterSemantics(CharacterSemantics.Byte));
+		table.getColumns().add(new Column("CODE").setDataType(DataType.CHAR).setLength(3)
+				.setCharacterSemantics(CharacterSemantics.Byte));
 		table.getColumns().add(new Column("ID").setDataType(DataType.INT));
 		return table;
 	}
@@ -79,8 +79,8 @@ class TransferCharacterLengthsTest {
 		source.getColumns().add(new Column("NAME").setDataType(DataType.VARCHAR).setLength(10));
 		final Table planned = source.clone();
 		final var oracle = dialect("Oracle", 19);
-		final var warnings = apply(dialect("PostgreSQL", 16), oracle, source,
-				new LinkedHashMap<>(Map.of("T", planned)), TransferJobConfiguration.CompatibilityPolicy.ERROR);
+		final var warnings = apply(dialect("PostgreSQL", 16), oracle, source, new LinkedHashMap<>(Map.of("T", planned)),
+				TransferJobConfiguration.CompatibilityPolicy.ERROR);
 		assertTrue(warnings.isEmpty(), warnings.toString());
 		assertEquals("VARCHAR2(10 CHAR)",
 				oracle.createSqlBuilder().addTypeDefinition(planned.getColumns().get("NAME")).toString());
@@ -91,7 +91,8 @@ class TransferCharacterLengthsTest {
 		final Table source = oracleTable();
 		final Table planned = source.clone();
 		assertTrue(apply(dialect("Oracle", 19), dialect("PostgreSQL", 16), source,
-				new LinkedHashMap<>(Map.of("T", planned)), TransferJobConfiguration.CompatibilityPolicy.ERROR).isEmpty());
+				new LinkedHashMap<>(Map.of("T", planned)), TransferJobConfiguration.CompatibilityPolicy.ERROR)
+				.isEmpty());
 		assertEquals(DataType.VARCHAR, planned.getColumns().get("NAME").getDataType());
 		final Table same = source.clone();
 		assertTrue(apply(dialect("Oracle", 19), dialect("Oracle", 19), source, new LinkedHashMap<>(Map.of("T", same)),
@@ -108,7 +109,7 @@ class TransferCharacterLengthsTest {
 				.setCharacterSemantics(CharacterSemantics.Char));
 		TransferSchemaDifferencePreparation.keepTargetDetails(existing, planned, dialect("Microsoft SQL Server", 16));
 		assertNull(planned.getColumns().get("NAME").getCharacterSemantics());
-		assertTrue(existing.getColumns().get("NAME")
-				.equals(planned.getColumns().get("NAME"), new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()));
+		assertTrue(existing.getColumns().get("NAME").equals(planned.getColumns().get("NAME"),
+				new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler()));
 	}
 }

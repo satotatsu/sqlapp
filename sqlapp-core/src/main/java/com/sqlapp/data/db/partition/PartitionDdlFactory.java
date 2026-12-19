@@ -133,6 +133,48 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * Whether a database with {@link #upperBoundsOnly()} detaches its lowest
+	 * partition (whose lower bound is {@code MINVALUE}), as MySQL does. SQL Server
+	 * {@code RANGE RIGHT} keeps partition 1 ({@code < lowest boundary}) and detaches
+	 * from the lowest boundary up (partition 2 onward).
+	 *
+	 * @return {@code true} to allow detaching a {@code MINVALUE} partition
+	 */
+	default boolean detachesLowestUnbounded() {
+		return upperBoundsOnly();
+	}
+
+	/**
+	 * Whether a split of the unbounded partition only moves rows matching each new
+	 * boundary (SQL Server {@code RANGE RIGHT} {@code SPLIT RANGE}), so rows are
+	 * counted per bound via {@link #countRows} instead of counting the entire
+	 * unbounded partition via {@link #countUnboundedRows}.
+	 *
+	 * @return {@code true} to count per bound
+	 */
+	default boolean countsSplitRowsByBound() {
+		return false;
+	}
+
+	/**
+	 * Creates the SQL that makes a new partition out of the partition up to
+	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
+	 * the unbounded partition are moved by the database.
+	 *
+	 * @param parent      partitioned table, with its partitioning
+	 * @param partition   the new partition: its name is used
+	 * @param bound       bound of the new partition, with typed values
+	 * @param unbounded   name of the partition up to {@code MAXVALUE}
+	 * @param fileGroup   optional filegroup override from the policy, or {@code null}
+	 * @return the SQL
+	 * @throws IllegalArgumentException when the operation is not supported
+	 */
+	default List<SqlOperation> splitUnboundedPartition(Table parent, Table partition, PartitionBound bound,
+			String unbounded, String fileGroup) {
+		return splitUnboundedPartition(parent, partition, bound, unbounded);
+	}
+
+	/**
 	 * Creates the SQL that makes a new partition out of the partition up to
 	 * {@code MAXVALUE}, for a database with {@link #upperBoundsOnly()}. The rows of
 	 * the unbounded partition are moved by the database.

@@ -45,4 +45,19 @@ public class SqlServer2016Sp1 extends SqlServer2016 {
 		return new SqlServer2016Sp1SqlBuilder(this);
 	}
 
+	@Override
+	public com.sqlapp.data.db.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new com.sqlapp.data.db.dialect.sqlserver.partition.SqlServerPartitionDdlFactory(this);
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionInspector createPartitionInspector() {
+		return new com.sqlapp.data.db.dialect.sqlserver.partition.SqlServerPartitionInspector();
+	}
+
+	@Override
+	public com.sqlapp.data.db.partition.PartitionApplySupport createPartitionApplySupport() {
+		return new com.sqlapp.data.db.dialect.sqlserver.partition.SqlServerPartitionApplySupport();
+	}
+
 }

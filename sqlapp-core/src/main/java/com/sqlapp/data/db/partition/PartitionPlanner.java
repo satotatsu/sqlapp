@@ -319,13 +319,14 @@ public class PartitionPlanner {
 			return 0;
 		}
 		boolean upperOnly = ddlFactory != null && ddlFactory.upperBoundsOnly();
+		boolean detachLowest = ddlFactory != null && ddlFactory.detachesLowestUnbounded();
 		List<PlannedPartition> candidates = new ArrayList<>();
 		for (PlannedPartition partition : expired) {
 			if (pending.contains(PartitionMaintenance.qualified(partition.schemaName(), partition.name()))) {
 				continue;
 			}
-			// with upper bounds only, the lowest partition always holds every older value
-			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE && !upperOnly) {
+			// with upper bounds only (MySQL), the lowest partition always holds every older value
+			if (partition.bound().lower().get(0).kind() == PartitionBoundValue.Kind.MINVALUE && !detachLowest) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name()
 								+ " has no lower bound (MINVALUE) and holds every older value; it is not detached automatically"));
@@ -709,7 +710,8 @@ public class PartitionPlanner {
 				partition.setSchemaName(schemaName);
 				try {
 					sql = unbounded != null
-							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded)
+							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded,
+									policy.fileGroup())
 							: ddlFactory.createPartition(parent, partition, period.bound);
 				} catch (IllegalArgumentException e) {
 					issues.add(error(Code.UNSUPPORTED_OPERATION, period.name, period.start, e.getMessage()));
@@ -830,8 +832,9 @@ public class PartitionPlanner {
 	private static PartitionKey key(PartitionPolicy policy, Table parent, PartitionKey.Resolver keys,
 			List<PartitionPlanIssue> issues) {
 		Partitioning partitioning = parent.getPartitioning();
-		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range
-				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns) {
+		if (partitioning == null || (partitioning.getPartitioningType() != PartitioningType.Range
+				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns
+				&& partitioning.getPartitionSchemeName() == null)) {
 			issues.add(error(Code.NOT_RANGE_PARTITIONED, null, null, "Not partitioned by RANGE: " + parent.getName()));
 			return null;
 		}

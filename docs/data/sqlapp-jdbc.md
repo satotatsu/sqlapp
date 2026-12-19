@@ -468,13 +468,11 @@ delete can be updated or added. A query that leaves out a column
 gives read-only rows: they can be traversed but not updated. New roots cannot
 be created while the root type is selected.
 
-Typed traversal keeps the root cursor open while child queries and writes run
-on the same connection, which needs a verified driver profile. It is available
-for embedded H2 and in-process HSQLDB with the driver versions of this
-repository; other drivers and the H2 and HSQLDB server protocols are refused
-before any cursor opens. The selected profile is listed in
-`result.getDiagnostics()`. Use the query and write methods above for other
-databases.
+Typed traversal delegates root/child queries and batched writes on the same
+transactional connection to `JdbcTreeDataSession`. It is tested with H2 and
+HSQLDB in the ordinary build, and with PostgreSQL 17, MySQL 8.4, Oracle 23ai
+and SQL Server 2022 in the opt-in Docker tests. The resolved driver profile is
+listed in `result.getDiagnostics()`.
 
 Transactions follow the table in [Transactions](#transactions): a borrowed
 connection or Spring transaction stays `PENDING`. A failure raises

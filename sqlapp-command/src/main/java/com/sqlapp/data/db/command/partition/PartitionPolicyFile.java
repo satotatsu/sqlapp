@@ -70,7 +70,7 @@ public final class PartitionPolicyFile {
 
 	private static final Set<String> ROOT_KEYS = Set.of("policies");
 	private static final Set<String> POLICY_KEYS = Set.of("id", "table", "interval", "yearStartMonth", "timeZone",
-			"ahead", "retention", "maxPartitions", "nameTemplate", "expiry", "defaultPartition");
+			"ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry", "defaultPartition");
 	private static final Set<String> DEFAULT_PARTITION_KEYS = Set.of("moveRows", "maxRows");
 	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun", "finalizePending", "archive",
 			"drop");
@@ -213,6 +213,7 @@ public final class PartitionPolicyFile {
 			}
 		}
 		String nameTemplate = text(node, "nameTemplate", path, false, errors);
+		String fileGroup = text(node, "fileGroup", path, false, errors);
 		PartitionExpiry expiry = expiry(node.get("expiry"), path + ".expiry", errors);
 		if (expiry != null && retention == null && node.get("retention") == null) {
 			errors.add(path + ".expiry: an expiry operation needs a retention");
@@ -224,7 +225,7 @@ public final class PartitionPolicyFile {
 		}
 		try {
 			return new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate,
-					expiry, defaultPartition, maxPartitions);
+					expiry, defaultPartition, maxPartitions, fileGroup);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;

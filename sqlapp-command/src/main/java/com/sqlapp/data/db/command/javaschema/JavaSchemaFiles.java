@@ -60,7 +60,8 @@ public final class JavaSchemaFiles {
 				Set.of("catalog", "schema", "name", "columns", "constraints", "indexes"))) {
 			final String name = entry.text("name", true);
 			final ManagedTable table = new ManagedTable(entry.text("catalog", false), entry.text("schema", false),
-					name == null ? "" : name, entry.names("columns"), entry.names("constraints"), entry.names("indexes"));
+					name == null ? "" : name, entry.names("columns"), entry.names("constraints"),
+					entry.names("indexes"));
 			if (tables.stream().anyMatch(t -> t.displayName().equals(table.displayName()))) {
 				reader.errors.add(entry.path + ": table " + table.displayName() + " is listed twice");
 			}
@@ -173,8 +174,7 @@ public final class JavaSchemaFiles {
 		void failOnErrors() {
 			if (!errors.isEmpty()) {
 				final String separator = System.lineSeparator() + "  ";
-				throw new CommandException(
-						what + " has errors: " + file + separator + String.join(separator, errors));
+				throw new CommandException(what + " has errors: " + file + separator + String.join(separator, errors));
 			}
 		}
 	}

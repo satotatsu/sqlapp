@@ -235,9 +235,9 @@ final class TransferSchemaDifferencePreparation {
 	 * a key column is what a target without these attributes already does.
 	 */
 	/**
-	 * Keeps the length unit the target reports when the planned column has the
-	 * same unit, or when the target cannot declare one: the unit then follows from
-	 * the type and is not a difference.
+	 * Keeps the length unit the target reports when the planned column has the same
+	 * unit, or when the target cannot declare one: the unit then follows from the
+	 * type and is not a difference.
 	 */
 	private static void keepLengthUnit(com.sqlapp.data.schemas.Column existing, com.sqlapp.data.schemas.Column column,
 			com.sqlapp.data.db.dialect.Dialect dialect) {

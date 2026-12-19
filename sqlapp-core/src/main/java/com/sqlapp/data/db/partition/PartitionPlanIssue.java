@@ -140,6 +140,17 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		/** The dialect does not support partition maintenance or the operation. */
 		UNSUPPORTED_OPERATION,
 		/**
+		 * The partition function is shared by more than one scheme or table, so
+		 * SPLIT or MERGE would change other tables too.
+		 */
+		PARTITION_FUNCTION_SHARED,
+		/**
+		 * The table cannot switch partitions (for example, it has a non-aligned
+		 * index, an indexed view, or a non-aligned columnstore index). Expiry is
+		 * not planned; creation still runs.
+		 */
+		NOT_SWITCHABLE,
+		/**
 		 * The policy detaches with CONCURRENTLY, which the database does not allow
 		 * while the table has a default partition. It does not fall back to a normal
 		 * detach.

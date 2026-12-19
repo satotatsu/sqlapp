@@ -36,9 +36,16 @@ public final class PartitionCatalogReader {
 	 */
 	public static Catalog read(final Connection connection, final Dialect dialect,
 			final List<PartitionPolicy> policies) {
-		final SchemaReader schemaReader = dialect.getCatalogReader().getSchemaReader();
+		final var catalogReader = dialect.getCatalogReader();
+		final SchemaReader schemaReader = catalogReader.getSchemaReader();
 		final Catalog catalog = new Catalog();
 		catalog.setDialect(dialect);
+		if (catalogReader.getPartitionFunctionReader() != null) {
+			catalogReader.getPartitionFunctionReader().getAll(connection).forEach(catalog.getPartitionFunctions()::add);
+		}
+		if (catalogReader.getPartitionSchemeReader() != null) {
+			catalogReader.getPartitionSchemeReader().getAll(connection).forEach(catalog.getPartitionSchemes()::add);
+		}
 		final List<String> schemaNames = new ArrayList<>();
 		for (final Schema schema : schemaReader.getAll(connection)) {
 			catalog.getSchemas().add(schema);

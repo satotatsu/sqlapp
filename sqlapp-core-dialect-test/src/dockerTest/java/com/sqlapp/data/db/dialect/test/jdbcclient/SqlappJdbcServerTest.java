@@ -17,6 +17,7 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterAll;
@@ -37,9 +38,11 @@ import com.sqlapp.jdbc.client.DbId;
 import com.sqlapp.jdbc.client.DbNullability;
 import com.sqlapp.jdbc.client.DbTable;
 import com.sqlapp.jdbc.client.DbUnique;
+import com.sqlapp.jdbc.client.EntityMapping;
 import com.sqlapp.jdbc.client.SchemaDeclaration;
 import com.sqlapp.jdbc.client.SqlappJdbcClient;
 import com.sqlapp.jdbc.client.TransactionOutcome;
+import com.sqlapp.jdbc.client.TreeWriteResult;
 import com.sqlapp.jdbc.client.WriteException;
 import com.sqlapp.jdbc.client.WriteOptions;
 import com.sqlapp.jdbc.client.WriteResult;
@@ -113,7 +116,8 @@ abstract class SqlappJdbcServerTest {
 		final Catalog catalog = (Catalog) SchemaDeclaration.builder().declare(Dept.class, Emp.class)
 				.database(product, major, minor).nameCase(SchemaDeclaration.NameCase.UPPER).build().compile()
 				.candidate();
-		client = SqlappJdbcClient.builder(dataSource).schema(catalog).register(Dept.class, Emp.class).build();
+		client = SqlappJdbcClient.builder(dataSource).schema(catalog)
+				.register(EntityMapping.of(Dept.class).child(Emp.class)).register(Emp.class).build();
 		final var registry = client.dialect().createSqlFactoryRegistry();
 		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
 			for (final Table table : catalog.getSchemas().get(0).getTables()) {
@@ -241,5 +245,80 @@ abstract class SqlappJdbcServerTest {
 		final Emp after = new Emp(null, "P4", "the connection still generates");
 		client.insert(after);
 		assertTrue(after.id != null && after.id != 5001L);
+	}
+
+	@Test
+	void treeTraversalUpdatesInsertsAndDeletesChildren() {
+		client.execute(Dept.class, WriteOptions.defaults().batchSize(2), session -> {
+			for (int d = 101; d <= 103; d++) {
+				final int deptId = d;
+				final Dept dept = session.newEntity(() -> new Dept(deptId, "Dept" + deptId));
+				for (final String suffix : new String[] { "A", "B" }) {
+					final Emp emp = session.newEntity(dept, Emp::new);
+					emp.code = "T" + deptId + suffix;
+					emp.name = "init-" + suffix;
+					emp.salary = new BigDecimal("100.00");
+					emp.hiredAt = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 0);
+				}
+			}
+		});
+		final List<Integer> visitedDepts = new ArrayList<>();
+		final TreeWriteResult result = client.execute(Dept.class, WriteOptions.defaults().batchSize(2), session -> {
+			session.select(Dept.class,
+					"SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " >= 101 ORDER BY "
+							+ quoted("ID"),
+					Map.of());
+			session.select(Emp.class);
+			while (session.next(Dept.class)) {
+				final Dept dept = session.getEntity(Dept.class);
+				visitedDepts.add(dept.id());
+				while (session.next(Emp.class)) {
+					final Emp emp = session.getEntity(Emp.class);
+					if (dept.id() == 103 && emp.code.endsWith("B")) {
+						session.delete(emp);
+					} else {
+						emp.name = emp.name + "-upd";
+						session.update(emp);
+					}
+				}
+				if (dept.id() == 102) {
+					final Emp added = session.newEntity(dept, Emp::new);
+					added.code = "T102C";
+					added.name = "added";
+					added.salary = new BigDecimal("200.00");
+					added.hiredAt = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 0);
+				}
+				session.update(dept, new Dept(dept.id(), dept.name() + "-done"));
+			}
+		});
+		assertEquals(List.of(101, 102, 103), visitedDepts);
+		assertEquals(TransactionOutcome.COMMITTED, result.getTransactionOutcome());
+		assertEquals(8, result.getUpdateCount());
+		assertEquals(1, result.getDeleteCount());
+		assertEquals(1, result.getEntityCount());
+		assertEquals("init-A-upd", find("T101A").name);
+		assertEquals("init-B-upd", find("T101B").name);
+		assertEquals("added", find("T102C").name);
+		assertEquals(102, find("T102C").deptId);
+		assertEquals("init-A-upd", find("T103A").name);
+		assertNull(find("T103B"));
+		final List<Dept> depts = client.sql("SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID")
+				+ " >= 101 ORDER BY " + quoted("ID")).query(Dept.class).list();
+		assertEquals(List.of(new Dept(101, "Dept101-done"), new Dept(102, "Dept102-done"),
+				new Dept(103, "Dept103-done")), depts);
+		// Clean up test rows.
+		client.execute(Dept.class, session -> {
+			session.select(Dept.class,
+					"SELECT * FROM " + quoted("JC_DEPT") + " WHERE " + quoted("ID") + " >= 101 ORDER BY "
+							+ quoted("ID"),
+					Map.of());
+			session.select(Emp.class);
+			while (session.next(Dept.class)) {
+				while (session.next(Emp.class)) {
+					session.delete(session.getEntity(Emp.class));
+				}
+				session.delete(session.getEntity(Dept.class));
+			}
+		});
 	}
 }

@@ -86,6 +86,14 @@ public final class PartitionMaintenance {
 						table.getSchemaName(), table.getName(), null, issues, policyFingerprint, null, null));
 				continue;
 			}
+			List<PartitionPlanIssue> tableIssues = inspector.validateTable(table, allTables);
+			if (tableIssues.stream().anyMatch(PartitionPlanIssue::isError)) {
+				issues.addAll(tableIssues);
+				results.add(new PartitionPolicyResult(policy, PartitionPolicyResult.Status.UNSUPPORTED,
+						table.getSchemaName(), table.getName(), null, issues, policyFingerprint, null, null));
+				continue;
+			}
+			issues.addAll(tableIssues);
 			List<ExistingPartition> partitions = inspector.partitionsOf(table, allTables);
 			String schemaName = policy.schemaName() != null ? policy.schemaName() : table.getSchemaName();
 			Schema schema = schemaName == null ? null : catalog.getSchemas().get(schemaName);
@@ -93,8 +101,16 @@ public final class PartitionMaintenance {
 			if (schema != null) {
 				schema.getTables().forEach(t -> otherNames.add(t.getName()));
 			}
-			PartitionPlan plan = planner.plan(policy, table, partitions, otherNames, ddlFactory,
+			List<PartitionPlanIssue> expiryIssues = policy.expiry() != null ? inspector.validateExpiry(table, allTables)
+					: List.of();
+			PartitionPolicy effectivePolicy = expiryIssues.stream().anyMatch(PartitionPlanIssue::isError)
+					? new PartitionPolicy(policy.id(), policy.schemaName(), policy.tableName(), policy.interval(),
+							policy.timeZone(), policy.ahead(), policy.retention(), policy.nameTemplate(), null,
+							policy.defaultPartition(), policy.maxPartitions(), policy.fileGroup())
+					: policy;
+			PartitionPlan plan = planner.plan(effectivePolicy, table, partitions, otherNames, ddlFactory,
 					environment.identifierLimit(), baseTime, resolved.defaultRows(), resolved.keys());
+			issues.addAll(expiryIssues);
 			issues.addAll(plan.issues());
 			String stateFingerprint = stateFingerprint(environment, dialect, table, plan, partitions);
 			String planId = PartitionPlanner.sha256(policyFingerprint + '\n' + stateFingerprint + '\n' + baseTime
@@ -142,7 +158,8 @@ public final class PartitionMaintenance {
 				continue;
 			}
 			switch (issue.code()) {
-			case NOT_RANGE_PARTITIONED, UNSUPPORTED_KEY, UNSUPPORTED_OPERATION -> unsupported = true;
+			case NOT_RANGE_PARTITIONED, UNSUPPORTED_KEY, UNSUPPORTED_OPERATION, PARTITION_FUNCTION_SHARED,
+					NOT_SWITCHABLE -> unsupported = true;
 			default -> validation = true;
 			}
 		}
@@ -173,7 +190,8 @@ public final class PartitionMaintenance {
 				policy.tableName(), policy.interval().toString(), policy.timeZone().getId(),
 				String.valueOf(policy.ahead()), String.valueOf(policy.retentionText()), policy.nameTemplate(),
 				String.valueOf(policy.expiry()), String.valueOf(policy.defaultPartition()))
-				+ (policy.maxPartitions() == null ? "" : "\nmaxPartitions=" + policy.maxPartitions()));
+				+ (policy.maxPartitions() == null ? "" : "\nmaxPartitions=" + policy.maxPartitions())
+				+ (policy.fileGroup() == null ? "" : "\nfileGroup=" + policy.fileGroup()));
 	}
 
 	private static String stateFingerprint(PartitionEnvironment environment, Dialect dialect, Table table,

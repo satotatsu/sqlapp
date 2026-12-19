@@ -89,7 +89,9 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	 * whereas the SQL creates any other schema.
 	 */
 	private String defaultSchema;
-	/** LOWER (default) or UPPER, for new names that follow the naming convention. */
+	/**
+	 * LOWER (default) or UPPER, for new names that follow the naming convention.
+	 */
 	private String nameCase;
 	/** Database product, needed when the baseline does not record it. */
 	private String databaseProduct;
@@ -311,8 +313,8 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		inputs.put("columnRenamesSha256", sha256(columnRenamesFile));
 		report.put("inputs", inputs);
 		final Map<String, Object> hashes = new LinkedHashMap<>();
-		texts.forEach((name, text) -> hashes.put(name,
-				FingerprintBuilder.sha256(text.getBytes(StandardCharsets.UTF_8))));
+		texts.forEach(
+				(name, text) -> hashes.put(name, FingerprintBuilder.sha256(text.getBytes(StandardCharsets.UTF_8))));
 		report.put("outputSha256", hashes);
 		report.put("sqlOperations", operations);
 		report.put("tables", compiled.tables().stream().map(table -> {

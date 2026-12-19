@@ -16,6 +16,32 @@ import com.sqlapp.data.schemas.Table;
 public interface PartitionInspector {
 
 	/**
+	 * Checks dialect-specific preconditions on {@code parent} before planning (for
+	 * example, SQL Server {@code RANGE LEFT} or a shared partition function). Any
+	 * error stops the table as {@code UNSUPPORTED}.
+	 *
+	 * @param parent partitioned table
+	 * @param tables tables read from the database
+	 * @return issues found, empty when the table can be maintained
+	 */
+	default List<PartitionPlanIssue> validateTable(Table parent, Collection<Table> tables) {
+		return List.of();
+	}
+
+	/**
+	 * Checks dialect-specific preconditions for expiry on {@code parent} (for
+	 * example, SQL Server non-aligned indexes preventing {@code SWITCH PARTITION}).
+	 * Any error stops expiry only; creation still runs.
+	 *
+	 * @param parent partitioned table
+	 * @param tables tables read from the database
+	 * @return issues found, empty when expiry can run
+	 */
+	default List<PartitionPlanIssue> validateExpiry(Table parent, Collection<Table> tables) {
+		return List.of();
+	}
+
+	/**
 	 * @param parent partitioned table
 	 * @param tables tables read from the database. A dialect that keeps partitions
 	 *               inside {@code parent} may not use them.

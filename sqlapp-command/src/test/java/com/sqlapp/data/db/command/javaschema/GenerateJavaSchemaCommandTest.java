@@ -147,8 +147,8 @@ class GenerateJavaSchemaCommandTest {
 		insert.setRandomSeed(1L);
 		insert.run();
 		final SqlappJdbcClient client = SqlappJdbcClient.builder(dataSource)
-				.schema(com.sqlapp.data.schemas.SchemaUtils
-						.<com.sqlapp.data.schemas.Catalog>readXml(file("v2/candidate-schema.xml")))
+				.schema(com.sqlapp.data.schemas.SchemaUtils.<com.sqlapp.data.schemas.Catalog>readXml(
+						file("v2/candidate-schema.xml")))
 				.register(Department.class, Employee2.class).build();
 		assertFalse(client.sql("SELECT * FROM EMP").query(Employee2.class).list().isEmpty());
 

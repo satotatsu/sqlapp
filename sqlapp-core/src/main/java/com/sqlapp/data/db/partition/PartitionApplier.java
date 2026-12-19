@@ -1124,6 +1124,19 @@ public class PartitionApplier {
 					executed.add(operation.getSqlText());
 				}
 			}
+			// A transactional detach that creates a new staging table (e.g. SQL Server SWITCH)
+			// assigns the table id during the DDL; refresh any unset target id before recording.
+			for (int i = 0; i < targets.size(); i++) {
+				PartitionRunRecorder.DetachTarget target = targets.get(i);
+				if (target.id() == 0L) {
+					PartitionApplySupport.PartitionState after = support.partitionState(connection, parent,
+							target.schemaName(), target.name());
+					if (after.id() != null && after.id() != 0L) {
+						targets.set(i, new PartitionRunRecorder.DetachTarget(target.schemaName(), target.name(),
+								after.id(), target.lower(), target.upper()));
+					}
+				}
+			}
 		} catch (SQLException | RuntimeException e) {
 			endTransaction(context);
 			SQLException sqlException = findSqlException(e);

@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
  */
 public record PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
 		ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
-		DefaultRowMovePolicy defaultPartition, Integer maxPartitions) {
+		DefaultRowMovePolicy defaultPartition, Integer maxPartitions, String fileGroup) {
 
 	/** Default of {@link #ahead()}. */
 	public static final int DEFAULT_AHEAD = 1;
@@ -82,6 +82,19 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 		if (maxPartitions != null && maxPartitions < 1) {
 			throw new IllegalArgumentException("maxPartitions must be 1 or more: " + maxPartitions);
 		}
+		if (fileGroup != null && fileGroup.isBlank()) {
+			fileGroup = null;
+		}
+	}
+
+	/**
+	 * A policy without an explicit filegroup override.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
+			ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+			DefaultRowMovePolicy defaultPartition, Integer maxPartitions) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
+				maxPartitions, null);
 	}
 
 	/**

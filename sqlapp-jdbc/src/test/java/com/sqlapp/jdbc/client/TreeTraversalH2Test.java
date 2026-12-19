@@ -474,17 +474,28 @@ class TreeTraversalH2Test {
 	}
 
 	@Test
-	void unverifiedDriversAreRefusedBeforeAnyCursorOpens() throws Exception {
-		final EntitySession.SessionFailure postgres = assertThrows(EntitySession.SessionFailure.class,
-				() -> TreeTraversalProfiles.resolve(connection("PostgreSQL JDBC Driver", "jdbc:postgresql://db/x")));
-		assertEquals(WriteException.Reason.UNSUPPORTED, postgres.reason);
-		assertTrue(postgres.getMessage().contains("no verified same-connection profile"));
-		assertThrows(EntitySession.SessionFailure.class,
-				() -> TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhost/x")));
-		assertThrows(EntitySession.SessionFailure.class, () -> TreeTraversalProfiles
-				.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x")));
+	void profilesDescribeKnownAndGenericDrivers() throws Exception {
+		assertEquals("postgresql",
+				TreeTraversalProfiles.resolve(connection("PostgreSQL JDBC Driver", "jdbc:postgresql://db/x")).mode());
+		assertEquals("mysql",
+				TreeTraversalProfiles.resolve(connection("MySQL Connector/J", "jdbc:mysql://db/x")).mode());
+		assertEquals("oracle",
+				TreeTraversalProfiles.resolve(connection("Oracle JDBC driver", "jdbc:oracle:thin:@db:1521/x")).mode());
+		assertEquals("sqlserver", TreeTraversalProfiles
+				.resolve(connection("Microsoft JDBC Driver for SQL Server", "jdbc:sqlserver://db")).mode());
+		assertEquals("db2",
+				TreeTraversalProfiles.resolve(connection("IBM Data Server Driver for JDBC and SQLJ", "jdbc:db2://db:50000/test"))
+						.mode());
+		as uals("h2-server",
+		
+						TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhostde());
+		assertEquals("hsqldb-server",
+				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x"))
+						.mode());
 		assertEquals("hsqldb-in-process",
 				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:mem:x")).mode());
+		assertEquals("jdbc-default",
+				TreeTraversalProfiles.resolve(connection("Custom JDBC Driver", "jdbc:custom://db/x")).mode());
 	}
 
 	static Connection connection(final String driverName, final String url) {

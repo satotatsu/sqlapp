@@ -1,9 +1,8 @@
 # Partition maintenance: SQL Server
 
-Status: draft (2026-12-19). Two decisions are made by the maintainer (see
-[Decisions](#decisions)); the rest is to be reviewed. The SQL Server facts
-below are from the documentation and are marked "to check" until they are
-checked in Docker. Builds on the
+Status: approved (2026-12-19). Decisions 1 to 7 are made by the maintainer
+(see [Decisions](#decisions)). The SQL Server facts below are marked "to check"
+until they are checked in Docker. Builds on the
 [partition maintenance guide](../gradle-plugin/partition-maintenance.md),
 [partition retirement](partition-retirement.md),
 [partition intervals](partition-intervals.md) and the
@@ -170,16 +169,17 @@ Made by the maintainer on 2026-12-19:
 2. A partition function used by more than this table is `UNSUPPORTED`. Sharing
    a function between tables is not recommended (deadlocks while the tables
    are updated); a lint rule is to warn about it (see TODO).
-
-Open, to be reviewed:
-
-3. Filegroup of a new partition: the filegroup of the last partition, with an
-   optional `fileGroup` in the policy?
-4. A non-empty last partition: the same default-row move as MySQL (`moveRows`,
-   `maxRows`), or always stop?
-5. The structure of the staging table: generated from the read table with the
-   dialect `CREATE TABLE` and index factories (identity, computed columns,
-   compression, the clustered index), and left to `SWITCH` to check?
-6. Identity on an availability group: is `database_guid` the same on every
-   replica, and is the run lock and the record still matched after a failover?
-7. Enable 2016 SP1 without a Docker test, or start at 2017?
+3. Filegroup of a new partition: defaults to the filegroup of the last
+   partition, with an optional `fileGroup` override in the policy.
+4. Non-empty last partition: same default-row move as MySQL (stop by default
+   with `DEFAULT_PARTITION_HAS_ROWS`; move when `moveRows` and `maxRows` are
+   explicitly set, counting with `TOP (maxRows + 1)`).
+5. Staging table structure for `SWITCH PARTITION`: generated from the read
+   table model using the dialect `CREATE TABLE` and index factories, leaving
+   exact structural validation to `SWITCH` inside the transaction.
+6. Identity on an availability group: `database_guid` + `DB_NAME()` is the
+   primary database identity so records remain matched across AG failover
+   (`SERVERPROPERTY('ServerName')` is recorded as informational metadata /
+   fallback when `database_guid` is null).
+7. Minimum version: enable from SQL Server 2016 SP1 based on documentation,
+   and test in Docker from SQL Server 2017 onward (2017, 2019, 2022, 2025).
