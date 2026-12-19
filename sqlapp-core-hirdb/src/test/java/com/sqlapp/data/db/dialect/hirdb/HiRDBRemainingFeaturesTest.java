@@ -101,7 +101,8 @@ class HiRDBRemainingFeaturesTest {
 		var i = new Index("I");
 		i.getColumns().add("ID");
 		target.getIndexes().add(i);
-		assertThrows(UnsupportedOperationException.class, () -> dialect.planTableRebuild(t, target, "S", "B"));
+		assertTrue(dialect.planTableRebuild(t, target, "S", "B").cutoverSql().stream()
+				.anyMatch(sql -> sql.contains("CREATE INDEX")));
 	}
 
 	@Test

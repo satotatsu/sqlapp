@@ -6,6 +6,9 @@ Only the Windows V10 10-00 trial with its supplied JDBC driver is currently avai
 XML/IXXML registration has been observed there. Do not infer another provider,
 revision, operating system, UTF-8 server or HA license from that result.
 
+V01/V02 environment work is **deferred at the maintainer's request**. Ordinary
+regression work continues independently; see [STABILITY-REVIEW.md](STABILITY-REVIEW.md).
+
 ## Implemented entry point and evidence boundaries
 
 ```java

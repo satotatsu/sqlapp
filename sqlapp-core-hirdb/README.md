@@ -1790,3 +1790,37 @@ verification and cleanup procedures for additional providers, Java/C runtimes,
 UTF-8/IVS UTF-8, licensed HA RANGE and other V10 revision/platform environments.
 The offline fixture tests and installed XML/IXXML registration check do not replace
 those runtime acceptance steps. No compatibility with V9/V11 is added.
+
+
+## Ordinary-feature regression suite
+
+V01/V02 additional environments are deferred. Use the explicit ordinary suite for
+routine maintenance on an authorized disposable V10 database:
+
+```powershell
+.\gradlew.bat :sqlapp-core-hirdb:check
+.\gradlew.bat :sqlapp-core-hirdb:hirdbOrdinaryIntegrationTest -PhirdbDriverJar=<local-driver-jar>
+```
+
+Supply HIRDB_JDBC_URL, HIRDB_USER, HIRDB_PASSWORD and HIRDB_SCHEMA through the
+approved process environment, with HIRDB_ALLOW_DDL=true,
+HIRDB_ALLOW_TEMPORARY_DATA=true, HIRDB_XML_ENCODING set to the actual server
+encoding and HIRDB_METADATA_CHARSET set for catalog source decoding where needed.
+A temporary-table RD area must already be configured by the administrator. The
+suite does not provision storage or call pdload/pdrbal; proprietary drivers are
+not added as dependencies. It is excluded from ordinary test/check.
+
+The tagged suite covers representative table ALTER/rebuild, PK/FK/CHECK and indexes,
+views, sequences, SQL routines/triggers, temporary lifetimes, scalar/array/interval/
+XML JDBC transport, pagination, Unicode/quotes, generated DML and rollback behavior.
+It is not the complete environment-dependent integration suite. Its tests create
+and remove only dedicated objects; native utilities, V01/V02 installations and
+permanent INSERT ONLY data are excluded.
+
+Stabilization fixes include XML charset/limit-aware Dialect equality, a single
+normalized XML declaration for BOM-prefixed strings, and strict index/primary-key
+column-count/ordinal validation without extra catalog queries. Existing valid
+models retain their SQL. Incomplete catalog snapshots now fail explicitly instead
+of returning a shortened key. See [STABILITY-REVIEW.md](STABILITY-REVIEW.md) for
+coverage, evidence and limits. The earlier retained ATTRIBUTES table/one row is
+still an unresolved cleanup incident, separate from this suite's cleanup.

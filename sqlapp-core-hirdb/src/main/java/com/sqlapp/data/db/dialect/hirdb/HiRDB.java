@@ -157,12 +157,15 @@ public class HiRDB extends Dialect {
 	public boolean equals(Object obj) {
 		return super.equals(obj) && obj instanceof HiRDB other
 				&& Objects.equals(metadataCharsetName, other.metadataCharsetName)
-				&& constraintNamePosition == other.constraintNamePosition;
+				&& constraintNamePosition == other.constraintNamePosition
+				&& Objects.equals(xmlJdbcCharsetName, other.xmlJdbcCharsetName)
+				&& xmlJdbcMaxBytes == other.xmlJdbcMaxBytes;
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(super.hashCode(), metadataCharsetName, constraintNamePosition);
+		return Objects.hash(super.hashCode(), metadataCharsetName, constraintNamePosition, xmlJdbcCharsetName,
+				xmlJdbcMaxBytes);
 	}
 
 	@Override
@@ -319,6 +322,58 @@ public class HiRDB extends Dialect {
 			String backupName, java.util.Map<String, String> expressions) {
 		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this, original, target, stagingName,
 				backupName, expressions);
+	}
+
+	/**
+	 * Plans replacement including explicit ordered views and grants.
+	 * 
+	 * @param original     complete current table and owning Schema (for trigger/FK
+	 *                     inventory)
+	 * @param target       desired table with canonical constraints
+	 * @param stagingName  new staging name
+	 * @param backupName   retained original name
+	 * @param expressions  explicit conversion expressions
+	 * @param dependencies complete ordered views and grants
+	 * @return reviewable copy and dependency-aware cutover SQL
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName, java.util.Map<String, String> expressions,
+			com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.Dependencies dependencies) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this, original, target, stagingName,
+				backupName, expressions, dependencies);
+	}
+
+	/**
+	 * Advances a noncycling sequence past a required imported-key/source-next
+	 * bound.
+	 * 
+	 * @param connection   exclusively owned idle auto-commit connection
+	 * @param sequence     qualified sequence identity
+	 * @param requiredNext inclusive bound in the actual increment direction
+	 * @return next-value observation after consuming at most 1000 values
+	 * @throws java.sql.SQLException on synchronization, budget or cleanup failure
+	 */
+	public HiRDBSequenceSynchronization.Result synchronizeSequence(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Sequence sequence, java.math.BigInteger requiredNext) throws java.sql.SQLException {
+		return synchronizeSequence(connection, sequence, requiredNext, 1000);
+	}
+
+	/**
+	 * Advances with an explicit consumption budget; consumers must be quiesced.
+	 * 
+	 * @param connection    exclusively owned idle auto-commit connection
+	 * @param sequence      qualified sequence identity
+	 * @param requiredNext  inclusive required bound, not the last issued value
+	 * @param maximumValues positive bound on consumed sequence values
+	 * @return actual observed next value; sequence consumption cannot be rolled
+	 *         back
+	 * @throws java.sql.SQLException on synchronization, budget or cleanup failure
+	 */
+	public HiRDBSequenceSynchronization.Result synchronizeSequence(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Sequence sequence, java.math.BigInteger requiredNext, int maximumValues)
+			throws java.sql.SQLException {
+		return HiRDBSequenceSynchronization.synchronize(this, connection, sequence, requiredNext, maximumValues);
 	}
 
 	/**

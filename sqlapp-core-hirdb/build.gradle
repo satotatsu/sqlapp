@@ -24,18 +24,47 @@ dependencies {
 test {
 	exclude '**/*IntegrationTest.class'
 }
+def configureHiRDBIntegration = { Test task ->
+	task.with {
+		group = 'verification'
+		testClassesDirs = sourceSets.test.output.classesDirs
+		classpath = sourceSets.test.runtimeClasspath + configurations.hirdbDriver
+		include '**/*IntegrationTest.class'
+		useJUnitPlatform()
+		doFirst {
+			if (!providers.gradleProperty('hirdbDriverJar').isPresent()
+					|| !file(providers.gradleProperty('hirdbDriverJar').get()).isFile()) {
+				throw new GradleException('Supply -PhirdbDriverJar=<local HiRDB JDBC jar path>')
+			}
+		}
+		outputs.upToDateWhen { false }
+	}
+}
+
+
 tasks.register('hirdbIntegrationTest', Test) {
-	group = 'verification'
+	configureHiRDBIntegration(delegate)
 	description = 'Tests an explicitly configured local HiRDB; dedicated-table DDL/DML additionally requires HIRDB_ALLOW_DDL=true.'
-	testClassesDirs = sourceSets.test.output.classesDirs
-	classpath = sourceSets.test.runtimeClasspath + configurations.hirdbDriver
-	include '**/*IntegrationTest.class'
-	useJUnitPlatform()
+}
+
+tasks.register('hirdbOrdinaryIntegrationTest', Test) {
+	configureHiRDBIntegration(delegate)
+	description = 'Runs the ordinary HiRDB regression suite on an explicitly authorized database, without native utilities or V01/V02 environments.'
+	useJUnitPlatform { includeTags 'hirdb-ordinary' }
 	doFirst {
-		if (!providers.gradleProperty('hirdbDriverJar').isPresent()
-				|| !file(providers.gradleProperty('hirdbDriverJar').get()).isFile()) {
-			throw new GradleException('Supply -PhirdbDriverJar=<local HiRDB JDBC jar path>')
+		for (String key : ['HIRDB_JDBC_URL', 'HIRDB_USER', 'HIRDB_PASSWORD', 'HIRDB_SCHEMA']) {
+			if (!System.getenv(key)?.trim()) {
+				throw new GradleException('Set ' + key + ' for the explicitly authorized HiRDB regression database')
+			}
+		}
+		if (System.getenv('HIRDB_ALLOW_DDL') != 'true') {
+			throw new GradleException('Dedicated-object DDL/DML requires HIRDB_ALLOW_DDL=true')
+		}
+		if (!System.getenv('HIRDB_XML_ENCODING')?.trim()) {
+			throw new GradleException('Set HIRDB_XML_ENCODING to the actual server charset for XML regression tests')
+		}
+		if (System.getenv('HIRDB_ALLOW_TEMPORARY_DATA') != 'true') {
+			throw new GradleException('Temporary-table lifetime regression requires HIRDB_ALLOW_TEMPORARY_DATA=true')
 		}
 	}
-	outputs.upToDateWhen { false }
 }

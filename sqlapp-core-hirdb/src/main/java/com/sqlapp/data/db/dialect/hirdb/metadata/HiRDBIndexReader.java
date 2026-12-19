@@ -48,6 +48,7 @@ public class HiRDBIndexReader extends IndexReader {
 	@Override
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		Map<List<String>, Index> result = new LinkedHashMap<>();
+		var columnCounts = new java.util.IdentityHashMap<Index, Integer>();
 		var partial = new java.util.HashSet<Index>();
 		var partitioned = new java.util.HashSet<Index>();
 		var shapes = new java.util.IdentityHashMap<Index, int[]>();
@@ -66,6 +67,10 @@ public class HiRDBIndexReader extends IndexReader {
 					value.setTableName(table);
 					return value;
 				});
+				int columnCount = HiRDBIndexColumnSupport.validate(rs, index.getColumns());
+				Integer previousCount = columnCounts.putIfAbsent(index, columnCount);
+				if (previousCount != null && previousCount != columnCount)
+					throw new SQLException("Inconsistent HiRDB index column count: " + index.getName());
 				if (getString(rs, "DCOLUMN_NAME") != null && getString(rs, "RDAREA_NAME") == null)
 					partitioned.add(index);
 				index.setUnique("U".equals(getString(rs, "UNIQUE_TYPE")));
@@ -209,6 +214,9 @@ public class HiRDBIndexReader extends IndexReader {
 			if (count != null && count != index.getColumns().size())
 				throw new IllegalStateException("Incomplete HiRDB excluded-value index columns: " + index.getName());
 		}
+		for (var entry : columnCounts.entrySet())
+			if (entry.getKey().getColumns().size() != entry.getValue())
+				throw new IllegalStateException("Incomplete HiRDB index columns: " + entry.getKey().getName());
 		return new ArrayList<>(result.values());
 	}
 }

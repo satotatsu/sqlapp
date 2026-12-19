@@ -40,8 +40,9 @@ class HiRDBAdvancedTest {
 						rows.add(row("TABLE_SCHEMA", "APP", "TABLE_NAME", table, "INDEX_NAME", "IX_" + table, "DIV_NO",
 								n, "RDAREA_NAME", n == 1 ? "A" : "B"));
 				} else
-					rows.add(row("TABLE_SCHEMA", "APP", "TABLE_NAME", table, "INDEX_NAME", "IX_" + table,
-							"DCOLUMN_NAME", "ID", "COLUMN_NAME", "ID", "ASC_DESC", "A"));
+					rows.add(
+							row("TABLE_SCHEMA", "APP", "TABLE_NAME", table, "INDEX_NAME", "IX_" + table, "DCOLUMN_NAME",
+									"ID", "COLUMN_NAME", "ID", "ASC_DESC", "A", "COLUMN_COUNT", 1, "INDEX_ORDER", 1));
 			}
 			return rows;
 		});

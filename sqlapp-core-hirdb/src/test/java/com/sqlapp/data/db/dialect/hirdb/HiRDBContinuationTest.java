@@ -241,7 +241,7 @@ class HiRDBContinuationTest {
 		for (String column : List.of("A", "B"))
 			values.add(row("TABLE_SCHEMA", "APP", "TABLE_NAME", "T", "INDEX_NAME", "IX", "PRIMARY_KEY", "N",
 					"UNIQUE_TYPE", "N", "CLUSTER_KEY", "N", "EXCEPT_VALUES", "Y", "N_EXCEPT_VALUES", 1, "COLUMN_COUNT",
-					2, "ASC_DESC", "A", "COLUMN_NAME", column));
+					2, "INDEX_ORDER", values.size() + 1, "ASC_DESC", "A", "COLUMN_NAME", column));
 		var connection = FakeJdbc.connection(calls, queries, sql -> values);
 		var reader = new com.sqlapp.data.db.dialect.hirdb.metadata.HiRDBIndexReader(dialect);
 		reader.setReaderOptions(new com.sqlapp.data.db.metadata.ReaderOptions());

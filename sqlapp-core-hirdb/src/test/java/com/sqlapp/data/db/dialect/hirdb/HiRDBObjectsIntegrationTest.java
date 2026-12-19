@@ -24,6 +24,7 @@ import java.sql.*;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import com.sqlapp.data.db.datatype.DataType;
@@ -32,6 +33,99 @@ import com.sqlapp.data.schemas.*;
 
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void generatedDmlPreservesCompositeKeysNullsAndRollback() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("STABLE_DML");
+			t.getColumns().add(new Column("K").setDataType(DataType.INT).setNotNull(true));
+			t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(40));
+			var pk = new UniqueConstraint("PK").setPrimaryKey(true);
+			pk.getColumns().add("ID");
+			pk.getColumns().add("K");
+			t.getConstraints().add(pk);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			var registry = f.dialect.createSqlFactoryRegistry();
+			var converter = new com.sqlapp.jdbc.sql.SqlConverter();
+			var execute = (java.util.function.BiConsumer<SqlType, Map<String, Object>>) (type, values) -> {
+				for (var op : registry.createSql(t, type))
+					try {
+						new com.sqlapp.jdbc.sql.JdbcHandler(converter.parseSql(f.dialect,
+								new com.sqlapp.data.parameter.ParametersContext(), op.getSqlText()))
+								.execute(f.connection, values);
+					} catch (SQLException e) {
+						throw new IllegalStateException("Generated " + type + " failed: " + op.getSqlText(), e);
+					}
+			};
+			execute.accept(SqlType.INSERT, Map.of("ID", 1, "K", 1, "V", "O'Reilly"));
+			execute.accept(SqlType.INSERT, Map.of("ID", 1, "K", 2, "V", "日本語"));
+			f.connection.commit();
+			var update = new HashMap<String, Object>();
+			update.put("ID", 1);
+			update.put("K", 2);
+			update.put("V", null);
+			execute.accept(SqlType.UPDATE, update);
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("STABLE_DML") + " WHERE K=2 AND V IS NULL"));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("STABLE_DML") + " WHERE K=1 AND V='O''Reilly'"));
+			execute.accept(SqlType.DELETE, Map.of("ID", 1, "K", 1));
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("STABLE_DML")));
+			f.connection.rollback();
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery(registry.createSql(t, SqlType.SELECT_TABLE).getFirst().getSqlText())) {
+				var values = new HashMap<Integer, String>();
+				while (rs.next())
+					values.put(rs.getInt("K"), rs.getString("V"));
+				assertEquals(Map.of(1, "O'Reilly", 2, "日本語"), values);
+			}
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
+	void bomXmlJdbcTransportPreservesValuesAndRollback() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("STABLE_XML_BOM");
+			var doc = new Column("DOC").setDataType(DataType.SQLXML);
+			t.getColumns().add(doc);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.connection.setAutoCommit(false);
+			for (int limit : List.of(32000, 64000)) {
+				var d = f.dialect.withOptions(Map.of(HiRDB.XML_JDBC_CHARSET_OPTION, required("HIRDB_XML_ENCODING"),
+						HiRDB.XML_JDBC_LIMIT_OPTION, Integer.toString(limit)));
+				var handler = d.getDbDataTypes().getDbType(DataType.SQLXML).getJdbcTypeHandler();
+				try (var st = f.connection.prepareStatement("INSERT INTO " + f.name("STABLE_XML_BOM") + " VALUES(?,"
+						+ handler.writeExpression("?", doc) + ")")) {
+					int id = 0;
+					for (String input : List.of("\uFEFF<root>日本語 &amp; value</root>",
+							"\uFEFF<?xml version=\"1.0\" encoding=\"UTF-16\"?><root>日本語 &amp; value</root>")) {
+						st.setInt(1, ++id);
+						handler.setObject(st, 2, input, doc);
+						st.addBatch();
+					}
+					assertEquals(2, st.executeBatch().length);
+				}
+				try (var st = f.connection.createStatement();
+						var rs = st.executeQuery("SELECT " + handler.readExpression("DOC", doc) + " FROM "
+								+ f.name("STABLE_XML_BOM") + " ORDER BY ID")) {
+					for (int n = 0; n < 2; n++) {
+						assertTrue(rs.next());
+						String xml = (String) handler.getObject(rs, 1, doc);
+						var parsed = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+								.parse(new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+						assertEquals("日本語 & value", parsed.getDocumentElement().getTextContent());
+					}
+					assertFalse(rs.next());
+				}
+				f.connection.rollback();
+				assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("STABLE_XML_BOM")));
+				f.connection.rollback();
+			}
+		}
+	}
+
 	@Test
 	void remainingColumnAttributesAndInsertOnlyRecreateAndEnforceUpdates() throws Exception {
 		try (var f = new Fixture()) {
@@ -87,6 +181,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void remainingUpdateAttributeAlterIsExecutable() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("UPDATE_ATTR");
@@ -105,6 +200,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void remainingRebuildPreservesValuesAndChangesClusterOrder() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("REBUILD");
@@ -158,6 +254,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void remainingPublicViewRecreatesAndSupportsExplicitGrants() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("PUBLIC_BASE");
@@ -193,6 +290,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void remainingJapaneseIdentifiersRemarksAndByteBoundariesRecreate() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("検証表");
@@ -385,6 +483,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void remainingRebuildConversionFailureKeepsOriginal() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("REBUILD_FAIL");
@@ -409,6 +508,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void explicitBtreeWithNullExclusionRecreatesFromMetadata() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("BTREE_EXPLICIT");
@@ -1471,6 +1571,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void intervalJdbcExpressionsBatchRoundTripBothSignsBoundsAndNull() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("INTERVAL_JDBC");
@@ -1586,6 +1687,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void repeatingColumnJdbcBatchPreservesNullElementsAndRollback() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("ARRAY_JDBC");
@@ -1637,6 +1739,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void xmlJdbcExpressionsPreserveJapaneseAndNulls() throws Exception {
 		try (var f = new Fixture()) {
 			var dialect = f.dialect.withOptions(Map.of(HiRDB.XML_JDBC_CHARSET_OPTION, required("HIRDB_XML_ENCODING")));
@@ -1675,6 +1778,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void lockRecoveryAndNativeDefaultAlterPreserveRows() throws Exception {
 		try (var f = new Fixture()) {
 			var t = f.table("ALTER_NATIVE");
@@ -2250,6 +2354,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void clusterKeysRecreateWithUniquenessOrderAndArea() throws Exception {
 		try (var f = new Fixture()) {
 			for (String mode : List.of("NORMAL", "UNIQUE", "PRIMARY")) {
@@ -2290,6 +2395,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void sequencesRecreateAndIssueValues() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("SEQ_T");
@@ -2327,6 +2433,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void functionsRecreateAndReturnValues() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("FN_T");
@@ -2354,6 +2461,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void changesClusterUniquenessOnEmptyTable() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("CL_ALT");
@@ -2423,6 +2531,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void checkAndForeignKeysRecreateAndEnforceRules() throws Exception {
 		try (var f = new Fixture()) {
 			var schema = new Schema(f.schema);
@@ -2476,6 +2585,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void procedureArgumentsPreserveDirectionsAndCallableOutputs() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("ARG_T");
@@ -2512,6 +2622,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void arrayColumnsRecreateWithBoundsAndElementValues() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("ARRAY_T");
@@ -2547,6 +2658,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void nativePaginationPreservesOrderAndOffset() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("PAGE_T");
@@ -2574,6 +2686,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void temporaryTablesRecreateWithBothLifetimes() throws Exception {
 		verifyTemporaryTables(false);
 	}
@@ -2610,6 +2723,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void viewsRecreateWithColumnAliases() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("VIEW_T");
@@ -2634,6 +2748,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void temporaryTablesRespectCommitLifetime() throws Exception {
 		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")),
 				"Requires an existing temporary-table RD area; DDL alone does not require one");
@@ -2641,6 +2756,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void temporaryIndexesRecreateAndEnforceUniqueness() throws Exception {
 		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")));
 		try (var f = new Fixture()) {
@@ -2688,6 +2804,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void temporaryPrimaryKeysRecreateAndRejectDuplicateRows() throws Exception {
 		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_TEMPORARY_DATA")));
 		try (var f = new Fixture()) {
@@ -2774,6 +2891,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void physicalIndexOptionsRecreate() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("PHY_INDEX");
@@ -2803,6 +2921,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void typedJdbcBatchPreservesValuesAndRollback() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("JDBC_BATCH");
@@ -2870,6 +2989,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void nativeColumnDefaultsRecreateAndGenerateCurrentValues() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("COL_DEFAULT");
@@ -3035,6 +3155,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void rangePartitionsRecreateAndPreserveBoundaryRows() throws Exception {
 		try (var f = new Fixture()) {
 			var table = f.table("RANGE_T");
@@ -3133,6 +3254,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void memberFunctionTypeRecreatesAndExecutes() throws Exception {
 		try (var f = new Fixture()) {
 			var type = new Type("SQLAPP_HIRDB_METHOD_T");
@@ -3304,6 +3426,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void genericFunctionDropDistinguishesOverloadsAndEmptySignature() throws Exception {
 		try (var f = new Fixture()) {
 			for (DataType type : List.of(DataType.INT, DataType.VARCHAR)) {
@@ -3345,6 +3468,7 @@ class HiRDBObjectsIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void proceduresAndTriggersRecreateAndExecute() throws Exception {
 		try (var f = new Fixture()) {
 			var input = f.table("RT_T");

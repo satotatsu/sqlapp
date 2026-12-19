@@ -25,8 +25,8 @@ of all vendor functionality from these grouped items.
 | U01 | User-UDT JDBC value transfer, external member runtime variants and array DROP signatures | Implemented owned-transaction public SQL-UDT copy with nested/null/LOB handling; external runtime deployment is environment-dependent; native ARRAY parameters rejected |
 | A01 | Broader catalog administration, roles and synonyms where native syntax exists | Implemented public view lifecycle/grants and auditor metadata/guards; DBA/SCHEMA/access regression verified; roles/synonyms have no V10 native DDL here |
 | T01 | Additional specialized temporary/table kinds, subject to product support | Implemented reserved FIX, permanent/timed INSERT ONLY and numbering tables; native tests passed; cleanup blocked for one committed permanent INSERT ONLY row (see incident below) |
-| V01 | Other plugin-provider execution and registration prerequisites | Read-only batched prerequisite API and external Java/C/member metadata implemented and document-tested; other provider/runtime execution requires environment |
-| V02 | Other V10 revisions/platforms and Advanced High Availability RANGE execution | UTF16 native DAT destination-byte validation and RANGE boundary tests implemented; other revision/platform/UTF-8/HA execution requires environment |
+| V01 | Other plugin-provider execution and registration prerequisites | **Deferred by maintainer**; Read-only batched prerequisite API and external Java/C/member metadata implemented and document-tested; other provider/runtime execution requires environment|
+| V02 | Other V10 revisions/platforms and Advanced High Availability RANGE execution | **Deferred by maintainer**; UTF16 native DAT destination-byte validation and RANGE boundary tests implemented; other revision/platform/UTF-8/HA execution requires environment|
 | V03 | Broader non-ASCII identifier/source and byte-length interoperability matrix | Verified Japanese table/view/column names, remarks/source recreation and byte boundaries; non-ASCII JDBC lookup fixed without N+1; wider charset/platform matrix remains V02 |
 
 ## Product boundaries already handled
@@ -320,3 +320,32 @@ The earlier permanent INSERT ONLY cleanup incident remains unresolved.
   .tmp/hirdb-v01-v02-results.json. Final check/integration and Javadoc exits are zero.
   Generated outputs are isolated under .tmp/hirdb-verification-build. The module
   diff check uses git -c core.whitespace=cr-at-eol diff --check for this CRLF tree.
+
+
+## Ordinary-feature stabilization and deferred environments
+
+V01/V02 are explicitly **on hold at the maintainer's request**. Preserve their
+implemented document-based coverage and installation runbook; no provider/runtime,
+UTF-8 instance, HA license or additional OS/revision is required to run the ordinary
+suite. Do not reopen those items as prerequisites for ordinary-feature acceptance.
+
+The permanent USER1.SQLAPP_HIRDB_ATTRIBUTES row in RDINDX10 remains an unresolved
+cleanup incident. This batch does not attempt DROP, retention changes, system
+recovery or shared storage removal. The recorded vendor inquiry remains unsent.
+
+The ordinary-feature review and fixes are documented in
+[STABILITY-REVIEW.md](STABILITY-REVIEW.md). The new opt-in
+`:sqlapp-core-hirdb:hirdbOrdinaryIntegrationTest` runs the `hirdb-ordinary` tagged
+suite, separately from offline test/check and the full environment-dependent suite.
+
+
+Ordinary stabilization evidence: three locally reproduced P2 root causes fixed
+(XML transport Dialect equality, BOM/declaration normalization and incomplete
+index/primary-key metadata). Focused group: 68 passed. Module check: 174 passed.
+Ordinary live suite: 34 passed. All final runs have zero failures/errors/skips;
+Javadoc also passed. The ordinary task covers generated composite-key DML and
+BOM XML through both transport modes as well as the existing representative suite.
+No native utility, additional environment, RD-area change or restart was used.
+Detailed evidence and review coverage are in STABILITY-REVIEW.md and
+.tmp/hirdb-stability/. The known permanent ATTRIBUTES table/one row remains
+unresolved; its presence is explicitly excluded from successful test cleanup.

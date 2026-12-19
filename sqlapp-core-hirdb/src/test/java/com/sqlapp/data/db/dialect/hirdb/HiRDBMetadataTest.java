@@ -46,7 +46,7 @@ class HiRDBMetadataTest {
 			String order) {
 		return row("TABLE_SCHEMA", schema, "TABLE_NAME", table, "INDEX_NAME", name, "COLUMN_NAME", column,
 				"PRIMARY_KEY", primary, "UNIQUE_TYPE", "U", "RDAREA_NAME", "INDEX01", "CLUSTER_KEY", "N",
-				"INDEX_TYPE_NAME", null, "EXCEPT_VALUES", "N", "ASC_DESC", order);
+				"INDEX_TYPE_NAME", null, "EXCEPT_VALUES", "N", "ASC_DESC", order, "COLUMN_COUNT", 1, "INDEX_ORDER", 1);
 	}
 
 	@Test
@@ -96,6 +96,9 @@ class HiRDBMetadataTest {
 	void batchesIndexMetadataAcrossTablesAndSchemas() {
 		List<Map<String, Object>> rows = List.of(index("A", "T", "IX", "C", null, "A"),
 				index("A", "T", "IX", "D", null, "D"), index("B", "T", "IX", "X", null, "A"));
+		rows.get(0).put("COLUMN_COUNT", 2);
+		rows.get(1).put("COLUMN_COUNT", 2);
+		rows.get(1).put("INDEX_ORDER", 2);
 		var reader = indexReader();
 		var indexes = reader.getAll(connection(rows));
 		assertEquals(1, calls.get());
@@ -109,6 +112,9 @@ class HiRDBMetadataTest {
 	@Test
 	void readsPrimaryKeysInIndexOrderWithoutDuplicateIndexes() {
 		var rows = List.of(index("A", "T", "PK_T", "C", "Y", "A"), index("A", "T", "PK_T", "D", "Y", "D"));
+		rows.get(0).put("COLUMN_COUNT", 2);
+		rows.get(1).put("COLUMN_COUNT", 2);
+		rows.get(1).put("INDEX_ORDER", 2);
 		var keys = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
 				.getUniqueConstraintReader().getAll(connection(rows));
 		assertEquals(1, calls.get());

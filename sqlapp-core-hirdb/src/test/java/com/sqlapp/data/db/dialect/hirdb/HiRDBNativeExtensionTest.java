@@ -81,7 +81,7 @@ class HiRDBNativeExtensionTest {
 		var record = row("TABLE_SCHEMA", "APP", "TABLE_NAME", "T", "INDEX_NAME", "IX", "COLUMN_NAME", "DOC",
 				"PRIMARY_KEY", null, "UNIQUE_TYPE", "N", "CLUSTER_KEY", "N", "EXCEPT_VALUES", "N", "INDEX_TYPE_OWNER",
 				"MASTER", "INDEX_TYPE_NAME", "IXXML", "PLUGIN_DESCRIPTION", "SAMECASE=ON", "RDAREA_NAME", "LOB1",
-				"ASC_DESC", "A", "N_PARTIAL_STRUCTURE_PATHS", null);
+				"ASC_DESC", "A", "N_PARTIAL_STRUCTURE_PATHS", null, "COLUMN_COUNT", 1, "INDEX_ORDER", 1);
 		var calls = new AtomicInteger();
 		var connection = FakeJdbc.connection(calls, new ArrayList<>(), query -> List.of(record));
 		var reader = new com.sqlapp.data.db.dialect.hirdb.metadata.HiRDBIndexReader(dialect);

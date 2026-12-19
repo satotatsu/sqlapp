@@ -90,6 +90,8 @@ public final class HiRDBXmlJdbcTypeHandler implements JdbcTypeHandler {
 	}
 
 	static String withEncoding(String text, Charset charset) {
+		if (text.startsWith("\uFEFF"))
+			text = text.substring(1);
 		var match = DECL.matcher(text);
 		if (match.find()) {
 			String declaration = match.group();

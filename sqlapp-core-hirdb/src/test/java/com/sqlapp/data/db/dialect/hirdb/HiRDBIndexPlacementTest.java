@@ -125,7 +125,8 @@ class HiRDBIndexPlacementTest {
 						"RDAREA_NAME", null, "UNIQUE_TYPE", "N", "CLUSTER_KEY", name.equals("CLUSTER") ? "Y" : "N",
 						"INDEX_TYPE_NAME", name.equals("XML") ? "IXXML" : null, "INDEX_TYPE_OWNER",
 						name.equals("XML") ? "MASTER" : null, "COLUMN_NAME",
-						name.equals("XML") ? "DOC" : n == 1 ? "X" : "Y", "ASC_DESC", "A"));
+						name.equals("XML") ? "DOC" : n == 1 ? "X" : "Y", "ASC_DESC", "A", "COLUMN_COUNT",
+						name.equals("CLUSTER") ? 2 : 1, "INDEX_ORDER", n));
 		var parts = new ArrayList<Map<String, Object>>();
 		for (String name : List.of("BASIC", "XML", "CLUSTER"))
 			for (int n = 1; n <= 4; n++)

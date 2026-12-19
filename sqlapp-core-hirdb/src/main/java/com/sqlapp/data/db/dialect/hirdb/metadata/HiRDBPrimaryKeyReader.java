@@ -52,6 +52,7 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 	protected List<UniqueConstraint> doGetAll(Connection connection, ParametersContext context,
 			ProductVersionInfo version) {
 		Map<List<String>, UniqueConstraint> result = new LinkedHashMap<>();
+		var columnCounts = new java.util.IdentityHashMap<UniqueConstraint, Integer>();
 		var divided = new java.util.HashSet<UniqueConstraint>();
 		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new HiRDBResultSetNextHandler() {
 			@Override
@@ -67,6 +68,10 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 					value.setTableName(table);
 					return value;
 				});
+				int columnCount = HiRDBIndexColumnSupport.validate(rs, key.getColumns());
+				Integer previousCount = columnCounts.putIfAbsent(key, columnCount);
+				if (previousCount != null && previousCount != columnCount)
+					throw new SQLException("Inconsistent HiRDB index column count: " + key.getName());
 				if ("Y".equals(getString(rs, "CLUSTER_KEY")))
 					key.setIndexType(IndexType.Clustered);
 				String area = getString(rs, "RDAREA_NAME");
@@ -104,6 +109,9 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 		for (var key : divided)
 			if (!key.getSpecifics().containsKey("hirdb.RDAREA_PARTITION.2"))
 				throw new IllegalStateException("Missing HiRDB primary-key partitions");
+		for (var entry : columnCounts.entrySet())
+			if (entry.getKey().getColumns().size() != entry.getValue())
+				throw new IllegalStateException("Incomplete HiRDB index columns: " + entry.getKey().getName());
 		return new ArrayList<>(result.values());
 	}
 }

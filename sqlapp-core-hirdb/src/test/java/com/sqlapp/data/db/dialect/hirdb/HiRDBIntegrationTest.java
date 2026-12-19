@@ -52,6 +52,7 @@ class HiRDBIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void createsAltersReadsAndDropsOnlyDedicatedTable() throws Exception {
 		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_DDL")),
 				"Dedicated-table DDL requires HIRDB_ALLOW_DDL=true");
@@ -113,6 +114,7 @@ class HiRDBIntegrationTest {
 	}
 
 	@Test
+	@org.junit.jupiter.api.Tag("hirdb-ordinary")
 	void readsEvaluationSchemaWithoutExecutingDdlOrDml() throws Exception {
 		String url = required("HIRDB_JDBC_URL"), schema = required("HIRDB_SCHEMA");
 		String user = required("HIRDB_USER"), password = required("HIRDB_PASSWORD");

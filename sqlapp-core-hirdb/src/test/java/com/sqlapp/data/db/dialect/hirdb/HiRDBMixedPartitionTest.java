@@ -75,7 +75,8 @@ class HiRDBMixedPartitionTest {
 				return rows;
 			}
 			return List.of(row("TABLE_SCHEMA", "APP", "TABLE_NAME", "T", "INDEX_NAME", "PK", "PRIMARY_KEY", "Y",
-					"DCOLUMN_NAME", "X", "COLUMN_NAME", "X", "ASC_DESC", "A", "RDAREA_NAME", null));
+					"DCOLUMN_NAME", "X", "COLUMN_NAME", "X", "ASC_DESC", "A", "RDAREA_NAME", null, "COLUMN_COUNT", 1,
+					"INDEX_ORDER", 1));
 		});
 		var pkReader = new com.sqlapp.data.db.dialect.hirdb.metadata.HiRDBPrimaryKeyReader(dialect);
 		pkReader.setReaderOptions(new com.sqlapp.data.db.metadata.ReaderOptions());
