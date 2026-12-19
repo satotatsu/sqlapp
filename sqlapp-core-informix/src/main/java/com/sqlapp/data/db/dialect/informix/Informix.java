@@ -241,6 +241,17 @@ public class Informix extends Dialect {
 		return true;
 	}
 
+	/** A select list does not accept a parameter without a type. */
+	@Override
+	public boolean supportsInsertRowsParameters() {
+		return false;
+	}
+
+	@Override
+	public boolean supportsGeneratedKeyColumnNames() {
+		return false;
+	}
+
 	@Override
 	public CatalogReader getCatalogReader() {
 		return new InformixCatalogReader(this);

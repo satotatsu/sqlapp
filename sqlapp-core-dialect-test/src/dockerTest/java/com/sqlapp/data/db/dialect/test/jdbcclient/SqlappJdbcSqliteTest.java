@@ -33,24 +33,6 @@ class SqlappJdbcSqliteTest extends SqlappJdbcServerTest {
 		}
 	}
 
-	/** SQLite has no native TIMESTAMP storage class (uses text/epoch). */
-	@Override
-	@Test
-	void crudRoundTrip() {
-		final Emp emp = new Emp(null, "C1", "日本語");
-		client.insert(emp);
-		assertNotNull(emp.id);
-		final Emp read = find("C1");
-		assertEquals(emp.id, read.id);
-		assertEquals("日本語", read.name);
-		assertEquals(0, emp.salary.compareTo(read.salary));
-		read.name = "changed";
-		client.update(read, WriteOptions.defaults().expectOne());
-		assertEquals("changed", find("C1").name);
-		client.delete(read, WriteOptions.defaults().expectOne());
-		assertNull(find("C1"));
-	}
-
 	/** SQLite does not enforce VARCHAR(n) length constraints. */
 	@Override
 	@Test

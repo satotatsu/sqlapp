@@ -343,7 +343,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
 					: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT;
 			final PreparedStatement statement = sqlParameters.createStatementForQuery(connection,
-					ResultSetType.TYPE_FORWARD_ONLY, ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
+					dialect.getTreeRootResultSetType(), ResultSetConcurrency.CONCUR_READ_ONLY, holdability);
 			statement.setFetchSize(this.getRootBatchSize());
 			tableRelation.setSelectStatement(statement);
 			preparedStatementBeforeExecuteHandler.accept(statement);
@@ -1078,7 +1078,9 @@ public class JdbcTreeDataSession implements AutoCloseable {
 					sqlType.getColumnSelectionStrategy(tableRelation.getTable(), this.getTableOptions()));
 			final boolean insertReturning = !identitySequencePreallocated && generatedIdentityRequired
 					&& dialect.supportsInsertReturningResultSet();
-			final boolean insertRows = insertReturning || identitySequencePreallocated;
+			// The single-row INSERT omits identity columns, so it fits only other columns.
+			final boolean insertRows = insertReturning || identitySequencePreallocated
+					&& (identityColumn != null || dialect.supportsInsertRowsParameters());
 			final SqlType statementSqlType = insertRows ? SqlType.INSERT_ROWS : sqlType;
 			StatementHolder holder = tableRelation.getStatementHolder(statementSqlType);
 			if (holder == null) {
@@ -1202,8 +1204,16 @@ public class JdbcTreeDataSession implements AutoCloseable {
 		if (!hasNull) {
 			return false;
 		}
-		final SequenceGenerator generator = identitySequenceGenerators.computeIfAbsent(identityColumn,
-				column -> new SequenceGenerator(connection, dialect, column.getSequence()));
+		final SequenceGenerator generator = identitySequenceGenerators.computeIfAbsent(identityColumn, column -> {
+			com.sqlapp.data.schemas.Sequence sequence = column.getSequence();
+			if (sequence == null) {
+				sequence = new com.sqlapp.data.schemas.Sequence(column.getSequenceName());
+				if (column.getTable() != null) {
+					sequence.setSchemaName(column.getTable().getSchemaName());
+				}
+			}
+			return new SequenceGenerator(connection, dialect, sequence);
+		});
 		final List<Object> values = generator.get(rows.size());
 		if (values.size() != rows.size()) {
 			throw new SQLException("The identity sequence returned " + values.size() + " values for " + rows.size()
@@ -1486,6 +1496,7 @@ public class JdbcTreeDataSession implements AutoCloseable {
 						final ResultSetMetaData metaData = resultSet.getMetaData();
 						final int columnCount = metaData.getColumnCount();
 						final Column[] resolvedColumns = new Column[columnCount];
+						final Set<Column> seen = CommonUtils.set();
 						for (int i = 1; i <= columnCount; i++) {
 							final String columnName = metaData.getColumnLabel(i);
 							Column column = table.getColumns().get(columnName);
@@ -1501,6 +1512,11 @@ public class JdbcTreeDataSession implements AutoCloseable {
 									}
 								}
 								column = match;
+							}
+							if (column != null && !seen.add(column)) {
+								throw new SQLException("Duplicate column '" + column.getName()
+										+ "' in SELECT result for table " + table.getName()
+										+ "; use explicit column aliases");
 							}
 							resolvedColumns[i - 1] = column;
 						}

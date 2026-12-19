@@ -101,4 +101,10 @@ public class Yugabyte15 extends Postgres150 {
 			}
 		};
 	}
+
+	/** YugabyteMergeFactory generates INSERT ... ON CONFLICT ON CONSTRAINT. */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.INSERT_ON_CONFLICT;
+	}
 }

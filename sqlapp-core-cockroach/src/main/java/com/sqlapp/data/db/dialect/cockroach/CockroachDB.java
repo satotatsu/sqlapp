@@ -1,7 +1,6 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package com.sqlapp.data.db.dialect.cockroach;
 
-import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import java.math.BigInteger;
 import java.util.Objects;
 import com.sqlapp.data.db.datatype.DataType;

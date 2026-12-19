@@ -73,6 +73,11 @@ public class SqlServer2012 extends SqlServer2008 {
 		return true;
 	}
 
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
 	/**
 	 * SEQUENCEのサポート(SQL Server 2012以降)
 	 */

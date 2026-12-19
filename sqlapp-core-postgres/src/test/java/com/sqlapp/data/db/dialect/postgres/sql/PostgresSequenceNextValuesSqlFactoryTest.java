@@ -59,4 +59,12 @@ public class PostgresSequenceNextValuesSqlFactoryTest extends AbstractPostgresSq
 				""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
 	}
+
+	@Test
+	void keepsTheCaseAndTheSchemaOfTheSequence() {
+		final Sequence obj = new Sequence("Seq'A");
+		obj.setSchemaName("App");
+		final String sql = sqlFactoryRegistry.createSql(obj, SqlType.SEQUENCE_NEXT_VALUES).get(0).getSqlText();
+		assertEquals("SELECT NEXTVAL( '\"App\".\"Seq''A\"' )", sql.lines().findFirst().orElseThrow().trim());
+	}
 }

@@ -238,3 +238,22 @@ and unexecuted scopes. No external database was used.
 - [ ] Expand Access complex columns (attachment, multi-value, version history)
   into child tables. Blocked on Microsoft Access sample files to verify rename
   behavior. See [Access complex columns](access-complex-columns.md).
+
+## sqlapp-jdbc
+
+Status on 2026-12-19: stages 1 to 5 of [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md)
+are implemented and verified on H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17,
+MySQL 8.4, MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai,
+SQL Server 2022, Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0.
+
+Open:
+
+- [ ] Verify and enable `getNativeUpsertStrategy()` / `getCountSqlSyntax()` for
+  remaining MERGE-capable dialects (Sybase / SAP ASE, Vertica, Spanner,
+  Databricks, Db2 for i / z/OS).
+- [ ] Verify streaming retrieval modes and measure large-result memory usage on
+  newly added databases beyond the initial four server dialects.
+- [ ] Evaluate automatic `count()` support for CTEs (`WITH ...`) and returning
+  generated values from `merge()` where dialects support it.
+- [ ] Deferred features from the specification: optimistic locking, Schema-to-Java
+  entity generation, and arbitrary multi-parent object graphs.

@@ -31,6 +31,7 @@ import java.sql.DatabaseMetaData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -477,24 +478,81 @@ class TreeTraversalH2Test {
 	void profilesDescribeKnownAndGenericDrivers() throws Exception {
 		assertEquals("postgresql",
 				TreeTraversalProfiles.resolve(connection("PostgreSQL JDBC Driver", "jdbc:postgresql://db/x")).mode());
-		assertEquals("mysql",
-				TreeTraversalProfiles.resolve(connection("MySQL Connector/J", "jdbc:mysql://db/x")).mode());
+		assertEquals("mysql", TreeTraversalProfiles
+				.resolve(connection("MySQL Connector/J", "jdbc:mysql://db/x?useCursorFetch=true")).mode());
+		assertEquals("mariadb",
+				TreeTraversalProfiles.resolve(connection("MariaDB Connector/J", "jdbc:mariadb://db/x")).mode());
 		assertEquals("oracle",
 				TreeTraversalProfiles.resolve(connection("Oracle JDBC driver", "jdbc:oracle:thin:@db:1521/x")).mode());
 		assertEquals("sqlserver", TreeTraversalProfiles
 				.resolve(connection("Microsoft JDBC Driver for SQL Server", "jdbc:sqlserver://db")).mode());
-		assertEquals("db2",
-				TreeTraversalProfiles.resolve(connection("IBM Data Server Driver for JDBC and SQLJ", "jdbc:db2://db:50000/test"))
-						.mode());
+		assertEquals("db2", TreeTraversalProfiles
+				.resolve(connection("IBM Data Server Driver for JDBC and SQLJ", "jdbc:db2://db:50000/test")).mode());
 		assertEquals("h2-server",
 				TreeTraversalProfiles.resolve(connection("H2 JDBC Driver", "jdbc:h2:tcp://localhost/x")).mode());
-		assertEquals("hsqldb-server",
-				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x"))
-						.mode());
+		assertEquals("hsqldb-server", TreeTraversalProfiles
+				.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:hsql://localhost/x")).mode());
 		assertEquals("hsqldb-in-process",
 				TreeTraversalProfiles.resolve(connection("HSQL Database Engine Driver", "jdbc:hsqldb:mem:x")).mode());
 		assertEquals("jdbc-default",
 				TreeTraversalProfiles.resolve(connection("Custom JDBC Driver", "jdbc:custom://db/x")).mode());
+	}
+
+	@Test
+	void mysqlConnectorWithoutCursorFetchIsRejectedBeforeAnyQuery() throws Exception {
+		try (Connection raw = database.getConnection()) {
+			raw.setAutoCommit(false);
+			// Any query would fail with the injected error instead.
+			final SqlappJdbcClient mysql = SqlappJdbcClient
+					.builder(FaultInjection.wrap(raw, "MySQL Connector/J", "jdbc:mysql://db/app",
+							Set.of("Connection.prepareStatement")))
+					.dialect(jdbc.dialect()).schema(catalog).register(Order.class, OrderDetail.class, DetailNote.class)
+					.build();
+			final TreeWriteException failure = assertThrows(TreeWriteException.class,
+					() -> mysql.execute(Order.class, session -> {
+						session.select(Order.class);
+						session.next(Order.class);
+					}));
+			assertEquals(WriteException.Reason.UNSUPPORTED, failure.getReason());
+			assertTrue(failure.getMessage().contains("useCursorFetch=true"), failure.getMessage());
+
+			final SqlappJdbcClient cursor = SqlappJdbcClient
+					.builder(FaultInjection.wrap(raw, "MySQL Connector/J", "jdbc:mysql://db/app?useCursorFetch=true",
+							Set.of()))
+					.dialect(jdbc.dialect()).schema(catalog).register(Order.class, OrderDetail.class, DetailNote.class)
+					.build();
+			final List<String> customers = new ArrayList<>();
+			cursor.execute(Order.class, session -> {
+				session.select(Order.class);
+				while (session.next(Order.class)) {
+					customers.add(session.getEntity(Order.class).getCustomer());
+				}
+			});
+			assertEquals(List.of("alice", "bob", "carol", "dave"), customers);
+			raw.rollback();
+		}
+	}
+
+	@Test
+	void duplicateColumnNamesInRootOrChildSelectAreRejected() {
+		final TreeWriteException rootFailure = assertThrows(TreeWriteException.class,
+				() -> jdbc.execute(Order.class, session -> {
+					session.select(Order.class, "SELECT o.*, o.\"order_id\" FROM \"orders\" o ORDER BY o.\"order_id\"",
+							Map.of());
+					session.next(Order.class);
+				}));
+		assertTrue(rootFailure.getMessage().contains("Duplicate column"), rootFailure.getMessage());
+
+		final TreeWriteException childFailure = assertThrows(TreeWriteException.class,
+				() -> jdbc.execute(Order.class, session -> {
+					session.select(Order.class);
+					session.select(OrderDetail.class,
+							"SELECT d.*, o.\"order_id\" FROM \"order_detail\" d JOIN \"orders\" o ON d.\"order_id\" = o.\"order_id\"");
+					while (session.next(Order.class)) {
+						session.next(OrderDetail.class);
+					}
+				}));
+		assertTrue(childFailure.getMessage().contains("Duplicate column"), childFailure.getMessage());
 	}
 
 	static Connection connection(final String driverName, final String url) {

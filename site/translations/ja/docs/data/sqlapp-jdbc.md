@@ -123,7 +123,7 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 
 | ダイアレクト | 包み方 |
 |---|---|
-| PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、H2、HSQLDB、SQLite、DuckDB、Firebird、Informix | 導出表の別名付きで `COUNT(*)` |
+| PostgreSQL、MySQL、MariaDB、CockroachDB、YugabyteDB、H2、HSQLDB、SQLite、DuckDB、Firebird、Informix、SAP HANA | 導出表の別名付きで `COUNT(*)` |
 | Oracle | インラインビューの別名付き（`AS` なし）で `COUNT(*)` |
 | SQL Server | `COUNT_BIG(*)`。`TOP`/`OFFSET` なしで残る `ORDER BY` と名前のない列は拒否 |
 | Db2 | 導出表の別名付きで `COUNT_BIG(*)` |
@@ -131,7 +131,7 @@ UNION/UNION ALL の意味は保たれ、1行を返す集約クエリーは1件�
 
 実行テストの対象は H2、HSQLDB、SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、
 CockroachDB 25.4、YugabyteDB、Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、
-Informix 14.10 です。
+Informix 14.10、SAP HANA 2.0 です。
 
 CTE、複数文、`SELECT ... INTO`、ロックや `FOR` 句、オプティマイザーヒント、射影の名前の重複、
 括弧などの不整合があるSQLは、SQLを実行する前に自動変換を拒否します。理由は
@@ -225,6 +225,12 @@ Long id = employee.getId();
 `result.generatedValuesOf(record)` で値を取得します。生成されるプロパティに値を指定した場合は、
 `WriteOptions.defaults().preserveGeneratedValues()` を設定しない限り拒否します。
 
+`Column.setSequenceName` を設定した列も、生成される列として扱います。`insert`、`batchInsert`、ツリーの挿入は、
+INSERTの前にシーケンスから値を取得するので、テーブル側にその列の既定値は要りません。テスト済みのデータベースは、PostgreSQL 17、
+CockroachDB、YugabyteDB、Oracle、SQL Server 2022、Db2、Informix、SAP HANA、H2、HSQLDB、DuckDBです。
+シーケンス名は、大文字と小文字も含めて、データベースに保存されている名前として扱います。MariaDBやFirebirdなど、
+ダイアレクトがこの機能に対応していない場合は、シーケンスを使う既定値が列に必要で、ツリーの挿入ではこの列に値を設定できません。
+
 SQL Serverで識別列の値を指定するには `SET IDENTITY_INSERT` が必要です。クライアントは、必要な文の前後だけでこれをONにし、
 失敗した場合も含めてOFFに戻します。1つのセッションでONにできるテーブルは1つだけで、クライアントからはその状態が見えません。
 そのため、クライアントが所有しない接続（`builder(connection)` やSpring）では書き込みを拒否します。セッションでONにしていないことを
@@ -257,13 +263,13 @@ JDBCの `SUCCESS_NO_INFO` は不明のまま扱います。キーによる書き
 | データベース | 方式 |
 |---|---|
 | H2 2.x、HSQLDB 2.x、DuckDB 1.4以降 | `MERGE` |
-| PostgreSQL 9.5〜14、CockroachDB、YugabyteDB（PG11互換） | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
-| PostgreSQL 15以降、YugabyteDB（PG15互換） | `MERGE` |
-| SQLite 3.24以降 | `INSERT ... ON CONFLICT (列リスト) DO UPDATE` |
+| PostgreSQL 9.5〜14、CockroachDB、YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15以降 | `MERGE` |
+| SQLite 3.24以降 | `INSERT ... ON CONFLICT (columns) DO UPDATE` |
 | MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g以降 | `MERGE` |
 | SQL Server 2008以降 | `MERGE ... WITH (HOLDLOCK)` |
-| Db2、Firebird 2.1以降、Informix | `MERGE` |
+| Db2、Firebird 2.1以降、Informix、SAP HANA | `MERGE` |
 
 それ以外のダイアレクトや古いバージョンは拒否します。SELECTしてからINSERTする方式や、UPDATEしてから
 INSERTする方式への代替はありません。`MERGE` は、別のトランザクションが同じキーを同時に挿入すると
@@ -271,7 +277,7 @@ INSERTする方式への代替はありません。`MERGE` は、別のトラン
 照合するため、一意キーが複数あるテーブルではマージを拒否します。マージは生成値を報告しません。
 通常のビルドではH2とHSQLDB、任意実行のDockerテスト（`:sqlapp-core-dialect-test:dockerTest`）では
 SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
-Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10 で実行をテストしています。
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で実行をテストしています。
 
 ### バッチ {#batches}
 
@@ -341,7 +347,8 @@ sqlapp.jdbc.entities=com.example.Employee,com.example.OrderLine
 子テーブルから親への外部キーが複数ある場合は、`@DbChildren(foreignKey = "fk_line_order")` で
 1つを指定します。1つのテーブルはツリーに1回だけ現れることができ、子の型はすべて登録が必要です。
 ツリーの書き込みは全列を挿入するため、ツリーの各型は、親から補われる外部キー列を除く
-書き込み可能な全列をマッピングする必要があります。生成値として扱えるのはIDENTITY列だけです。
+書き込み可能な全列をマッピングする必要があります。生成値として扱えるのは、IDENTITY列と、
+シーケンスを使う列（`Column.setSequenceName`）です。
 
 ### ツリーの挿入 {#inserting-a-tree}
 
@@ -428,8 +435,15 @@ jdbc.execute(Order.class, session -> {
 型付き走査は、同一トランザクション接続での親子クエリーとバッチ書き込みを
 `JdbcTreeDataSession` に委譲します。通常のビルドではH2とHSQLDBで、任意実行のDockerテストでは
 SQLite、DuckDB、PostgreSQL 17、MySQL 8.4、MariaDB 11.8、CockroachDB 25.4、YugabyteDB、
-Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10 で検証しています。検出されたドライバープロファイルは
+Oracle 23ai、SQL Server 2022、Db2 11.5、Firebird 5.0、Informix 14.10、SAP HANA 2.0 で検証しています。検出されたドライバープロファイルは
 `result.getDiagnostics()` に記録されます。
+
+MySQL Connector/Jでの走査には、接続の `useCursorFetch=true` が必須です。ない場合はドライバーがルート行を全件メモリに保持してしまうため、
+クエリの実行前に `UNSUPPORTED` で失敗します。MariaDBのドライバーは、最初の子読み取りまたは書き込みの時点で残りのルート行をメモリに読み込みます。
+ルートの件数が非常に多い場合は、ルートクエリの範囲を絞り、`execute` を複数回に分けてください。
+
+SQL Serverでは、ルートクエリだけが静的サーバーカーソルを使います。設定は不要です。残りのルート行はメモリに載りませんが、開くときにルートの結果をtempdbへコピーします。
+どのデータベースでも、ルート1バッチ分の子孫はすべてメモリに保持します。1件のルートに子孫が多い場合は、`batchSize` を小さくしてください。
 
 トランザクションは[トランザクション](#transactions)の表に従います。借りた接続やSpringの
 トランザクションでは `PENDING` のままです。失敗すると `TreeWriteException` が送出され、

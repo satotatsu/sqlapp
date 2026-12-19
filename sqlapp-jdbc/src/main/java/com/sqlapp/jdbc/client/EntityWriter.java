@@ -45,12 +45,15 @@ import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.IdentityGenerationType;
 import com.sqlapp.data.schemas.Index;
 import com.sqlapp.data.schemas.Row;
+import com.sqlapp.data.schemas.Sequence;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.UniqueConstraint;
 import com.sqlapp.jdbc.client.EntityBinding.PropertyBinding;
 import com.sqlapp.jdbc.sql.JdbcHandlerUtils;
+import com.sqlapp.jdbc.sql.SequenceGenerator;
 import com.sqlapp.jdbc.sql.node.SqlNode;
 import com.sqlapp.jdbc.sql.SqlParameterCollection;
 
@@ -88,7 +91,8 @@ final class EntityWriter {
 	}
 
 	/** Resolved, validated request: what every input writes. */
-	private record Shape(List<PropertyBinding> written, List<PropertyBinding> generatedToRead) {
+	private record Shape(List<PropertyBinding> written, List<PropertyBinding> generatedToRead,
+			List<PropertyBinding> sequenceAllocated) {
 	}
 
 	private final ConcurrentMap<PlanKey, Plan> plans = new ConcurrentHashMap<>();
@@ -204,9 +208,13 @@ final class EntityWriter {
 		run.dialect = dialect.toString();
 		run.inputCount = inputs.size();
 		final List<PropertyBinding> keyProperties = keyProperties(run, binding, dialect, options);
+		final Set<PropertyBinding> sequenceProperties = run.operation == WriteOperation.INSERT
+				? preallocatableSequenceProperties(binding, dialect)
+				: Set.of();
 		final List<Shape> shapes = new ArrayList<>(inputs.size());
 		for (int i = 0; i < inputs.size(); i++) {
-			shapes.add(shape(run, binding, dialect, inputs.get(i), i, options, updateProperties, keyProperties));
+			shapes.add(shape(run, binding, dialect, inputs.get(i), i, options, updateProperties, keyProperties,
+					sequenceProperties));
 		}
 		countDiagnostics(run, dialect);
 		if (shapes.stream().anyMatch(s -> needsIdentityInsert(run.operation, dialect, s.written()))) {
@@ -245,15 +253,20 @@ final class EntityWriter {
 					+ (dynamic ? "; batches flush when the per-row SQL shape changes, keeping input order"
 							: "; fixed SQL shape"));
 		}
+		final List<Map<String, Object>> preallocated = preallocateSequences(run, connection, dialect, binding, inputs,
+				shapes);
 		final Batch<T> batch = new Batch<>(run, connection, dialect, batchSize);
 		try {
 			for (int i = 0; i < inputs.size(); i++) {
 				final Shape shape = shapes.get(i);
 				final Plan plan = plan(binding, run.operation, dialect, shape, keyProperties);
 				final T input = inputs.get(i);
+				final Map<String, Object> allocated = preallocated.get(i);
 				final Row row = plan.projection().newRow();
 				for (final PropertyBinding property : plan.written()) {
-					row.put(property.column().getName(), property.get(input));
+					final String col = property.column().getName();
+					final Object value = allocated.containsKey(col) ? allocated.get(col) : property.get(input);
+					row.put(col, value);
 				}
 				final SqlParameterCollection parameters = plan.node().eval(row);
 				final boolean perRowKeys = !plan.generatedToRead().isEmpty() && !batchKeys;
@@ -262,7 +275,7 @@ final class EntityWriter {
 								: !plan.generatedToRead().isEmpty() ? WriteStrategy.JDBC_BATCH_WITH_GENERATED_KEYS
 										: dynamic ? WriteStrategy.DYNAMIC_SHAPE_BATCH : WriteStrategy.JDBC_BATCH;
 				run.strategies.add(strategy);
-				batch.add(i, input, plan, parameters, single || perRowKeys, options);
+				batch.add(i, input, plan, parameters, allocated, single || perRowKeys, options);
 			}
 			batch.flush(options);
 		} catch (final SQLException | RuntimeException | Error e) {
@@ -388,7 +401,7 @@ final class EntityWriter {
 
 	private static <T> Shape shape(final Run<T> run, final EntityBinding binding, final Dialect dialect, final T input,
 			final int ordinal, final WriteOptions options, final Set<String> updateProperties,
-			final List<PropertyBinding> keyProperties) {
+			final List<PropertyBinding> keyProperties, final Set<PropertyBinding> sequenceProperties) {
 		if (input == null) {
 			throw invalid("Input " + ordinal + " is null");
 		}
@@ -403,6 +416,7 @@ final class EntityWriter {
 		}
 		final List<PropertyBinding> written = new ArrayList<>();
 		final List<PropertyBinding> generatedToRead = new ArrayList<>();
+		final List<PropertyBinding> sequenceAllocated = new ArrayList<>();
 		switch (run.operation) {
 		case INSERT:
 			for (final PropertyBinding property : binding.properties()) {
@@ -422,7 +436,18 @@ final class EntityWriter {
 								+ " is primitive, so an unset value cannot be told apart; use a wrapper type");
 					}
 					if (value == null) {
-						generatedToRead.add(property);
+						if (sequenceProperties.contains(property)) {
+							written.add(property);
+							sequenceAllocated.add(property);
+						} else if (property.column().isIdentity()
+								&& dialect.requiresIdentitySequenceForGeneratedKeys()) {
+							throw unsupported(dialect + " cannot return generated identity values for "
+									+ binding.tableIdentity() + "." + property.column().getName()
+									+ "; associate an explicit sequence with the column or supply explicit values"
+									+ " with preserveGeneratedValues()");
+						} else {
+							generatedToRead.add(property);
+						}
 						continue;
 					}
 					if (!options.isPreserveGeneratedValues()) {
@@ -445,11 +470,18 @@ final class EntityWriter {
 								null);
 					}
 				}
+				for (final PropertyBinding property : sequenceAllocated) {
+					if (!property.canAssign()) {
+						throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Generated property "
+								+ property.name() + " of " + binding.type().getName() + " has no setter or field",
+								null);
+					}
+				}
 			}
 			if (written.isEmpty()) {
 				throw unsupported("Input " + ordinal + " writes no column; INSERT of only defaults is not supported");
 			}
-			return new Shape(written, generatedToRead);
+			return new Shape(written, generatedToRead, sequenceAllocated);
 		case UPDATE:
 			if (updateProperties == null && !binding.unmappedWritableColumns().isEmpty()) {
 				throw invalid("update writes the full state of " + binding.type().getName()
@@ -467,9 +499,9 @@ final class EntityWriter {
 			if (written.size() == keyProperties.size()) {
 				throw unsupported("Nothing to update: " + binding.type().getName() + " maps only key columns");
 			}
-			return new Shape(written, List.of());
+			return new Shape(written, List.of(), List.of());
 		case DELETE:
-			return new Shape(keyProperties, List.of());
+			return new Shape(keyProperties, List.of(), List.of());
 		case MERGE:
 		default:
 			for (final PropertyBinding property : binding.properties()) {
@@ -479,7 +511,7 @@ final class EntityWriter {
 					written.add(property);
 				}
 			}
-			return new Shape(written, List.of());
+			return new Shape(written, List.of(), List.of());
 		}
 	}
 
@@ -509,6 +541,7 @@ final class EntityWriter {
 			if (written.contains(column.getName())) {
 				final Column copy = column.clone();
 				copy.setIdentity(false);
+				copy.setSequenceName(null);
 				copy.setDefaultValue(null);
 				copy.setFormula(null);
 				copy.setRemarks(null);
@@ -582,7 +615,119 @@ final class EntityWriter {
 
 	// ---- batches ----------------------------------------------------------------
 
-	private record Pending<T>(int ordinal, T input, Plan plan, SqlParameterCollection parameters) {
+	private static Set<PropertyBinding> preallocatableSequenceProperties(final EntityBinding binding,
+			final Dialect dialect) {
+		Set<PropertyBinding> properties = null;
+		for (final PropertyBinding property : binding.properties()) {
+			if (property.generated() && canPreallocateSequence(binding.table(), property, dialect)) {
+				if (properties == null) {
+					properties = new HashSet<>();
+				}
+				properties.add(property);
+			}
+		}
+		return properties == null ? Set.of() : properties;
+	}
+
+	private static boolean canPreallocateSequence(final Table table, final PropertyBinding property,
+			final Dialect dialect) {
+		final Column column = property.column();
+		if (column.getSequenceName() == null) {
+			return false;
+		}
+		if (column.isIdentity()) {
+			if (column.getIdentityGenerationType() == IdentityGenerationType.Always
+					|| !dialect.supportsIdentitySequencePreallocation()) {
+				return false;
+			}
+		} else if (!dialect.supportsSequencePreallocation()) {
+			return false;
+		}
+		final Sequence sequence = resolveSequence(table, column);
+		return !dialect.createSqlFactoryRegistry().createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES).isEmpty();
+	}
+
+	private static Sequence resolveSequence(final Table table, final Column column) {
+		final Sequence existing = column.getSequence();
+		if (existing != null) {
+			return existing;
+		}
+		final Sequence sequence = new Sequence(column.getSequenceName());
+		sequence.setSchemaName(table.getSchemaName());
+		return sequence;
+	}
+
+	private <T> List<Map<String, Object>> preallocateSequences(final Run<T> run, final Connection connection,
+			final Dialect dialect, final EntityBinding binding, final List<T> inputs, final List<Shape> shapes)
+			throws SQLException {
+		final Map<PropertyBinding, List<Integer>> needed = new LinkedHashMap<>();
+		for (int i = 0; i < shapes.size(); i++) {
+			for (final PropertyBinding property : shapes.get(i).sequenceAllocated()) {
+				needed.computeIfAbsent(property, p -> new ArrayList<>()).add(i);
+			}
+		}
+		final List<Map<String, Object>> allocated = new ArrayList<>(inputs.size());
+		for (int i = 0; i < inputs.size(); i++) {
+			allocated.add(needed.isEmpty() ? Map.of() : new LinkedHashMap<>());
+		}
+		if (needed.isEmpty()) {
+			return allocated;
+		}
+		for (final Map.Entry<PropertyBinding, List<Integer>> entry : needed.entrySet()) {
+			final PropertyBinding property = entry.getKey();
+			final List<Integer> ordinals = entry.getValue();
+			final Sequence sequence = resolveSequence(binding.table(), property.column());
+			final List<Object> rawValues;
+			try (SequenceGenerator generator = new SequenceGenerator(connection, dialect, sequence)) {
+				rawValues = generator.get(ordinals.size());
+			}
+			if (rawValues.size() != ordinals.size()) {
+				throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Sequence " + sequence.getName()
+						+ " returned " + rawValues.size() + " values for " + ordinals.size() + " inputs", null);
+			}
+			for (int j = 0; j < ordinals.size(); j++) {
+				final int ordinal = ordinals.get(j);
+				final Object raw = rawValues.get(j);
+				final Object value;
+				try {
+					value = raw == null ? null : client.converters().convertObject(raw, boxed(property.javaType()));
+				} catch (final RuntimeException e) {
+					throw new WriteFailure(WriteException.Reason.GENERATED_VALUES, "Cannot convert sequence value for "
+							+ property.name() + " of input " + ordinal + ": " + e.getMessage(), e);
+				}
+				allocated.get(ordinal).put(property.column().getName(), value);
+				if (!binding.isRecord()) {
+					try {
+						property.set(inputs.get(ordinal), value);
+					} catch (final RuntimeException e) {
+						throw new WriteFailure(WriteException.Reason.GENERATED_VALUES,
+								"Cannot write sequence value for " + property.name() + " back to input " + ordinal
+										+ ": " + e.getMessage(),
+								e);
+					}
+				}
+			}
+			run.diagnostics.add("Preallocated " + ordinals.size() + " value(s) from sequence " + sequence.getName()
+					+ " for " + property.column().getName());
+		}
+		return allocated;
+	}
+
+	private static Map<String, Object> combineGenerated(final Map<String, Object> preallocated,
+			final Map<String, Object> generated) {
+		if (preallocated == null || preallocated.isEmpty()) {
+			return generated;
+		}
+		if (generated == null || generated.isEmpty()) {
+			return preallocated;
+		}
+		final Map<String, Object> combined = new LinkedHashMap<>(preallocated);
+		combined.putAll(generated);
+		return combined;
+	}
+
+	private record Pending<T>(int ordinal, T input, Plan plan, SqlParameterCollection parameters,
+			Map<String, Object> preallocated) {
 	}
 
 	private final class Batch<T> {
@@ -605,7 +750,8 @@ final class EntityWriter {
 		}
 
 		void add(final int ordinal, final T input, final Plan plan, final SqlParameterCollection parameters,
-				final boolean immediate, final WriteOptions options) throws SQLException {
+				final Map<String, Object> preallocated, final boolean immediate, final WriteOptions options)
+				throws SQLException {
 			try {
 				prepare(plan, parameters, options);
 				JdbcHandlerUtils.setBind(statement, dialect, parameters);
@@ -625,13 +771,12 @@ final class EntityWriter {
 				} finally {
 					closeParameters(parameters);
 				}
-				final Map<String, Object> generated = returnsKeys
-						? readKeys(List.of(new Pending<>(ordinal, input, plan, parameters))).get(0)
-						: Map.of();
-				record(ordinal, input, count, generated, options);
+				final Pending<T> item = new Pending<>(ordinal, input, plan, parameters, preallocated);
+				final Map<String, Object> generated = returnsKeys ? readKeys(List.of(item)).get(0) : Map.of();
+				record(ordinal, input, count, combineGenerated(preallocated, generated), options);
 				return;
 			}
-			pending.add(new Pending<>(ordinal, input, plan, parameters));
+			pending.add(new Pending<>(ordinal, input, plan, parameters, preallocated));
 			statement.addBatch();
 			if (pending.size() >= batchSize) {
 				flush(options);
@@ -702,8 +847,9 @@ final class EntityWriter {
 			}
 			final List<Map<String, Object>> generated = statementReturnsKeys ? readKeys(rows) : null;
 			for (int i = 0; i < rows.size(); i++) {
-				record(rows.get(i).ordinal(), rows.get(i).input(), counts[i],
-						generated == null ? Map.of() : generated.get(i), options);
+				final Pending<T> row = rows.get(i);
+				record(row.ordinal(), row.input(), counts[i],
+						combineGenerated(row.preallocated(), generated == null ? Map.of() : generated.get(i)), options);
 			}
 		}
 
@@ -881,7 +1027,7 @@ final class EntityWriter {
 			if (names != null && names.length > 0) {
 				return names;
 			}
-			if (column.isIdentity()) {
+			if (column.isIdentity() && !dialect.supportsGeneratedKeyColumnNames()) {
 				return null;
 			}
 		}

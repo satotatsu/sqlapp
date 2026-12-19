@@ -441,6 +441,7 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 				if (resultSetColumns.isEmpty()) {
 					ResultSetMetaData metadata = resultSet.getMetaData();
 					int count = metadata.getColumnCount();
+					java.util.Set<Column> seen = new java.util.HashSet<>();
 					for (int i = 1; i <= count; i++) {
 						String name = metadata.getColumnLabel(i);
 						Column column = table.getColumns().get(name);
@@ -456,6 +457,11 @@ public class TableRelationTreeHolder implements Iterable<TableRelation> {
 								}
 							}
 							column = match;
+						}
+						if (column != null && !seen.add(column)) {
+							throw new SQLException("Duplicate column '" + column.getName()
+									+ "' in SELECT result for table " + table.getName()
+									+ "; use explicit column aliases");
 						}
 						resultSetColumns.add(column);
 					}

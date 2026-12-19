@@ -804,6 +804,24 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether the rows of a multi-row INSERT accept parameters without a type. When
+	 * false, a tree session inserts rows that already have their sequence values
+	 * with a JDBC batch of the ordinary single-row INSERT.
+	 */
+	public boolean supportsInsertRowsParameters() {
+		return true;
+	}
+
+	/**
+	 * Whether the JDBC driver accepts {@code prepareStatement(sql, String[])}
+	 * to request specific generated key columns instead of
+	 * {@link java.sql.Statement#RETURN_GENERATED_KEYS}.
+	 */
+	public boolean supportsGeneratedKeyColumnNames() {
+		return true;
+	}
+
+	/**
 	 * カラムでの式をサポートするかを返します
 	 * 
 	 * @return カラムでの式をサポート
@@ -964,6 +982,17 @@ public class Dialect implements Serializable, Comparable<Dialect> {
 	 */
 	public boolean supportsCascadeRistrict() {
 		return false;
+	}
+
+	/**
+	 * Result set type of the root query of a tree session, whose cursor stays open
+	 * while child reads and writes run on the same connection. A dialect whose
+	 * driver would load the remaining rows into memory at the next statement can
+	 * select a server cursor. The rows must not change through updates made during
+	 * the traversal, so a dynamic cursor is not suitable.
+	 */
+	public com.sqlapp.jdbc.sql.ResultSetType getTreeRootResultSetType() {
+		return com.sqlapp.jdbc.sql.ResultSetType.TYPE_FORWARD_ONLY;
 	}
 
 	/**

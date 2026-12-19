@@ -239,6 +239,11 @@ public class Db2 extends Dialect {
 	}
 
 	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
+	@Override
 	public String getIdentityInsertDefaultValue(Column column) {
 		return column.getIdentityGenerationType() == IdentityGenerationType.ByDefault ? "default" : null;
 	}
@@ -452,7 +457,8 @@ public class Db2 extends Dialect {
 	}
 
 	/**
-	 * Db2 before 10.5 counts bytes ({@code OCTETS}); Db2 10.5 declares {@code CODEUNITS32}.
+	 * Db2 before 10.5 counts bytes ({@code OCTETS}); Db2 10.5 declares
+	 * {@code CODEUNITS32}.
 	 */
 	@Override
 	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(

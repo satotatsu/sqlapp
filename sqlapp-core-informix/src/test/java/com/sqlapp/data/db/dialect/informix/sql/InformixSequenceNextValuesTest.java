@@ -15,6 +15,7 @@ class InformixSequenceNextValuesTest {
 					null);
 			final var sequence = new Sequence("Order sequence").setSchemaName("owner").setCatalogName("db");
 			assertTrue(dialect.supportsSequencePreallocation());
+			assertFalse(dialect.supportsInsertRowsParameters());
 			assertEquals(100, dialect.getSequenceQueryBatchSize());
 			final var nodes = dialect.createSqlFactoryRegistry().createSqlNodes(sequence, SqlType.SEQUENCE_NEXT_VALUES);
 			assertEquals(1, nodes.size());

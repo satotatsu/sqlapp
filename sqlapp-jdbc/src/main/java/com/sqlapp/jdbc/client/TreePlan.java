@@ -148,9 +148,11 @@ final class TreePlan {
 						+ binding.type().getSimpleName() + " does not map " + unmapped);
 			}
 			for (final EntityBinding.PropertyBinding property : binding.properties()) {
-				if (property.generated() && !property.column().isIdentity()) {
-					throw new MappingException("Tree writes support identity columns only as generated values;" + " "
-							+ binding.type().getSimpleName() + "." + property.name() + " is marked generated");
+				if (property.generated() && !property.column().isIdentity()
+						&& property.column().getSequenceName() == null) {
+					throw new MappingException(
+							"Tree writes support identity or sequence-backed columns only as generated values; "
+									+ binding.type().getSimpleName() + "." + property.name() + " is marked generated");
 				}
 			}
 		}

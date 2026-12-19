@@ -28,10 +28,8 @@ public class PostgresSequenceNextValuesFactory
 
 	@Override
 	protected void addNextValueFor(final Sequence obj, final PostgresSqlBuilder builder) {
-		builder.nextval().brackets(() -> {
-			builder._add(" '");
-			builder._add(obj.getName());
-			builder._add("'");
-		});
+		// The literal holds SQL identifiers: quote them so that their case is kept.
+		final String name = createSqlBuilder().name(obj, getOptions().isDecorateSchemaName()).toString().trim();
+		builder.nextval().brackets(() -> builder.space().sqlChar(name));
 	}
 }

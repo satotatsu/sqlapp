@@ -334,8 +334,9 @@ public final class SqlappJdbcClient {
 	 * pending). The session can create new trees with
 	 * {@link EntitySession#newEntity(java.util.function.Supplier)} or traverse
 	 * selected rows with {@link EntitySession#select(Class)} and
-	 * {@link EntitySession#next(Class)}; traversal needs a verified driver profile
-	 * (embedded H2, in-process HSQLDB).
+	 * {@link EntitySession#next(Class)}; the resolved driver profile is reported in
+	 * {@link TreeWriteResult#getDiagnostics()}. Traversal with MySQL Connector/J
+	 * requires {@code useCursorFetch=true}.
 	 *
 	 * <pre>{@code
 	 * jdbc.execute(Order.class, session -> {

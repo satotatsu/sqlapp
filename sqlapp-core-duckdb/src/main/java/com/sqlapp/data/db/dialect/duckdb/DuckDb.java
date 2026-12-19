@@ -88,6 +88,11 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
+	@Override
 	protected void registerDataType() {
 		// VARCHAR (DuckDB ignores declared lengths)
 		getDbDataTypes().addVarchar("VARCHAR", LEN_2GB, type -> {

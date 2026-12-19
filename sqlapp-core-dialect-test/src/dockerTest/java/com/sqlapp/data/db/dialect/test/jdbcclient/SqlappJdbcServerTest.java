@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -31,7 +32,11 @@ import com.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import com.sqlapp.data.db.sql.SqlOperation;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.Sequence;
 import com.sqlapp.data.schemas.Table;
+import com.sqlapp.jdbc.client.DbChildren;
 import com.sqlapp.jdbc.client.DbColumn;
 import com.sqlapp.jdbc.client.DbForeignKey;
 import com.sqlapp.jdbc.client.DbGenerated;
@@ -331,5 +336,111 @@ abstract class SqlappJdbcServerTest {
 				session.delete(session.getEntity(Dept.class));
 			}
 		});
+	}
+
+	@DbTable("JC_SEQ_ORDER")
+	public static class SeqOrder {
+		@DbId
+		public Long id;
+		public String customer;
+		@DbChildren
+		public List<SeqLine> lines = new ArrayList<>();
+
+		public SeqOrder() {
+		}
+
+		SeqOrder(final String customer, final SeqLine... lines) {
+			this.customer = customer;
+			this.lines.addAll(List.of(lines));
+		}
+	}
+
+	@DbTable("JC_SEQ_LINE")
+	public static class SeqLine {
+		@DbId
+		public Long id;
+		public Long orderId;
+		public String product;
+
+		public SeqLine() {
+		}
+
+		SeqLine(final String product) {
+			this.product = product;
+		}
+	}
+
+	/** The mixed-case names fail when the next-value SQL does not quote them. */
+	@Test
+	void sequenceBackedKeys() throws SQLException {
+		assumeTrue(client.dialect().supportsSequencePreallocation());
+		final Schema schema = new Schema();
+		final Table order = sequenceTable(schema, "JC_SEQ_ORDER",
+				new Column("CUSTOMER").setDataType(DataType.VARCHAR).setLength(50));
+		final Table line = sequenceTable(schema, "JC_SEQ_LINE",
+				new Column("ORDER_ID").setDataType(DataType.BIGINT).setNotNull(true),
+				new Column("PRODUCT").setDataType(DataType.VARCHAR).setLength(50));
+		line.getConstraints().addForeignKeyConstraint("FK_JC_SEQ_LINE", line.getColumns().get("ORDER_ID"),
+				order.getColumns().get("ID"));
+		final var registry = client.dialect().createSqlFactoryRegistry();
+		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+			for (final String name : List.of("Jc_Order_Seq", "Jc_Line_Seq")) {
+				schema.getSequences().add(new Sequence(name).setIncrementBy(java.math.BigInteger.TEN));
+				statement.execute("CREATE SEQUENCE " + quoted(name) + " START WITH 100 INCREMENT BY 10");
+			}
+			for (final Table table : List.of(order, line)) {
+				for (final SqlOperation operation : registry.createSql(table, SqlType.CREATE)) {
+					statement.execute(operation.getSqlText());
+				}
+			}
+			if (!connection.getAutoCommit()) {
+				connection.commit();
+			}
+		}
+		order.getColumns().get("ID").setSequenceName("Jc_Order_Seq");
+		line.getColumns().get("ID").setSequenceName("Jc_Line_Seq");
+		final SqlappJdbcClient sequences = SqlappJdbcClient.builder(dataSource).schema(schema)
+				.register(SeqOrder.class, SeqLine.class).build();
+
+		final SeqOrder single = new SeqOrder("single");
+		sequences.insert(single);
+		assertEquals(100L, single.id);
+
+		final List<SeqOrder> batch = IntStream.range(0, 250).mapToObj(i -> new SeqOrder("batch" + i)).toList();
+		sequences.batchInsert(batch);
+		assertEquals(250, batch.stream().map(o -> o.id).distinct().count());
+		for (final SeqOrder inserted : List.of(batch.get(0), batch.get(249))) {
+			assertEquals(1L, count("JC_SEQ_ORDER", "ID", inserted.id, "CUSTOMER", inserted.customer));
+		}
+
+		final SeqOrder first = new SeqOrder("tree1", new SeqLine("pen"), new SeqLine("ink"));
+		final SeqOrder second = new SeqOrder("tree2", new SeqLine("cap"));
+		sequences.batchInsertTree(List.of(first, second));
+		for (final SeqOrder tree : List.of(first, second)) {
+			assertEquals(1L, count("JC_SEQ_ORDER", "ID", tree.id, "CUSTOMER", tree.customer));
+			for (final SeqLine child : tree.lines) {
+				assertEquals(tree.id, child.orderId);
+				assertNotNull(child.id);
+				assertEquals(1L, count("JC_SEQ_LINE", "ORDER_ID", tree.id, "PRODUCT", child.product));
+			}
+		}
+	}
+
+	private static Table sequenceTable(final Schema schema, final String name, final Column... columns) {
+		final Table table = new Table(name);
+		table.getColumns().add(new Column("ID").setDataType(DataType.BIGINT).setNotNull(true));
+		for (final Column column : columns) {
+			table.getColumns().add(column);
+		}
+		table.setPrimaryKey("PK_" + name, table.getColumns().get("ID"));
+		schema.getTables().add(table);
+		return table;
+	}
+
+	private long count(final String table, final String idColumn, final Long id, final String textColumn,
+			final String text) {
+		return client.sql("SELECT * FROM " + quoted(table) + " WHERE " + quoted(idColumn) + " = /*id*/0 AND "
+				+ quoted(textColumn) + " = /*text*/'x'").param("id", id).param("text", text)
+				.query(Long.class).count();
 	}
 }

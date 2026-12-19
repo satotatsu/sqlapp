@@ -132,7 +132,7 @@ bind list is unchanged.
 
 | Dialect | Wrapper |
 |---|---|
-| PostgreSQL, MySQL, MariaDB, CockroachDB, YugabyteDB, H2, HSQLDB, SQLite, DuckDB, Firebird, Informix | `COUNT(*)` with a derived-table alias |
+| PostgreSQL, MySQL, MariaDB, CockroachDB, YugabyteDB, H2, HSQLDB, SQLite, DuckDB, Firebird, Informix, SAP HANA | `COUNT(*)` with a derived-table alias |
 | Oracle | `COUNT(*)` with an inline-view alias (no `AS`) |
 | SQL Server | `COUNT_BIG(*)`; refuses retained `ORDER BY` without `TOP`/`OFFSET` and unnamed columns |
 | Db2 | `COUNT_BIG(*)` with a derived-table alias |
@@ -140,7 +140,7 @@ bind list is unchanged.
 
 Execution is tested with H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
 MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
-Db2 11.5, Firebird 5.0 and Informix 14.10.
+Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0.
 
 Automatic conversion is refused, before any SQL runs, for CTEs, multiple
 statements, `SELECT ... INTO`, locking and `FOR` clauses, optimizer hints,
@@ -242,6 +242,15 @@ result. Records are never modified: read the values with
 `result.generatedValuesOf(record)`. A supplied value for a generated property
 is rejected unless `WriteOptions.defaults().preserveGeneratedValues()` is set.
 
+A column with `Column.setSequenceName` is also generated. `insert`,
+`batchInsert` and tree inserts fetch its values from the sequence before the
+INSERT, so the table needs no default for the column. This is tested on PostgreSQL 17,
+CockroachDB, YugabyteDB, Oracle, SQL Server 2022, Db2, Informix, SAP HANA, H2,
+HSQLDB and DuckDB. The sequence name is used as the stored name, including its
+case. Where the dialect does not support this, for example MariaDB and Firebird,
+the column needs a database default that uses the sequence, and tree inserts
+cannot fill it.
+
 On SQL Server, an explicit identity value needs `SET IDENTITY_INSERT`. The client
 turns it on only around the statements that need it and off again, also after a
 failure. A session can have it on for one table only, and the client cannot see
@@ -283,13 +292,13 @@ keys.
 | Database | Strategy |
 |---|---|
 | H2 2.x, HSQLDB 2.x, DuckDB 1.4+ | `MERGE` |
-| PostgreSQL 9.5 to 14, CockroachDB, YugabyteDB (PG11) | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
-| PostgreSQL 15+, YugabyteDB (PG15) | `MERGE` |
+| PostgreSQL 9.5 to 14, CockroachDB, YugabyteDB | `INSERT ... ON CONFLICT ON CONSTRAINT ... DO UPDATE` |
+| PostgreSQL 15+ | `MERGE` |
 | SQLite 3.24+ | `INSERT ... ON CONFLICT (columns) DO UPDATE` |
 | MySQL, MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Oracle 10g+ | `MERGE` |
 | SQL Server 2008+ | `MERGE ... WITH (HOLDLOCK)` |
-| Db2, Firebird 2.1+, Informix | `MERGE` |
+| Db2, Firebird 2.1+, Informix, SAP HANA | `MERGE` |
 
 Other dialects and older versions are refused. There is no
 SELECT-then-INSERT or UPDATE-then-INSERT fallback. `MERGE` can raise a unique
@@ -298,8 +307,8 @@ does not retry. MySQL and MariaDB match any unique key of the table, so merge is
 there when the table has more than one. Merge does not report generated
 values. Execution is tested with H2 and HSQLDB in the ordinary build, and with
 SQLite, DuckDB, PostgreSQL 17, MySQL 8.4, MariaDB 11.8, CockroachDB 25.4,
-YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0 and
-Informix 14.10 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
+YugabyteDB, Oracle 23ai, SQL Server 2022, Db2 11.5, Firebird 5.0,
+Informix 14.10 and SAP HANA 2.0 in the opt-in Docker tests (`:sqlapp-core-dialect-test:dockerTest`).
 
 ### Batches
 
@@ -381,8 +390,9 @@ collection. When a child table has several foreign keys to the parent, name
 one with `@DbChildren(foreignKey = "fk_line_order")`. Each table may appear
 once in a tree, and every child type must be registered. Tree writes insert
 every column, so each tree type must map every writable column of its table
-except the foreign-key columns supplied by the parent. Only identity columns
-are supported as generated values.
+except the foreign-key columns supplied by the parent. Identity columns and
+sequence-backed columns (`Column.setSequenceName`) are supported as generated
+values.
 
 ### Inserting a tree
 
@@ -476,8 +486,19 @@ Typed traversal delegates root/child queries and batched writes on the same
 transactional connection to `JdbcTreeDataSession`. It is tested with H2 and
 HSQLDB in the ordinary build, and with SQLite, DuckDB, PostgreSQL 17, MySQL 8.4,
 MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai, SQL Server 2022,
-Db2 11.5, Firebird 5.0 and Informix 14.10 in the opt-in Docker tests. The
-resolved driver profile is listed in `result.getDiagnostics()`.
+Db2 11.5, Firebird 5.0, Informix 14.10 and SAP HANA 2.0 in the opt-in Docker
+tests. The resolved driver profile is listed in `result.getDiagnostics()`.
+
+With MySQL Connector/J, traversal requires `useCursorFetch=true` on the connection
+and otherwise fails with `UNSUPPORTED` before any query runs, because the driver
+would hold every root row in memory. The MariaDB driver loads the remaining root
+rows into memory at the first child read or write; for very large root sets,
+restrict the root query and run several `execute` calls.
+
+On SQL Server, the root query alone uses a static server cursor, without any
+setting. It keeps the remaining root rows out of memory, but copies the root result
+to tempdb when it opens. On every database, all descendants of one root batch are
+held in memory; lower `batchSize` when roots have many descendants.
 
 Transactions follow the table in [Transactions](#transactions): a borrowed
 connection or Spring transaction stays `PENDING`. A failure raises

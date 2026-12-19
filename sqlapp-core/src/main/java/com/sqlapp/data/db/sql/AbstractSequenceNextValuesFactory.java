@@ -43,7 +43,8 @@ public abstract class AbstractSequenceNextValuesFactory<S extends AbstractSqlBui
 		return sqlList;
 	}
 
-	private static final String CTE_TABLE_NAME = "_N";
+	/** Db2 rejects an ordinary identifier that starts with an underscore. */
+	private static final String CTE_TABLE_NAME = "SEQ_N";
 
 	protected void addSequenceNextValues(final Sequence obj, final S builder) {
 		builder.with().space()._add(CTE_TABLE_NAME)._add("(n) ").as().space().brackets(true, () -> {

@@ -65,6 +65,17 @@ public class SqlServer2000 extends Dialect {
 	 */
 	private static final long serialVersionUID = 3840025482658828284L;
 
+	/**
+	 * A static server cursor. With a forward-only result, the driver loads all
+	 * remaining rows into memory before the next statement on the connection. The
+	 * driver-specific forward-only server cursor is not used: it is dynamic, so
+	 * updating an ORDER BY column returns the same row again.
+	 */
+	@Override
+	public com.sqlapp.jdbc.sql.ResultSetType getTreeRootResultSetType() {
+		return com.sqlapp.jdbc.sql.ResultSetType.TYPE_SCROLL_INSENSITIVE;
+	}
+
 	protected SqlServer2000(final Supplier<Dialect> nextVersionDialectSupplier) {
 		super(nextVersionDialectSupplier);
 	}

@@ -29,7 +29,9 @@ import java.util.Locale;
  * Resolves a diagnostic profile for typed tree traversal, where the root cursor
  * stays open while child SELECTs and writes run on the same transactional
  * connection via {@link com.sqlapp.jdbc.sql.JdbcTreeDataSession}. Reads only
- * {@link DatabaseMetaData}; executes no SQL.
+ * {@link DatabaseMetaData} and driver properties; executes no SQL. MySQL
+ * Connector/J without cursor fetch is refused, because it would hold the whole
+ * root result in memory. Other drivers are not refused.
  */
 final class TreeTraversalProfiles {
 
@@ -67,8 +69,22 @@ final class TreeTraversalProfiles {
 			return new Profile("postgresql", driverName, driverVersion,
 					List.of("Same-connection tree traversal via JdbcTreeDataSession on PostgreSQL."));
 		}
-		if (lower.contains("mysql") || lower.contains("mariadb")) {
-			return new Profile(lower.contains("mariadb") ? "mariadb" : "mysql", driverName, driverVersion,
+		if (StreamingProfiles.isMySqlConnectorJ(lower)) {
+			if (!Boolean.TRUE.equals(StreamingProfiles.mysqlCursorFetch(connection, url))) {
+				throw new StreamingConfigurationException("Tree traversal with MySQL Connector/J requires"
+						+ " useCursorFetch=true; otherwise the driver holds the full root result in memory."
+						+ " Set it on the connection (URL or data source property)", null);
+			}
+			return new Profile("mysql", driverName, driverVersion, List
+					.of("useCursorFetch=true: root rows are fetched in root-batch-size blocks from a server cursor."));
+		}
+		if (lower.contains("mariadb")) {
+			return new Profile("mariadb", driverName, driverVersion,
+					List.of("MariaDB Connector/J loads the remaining root rows into memory when a child read or write"
+							+ " runs on the connection."));
+		}
+		if (lower.contains("mysql")) {
+			return new Profile("mysql", driverName, driverVersion,
 					List.of("Same-connection tree traversal via JdbcTreeDataSession."));
 		}
 		if (lower.contains("oracle")) {
@@ -77,7 +93,8 @@ final class TreeTraversalProfiles {
 		}
 		if (lower.contains("sql server") || lower.contains("mssql") || lower.contains("jtds")) {
 			return new Profile("sqlserver", driverName, driverVersion,
-					List.of("Same-connection tree traversal via JdbcTreeDataSession on SQL Server."));
+					List.of("Root rows are fetched in root-batch-size blocks from a static server cursor, which keeps"
+							+ " a copy of the root result in tempdb."));
 		}
 		if (lower.contains("db2") || url.startsWith("jdbc:db2:")) {
 			return new Profile("db2", driverName, driverVersion,
@@ -98,6 +115,10 @@ final class TreeTraversalProfiles {
 		if (lower.contains("informix") || url.startsWith("jdbc:informix-sqli:")) {
 			return new Profile("informix", driverName, driverVersion,
 					List.of("Same-connection tree traversal via JdbcTreeDataSession on Informix."));
+		}
+		if (lower.contains("hana") || url.startsWith("jdbc:sap:")) {
+			return new Profile("saphana", driverName, driverVersion,
+					List.of("Same-connection tree traversal via JdbcTreeDataSession on SAP HANA."));
 		}
 		return new Profile("jdbc-default", driverName, driverVersion,
 				List.of("Same-connection tree traversal delegated to JdbcTreeDataSession."));

@@ -680,6 +680,10 @@ final class SchemaDeclarationCompiler {
 		for (final ISchemaProperty property : declared.stated) {
 			property.setValue(column, property.getCloneValue(declared.values));
 		}
+		if (created && column.isIdentity() && column.getIdentityGenerationType() == null && dialect() != null
+				&& "db2".equalsIgnoreCase(dialect().getSimpleName())) {
+			column.setIdentityGenerationType(com.sqlapp.data.schemas.IdentityGenerationType.ByDefault);
+		}
 		if (hasFractionalSeconds(column.getDataType()) && declared.stated.contains(SchemaProperties.SCALE)) {
 			final Number digits = declared.values.getScale();
 			if (digits != null) {

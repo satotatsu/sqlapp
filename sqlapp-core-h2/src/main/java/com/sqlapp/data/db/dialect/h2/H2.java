@@ -506,11 +506,16 @@ public class H2 extends Dialect {
 	}
 
 	/**
-	 * H2 Database Engine: derived tables accept ORDER BY and unnamed expressions; duplicate
-	 * derived column names are rejected by the converter.
+	 * H2 Database Engine: derived tables accept ORDER BY and unnamed expressions;
+	 * duplicate derived column names are rejected by the converter.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.standard();
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
 	}
 }

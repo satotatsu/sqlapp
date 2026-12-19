@@ -104,7 +104,7 @@ final class StreamingProfiles {
 		}
 	}
 
-	private static boolean isMySqlConnectorJ(final String lowerDriverName) {
+	static boolean isMySqlConnectorJ(final String lowerDriverName) {
 		return lowerDriverName.contains("mysql connector");
 	}
 

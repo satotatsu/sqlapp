@@ -110,6 +110,12 @@ also increases the child data held in memory: a root with many descendants can
 still require substantial memory. Dialect parameter and generated-key limits may
 split a write into smaller groups.
 
+Only the root query keeps a cursor open; child rows are read completely for each
+root batch. On SQL Server the root query uses a static server cursor, so the
+remaining root rows stay out of memory. MySQL Connector/J needs
+`useCursorFetch=true` on the connection for the same effect; this class does not
+check the setting. MariaDB Connector/J always loads the remaining root rows.
+
 The model represents one selected rooted tree, with one selected parent
 relationship per child table. It is most useful when the business logic needs
 to inspect or transform individual records. Arbitrary relationship graphs or

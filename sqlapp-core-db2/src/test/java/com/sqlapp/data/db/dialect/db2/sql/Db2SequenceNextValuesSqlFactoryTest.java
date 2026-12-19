@@ -54,16 +54,16 @@ public class Db2SequenceNextValuesSqlFactoryTest extends AbstractDb2SqlFactoryTe
 		SqlOperation operation = CommonUtils.first(list);
 		System.out.println(list);
 		String expected = """
-				WITH _N(n) AS (
+				WITH SEQ_N(n) AS (
 					SELECT 1 AS n
 					FROM SYSIBM.SYSDUMMY1
 					UNION ALL
 					SELECT n + 1
-					FROM _N
+					FROM SEQ_N
 					WHERE n < /*context*/1
 				)
 				SELECT NEXT VALUE FOR "seqa"
-				FROM _N
+				FROM SEQ_N
 				""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
 	}

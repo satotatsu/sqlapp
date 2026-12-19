@@ -365,7 +365,8 @@ final class EntityBinding {
 			if (candidate.isId(mapping)) {
 				declaredIds.add(column.getName());
 			}
-			final boolean generated = column.isIdentity() || candidate.isGenerated(mapping);
+			final boolean generated = column.isIdentity() || column.getSequenceName() != null
+					|| candidate.isGenerated(mapping);
 			final boolean writable = column.getFormula() == null;
 			properties.add(new PropertyBinding(candidate.name(), candidate.type(), column, candidate.accessor(), key,
 					generated, writable));

@@ -52,15 +52,15 @@ public class SqlServer2022SequenceNextValuesFactoryTest extends AbstractSqlServe
 		final SqlOperation commandText = CommonUtils.first(list);
 		System.out.println(list);
 		final String expected = """
-				WITH _N(n) AS (
+				WITH SEQ_N(n) AS (
 					SELECT 1 AS n
 					UNION ALL
 					SELECT n + 1
-					FROM _N
+					FROM SEQ_N
 					WHERE n < /*context*/1
 				)
 				SELECT NEXT VALUE FOR SEQA
-				FROM _N
+				FROM SEQ_N
 				OPTION ( MAXRECURSION 0 )
 								""";
 		assertEquals(expected.trim(), commandText.getSqlText().trim());

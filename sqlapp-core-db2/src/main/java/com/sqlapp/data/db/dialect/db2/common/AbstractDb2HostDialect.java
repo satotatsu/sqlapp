@@ -4,11 +4,13 @@ package com.sqlapp.data.db.dialect.db2.common;
 import com.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import com.sqlapp.data.db.dialect.DefaultCase;
 import com.sqlapp.data.db.dialect.db2.Db2;
+import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlFactoryRegistry;
 import com.sqlapp.data.db.sql.SqlType;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.data.schemas.CascadeRule;
+import com.sqlapp.jdbc.sql.count.CountSqlSyntax;
 
 /**
  * Shared basic host support, deliberately independent of the LUW
@@ -20,6 +22,17 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 
 	protected AbstractDb2HostDialect() {
 		super(null);
+	}
+
+	/** Host dialects do not register Db2 LUW MERGE or verified count syntax. */
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return null;
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return null;
 	}
 
 	/** Host product family; selects platform-specific catalog and DDL grammar. */

@@ -33,6 +33,17 @@ class SqlServerDialectCapabilityTest {
 		return SqlServerDialectResolver.getInstance().getDialect(major, 0);
 	}
 
+	/** Every version keeps the root of a tree session in a static server cursor. */
+	@Test
+	void treeRootUsesAStaticServerCursor() {
+		for (final int major : new int[] { 8, 9, 10, 11, 13, 16, 17 }) {
+			assertEquals(com.sqlapp.jdbc.sql.ResultSetType.TYPE_SCROLL_INSENSITIVE,
+					dialect(major).getTreeRootResultSetType());
+		}
+		assertEquals(com.sqlapp.jdbc.sql.ResultSetType.TYPE_FORWARD_ONLY, com.sqlapp.data.db.dialect.DialectResolver
+				.getInstance().getDialect("H2", 2, 0).getTreeRootResultSetType());
+	}
+
 	private static String text(final List<SqlOperation> operations) {
 		return operations.stream().map(SqlOperation::getSqlText).collect(Collectors.joining(";"));
 	}

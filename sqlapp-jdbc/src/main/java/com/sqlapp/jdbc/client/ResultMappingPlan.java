@@ -278,7 +278,8 @@ final class ResultMappingPlan<T> implements RowMapper<T> {
 		if (boxed.isInstance(value)) {
 			return value;
 		}
-		if (Temporal.class.isAssignableFrom(boxed) || boxed.getName().startsWith("java.time.")) {
+		if (!(value instanceof CharSequence)
+				&& (Temporal.class.isAssignableFrom(boxed) || boxed.getName().startsWith("java.time."))) {
 			try {
 				final Object typed = resultSet.getObject(columnIndex, boxed);
 				if (boxed.isInstance(typed)) {

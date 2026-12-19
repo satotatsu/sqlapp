@@ -29,9 +29,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.db.dialect.hsql.Hsql;
 import com.sqlapp.data.db.sql.NativeUpsertStrategy;
 import com.sqlapp.data.schemas.Catalog;
+import com.sqlapp.data.schemas.Column;
+import com.sqlapp.data.schemas.Schema;
+import com.sqlapp.data.schemas.Sequence;
+import com.sqlapp.data.schemas.Table;
 import com.sqlapp.jdbc.client.WriteEntities.Employee;
 import com.sqlapp.jdbc.client.WriteEntities.EmployeeRecord;
 import com.sqlapp.jdbc.client.WriteEntities.OrderLine;
@@ -102,5 +107,86 @@ class SqlWriteHsqlTest {
 				jdbc.sql("SELECT \"name\" FROM \"employee\" ORDER BY \"code\"").query(String.class).list());
 		assertEquals(employee.getId(),
 				jdbc.sql("SELECT \"id\" FROM \"employee\" WHERE \"code\" = 'U1'").query(Long.class).single());
+	}
+
+	@DbTable("seq_parent")
+	public static class SeqParent {
+		@DbId
+		@DbGenerated
+		public Long id;
+		public String name;
+		@DbChildren
+		public List<SeqChild> children = new java.util.ArrayList<>();
+
+		public SeqParent() {
+		}
+
+		SeqParent(final String name, final SeqChild... children) {
+			this.name = name;
+			this.children.addAll(List.of(children));
+		}
+	}
+
+	@DbTable("seq_child")
+	public static class SeqChild {
+		@DbId
+		@DbGenerated
+		public Long id;
+		public Long parentId;
+		public String label;
+
+		public SeqChild() {
+		}
+
+		SeqChild(final String label) {
+			this.label = label;
+		}
+	}
+
+	@Test
+	void sequencePreallocationWorksForInsertBatchAndTree() throws Exception {
+		database.execute("CREATE SEQUENCE \"seq_parent_seq\" AS BIGINT START WITH 100 INCREMENT BY 1",
+				"CREATE SEQUENCE \"seq_child_seq\" AS BIGINT START WITH 500 INCREMENT BY 1",
+				"CREATE TABLE \"seq_parent\" (\"id\" BIGINT PRIMARY KEY, \"name\" VARCHAR(50) NOT NULL)",
+				"CREATE TABLE \"seq_child\" (\"id\" BIGINT PRIMARY KEY, \"parent_id\" BIGINT NOT NULL,"
+						+ " \"label\" VARCHAR(50) NOT NULL,"
+						+ " CONSTRAINT \"fk_seq_child_parent\" FOREIGN KEY (\"parent_id\") REFERENCES \"seq_parent\" (\"id\"))");
+		final Schema schema = new Schema();
+		schema.getSequences().add(new Sequence("seq_parent_seq"));
+		schema.getSequences().add(new Sequence("seq_child_seq"));
+		final Table parent = new Table("seq_parent");
+		parent.getColumns()
+				.add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true).setSequenceName("seq_parent_seq"));
+		parent.getColumns().add(new Column("name").setDataType(DataType.VARCHAR).setLength(50).setNotNull(true));
+		parent.setPrimaryKey("pk_seq_parent", parent.getColumns().get("id"));
+		final Table child = new Table("seq_child");
+		child.getColumns()
+				.add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true).setSequenceName("seq_child_seq"));
+		child.getColumns().add(new Column("parent_id").setDataType(DataType.BIGINT).setNotNull(true));
+		child.getColumns().add(new Column("label").setDataType(DataType.VARCHAR).setLength(50).setNotNull(true));
+		child.setPrimaryKey("pk_seq_child", child.getColumns().get("id"));
+		child.getConstraints().addForeignKeyConstraint("fk_seq_child_parent", child.getColumns().get("parent_id"),
+				parent.getColumns().get("id"));
+		schema.getTables().add(parent);
+		schema.getTables().add(child);
+		final SqlappJdbcClient seqClient = SqlappJdbcClient.builder(database).schema(schema)
+				.register(SeqParent.class, SeqChild.class).build();
+
+		final SeqParent single = new SeqParent("one");
+		final WriteResult<SeqParent> singleRes = seqClient.insert(single);
+		assertEquals(100L, single.id);
+		assertEquals(100L, singleRes.generatedValuesOf(single).get("id"));
+
+		final List<SeqParent> batch = List.of(new SeqParent("two"), new SeqParent("three"));
+		final WriteResult<SeqParent> batchRes = seqClient.batchInsert(batch);
+		assertEquals(List.of(101L, 102L), batch.stream().map(p -> p.id).toList());
+		assertEquals(102L, batchRes.generatedValuesOf(batch.get(1)).get("id"));
+
+		final SeqParent tree = new SeqParent("root", new SeqChild("a"), new SeqChild("b"));
+		final TreeWriteResult treeRes = seqClient.insertTree(tree);
+		assertEquals(TransactionOutcome.COMMITTED, treeRes.getTransactionOutcome());
+		assertEquals(103L, tree.id);
+		assertEquals(List.of(500L, 501L), tree.children.stream().map(c -> c.id).toList());
+		assertEquals(List.of(103L, 103L), tree.children.stream().map(c -> c.parentId).toList());
 	}
 }

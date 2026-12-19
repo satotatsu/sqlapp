@@ -587,11 +587,17 @@ public class Oracle extends Dialect {
 	}
 
 	/**
-	 * Oracle: inline view alias without AS; q'[...]' quoting is recognized. COUNT(*) is
-	 * returned as NUMBER and validated as an exact integral value by callers.
+	 * Oracle: inline view alias without AS; q'[...]' quoting is recognized.
+	 * COUNT(*) is returned as NUMBER and validated as an exact integral value by
+	 * callers.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.builder().alternativeQuoting(true).build();
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
 	}
 }

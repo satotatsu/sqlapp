@@ -322,10 +322,10 @@ public class Db2SqlBuilder extends AbstractSqlBuilder<Db2SqlBuilder> {
 			throw new IllegalArgumentException(
 					"Invalid Db2 identity bounds, increment or cache size: " + column.getName());
 		generated();
-		if (column.getIdentityGenerationType() == com.sqlapp.data.schemas.IdentityGenerationType.Always)
-			always();
-		else
+		if (column.getIdentityGenerationType() == com.sqlapp.data.schemas.IdentityGenerationType.ByDefault)
 			by().default_();
+		else
+			always();
 		as().identity();
 		java.util.List<String> options = new java.util.ArrayList<>();
 		if (start != null)

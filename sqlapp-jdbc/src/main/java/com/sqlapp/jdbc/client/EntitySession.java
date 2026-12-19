@@ -60,7 +60,10 @@ import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
  * {@link #delete(Object)}. Advancing a cursor seals the entity being left and
  * all of its descendants: marked values are captured then, and the entities can
  * no longer be marked. Child deletes run before parent deletes. Typed traversal
- * needs a verified same-connection profile (embedded H2 and in-process HSQLDB).
+ * runs the root cursor, child reads and writes on one connection. The resolved
+ * driver profile is reported in {@link TreeWriteResult#getDiagnostics()}. MySQL
+ * Connector/J requires {@code useCursorFetch=true}; without it the first select
+ * fails before any query runs. Other drivers are not rejected.
  * </p>
  * <p>
  * The session must not escape the callback, be used from another thread or be
@@ -590,6 +593,8 @@ public final class EntitySession {
 		if (!profileChecked) {
 			try {
 				diagnostics.add(TreeTraversalProfiles.resolve(connection).describe());
+			} catch (final StreamingConfigurationException e) {
+				throw new SessionFailure(WriteException.Reason.UNSUPPORTED, e.getMessage(), e);
 			} catch (final SQLException e) {
 				throw new SessionFailure(WriteException.Reason.EXECUTION_FAILED,
 						"Cannot read the driver information: " + e.getMessage(), e);

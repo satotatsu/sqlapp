@@ -916,4 +916,9 @@ public class Postgres extends Dialect {
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.builder().dollarQuotedStrings(true).nestedBlockComments(true).build();
 	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
 }

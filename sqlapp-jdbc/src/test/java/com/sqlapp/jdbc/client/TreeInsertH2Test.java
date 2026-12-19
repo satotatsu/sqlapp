@@ -344,4 +344,78 @@ class TreeInsertH2Test {
 						.getMessage().contains("exactly one foreign key"),
 				"relationships are resolved when the client is built");
 	}
+
+	@DbTable("seq_order")
+	public static class SeqOrder {
+		@DbId
+		public Long id;
+		public String customer;
+		@DbChildren
+		public List<SeqOrderLine> lines = new ArrayList<>();
+
+		public SeqOrder() {
+		}
+
+		SeqOrder(final String customer, final SeqOrderLine... lines) {
+			this.customer = customer;
+			this.lines.addAll(List.of(lines));
+		}
+	}
+
+	@DbTable("seq_order_line")
+	public static class SeqOrderLine {
+		@DbId
+		public Long id;
+		public Long orderId;
+		public String product;
+
+		public SeqOrderLine() {
+		}
+
+		SeqOrderLine(final String product) {
+			this.product = product;
+		}
+	}
+
+	@Test
+	void sequenceBackedTreeInsertsPropagateKeys() throws Exception {
+		database.execute("CREATE SEQUENCE \"seq_order_seq\" START WITH 10 INCREMENT BY 1",
+				"CREATE SEQUENCE \"seq_line_seq\" START WITH 100 INCREMENT BY 1",
+				"CREATE TABLE \"seq_order\" (\"id\" BIGINT PRIMARY KEY, \"customer\" VARCHAR(50) NOT NULL)",
+				"CREATE TABLE \"seq_order_line\" (\"id\" BIGINT PRIMARY KEY, \"order_id\" BIGINT NOT NULL,"
+						+ " \"product\" VARCHAR(50) NOT NULL,"
+						+ " CONSTRAINT \"fk_seq_order_line\" FOREIGN KEY (\"order_id\") REFERENCES \"seq_order\" (\"id\"))");
+		final com.sqlapp.data.schemas.Schema schema = new com.sqlapp.data.schemas.Schema();
+		schema.getSequences().add(new com.sqlapp.data.schemas.Sequence("seq_order_seq"));
+		schema.getSequences().add(new com.sqlapp.data.schemas.Sequence("seq_line_seq"));
+		final com.sqlapp.data.schemas.Table parent = new com.sqlapp.data.schemas.Table("seq_order");
+		parent.getColumns()
+				.add(new com.sqlapp.data.schemas.Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.BIGINT)
+						.setNotNull(true).setSequenceName("seq_order_seq"));
+		parent.getColumns().add(new com.sqlapp.data.schemas.Column("customer")
+				.setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR).setLength(50).setNotNull(true));
+		parent.setPrimaryKey("pk_seq_order", parent.getColumns().get("id"));
+		final com.sqlapp.data.schemas.Table child = new com.sqlapp.data.schemas.Table("seq_order_line");
+		child.getColumns()
+				.add(new com.sqlapp.data.schemas.Column("id").setDataType(com.sqlapp.data.db.datatype.DataType.BIGINT)
+						.setNotNull(true).setSequenceName("seq_line_seq"));
+		child.getColumns().add(new com.sqlapp.data.schemas.Column("order_id")
+				.setDataType(com.sqlapp.data.db.datatype.DataType.BIGINT).setNotNull(true));
+		child.getColumns().add(new com.sqlapp.data.schemas.Column("product")
+				.setDataType(com.sqlapp.data.db.datatype.DataType.VARCHAR).setLength(50).setNotNull(true));
+		child.setPrimaryKey("pk_seq_order_line", child.getColumns().get("id"));
+		child.getConstraints().addForeignKeyConstraint("fk_seq_order_line", child.getColumns().get("order_id"),
+				parent.getColumns().get("id"));
+		schema.getTables().add(parent);
+		schema.getTables().add(child);
+		final SqlappJdbcClient seqClient = SqlappJdbcClient.builder(database).schema(schema)
+				.register(SeqOrder.class, SeqOrderLine.class).build();
+
+		final SeqOrder order = new SeqOrder("alice", new SeqOrderLine("pen"), new SeqOrderLine("ink"));
+		final TreeWriteResult result = seqClient.insertTree(order);
+		assertEquals(TransactionOutcome.COMMITTED, result.getTransactionOutcome());
+		assertEquals(10L, order.id);
+		assertEquals(List.of(100L, 101L), order.lines.stream().map(l -> l.id).toList());
+		assertEquals(List.of(10L, 10L), order.lines.stream().map(l -> l.orderId).toList());
+	}
 }
