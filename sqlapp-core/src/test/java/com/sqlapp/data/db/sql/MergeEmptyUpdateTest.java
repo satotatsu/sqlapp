@@ -7,6 +7,12 @@ import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Table;
 
 class MergeEmptyUpdateTest extends AbstractStandardFactoryTest {
+
+	@Override
+	protected SqlFactoryRegistry createSqlFactoryRegistry() {
+		return new SimpleSqlFactoryRegistry(new StandardMergeDialect());
+	}
+
 	public static class MergeTableFactory extends AbstractMergeTableFactory<com.sqlapp.util.AbstractSqlBuilder<?>> {
 	}
 

@@ -37,7 +37,10 @@ public abstract class SimpleSqlFactory<T, S extends AbstractSqlBuilder<?>> exten
 
 	protected S createSqlBuilder() {
 		final S builder = newSqlBuilder(this.getDialect());
-		builder.setForceQuoteNames(getOptions().isForceQuoteNames());
+		final Options options = getOptions();
+		if (options != null) {
+			builder.setForceQuoteNames(options.isForceQuoteNames());
+		}
 		return builder;
 	}
 

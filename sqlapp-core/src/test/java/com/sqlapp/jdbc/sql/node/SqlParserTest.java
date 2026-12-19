@@ -32,17 +32,17 @@ public class SqlParserTest {
 	public void test1() {
 		Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
 		final String sql = """
-				MERGE "tableA" AS _target_
-				USING ( /*VALUES*/VALUES ( '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS _source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
+				MERGE "tableA" AS target_
+				USING ( /*VALUES*/VALUES ( '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
 				ON (
-					_target_."cola" = _source_."cola"
+					target_."cola" = source_."cola"
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_."colb" = _source_."colb"
-						, _target_."colc" = _source_."colc"
-						, _target_."updated_at" =/*update_updated_at*/
-						, _target_."lock_version" = _source_."lock_version"
+						SET "colb" = source_."colb"
+						, "colc" = source_."colc"
+						, target_."updated_at" =/*update_updated_at*/
+						, "lock_version" = source_."lock_version"
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -54,11 +54,11 @@ public class SqlParserTest {
 					)
 					VALUES
 					(
-						_source_."colb"
-						, _source_."colc"
+						source_."colb"
+						, source_."colc"
 						, COALESCE(/*insert_created_at*/, CURRENT_TIMESTAMP )
-						, _source_."updated_at"
-						, _source_."lock_version"
+						, source_."updated_at"
+						, source_."lock_version"
 					)
 				""";
 		Node node = SqlParser.getInstance().parse(dialect, sql);
@@ -66,17 +66,17 @@ public class SqlParserTest {
 			System.out.println(child.getClass().getName() + ":" + child);
 		}
 		final String expected = """
-				MERGE "tableA" AS _target_
-				USING ( /*VALUES*/VALUES  ) AS _source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
+				MERGE "tableA" AS target_
+				USING ( /*VALUES*/VALUES  ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
 				ON (
-					_target_."cola" = _source_."cola"
+					target_."cola" = source_."cola"
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_."colb" = _source_."colb"
-						, _target_."colc" = _source_."colc"
-						, _target_."updated_at" =/*update_updated_at*/
-						, _target_."lock_version" = _source_."lock_version"
+						SET "colb" = source_."colb"
+						, "colc" = source_."colc"
+						, target_."updated_at" =/*update_updated_at*/
+						, "lock_version" = source_."lock_version"
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -88,11 +88,11 @@ public class SqlParserTest {
 					)
 					VALUES
 					(
-						_source_."colb"
-						, _source_."colc"
+						source_."colb"
+						, source_."colc"
 						, COALESCE(/*insert_created_at*/, CURRENT_TIMESTAMP )
-						, _source_."updated_at"
-						, _source_."lock_version"
+						, source_."updated_at"
+						, source_."lock_version"
 					)
 				""";
 		assertEquals(expected, node.toString());

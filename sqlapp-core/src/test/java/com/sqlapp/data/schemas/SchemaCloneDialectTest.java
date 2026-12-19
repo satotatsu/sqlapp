@@ -42,4 +42,15 @@ class SchemaCloneDialectTest {
 		assertSame(schema, table.getSchema());
 		assertSame(clone, clone.getTables().getFirst().getSchema());
 	}
+
+	@Test
+	void catalogCloneKeepsTheDialectOfItsProduct() {
+		var dialect = new Dialect(() -> null) {
+		};
+		var catalog = new Catalog("c").setProductName("Some product").setDialect(dialect);
+		catalog.getSchemas().add(new Schema("s"));
+		var clone = catalog.clone();
+		assertSame(dialect, clone.getDialect());
+		assertSame(dialect, clone.getSchemas().getFirst().getDialect());
+	}
 }

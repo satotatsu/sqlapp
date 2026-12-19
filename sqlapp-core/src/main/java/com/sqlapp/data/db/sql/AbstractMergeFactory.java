@@ -21,6 +21,7 @@ package com.sqlapp.data.db.sql;
 
 import java.util.List;
 
+import com.sqlapp.data.db.datatype.DataType;
 import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.AbstractSqlBuilder;
@@ -45,7 +46,7 @@ public abstract class AbstractMergeFactory<S extends AbstractSqlBuilder<?>> exte
 		List<Column> columns = CommonUtils.list();
 		builder.using().space().brackets(true, () -> {
 			int i = 0;
-			boolean supportValues = this.getDialect().supportsValues();
+			final boolean supportValues = usesValuesSource();
 			if (!supportValues) {
 				builder.select();
 			} else {
@@ -58,7 +59,9 @@ public abstract class AbstractMergeFactory<S extends AbstractSqlBuilder<?>> exte
 					// 計算列(仮想列)は値を指定できないのでUSINGに含めない
 					continue;
 				}
-				final String def = this.getValueDefinitionForMerge(column);
+				final String value = this.getValueDefinitionForMerge(column);
+				final String type = CommonUtils.isEmpty(value) ? null : getSourceValueType(column);
+				final String def = type == null ? value : "CAST(" + value + " AS " + type + ")";
 				builder.lineBreak();
 				builder.comma(i > 0).space(2, i == 0);
 				builder._add(def);
@@ -88,11 +91,48 @@ public abstract class AbstractMergeFactory<S extends AbstractSqlBuilder<?>> exte
 		addUsingSourceColumns(obj, columns, builder);
 	}
 
-	protected void addUsingColumnNameAlias(Column column, final S builder) {
+	/**
+	 * Whether the source row is written as VALUES with a column list. Otherwise it
+	 * is a SELECT whose columns have aliases.
+	 */
+	protected boolean usesValuesSource() {
+		return this.getDialect().supportsValues();
+	}
 
+	/**
+	 * Type that the value of a source column states, or null for the value alone.
+	 * Override for a database that cannot derive the type of a parameter in the
+	 * source row. An explicit cast can cut a long value silently, so check that a
+	 * type with a length still rejects it.
+	 */
+	protected String getSourceValueType(final Column column) {
+		return null;
+	}
+
+	/** The type in the DDL of the column, or null when it cannot be named alone. */
+	protected final String getColumnType(final Column column) {
+		final DataType dataType = column.getDataType();
+		if (dataType == null || dataType == DataType.DOMAIN || column.getDomainName() != null
+				|| column.getTypeStructure() != null || column.getArrayDimension() > 0
+				|| dataType.isOther() && CommonUtils.isEmpty(column.getDataTypeName())) {
+			return null;
+		}
+		final S builder = createSqlBuilder();
+		builder.columnType(column.clone().setIdentity(false));
+		final String definition = builder.toString().trim();
+		return definition.isEmpty() ? null : definition;
+	}
+
+	protected void addUsingColumnNameAlias(Column column, final S builder) {
+		if (!usesValuesSource()) {
+			builder.as().name(column);
+		}
 	}
 
 	protected void addUsingSourceColumns(final Table obj, List<Column> columns, final S builder) {
+		if (!usesValuesSource()) {
+			return;
+		}
 		builder.space().brackets(() -> {
 			int i = 0;
 			for (Column column : columns) {

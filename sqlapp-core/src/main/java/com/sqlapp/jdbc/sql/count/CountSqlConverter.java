@@ -50,6 +50,12 @@ public final class CountSqlConverter {
 
 	private static final Set<String> ROW_LIMIT_KEYWORDS = Set.of("LIMIT", "OFFSET", "FETCH", "TOP", "ROWNUM");
 
+	/** Reserved words that end an expression and are never an implicit alias. */
+	private static final Set<String> EXPRESSION_ENDS = Set.of("END", "NULL", "TRUE", "FALSE");
+
+	/** Operators whose last operand is not an implicit alias. */
+	private static final Set<String> OPERATORS = Set.of("AND", "OR", "NOT", "IS", "LIKE", "BETWEEN", "COLLATE");
+
 	private static final Set<String> SELECT_MODIFIERS = Set.of("DISTINCT", "ALL", "DISTINCTROW", "UNIQUE");
 
 	private CountSqlConverter() {
@@ -332,6 +338,10 @@ public final class CountSqlConverter {
 				}
 			}
 			return normalizedName(last);
+		}
+		if (last.type == TokenType.WORD && EXPRESSION_ENDS.contains(last.upper)
+				|| previous.type == TokenType.WORD && OPERATORS.contains(previous.upper)) {
+			return null;
 		}
 		if (previous.isSymbol(')') || previous.type == TokenType.WORD || previous.type == TokenType.QUOTED_IDENTIFIER
 				|| previous.type == TokenType.STRING || previous.type == TokenType.NUMBER) {

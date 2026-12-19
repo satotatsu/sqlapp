@@ -277,7 +277,10 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	@Override
 	public Options getOptions() {
 		if (options == null) {
-			return this.getSqlFactoryRegistry().getOptions();
+			final SqlFactoryRegistry registry = this.getSqlFactoryRegistry();
+			if (registry != null) {
+				return registry.getOptions();
+			}
 		}
 		return options;
 	}
@@ -292,7 +295,10 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	@Override
 	public TableOptions getTableOptions() {
 		if (tableOptions == null) {
-			return this.getSqlFactoryRegistry().getTableOptions();
+			final SqlFactoryRegistry registry = this.getSqlFactoryRegistry();
+			if (registry != null) {
+				return registry.getTableOptions();
+			}
 		}
 		return tableOptions;
 	}
@@ -853,9 +859,12 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 
 	protected S createSqlBuilder(final Dialect dialect) {
 		final S builder = newSqlBuilder(dialect);
-		builder.setQuateObjectName(this.getOptions().isQuateObjectName());
-		builder.setQuateColumnName(this.getOptions().isQuateColumnName());
-		builder.setForceQuoteNames(this.getOptions().isForceQuoteNames());
+		final Options options = this.getOptions();
+		if (options != null) {
+			builder.setQuateObjectName(options.isQuateObjectName());
+			builder.setQuateColumnName(options.isQuateColumnName());
+			builder.setForceQuoteNames(options.isForceQuoteNames());
+		}
 		initialize(builder);
 		return builder;
 	}

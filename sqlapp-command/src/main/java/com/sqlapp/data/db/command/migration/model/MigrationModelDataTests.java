@@ -235,11 +235,11 @@ public final class MigrationModelDataTests {
 				on.add("parent_rows." + executor.identifier(test.fields().get(i)) + " = child_rows."
 						+ executor.identifier(test.columns().get(i)));
 			}
-			yield "SELECT * FROM " + relation + " AS child_rows WHERE "
+			yield "SELECT * FROM " + relation + " child_rows WHERE "
 					+ test.columns().stream()
 							.map(column -> "child_rows." + executor.identifier(column) + " IS NOT NULL")
 							.collect(Collectors.joining(" AND "))
-					+ " AND NOT EXISTS (SELECT 1 FROM " + parent + " AS parent_rows WHERE " + String.join(" AND ", on)
+					+ " AND NOT EXISTS (SELECT 1 FROM " + parent + " parent_rows WHERE " + String.join(" AND ", on)
 					+ ")";
 		}
 		case EXPRESSION -> "SELECT * FROM " + relation + " WHERE " + executor.predicateNotTrue(test.expression());
@@ -248,7 +248,7 @@ public final class MigrationModelDataTests {
 				stripEnd(test.sql()), MigrationModel.Materialization.VIEW, model.parameters()));
 		};
 		return failing == null ? "SELECT count(*) FROM " + relation
-				: "SELECT count(*) FROM (\n" + failing + "\n) AS failing_rows";
+				: "SELECT count(*) FROM (\n" + failing + "\n) failing_rows";
 	}
 
 	/** Relation of a model, or of a source when no model has the name. */

@@ -2,7 +2,9 @@
 package com.sqlapp.jdbc.sql;
 
 import java.io.InputStream;
+import java.io.Reader;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.net.URL;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -29,12 +31,27 @@ public final class JdbcParameterBinder {
 	 */
 	public static void bindColumn(final PreparedStatement statement, final Dialect dialect, final Column column,
 			final int index, final Object value) throws SQLException {
-		if (column != null && dialect != null && column.getDataType() != null) {
-			dialect.getDbDataTypes().getDbType(column.getDataType()).getJdbcTypeHandler().setObject(statement, index,
-					value, column);
+		final DbDataType<?> dbDataType = column == null ? null
+				: resolve(dialect, column.getDataType(), column.getLength());
+		if (dbDataType != null) {
+			dbDataType.getJdbcTypeHandler().setObject(statement, index, value, column);
 		} else {
 			bind(statement, dialect, column == null ? null : column.getDataType(), index, value);
 		}
+	}
+
+	/**
+	 * Type of the database for a Schema type. A type that the database does not
+	 * have, such as NVARCHAR in PostgreSQL, resolves by its length to the type the
+	 * generated DDL uses.
+	 */
+	private static DbDataType<?> resolve(final Dialect dialect, final DataType type, final Long length) {
+		if (dialect == null || type == null) {
+			return null;
+		}
+		final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
+		return dbDataType != null ? dbDataType
+				: dialect.getDbDataTypes().getDbType(type, length == null ? Long.valueOf(1) : length);
 	}
 
 	/**
@@ -43,8 +60,8 @@ public final class JdbcParameterBinder {
 	 */
 	public static void bind(final PreparedStatement statement, final Dialect dialect, final DataType type,
 			final int index, final Object value) throws SQLException {
-		if (dialect != null && type != null) {
-			final DbDataType<?> dbDataType = dialect.getDbDataTypes().getDbType(type);
+		final DbDataType<?> dbDataType = resolve(dialect, type, null);
+		if (dbDataType != null) {
 			dbDataType.getJdbcTypeHandler().setObject(statement, index, value);
 		} else {
 			if (value instanceof String) {
@@ -83,8 +100,12 @@ public final class JdbcParameterBinder {
 				statement.setTimestamp(index, Converters.getDefault().convertObject(value, Timestamp.class));
 			} else if (value instanceof InputStream) {
 				statement.setBinaryStream(index, (InputStream) value);
+			} else if (value instanceof Reader) {
+				statement.setCharacterStream(index, (Reader) value);
 			} else if (value instanceof URL) {
 				statement.setURL(index, Converters.getDefault().convertObject(value, URL.class));
+			} else if (value instanceof URI) {
+				statement.setString(index, value.toString());
 			} else {
 				statement.setObject(index, value);
 			}

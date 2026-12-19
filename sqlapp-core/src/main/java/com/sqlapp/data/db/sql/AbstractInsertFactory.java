@@ -73,7 +73,7 @@ public abstract class AbstractInsertFactory<S extends AbstractSqlBuilder<?>> ext
 
 	protected List<Column> addInsertIntoTable(final Table obj, final SqlSignature sqlSignature, final S builder) {
 		final List<Column> list = CommonUtils.list();
-		builder.insert().into().space();
+		addInsertInto(builder);
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
 		this.addTableComment(obj, builder);
 		builder.lineBreak();
@@ -124,6 +124,10 @@ public abstract class AbstractInsertFactory<S extends AbstractSqlBuilder<?>> ext
 		});
 		addValues(builder);
 		return list;
+	}
+
+	protected void addInsertInto(final S builder) {
+		builder.insert().into().space();
 	}
 
 	protected void addValues(final S builder) {

@@ -150,6 +150,18 @@ class CountSqlConverterTest {
 	}
 
 	@Test
+	void theLastWordOfAnExpressionIsNotAnAlias() {
+		for (final String item : new String[] { "CASE WHEN a = 1 THEN 0 END", "a IS NULL", "a OR b" }) {
+			final String sql = "SELECT " + item + ", " + item + " FROM t";
+			try {
+				convert(sql);
+			} catch (final UnsupportedCountSqlException e) {
+				assertEquals(UnsupportedCountStructure.UNNAMED_COLUMN, e.getStructure(), sql);
+			}
+		}
+	}
+
+	@Test
 	void refusesDuplicateProjectionNames() {
 		assertEquals(UnsupportedCountStructure.DUPLICATE_COLUMN,
 				refused("SELECT t.id, u.id FROM t JOIN u ON t.id = u.id", STANDARD));

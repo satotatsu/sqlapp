@@ -184,6 +184,9 @@ public final class Catalog extends AbstractBaseDbObject<Catalog>
 	@SuppressWarnings("unchecked")
 	@Override
 	public void cloneProperties(Catalog clone) {
+		// As in Schema: an empty Catalog resolves and keeps the standard dialect
+		// before the product metadata is copied.
+		clone.setDialect(this.getDialect());
 		super.cloneProperties(clone);
 		Map<String, AbstractDbObjectCollection> map = clone.getObjectMap();
 		for (Map.Entry<String, AbstractDbObjectCollection> entry : this.getObjectMap().entrySet()) {

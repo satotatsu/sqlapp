@@ -20,6 +20,7 @@
 package com.sqlapp.data.db.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
@@ -38,6 +39,7 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 	@BeforeEach
 	public void before() {
 		sqlFactory = sqlFactoryRegistry.getSqlFactory(new Table(), SqlType.MERGE);
+		sqlFactory.setDialect(new StandardMergeDialect());
 		TableOptions tableOptions = new TableOptions();
 		tableOptions.setWithCoalesceAtUpdate(true);
 		sqlFactory.setTableOptions(tableOptions);
@@ -51,24 +53,24 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 		int i = 0;
 		SqlOperation operation = list.get(i++);
 		String expected = """
-				MERGE INTO "tableA" AS _target_
+				MERGE INTO "tableA" AS target_
 				USING (
 					SELECT
-					  /*colA*/0
-					, /*colB*/0
-					, /*colC*/'0'
-					, /*colD*/''
-					, 0
+					  /*colA*/0 AS "colA"
+					, /*colB*/0 AS "colB"
+					, /*colC*/'0' AS "colC"
+					, /*colD*/'' AS "colD"
+					, 0 AS "lock_version"
 					FROM (VALUES(0))
 				)
-				AS _source_ ( "colA", "colB", "colC", "colD", "lock_version" )
+				AS source_
 				ON (
-					_target_."colC" = _source_."colC"
+					target_."colC" = source_."colC"
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_."colD" = _source_."colD"
-						, _target_."lock_version" = COALESCE( _target_."lock_version", 0 ) + 1
+						SET "colD" = source_."colD"
+						, "lock_version" = COALESCE( target_."lock_version", 0 ) + 1
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -80,11 +82,11 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 					)
 					VALUES
 					(
-						_source_."colA"
-						, _source_."colB"
-						, COALESCE( _source_."colC", '0' )
-						, COALESCE( _source_."colD", '' )
-						, _source_."lock_version"
+						source_."colA"
+						, source_."colB"
+						, COALESCE( source_."colC", '0' )
+						, COALESCE( source_."colD", '' )
+						, source_."lock_version"
 					)
 						""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
@@ -93,7 +95,7 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 	@Test
 	public void testGetDdlTableSysDummy() {
 		Table table = createTable();
-		Dialect dialect = new Dialect(() -> null) {
+		Dialect dialect = new StandardMergeDialect() {
 			@Override
 			public boolean supportsValues() {
 				return true;
@@ -105,7 +107,7 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 		int i = 0;
 		SqlOperation operation = list.get(i++);
 		String expected = """
-				MERGE INTO "tableA" AS _target_
+				MERGE INTO "tableA" AS target_
 				USING (
 					VALUES (
 						  /*colA*/0
@@ -115,14 +117,14 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 						, 0
 					)
 				)
-				AS _source_ ( "colA", "colB", "colC", "colD", "lock_version" )
+				AS source_ ( "colA", "colB", "colC", "colD", "lock_version" )
 				ON (
-					_target_."colC" = _source_."colC"
+					target_."colC" = source_."colC"
 				)
 				WHEN MATCHED
 					THEN UPDATE
-						SET _target_."colD" = _source_."colD"
-						, _target_."lock_version" = COALESCE( _target_."lock_version", 0 ) + 1
+						SET "colD" = source_."colD"
+						, "lock_version" = COALESCE( target_."lock_version", 0 ) + 1
 				WHEN NOT MATCHED
 					THEN INSERT
 					(
@@ -134,14 +136,22 @@ public class MergeFactoryTest extends AbstractStandardFactoryTest {
 					)
 					VALUES
 					(
-						_source_."colA"
-						, _source_."colB"
-						, COALESCE( _source_."colC", '0' )
-						, COALESCE( _source_."colD", '' )
-						, _source_."lock_version"
+						source_."colA"
+						, source_."colB"
+						, COALESCE( source_."colC", '0' )
+						, COALESCE( source_."colD", '' )
+						, source_."lock_version"
 					)
 					""";
 		assertEquals(expected.trim(), operation.getSqlText().trim());
+	}
+
+	@Test
+	public void testDatabaseWithoutMerge() {
+		sqlFactory.setDialect(new Dialect(() -> null) {
+			private static final long serialVersionUID = 1L;
+		});
+		assertThrows(UnsupportedOperationException.class, () -> sqlFactory.createSql(createTable()));
 	}
 
 	private Table createTable() {

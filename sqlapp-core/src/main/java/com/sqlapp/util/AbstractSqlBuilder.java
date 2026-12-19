@@ -3664,6 +3664,14 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Seri
 	}
 
 	/**
+	 * Adds the type of a column alone, as its DDL states it, for example for a
+	 * CAST.
+	 */
+	public T columnType(final Column column) {
+		return typeDefinition(column);
+	}
+
+	/**
 	 * カラムの型の定義を追加します
 	 * 
 	 */

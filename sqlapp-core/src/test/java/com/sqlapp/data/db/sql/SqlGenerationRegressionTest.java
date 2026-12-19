@@ -22,6 +22,12 @@ import com.sqlapp.exceptions.MissingWhereClauseKeyException;
 
 class SqlGenerationRegressionTest extends AbstractStandardFactoryTest {
 
+	@Override
+	protected SqlFactoryRegistry createSqlFactoryRegistry() {
+		return new SimpleSqlFactoryRegistry(new StandardMergeDialect());
+	}
+
+
 	@Test
 	void explicitUniqueIndexStrategyRejectsMissingAndPartialKeys() {
 		Table table = table("target");

@@ -206,9 +206,15 @@ public class JdbcTreeDataSession implements AutoCloseable {
 
 	public JdbcTreeDataSession(Connection connection, List<Table> tables,
 			Predicate<ForeignKeyConstraint> foreignKeyPredicate) {
+		this(connection, tables, foreignKeyPredicate, DialectResolver.getInstance().getDialect(connection));
+	}
+
+	/** Uses the given dialect instead of resolving one from the connection. */
+	public JdbcTreeDataSession(Connection connection, List<Table> tables,
+			Predicate<ForeignKeyConstraint> foreignKeyPredicate, Dialect dialect) {
 		this.connection = connection;
 		this.tableRelationTreeHolder = new TableRelationTreeHolder(tables, foreignKeyPredicate);
-		this.dialect = DialectResolver.getInstance().getDialect(connection);
+		this.dialect = java.util.Objects.requireNonNull(dialect, "dialect");
 		this.sqlFactoryRegistry = dialect.createSqlFactoryRegistry();
 	}
 
