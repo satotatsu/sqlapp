@@ -90,6 +90,13 @@ public class SqlServer2005PartitionFunctionReader extends PartitionFunctionReade
 		function.getValues().add(getDialect().getSqlValueDefinition(column, raw));
 	}
 
+	private static final java.time.format.DateTimeFormatter LOCAL_DATE_TIME = new java.time.format.DateTimeFormatterBuilder()
+			.appendPattern("uuuu-MM-dd'T'HH:mm:ss").optionalStart()
+			.appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 1, 9, true).optionalEnd().toFormatter();
+
+	private static final java.time.format.DateTimeFormatter OFFSET_DATE_TIME = new java.time.format.DateTimeFormatterBuilder()
+			.append(LOCAL_DATE_TIME).appendOffsetId().toFormatter();
+
 	private static String formatTemporalBoundary(Object value) {
 		if (value instanceof java.sql.Date date) {
 			return "'" + date.toLocalDate() + "'";
@@ -98,16 +105,16 @@ public class SqlServer2005PartitionFunctionReader extends PartitionFunctionReade
 			return "'" + date + "'";
 		}
 		if (value instanceof java.sql.Timestamp ts) {
-			return "'" + ts.toLocalDateTime() + "'";
+			return "'" + ts.toLocalDateTime().format(LOCAL_DATE_TIME) + "'";
 		}
 		if (value instanceof java.time.LocalDateTime dt) {
-			return "'" + dt + "'";
+			return "'" + dt.format(LOCAL_DATE_TIME) + "'";
 		}
 		if (value instanceof java.time.OffsetDateTime odt) {
-			return "'" + odt + "'";
+			return "'" + odt.format(OFFSET_DATE_TIME) + "'";
 		}
 		if (value instanceof microsoft.sql.DateTimeOffset dto) {
-			return "'" + dto.getOffsetDateTime() + "'";
+			return "'" + dto.getOffsetDateTime().format(OFFSET_DATE_TIME) + "'";
 		}
 		return null;
 	}

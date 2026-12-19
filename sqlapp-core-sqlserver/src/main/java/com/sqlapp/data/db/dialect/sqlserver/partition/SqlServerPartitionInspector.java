@@ -190,7 +190,8 @@ public class SqlServerPartitionInspector implements PartitionInspector {
 
 	/**
 	 * Staging table name {@code 
-	 * <table>
+	 * 
+	<table>
 	 * _x<boundary>} for a partition starting at {@code lowerLiteral}.
 	 */
 	static String stagingName(String tableName, String lowerLiteral) {
