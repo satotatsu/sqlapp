@@ -308,4 +308,218 @@ class PostgresPartitionChangesTest {
 		table.setPartitionParent(new Table(parent).setSchemaName("public"), low, high);
 		return table;
 	}
+
+	private static List<String> comparedSql(Schema original, Schema target) {
+		return DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target, new DefaultSchemaEqualsHandler().setComparePartitions(true))).stream()
+				.map(o -> o.getSqlType() + ": " + o.getSqlText().replace("\r", "")).toList();
+	}
+
+	/** A partition that became a table of its own, as a reader gives it. */
+	private static void ordinary(Table table) {
+		table.setPartitionParent(null);
+		table.getSpecifics().remove(Postgres100TableReader.PARTITION_BOUND_SPECIFIC);
+		table.getColumns().forEach(c -> c.getSpecifics().remove(Postgres100TableReader.INHERITED_SPECIFIC));
+	}
+
+	@Test
+	void detachesATableThatStopsBeingAPartition() {
+		Schema original = schema();
+		Schema target = schema();
+		ordinary(target.getTables().get("regions_jkr"));
+		target.getTables().get("events").getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
+		List<String> texts = comparedSql(original, target);
+		assertEquals("DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr", texts.get(0),
+				texts::toString);
+		assertTrue(texts.stream().anyMatch(t -> t.startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo")),
+				texts::toString);
+		assertEquals(2, texts.size(), texts::toString);
+	}
+
+	@Test
+	void attachesATableThatBecomesAPartitionAfterTheOtherChanges() {
+		Schema original = schema();
+		Table table = partition("events_2023_12", "events", "'2023-12-01 00:00:00+09'", "'2024-01-01 00:00:00+09'");
+		ordinary(table);
+		original.getTables().add(table);
+		Schema target = schema();
+		Table attached = partition("events_2023_12", "events", "'2023-12-01 00:00:00+09'", "'2024-01-01 00:00:00+09'");
+		attached.getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
+		target.getTables().add(attached);
+		target.getTables().get("events").getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(20));
+		List<String> texts = comparedSql(original, target);
+		assertEquals("ATTACH_PARTITION: ALTER TABLE public.events ATTACH PARTITION public.events_2023_12"
+				+ " FOR VALUES FROM ('2023-12-01 00:00:00+09') TO ('2024-01-01 00:00:00+09')",
+				texts.get(texts.size() - 1), texts::toString);
+		assertTrue(texts.stream().anyMatch(t -> t.startsWith("ALTER: ALTER TABLE public.events ADD COLUMN memo")),
+				texts::toString);
+		assertTrue(
+				texts.stream().anyMatch(t -> t.startsWith("ALTER: ALTER TABLE public.events_2023_12 ADD COLUMN memo")),
+				texts::toString);
+		assertEquals(3, texts.size(), texts::toString);
+	}
+
+	@Test
+	void attachesADefaultPartition() {
+		Schema original = schema();
+		Schema target = schema();
+		Table other = original.getTables().get("regions_other");
+		ordinary(other);
+		List<String> texts = comparedSql(original, target);
+		assertEquals(List.of("ATTACH_PARTITION: ALTER TABLE public.regions ATTACH PARTITION public.regions_other DEFAULT"),
+				texts);
+	}
+
+	@Test
+	void attachesAndDetachesForATableDifference() {
+		Schema original = schema();
+		Schema target = schema();
+		ordinary(target.getTables().get("regions_jkr"));
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.getTables().get("regions_jkr").diff(target.getTables().get("regions_jkr"),
+						new DefaultSchemaEqualsHandler().setComparePartitions(true)))
+				.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
+		assertEquals(List.of("DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr"),
+				texts);
+		texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(target.getTables().get("regions_jkr").diff(original.getTables().get("regions_jkr"),
+						new DefaultSchemaEqualsHandler().setComparePartitions(true)))
+				.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
+		assertEquals(List.of("ATTACH_PARTITION: ALTER TABLE public.regions ATTACH PARTITION public.regions_jkr"
+				+ " FOR VALUES IN ('JP', 'KR')"), texts);
+	}
+
+	@Test
+	void stillStopsAtAChangedBoundOrParent() {
+		Schema original = schema();
+		Schema target = schema();
+		ordinary(target.getTables().get("regions_jkr"));
+		target.getTables().get("regions_jp").getPartitionParent().setHighValue("'JP', 'CN'");
+		target.getTables().get("events_2024_01").setPartitionParent(new Table("regions").setSchemaName("public"), null,
+				"'US'");
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> comparedSql(original, target));
+		String message = e.getMessage();
+		assertTrue(message.contains("regions_jp"), message);
+		assertTrue(message.contains("events_2024_01 of public.events -> public.regions"), message);
+		assertFalse(message.contains("regions_jkr"), message);
+		// a table attached without a bound is a change no SQL is made for
+		Schema noBound = schema();
+		Table added = partition("events_x", "events", null, null);
+		noBound.getTables().add(added);
+		Schema before = schema();
+		Table plain = table("events_x");
+		before.getTables().add(plain);
+		assertThrows(IllegalArgumentException.class, () -> comparedSql(before, noBound));
+	}
+
+	@Test
+	void skipsOnlyTheChangesThatAreNotGenerated() {
+		Schema original = schema();
+		Schema target = schema();
+		ordinary(target.getTables().get("regions_jkr"));
+		target.getTables().get("regions_jp").getPartitionParent().setHighValue("'JP', 'CN'");
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target,
+						new DefaultSchemaEqualsHandler().setComparePartitions(true).setSkipPartitionChanges(true)))
+				.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
+		assertTrue(texts.get(0).startsWith("COMMENT: -- WARNING: not applied, partition public.regions_jp"),
+				texts::toString);
+		assertEquals("DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr", texts.get(1),
+				texts::toString);
+		assertEquals(2, texts.size(), texts::toString);
+	}
+
+	@Test
+	void attachesAndDetachesForACatalogDifference() {
+		com.sqlapp.data.schemas.Catalog original = new com.sqlapp.data.schemas.Catalog();
+		Schema origSchema = schema();
+		ordinary(origSchema.getTables().get("regions_other"));
+		original.getSchemas().add(origSchema);
+		com.sqlapp.data.schemas.Catalog target = new com.sqlapp.data.schemas.Catalog();
+		Schema targetSchema = schema();
+		ordinary(targetSchema.getTables().get("regions_jkr"));
+		target.getSchemas().add(targetSchema);
+		List<String> texts = DIALECT.createSqlFactoryRegistry()
+				.createSql(original.diff(target, new DefaultSchemaEqualsHandler().setComparePartitions(true))).stream()
+				.map(o -> o.getSqlType() + ": " + o.getSqlText().replace("\r", "")).toList();
+		assertEquals(List.of(
+				"DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr",
+				"ATTACH_PARTITION: ALTER TABLE public.regions ATTACH PARTITION public.regions_other DEFAULT"), texts);
+	}
+
+	@Test
+	void keepsInheritedSpecificsOnConstraintsColumnChecksAndIndexes() {
+		Schema original = schema();
+		Table origPart = original.getTables().get("regions_jkr");
+		origPart.getConstraints().addCheckConstraint("regions_chk", "id > 0");
+		origPart.getConstraints().get("regions_chk").getSpecifics().put(Postgres100TableReader.INHERITED_SPECIFIC,
+				"true");
+		origPart.getColumns().get("id").setCheck("id > 0");
+		origPart.getColumns().get("id").getCheckConstraint().setName("regions_id_chk");
+		origPart.getColumns().get("id").getCheckConstraint().getSpecifics()
+				.put(Postgres100TableReader.INHERITED_SPECIFIC, "true");
+		origPart.getIndexes().add("regions_jkr_idx", origPart.getColumns().get("id"));
+		origPart.getIndexes().get("regions_jkr_idx").getSpecifics().put(Postgres100TableReader.INHERITED_SPECIFIC,
+				"true");
+
+		Schema target = original.clone();
+		Table targetPart = target.getTables().get("regions_jkr");
+		ordinary(targetPart);
+		targetPart.getConstraints().get("regions_chk").getSpecifics()
+				.remove(Postgres100TableReader.INHERITED_SPECIFIC);
+		targetPart.getColumns().get("id").getCheckConstraint().getSpecifics()
+				.remove(Postgres100TableReader.INHERITED_SPECIFIC);
+		targetPart.getIndexes().get("regions_jkr_idx").getSpecifics()
+				.remove(Postgres100TableReader.INHERITED_SPECIFIC);
+
+		List<String> texts = comparedSql(original, target);
+		assertEquals(List.of("DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr"),
+				texts);
+
+		// Reverse (ATTACH): inherited constraints and indexes present only on the target partition are created by
+		// ATTACH PARTITION, so they are not emitted separately; matching column checks stay unchanged.
+		Schema attachOrig = schema();
+		Table attachOrigTable = attachOrig.getTables().get("regions_jkr");
+		ordinary(attachOrigTable);
+		attachOrigTable.getColumns().get("id").setCheck("id > 0");
+		attachOrigTable.getColumns().get("id").getCheckConstraint().setName("regions_id_chk");
+		Schema attachTarget = original.clone();
+		List<String> attachTexts = comparedSql(attachOrig, attachTarget);
+		assertEquals(List.of("ATTACH_PARTITION: ALTER TABLE public.regions ATTACH PARTITION public.regions_jkr"
+				+ " FOR VALUES IN ('JP', 'KR')"), attachTexts);
+	}
+
+	@Test
+	void checksPostgreSqlVersionForAttachAndDetach() {
+		Schema original = schema();
+		Schema target = schema();
+		original.setDialect(DialectHolder.postgreSQL100);
+		target.setDialect(DialectHolder.postgreSQL100);
+		ordinary(original.getTables().get("regions_other"));
+		// DEFAULT attach requires PostgreSQL 11+
+		assertThrows(IllegalArgumentException.class,
+				() -> DialectHolder.postgreSQL100.createSqlFactoryRegistry().createSql(
+						original.diff(target, new DefaultSchemaEqualsHandler().setComparePartitions(true))));
+		// RANGE/LIST detach works on PostgreSQL 10
+		Schema pg10Orig = schema();
+		Schema detachTarget = schema();
+		pg10Orig.setDialect(DialectHolder.postgreSQL100);
+		detachTarget.setDialect(DialectHolder.postgreSQL100);
+		ordinary(detachTarget.getTables().get("regions_jkr"));
+		List<String> pg10Texts = DialectHolder.postgreSQL100.createSqlFactoryRegistry()
+				.createSql(pg10Orig.diff(detachTarget, new DefaultSchemaEqualsHandler().setComparePartitions(true)))
+				.stream().map(o -> o.getSqlType() + ": " + o.getSqlText()).toList();
+		assertEquals(List.of("DETACH_PARTITION: ALTER TABLE public.regions DETACH PARTITION public.regions_jkr"),
+				pg10Texts);
+		// Declarative ATTACH/DETACH requires PostgreSQL 10+
+		Schema pg96Orig = schema();
+		Schema pg96Target = schema();
+		pg96Orig.setDialect(DialectHolder.postgreSQL96);
+		pg96Target.setDialect(DialectHolder.postgreSQL96);
+		ordinary(pg96Target.getTables().get("regions_jkr"));
+		assertThrows(IllegalArgumentException.class,
+				() -> DialectHolder.postgreSQL96.createSqlFactoryRegistry().createSql(
+						pg96Orig.diff(pg96Target, new DefaultSchemaEqualsHandler().setComparePartitions(true))));
+	}
 }

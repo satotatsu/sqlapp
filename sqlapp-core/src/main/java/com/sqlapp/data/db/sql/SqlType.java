@@ -515,6 +515,25 @@ public enum SqlType {
 		}
 	},
 	/**
+	 * ATTACH PARTITION: an existing table becomes a partition of a partitioned
+	 * table. Its rows are checked against the bound.
+	 */
+	ATTACH_PARTITION(SqlMetaType.DDL, State.Modified) {
+		@Override
+		public SqlType reverse() {
+			return DETACH_PARTITION;
+		}
+	},
+	/**
+	 * DETACH PARTITION: a partition becomes a table of its own, with its rows.
+	 */
+	DETACH_PARTITION(SqlMetaType.DDL, State.Modified) {
+		@Override
+		public SqlType reverse() {
+			return ATTACH_PARTITION;
+		}
+	},
+	/**
 	 * MODIFY PARTITION
 	 */
 	MODIFY_PARTITION(SqlMetaType.DDL, State.Deleted) {

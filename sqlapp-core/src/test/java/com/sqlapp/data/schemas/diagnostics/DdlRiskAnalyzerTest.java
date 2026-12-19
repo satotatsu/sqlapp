@@ -271,7 +271,7 @@ class DdlRiskAnalyzerTest {
 		assertEquals(RuleOutcome.RISK_DETECTED, evaluation.outcome());
 		assertEquals(DiagnosticSeverity.WARNING, result.findings().getFirst().defaultSeverity());
 		assertEquals("CHECK_CONSTRAINT", result.findings().getFirst().target().type());
-		assertEquals(2, result.rulesetVersion());
+		assertEquals(3, result.rulesetVersion());
 		assertFalse(result.coverage().uncheckedCategories().contains("CHECK_CONSTRAINT_ADDITION"));
 		assertFalse(result.coverage().uncheckedCategories().contains("FOREIGN_KEY_ADDITION"));
 	}
@@ -526,5 +526,69 @@ class DdlRiskAnalyzerTest {
 		});
 		assertThrows(DdlRiskInputException.class,
 				() -> DdlRiskAnalyzer.analyze(catalog, catalog.getSchemas().getFirst()));
+	}
+
+	/** customer as a table of its own (false) or as a partition of events (true). */
+	static Catalog partitioned(final boolean partition) {
+		return catalog(t -> {
+			final Table events = new Table("events");
+			events.getColumns().add(new Column("id").setDataType(DataType.INT).setNotNull(true));
+			events.toPartitioning();
+			events.getPartitioning().getPartitioningColumns().add("id");
+			t.getParent().add(events);
+			if (partition) {
+				t.setPartitionParent(new Table("events").setSchemaName("public"), "1", "100");
+			}
+		});
+	}
+
+	static DdlRiskResult partitionChange(final boolean before, final boolean after) {
+		return DdlRiskAnalyzer.analyze(partitioned(before), partitioned(after), DdlRiskOptions.defaults()
+				.withEqualsHandler(new com.sqlapp.data.schemas.DefaultSchemaEqualsHandler().setComparePartitions(true)));
+	}
+
+	@Test
+	void attachingATableIsAWarning() {
+		final DdlRiskResult result = partitionChange(false, true);
+		final DiagnosticFinding finding = result.findings().getFirst();
+		assertEquals("DDL009", finding.ruleId());
+		assertEquals(DiagnosticSeverity.WARNING, finding.effectiveSeverity());
+		assertEquals(new DiagnosticTarget("app", "public", "TABLE", null, "customer"), finding.target());
+		assertEquals(1, result.findings().size(), () -> result.findings().toString());
+		final SchemaChange change = result.changes().stream()
+				.filter(c -> c.kind() == SchemaChangeKind.ATTACH_PARTITION).findFirst().orElseThrow();
+		assertEquals("public.events", change.after());
+		assertTrue(result.changes().stream().noneMatch(c -> c.kind() == SchemaChangeKind.MODIFY_OBJECT),
+				() -> result.changes().toString());
+	}
+
+	@Test
+	void detachingAPartitionIsAWarning() {
+		final DdlRiskResult result = partitionChange(true, false);
+		assertEquals(List.of("DDL010"), result.findings().stream().map(DiagnosticFinding::ruleId).toList());
+		assertEquals("public.events", result.changes().stream()
+				.filter(c -> c.kind() == SchemaChangeKind.DETACH_PARTITION).findFirst().orElseThrow().before());
+	}
+
+	@Test
+	void partitionsLeftOutOfTheComparisonAreNotDiagnosed() {
+		final DdlRiskResult result = DdlRiskAnalyzer.analyze(partitioned(false), partitioned(true));
+		assertTrue(result.findings().stream().noneMatch(f -> f.ruleId().equals("DDL009")),
+				() -> result.findings().toString());
+		// single-table diff with default comparePartitions = false
+		final Table beforeTable = partitioned(false).getSchemas().getFirst().getTables().get("customer");
+		final Table afterTable = partitioned(true).getSchemas().getFirst().getTables().get("customer");
+		final DdlRiskResult singleAttach = DdlRiskAnalyzer.analyze(beforeTable, afterTable);
+		assertTrue(singleAttach.findings().stream().noneMatch(f -> f.ruleId().equals("DDL009")),
+				() -> singleAttach.findings().toString());
+		final DdlRiskResult singleDetach = DdlRiskAnalyzer.analyze(afterTable, beforeTable);
+		assertTrue(singleDetach.findings().stream().noneMatch(f -> f.ruleId().equals("DDL010")),
+				() -> singleDetach.findings().toString());
+		// parent newly added while comparePartitions = false
+		final Catalog withoutParent = catalog(t -> {
+		});
+		final DdlRiskResult parentAdded = DdlRiskAnalyzer.analyze(withoutParent, partitioned(true));
+		assertTrue(parentAdded.findings().stream().noneMatch(f -> f.ruleId().equals("DDL009")),
+				() -> parentAdded.findings().toString());
 	}
 }

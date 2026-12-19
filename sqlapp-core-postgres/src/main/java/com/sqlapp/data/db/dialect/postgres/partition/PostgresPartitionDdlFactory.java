@@ -112,13 +112,26 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 			throw new IllegalArgumentException("DETACH PARTITION " + mode + " requires PostgreSQL 14 or later.");
 		}
 		PostgresSqlBuilder builder = createSqlBuilder();
-		builder._add("ALTER TABLE ").name(parent, true)._add(" DETACH PARTITION ").name(partition, true);
+		appendDetach(builder, parent, partition, mode, true);
+		return List.of(new SqlOperation(builder.toString(), SqlType.DETACH_PARTITION, parent, partition));
+	}
+
+	/**
+	 * Writes {@code ALTER TABLE parent DETACH PARTITION partition [CONCURRENTLY | FINALIZE]}.
+	 * Shared with the schema difference ({@code PostgresPartitionChanges}), which
+	 * detaches a table that stops being a partition.
+	 *
+	 * @param decorateSchemaName {@code true} to write the schema names
+	 */
+	public static void appendDetach(PostgresSqlBuilder builder, Table parent, Table partition, DetachMode mode,
+			boolean decorateSchemaName) {
+		builder._add("ALTER TABLE ").name(parent, decorateSchemaName)._add(" DETACH PARTITION ").name(partition,
+				decorateSchemaName);
 		if (mode == DetachMode.CONCURRENTLY) {
 			builder._add(" CONCURRENTLY");
 		} else if (mode == DetachMode.FINALIZE) {
 			builder._add(" FINALIZE");
 		}
-		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, parent, partition));
 	}
 
 	/**
@@ -206,7 +219,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 				new SqlOperation(create.toString(), SqlType.CREATE, partition),
 				new SqlOperation(check.toString(), SqlType.ALTER, partition),
 				new SqlOperation(move.toString(), SqlType.INSERT, partition, defaultPartition),
-				new SqlOperation(attach.toString(), SqlType.ADD_PARTITION, parent, partition),
+				new SqlOperation(attach.toString(), SqlType.ATTACH_PARTITION, parent, partition),
 				new SqlOperation(drop.toString(), SqlType.ALTER, partition));
 	}
 

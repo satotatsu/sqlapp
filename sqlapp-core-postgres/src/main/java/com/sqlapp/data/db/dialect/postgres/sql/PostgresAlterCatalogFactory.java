@@ -25,8 +25,8 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 		var target = (Catalog) difference.getTarget();
 		// Checked for the whole catalog first, so that every change is reported
 		// together.
-		var partitionWarnings = PostgresPartitionChanges.check(difference,
-				PostgresPartitionChanges.find(original, target));
+		var partitions = PostgresPartitionChanges.resolve(difference, PostgresPartitionChanges.find(original, target),
+				getDialect(), getOptions().isDecorateSchemaName());
 		var plan = new PostgresSchemaObjectDiff(original, target, externalValues, getDialect());
 		var localDrops = new java.util.ArrayList<SqlOperation>();
 		var removedSchemaObjects = new java.util.ArrayList<SqlOperation>();
@@ -76,13 +76,14 @@ public class PostgresAlterCatalogFactory extends AlterCatalogFactory {
 				PostgresAlterSchemaFactory.stripExtensionMembers(schema);
 			}
 		}
-		if (!partitionWarnings.isEmpty()) {
+		if (partitions.handled()) {
 			PostgresPartitionChanges.keepOriginal(nativeOriginal, nativeTarget);
 		}
 		var nativeSql = super.createDiffSql(PostgresAlterSchemaFactory.diff(nativeOriginal, nativeTarget, difference));
 		nativeSql.addAll(0, removedSchemaObjects);
 		var result = PostgresAlterSchemaFactory.compose(plan, nativeSql);
-		result.addAll(0, partitionWarnings);
+		result.addAll(0, partitions.first());
+		result.addAll(partitions.last());
 		return result;
 	}
 }

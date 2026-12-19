@@ -17,8 +17,9 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 
 	/** External secret values use the same object-id keys as CREATE. */
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference, Map<String, String> externalValues) {
-		var partitionWarnings = PostgresPartitionChanges.check(difference,
-				PostgresPartitionChanges.find((Schema) difference.getOriginal(), (Schema) difference.getTarget()));
+		var partitions = PostgresPartitionChanges.resolve(difference,
+				PostgresPartitionChanges.find((Schema) difference.getOriginal(), (Schema) difference.getTarget()),
+				getDialect(), getOptions().isDecorateSchemaName());
 		var plan = new PostgresSchemaObjectDiff((Schema) difference.getOriginal(), (Schema) difference.getTarget(),
 				externalValues, getDialect());
 		var original = ((Schema) difference.getOriginal()).clone();
@@ -27,13 +28,14 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		target.setDialect(getDialect());
 		stripExtensionMembers(original);
 		stripExtensionMembers(target);
-		if (!partitionWarnings.isEmpty()) {
+		if (partitions.handled()) {
 			PostgresPartitionChanges.keepOriginal(original, target);
 		}
 		// the comparison is made again with the equals handler of the difference, so
 		// that its options (such as comparePartitions) still apply
 		var result = compose(plan, super.createDiffSql(diff(original, target, difference)));
-		result.addAll(0, partitionWarnings);
+		result.addAll(0, partitions.first());
+		result.addAll(partitions.last());
 		return result;
 	}
 

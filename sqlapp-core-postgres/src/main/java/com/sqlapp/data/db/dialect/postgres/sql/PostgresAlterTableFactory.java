@@ -47,15 +47,28 @@ import com.sqlapp.data.schemas.Table;
 public class PostgresAlterTableFactory extends AbstractAlterTableFactory<PostgresSqlBuilder> {
 
 	/**
-	 * Stops at a partition change that no SQL is generated for, such as a changed
+	 * Detaches or attaches a table that stops or starts being a partition, and
+	 * stops at a partition change that no SQL is generated for, such as a changed
 	 * bound, or writes a warning for it; see {@link PostgresPartitionChanges}.
 	 */
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
-		final List<SqlOperation> warnings = PostgresPartitionChanges.check(difference,
-				PostgresPartitionChanges.find(difference.getOriginal(Table.class), difference.getTarget(Table.class)));
-		final List<SqlOperation> result = super.createDiffSql(difference);
-		result.addAll(0, warnings);
+		final Table originalTable = difference.getOriginal(Table.class);
+		final Table targetTable = difference.getTarget(Table.class);
+		final PostgresPartitionChanges.Resolution partitions = PostgresPartitionChanges.resolve(difference,
+				PostgresPartitionChanges.find(originalTable, targetTable), getDialect(),
+				getOptions().isDecorateSchemaName());
+		DbObjectDifference rest = difference;
+		if (partitions.handled() && originalTable != null && targetTable != null) {
+			// the other changes are generated without the partition definition change
+			final Table original = originalTable.clone();
+			final Table target = targetTable.clone();
+			PostgresPartitionChanges.keepOriginal(List.of(original), List.of(target));
+			rest = PostgresAlterSchemaFactory.diff(original, target, difference);
+		}
+		final List<SqlOperation> result = rest == null ? new java.util.ArrayList<>() : super.createDiffSql(rest);
+		result.addAll(0, partitions.first());
+		result.addAll(partitions.last());
 		return result;
 	}
 

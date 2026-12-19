@@ -8,9 +8,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.sqlapp.data.db.dialect.Dialect;
+import com.sqlapp.data.db.dialect.postgres.Postgres100;
+import com.sqlapp.data.db.dialect.postgres.Postgres110;
 import com.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
 import com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionBoundParser;
+import com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionDdlFactory;
 import com.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionKeyParser;
+import com.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
+import com.sqlapp.data.db.partition.PartitionDdlFactory;
 import com.sqlapp.data.db.partition.PartitionBound;
 import com.sqlapp.data.db.partition.PartitionBoundValue;
 import com.sqlapp.data.db.partition.PartitionKeyTypes;
@@ -28,16 +34,24 @@ import com.sqlapp.data.schemas.Table;
 import com.sqlapp.util.CommonUtils;
 
 /**
- * Partition changes that no SQL is generated for: a partition whose bound or
- * parent changed (only when partitions are compared, see
- * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}), a table
- * that became or stopped being a partition, and a partitioned table whose
- * partition key changed. DETACH and ATTACH are not generated, so by default the
- * SQL generation stops with an {@link IllegalArgumentException} that lists
+ * Partition changes of a schema difference. Partitions take part only when
+ * they are compared (see
+ * {@link DefaultSchemaEqualsHandler#setComparePartitions(boolean)}).
+ * <ul>
+ * <li>A table that becomes a partition is attached
+ * ({@code ALTER TABLE parent ATTACH PARTITION table FOR VALUES ...}, with the
+ * bound of the model), after the other changes; one that stops being a
+ * partition is detached ({@code ALTER TABLE parent DETACH PARTITION table}),
+ * before them. See {@link #resolve}.</li>
+ * <li>No SQL is generated for a partition whose bound or parent changed, nor for
+ * a partitioned table whose partition key changed: DETACH and ATTACH with a new
+ * bound would check every row and lock the default partition, so by default
+ * the SQL generation stops with an {@link IllegalArgumentException} that lists
  * every change. With
  * {@link DefaultSchemaEqualsHandler#setSkipPartitionChanges(boolean)} the
  * changes are left out and a warning ({@link SqlType#COMMENT}) is written for
- * each.
+ * each.</li>
+ * </ul>
  * <p>
  * Bounds are compared by meaning: they are parsed with
  * {@link PostgresPartitionBoundParser}, and the values are read with the types
@@ -61,13 +75,113 @@ public final class PostgresPartitionChanges {
 	 *               for a partition key change
 	 * @param before bound or partition key before
 	 * @param after  bound or partition key after
+	 * @param kind   what is generated for the change
+	 * @param original table before, for an {@link Kind#ATTACH} or {@link Kind#DETACH}
+	 * @param target   table after, for an {@link Kind#ATTACH} or {@link Kind#DETACH}
 	 */
-	public record Change(String table, String parent, String before, String after) {
+	public record Change(String table, String parent, String before, String after, Kind kind, Table original,
+			Table target) {
+
+		/**
+		 * A change that no SQL is generated for.
+		 */
+		public Change(String table, String parent, String before, String after) {
+			this(table, parent, before, after, Kind.OTHER, null, null);
+		}
+
 		@Override
 		public String toString() {
 			return (parent == null ? "partitioned table " + table : "partition " + table + " of " + parent) + ": "
 					+ before + " -> " + after;
 		}
+	}
+
+	/** What is generated for a change. */
+	public enum Kind {
+		/** A table becomes a partition: {@code ATTACH PARTITION}. */
+		ATTACH,
+		/** A partition becomes a table: {@code DETACH PARTITION}. */
+		DETACH,
+		/** No SQL: a changed bound or parent, or a changed partition key. */
+		OTHER
+	}
+
+	/**
+	 * SQL for the partition changes of a difference.
+	 *
+	 * @param first     warnings and detaches, to run before the other changes
+	 * @param last      attaches, to run after the other changes
+	 * @param handled   {@code true} when a change was generated or skipped, so
+	 *                  that the partition definitions of the original tables are
+	 *                  to be kept ({@link #keepOriginal}) before the other changes
+	 *                  are generated
+	 */
+	public record Resolution(List<SqlOperation> first, List<SqlOperation> last, boolean handled) {
+	}
+
+	/**
+	 * Generates the attaches and detaches of a difference, and stops at, or warns
+	 * about, the other changes as {@link #check} does.
+	 *
+	 * @param difference         the difference SQL is generated for
+	 * @param changes            changes found for it
+	 * @param dialect            dialect of the SQL
+	 * @param decorateSchemaName {@code true} to write the schema names
+	 * @throws IllegalArgumentException when there are other changes and they are
+	 *                                  not skipped
+	 */
+	public static Resolution resolve(DbObjectDifference difference, List<Change> changes, Dialect dialect,
+			boolean decorateSchemaName) {
+		changes = compared(difference, changes);
+		List<Change> generated = changes.stream().filter(change -> change.kind() != Kind.OTHER).toList();
+		List<Change> others = changes.stream().filter(change -> change.kind() == Kind.OTHER).toList();
+		List<SqlOperation> first = check(difference, others);
+		List<SqlOperation> last = new ArrayList<>();
+		for (Change change : generated) {
+			if (!(dialect instanceof Postgres100)) {
+				throw new IllegalArgumentException(
+						"Declarative partition ATTACH/DETACH requires PostgreSQL 10 or later: " + change.table());
+			}
+			PostgresSqlBuilder builder = (PostgresSqlBuilder) dialect.createSqlBuilder();
+			if (change.kind() == Kind.DETACH) {
+				Table parent = parentTable(change.original());
+				PostgresPartitionDdlFactory.appendDetach(builder, parent, change.original(),
+						PartitionDdlFactory.DetachMode.NORMAL, decorateSchemaName);
+				first.add(new SqlOperation(builder.toString(), SqlType.DETACH_PARTITION, change.original(),
+						change.target()));
+			} else {
+				String bound = boundExpression(change.target());
+				PartitionBound parsed = PostgresPartitionBoundParser.parse(bound);
+				if (parsed != null
+						&& (parsed.type() == PartitionBound.Type.DEFAULT || parsed.type() == PartitionBound.Type.HASH)
+						&& !(dialect instanceof Postgres110)) {
+					throw new IllegalArgumentException(
+							parsed.type() + " partitions require PostgreSQL 11 or later: " + change.table());
+				}
+				Table parent = parentTable(change.target());
+				builder._add("ALTER TABLE ").name(parent, decorateSchemaName)._add(" ATTACH PARTITION ")
+						.name(change.target(), decorateSchemaName).space()._add(bound);
+				last.add(new SqlOperation(builder.toString(), SqlType.ATTACH_PARTITION, change.original(),
+						change.target()));
+			}
+		}
+		return new Resolution(first, last, !first.isEmpty() || !last.isEmpty());
+	}
+
+	private static Table parentTable(Table partition) {
+		PartitionParent partitionParent = partition.getPartitionParent();
+		Table parent = new Table(partitionParent.getTableName());
+		parent.setSchemaName(partitionParent.getSchemaName() != null ? partitionParent.getSchemaName()
+				: partition.getSchemaName());
+		return parent;
+	}
+
+	private static List<Change> compared(DbObjectDifference difference, List<Change> changes) {
+		if (!DefaultSchemaEqualsHandler.isComparePartitions(difference)) {
+			// partitions are left out of the comparison; a partition key change stays
+			return changes.stream().filter(change -> change.parent() == null).toList();
+		}
+		return changes;
 	}
 
 	/**
@@ -156,16 +270,14 @@ public final class PostgresPartitionChanges {
 	 *                                  skipped
 	 */
 	public static List<SqlOperation> check(DbObjectDifference difference, List<Change> changes) {
-		if (!DefaultSchemaEqualsHandler.isComparePartitions(difference)) {
-			// partitions are left out of the comparison; a partition key change stays
-			changes = changes.stream().filter(change -> change.parent() == null).toList();
-		}
+		changes = compared(difference, changes);
 		if (changes.isEmpty()) {
 			return new ArrayList<>();
 		}
 		if (!DefaultSchemaEqualsHandler.isSkipPartitionChanges(difference)) {
 			StringBuilder builder = new StringBuilder(
-					"PostgreSQL partition changes cannot be generated as SQL (DETACH and ATTACH are not supported)."
+					"PostgreSQL partition changes cannot be generated as SQL: only a table that becomes or stops being"
+							+ " a partition is attached or detached, not a changed bound, parent or partition key."
 							+ " Change them by hand, or set skipPartitionChanges of the equals handler to leave them out"
 							+ " with a warning:");
 			for (Change change : changes) {
@@ -193,6 +305,7 @@ public final class PostgresPartitionChanges {
 			if (original == null) {
 				continue;
 			}
+			keepInherited(original, target);
 			target.setPartitionParent(
 					original.getPartitionParent() == null ? null : original.getPartitionParent().clone());
 			copySpecific(original, target, Postgres100TableReader.PARTITION_BOUND_SPECIFIC);
@@ -225,6 +338,68 @@ public final class PostgresPartitionChanges {
 		keepOriginal(original.getTables(), target.getTables());
 	}
 
+	/** Specifics that a partition has on what comes from its parent. */
+	private static final List<String> INHERITANCE_SPECIFICS = List.of(Postgres100TableReader.INHERITED_SPECIFIC,
+			Postgres100TableReader.PARTITION_LOCAL_NOT_NULL_SPECIFIC,
+			Postgres100TableReader.PARTITION_LOCAL_DEFAULT_SPECIFIC);
+
+	/**
+	 * Puts the marks of what comes from the parent, of the columns, constraints and
+	 * indexes of the original table, on those of the same name of the target, so
+	 * that a table that is attached or detached is not seen to change them. When a
+	 * table becomes a partition, constraints and indexes that only exist on the
+	 * target as inherited from the parent are dropped from the diff because
+	 * {@code ATTACH PARTITION} creates them.
+	 */
+	private static void keepInherited(Table original, Table target) {
+		boolean attaching = !isPartition(original) && isPartition(target);
+		for (Column column : target.getColumns()) {
+			Column before = original.getColumns().get(column.getName());
+			keepSpecifics(before == null ? null : before.getSpecifics(), column.getSpecifics());
+			if (column.getCheckConstraint() != null) {
+				com.sqlapp.data.schemas.CheckConstraint beforeCheck = before == null ? null
+						: before.getCheckConstraint();
+				keepSpecifics(beforeCheck == null ? null : beforeCheck.getSpecifics(),
+						column.getCheckConstraint().getSpecifics());
+			}
+		}
+		List<com.sqlapp.data.schemas.Constraint> inheritedConstraints = new ArrayList<>();
+		for (com.sqlapp.data.schemas.Constraint constraint : target.getConstraints()) {
+			com.sqlapp.data.schemas.Constraint before = original.getConstraints().get(constraint.getName());
+			if (attaching && before == null && isInherited(constraint.getSpecifics())) {
+				inheritedConstraints.add(constraint);
+			} else {
+				keepSpecifics(before == null ? null : before.getSpecifics(), constraint.getSpecifics());
+			}
+		}
+		inheritedConstraints.forEach(target.getConstraints()::remove);
+		List<com.sqlapp.data.schemas.Index> inheritedIndexes = new ArrayList<>();
+		for (com.sqlapp.data.schemas.Index index : target.getIndexes()) {
+			com.sqlapp.data.schemas.Index before = original.getIndexes().get(index.getName());
+			if (attaching && before == null && isInherited(index.getSpecifics())) {
+				inheritedIndexes.add(index);
+			} else {
+				keepSpecifics(before == null ? null : before.getSpecifics(), index.getSpecifics());
+			}
+		}
+		inheritedIndexes.forEach(target.getIndexes()::remove);
+	}
+
+	private static boolean isInherited(Map<String, String> specifics) {
+		return "true".equalsIgnoreCase(specifics.get(Postgres100TableReader.INHERITED_SPECIFIC));
+	}
+
+	private static void keepSpecifics(Map<String, String> original, Map<String, String> target) {
+		for (String key : INHERITANCE_SPECIFICS) {
+			String value = original == null ? null : original.get(key);
+			if (value == null) {
+				target.remove(key);
+			} else {
+				target.put(key, value);
+			}
+		}
+	}
+
 	private static void copySpecific(Table original, Table target, String key) {
 		String value = original.getSpecifics().get(key);
 		if (value == null) {
@@ -245,13 +420,20 @@ public final class PostgresPartitionChanges {
 			String targetParent = targetPartition ? parentName(target) : null;
 			if (!originalPartition || !targetPartition || !CommonUtils.eq(originalParent, targetParent)
 					|| !sameBound(original, originals, target, targets)) {
+				Kind kind = Kind.OTHER;
+				if (!originalPartition && boundExpression(target) != null) {
+					kind = Kind.ATTACH;
+				} else if (!targetPartition) {
+					kind = Kind.DETACH;
+				}
 				changes.add(new Change(qualified(target),
 						originalPartition && targetPartition && CommonUtils.eq(originalParent, targetParent)
 								? originalParent
 								: (originalParent == null ? "(none)" : originalParent) + " -> "
 										+ (targetParent == null ? "(none)" : targetParent),
 						originalPartition ? boundOrUnknown(original) : "(not a partition)",
-						targetPartition ? boundOrUnknown(target) : "(not a partition)"));
+						targetPartition ? boundOrUnknown(target) : "(not a partition)", kind,
+						kind == Kind.OTHER ? null : original, kind == Kind.OTHER ? null : target));
 			}
 		}
 		if (!samePartitionKey(original, target)) {
