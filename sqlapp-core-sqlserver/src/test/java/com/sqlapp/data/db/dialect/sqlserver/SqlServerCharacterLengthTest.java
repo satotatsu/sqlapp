@@ -19,7 +19,9 @@ import com.sqlapp.data.schemas.Column;
 import com.sqlapp.data.schemas.Schema;
 import com.sqlapp.data.schemas.Table;
 
-/** Character-counted lengths from Oracle become national types on SQL Server. */
+/**
+ * Character-counted lengths from Oracle become national types on SQL Server.
+ */
 class SqlServerCharacterLengthTest {
 	private final Dialect dialect = SqlServerDialectResolver.instance.getDialect(16, 0);
 
@@ -32,8 +34,8 @@ class SqlServerCharacterLengthTest {
 		table.getColumns().add(new Column("CODE").setDataType(DataType.CHAR).setLength(3));
 		table.getColumns().add(new Column("NOTE").setDataType(DataType.VARCHAR).setLength(5000));
 		table.getColumns().add(new Column("FIXED").setDataType(DataType.CHAR).setLength(5000));
-		table.getColumns().add(
-				new Column("ASCII").setDataType(DataType.VARCHAR).setLength(10).setCharacterSemantics(CharacterSemantics.Byte));
+		table.getColumns().add(new Column("ASCII").setDataType(DataType.VARCHAR).setLength(10)
+				.setCharacterSemantics(CharacterSemantics.Byte));
 		return table;
 	}
 
@@ -80,7 +82,8 @@ class SqlServerCharacterLengthTest {
 	@Test
 	void sameProductSourceIsNotConverted() {
 		final Column column = oracleTable().getColumns().get("NAME");
-		assertEquals(CharacterLengths.Treatment.UNCHANGED, CharacterLengths.convert(column, dialect, dialect).treatment());
+		assertEquals(CharacterLengths.Treatment.UNCHANGED,
+				CharacterLengths.convert(column, dialect, dialect).treatment());
 		assertEquals(DataType.VARCHAR, column.getDataType());
 	}
 

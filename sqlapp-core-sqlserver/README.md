@@ -54,6 +54,25 @@ objects. The shared `MigrationModelRebuildPlan` formats refusals/losses for both
 SQL Server and PostgreSQL; PostgreSQL catalog queries and rebuild execution are
 unchanged.
 
+For an existing execution principal and a dedicated output schema, the following
+grants support table/view creation, compatible refresh and structural rebuild
+without membership in db_owner. Grant input access separately when inputs live
+in other schemas. This permission set is verified with a loginless database user
+on SQL Server 2022, including a rowstore-to-columnstore rebuild and dependent views.
+
+```sql
+GRANT VIEW DEFINITION TO [transform_runner];
+GRANT SELECT ON sys.sql_expression_dependencies TO [transform_runner];
+GRANT CREATE TABLE, CREATE VIEW TO [transform_runner];
+GRANT ALTER, SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[mart] TO [transform_runner];
+```
+
+Missing drop privileges or dependency-catalog read permission refuses the rebuild
+before any output is dropped. A metadata DENY on another schema does not allow a
+hidden dependent view to be silently excluded: incomplete dependency metadata
+also refuses the rebuild. `SqlServerModelRebuildIntegrationTest` verifies these
+failure paths while confirming that the original output and dependent views remain.
+
 Preflight batches requested objects in groups of 400, then reads columns and keys
 per batch, rather than issuing a catalog query per output. Database VIEW DEFINITION
 is required to see all unsafe dependencies. Inputs are described with

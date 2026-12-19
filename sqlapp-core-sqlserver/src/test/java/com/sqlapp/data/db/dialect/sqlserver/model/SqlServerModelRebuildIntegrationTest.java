@@ -260,6 +260,112 @@ class SqlServerModelRebuildIntegrationTest {
 	}
 
 	@Test
+	void missingDropPrivilegesRefuseBeforeAnyDdl() throws Exception {
+		try (var c = open()) {
+			var old = table(8, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			run(c, List.of(old), MigrationModelExecutionSettings.DEFAULT, e -> build(c, e, List.of(old)));
+			long id = number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')");
+			String user = "reader_" + UUID.randomUUID().toString().replace("-", "");
+			sql(c, "CREATE USER [" + user + "] WITHOUT LOGIN");
+			sql(c, "GRANT VIEW DEFINITION TO [" + user + "]");
+			sql(c, "GRANT SELECT ON sys.sql_expression_dependencies TO [" + user + "]");
+			sql(c, "EXECUTE AS USER=N'" + user + "'");
+			try {
+				var changed = table(16, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+				var failure = assertThrows(IllegalArgumentException.class,
+						() -> MigrationModelExecutorResolver.resolve(c).reviewModels(c, List.of(changed), REBUILD));
+				assertTrue(failure.getMessage().contains("needs ALTER"), failure.getMessage());
+			} finally {
+				sql(c, "REVERT");
+			}
+			assertEquals(id, number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')"));
+		}
+	}
+
+	@Test
+	void missingDependencyCatalogReadPermissionRefusesBeforeAnyDdl() throws Exception {
+		try (var c = open()) {
+			var old = table(8, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			run(c, List.of(old), MigrationModelExecutionSettings.DEFAULT, e -> build(c, e, List.of(old)));
+			long id = number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')");
+			String user = "builder_" + UUID.randomUUID().toString().replace("-", "");
+			sql(c, "CREATE USER [" + user + "] WITHOUT LOGIN");
+			sql(c, "GRANT VIEW DEFINITION TO [" + user + "]");
+			sql(c, "GRANT ALTER ON SCHEMA::[" + schema + "] TO [" + user + "]");
+			sql(c, "DENY SELECT ON sys.sql_expression_dependencies TO [" + user + "]");
+			sql(c, "EXECUTE AS USER=N'" + user + "'");
+			try {
+				var changed = table(16, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+				assertThrows(java.sql.SQLException.class,
+						() -> MigrationModelExecutorResolver.resolve(c).reviewModels(c, List.of(changed), REBUILD));
+			} finally {
+				sql(c, "REVERT");
+			}
+			assertEquals(id, number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')"));
+		}
+	}
+
+	@Test
+	void metadataDenialCannotHideAnUnmanagedDependent() throws Exception {
+		try (var c = open()) {
+			var old = table(8, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			run(c, List.of(old), MigrationModelExecutionSettings.DEFAULT, e -> build(c, e, List.of(old)));
+			long id = number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')");
+			String hidden = schema + "_hidden", user = "restricted_" + UUID.randomUUID().toString().replace("-", "");
+			sql(c, "CREATE SCHEMA [" + hidden + "]");
+			sql(c, "CREATE VIEW [" + hidden + "].[external] AS SELECT * FROM " + relation("Order"));
+			sql(c, "CREATE USER [" + user + "] WITHOUT LOGIN");
+			sql(c, "GRANT VIEW DEFINITION TO [" + user + "]");
+			sql(c, "GRANT SELECT ON sys.sql_expression_dependencies TO [" + user + "]");
+			sql(c, "GRANT ALTER ON SCHEMA::[" + schema + "] TO [" + user + "]");
+			sql(c, "DENY VIEW DEFINITION ON SCHEMA::[" + hidden + "] TO [" + user + "]");
+			sql(c, "EXECUTE AS USER=N'" + user + "'");
+			try {
+				assertEquals(1, number(c, "SELECT HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION')"));
+				var changed = table(16, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+				var failure = assertThrows(IllegalArgumentException.class,
+						() -> MigrationModelExecutorResolver.resolve(c).reviewModels(c, List.of(changed), REBUILD));
+				assertTrue(failure.getMessage().contains("metadata is incomplete")
+						|| failure.getMessage().contains("not a selected managed VIEW"), failure.getMessage());
+			} finally {
+				sql(c, "REVERT");
+			}
+			assertEquals(id, number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')"));
+			assertEquals(1, number(c, "SELECT id FROM [" + hidden + "].[external]"));
+		}
+	}
+
+	@Test
+	void nonOwnerWithRequiredPermissionsCanRebuildSelectedViews() throws Exception {
+		try (var c = open()) {
+			var old = table(8, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
+			var child = view("child", "Order");
+			var initial = List.of(old, child);
+			run(c, initial, MigrationModelExecutionSettings.DEFAULT, e -> build(c, e, initial));
+			long id = number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')");
+			String user = "builder_" + UUID.randomUUID().toString().replace("-", "");
+			sql(c, "CREATE USER [" + user + "] WITHOUT LOGIN");
+			sql(c, "GRANT VIEW DEFINITION TO [" + user + "]");
+			sql(c, "GRANT SELECT ON sys.sql_expression_dependencies TO [" + user + "]");
+			sql(c, "GRANT CREATE TABLE,CREATE VIEW TO [" + user + "]");
+			sql(c, "GRANT ALTER,SELECT,INSERT,UPDATE,DELETE ON SCHEMA::[" + schema + "] TO [" + user + "]");
+			sql(c, "EXECUTE AS USER=N'" + user + "'");
+			try {
+				var changed = table(16, MigrationModel.Materialization.TABLE, MigrationModel.Storage.COLUMNSTORE);
+				var selected = List.of(changed, child);
+				var result = run(c, selected, REBUILD, e -> build(c, e, selected));
+				assertNotNull(result.buildNote(changed));
+			} finally {
+				sql(c, "REVERT");
+			}
+			assertNotEquals(id, number(c, "SELECT OBJECT_ID(N'" + relation("Order") + "')"));
+			assertEquals(1, number(c, "SELECT id FROM " + relation("child")));
+			assertEquals(1, number(c, "SELECT count(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'"
+					+ relation("Order") + "') AND type=5"));
+		}
+	}
+
+	@Test
 	void sharedDependentViewIsRecreatedAfterBothRoots() throws Exception {
 		try (var c = open()) {
 			var left = table(8, MigrationModel.Materialization.TABLE, MigrationModel.Storage.DEFAULT);
