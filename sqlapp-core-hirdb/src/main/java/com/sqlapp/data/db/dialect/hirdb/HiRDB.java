@@ -288,31 +288,78 @@ public class HiRDB extends Dialect {
 		return HiRDBNativeLoad.prepare(table, directory, serverCharset);
 	}
 
-    /** Plans general table replacement, preserving the original as a named backup. */
-    public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
-            com.sqlapp.data.schemas.Table original,com.sqlapp.data.schemas.Table target,
-            String stagingName,String backupName) {
-        return planTableRebuild(original,target,stagingName,backupName,java.util.Map.of());
-    }
-    /** Adds explicit native expressions for changed/new copy columns. Never executes the plan. */
-    public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
-            com.sqlapp.data.schemas.Table original,com.sqlapp.data.schemas.Table target,
-            String stagingName,String backupName,java.util.Map<String,String> expressions) {
-        return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this,original,target,stagingName,backupName,expressions);
-    }
+	/**
+	 * Plans general table replacement, preserving the original as a named backup.
+	 *
+	 * @param original    current complete table
+	 * @param target      desired complete table
+	 * @param stagingName unused staging name in the same schema
+	 * @param backupName  unused name for the retained original
+	 * @return phased SQL with mandatory verification prerequisites
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName) {
+		return planTableRebuild(original, target, stagingName, backupName, java.util.Map.of());
+	}
 
-    /** Copies public SQL-defined UDT rows in an owned destination transaction. */
-    public HiRDBUdtTransfer.Result copyUdtRows(java.sql.Connection source,java.sql.Connection destination,
-            com.sqlapp.data.schemas.Table sourceTable,com.sqlapp.data.schemas.Table targetTable,
-            java.util.Collection<com.sqlapp.data.schemas.Type> types) throws java.sql.SQLException {
-        return HiRDBUdtTransfer.copy(this,source,destination,sourceTable,targetTable,types);
-    }
+	/**
+	 * Adds explicit native expressions for changed/new copy columns. Never executes
+	 * the plan.
+	 *
+	 * @param original    current complete table
+	 * @param target      desired complete table
+	 * @param stagingName unused staging name in the same schema
+	 * @param backupName  unused name for the retained original
+	 * @param expressions explicitly reviewed expressions keyed by target column
+	 * @return phased SQL with mandatory verification prerequisites
+	 */
+	public com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan planTableRebuild(
+			com.sqlapp.data.schemas.Table original, com.sqlapp.data.schemas.Table target, String stagingName,
+			String backupName, java.util.Map<String, String> expressions) {
+		return com.sqlapp.data.db.dialect.hirdb.sql.HiRDBTableRebuildPlan.prepare(this, original, target, stagingName,
+				backupName, expressions);
+	}
+
+	/**
+	 * Copies public SQL-defined UDT rows in an owned destination transaction.
+	 *
+	 * @param source      connection whose consistent read is owned by the caller
+	 * @param destination separate idle auto-commit connection
+	 * @param sourceTable complete source model
+	 * @param targetTable complete distinct destination model with a scalar PK
+	 * @param types       canonical UDTs including inherited and nested dependencies
+	 * @return committed counts; no independent value fingerprint is implied
+	 * @throws java.sql.SQLException on read, bind, verification or transaction
+	 *                               failure
+	 */
+	public HiRDBUdtTransfer.Result copyUdtRows(java.sql.Connection source, java.sql.Connection destination,
+			com.sqlapp.data.schemas.Table sourceTable, com.sqlapp.data.schemas.Table targetTable,
+			java.util.Collection<com.sqlapp.data.schemas.Type> types) throws java.sql.SQLException {
+		return HiRDBUdtTransfer.copy(this, source, destination, sourceTable, targetTable, types);
+	}
+
+	/**
+	 * Reads provider registrations and reports manual runtime/licensing
+	 * prerequisites.
+	 *
+	 * @param connection explicitly selected HiRDB connection
+	 * @param schema     canonical target schema
+	 * @return read-only assessment; registration is not execution compatibility
+	 * @throws java.sql.SQLException on JDBC/catalog failure
+	 */
+	public HiRDBEnvironmentAssessment.Result assessEnvironment(java.sql.Connection connection,
+			com.sqlapp.data.schemas.Schema schema) throws java.sql.SQLException {
+		return HiRDBEnvironmentAssessment.inspect(connection, schema);
+	}
 
 	/**
 	 * Prepares lazy native input, including bounded-memory BLOB/XML streams.
-	 * @param table canonical destination model
-	 * @param rows raw rows keyed by canonical column names; consumed streams close
-	 * @param directory new package directory
+	 *
+	 * @param table         canonical destination model
+	 * @param rows          raw rows keyed by canonical column names; consumed
+	 *                      streams close
+	 * @param directory     new package directory
 	 * @param serverCharset actual server charset
 	 * @return reviewable one-shot plan
 	 * @throws java.io.IOException on input or file failures
@@ -324,7 +371,8 @@ public class HiRDB extends Dialect {
 	}
 
 	/**
-	 * Plans HASH RD-area append and coordinated index/key/BLOB/UDT attribute storage.
+	 * Plans HASH RD-area append and coordinated index/key/BLOB/UDT attribute
+	 * storage.
 	 *
 	 * @param original complete current table
 	 * @param target   complete desired table
@@ -337,7 +385,7 @@ public class HiRDB extends Dialect {
 
 	/**
 	 * Prepares an explicit native rebalancing operation after HASH append.
-	 * 
+	 *
 	 * @param table     complete target table with HASHA..HASHF
 	 * @param directory new plan directory
 	 * @return one-shot pdrbal plan, outside JDBC transactions
@@ -456,7 +504,7 @@ public class HiRDB extends Dialect {
 						|| column.getDataType() == com.sqlapp.data.db.datatype.DataType.STRUCT)
 				&& column.getSpecifics().containsKey("hirdb.UDT_NAME"))
 			throw new UnsupportedOperationException(
-					"HiRDB UDT values require explicit native constructors; JDBC value transfer is not implemented");
+					"Use copyUdtRows for public SQL-defined UDT transfer; generic scalar SQL literals cannot represent UDT values");
 		if (value != null && column.getArrayDimension() > 0) {
 			int bound = column.getArrayDimensionUpperBound();
 			if (column.getArrayDimension() != 1 || column.getArrayDimensionLowerBound() != 1 || bound < 2
@@ -503,7 +551,8 @@ public class HiRDB extends Dialect {
 	}
 
 	/**
-	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes; {@code NCHAR} holds only double-byte national characters.
+	 * {@code CHAR(n)} and {@code VARCHAR(n)} count bytes; {@code NCHAR} holds only
+	 * double-byte national characters.
 	 */
 	@Override
 	public com.sqlapp.data.db.dialect.CharacterLengthSupport getCharacterLengthSupport(

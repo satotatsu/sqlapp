@@ -50,7 +50,7 @@ public class HiRDBUserPrivilegeReader extends UserPrivilegeReader {
 				for (String right : List.of("CONNECT", "DBA", "SCHEMA", "AUDIT"))
 					if (right.equals("CONNECT") || right.equals("DBA") && "Y".equals(dba)
 							|| right.equals("SCHEMA") && "Y".equals(schema)
-                            || right.equals("AUDIT") && "Y".equals(getString(rs,"AUDIT_PRIVILEGE")))
+							|| right.equals("AUDIT") && "Y".equals(getString(rs, "AUDIT_PRIVILEGE")))
 						result.add(new UserPrivilege().setGranteeName(getString(rs, "USER_ID")).setPrivilege(right)
 								.setState(PrivilegeState.Grant));
 			}

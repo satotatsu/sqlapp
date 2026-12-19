@@ -117,6 +117,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			getAddTableObjectDetailOperationFactory(column.getCheckConstraint())
 					.addObjectDetail(column.getCheckConstraint(), column.getTable(), builder);
 		}
+		HiRDBColumnSupport.addAttributes(column, builder);
 	}
 
 	@Override

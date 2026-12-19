@@ -36,7 +36,7 @@ import com.sqlapp.jdbc.ExResultSet;
 public class HiRDBProcedureReader extends ProcedureReader {
 	/**
 	 * Creates the reader.
-	 * 
+	 *
 	 * @param dialect configured HiRDB dialect
 	 */
 	public HiRDBProcedureReader(Dialect dialect) {
@@ -64,6 +64,7 @@ public class HiRDBProcedureReader extends ProcedureReader {
 					routine.setSchemaName(schema);
 					routine.setSpecificName(specific);
 					routine.setDefinition(source);
+					HiRDBRoutineSupport.readExecutionProperties(routine, rs);
 					routine.setRemarks(getString(rs, "ROUTINE_COMMENT"));
 					String valid = getString(rs, "ROUTINE_VALID");
 					if (valid != null)

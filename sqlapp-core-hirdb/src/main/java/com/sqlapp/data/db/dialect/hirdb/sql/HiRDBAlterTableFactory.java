@@ -101,13 +101,14 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 				"Use explicit HiRDB maintenance planning for RANGE, FIX HASH or matrix partition changes");
 	}
 
-	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange, String update, boolean updateChange) {
+	private record NativeColumnChanges(String recovery, boolean recoveryChange, boolean defaultChange, String update,
+			boolean updateChange) {
 	}
 
 	private NativeColumnChanges validateNativeColumnChanges(Column oldColumn, Column column) {
 		var before = new java.util.HashMap<>(oldColumn.getSpecifics());
 		var after = new java.util.HashMap<>(column.getSpecifics());
-		String oldUpdate=before.remove("hirdb.UPDATABLE"), update=after.remove("hirdb.UPDATABLE");
+		String oldUpdate = before.remove("hirdb.UPDATABLE"), update = after.remove("hirdb.UPDATABLE");
 		String oldRecovery = before.remove("hirdb.RECOVERY_TYPE"), recovery = after.remove("hirdb.RECOVERY_TYPE"),
 				oldDefault = before.remove("hirdb.DEFAULT_COLUMN"),
 				nativeDefault = after.remove("hirdb.DEFAULT_COLUMN");
@@ -124,10 +125,11 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 						|| !java.util.Objects.equals(oldColumn.getDefaultValue(), column.getDefaultValue())))
 			throw new UnsupportedOperationException(
 					"HiRDB ALTER WITH DEFAULT only enables a native default without a DEFAULT clause");
-		boolean updateChange=!java.util.Objects.equals(oldUpdate,update);
-        if(updateChange && (update==null || !Set.of("U","N").contains(update)))
-            throw new UnsupportedOperationException("HiRDB ALTER can set UPDATE/UPDATE ONLY FROM NULL but cannot remove it");
-        return new NativeColumnChanges(recovery, recoveryChange, nativeDefaultChange, update,updateChange);
+		boolean updateChange = !java.util.Objects.equals(oldUpdate, update);
+		if (updateChange && (update == null || !Set.of("U", "N").contains(update)))
+			throw new UnsupportedOperationException(
+					"HiRDB ALTER can set UPDATE/UPDATE ONLY FROM NULL but cannot remove it");
+		return new NativeColumnChanges(recovery, recoveryChange, nativeDefaultChange, update, updateChange);
 	}
 
 	@Override
@@ -163,6 +165,7 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		if (column.isNotNull())
 			b._add(" NOT NULL");
 		HiRDBColumnSupport.addDefault(column, b);
+		HiRDBColumnSupport.addAttributes(column, b);
 		add(result, createOperation(b.toString(), SqlType.ALTER, null, column));
 	}
 
@@ -186,7 +189,8 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 		String recovery = nativeChanges.recovery();
 		boolean recoveryChange = nativeChanges.recoveryChange(), nativeDefaultChange = nativeChanges.defaultChange();
 		if (!changed.containsKey("length") && !changed.containsKey("defaultValue")
-				&& !changed.containsKey("arrayDimensionUpperBound") && !recoveryChange && !nativeDefaultChange && !nativeChanges.updateChange())
+				&& !changed.containsKey("arrayDimensionUpperBound") && !recoveryChange && !nativeDefaultChange
+				&& !nativeChanges.updateChange())
 			return;
 		HiRDBSqlSupport.validateColumn(column);
 		if (changed.containsKey("arrayDimensionUpperBound")
@@ -226,7 +230,8 @@ public class HiRDBAlterTableFactory extends AbstractAlterTableFactory<AbstractSq
 			else
 				b._add(" SET DEFAULT ")._add(column.getDefaultValue());
 		}
-        if(nativeChanges.updateChange()) b._add("N".equals(nativeChanges.update())?" UPDATE ONLY FROM NULL":" UPDATE");
+		if (nativeChanges.updateChange())
+			b._add("N".equals(nativeChanges.update()) ? " UPDATE ONLY FROM NULL" : " UPDATE");
 		add(result, createOperation(b.toString(), SqlType.ALTER, oldColumn, column));
 	}
 

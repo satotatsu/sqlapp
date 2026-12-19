@@ -56,12 +56,11 @@ class HiRDBMetadataTest {
 		first.put("USING_UNIQUE_TAG", "Y");
 		var second = index("A", "U", "IY", "DOC", null, "D");
 		second.put("N_PARTIAL_STRUCTURE_PATHS", 1);
-		var connection = FakeJdbc.connection(calls, queries, sql -> sql.contains("SQL_INDEX_XMLINF")
-				? List.of(
-						row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "INDEX_NAME", "IX", "PARTIAL_STRUCTURE_PATH_ORDER",
-								1, "PARTIAL_STRUCTURE_PATH", "/r/@id", "DATA_TYPE", "INTEGER", "DATA_LENGTH", null),
-						row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "INDEX_NAME", "IY", "PARTIAL_STRUCTURE_PATH_ORDER",
-								1, "PARTIAL_STRUCTURE_PATH", "/r/value", "DATA_TYPE", "DECIMAL", "DATA_LENGTH", "(10, 2)"))
+		var connection = FakeJdbc.connection(calls, queries, sql -> sql.contains("SQL_INDEX_XMLINF") ? List.of(
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "T", "INDEX_NAME", "IX", "PARTIAL_STRUCTURE_PATH_ORDER", 1,
+						"PARTIAL_STRUCTURE_PATH", "/r/@id", "DATA_TYPE", "INTEGER", "DATA_LENGTH", null),
+				row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "INDEX_NAME", "IY", "PARTIAL_STRUCTURE_PATH_ORDER", 1,
+						"PARTIAL_STRUCTURE_PATH", "/r/value", "DATA_TYPE", "DECIMAL", "DATA_LENGTH", "(10, 2)"))
 				: List.of(first, second));
 		var indexes = indexReader().getAll(connection);
 		assertEquals(2, calls.get());
@@ -244,11 +243,11 @@ class HiRDBMetadataTest {
 						column("B", "U", "TEXT", "MVARCHAR", java.sql.Types.VARCHAR, 100)));
 			}
 			return switch (method.getName()) {
-				case "getDatabaseProductName" -> "HiRDB";
-				case "getDatabaseProductVersion" -> "10.08";
-				case "getDatabaseMajorVersion" -> 10;
-				case "getDatabaseMinorVersion" -> 8;
-				default -> FakeJdbc.fallback(method.getReturnType());
+			case "getDatabaseProductName" -> "HiRDB";
+			case "getDatabaseProductVersion" -> "10.08";
+			case "getDatabaseMajorVersion" -> 10;
+			case "getDatabaseMinorVersion" -> 8;
+			default -> FakeJdbc.fallback(method.getReturnType());
 			};
 		});
 		var base = FakeJdbc.connection(calls, queries, sql -> List.of());
@@ -317,7 +316,7 @@ class HiRDBMetadataTest {
 				return List.of(index("A", "T", "PK_T", "C", "Y", "A"), index("A", "U", "IX_U", "C", null, "A"));
 			if (sql.contains("MASTER.SQL_CHECKS") && includeChecks.get())
 				return List.of(row("TABLE_SCHEMA", "A", "TABLE_NAME", "U", "CONSTRAINT_NAME", "CK_U", "CHK_SOURCE_LEN",
-						5, "CHK_SOURCE", new byte[]{67, 32, 62, 32, 48}, "CHECK_PEND2", null));
+						5, "CHK_SOURCE", new byte[] { 67, 32, 62, 32, 48 }, "CHECK_PEND2", null));
 			return List.of();
 		});
 		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
@@ -349,4 +348,30 @@ class HiRDBMetadataTest {
 				() -> configured.getCatalogReader().getSchemaReader().getTableReader().getAllFull(connection),
 				"Missing CHECK dictionary rows must not produce an incomplete table snapshot");
 	}
+
+	@Test
+	void japaneseExactNamesUseOneBroaderJdbcCallAndExactFiltering() {
+		var base = FakeJdbc.connection(calls, queries, sql -> List.of());
+		var metadata = FakeJdbc.proxy(java.sql.DatabaseMetaData.class, (proxy, method, args) -> {
+			if (method.getName().equals("getColumns")) {
+				calls.incrementAndGet();
+				assertNull(args[2]);
+				return FakeJdbc.rows(List.of(column("A", "検証表", "列", "INTEGER", java.sql.Types.INTEGER, 10),
+						column("A", "別の表", "列", "INTEGER", java.sql.Types.INTEGER, 10)));
+			}
+			return method.invoke(FakeJdbc.metadata("HiRDB", "10.00"), args);
+		});
+		var connection = FakeJdbc.proxy(Connection.class,
+				(proxy, method, args) -> method.getName().equals("getMetaData") ? metadata : method.invoke(base, args));
+		var reader = DialectHolder.defaultDialect.getCatalogReader().getSchemaReader().getTableReader()
+				.getColumnReader();
+		var context = new com.sqlapp.data.parameter.ParametersContext();
+		context.put("schemaName", "A");
+		context.put("tableName", "検証表");
+		var columns = reader.getAll(connection, context);
+		assertEquals(1, columns.size());
+		assertEquals("検証表", columns.getFirst().getTableName());
+		assertEquals(2, calls.get());
+	}
+
 }

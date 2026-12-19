@@ -28,6 +28,24 @@ final class HiRDBRoutineSupport {
 	private HiRDBRoutineSupport() {
 	}
 
+	static void readExecutionProperties(com.sqlapp.data.schemas.Routine<?> routine, ExResultSet rs)
+			throws SQLException {
+		String language = getString(rs, "EXTERNAL_LANGUAGE"), body = getString(rs, "ROUTINE_BODY");
+		if (language != null)
+			routine.setLanguage(language);
+		else if ("S".equals(body))
+			routine.setLanguage("SQL");
+		String className = getString(rs, "CLASS_NAME");
+		if (className != null)
+			routine.setClassName(className);
+		for (String field : java.util.List.of("ROUTINE_BODY", "EXTERNAL_NAME", "PARAMETER_STYLE", "JAR_NAME",
+				"DYNAMIC_RESULT_SETS")) {
+			String value = getString(rs, field);
+			if (value != null)
+				routine.getSpecifics().put("hirdb." + field, value);
+		}
+	}
+
 	static NamedArgument readParameter(Dialect dialect, ExResultSet rs) throws SQLException {
 		NamedArgument argument = new NamedArgument(getString(rs, "PARAMETER_NAME"));
 		String owner = getString(rs, "UDT_OWNER"), udt = getString(rs, "UDT_NAME");

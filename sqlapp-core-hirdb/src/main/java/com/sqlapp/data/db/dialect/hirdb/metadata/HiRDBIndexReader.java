@@ -39,8 +39,7 @@ public class HiRDBIndexReader extends IndexReader {
 	/**
 	 * Creates this HiRDB component.
 	 *
-	 * @param dialect
-	 *            owning dialect
+	 * @param dialect owning dialect
 	 */
 	public HiRDBIndexReader(Dialect dialect) {
 		super(dialect);
@@ -170,7 +169,7 @@ public class HiRDBIndexReader extends IndexReader {
 								if (width < 2 || width != rs.getInt("MIN_MATRIX_WIDTH") || count < 4
 										|| count % width != 0)
 									throw new SQLException("Incomplete HiRDB matrix index shape");
-								var previous = shapes.putIfAbsent(index, new int[]{count / width, width});
+								var previous = shapes.putIfAbsent(index, new int[] { count / width, width });
 								if (previous != null && (previous[0] != count / width || previous[1] != width))
 									throw new SQLException("Inconsistent HiRDB matrix index shape");
 							}

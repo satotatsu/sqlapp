@@ -29,6 +29,7 @@ import com.sqlapp.data.db.datatype.DataType;
 final class HiRDBNativeLobWriter {
 	private HiRDBNativeLobWriter() {
 	}
+
 	static byte[] write(Object value, DataType type, Long length, Path file, Charset charset) throws IOException {
 		MessageDigest digest;
 		try {
@@ -43,8 +44,7 @@ final class HiRDBNativeLobWriter {
 					&& (value instanceof Reader || value instanceof String || value instanceof Clob)) {
 				Reader source;
 				try {
-					source = value instanceof Reader r
-							? r
+					source = value instanceof Reader r ? r
 							: value instanceof Clob c ? c.getCharacterStream() : new StringReader((String) value);
 				} catch (SQLException e) {
 					throw new IOException("Cannot open XML character stream", e);
@@ -85,12 +85,9 @@ final class HiRDBNativeLobWriter {
 			} else {
 				InputStream source;
 				try {
-					source = value instanceof InputStream in
-							? in
-							: value instanceof Path p
-									? Files.newInputStream(p)
-									: value instanceof Blob b
-											? b.getBinaryStream()
+					source = value instanceof InputStream in ? in
+							: value instanceof Path p ? Files.newInputStream(p)
+									: value instanceof Blob b ? b.getBinaryStream()
 											: value instanceof byte[] bytes ? new ByteArrayInputStream(bytes) : null;
 				} catch (SQLException e) {
 					throw new IOException("Cannot open BLOB stream", e);
@@ -110,23 +107,28 @@ final class HiRDBNativeLobWriter {
 		}
 		return digest.digest();
 	}
+
 	private static final class BoundedOutput extends FilterOutputStream {
 		private final long maximum;
 		long count;
+
 		BoundedOutput(OutputStream out, long maximum) {
 			super(out);
 			this.maximum = maximum;
 		}
+
 		private void add(int size) throws IOException {
 			if (size > maximum - count)
 				throw new IOException("Native LOB input exceeds declared/native byte limit: " + maximum);
 			count += size;
 		}
+
 		@Override
 		public void write(int b) throws IOException {
 			add(1);
 			out.write(b);
 		}
+
 		@Override
 		public void write(byte[] b, int offset, int size) throws IOException {
 			add(size);

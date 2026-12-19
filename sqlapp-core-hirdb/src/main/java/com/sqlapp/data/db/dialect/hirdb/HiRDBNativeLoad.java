@@ -43,15 +43,12 @@ public final class HiRDBNativeLoad {
 	 * XML String values use the server charset with a matching declaration; encoded
 	 * XML byte arrays are preserved.
 	 *
-	 * @param table
-	 *            complete destination model with input rows in column order
-	 * @param directory
-	 *            new package directory (must not exist)
-	 * @param serverCharset
-	 *            actual local server's input character encoding
+	 * @param table         complete destination model with input rows in column
+	 *                      order
+	 * @param directory     new package directory (must not exist)
+	 * @param serverCharset actual local server's input character encoding
 	 * @return one-shot native execution plan with reviewable files
-	 * @throws IOException
-	 *             on file, encoding or data validation failures
+	 * @throws IOException on file, encoding or data validation failures
 	 */
 	public static Plan prepare(Table table, Path directory, Charset serverCharset) throws IOException {
 		return prepareRows(table, () -> table.getRows().stream().<Values>map(row -> column -> {
@@ -68,26 +65,23 @@ public final class HiRDBNativeLoad {
 	 * exactly name every canonical column. Each consumed stream is closed; values
 	 * in unconsumed rows remain owned by the caller.
 	 *
-	 * @param table
-	 *            canonical destination columns and constraints
-	 * @param rows
-	 *            lazy raw values, including BLOB streams and XML readers
-	 * @param directory
-	 *            new package directory
-	 * @param serverCharset
-	 *            actual server input encoding
+	 * @param table         canonical destination columns and constraints
+	 * @param rows          lazy raw values, including BLOB streams and XML readers
+	 * @param directory     new package directory
+	 * @param serverCharset actual server input encoding
 	 * @return reviewable one-shot plan
-	 * @throws IOException
-	 *             on input, encoding or file failures
+	 * @throws IOException on input, encoding or file failures
 	 */
 	public static Plan prepare(Table table, Iterable<? extends Map<String, ?>> rows, Path directory,
 			Charset serverCharset) throws IOException {
 		Objects.requireNonNull(rows);
 		return prepareRows(table, () -> new Iterator<Values>() {
 			private final Iterator<? extends Map<String, ?>> source = rows.iterator();
+
 			public boolean hasNext() {
 				return source.hasNext();
 			}
+
 			public Values next() {
 				var row = Objects.requireNonNull(source.next(), "Native input row");
 				for (String name : row.keySet())
@@ -119,6 +113,22 @@ public final class HiRDBNativeLoad {
 				|| table.getTableType() != null && table.getTableType() != Table.TableType.File)
 			throw new IllegalArgumentException("pdload requires a permanent table with columns");
 		for (var col : table.getColumns()) {
+			String targetCharset = col.getCharacterSet();
+			if (targetCharset != null) {
+				if (!Set.of(DataType.CHAR, DataType.VARCHAR).contains(col.getDataType())
+						|| col.getDataTypeName() != null && col.getDataTypeName().matches("M(?:VAR)?CHAR")
+						|| !Set.of("EBCDIK", "UTF16").contains(targetCharset)
+						|| !"MASTER".equals(col.getSpecifics().getOrDefault("hirdb.CHARSET_SCHEMA", "MASTER")))
+					throw new UnsupportedOperationException(
+							"Native DAT character sets require CHAR/VARCHAR and MASTER.EBCDIK or MASTER.UTF16");
+				if ("UTF16".equals(targetCharset) && !serverCharset.equals(StandardCharsets.UTF_8))
+					throw new IllegalArgumentException(
+							"Native UTF16 columns require an actual UTF-8 server/input environment");
+				if ("EBCDIK".equals(targetCharset) && !Set
+						.of(Charset.forName("Shift_JIS"), Charset.forName("windows-31j")).contains(serverCharset))
+					throw new IllegalArgumentException(
+							"Native EBCDIK columns require an actual SJIS server/input environment");
+			}
 			if (!Set.of(DataType.INT, DataType.SMALLINT, DataType.DECIMAL, DataType.NUMERIC, DataType.CHAR,
 					DataType.VARCHAR, DataType.NCHAR, DataType.NVARCHAR, DataType.REAL, DataType.DOUBLE, DataType.FLOAT,
 					DataType.DATE, DataType.TIME, DataType.TIMESTAMP, DataType.BINARY, DataType.VARBINARY,
@@ -186,8 +196,7 @@ public final class HiRDBNativeLoad {
 						}
 						line.write('"');
 					} else
-						line.write(encode(col.getArrayDimension() > 0
-								? array(value, col, serverCharset)
+						line.write(encode(col.getArrayDimension() > 0 ? array(value, col, serverCharset)
 								: value(value, col, serverCharset), serverCharset));
 					if (line.size() > 1_000_000)
 						throw new IOException("Native DAT record exceeds 1000000 bytes");
@@ -229,13 +238,14 @@ public final class HiRDBNativeLoad {
 				.setNotNull(false);
 		var result = new StringBuilder(Integer.toString(size));
 		long bytes = result.length();
-		Iterator<?> elements = value instanceof Collection<?> collection
-				? collection.iterator()
+		Iterator<?> elements = value instanceof Collection<?> collection ? collection.iterator()
 				: new Iterator<Object>() {
 					int position;
+
 					public boolean hasNext() {
 						return position < size;
 					}
+
 					public Object next() {
 						return java.lang.reflect.Array.get(value, position++);
 					}
@@ -288,17 +298,15 @@ public final class HiRDBNativeLoad {
 				if (col.getLength() == null
 						|| (col.getDataType() == DataType.NCHAR || col.getDataType() == DataType.NVARCHAR
 								? text.codePointCount(0, text.length())
-								: encode(text, charset).length) > col.getLength())
+								: encode(text, "UTF16".equals(col.getCharacterSet()) ? StandardCharsets.UTF_16BE
+										: charset).length) > col.getLength())
 					throw new IOException("Native character byte length exceeded: " + col.getName());
 				return "\"" + text.replace("\"", "\"\"") + "\"";
 			}
 			if (col.getDataType() == DataType.DATE) {
-				java.time.LocalDate date = value instanceof java.time.LocalDate d
-						? d
-						: value instanceof java.sql.Date d
-								? d.toLocalDate()
-								: value instanceof String text
-										? java.time.LocalDate.parse(text)
+				java.time.LocalDate date = value instanceof java.time.LocalDate d ? d
+						: value instanceof java.sql.Date d ? d.toLocalDate()
+								: value instanceof String text ? java.time.LocalDate.parse(text)
 										: Converters.getDefault().convertObject(value, java.sql.Date.class)
 												.toLocalDate();
 				if (date.getYear() < 1 || date.getYear() > 9999)
@@ -306,12 +314,9 @@ public final class HiRDBNativeLoad {
 				return "\"" + date + "\"";
 			}
 			if (col.getDataType() == DataType.TIME) {
-				java.time.LocalTime time = value instanceof java.time.LocalTime t
-						? t
-						: value instanceof java.sql.Time t
-								? t.toLocalTime()
-								: value instanceof String text
-										? java.time.LocalTime.parse(text)
+				java.time.LocalTime time = value instanceof java.time.LocalTime t ? t
+						: value instanceof java.sql.Time t ? t.toLocalTime()
+								: value instanceof String text ? java.time.LocalTime.parse(text)
 										: Converters.getDefault().convertObject(value, java.sql.Time.class)
 												.toLocalTime();
 				if (time.getNano() != 0)
@@ -319,12 +324,9 @@ public final class HiRDBNativeLoad {
 				return "\"" + time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)) + "\"";
 			}
 			if (col.getDataType() == DataType.TIMESTAMP) {
-				java.time.LocalDateTime time = value instanceof java.time.LocalDateTime t
-						? t
-						: value instanceof java.sql.Timestamp t
-								? t.toLocalDateTime()
-								: value instanceof String text
-										? java.time.LocalDateTime.parse(text.replace(' ', 'T'))
+				java.time.LocalDateTime time = value instanceof java.time.LocalDateTime t ? t
+						: value instanceof java.sql.Timestamp t ? t.toLocalDateTime()
+								: value instanceof String text ? java.time.LocalDateTime.parse(text.replace(' ', 'T'))
 										: Converters.getDefault().convertObject(value, java.sql.Timestamp.class)
 												.toLocalDateTime();
 				int precision = col.getLength() == null ? 0 : col.getLength().intValue();
@@ -394,19 +396,15 @@ public final class HiRDBNativeLoad {
 	/**
 	 * Native completion information; nonzero exits may require server recovery.
 	 *
-	 * @param exitCode
-	 *            observed exit code, or -1 for timeout
-	 * @param timedOut
-	 *            whether the wait bound expired (server outcome uncertain)
-	 * @param log
-	 *            captured native output
-	 * @param suppliedRows
-	 *            input row count, not a verified database count
+	 * @param exitCode     observed exit code, or -1 for timeout
+	 * @param timedOut     whether the wait bound expired (server outcome uncertain)
+	 * @param log          captured native output
+	 * @param suppliedRows input row count, not a verified database count
 	 */
 	public record Result(int exitCode, boolean timedOut, Path log, long suppliedRows) {
 		/**
 		 * Returns the native completion status.
-		 * 
+		 *
 		 * @return true only for an observed normal native exit
 		 */
 		public boolean completed() {
@@ -438,7 +436,7 @@ public final class HiRDBNativeLoad {
 
 		/**
 		 * Returns the input artifact.
-		 * 
+		 *
 		 * @return materialized native input
 		 */
 		public Path input() {
@@ -447,7 +445,7 @@ public final class HiRDBNativeLoad {
 
 		/**
 		 * Returns the control artifact.
-		 * 
+		 *
 		 * @return native control file
 		 */
 		public Path control() {
@@ -456,7 +454,7 @@ public final class HiRDBNativeLoad {
 
 		/**
 		 * Returns the planned input count.
-		 * 
+		 *
 		 * @return supplied row count, not a post-load verification
 		 */
 		public long suppliedRows() {
@@ -465,7 +463,7 @@ public final class HiRDBNativeLoad {
 
 		/**
 		 * Describes the transaction boundary.
-		 * 
+		 *
 		 * @return false; pdload commits independently of JDBC
 		 */
 		public boolean supportsCallerTransactionAtomicity() {
@@ -475,8 +473,7 @@ public final class HiRDBNativeLoad {
 		/**
 		 * Builds an argument vector, without shell interpolation or credentials.
 		 *
-		 * @param executable
-		 *            explicit local pdload executable
+		 * @param executable explicit local pdload executable
 		 * @return append mode, per-row index update and full logging arguments
 		 */
 		public List<String> command(Path executable) {
@@ -496,18 +493,14 @@ public final class HiRDBNativeLoad {
 		 * Executes once on the explicitly configured local server. Any abnormal result
 		 * requires reconciliation; never retry automatically.
 		 *
-		 * @param executable
-		 *            explicit local pdload executable
-		 * @param environment
-		 *            native PDDIR/PDUSER and other installation variables; credentials
-		 *            are passed only in the child environment
-		 * @param timeout
-		 *            positive process wait bound
+		 * @param executable  explicit local pdload executable
+		 * @param environment native PDDIR/PDUSER and other installation variables;
+		 *                    credentials are passed only in the child environment
+		 * @param timeout     positive process wait bound
 		 * @return exit/log information; callers must verify loaded values/counts
-		 * @throws IOException
-		 *             for changed artifacts, invalid environment or launch failures
-		 * @throws InterruptedException
-		 *             when interrupted (completion then uncertain)
+		 * @throws IOException          for changed artifacts, invalid environment or
+		 *                              launch failures
+		 * @throws InterruptedException when interrupted (completion then uncertain)
 		 */
 		public Result execute(Path executable, Map<String, String> environment, Duration timeout)
 				throws IOException, InterruptedException {

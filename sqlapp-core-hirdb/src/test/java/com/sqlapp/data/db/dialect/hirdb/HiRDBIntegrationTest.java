@@ -32,6 +32,26 @@ import com.sqlapp.data.schemas.Table;
 /** Opt-in server tests. DDL additionally requires explicit HIRDB_ALLOW_DDL. */
 class HiRDBIntegrationTest {
 	@Test
+	void assessesXmlProviderRegistrationsWithoutChangingTheServer() throws Exception {
+		Class.forName("JP.co.Hitachi.soft.HiRDB.JDBC.HiRDBDriver");
+		try (var connection = DriverManager.getConnection(required("HIRDB_JDBC_URL"), required("HIRDB_USER"),
+				required("HIRDB_PASSWORD"))) {
+			var schema = new com.sqlapp.data.schemas.Schema(required("HIRDB_SCHEMA"));
+			var table = new Table("SQLAPP_HIRDB_ASSESSMENT");
+			schema.getTables().add(table);
+			table.getColumns().add(new Column("DOC").setDataType(DataType.SQLXML));
+			table.getIndexes()
+					.add(new com.sqlapp.data.schemas.Index("IX").setIndexType(com.sqlapp.data.schemas.IndexType.Xml));
+			var dialect = (HiRDB) DialectResolver.getInstance().getDialect(connection.getMetaData());
+			var result = dialect.assessEnvironment(connection, schema);
+			assertEquals(2, result.providers().size());
+			assertTrue(result.registrationsSatisfied(), "This test requires installed XML and IXXML providers");
+			assertFalse(result.manualChecks().isEmpty(), "Registration is not execution validation");
+			System.out.println("HiRDB environment assessment: " + result);
+		}
+	}
+
+	@Test
 	void createsAltersReadsAndDropsOnlyDedicatedTable() throws Exception {
 		Assumptions.assumeTrue("true".equals(System.getenv("HIRDB_ALLOW_DDL")),
 				"Dedicated-table DDL requires HIRDB_ALLOW_DDL=true");

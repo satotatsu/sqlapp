@@ -1712,3 +1712,81 @@ previous BLOB/array and IXXML/XML transfer regressions. The IXXML regression now
 requires HIRDB_XML_INDEX_RDAREA rather than a removed hardcoded test area. A
 short-lived 64MB dedicated area supplied the capacity needed for that check.
 See BACKLOG.md for exact coverage, document-only limits and cleanup evidence.
+
+## General ALTER, public UDT transfer and administration
+
+The six continuation scopes and their exact limits are tracked in
+[BACKLOG.md](BACKLOG.md). Native ALTER now supports setting hirdb.UPDATABLE=U
+(UPDATE) or N (UPDATE ONLY FROM NULL). Table creation supports reserved FIX CHAR
+columns (hirdb.RESERVED_COLUMN=R), explicit EBCDIK/UTF16 character sets, timed or
+permanent INSERT ONLY tables and opt-in FIX WITHOUT ROLLBACK numbering tables.
+Auditor metadata is retained; ordinary account factories reject auditor lifecycle
+operations. Public views use native CREATE/DROP PUBLIC VIEW and normal access grants.
+
+For a logical type or cluster-column/order change beyond native ALTER, prepare a
+reviewable rebuild instead of guessing ALTER TYPE syntax:
+
+```java
+var plan = ((HiRDB) dialect).planTableRebuild(original, target,
+    "NEW_STAGE", "OLD_BACKUP", Map.of("VALUE", "CAST(VALUE AS VARCHAR(80))"));
+// Review prerequisites, staging DDL and copy expression before execution.
+// Copy transactionally, verify values, commit, then reconcile each cutover rename.
+// The plan retains OLD_BACKUP and never executes or drops it automatically.
+```
+
+The common overload omits the expression map when column types are unchanged.
+The plan rejects unsupported dependency layouts; its counts supplement mandatory
+value verification and dependency checks. HiRDB DDL cutover is not atomic.
+
+Public SQL-defined UDTs can be copied between distinct modeled tables with a
+scalar primary key:
+
+```java
+var result = ((HiRDB) dialect).copyUdtRows(
+    sourceConnection, idleDestinationConnection, sourceTable, targetTable, types);
+```
+
+The destination must be a separate idle auto-commit connection. The method owns
+one transaction, restores auto-commit, and rolls back all copied rows on failure.
+Canonical type models include nested/parent types. It transfers public attributes
+through native constructors, preserves null versus all-null objects, and checks
+both catalogs for unsafe subtype layouts. Private attributes, unresolved types,
+arrays, triggers and nontransactional destinations are rejected. Per-row LOB
+values are materialized; copied/count-verified rows are reported without claiming
+an independent value fingerprint. This explicit API does not change generic
+Struct binding or automatic JDBC migration selection.
+
+INSERT ONLY without a retention period is permanent: committed rows cannot be
+deleted, and a populated table cannot be dropped. Tests must roll back such input.
+The initial continuation test committed one row in SQLAPP_HIRDB_ATTRIBUTES; that
+single test table remains a documented cleanup blocker. See BACKLOG.md for the
+incident, exact native error and preserved storage. Later tests use rollback-only
+input and do not create more permanent retained rows.
+
+
+## V01/V02 prerequisite assessment and environment validation
+
+Use the canonical schema to inspect provider registrations without changing the server:
+
+```java
+var assessment = ((HiRDB) dialect).assessEnvironment(connection, schema);
+assessment.providers();
+assessment.registrationsSatisfied(); // Provider registration only
+assessment.manualChecks();           // Unverified runtime, encoding and HA prerequisites
+```
+
+The entire required provider set uses at most one catalog query. Missing/wrong-kind
+registrations remain explicit; provider installation and binary compatibility are
+not inferred. External Java/C routine and type-member metadata retains execution
+properties alongside complete CREATE source, without loading external code.
+
+Native DAT preparation now checks UTF16 destination byte length while writing
+ordinary UTF-8 input for an actual UTF-8 server. Incompatible explicit charsets
+fail before package creation. This does not enable UTF16 whole-file DAT input or
+claim JDBC/native execution on the current SJIS instance.
+
+[ENVIRONMENT-VALIDATION.md](ENVIRONMENT-VALIDATION.md) gives separate installation,
+verification and cleanup procedures for additional providers, Java/C runtimes,
+UTF-8/IVS UTF-8, licensed HA RANGE and other V10 revision/platform environments.
+The offline fixture tests and installed XML/IXXML registration check do not replace
+those runtime acceptance steps. No compatibility with V9/V11 is added.

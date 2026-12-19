@@ -17,16 +17,25 @@
  * along with sqlapp-core-hirdb.  If not, see <http://www.gnu.org/licenses/>.
  */
 package com.sqlapp.data.db.dialect.hirdb.sql;
+
 import java.util.*;
 import com.sqlapp.data.db.sql.*;
 import com.sqlapp.data.schemas.View;
 import com.sqlapp.util.AbstractSqlBuilder;
+
 /** Drops ordinary and public views using native ownership syntax. */
-public class HiRDBDropViewFactory extends SimpleSqlFactory<View,AbstractSqlBuilder<?>> {
- public HiRDBDropViewFactory() {}
- @Override public List<SqlOperation> createSql(View view) {
-  boolean shared="PUBLIC".equals(view.getSchemaName());var b=createSqlBuilder();
-  b._add(shared?"DROP PUBLIC VIEW ":"DROP VIEW ").name(view,!shared && getOptions().isDecorateSchemaName());
-  List<SqlOperation> result=new ArrayList<>();addSql(result,b,SqlType.DROP,view);return result;
- }
+public class HiRDBDropViewFactory extends SimpleSqlFactory<View, AbstractSqlBuilder<?>> {
+	/** Creates the native view-drop factory. */
+	public HiRDBDropViewFactory() {
+	}
+
+	@Override
+	public List<SqlOperation> createSql(View view) {
+		boolean shared = "PUBLIC".equals(view.getSchemaName());
+		var b = createSqlBuilder();
+		b._add(shared ? "DROP PUBLIC VIEW " : "DROP VIEW ").name(view, !shared && getOptions().isDecorateSchemaName());
+		List<SqlOperation> result = new ArrayList<>();
+		addSql(result, b, SqlType.DROP, view);
+		return result;
+	}
 }

@@ -33,7 +33,7 @@ import com.sqlapp.jdbc.ExResultSet;
 public class HiRDBTypeReader extends TypeReader {
 	/**
 	 * Creates a reader.
-	 * 
+	 *
 	 * @param dialect owning dialect
 	 */
 	public HiRDBTypeReader(Dialect dialect) {
@@ -113,7 +113,15 @@ public class HiRDBTypeReader extends TypeReader {
 									rs.getInt("SOURCE_SIZE"), key.toString());
 							if (!source.matches("(?is)\\s*(?:FUNCTION|PROCEDURE)\\b.*"))
 								throw new SQLException("Incomplete HiRDB UDT method source: " + key);
-							declarations.computeIfAbsent(key, k -> new ArrayList<>()).add(visibility + " " + source);
+							var members = declarations.computeIfAbsent(key, k -> new ArrayList<>());
+							members.add(visibility + " " + source);
+							String prefix = "hirdb.EXTERNAL_METHOD." + members.size() + ".";
+							for (String field : List.of("EXTERNAL_LANGUAGE", "EXTERNAL_NAME", "PARAMETER_STYLE",
+									"SPECIFIC_NAME")) {
+								String value = getString(rs, field);
+								if (value != null)
+									result.get(key).getSpecifics().put(prefix + field, value);
+							}
 						}
 					});
 			for (var entry : methodCounts.entrySet()) {

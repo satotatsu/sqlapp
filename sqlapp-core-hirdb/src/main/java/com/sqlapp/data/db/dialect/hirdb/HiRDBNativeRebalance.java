@@ -35,17 +35,14 @@ public final class HiRDBNativeRebalance {
 	}
 
 	/**
-	 * Prepares a one-shot pdrbal plan; never adds RD areas itself.
-	 * SQL-defined UDTs are rejected. Other plugin types require explicit paired
+	 * Prepares a one-shot pdrbal plan; never adds RD areas itself. SQL-defined UDTs
+	 * are rejected. Other plugin types require explicit paired
 	 * hirdb.REBALANCE_UNLOAD_FUNCTION / REBALANCE_RELOAD_FUNCTION column specifics.
 	 * 
-	 * @param table
-	 *            complete current table after the coordinated append
-	 * @param directory
-	 *            new plan directory
+	 * @param table     complete current table after the coordinated append
+	 * @param directory new plan directory
 	 * @return reviewable local native plan
-	 * @throws IOException
-	 *             when preparation fails
+	 * @throws IOException when preparation fails
 	 */
 	public static Plan prepare(Table table, Path directory) throws IOException {
 		if (table.getSchemaName() == null || !table.getSchemaName().matches("[A-Z][A-Z0-9_]{0,29}")
@@ -76,15 +73,17 @@ public final class HiRDBNativeRebalance {
 			if (owner == null || name == null
 					|| !(owner + "." + name).matches("[A-Z][A-Z0-9_]{0,29}\\.[A-Z][A-Z0-9_]{0,29}"))
 				throw new IllegalArgumentException("Plugin rebalance requires an explicit uppercase qualified type");
-			String unload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_UNLOAD_FUNCTION", xml ? "EXTRACTS(XML)" : null),
-					reload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_RELOAD_FUNCTION", xml ? "XML(BINARY)" : null);
+			String unload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_UNLOAD_FUNCTION",
+					xml ? "EXTRACTS(XML)" : null),
+					reload = column.getSpecifics().getOrDefault("hirdb.REBALANCE_RELOAD_FUNCTION",
+							xml ? "XML(BINARY)" : null);
 			if (!function(unload) || !function(reload))
 				throw new IllegalArgumentException(
 						"Set validated REBALANCE_UNLOAD_FUNCTION and REBALANCE_RELOAD_FUNCTION for plugin type " + owner
 								+ "." + name);
 			String typeName = owner + "." + name;
-			String statements = "unld_func type=" + typeName + ",func=" + nativeFunction(unload) + "\nreld_func type=" + typeName
-					+ ",func=" + nativeFunction(reload) + "\n";
+			String statements = "unld_func type=" + typeName + ",func=" + nativeFunction(unload) + "\nreld_func type="
+					+ typeName + ",func=" + nativeFunction(reload) + "\n";
 			String previous = functions.putIfAbsent(typeName, statements);
 			if (previous != null && !previous.equals(statements))
 				throw new IllegalArgumentException("Conflicting rebalance functions for " + typeName);
@@ -112,8 +111,9 @@ public final class HiRDBNativeRebalance {
 		var args = Arrays.stream(function.substring(start + 1, function.length() - 1).split(","))
 				.map(type -> switch (type) {
 				case "INT" -> "integer";
-				case "INTEGER", "SMALLINT", "CHAR", "NCHAR", "MCHAR", "VARCHAR", "NVARCHAR", "MVARCHAR",
-						"FLOAT", "SMALLFLT", "BLOB", "BINARY" -> type.toLowerCase(Locale.ROOT);
+				case "INTEGER", "SMALLINT", "CHAR", "NCHAR", "MCHAR", "VARCHAR", "NVARCHAR", "MVARCHAR", "FLOAT",
+						"SMALLFLT", "BLOB", "BINARY" ->
+					type.toLowerCase(Locale.ROOT);
 				default -> type;
 				}).toList();
 		return function.substring(0, start + 1) + String.join(",", args) + ")";
@@ -127,12 +127,9 @@ public final class HiRDBNativeRebalance {
 	/**
 	 * Native utility completion; a nonzero return may leave partially moved data.
 	 * 
-	 * @param exitCode
-	 *            observed native exit, or -1 on timeout
-	 * @param timedOut
-	 *            whether local waiting timed out (server outcome uncertain)
-	 * @param log
-	 *            captured utility output
+	 * @param exitCode observed native exit, or -1 on timeout
+	 * @param timedOut whether local waiting timed out (server outcome uncertain)
+	 * @param log      captured utility output
 	 */
 	public record Result(int exitCode, boolean timedOut, Path log) {
 		/**
@@ -188,8 +185,7 @@ public final class HiRDBNativeRebalance {
 		/**
 		 * Builds a native argument vector without credentials or shell interpolation.
 		 * 
-		 * @param executable
-		 *            explicit installed pdrbal executable
+		 * @param executable explicit installed pdrbal executable
 		 * @return exclusive/full-log/per-row-index command
 		 */
 		public List<String> command(Path executable) {
@@ -200,17 +196,12 @@ public final class HiRDBNativeRebalance {
 		/**
 		 * Executes only once. No automatic retry is safe after an uncertain outcome.
 		 * 
-		 * @param executable
-		 *            explicit installed pdrbal executable
-		 * @param environment
-		 *            native PDDIR/PDUSER and installation environment
-		 * @param timeout
-		 *            positive local wait bound
+		 * @param executable  explicit installed pdrbal executable
+		 * @param environment native PDDIR/PDUSER and installation environment
+		 * @param timeout     positive local wait bound
 		 * @return observed exit and log, not a proof of data equivalence
-		 * @throws IOException
-		 *             on file/launch/configuration failure
-		 * @throws InterruptedException
-		 *             on interruption; server outcome is uncertain
+		 * @throws IOException          on file/launch/configuration failure
+		 * @throws InterruptedException on interruption; server outcome is uncertain
 		 */
 		public Result execute(Path executable, Map<String, String> environment, Duration timeout)
 				throws IOException, InterruptedException {

@@ -36,8 +36,9 @@ public class HiRDBCreateViewFactory extends CreateViewFactory {
 		} else {
 			if (CommonUtils.isEmpty(view.getStatement()))
 				throw new IllegalArgumentException("HiRDB view requires definition or statement");
-			boolean shared="PUBLIC".equals(view.getSchemaName());
-            builder._add(shared?"CREATE PUBLIC VIEW ":"CREATE VIEW ").name(view,!shared && getOptions().isDecorateSchemaName());
+			boolean shared = "PUBLIC".equals(view.getSchemaName());
+			builder._add(shared ? "CREATE PUBLIC VIEW " : "CREATE VIEW ").name(view,
+					!shared && getOptions().isDecorateSchemaName());
 			if (!view.getColumns().isEmpty())
 				builder._add(" (").names(view.getColumns())._add(")");
 			builder._add(" AS ")._add(view.getStatement());

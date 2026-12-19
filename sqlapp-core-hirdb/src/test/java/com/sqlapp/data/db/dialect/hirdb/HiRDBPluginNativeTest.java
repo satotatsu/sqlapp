@@ -34,6 +34,7 @@ class HiRDBPluginNativeTest {
 	@TempDir
 	Path temporary;
 	final HiRDB dialect = (HiRDB) DialectHolder.defaultDialect;
+
 	@Test
 	void nativeXmlSidecarsKeepServerEncodingNullsAndFingerprints() throws Exception {
 		var t = new Table("T").setSchemaName("APP");
@@ -54,6 +55,7 @@ class HiRDBPluginNativeTest {
 		assertThrows(IOException.class, () -> plan.execute(Path.of("must-not-run"), Map.of("PDDIR", "x", "PDUSER", "x"),
 				Duration.ofSeconds(1)));
 	}
+
 	@Test
 	void nativeXmlRejectsEmptyAndNonTextValues() throws Exception {
 		for (Object value : List.of("", 42)) {
@@ -66,6 +68,7 @@ class HiRDBPluginNativeTest {
 					temporary.resolve(UUID.randomUUID().toString()), StandardCharsets.UTF_8));
 		}
 	}
+
 	@Test
 	void genericPluginDdlUsesQualifiedIdentityAndEscapesOptions() {
 		var t = new Table("T").setSchemaName("APP");
@@ -86,6 +89,7 @@ class HiRDBPluginNativeTest {
 		assertTrue(ddl.contains("USING TYPE MASTER.NGRAM"));
 		assertTrue(ddl.contains("PLUGIN 'X=''v'''"));
 	}
+
 	@Test
 	void rebalanceRejectsUserUdtAndDeduplicatesValidatedPluginFunctions() throws Exception {
 		var t = HiRDBHashNativeExtensionTest.hash(true);

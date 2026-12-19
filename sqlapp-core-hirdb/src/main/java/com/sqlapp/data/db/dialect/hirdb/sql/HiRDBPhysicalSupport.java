@@ -48,15 +48,46 @@ final class HiRDBPhysicalSupport {
 
 	static void validateTable(Table table) {
 		var values = table.getSpecifics();
-        String insertOnly=values.get("hirdb.INSERT_ONLY");
-        if(insertOnly!=null && !Set.of("Y","N").contains(insertOnly)) throw new IllegalArgumentException("INSERT_ONLY must be Y or N");
-        if(values.containsKey("hirdb.DELETE_PROHIBIT_TERM") || values.containsKey("hirdb.DELETE_PROHIBIT_TERM_TYPE"))
-            throw new UnsupportedOperationException("Timed INSERT ONLY retention requires a dedicated policy; permanent INSERT ONLY is supported");
-        if("Y".equals(insertOnly) && (table.getTableType()==Table.TableType.Temporary
-                || table.getConstraints().stream().anyMatch(c->!(c instanceof com.sqlapp.data.schemas.UniqueConstraint))
-                || table.getColumns().stream().allMatch(c->c.getSpecifics().containsKey("hirdb.UPDATABLE"))
-                || table.getColumns().stream().anyMatch(c->c.getSpecifics().containsKey("hirdb.RESERVED_COLUMN"))))
-            throw new IllegalArgumentException("INSERT ONLY requires a permanent table, immutable column and no reserved/CHECK/FK columns");
+		String insertOnly = values.get("hirdb.INSERT_ONLY");
+		if (insertOnly != null && !Set.of("Y", "N").contains(insertOnly))
+			throw new IllegalArgumentException("INSERT_ONLY must be Y or N");
+		String period = values.get("hirdb.DELETE_PROHIBIT_TERM"), unit = values.get("hirdb.DELETE_PROHIBIT_TERM_TYPE"),
+				history = values.get("hirdb.SYSGEN_COLUMN_NAME");
+		if (period != null || unit != null || history != null) {
+			if (!"Y".equals(insertOnly) || period == null || unit == null || history == null
+					|| !Set.of("I", "Y", "M", "D").contains(unit))
+				throw new IllegalArgumentException(
+						"Retention requires INSERT_ONLY=Y, DELETE_PROHIBIT_TERM/TYPE=I,Y,M,D and SYSGEN_COLUMN_NAME");
+			var date = table.getColumns().get(history);
+			if (date == null || date.getDataType() != DataType.DATE
+					|| !"Y".equals(date.getSpecifics().get("hirdb.SYSTEM_GENERATED")))
+				throw new IllegalArgumentException("Retention history must resolve to a SYSTEM GENERATED DATE column");
+			if ("I".equals(unit)) {
+				var packed = new java.math.BigDecimal(period.strip());
+				var codec = new com.sqlapp.data.db.dialect.hirdb.HiRDBIntervalJdbcTypeHandler(
+						DataType.INTERVAL_YEAR_TO_DAY);
+				if (packed.signum() <= 0)
+					throw new IllegalArgumentException("Retention interval must be positive");
+				codec.encode(packed);
+			} else if (!period.strip().matches("[0-9]+") || Long.parseLong(period.strip()) < 1
+					|| Long.parseLong(period.strip()) > Integer.MAX_VALUE)
+				throw new IllegalArgumentException("Retention count must be a positive native integer");
+		}
+		String without = values.get("hirdb.WITHOUT_ROLLBACK");
+		if (without != null && !Set.of("Y", "N").contains(without))
+			throw new IllegalArgumentException("WITHOUT_ROLLBACK must be Y or N");
+		if ("Y".equals(without) && (table.getTableType() == Table.TableType.Temporary || !fixed(table)
+				|| "S".equals(values.get("hirdb.SHARED")) || "P".equals(values.get("hirdb.ENQ_RESOURCE_SIZE"))
+				|| "Y".equals(insertOnly)))
+			throw new IllegalArgumentException(
+					"WITHOUT ROLLBACK requires a non-SHARE FIX table with row locking and no INSERT ONLY");
+		if ("Y".equals(insertOnly) && (table.getTableType() == Table.TableType.Temporary
+				|| table.getConstraints().stream()
+						.anyMatch(c -> !(c instanceof com.sqlapp.data.schemas.UniqueConstraint))
+				|| table.getColumns().stream().allMatch(c -> c.getSpecifics().containsKey("hirdb.UPDATABLE"))
+				|| table.getColumns().stream().anyMatch(c -> c.getSpecifics().containsKey("hirdb.RESERVED_COLUMN"))))
+			throw new IllegalArgumentException(
+					"INSERT ONLY requires a permanent table, immutable column and no reserved/CHECK/FK columns");
 		String shared = values.get("hirdb.SHARED");
 		if (shared != null && !"S".equals(shared))
 			throw new IllegalArgumentException("hirdb.SHARED must be S");
@@ -104,7 +135,26 @@ final class HiRDBPhysicalSupport {
 			builder._add("P".equals(values.get("hirdb.ENQ_RESOURCE_SIZE")) ? " LOCK PAGE" : " LOCK ROW");
 		if (table.isCompression())
 			builder._add(" SUPPRESS DECIMAL");
-        if("Y".equals(values.get("hirdb.INSERT_ONLY"))) builder._add(" INSERT ONLY");
+		if ("Y".equals(values.get("hirdb.WITHOUT_ROLLBACK")))
+			builder._add(" WITHOUT ROLLBACK");
+		if ("Y".equals(values.get("hirdb.INSERT_ONLY"))) {
+			builder._add(" INSERT ONLY");
+			if (values.get("hirdb.DELETE_PROHIBIT_TERM") != null) {
+				String type = values.get("hirdb.DELETE_PROHIBIT_TERM_TYPE"),
+						period = values.get("hirdb.DELETE_PROHIBIT_TERM").strip();
+				builder._add(" WHILE ");
+				if ("I".equals(type))
+					builder._add(new com.sqlapp.data.db.dialect.hirdb.HiRDBIntervalJdbcTypeHandler(
+							DataType.INTERVAL_YEAR_TO_DAY).literal(new java.math.BigDecimal(period)));
+				else
+					builder._add(period)._add(switch (type) {
+					case "Y" -> " YEAR";
+					case "M" -> " MONTH";
+					default -> " DAY";
+					});
+				builder._add(" BY ").name(values.get("hirdb.SYSGEN_COLUMN_NAME"));
+			}
+		}
 	}
 
 	static void validateIndex(Map<String, String> values) {

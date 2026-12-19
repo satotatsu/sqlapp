@@ -135,6 +135,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 			builder._add(")");
 		}
 	}
+
 	private void addPartial(Index index, AbstractSqlBuilder<?> builder) {
 		String path = index.getSpecifics().get("hirdb.PARTIAL_PATH");
 		String type = index.getSpecifics().get("hirdb.PARTIAL_TYPE");

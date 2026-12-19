@@ -31,6 +31,9 @@ public class HiRDBDropUserFactory extends SimpleSqlFactory<User, AbstractSqlBuil
 
 	@Override
 	public List<SqlOperation> createSql(User user) {
+		if ("Y".equals(user.getSpecifics().get("hirdb.AUDIT_PRIVILEGE")))
+			throw new UnsupportedOperationException(
+					"HiRDB auditor registration/removal requires administrator lifecycle commands; it is not an ordinary CONNECT account");
 		if (user.getName() == null || user.getName().isBlank())
 			throw new IllegalArgumentException("HiRDB account removal requires a name");
 		var b = createSqlBuilder();

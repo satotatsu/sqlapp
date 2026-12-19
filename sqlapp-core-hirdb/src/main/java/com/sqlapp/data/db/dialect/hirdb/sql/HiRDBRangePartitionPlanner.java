@@ -35,12 +35,9 @@ public final class HiRDBRangePartitionPlanner {
 	/**
 	 * Plans a single-axis split/merge and all modeled dependent placements.
 	 *
-	 * @param dialect
-	 *            identifier quoting dialect
-	 * @param original
-	 *            complete current table model
-	 * @param target
-	 *            desired layout, with unchanged logical definitions
+	 * @param dialect  identifier quoting dialect
+	 * @param original complete current table model
+	 * @param target   desired layout, with unchanged logical definitions
 	 * @return SQL and exact table/dependent data deletion and destination scope
 	 */
 	public static HiRDBRangePartitionChangePlan plan(HiRDB dialect, Table original, Table target) {

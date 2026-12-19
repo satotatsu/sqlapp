@@ -32,21 +32,25 @@ import com.sqlapp.data.schemas.*;
 class HiRDBNativeStreamingTest {
 	@TempDir
 	Path temporary;
+
 	private Table table(DataType type, long length) {
 		var t = new Table("T").setSchemaName("APP");
 		t.getColumns().add(new Column("V").setDataType(type).setLength(length));
 		return t;
 	}
+
 	private String prepare(Table t, Object value) throws Exception {
 		var p = HiRDBNativeLoad.prepare(t, List.of(Collections.singletonMap("V", value)),
 				temporary.resolve(UUID.randomUUID().toString()), StandardCharsets.UTF_8);
 		return Files.readString(p.input());
 	}
+
 	@Test
 	void streamsLargeGeneratedXmlAndClosesFailingSources() throws Exception {
 		class Generated extends Reader {
 			int remaining = 8 * 1024 * 1024;
 			boolean closed;
+
 			public int read(char[] chars, int offset, int length) {
 				assertTrue(length <= 8192);
 				if (remaining == 0)
@@ -56,6 +60,7 @@ class HiRDBNativeStreamingTest {
 				remaining -= count;
 				return count;
 			}
+
 			public void close() {
 				closed = true;
 			}
@@ -67,9 +72,11 @@ class HiRDBNativeStreamingTest {
 		assertTrue(Files.size(plan.input().resolveSibling("xml-0-0.xml")) > 8 * 1024 * 1024);
 		class Failing extends ByteArrayInputStream {
 			boolean closed;
+
 			Failing() {
 				super(new byte[3]);
 			}
+
 			public void close() {
 				closed = true;
 			}
@@ -102,6 +109,7 @@ class HiRDBNativeStreamingTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> factory.createSql(ix, com.sqlapp.data.db.sql.SqlType.CREATE));
 	}
+
 	@Test
 	void explicitBtreeUsesNativeBasicSyntax() {
 		var t = table(DataType.INT, 1);
@@ -120,12 +128,14 @@ class HiRDBNativeStreamingTest {
 		class Generated extends InputStream {
 			int remaining = 8 * 1024 * 1024;
 			boolean closed;
+
 			public int read() {
 				if (remaining == 0)
 					return -1;
 				remaining--;
 				return 65;
 			}
+
 			public int read(byte[] b, int off, int len) {
 				assertTrue(len <= 8192);
 				if (remaining == 0)
@@ -135,9 +145,11 @@ class HiRDBNativeStreamingTest {
 				remaining -= count;
 				return count;
 			}
+
 			public byte[] readAllBytes() {
 				throw new AssertionError("Materialized stream");
 			}
+
 			public void close() {
 				closed = true;
 			}
@@ -151,13 +163,16 @@ class HiRDBNativeStreamingTest {
 		Files.writeString(plan.input().resolveSibling("lob-0-0.bin"), "changed");
 		assertThrows(IOException.class, () -> plan.execute(Path.of("never"), Map.of(), Duration.ofSeconds(1)));
 	}
+
 	@Test
 	void normalizesXmlReaderDeclarationAndPreservesEncodedPath() throws Exception {
 		class Source extends StringReader {
 			boolean closed;
+
 			Source(String text) {
 				super(text);
 			}
+
 			public void close() {
 				closed = true;
 				super.close();
@@ -177,6 +192,7 @@ class HiRDBNativeStreamingTest {
 				temporary.resolve("path"), StandardCharsets.UTF_8);
 		assertArrayEquals(Files.readAllBytes(path), Files.readAllBytes(raw.input().resolveSibling("xml-0-0.xml")));
 	}
+
 	@Test
 	void rejectsOverlengthStreamsEmptyXmlAndMissingOrUnknownColumns() {
 		assertThrows(IOException.class, () -> prepare(table(DataType.BLOB, 2), new ByteArrayInputStream(new byte[3])));
@@ -186,14 +202,17 @@ class HiRDBNativeStreamingTest {
 		assertThrows(IllegalArgumentException.class, () -> HiRDBNativeLoad.prepare(table(DataType.INT, 1),
 				List.of(Map.of("OTHER", 1)), temporary.resolve("unknown"), StandardCharsets.UTF_8));
 	}
+
 	@Test
 	void lazilyConsumesRowsExactlyOnce() throws Exception {
-		int[] consumed = {0};
+		int[] consumed = { 0 };
 		Iterable<Map<String, ?>> rows = () -> new Iterator<>() {
 			int count;
+
 			public boolean hasNext() {
 				return count < 10000;
 			}
+
 			public Map<String, ?> next() {
 				count++;
 				consumed[0]++;
@@ -205,6 +224,7 @@ class HiRDBNativeStreamingTest {
 		assertEquals(10000, plan.suppliedRows());
 		assertEquals(10000, consumed[0]);
 	}
+
 	@Test
 	void formatsTemporalNationalFloatingAndIntervalValuesExactly() throws Exception {
 		assertEquals("\"2024-02-29\"\n", prepare(table(DataType.DATE, 1), LocalDate.of(2024, 2, 29)));
@@ -220,6 +240,7 @@ class HiRDBNativeStreamingTest {
 		assertThrows(IOException.class, () -> prepare(table(DataType.REAL, 1), Float.MIN_VALUE));
 		assertTrue(prepare(table(DataType.INTERVAL_HOUR_TO_SECOND, 1), "PT1H2M3S").contains("010203."));
 	}
+
 	@Test
 	void binaryEscapesQuotesWithoutTranscodingAndRejectsEmpty() throws Exception {
 		byte[] bytes = new byte[256];

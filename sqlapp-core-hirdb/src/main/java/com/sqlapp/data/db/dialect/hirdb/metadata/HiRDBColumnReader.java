@@ -42,8 +42,7 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 	/**
 	 * Creates this HiRDB component.
 	 *
-	 * @param dialect
-	 *            owning dialect
+	 * @param dialect owning dialect
 	 */
 	public HiRDBColumnReader(Dialect dialect) {
 		super(dialect);
@@ -114,10 +113,11 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 								}
 								String charset = getString(rs, "CHARSET_NAME");
 								if (charset != null) {
-                                    column.setCharacterSet(charset);
-                                    String owner=getString(rs,"CHARSET_SCHEMA");
-                                    if(owner!=null)column.getSpecifics().put("hirdb.CHARSET_SCHEMA",owner);
-                                }
+									column.setCharacterSet(charset);
+									String owner = getString(rs, "CHARSET_SCHEMA");
+									if (owner != null)
+										column.getSpecifics().put("hirdb.CHARSET_SCHEMA", owner);
+								}
 								if (getString(rs, "COMPRESS_PARTITION_SIZE") != null)
 									column.getSpecifics().put("hirdb.COMPRESS_PARTITION_BYTES", Long.toString(
 											byteSize(rs, "COMPRESS_PARTITION_SIZE", "COMPRESS_PARTITION_SIZE_TYPE")));
@@ -170,8 +170,7 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 														+ key);
 									if (plugin)
 										column.getSpecifics().put("hirdb.PLUGIN_TYPE", "Y");
-									column.setDataType(plugin
-											? com.sqlapp.data.db.datatype.DataType.OTHER
+									column.setDataType(plugin ? com.sqlapp.data.db.datatype.DataType.OTHER
 											: com.sqlapp.data.db.datatype.DataType.STRUCT).setDataTypeName(name)
 											.setLength((Long) null).setScale((Integer) null);
 									column.getSpecifics().put("hirdb.UDT_LOB_COUNT", lobCount.toString());
@@ -321,10 +320,11 @@ public class HiRDBColumnReader extends JdbcColumnReader {
 		if (selection == null || "".equals(selection))
 			return null;
 		String name = selection.toString();
-        // Installed 10-00 JDBC getColumns loses multi-byte exact-name matches.
-        // Fetch one broader result set and retain exact canonical matches above.
-        if(name.codePoints().anyMatch(c->c>127))return null;
-        String escape = metadata.getSearchStringEscape();
+		// Installed 10-00 JDBC getColumns loses multi-byte exact-name matches.
+		// Fetch one broader result set and retain exact canonical matches above.
+		if (name.codePoints().anyMatch(c -> c > 127))
+			return null;
+		String escape = metadata.getSearchStringEscape();
 		if (escape == null || escape.isEmpty())
 			return name.contains("_") || name.contains("%") ? null : name;
 		return name.replace(escape, escape + escape).replace("_", escape + "_").replace("%", escape + "%");

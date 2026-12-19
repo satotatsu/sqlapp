@@ -41,7 +41,8 @@ final class HiRDBPartitionMaintenanceSupport {
 					.anyMatch(k -> Objects.equals(k.getIndexName(), i.getName())))
 				continue;
 			if (i.getIndexType() != null && i.getIndexType() != IndexType.BTree
-					&& i.getIndexType() != IndexType.Clustered && i.getIndexType() != IndexType.Xml && i.getIndexType() != IndexType.Other)
+					&& i.getIndexType() != IndexType.Clustered && i.getIndexType() != IndexType.Xml
+					&& i.getIndexType() != IndexType.Other)
 				throw new UnsupportedOperationException(
 						"Partition maintenance supports only B-tree, cluster and MASTER.IXXML index placement");
 			HiRDBIndexPlacementSupport.validate(i, t);

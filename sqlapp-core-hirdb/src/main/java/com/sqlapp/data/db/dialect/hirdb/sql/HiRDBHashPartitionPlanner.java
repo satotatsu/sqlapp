@@ -31,12 +31,9 @@ public final class HiRDBHashPartitionPlanner {
 	 * Plans appended RD areas while preserving all logical definitions and old
 	 * placement.
 	 *
-	 * @param dialect
-	 *            identifier quoting dialect
-	 * @param original
-	 *            current complete table
-	 * @param target
-	 *            target complete table
+	 * @param dialect  identifier quoting dialect
+	 * @param original current complete table
+	 * @param target   target complete table
 	 * @return ordered SQL and explicit rebalance requirement
 	 */
 	public static HiRDBHashPartitionChangePlan plan(HiRDB dialect, Table original, Table target) {

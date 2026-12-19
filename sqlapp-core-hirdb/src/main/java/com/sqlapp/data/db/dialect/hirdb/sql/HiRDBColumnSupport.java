@@ -145,22 +145,25 @@ final class HiRDBColumnSupport {
 		} else if (values.containsKey("hirdb.COMPRESS_PARTITION_BYTES")) {
 			throw new IllegalArgumentException("Compression partition bytes require COMPRESS_COLUMN=Y");
 		}
-        String update=values.get("hirdb.UPDATABLE"),reserved=values.get("hirdb.RESERVED_COLUMN");
-        if(update!=null && !Set.of("U","N").contains(update)) throw new IllegalArgumentException("UPDATABLE must be U (UPDATE) or N (UPDATE ONLY FROM NULL)");
-        if(reserved!=null && (!"R".equals(reserved) || type!=DataType.CHAR || column.getCharacterSet()!=null
-                || column.getTable()==null || !HiRDBPhysicalSupport.fixed(column.getTable()) || update!=null
-                || column.getDefaultValue()!=null || defaults || generated || column.getCheckConstraint()!=null || column.getArrayDimension()!=0))
-            throw new IllegalArgumentException("RESERVED_COLUMN=R requires a plain CHAR column in a FIX table without defaults, UPDATE or constraints");
-        if("N".equals(update) && (column.isNotNull() || type==DataType.BLOB
-                || Set.of(DataType.BINARY,DataType.VARBINARY).contains(type) && column.getLength()!=null && column.getLength()>32000
-                || column.getTable()!=null && HiRDBPhysicalSupport.fixed(column.getTable())))
-            throw new IllegalArgumentException("UPDATE ONLY FROM NULL requires a nullable non-FIX column without BLOB or large BINARY");
+		String update = values.get("hirdb.UPDATABLE"), reserved = values.get("hirdb.RESERVED_COLUMN");
+		if (update != null && !Set.of("U", "N").contains(update))
+			throw new IllegalArgumentException("UPDATABLE must be U (UPDATE) or N (UPDATE ONLY FROM NULL)");
+		if (reserved != null && (!"R".equals(reserved) || type != DataType.CHAR || column.getCharacterSet() != null
+				|| column.getTable() == null || !HiRDBPhysicalSupport.fixed(column.getTable()) || update != null
+				|| column.getDefaultValue() != null || defaults || generated || column.getCheckConstraint() != null
+				|| column.getArrayDimension() != 0))
+			throw new IllegalArgumentException(
+					"RESERVED_COLUMN=R requires a plain CHAR column in a FIX table without defaults, UPDATE or constraints");
+		if ("N".equals(update) && (column.isNotNull() || type == DataType.BLOB
+				|| Set.of(DataType.BINARY, DataType.VARBINARY).contains(type) && column.getLength() != null
+						&& column.getLength() > 32000
+				|| column.getTable() != null && HiRDBPhysicalSupport.fixed(column.getTable())))
+			throw new IllegalArgumentException(
+					"UPDATE ONLY FROM NULL requires a nullable non-FIX column without BLOB or large BINARY");
 	}
 
 	static void addStorage(Column column, AbstractSqlBuilder<?> builder) {
 		var values = column.getSpecifics();
-        if("R".equals(values.get("hirdb.RESERVED_COLUMN"))) builder._add(" FOR RESERVED");
-        if(values.get("hirdb.UPDATABLE")!=null) builder._add("N".equals(values.get("hirdb.UPDATABLE"))?" UPDATE ONLY FROM NULL":" UPDATE");
 		if (enabled(column, "SUPPRESS_INF"))
 			builder._add(" SUPPRESS");
 		var attributes = new java.util.TreeMap<String, String>();
@@ -213,6 +216,14 @@ final class HiRDBColumnSupport {
 			if (values.get("hirdb.COMPRESS_PARTITION_BYTES") != null)
 				builder._add(" BY ")._add(values.get("hirdb.COMPRESS_PARTITION_BYTES"));
 		}
+	}
+
+	static void addAttributes(Column column, AbstractSqlBuilder<?> builder) {
+		var values = column.getSpecifics();
+		if ("R".equals(values.get("hirdb.RESERVED_COLUMN")))
+			builder._add(" FOR RESERVED");
+		if (values.get("hirdb.UPDATABLE") != null)
+			builder._add("N".equals(values.get("hirdb.UPDATABLE")) ? " UPDATE ONLY FROM NULL" : " UPDATE");
 	}
 
 	static void addDefault(Column column, AbstractSqlBuilder<?> builder) {

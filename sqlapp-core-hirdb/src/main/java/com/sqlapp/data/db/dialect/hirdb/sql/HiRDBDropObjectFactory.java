@@ -62,7 +62,8 @@ public class HiRDBDropObjectFactory extends SimpleSqlFactory<AbstractSchemaObjec
 				var argument = function.getArguments().get(i);
 				builder.comma(i > 0);
 				if (argument.getArrayDimension() > 0)
-					throw new UnsupportedOperationException("HiRDB function parameters cannot declare ARRAY; no array DROP signature exists");
+					throw new UnsupportedOperationException(
+							"HiRDB function parameters cannot declare ARRAY; no array DROP signature exists");
 				String udt = argument.getSpecifics().get("hirdb.UDT_NAME");
 				if (udt != null) {
 					String owner = argument.getSpecifics().get("hirdb.UDT_OWNER");

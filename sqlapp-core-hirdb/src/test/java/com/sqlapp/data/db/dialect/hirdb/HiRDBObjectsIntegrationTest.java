@@ -32,100 +32,381 @@ import com.sqlapp.data.schemas.*;
 
 /** Local trial tests, excluded from ordinary test/check. */
 class HiRDBObjectsIntegrationTest {
-    @Test void remainingColumnAttributesAndInsertOnlyRecreateAndEnforceUpdates() throws Exception {
-        try(var f=new Fixture()) {
-            var t=f.table("ATTRIBUTES_TX");t.getSpecifics().put("hirdb.INSERT_ONLY","Y");
-            var mutable=new Column("V").setDataType(DataType.VARCHAR).setLength(20);mutable.getSpecifics().put("hirdb.UPDATABLE","U");t.getColumns().add(mutable);
-            var once=new Column("W").setDataType(DataType.VARCHAR).setLength(20);once.getSpecifics().put("hirdb.UPDATABLE","N");t.getColumns().add(once);
-            t.getColumns().add(new Column("C").setDataType(DataType.CHAR).setLength(10).setCharacterSet("EBCDIK"));
-            f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
-            var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());
-            var loaded=reader.getAllFull(f.connection).getFirst();assertEquals("Y",loaded.getSpecifics().get("hirdb.INSERT_ONLY"));assertEquals("EBCDIK",loaded.getColumns().get("C").getCharacterSet());assertEquals("N",loaded.getColumns().get("W").getSpecifics().get("hirdb.UPDATABLE"));
-            f.execute(f.sql(t,SqlType.DROP));f.execute(f.sql(loaded,SqlType.CREATE));
-            f.connection.setAutoCommit(false);
-            // Never commit permanent INSERT ONLY test rows: populated tables cannot be dropped.
-            for(int scenario=0;scenario<3;scenario++) {
-                f.execute("INSERT INTO "+f.name("ATTRIBUTES_TX")+"(ID,V,W) VALUES(1,'first',NULL)");
-                f.execute("UPDATE "+f.name("ATTRIBUTES_TX")+" SET V='next',W='once' WHERE ID=1");
-                String rejected=scenario==0?"UPDATE "+f.name("ATTRIBUTES_TX")+" SET W='again' WHERE ID=1":scenario==1?"UPDATE "+f.name("ATTRIBUTES_TX")+" SET ID=2 WHERE ID=1":"DELETE FROM "+f.name("ATTRIBUTES_TX");
-                assertThrows(SQLException.class,()->f.execute(rejected));f.connection.rollback();
-                assertEquals(0,f.scalar("SELECT COUNT(*) FROM "+f.name("ATTRIBUTES_TX")));
-            }
-            var fixed=f.table("RESERVED");fixed.getSpecifics().put("hirdb.FIX_TABLE","F");var reserve=new Column("R").setDataType(DataType.CHAR).setLength(20).setNotNull(true);reserve.getSpecifics().put("hirdb.RESERVED_COLUMN","R");fixed.getColumns().add(reserve);
-            f.create(f.sql(fixed,SqlType.CREATE),f.sql(fixed,SqlType.DROP));reader.setObjectName(fixed.getName());var fixedLoaded=reader.getAllFull(f.connection).getFirst();assertEquals("R",fixedLoaded.getColumns().get("R").getSpecifics().get("hirdb.RESERVED_COLUMN"));f.execute(f.sql(fixed,SqlType.DROP));f.execute(f.sql(fixedLoaded,SqlType.CREATE));
-        }
-    }
-    @Test void remainingUpdateAttributeAlterIsExecutable() throws Exception {
-        try(var f=new Fixture()) {
-            var t=f.table("UPDATE_ATTR");t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
-            var target=t.clone();target.getColumns().get("V").getSpecifics().put("hirdb.UPDATABLE","N");
-            var factory=f.dialect.createSqlFactoryRegistry().getSqlFactory(t,SqlType.ALTER);var operations=factory.createDiffSql(t.diff(target));assertFalse(operations.isEmpty());for(var operation:operations)f.execute(operation.getSqlText());
-            assertEquals(1,f.scalar("SELECT COUNT(*) FROM MASTER.SQL_COLUMNS WHERE TABLE_SCHEMA='"+f.schema+"' AND TABLE_NAME='"+t.getName()+"' AND COLUMN_NAME='V' AND UPDATABLE='N'"));
-        }
-    }
-    @Test void remainingRebuildPreservesValuesAndChangesClusterOrder() throws Exception {
-        try(var f=new Fixture()) {
-            var t=f.table("REBUILD");t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));
-            var cluster=new Index("CLUSTER").setIndexType(IndexType.Clustered);cluster.getColumns().add("ID");t.getIndexes().add(cluster);
-            f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));f.execute("INSERT INTO "+f.name("REBUILD")+" VALUES(1,'first')");f.execute("INSERT INTO "+f.name("REBUILD")+" VALUES(2,'second')");f.connection.commit();
-            var target=t.clone();target.getColumns().get("V").setLength(40);target.getIndexes().getFirst().getColumns().clear();target.getIndexes().getFirst().getColumns().add(new ReferenceColumn("V").setOrder(Order.Desc));
-            var plan=f.dialect.planTableRebuild(t,target,"SQLAPP_HIRDB_REBUILD_STAGE","SQLAPP_HIRDB_REBUILD_BACK",Map.of("V","CAST(V AS VARCHAR(40))"));
-            String stageDrop="DROP TABLE "+f.name("REBUILD_STAGE");for(var ddl:plan.prepareSql())f.execute(ddl);f.cleanup.push(stageDrop);
-            f.execute(plan.copySql());assertEquals(2,f.scalar(plan.verificationSql().getFirst()));assertEquals(2,f.scalar(plan.verificationSql().getLast()));f.connection.commit();
-            for(String ddl:plan.cutoverSql())f.execute(ddl);f.cleanup.remove(stageDrop);f.cleanup.push("DROP TABLE "+f.name("REBUILD_BACK"));
-            assertEquals(2,f.scalar("SELECT COUNT(*) FROM "+f.name("REBUILD")));assertEquals(2,f.scalar("SELECT COUNT(*) FROM "+plan.backupTable()));
-            var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());var actual=reader.getAllFull(f.connection).getFirst();assertEquals(40,actual.getColumns().get("V").getLength());var key=actual.getIndexes().getFirst();assertEquals("V",key.getColumns().getFirst().getName());assertEquals(Order.Desc,key.getColumns().getFirst().getOrder());
-            try(var st=f.connection.createStatement();var rs=st.executeQuery("SELECT ID,V FROM "+f.name("REBUILD")+" ORDER BY ID")){assertTrue(rs.next());assertEquals("first",rs.getString(2));assertTrue(rs.next());assertEquals("second",rs.getString(2));assertFalse(rs.next());}
-        }
-    }
-    @Test void remainingPublicViewRecreatesAndSupportsExplicitGrants() throws Exception {
-        try(var f=new Fixture()) {
-            var t=f.table("PUBLIC_BASE");f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));f.execute("INSERT INTO "+f.name("PUBLIC_BASE")+" VALUES(7)");f.connection.commit();
-            var view=new View("SQLAPP_HIRDB_PUBLIC_V").setSchemaName("PUBLIC").setStatement("SELECT ID FROM "+f.name("PUBLIC_BASE"));f.create(f.sql(view,SqlType.CREATE),f.sql(view,SqlType.DROP));
-            var reader=f.dialect.getCatalogReader().getSchemaReader().getViewReader();reader.setSchemaName("PUBLIC");reader.setObjectName(view.getName());var actual=reader.getAllFull(f.connection).getFirst();f.execute(f.sql(view,SqlType.DROP));f.execute(f.sql(actual,SqlType.CREATE));
-            var user=new User("SQLAPPHIRDBPUBLIC").setPassword("SQLAPP"+java.util.UUID.randomUUID().toString().replace("-","").substring(0,12).toUpperCase(java.util.Locale.ROOT));f.create(f.sql(user,SqlType.CREATE),f.sql(user,SqlType.DROP));
-            var right=f.dialect.createTablePrivilege("PUBLIC",view.getName(),user.getName(),"SELECT");f.execute(f.sql(right,SqlType.GRANT));
-            try(var c=DriverManager.getConnection(required("HIRDB_JDBC_URL"),user.getName(),user.getPassword());var st=c.createStatement();var rs=st.executeQuery("SELECT ID FROM PUBLIC."+view.getName())){assertTrue(rs.next());assertEquals(7,rs.getInt(1));}
-            f.execute(f.sql(right,SqlType.REVOKE));
-            try(var c=DriverManager.getConnection(required("HIRDB_JDBC_URL"),user.getName(),user.getPassword());var st=c.createStatement()){assertThrows(SQLException.class,()->st.executeQuery("SELECT ID FROM PUBLIC."+view.getName()));}
-        }
-    }
-    @Test void remainingJapaneseIdentifiersRemarksAndByteBoundariesRecreate() throws Exception {
-        try(var f=new Fixture()) {
-            var t=f.table("検証表");t.getColumns().add(new Column("列 一").setDataType(DataType.VARCHAR).setLength(10));f.create(f.sql(t,SqlType.CREATE),f.sql(t,SqlType.DROP));
-            t.setRemarks("備考: 日本語 & O'Reilly");f.execute(f.sql(t,SqlType.SET_COMMENT));
-            String tableName=f.dialect.createSqlBuilder().name(t,true).toString();
-            try(var st=f.connection.prepareStatement("INSERT INTO "+tableName+" VALUES(?,?)")){st.setInt(1,1);st.setString(2,"日本語日本");assertEquals(1,st.executeUpdate());f.connection.commit();st.setInt(1,2);st.setString(2,"日本語日本語");assertThrows(SQLException.class,st::executeUpdate);f.connection.rollback();}
-            var reader=f.dialect.getCatalogReader().getSchemaReader().getTableReader();reader.setSchemaName(f.schema);reader.setObjectName(t.getName());var actual=reader.getAllFull(f.connection).getFirst();assertEquals(t.getName(),actual.getName());assertEquals(t.getRemarks(),actual.getRemarks());assertEquals("列 一",actual.getColumns().get(1).getName());
-            try(var st=f.connection.createStatement();var rs=st.executeQuery("SELECT "+f.dialect.createSqlBuilder().name("列 一")+" FROM "+tableName)){assertTrue(rs.next());assertEquals("日本語日本",rs.getString(1));assertFalse(rs.next());}
-        }
-    }
+	@Test
+	void remainingColumnAttributesAndInsertOnlyRecreateAndEnforceUpdates() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("ATTRIBUTES_TX");
+			t.getSpecifics().put("hirdb.INSERT_ONLY", "Y");
+			var defaulted = new Column("DF").setDataType(DataType.INT).setNotNull(true).setDefaultValue("7");
+			defaulted.getSpecifics().put("hirdb.UPDATABLE", "U");
+			t.getColumns().add(defaulted);
+			var mutable = new Column("V").setDataType(DataType.VARCHAR).setLength(20);
+			mutable.getSpecifics().put("hirdb.UPDATABLE", "U");
+			t.getColumns().add(mutable);
+			var once = new Column("W").setDataType(DataType.VARCHAR).setLength(20);
+			once.getSpecifics().put("hirdb.UPDATABLE", "N");
+			t.getColumns().add(once);
+			t.getColumns().add(new Column("C").setDataType(DataType.CHAR).setLength(10).setCharacterSet("EBCDIK"));
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var loaded = reader.getAllFull(f.connection).getFirst();
+			assertEquals("Y", loaded.getSpecifics().get("hirdb.INSERT_ONLY"));
+			assertEquals("EBCDIK", loaded.getColumns().get("C").getCharacterSet());
+			assertEquals("N", loaded.getColumns().get("W").getSpecifics().get("hirdb.UPDATABLE"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(loaded, SqlType.CREATE));
+			f.connection.setAutoCommit(false);
+			// Never commit permanent INSERT ONLY test rows: populated tables cannot be
+			// dropped.
+			for (int scenario = 0; scenario < 3; scenario++) {
+				f.execute("INSERT INTO " + f.name("ATTRIBUTES_TX") + "(ID,V,W) VALUES(1,'first',NULL)");
+				f.execute("UPDATE " + f.name("ATTRIBUTES_TX") + " SET V='next',W='once' WHERE ID=1");
+				String rejected = scenario == 0 ? "UPDATE " + f.name("ATTRIBUTES_TX") + " SET W='again' WHERE ID=1"
+						: scenario == 1 ? "UPDATE " + f.name("ATTRIBUTES_TX") + " SET ID=2 WHERE ID=1"
+								: "DELETE FROM " + f.name("ATTRIBUTES_TX");
+				assertThrows(SQLException.class, () -> f.execute(rejected));
+				f.connection.rollback();
+				assertEquals(0, f.scalar("SELECT COUNT(*) FROM " + f.name("ATTRIBUTES_TX")));
+			}
+			f.connection.rollback();
+			var fixed = f.table("RESERVED");
+			fixed.getSpecifics().put("hirdb.FIX_TABLE", "F");
+			var reserve = new Column("R").setDataType(DataType.CHAR).setLength(20).setNotNull(true);
+			reserve.getSpecifics().put("hirdb.RESERVED_COLUMN", "R");
+			fixed.getColumns().add(reserve);
+			f.create(f.sql(fixed, SqlType.CREATE), f.sql(fixed, SqlType.DROP));
+			reader.setObjectName(fixed.getName());
+			var fixedLoaded = reader.getAllFull(f.connection).getFirst();
+			assertEquals("R", fixedLoaded.getColumns().get("R").getSpecifics().get("hirdb.RESERVED_COLUMN"));
+			f.connection.rollback();
+			f.execute(f.sql(fixed, SqlType.DROP));
+			f.execute(f.sql(fixedLoaded, SqlType.CREATE));
+		}
+	}
 
-    @Test void remainingUdtCopyPreservesNestedNullsLobsAndRollsBackDuplicates() throws Exception {
-        try(var f=new Fixture();var targetConnection=DriverManager.getConnection(required("HIRDB_JDBC_URL"),required("HIRDB_USER"),required("HIRDB_PASSWORD"))) {
-            var inner=new Type("SQLAPP_HIRDB_COPY_IN").setSchemaName(f.schema);inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");
-            for(var a:List.of(new TypeColumn("X").setDataType(DataType.INT),new TypeColumn("B").setDataType(DataType.BLOB).setLength(65536))){a.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL","PUBLIC");inner.getColumns().add(a);}
-            var outer=new Type("SQLAPP_HIRDB_COPY_OUT").setSchemaName(f.schema);outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY","PUBLIC");var nested=new TypeColumn("A").setDataType(DataType.OTHER);nested.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",inner.getName(),"hirdb.ENCAPSULATION_LEVEL","PUBLIC"));outer.getColumns().add(nested);
-            f.create(f.sql(inner,SqlType.CREATE),f.sql(inner,SqlType.DROP));f.create(f.sql(outer,SqlType.CREATE),f.sql(outer,SqlType.DROP));
-            var source=f.table("UDT_COPY_SOURCE");var udt=new Column("V").setDataType(DataType.OTHER);udt.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER",f.schema,"hirdb.UDT_NAME",outer.getName(),"hirdb.LOB_ATTRIBUTE.A..B","RLOB1"));source.getColumns().add(udt);
-            var pk=new UniqueConstraint("PK").setPrimaryKey(true);pk.getColumns().add("ID");source.getConstraints().add(pk);
-            var target=source.clone().setName("SQLAPP_HIRDB_UDT_COPY_TARGET");target.getColumns().get("V").getSpecifics().put("hirdb.LOB_ATTRIBUTE.A..B","SQLAPP_HIRDB_LOB2");f.create(f.sql(source,SqlType.CREATE),f.sql(source,SqlType.DROP));f.create(f.sql(target,SqlType.CREATE),f.sql(target,SqlType.DROP));
-            f.execute("INSERT INTO "+f.name("UDT_COPY_SOURCE")+" VALUES(1,NULL)");
-            for(int id=2;id<=4;id++)f.execute("INSERT INTO "+f.name("UDT_COPY_SOURCE")+" VALUES("+id+","+f.name("COPY_OUT")+"())");
-            for(int id=3;id<=4;id++)f.execute("UPDATE "+f.name("UDT_COPY_SOURCE")+" SET V..A="+f.name("COPY_IN")+"() WHERE ID="+id);
-            byte[] bytes=new byte[40000];for(int n=0;n<bytes.length;n++)bytes[n]=(byte)n;
-            try(var st=f.connection.prepareStatement("UPDATE "+f.name("UDT_COPY_SOURCE")+" SET V..A..X=?,V..A..B=? WHERE ID=4")){st.setInt(1,7);st.setBytes(2,bytes);assertEquals(1,st.executeUpdate());}f.connection.commit();targetConnection.setAutoCommit(true);
-            var result=f.dialect.copyUdtRows(f.connection,targetConnection,source,target,List.of(inner,outer));assertEquals(4,result.copiedRows());assertTrue(targetConnection.getAutoCommit());
-            try(var st=targetConnection.createStatement();var rs=st.executeQuery("SELECT ID,CASE WHEN V IS NULL THEN 1 ELSE 0 END,CASE WHEN V..A IS NULL THEN 1 ELSE 0 END,V..A..X,V..A..B FROM "+f.name("UDT_COPY_TARGET")+" ORDER BY ID")) {
-                for(int id=1;id<=4;id++){assertTrue(rs.next());assertEquals(id,rs.getInt(1));assertEquals(id==1?1:0,rs.getInt(2));assertEquals(id<=2?1:0,rs.getInt(3));if(id==4){assertEquals(7,rs.getInt(4));assertArrayEquals(bytes,rs.getBytes(5));}else{assertNull(rs.getObject(4));assertNull(rs.getBytes(5));}}assertFalse(rs.next());
-            }
-            try(var st=targetConnection.createStatement()){st.executeUpdate("DELETE FROM "+f.name("UDT_COPY_TARGET")+" WHERE ID<>4");}
-            assertThrows(SQLException.class,()->f.dialect.copyUdtRows(f.connection,targetConnection,source,target,List.of(inner,outer)));
-            assertTrue(targetConnection.getAutoCommit());assertEquals(1,f.scalar("SELECT COUNT(*) FROM "+f.name("UDT_COPY_TARGET")));f.connection.commit();
-            var hidden=inner.clone();hidden.getColumns().get("X").getSpecifics().put("hirdb.ENCAPSULATION_LEVEL","PRIVATE");
-            assertThrows(UnsupportedOperationException.class,()->f.dialect.copyUdtRows(f.connection,targetConnection,source,target,List.of(hidden,outer)));assertTrue(targetConnection.getAutoCommit());
-        }
-    }
+	@Test
+	void remainingUpdateAttributeAlterIsExecutable() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("UPDATE_ATTR");
+			t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var target = t.clone();
+			target.getColumns().get("V").getSpecifics().put("hirdb.UPDATABLE", "N");
+			var factory = f.dialect.createSqlFactoryRegistry().getSqlFactory(t, SqlType.ALTER);
+			var operations = factory.createDiffSql(t.diff(target));
+			assertFalse(operations.isEmpty());
+			for (var operation : operations)
+				f.execute(operation.getSqlText());
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_COLUMNS WHERE TABLE_SCHEMA='" + f.schema
+					+ "' AND TABLE_NAME='" + t.getName() + "' AND COLUMN_NAME='V' AND UPDATABLE='N'"));
+		}
+	}
+
+	@Test
+	void remainingRebuildPreservesValuesAndChangesClusterOrder() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("REBUILD");
+			t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));
+			var cluster = new Index("CLUSTER").setIndexType(IndexType.Clustered);
+			cluster.getColumns().add("ID");
+			t.getIndexes().add(cluster);
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("REBUILD") + " VALUES(1,'first')");
+			f.execute("INSERT INTO " + f.name("REBUILD") + " VALUES(2,'second')");
+			f.connection.commit();
+			var target = t.clone();
+			target.getColumns().get("ID").setDataType(DataType.VARCHAR).setLength(10);
+			target.getColumns().get("V").setLength(40);
+			target.getIndexes().getFirst().getColumns().clear();
+			target.getIndexes().getFirst().getColumns().add(new ReferenceColumn("V").setOrder(Order.Desc));
+			var plan = f.dialect.planTableRebuild(t, target, "SQLAPP_HIRDB_REBUILD_STAGE", "SQLAPP_HIRDB_REBUILD_BACK",
+					Map.of("ID", "CAST(ID AS VARCHAR(10))", "V", "CAST(V AS VARCHAR(40))"));
+			String stageDrop = "DROP TABLE " + f.name("REBUILD_STAGE");
+			for (var ddl : plan.prepareSql())
+				f.execute(ddl);
+			f.cleanup.push(stageDrop);
+			f.execute(plan.copySql());
+			assertEquals(2, f.scalar(plan.verificationSql().getFirst()));
+			assertEquals(2, f.scalar(plan.verificationSql().getLast()));
+			f.connection.commit();
+			for (String ddl : plan.cutoverSql())
+				f.execute(ddl);
+			f.cleanup.remove(stageDrop);
+			f.cleanup.push("DROP TABLE " + f.name("REBUILD_BACK"));
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + f.name("REBUILD")));
+			assertEquals(2, f.scalar("SELECT COUNT(*) FROM " + plan.backupTable()));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(DataType.VARCHAR, actual.getColumns().get("ID").getDataType());
+			assertEquals(40, actual.getColumns().get("V").getLength());
+			var key = actual.getIndexes().getFirst();
+			assertEquals("V", key.getColumns().getFirst().getName());
+			assertEquals(Order.Desc, key.getColumns().getFirst().getOrder());
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery("SELECT ID,V FROM " + f.name("REBUILD") + " ORDER BY ID")) {
+				assertTrue(rs.next());
+				assertEquals("first", rs.getString(2));
+				assertTrue(rs.next());
+				assertEquals("second", rs.getString(2));
+				assertFalse(rs.next());
+			}
+		}
+	}
+
+	@Test
+	void remainingPublicViewRecreatesAndSupportsExplicitGrants() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("PUBLIC_BASE");
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("PUBLIC_BASE") + " VALUES(7)");
+			f.connection.commit();
+			var view = new View("SQLAPP_HIRDB_PUBLIC_V").setSchemaName("PUBLIC")
+					.setStatement("SELECT ID FROM " + f.name("PUBLIC_BASE"));
+			f.create(f.sql(view, SqlType.CREATE), f.sql(view, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getViewReader();
+			reader.setSchemaName("PUBLIC");
+			reader.setObjectName(view.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			f.execute(f.sql(view, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			var user = new User("SQLAPPHIRDBPUBLIC").setPassword("SQLAPP" + java.util.UUID.randomUUID().toString()
+					.replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT));
+			f.create(f.sql(user, SqlType.CREATE), f.sql(user, SqlType.DROP));
+			var right = f.dialect.createTablePrivilege("PUBLIC", view.getName(), user.getName(), "SELECT");
+			f.execute(f.sql(right, SqlType.GRANT));
+			try (var c = DriverManager.getConnection(required("HIRDB_JDBC_URL"), user.getName(), user.getPassword());
+					var st = c.createStatement();
+					var rs = st.executeQuery("SELECT ID FROM PUBLIC." + view.getName())) {
+				assertTrue(rs.next());
+				assertEquals(7, rs.getInt(1));
+			}
+			f.execute(f.sql(right, SqlType.REVOKE));
+			try (var c = DriverManager.getConnection(required("HIRDB_JDBC_URL"), user.getName(), user.getPassword());
+					var st = c.createStatement()) {
+				assertThrows(SQLException.class, () -> st.executeQuery("SELECT ID FROM PUBLIC." + view.getName()));
+			}
+		}
+	}
+
+	@Test
+	void remainingJapaneseIdentifiersRemarksAndByteBoundariesRecreate() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("検証表");
+			t.getColumns().add(new Column("列 一").setDataType(DataType.VARCHAR).setLength(10));
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			t.setRemarks("備考: 日本語 & O'Reilly");
+			f.execute(f.sql(t, SqlType.SET_COMMENT));
+			String tableName = f.dialect.createSqlBuilder().name(t, true).toString();
+			try (var st = f.connection.prepareStatement("INSERT INTO " + tableName + " VALUES(?,?)")) {
+				st.setInt(1, 1);
+				st.setString(2, "日本語日本");
+				assertEquals(1, st.executeUpdate());
+				f.connection.commit();
+				st.setInt(1, 2);
+				st.setString(2, "日本語日本語");
+				assertThrows(SQLException.class, st::executeUpdate);
+				f.connection.rollback();
+			}
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals(t.getName(), actual.getName());
+			assertEquals(t.getRemarks(), actual.getRemarks());
+			assertEquals("列 一", actual.getColumns().get(1).getName());
+			try (var st = f.connection.createStatement();
+					var rs = st.executeQuery(
+							"SELECT " + f.dialect.createSqlBuilder().name("列 一") + " FROM " + tableName)) {
+				assertTrue(rs.next());
+				assertEquals("日本語日本", rs.getString(1));
+				assertFalse(rs.next());
+			}
+			f.connection.rollback();
+			var view = new View("SQLAPP_HIRDB_検証_V").setSchemaName(f.schema)
+					.setStatement("SELECT " + f.dialect.createSqlBuilder().name("列 一") + " AS "
+							+ f.dialect.createSqlBuilder().name("値") + " FROM " + tableName);
+			f.create(f.sql(view, SqlType.CREATE), f.sql(view, SqlType.DROP));
+			var vr = f.dialect.getCatalogReader().getSchemaReader().getViewReader();
+			vr.setSchemaName(f.schema);
+			vr.setObjectName(view.getName());
+			var read = vr.getAllFull(f.connection).getFirst();
+			assertEquals("値", read.getColumns().getFirst().getName());
+			assertTrue(read.getDefinition().getFirst().contains("列 一"));
+			f.connection.rollback();
+			f.execute(f.sql(view, SqlType.DROP));
+			f.execute(f.sql(read, SqlType.CREATE));
+
+		}
+	}
+
+	@Test
+	void remainingUdtCopyPreservesNestedNullsLobsAndRollsBackDuplicates() throws Exception {
+		try (var f = new Fixture();
+				var targetConnection = DriverManager.getConnection(required("HIRDB_JDBC_URL"), required("HIRDB_USER"),
+						required("HIRDB_PASSWORD"))) {
+			var inner = new Type("SQLAPP_HIRDB_COPY_IN").setSchemaName(f.schema);
+			inner.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			for (var a : List.of(new TypeColumn("X").setDataType(DataType.INT),
+					new TypeColumn("B").setDataType(DataType.BLOB).setLength(65536))) {
+				a.getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PUBLIC");
+				inner.getColumns().add(a);
+			}
+			var outer = new Type("SQLAPP_HIRDB_COPY_OUT").setSchemaName(f.schema);
+			outer.getSpecifics().put("hirdb.CONSTRUCTOR_VISIBILITY", "PUBLIC");
+			var nested = new TypeColumn("A").setDataType(DataType.OTHER);
+			nested.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", inner.getName(),
+					"hirdb.ENCAPSULATION_LEVEL", "PUBLIC"));
+			outer.getColumns().add(nested);
+			f.create(f.sql(inner, SqlType.CREATE), f.sql(inner, SqlType.DROP));
+			f.create(f.sql(outer, SqlType.CREATE), f.sql(outer, SqlType.DROP));
+			var source = f.table("UDT_COPY_SOURCE");
+			var udt = new Column("V").setDataType(DataType.OTHER);
+			udt.getSpecifics().putAll(Map.of("hirdb.UDT_OWNER", f.schema, "hirdb.UDT_NAME", outer.getName(),
+					"hirdb.LOB_ATTRIBUTE.A..B", "RLOB1"));
+			source.getColumns().add(udt);
+			var pk = new UniqueConstraint("PK").setPrimaryKey(true);
+			pk.getColumns().add("ID");
+			source.getConstraints().add(pk);
+			var target = source.clone().setName("SQLAPP_HIRDB_UDT_COPY_TARGET");
+			target.getColumns().get("V").getSpecifics().put("hirdb.LOB_ATTRIBUTE.A..B", "SQLAPP_HIRDB_LOB2");
+			f.create(f.sql(source, SqlType.CREATE), f.sql(source, SqlType.DROP));
+			f.create(f.sql(target, SqlType.CREATE), f.sql(target, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("UDT_COPY_SOURCE") + " VALUES(1,NULL)");
+			for (int id = 2; id <= 4; id++)
+				f.execute("INSERT INTO " + f.name("UDT_COPY_SOURCE") + " VALUES(" + id + "," + f.name("COPY_OUT")
+						+ "())");
+			for (int id = 3; id <= 4; id++)
+				f.execute(
+						"UPDATE " + f.name("UDT_COPY_SOURCE") + " SET V..A=" + f.name("COPY_IN") + "() WHERE ID=" + id);
+			byte[] bytes = new byte[40000];
+			for (int n = 0; n < bytes.length; n++)
+				bytes[n] = (byte) n;
+			try (var st = f.connection
+					.prepareStatement("UPDATE " + f.name("UDT_COPY_SOURCE") + " SET V..A..X=?,V..A..B=? WHERE ID=4")) {
+				st.setInt(1, 7);
+				st.setBytes(2, bytes);
+				assertEquals(1, st.executeUpdate());
+			}
+			f.connection.commit();
+			targetConnection.setAutoCommit(true);
+			var result = f.dialect.copyUdtRows(f.connection, targetConnection, source, target, List.of(inner, outer));
+			assertEquals(4, result.copiedRows());
+			assertTrue(targetConnection.getAutoCommit());
+			try (var st = targetConnection.createStatement();
+					var rs = st.executeQuery(
+							"SELECT ID,CASE WHEN V IS NULL THEN 1 ELSE 0 END,CASE WHEN V..A IS NULL THEN 1 ELSE 0 END,V..A..X,V..A..B FROM "
+									+ f.name("UDT_COPY_TARGET") + " ORDER BY ID")) {
+				for (int id = 1; id <= 4; id++) {
+					assertTrue(rs.next());
+					assertEquals(id, rs.getInt(1));
+					assertEquals(id == 1 ? 1 : 0, rs.getInt(2));
+					assertEquals(id <= 2 ? 1 : 0, rs.getInt(3));
+					if (id == 4) {
+						assertEquals(7, rs.getInt(4));
+						assertArrayEquals(bytes, rs.getBytes(5));
+					} else {
+						assertNull(rs.getObject(4));
+						assertNull(rs.getBytes(5));
+					}
+				}
+				assertFalse(rs.next());
+			}
+			try (var st = targetConnection.createStatement()) {
+				st.executeUpdate("DELETE FROM " + f.name("UDT_COPY_TARGET") + " WHERE ID<>4");
+			}
+			assertThrows(SQLException.class,
+					() -> f.dialect.copyUdtRows(f.connection, targetConnection, source, target, List.of(inner, outer)));
+			assertTrue(targetConnection.getAutoCommit());
+			assertEquals(1, f.scalar("SELECT COUNT(*) FROM " + f.name("UDT_COPY_TARGET")));
+			f.connection.commit();
+			var hidden = inner.clone();
+			hidden.getColumns().get("X").getSpecifics().put("hirdb.ENCAPSULATION_LEVEL", "PRIVATE");
+			assertThrows(UnsupportedOperationException.class, () -> f.dialect.copyUdtRows(f.connection,
+					targetConnection, source, target, List.of(hidden, outer)));
+			assertTrue(targetConnection.getAutoCommit());
+		}
+	}
+
+	@Test
+	void remainingSpecialTableOptionsRecreateWithoutPermanentTestData() throws Exception {
+		try (var f = new Fixture()) {
+			for (String periodType : List.of("I", "D")) {
+				var t = f.table("RETENTION_" + periodType);
+				var date = new Column("D").setDataType(DataType.DATE).setNotNull(true);
+				date.getSpecifics().putAll(Map.of("hirdb.DEFAULT_COLUMN", "Y", "hirdb.SYSTEM_GENERATED", "Y"));
+				t.getColumns().add(date);
+				t.getSpecifics()
+						.putAll(Map.of("hirdb.INSERT_ONLY", "Y", "hirdb.DELETE_PROHIBIT_TERM_TYPE", periodType,
+								"hirdb.DELETE_PROHIBIT_TERM", periodType.equals("I") ? "00010000." : "1",
+								"hirdb.SYSGEN_COLUMN_NAME", "D"));
+				f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+				var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+				reader.setSchemaName(f.schema);
+				reader.setObjectName(t.getName());
+				var read = reader.getAllFull(f.connection).getFirst();
+				assertEquals(periodType, read.getSpecifics().get("hirdb.DELETE_PROHIBIT_TERM_TYPE"));
+				f.execute(f.sql(t, SqlType.DROP));
+				f.execute(f.sql(read, SqlType.CREATE));
+			}
+			var t = f.table("WITHOUT_ROLLBACK");
+			t.getSpecifics().putAll(Map.of("hirdb.FIX_TABLE", "F", "hirdb.WITHOUT_ROLLBACK", "Y"));
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
+			reader.setSchemaName(f.schema);
+			reader.setObjectName(t.getName());
+			var actual = reader.getAllFull(f.connection).getFirst();
+			assertEquals("Y", actual.getSpecifics().get("hirdb.WITHOUT_ROLLBACK"));
+			f.execute(f.sql(t, SqlType.DROP));
+			f.execute(f.sql(actual, SqlType.CREATE));
+			f.execute("INSERT INTO " + f.name("WITHOUT_ROLLBACK") + " VALUES(1)");
+			f.connection.commit();
+			f.execute("UPDATE " + f.name("WITHOUT_ROLLBACK") + " SET ID=2");
+			f.connection.rollback();
+			assertEquals(2, f.scalar("SELECT ID FROM " + f.name("WITHOUT_ROLLBACK")));
+			f.connection.rollback();
+		}
+	}
+
+	@Test
+	void remainingArrayRoutineParameterIsRejectedByNativeGrammar() throws Exception {
+		try (var f = new Fixture()) {
+			assertThrows(SQLException.class,
+					() -> f.create(
+							"CREATE FUNCTION " + f.name("ARRAY_ROUTINE")
+									+ "(A INTEGER ARRAY[3]) RETURNS INTEGER LANGUAGE SQL BEGIN RETURN 1; END",
+							"DROP FUNCTION " + f.name("ARRAY_ROUTINE") + "(INTEGER ARRAY[3])"));
+			assertEquals(0, f.scalar("SELECT COUNT(*) FROM MASTER.SQL_ROUTINES WHERE ROUTINE_SCHEMA='" + f.schema
+					+ "' AND ROUTINE_NAME='SQLAPP_HIRDB_ARRAY_ROUTINE'"));
+		}
+	}
+
+	@Test
+	void remainingRebuildConversionFailureKeepsOriginal() throws Exception {
+		try (var f = new Fixture()) {
+			var t = f.table("REBUILD_FAIL");
+			t.getColumns().add(new Column("V").setDataType(DataType.VARCHAR).setLength(20));
+			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
+			f.execute("INSERT INTO " + f.name("REBUILD_FAIL") + " VALUES(1,'not-an-integer')");
+			f.connection.commit();
+			var target = t.clone();
+			target.getColumns().get("V").setDataType(DataType.INT).setLength((Long) null);
+			var plan = f.dialect.planTableRebuild(t, target, "SQLAPP_HIRDB_FAIL_STAGE", "SQLAPP_HIRDB_FAIL_BACK",
+					Map.of("V", "CAST(V AS INTEGER)"));
+			for (String ddl : plan.prepareSql())
+				f.execute(ddl);
+			f.cleanup.push("DROP TABLE " + f.name("FAIL_STAGE"));
+			f.connection.setAutoCommit(false);
+			assertThrows(SQLException.class, () -> f.execute(plan.copySql()));
+			f.connection.rollback();
+			assertEquals(1, f.scalar(plan.verificationSql().getFirst()));
+			assertEquals(0, f.scalar(plan.verificationSql().getLast()));
+			f.connection.rollback();
+		}
+	}
 
 	@Test
 	void explicitBtreeWithNullExclusionRecreatesFromMetadata() throws Exception {
@@ -228,7 +509,7 @@ class HiRDBObjectsIntegrationTest {
 			values.put("IY", "P1Y2M3D");
 			values.put("IH", "PT-12H-34M-56S");
 			values.put("DA",
-					new Object[]{java.time.LocalDate.of(2024, 2, 29), null, java.time.LocalDate.of(2000, 1, 1)});
+					new Object[] { java.time.LocalDate.of(2024, 2, 29), null, java.time.LocalDate.of(2000, 1, 1) });
 			var nil = new java.util.LinkedHashMap<String, Object>();
 			for (var col : t.getColumns())
 				nil.put(col.getName(), null);
@@ -256,7 +537,7 @@ class HiRDBObjectsIntegrationTest {
 				assertEquals(new java.math.BigDecimal("-123456"), rs.getBigDecimal(9));
 				var array = rs.getArray(10);
 				assertArrayEquals(
-						new Object[]{java.sql.Date.valueOf("2024-02-29"), null, java.sql.Date.valueOf("2000-01-01")},
+						new Object[] { java.sql.Date.valueOf("2024-02-29"), null, java.sql.Date.valueOf("2000-01-01") },
 						(Object[]) array.getArray());
 				try {
 					array.free();
@@ -280,8 +561,8 @@ class HiRDBObjectsIntegrationTest {
 			t.getColumns().add(new Column("F").setDataType(DataType.REAL));
 			t.getColumns().add(new Column("D").setDataType(DataType.DOUBLE));
 			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
-			float[] small = {0f, Float.MIN_NORMAL, Float.MAX_VALUE, -Float.MAX_VALUE};
-			double[] large = {0d, Double.MIN_NORMAL, Double.MAX_VALUE, -Double.MAX_VALUE};
+			float[] small = { 0f, Float.MIN_NORMAL, Float.MAX_VALUE, -Float.MAX_VALUE };
+			double[] large = { 0d, Double.MIN_NORMAL, Double.MAX_VALUE, -Double.MAX_VALUE };
 			var rows = new java.util.ArrayList<Map<String, ?>>();
 			for (int n = 0; n < small.length; n++)
 				rows.add(Map.of("ID", n, "F", small[n], "D", large[n]));
@@ -327,7 +608,7 @@ class HiRDBObjectsIntegrationTest {
 					"日本語", "NC", "日本", "IY", "P-1Y-2M-3D", "IH", "PT12H34M56S");
 			var row = new java.util.LinkedHashMap<String, Object>();
 			row.put("ID", 1);
-			input.forEach((name, value) -> row.put(name, new Object[]{value, null, value}));
+			input.forEach((name, value) -> row.put(name, new Object[] { value, null, value }));
 			var plan = f.dialect.prepareNativeLoad(t, List.of(row),
 					java.nio.file.Path.of(required("HIRDB_NATIVE_WORK_DIR"))
 							.resolve("array-types-" + java.util.UUID.randomUUID()),
@@ -444,10 +725,10 @@ class HiRDBObjectsIntegrationTest {
 			t.getIndexes().add(ix);
 			f.execute(f.sql(ix, SqlType.CREATE));
 			String content = "日本語 &amp; O'Reilly\n".repeat(8000);
-			Object[] documents = {"<r>" + content + "</r>", null,
+			Object[] documents = { "<r>" + content + "</r>", null,
 					"<?xml version='1.0' encoding='Shift_JIS'?><r>別の符号化</r>"
 							.getBytes(java.nio.charset.Charset.forName("Shift_JIS")),
-					"<r/>"};
+					"<r/>" };
 			for (int n = 0; n < documents.length; n++) {
 				var row = t.getRows().newElement();
 				row.put("ID", n + 1);
@@ -466,7 +747,7 @@ class HiRDBObjectsIntegrationTest {
 			try (var st = f.connection.createStatement();
 					var rs = st.executeQuery("SELECT " + h.readExpression("DOC", doc) + " FROM " + f.name("NATIVE_XML")
 							+ " ORDER BY ID")) {
-				for (String expected : new String[]{"日本語 & O'Reilly\n".repeat(8000), null, "別の符号化", ""}) {
+				for (String expected : new String[] { "日本語 & O'Reilly\n".repeat(8000), null, "別の符号化", "" }) {
 					assertTrue(rs.next());
 					String xml = (String) h.getObject(rs, 1, doc);
 					if (expected == null)
@@ -484,7 +765,7 @@ class HiRDBObjectsIntegrationTest {
 				assertFalse(rs.next());
 			}
 			f.connection.rollback();
-			for (boolean malformed : new boolean[]{false, true}) {
+			for (boolean malformed : new boolean[] { false, true }) {
 				var rejected = t.clone();
 				rejected.getRows().clear();
 				for (int n = 0; n < 2; n++) {
@@ -682,12 +963,12 @@ class HiRDBObjectsIntegrationTest {
 			assertEquals(area, loaded.getColumns().get("V").getSpecifics().get("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.2"));
 			f.execute(f.sql(t, SqlType.DROP));
 			f.execute(f.sql(loaded, SqlType.CREATE));
-			for (int id : new int[]{99, 100, 101}) {
+			for (int id : new int[] { 99, 100, 101 }) {
 				f.execute("INSERT INTO " + f.name("PART_UDT") + " VALUES (" + id + "," + f.name("PART_OUT") + "())");
 				f.execute("UPDATE " + f.name("PART_UDT") + " SET V..A=" + f.name("PART_IN") + "() WHERE ID=" + id);
 				try (var st = f.connection
 						.prepareStatement("UPDATE " + f.name("PART_UDT") + " SET V..A..B=? WHERE ID=?")) {
-					st.setBytes(1, new byte[]{0, (byte) id, -1});
+					st.setBytes(1, new byte[] { 0, (byte) id, -1 });
 					st.setInt(2, id);
 					assertEquals(1, st.executeUpdate());
 				}
@@ -708,7 +989,7 @@ class HiRDBObjectsIntegrationTest {
 			f.execute("UPDATE " + f.name("PART_UDT") + " SET V..A=" + f.name("PART_IN") + "() WHERE ID=200");
 			try (var st = f.connection
 					.prepareStatement("UPDATE " + f.name("PART_UDT") + " SET V..A..B=? WHERE ID=200")) {
-				st.setBytes(1, new byte[]{0, (byte) 200, -1});
+				st.setBytes(1, new byte[] { 0, (byte) 200, -1 });
 				assertEquals(1, st.executeUpdate());
 			}
 			f.connection.commit();
@@ -716,10 +997,10 @@ class HiRDBObjectsIntegrationTest {
 					.getSpecifics().get("hirdb.LOB_ATTRIBUTE_PARTITION.A..B.3"));
 			try (var st = f.connection.createStatement();
 					var rs = st.executeQuery("SELECT ID,V..A..B FROM " + f.name("PART_UDT") + " ORDER BY ID")) {
-				for (int id : new int[]{99, 100, 101, 200}) {
+				for (int id : new int[] { 99, 100, 101, 200 }) {
 					assertTrue(rs.next());
 					assertEquals(id, rs.getInt(1));
-					assertArrayEquals(new byte[]{0, (byte) id, -1}, rs.getBytes(2));
+					assertArrayEquals(new byte[] { 0, (byte) id, -1 }, rs.getBytes(2));
 				}
 				assertFalse(rs.next());
 			}
@@ -760,7 +1041,7 @@ class HiRDBObjectsIntegrationTest {
 			f.execute(f.sql(loaded, SqlType.CREATE));
 			String xml = "<?xml version=\"1.0\" encoding=\"" + required("HIRDB_XML_ENCODING")
 					+ "\"?><root><item>hello</item></root>";
-			for (int id : new int[]{99, 100, 101})
+			for (int id : new int[] { 99, 100, 101 })
 				f.execute("INSERT INTO " + f.name("DIV_XML") + " VALUES (" + id + ","
 						+ f.dialect.getSqlValueDefinition(t.getColumns().get("DOC"), xml) + ")");
 
